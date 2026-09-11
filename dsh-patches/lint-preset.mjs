@@ -89,7 +89,7 @@ export function lintFile(target) {
     if (!Array.isArray(doc)) throw new Error("顶层必须是数组");
     rows = doc;
   } catch (error) {
-    return { errors: [`YAML 解析失败: ${error.message}`], warnings: [] };
+    return { errors: [`YAML 解析失败: ${error instanceof Error ? error.message : String(error)}`], warnings: [] };
   }
   const errors = [];
   const warnings = [];
