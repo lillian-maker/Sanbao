@@ -368,7 +368,20 @@ describe('P0-5-T2 · fresh root without organization-policy.json', () => {
     expect(publicCode(result.body)).toBe(NAMED_POLICY_CODE)
   })
 
-  requirementIt('session/send refuses with the named policy code and writes nothing to the data root', async () => {
+  // 2026-10-16 实机更正：本用例**读作生产声明是不成立的**。它依赖上面的 activateContext
+  // 夹具（`activeMatterContext.activate()`）把上下文置为 active，而裸 fresh root 上该状态
+  // **产品不可达**——生产激活路径只有 `selectActiveMatter`，它先要 `matter.read` 授权，
+  // 而缺 policy 时该读返回 policy-provider-unavailable（`src` 内 `.activate(` 零命中）。
+  //
+  // 实机读数（dmg-07 安装副本，已登录、无 policy）：
+  //   context/select / matter/link / draft/create -> policy-provider-unavailable
+  //   session/send                                -> protected-effect-unavailable   <-- 不是具名码
+  // 原因是 precheck 的 context 步先于 identity 步失败，而 context 端口不给具名码
+  // （app-service.ts:913-916）。具名码只在 identity 步产生（session-core-identity.ts:83）。
+  //
+  // 「无 active context」这一状态下的正确期望已由 protected-session-effects.spec.ts:372-377
+  // 固定为 protected-effect-unavailable。两个 code 是分层准入对**两种状态**的设计答案。
+  requirementIt('session/send refuses with the named policy code once the context step is bypassed', async () => {
     const h = await freshRootWithoutPolicy()
     const before = snapshotEntries(h.paths.root)
 
@@ -383,6 +396,8 @@ describe('P0-5-T2 · fresh root without organization-policy.json', () => {
     // session-prompt-prepare.ts:95 → business-matter-event-store.ts:1310）。
     // 断言顺序把零写放前面，使两半各自可观测，不被 code 断言的先红掩盖。
     expect(gainedEntries(h.paths.root, before)).toEqual([])
+    // 只在 `activateContext` 夹具（spec:154）预先置活上下文时成立。裸 fresh root 上活动上下文
+    // 产品不可达，send 实际落在 precheck 的 context 步，读数为 `protected-effect-unavailable`。
     expect(publicCode(result.body)).toBe(NAMED_POLICY_CODE)
   })
 
