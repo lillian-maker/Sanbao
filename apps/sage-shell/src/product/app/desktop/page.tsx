@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import { readDesktopBootstrapState, readDesktopState, type DesktopBootstrapRead, type DesktopRead, type DesktopReadoutKnowledge } from './client.js'
+import { readDesktopBootstrapState, readDesktopState, postDesktopMatterLink, type DesktopBootstrapRead, type DesktopRead, type DesktopReadoutKnowledge } from './client.js'
 import { adoptDesktopWorkspace } from './adopt.js'
+import { selectDesktopMatter } from './matter-selection.js'
 import { Icon, TreeStamp, type DesktopIconName } from './icons.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
 import { createDevicePreferencesController, type DevicePreferencesController } from './device-preferences.js'
@@ -26,6 +27,12 @@ import { DesktopSessionView, TurnProcessFooter } from './session-view.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
 import { answerDesktopApproval, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
 import { readDesktopTerminal } from './terminal.js'
+
+// P7-O1: how long the desktop keeps re-reading the account after a login click, and how often.
+// Bound mirrors the OIDC consent window (main-side OIDC_LOGIN_TIMEOUT_MS = 5 min); the poll only
+// reads bootstrap, never fires login (ADR-0266 D4).
+const ACCOUNT_CONVERGENCE_INTERVAL_MS = 2_000
+const ACCOUNT_CONVERGENCE_MAX_ATTEMPTS = 150
 
 // Sanbao b861d04: ProductPages.tsx:31–36,73–75 and Controls.tsx:199–234.
 // Keep the research desktop's structure, not its routes, fixtures or optimistic send/clear behavior.
@@ -142,12 +149,28 @@ function MatterSection({ state, currentMatterRef, refresh }: {
   // named follow-up (its selection state lands with its own batch).
   const [groupsBusy, setGroupsBusy] = useState(false)
   const [groupsNote, setGroupsNote] = useState('')
+  const [selectingMatter, setSelectingMatter] = useState<string | null>(null)
+  const [selectionNote, setSelectionNote] = useState('')
+  const [linkMatterRef, setLinkMatterRef] = useState('')
+  const [linkWorkspaceRef, setLinkWorkspaceRef] = useState('')
+  const [linkBusy, setLinkBusy] = useState(false)
+  const [linkNote, setLinkNote] = useState('')
   const [newGroupName, setNewGroupName] = useState('')
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   if (state.kind !== 'read') return null
-  const { matterList, matterAdmin, matterGroups } = state
+  const { matterList, matterAdmin, matterGroups, matterLinks, workspaces, activeContext } = state
   if (matterList === undefined && matterAdmin === undefined && matterGroups === undefined) return null
+  const linkCandidates = matterList?.state === 'read'
+    ? matterList.items.filter((item) => item.lifecycle === 'active' && item.matterRef !== null
+      && item.matterRef !== '' && item.matterRef.trim() === item.matterRef)
+    : []
+  const workspaceCandidates = workspaces?.state === 'read'
+    ? workspaces.order.flatMap((id) => workspaces.entries.filter((entry) => entry.workspaceId === id))
+    : []
+  const canLink = activeContext?.state === 'inactive'
+    && linkCandidates.some((item) => item.matterRef === linkMatterRef)
+    && workspaceCandidates.some((entry) => entry.workspaceId === linkWorkspaceRef)
   const runGroup = (action: () => Promise<MatterGroupsActionResult>, done: string): void => {
     if (groupsBusy) return
     setGroupsBusy(true)
@@ -158,6 +181,37 @@ function MatterSection({ state, currentMatterRef, refresh }: {
       setRenameDraft('')
       refresh?.()
     })
+  }
+  const selectMatter = (matterId: string, expectedContextGeneration: number): void => {
+    if (selectingMatter !== null) return
+    setSelectingMatter(matterId)
+    setSelectionNote('')
+    void selectDesktopMatter(matterId, expectedContextGeneration).then((result) => {
+      setSelectingMatter(null)
+      if (result.state === 'selected') refresh?.()
+      else setSelectionNote(`事项选择未完成（${result.code}）。`)
+    })
+  }
+  const linkAndSelectMatter = (): void => {
+    if (linkBusy || !canLink || activeContext?.state !== 'inactive') return
+    const matterRef = linkMatterRef
+    const workspaceRef = linkWorkspaceRef
+    const expectedContextGeneration = activeContext.contextGeneration
+    setLinkBusy(true)
+    setLinkNote('')
+    void (async () => {
+      try {
+        const linked = await postDesktopMatterLink('link', matterRef, workspaceRef)
+        if (!linked.ok) { setLinkNote(`事项关联未完成（${linked.code}）。`); return }
+        const defaulted = await postDesktopMatterLink('set-default', matterRef, workspaceRef)
+        if (!defaulted.ok) { setLinkNote(`默认工作区未设置（${defaulted.code}）。`); return }
+        const selected = await selectDesktopMatter(matterRef, expectedContextGeneration)
+        if (selected.state !== 'selected') { setLinkNote(`事项选择未完成（${selected.code}）。`); return }
+        refresh?.()
+      } finally {
+        setLinkBusy(false)
+      }
+    })()
   }
   return <section className="matter-section" aria-label="事项">
     <h2>事项</h2>
@@ -174,7 +228,43 @@ function MatterSection({ state, currentMatterRef, refresh }: {
             {item.triggers.length > 0
               ? <small>{`触发：${item.triggers.map(trigger => MATTER_TRIGGER_LABEL[trigger.kind] + (trigger.count === null ? '' : `×${String(trigger.count)}`)).join(' · ')}`}</small>
               : null}
+            {item.lifecycle === 'active' && item.matterRef !== null && item.matterRef.trim() === item.matterRef && item.matterRef !== ''
+              ? <button type="button" className="text-button"
+                aria-label={`${state.activeContext?.state === 'active' && state.activeContext.matterId === item.matterRef ? '当前事项' : '选择事项'} ${item.title}`}
+                disabled={state.activeContext === undefined || state.activeContext.state === 'unavailable'
+                  || (state.activeContext.state === 'active' && state.activeContext.matterId === item.matterRef)
+                  || (state.activeContext.state === 'inactive' && (state.matterLinks?.state !== 'read'
+                    || !state.matterLinks.links.some((link) => link.matterRef === item.matterRef && link.isDefault)))
+                  || selectingMatter !== null || linkBusy}
+                onClick={() => {
+                  const generation = state.activeContext?.contextGeneration
+                  if (generation !== null && generation !== undefined) selectMatter(item.matterRef!, generation)
+                }}>{state.activeContext?.state === 'active' && state.activeContext.matterId === item.matterRef ? '当前事项' : '选择事项'}</button>
+              : null}
           </li>)}</ul>}
+        {selectionNote !== '' ? <p className="workspace-note" role="status">{selectionNote}</p> : null}
+        {activeContext?.state === 'inactive' ? <div className="matter-admin-actions" aria-label="事项关联与选择">
+          <label className="workspace-create-field">事项
+            <select aria-label="关联事项" value={linkMatterRef} disabled={linkBusy || selectingMatter !== null}
+              onChange={event => setLinkMatterRef(event.currentTarget.value)}>
+              <option value="">选择事项</option>
+              {linkCandidates.map(item => <option key={item.itemId} value={item.matterRef!}>{item.title}</option>)}
+            </select>
+          </label>
+          <label className="workspace-create-field">工作区
+            <select aria-label="关联工作区" value={linkWorkspaceRef} disabled={linkBusy || selectingMatter !== null}
+              onChange={event => setLinkWorkspaceRef(event.currentTarget.value)}>
+              <option value="">选择工作区</option>
+              {workspaceCandidates.map(entry => <option key={entry.workspaceId} value={entry.workspaceId}>{entry.title}</option>)}
+            </select>
+          </label>
+          <button type="button" className="text-button" aria-label="关联并选择事项"
+            disabled={!canLink || linkBusy || selectingMatter !== null} onClick={linkAndSelectMatter}>关联、设为默认并选择</button>
+          {workspaces?.state !== 'read' || matterLinks?.state !== 'read'
+            ? <p className="workspace-note" role="status">工作区或事项关联读取不可用；不能建立默认工作区。</p>
+            : null}
+          {linkNote !== '' ? <p className="workspace-note" role="status">{linkNote}</p> : null}
+        </div> : null}
       </div>)}
     {matterAdmin !== undefined && (matterAdmin.state !== 'read'
       ? <p className="workspace-note" role="status">事项管理读取不可用；不据此断言无归档记录。</p>
@@ -260,7 +350,6 @@ function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopRead
   // Loop-Q R12 line A: the create form's draft state lives here — above the read-branch render —
   // so a retry()'s transient loading read never discards what the user already picked.
   const [createDir, setCreateDir] = useState<{ readonly title: string; readonly path: string } | null>(null)
-  const [createName, setCreateName] = useState('')
   const [createIcon, setCreateIcon] = useState<typeof CREATE_ICON_OPTIONS[number]>('方格')
   const [createColor, setCreateColor] = useState<typeof CREATE_COLOR_OPTIONS[number]>('绿')
   const [createNote, setCreateNote] = useState('')
@@ -287,18 +376,9 @@ function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopRead
       else if (outcome.state === 'cancelled') setCreateNote('已取消目录选择；没有创建或绑定任何工作区。')
       else {
         setCreateDir({ title: outcome.title, path: outcome.path })
-        setCreateName(outcome.title)
-        setCreateNote(`已接入工作区 ${outcome.title}；列表以下一次读取为准。`)
+        setCreateNote(`已接入工作区 ${outcome.title}；列表以下一次读取为准。名称、图标和颜色尚未保存。`)
         retry()
       }
-    })
-  }
-  const createWorkspace = () => {
-    if (createBusy || createDir === null || createName.trim() === '') return
-    setCreateNote('正在保存……')
-    void Promise.resolve().then(() => {
-      setCreateNote(`已接入：${createDir.title}；列表以下一次读取为准。`)
-      retry()
     })
   }
   let body: ReactNode
@@ -330,12 +410,8 @@ function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopRead
     <h1>工作区</h1>
     <button className="text-button" aria-label="接入工作区" disabled={adoptBusy} onClick={startAdopt}>接入工作区</button>
     {state.kind === 'read' && <section className="workspace-create" aria-label="新建工作区">
-      {/* Known, registered difference from the observed product (QDR.P13.create.*): observation is
-          two-phase — pick a folder, then click 创建 to save. This form reuses the existing
-          pick+create-in-one adopt route (adopt.ts untouched), so choosing a folder already
-          completes the real adoption; the create button only settles the local draft with a
-          transient note and never posts a second adopt. */}
-      <h2>新建工作区</h2>
+      <h2>接入已有目录</h2>
+      <p className="control-note">选择文件夹后立即接入工作区。名称、图标和颜色仅供预览，尚未保存。</p>
       <div className="workspace-create-field" aria-label="源文件夹">
         {createDir === null
           ? <><span className="workspace-create-dir-empty">未选择文件夹</span>
@@ -346,9 +422,6 @@ function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopRead
             <small>{createDir.path}</small>
           </p>}
       </div>
-      <label className="workspace-create-field">名称
-        <input aria-label="工作区名称" value={createName} onChange={event => setCreateName(event.target.value)} />
-      </label>
       <div className="workspace-create-field" role="group" aria-label="工作区图标">
         <span>图标</span>
         {CREATE_ICON_OPTIONS.map(option => <button key={option} type="button" aria-label={option}
@@ -361,8 +434,6 @@ function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopRead
           aria-pressed={createColor === option} className={createColor === option ? 'active' : ''}
           onClick={() => setCreateColor(option)}>{option}</button>)}
       </div>
-      <button type="button" className="text-button" aria-label="创建工作区"
-        disabled={createDir === null || createName.trim() === ''} onClick={createWorkspace}>创建工作区</button>
       {createNote !== '' && <p className="workspace-create-note" role="status">{createNote}</p>}
     </section>}
     {body}
@@ -853,6 +924,8 @@ function AccountEntry({ account, navigate, preferences }: { readonly account: De
         disabled={account.busy} onClick={() => { void account.onAction('logout') }}>退出登录</button>}
       {account.read.kind !== 'read' && <button type="button" role="menuitem" aria-label="重新读取账号状态"
         disabled={account.busy} onClick={() => { void account.onRefresh() }}>重新读取账号状态</button>}
+      {account.read.kind === 'read' && account.read.state.auth === 'pending' && <button type="button" role="menuitem" aria-label="重新读取身份状态"
+        disabled={account.busy} onClick={() => { void account.onRefresh() }}>重新读取身份状态</button>}
       <button type="button" role="menuitem" aria-label="外观" aria-haspopup="menu" aria-expanded={appearanceOpen}
         onClick={() => setAppearanceOpen(value => !value)}>外观</button>
       {appearanceOpen && <div className="small-menu appearance-menu" role="menu" aria-label="快捷外观">
@@ -875,7 +948,7 @@ function AccountEntry({ account, navigate, preferences }: { readonly account: De
   </div>
 }
 
-function Sidebar({ page, navigate, account, preferences }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController }): ReactNode {
+function Sidebar({ page, navigate, account, preferences, workspaceTitle }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string }): ReactNode {
   const [collapsed, setCollapsed] = useState(false)
   const row = (label: Page, icon: DesktopIconName) => <button type="button"
     className={`sidebar-row ${page === label ? 'active' : ''}`} aria-label={label}
@@ -896,7 +969,7 @@ function Sidebar({ page, navigate, account, preferences }: { readonly page: Page
         <button className="sidebar-row new-task" aria-label="新任务" aria-current={page === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="plus" />新任务</button>
         {row('搜索', 'search')}
         <div className="sidebar-label">工作区<button className="icon-button" aria-label="新建工作区" onClick={() => navigate('工作区')}><Icon name="plus" /></button></div>
-        <button className="sidebar-row workspace-row" aria-label="工作区" onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={14} /></span><span>工作区待接入</span><Icon name="down" size={12} /></button>
+        <button className="sidebar-row workspace-row" aria-label="工作区" onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={14} /></span><span>{workspaceTitle !== undefined ? workspaceTitle : '工作区待接入'}</span><Icon name="down" size={12} /></button>
       </div>
       <div className="sidebar-bottom">
         {navigation.map(item => <div key={item.label}>{row(item.label, item.icon)}</div>)}
@@ -1060,23 +1133,41 @@ function ContextMenu({ notice, workspaceRoot }: {
   </div>
 }
 
-function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController }: {
+function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
   readonly executing: boolean; readonly paused: boolean
   readonly contextUsage: { readonly pressureTokens: number | null, readonly contextWindow: number | null } | null
   readonly workspaceRoot: string | undefined
+  /** P7-O3: real workspace title from the active context link; undefined = not yet bound. */
+  readonly workspaceTitle: string | undefined
+  /** P7-O3: real run-mode label from the active context; undefined = not yet read. */
+  readonly runMode: string | undefined
   readonly onAction: (kind: 'send' | 'stop' | 'resume') => Promise<void>
   /** ADR-0340: the composer model selector's catalog/default port. */
   readonly modelRoutesController: ModelRoutesController
+  /** P7-O4: the default model name read at mount for the first-screen label. */
+  readonly catalogDefault?: string
 }): ReactNode {
   const composing = useRef(false)
   const draftBytes = new TextEncoder().encode(draft).length
   const submit = () => {
-    if (!draft.trim() || busy || uncertain) return
+    // P7-O2: `executing` blocks the send on the same terms as `busy`/`uncertain`. The backend
+    // already refuses it (`isIdleFirstSend`, session-prompt-dispatch.ts:46 — a running turn makes
+    // `execution !== 'idle'`, so the send would come back `session-send-not-idle`); blocking it
+    // here keeps the button honest instead of round-tripping to a refusal.
+    if (!draft.trim() || busy || uncertain || executing) return
     void onAction('send')
   }
+  // P7-O2: named send readiness — the reason the send button is blocked, for honest UX.
+  // `null` = sendable. The order is the precedence when several hold at once.
+  const sendBlocked: string | null =
+    executing ? '执行中' :
+    uncertain ? '结果未知' :
+    !draft.trim() ? null :
+    busy ? '正在处理' :
+    null
   return <div className="home-composer">
     <div className="composer composer-with-context">
       <textarea aria-label="任务输入" placeholder="描述你想完成的任务…" value={draft}
@@ -1089,15 +1180,17 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
         }} />
       <div className="composer-toolbar"><div className="composer-tools">
         <ContextMenu notice={setNotice} {...(workspaceRoot === undefined ? {} : { workspaceRoot })} />
-        <ModelSelector controller={modelRoutesController} />
+        <ModelSelector controller={modelRoutesController} {...(catalogDefault !== undefined ? { initialDefault: catalogDefault } : {})} />
       </div>
         {executing && <button className="text-button" aria-label="停止生成" disabled={busy || uncertain} onClick={() => { void onAction('stop') }}>停止生成</button>}
         {paused && <button className="text-button" aria-label="继续会话" disabled={busy || uncertain} onClick={() => { void onAction('resume') }}>继续会话</button>}
-        <button className="send-button" aria-label="发送任务" disabled={!draft.trim() || busy || uncertain} onClick={submit}><Icon name="arrow" size={18} /></button>
+        {/* P7-O2: show named readiness on the send button's data attribute so tests and tools can see the reason without changing the accessible label. `disabled` consumes the same four conditions `submit` refuses on — previously it omitted `executing`, so a running turn left the button enabled and the click round-tripped to a backend `session-send-not-idle` refusal. */}
+        <button className="send-button" aria-label="发送任务" data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} disabled={!draft.trim() || busy || uncertain || executing} onClick={submit}><Icon name="arrow" size={18} /></button>
       </div>
+      {/* P7-O3: workspace and run-mode chips bound to real state */}
       <div className="composer-context">
-        <button onClick={() => navigate('工作区')}><Icon name="folder" size={13} />工作区待接入 <Icon name="down" size={11} /></button>
-        <button aria-label="运行模式" onClick={() => navigate('运行模式')}><Icon name="monitor" size={13} />运行模式未知</button>
+        <button onClick={() => navigate('工作区')}><Icon name="folder" size={13} />{workspaceTitle !== undefined ? workspaceTitle : '工作区待接入'} <Icon name="down" size={11} /></button>
+        <button aria-label="运行模式" onClick={() => navigate('运行模式')}><Icon name="monitor" size={13} />{runMode !== undefined ? runMode : '运行模式未知'}</button>
       </div>
       {draftBytes > DRAFT_BYTE_NOTICE_AT && <p className="composer-byte-note" role="note">
         草稿当前 {draftBytes} 字节；发送请求总上限 4096 字节（含事项与工作区字段），超出会被本地拒绝，草稿保留。
@@ -1139,12 +1232,36 @@ export function DesktopPage({
     action().then((result) => { refreshNow(); return result })
   const [accountRead, setAccountRead] = useState<DesktopBootstrapRead | { readonly kind: 'loading' }>({ kind: 'loading' })
   const [accountBusy, setAccountBusy] = useState(false)
+  const [loginConverging, setLoginConverging] = useState(false)
   const refreshAccount = async () => {
     setAccountRead({ kind: 'loading' })
     const next = await readBootstrap().catch((): DesktopBootstrapRead => ({ kind: 'unavailable', code: null }))
     setAccountRead(next)
   }
   useEffect(() => { void refreshAccount() }, [readBootstrap])
+  // P7-O1: main's login route blocks on the whole browser consent flow, so the renderer's login
+  // fetch is still in flight while the user is in the system browser — the account projection never
+  // reaches `pending` in that window. The convergence poll therefore keys on INTENT (a login was
+  // fired and has not resolved), not on an observed pending state: it re-reads the bootstrap
+  // (read-only — never triggers login, ADR-0266 D4) until it flips to signed-in, then pulls the
+  // authoritative state once. Bounded by a max attempt count; unmount or resolution stops it.
+  useEffect(() => {
+    if (!loginConverging) return undefined
+    let attempts = 0
+    const timer = setInterval(() => {
+      attempts += 1
+      if (attempts > ACCOUNT_CONVERGENCE_MAX_ATTEMPTS) { clearInterval(timer); setLoginConverging(false); return }
+      void readBootstrap()
+        .then((next) => {
+          if (next.kind === 'read') {
+            setAccountRead(next)
+            if (next.state.auth === 'signed-in') { clearInterval(timer); setLoginConverging(false); refreshNow() }
+          }
+        })
+        .catch(() => undefined)
+    }, ACCOUNT_CONVERGENCE_INTERVAL_MS)
+    return () => clearInterval(timer)
+  }, [loginConverging, readBootstrap, refreshNow])
   // Display facts apply to the whole desktop, not only the Settings route. Reading at mount keeps
   // root theme/density tokens authoritative even when Settings has not been opened yet.
   useEffect(() => { void preferencesController.refresh() }, [preferencesController])
@@ -1153,17 +1270,33 @@ export function DesktopPage({
   const actOnAccount = async (action: 'login' | 'logout') => {
     if (accountBusy) return
     setAccountBusy(true)
+    if (action === 'login') setLoginConverging(true)
     try {
+      // P7-O1: the login route blocks on the full OIDC consent flow (OIDC_LOGIN_TIMEOUT_MS =
+      // 5 min), so a 5 s client abort would cut every real login and mislabel it as "not
+      // delivered". The login request therefore carries no client deadline — main's own login
+      // timeout is the one deadline. Logout stays bounded by the request timeout.
       const response = await fetch(action === 'login' ? SAGE_LOGIN_PATH : SAGE_LOGOUT_PATH, {
         method: action === 'login' ? 'GET' : 'POST',
         cache: 'no-store',
-        signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+        ...(action === 'login' ? {} : { signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS) }),
       })
       const receipt: unknown = await response.json().catch(() => undefined)
       if (action === 'login') {
-        setNotice(response.ok
-          ? '登录请求已发出；完成情况以服务回执与系统浏览器为准。'
-          : `登录未受理（${receiptCode(receipt) ?? 'unknown'}）；本地状态未改变。`)
+        // Main answers a failed login with HTTP 200 + a named code, so `response.ok` alone would
+        // read a refusal as success. Classify by the receipt: a named code is the honest refusal;
+        // only the signed-in receipt (or a truly opaque ok) is "accepted".
+        const code = receiptCode(receipt)
+        setLoginConverging(false)
+        if (code !== null) {
+          setNotice(`登录未受理（${code}）；本地状态未改变。`)
+        } else if (receipt !== null && typeof receipt === 'object'
+          && (receipt as { readonly auth?: unknown }).auth === 'signed-in') {
+          setNotice('登录成功；正在同步状态。')
+          withdraw()
+        } else {
+          setNotice('登录请求已发出；完成情况以系统浏览器为准，状态将自动收敛。')
+        }
       } else if (response.ok && receipt !== null && typeof receipt === 'object'
         && (receipt as { readonly auth?: unknown }).auth === 'signed-out') {
         setNotice('已退出登录；本地状态已撤回。')
@@ -1172,7 +1305,9 @@ export function DesktopPage({
         setNotice('退出未确认；状态以重新读取为准。')
       }
     } catch {
-      setNotice('账号操作未能送达服务，本地状态未改变。')
+      // A client-side abort (e.g. the window navigating away) must not be reported as "not
+      // delivered" while the browser flow may still be running; the convergence poll will settle it.
+      setNotice('登录请求已发出；完成情况以系统浏览器为准，状态将自动收敛。')
     } finally {
       setAccountBusy(false)
       void refreshAccount()
@@ -1187,15 +1322,21 @@ export function DesktopPage({
     changeDraft(text)
     setNotice('建议已填入草稿，尚未发送。')
   }
+  // P7-O3: one home for the bound workspace. The projection is read exactly once here; the
+  // sidebar row, the composer chip and the home card all render from this same value.
+  // `undefined` title means "not yet read" and each consumer renders its own named fallback —
+  // never a literal baked into the read path.
+  const boundWorkspace = workspaceSummaryOf(state)
+  const boundWorkspaceTitle = boundWorkspace.bound ? boundWorkspace.title : undefined
   return <div className="sage-desktop product-window">
-    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} />
+    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} />
     <main className="product-surface" aria-label="Sage 桌面">
       <div className="home-page"><div className="home-top"><span />
         <button className="text-button" onClick={() => navigate('移动端')}><Icon name="monitor" size={15} />下载移动端 <Icon name="chevron" size={12} /></button>
       </div>
         <ReadStatus state={state} retry={retry} busy={busy} />
         {page === '新任务'
-          ? (session === undefined ? <HomeContent navigate={navigate} suggest={suggest} workspace={workspaceSummaryOf(state)} />
+          ? (session === undefined ? <HomeContent navigate={navigate} suggest={suggest} workspace={boundWorkspace} />
             : <DesktopSessionView title={session.title} execution={session.execution} lastTurnEnd={session.lastTurnEnd}
               paused={session.paused} streamBroken={session.streamBroken} messages={session.messages}
               streaming={streamingText}
@@ -1246,13 +1387,23 @@ export function DesktopPage({
                   {...(state.kind === 'read' && state.settingsLeaves !== undefined ? { leaves: state.settingsLeaves } : {})}
                   onBack={() => navigate('新任务')}
                   {...(accountRead.kind === 'read'
-                    ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount } }
+                    ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } }
                     : {})} />
                 : <section className="welcome-content outstanding-feature"><h1>{page}</h1><p>{page in outstanding ? outstanding[page as keyof typeof outstanding] : '本页尚未接通。'}</p>
                   <button className="text-button" onClick={() => navigate('新任务')}>返回任务输入</button></section>}
         <Composer draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
           busy={busy} uncertain={uncertain} hasSession={session !== undefined}
-          executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} workspaceRoot={session?.context.workspaceRoot} onAction={actOnSession}
+          executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} workspaceRoot={session?.context.workspaceRoot}
+          workspaceTitle={boundWorkspaceTitle}
+          runMode={(() => {
+            // P7-O3: show real run-mode from the run monitor when available
+            if (state.kind !== 'read') return undefined
+            const monitor = state.monitor
+            if (monitor === undefined || monitor.state !== 'read') return undefined
+            const steps = monitor.steps
+            return steps.state === 'running' ? '运行中' : steps.state === 'idle' ? '空闲' : undefined
+          })()}
+          onAction={actOnSession}
           modelRoutesController={modelRoutesController} />
       </div>
     </main>

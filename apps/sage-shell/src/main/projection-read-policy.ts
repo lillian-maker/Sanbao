@@ -34,10 +34,18 @@ export interface ProjectionReadPolicyPorts {
 }
 
 export interface ProjectionReadPolicy {
+  /** Selection-time read authority. An allow mints a new actor scope for the active context.
+   *  P0-5-T2a: `unavailable` carries a named cause when one is known (e.g. a missing policy
+   *  file), so callers can pass it to the route instead of reporting a generic refusal. */
   readonly authorizeMatterRead: (request: {
     readonly sessionRef: string
     readonly matterId: string
-  }) => { readonly state: 'allowed'; readonly actorScopeRef: string } | { readonly state: 'denied' } | undefined
+  }) => MatterReadDecision<{ readonly state: 'allowed'; readonly actorScopeRef: string }> | undefined
+  /** Read-only grant check for pre-selection local writes. It never mutates the selection ledger. */
+  readonly checkMatterRead: (request: {
+    readonly sessionRef: string
+    readonly matterId: string
+  }) => MatterReadDecision<{ readonly state: 'allowed' }> | undefined
   readonly authorizeProjectionRead: (request: {
     readonly sessionRef: string
     readonly matterId: string
@@ -47,6 +55,17 @@ export interface ProjectionReadPolicy {
     | { readonly state: 'denied' }
     | undefined
 }
+
+/**
+ * P0-5-T2a: a matter-read answer. `denied` is a definite no; `unavailable` means the question
+ * could not be answered (an unreadable policy file is the case this ticket exists for) and may
+ * carry the policy kernel's own named code. `undefined` stays reserved for "no session at all",
+ * which callers already map onto their own identity refusal.
+ */
+type MatterReadDecision<Allowed> =
+  | Allowed
+  | { readonly state: 'denied' }
+  | { readonly state: 'unavailable'; readonly code?: string }
 
 interface BoundScope {
   readonly sessionRef: string
@@ -60,9 +79,14 @@ function windowActive(validFrom: string, expiresAt: string, evaluatedAt: string)
   return Date.parse(validFrom) <= evaluated && evaluated < Date.parse(expiresAt)
 }
 
-function isDenied(value: { readonly state: 'allowed' } | { readonly state: 'denied' } | undefined):
-  value is { readonly state: 'denied' } {
+function isDenied(value: { readonly state: string } | undefined): value is { readonly state: 'denied' } {
   return value !== undefined && value.state === 'denied'
+}
+
+/** P0-5-T2a: an `unavailable` decision carries the cause; callers forward it instead of a generic no. */
+function isUnavailable(value: { readonly state: string } | undefined):
+  value is { readonly state: 'unavailable'; readonly code?: string } {
+  return value !== undefined && value.state === 'unavailable'
 }
 
 export function createProjectionReadPolicy(ports: ProjectionReadPolicyPorts): ProjectionReadPolicy {
@@ -85,12 +109,14 @@ export function createProjectionReadPolicy(ports: ProjectionReadPolicyPorts): Pr
   function evaluateGrant(wanted: { readonly operation: string; readonly actionScope: string }):
     | { readonly state: 'allowed'; readonly policyDigest: string }
     | { readonly state: 'denied' }
+    | { readonly state: 'unavailable'; readonly code: string }
     | undefined {
     const session = ports.vault.identitySession()
     if (session === null) return undefined
     if (!windowActive(session.authenticatedAt, session.expiresAt, ports.now())) return { state: 'denied' }
     const load = loadOrganizationPolicy(input)
-    if (load.kind === 'unavailable') return undefined
+    // P0-5-T2a: a missing policy file is a *named* unavailability, not an anonymous one.
+    if (load.kind === 'unavailable') return { state: 'unavailable', code: 'policy-provider-unavailable' }
     if (load.kind === 'invalid') return { state: 'denied' }
     const { policy } = load
     if (!windowActive(policy.validFrom, policy.expiresAt, ports.now())) return { state: 'denied' }
@@ -112,12 +138,25 @@ export function createProjectionReadPolicy(ports: ProjectionReadPolicyPorts): Pr
       const decision = evaluateGrant(SELECTION_READ)
       if (decision === undefined) return undefined
       if (isDenied(decision)) return { state: 'denied' }
+      // P0-5-T2a: forward the named cause (e.g. a missing policy file) instead of a generic no.
+      if (isUnavailable(decision)) return decision
       // Each granted selection binds its own scope; the ledger keeps the latest per (session, matter).
       const actorScopeRef = `scope:${randomUUID()}`
       ledger.set(key(request.sessionRef, request.matterId), {
         sessionRef: request.sessionRef, matterId: request.matterId, actorScopeRef, policyDigest: decision.policyDigest,
       })
       return { state: 'allowed', actorScopeRef }
+    },
+
+    checkMatterRead(request) {
+      const session = currentSession()
+      if (session === null) return undefined
+      if (session.sessionRef !== request.sessionRef) return { state: 'denied' }
+      const decision = evaluateGrant(SELECTION_READ)
+      if (decision === undefined) return undefined
+      if (isDenied(decision)) return { state: 'denied' }
+      if (isUnavailable(decision)) return decision
+      return { state: 'allowed' }
     },
 
     authorizeProjectionRead(request) {
@@ -131,6 +170,9 @@ export function createProjectionReadPolicy(ports: ProjectionReadPolicyPorts): Pr
       const decision = evaluateGrant({ operation: request.operation, actionScope: PROJECTION_ACTION_SCOPE })
       if (decision === undefined) return undefined
       if (isDenied(decision)) return { state: 'denied' }
+      // P0-5-T2a: projection reads keep their existing shape (unanswerable → undefined → the
+      // caller's own unavailable). Only the four ticket entries carry a named policy code.
+      if (isUnavailable(decision)) return undefined
       const bound = ledger.get(key(request.sessionRef, request.matterId))
       if (bound === undefined) return { state: 'denied' }
       if (decision.policyDigest !== bound.policyDigest) return { state: 'denied' }

@@ -317,7 +317,15 @@ describe('Electron 43.3 single-frame caller-binding preflight', () => {
 
     expect(process.env.ELECTRON_RUN_AS_NODE).toBe('1')
     expect(process.versions.electron).toBe('43.3.0')
-    expect(run).toMatchObject({ exitCode: 0, signal: null })
+    const diagnosis = JSON.stringify({
+      fatal: result.fatal,
+      failures: result.failures,
+      harnessErrors: result.harnessErrors,
+      pendingOperation: result.operations.find((entry) => entry.caseId === 'pending-before-contamination'),
+      pendingEvents: result.operationEvents.filter((entry) => entry.caseId === 'pending-before-contamination'),
+      contaminationEvents: result.generationEvents.filter((entry) => entry.caseId === 'pending-contamination-child'),
+    })
+    expect(run, diagnosis).toMatchObject({ exitCode: 0, signal: null })
     expect(result).toMatchObject({
       schemaVersion: 1,
       outcome: 'pass',

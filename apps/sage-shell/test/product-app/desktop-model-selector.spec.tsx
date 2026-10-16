@@ -71,7 +71,7 @@ async function mount(controller?: ModelRoutesController) {
 }
 
 function trigger(container: HTMLElement): HTMLButtonElement {
-  return container.querySelector<HTMLButtonElement>('button[aria-label="模型"]')!
+  return container.querySelector<HTMLButtonElement>('button[aria-label="默认模型"]')!
 }
 
 function click(element: HTMLElement): void {
@@ -90,6 +90,18 @@ describe('ADR-0340: the composer model selector', () => {
     expect(container.querySelector('[data-model-selector="composer"]')).toBeNull()
   })
 
+  it('names the composer control as an instance default, never a matter-level model choice', async () => {
+    const { controller } = stubController()
+    const { container } = await mount(controller)
+    expect(trigger(container).textContent).toContain('默认模型')
+    await openMenu(container)
+    const menu = container.querySelector('[role="menu"]')!
+    expect(menu.getAttribute('aria-label')).toBe('切换默认模型')
+    expect(menu.textContent).toContain('本机默认模型')
+    expect(menu.textContent).toContain('不更改当前事项')
+    expect(menu.textContent).not.toContain('事项模型已切换')
+  })
+
   it('shows the current model by display name and opens the grouped catalog', async () => {
     const { controller } = stubController()
     const { container } = await mount(controller)
@@ -97,14 +109,14 @@ describe('ADR-0340: the composer model selector', () => {
     expect(trigger(container).textContent).toContain('模型')
     await openMenu(container)
     expect(trigger(container).textContent).toContain('Flash')
-    const menu = container.querySelector('[role="menu"][aria-label="选择模型"]')!
+    const menu = container.querySelector('[role="menu"][aria-label="切换默认模型"]')!
     const groups = menu.querySelectorAll('[role="group"]')
     expect(groups).toHaveLength(2)
     expect(groups[0]!.getAttribute('aria-label')).toBe('DeepSeek')
     const current = menu.querySelector('[role="menuitemradio"][aria-checked="true"]')!
     expect(current.textContent).toContain('Flash')
     expect(menu.textContent).toContain('Broken Gateway：connection refused')
-    expect(menu.textContent).toContain('已有回合的会话保持其首次使用的模型')
+    expect(menu.textContent).toContain('不更改当前事项或已有会话回合的模型')
   })
 
   it('switches the default with the exact selection and reapplies the new name', async () => {

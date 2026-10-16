@@ -115,11 +115,13 @@ export async function readWorkspaceList(
   let state = EMPTY
   let frames = 0
   let unapplied = 0
+  let hasBaseline = false
   let outcome: { readonly ok: true } | { readonly ok: false, readonly code: string }
   try {
     const answer = await stream('workspace/follow', [], (frame) => {
       frames += 1
       const folded = applyWorkspaceFrame(state, frame)
+      if (folded.applied && isRecord(frame) && frame.type === 'baseline') hasBaseline = true
       state = folded.state
       if (!folded.applied) unapplied += 1
     })
@@ -135,8 +137,8 @@ export async function readWorkspaceList(
   const byId = new Map(state.entries.map((entry) => [entry.workspaceId, entry]))
   const ordered = state.order.map((id) => byId.get(id)).filter((entry): entry is WorkspaceEntry => entry !== undefined)
   const trailing = state.entries.filter((entry) => !state.order.includes(entry.workspaceId))
-  if (!outcome.ok) {
-    return { source: 'workspace-follow', state: 'unavailable', reason: outcome.code as WorkspaceListStatus['reason'], entries: [], order: [], archivedSessions: 0, frames, unapplied }
+  if (!outcome.ok || !hasBaseline) {
+    return { source: 'workspace-follow', state: 'unavailable', reason: outcome.ok ? 'not-read' : outcome.code as WorkspaceListStatus['reason'], entries: [], order: [], archivedSessions: 0, frames, unapplied }
   }
   return {
     source: 'workspace-follow',

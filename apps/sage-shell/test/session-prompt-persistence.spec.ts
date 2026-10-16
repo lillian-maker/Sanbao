@@ -288,6 +288,7 @@ function assemblePort(options: {
   readonly readIdentitySession?: () => unknown
   readonly readFrame?: () => unknown
   readonly runtimeEffective?: () => unknown
+  readonly readSendState?: (() => unknown) | null
   readonly readObservedTurnEndEdge?: () => Promise<string | null | undefined>
   readonly attempts?: ReturnType<typeof createSessionPromptAttemptStore>
 }) {
@@ -311,6 +312,7 @@ function assemblePort(options: {
     readIdentitySession: (options.readIdentitySession ?? (() => ({ sessionRef: 'session:active' }))) as never,
     readFrame: (options.readFrame ?? (() => ({ generation: 7, ready: true, contaminated: false }))) as never,
     runtimeEffective: (options.runtimeEffective ?? (() => OBSERVED)) as never,
+    ...(options.readSendState === null ? {} : { readSendState: (options.readSendState ?? (() => ({ state: 'no-session', execution: 'idle', paused: false, pending: [] }))) as never }),
     readObservedTurnEndEdge: options.readObservedTurnEndEdge ?? (async () => '4:completed'),
     now: () => '2026-10-10T15:00:00.000Z',
   })
@@ -359,6 +361,44 @@ describe('the real persistence step (ADR-0288)', () => {
     if (evidenceRecord.kind === 'loaded') {
       expect(evidenceRecord.record.strictReplay?.outcome).toBe('equivalent')
     }
+  })
+
+  it('refuses executing, steer, unreadable, and deferred sends without creating an active Attempt', async () => {
+    const harness = await seededHarness('idle-only')
+    const base = { root: harness.root, home: harness.home, publication: harness.publication.publication }
+    for (const [name, status] of [
+      ['executing', { state: 'read', execution: 'executing', paused: false, pending: [], queue: { state: 'read', occurrences: [] } }],
+      ['paused', { state: 'read', execution: 'idle', paused: true, pending: [], queue: { state: 'read', occurrences: [] } }],
+      ['queued', { state: 'read', execution: 'idle', paused: false, pending: [], queue: { state: 'read', occurrences: [{ queueItemId: 'another' }] } }],
+      ['unavailable', { state: 'unavailable' }],
+    ] as const) {
+      expect(await assemblePort({ ...base, readSendState: () => status })(requestWith(harness.evidence)), name)
+        .toEqual({ state: 'unavailable' })
+    }
+    expect(await assemblePort({ ...base, readSendState: null })(requestWith(harness.evidence)))
+      .toEqual({ state: 'unavailable' })
+    const steer = requestWith(harness.evidence)
+    steer.intent.payload = { text: 'run', mode: 'steer' }
+    expect(await assemblePort(base)(steer)).toEqual({ state: 'unavailable' })
+    const loaded = harness.raw.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(projectBusinessMatter(loaded.matter).activeAttemptId).toBeUndefined()
+  })
+
+  it('rechecks idle before appending after the asynchronous baseline read', async () => {
+    const harness = await seededHarness('moved-to-executing')
+    let reads = 0
+    const port = assemblePort({
+      root: harness.root, home: harness.home, publication: harness.publication.publication,
+      readSendState: () => ++reads === 1
+        ? { state: 'no-session', execution: 'idle', paused: false, pending: [] }
+        : { state: 'read', execution: 'executing', paused: false, pending: [], queue: { state: 'read', occurrences: [] } },
+    })
+    expect(await port(requestWith(harness.evidence))).toEqual({ state: 'unavailable' })
+    expect(reads).toBe(2)
+    const loaded = harness.raw.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(projectBusinessMatter(loaded.matter).activeAttemptId).toBeUndefined()
   })
 
   it('fails closed on moved facts, missing providers and fabricated evidence without writing anything', async () => {

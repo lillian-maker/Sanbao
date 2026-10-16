@@ -16,6 +16,8 @@ import type { SageActionIntentV2 } from './command-contracts.js'
 export interface ActionConfirmationFacts {
   /** The execution environment main sees for this action now; null = none chosen (not "unknown"). */
   readonly environmentRef: string | null
+  /** Draft content revision is checked at consumption, even if the fields return to old values. */
+  readonly draftVersion?: number
 }
 
 export interface ActionConfirmationResource {
@@ -87,7 +89,7 @@ export function createActionConfirmationStore(deps: { readonly now: () => string
   const records = new Map<string, ConfirmationRecord>()
   const nextId = deps.nextId ?? randomUUID
   const fingerprintOf = (intent: SageActionIntentV2, facts: ActionConfirmationFacts): string =>
-    createHash('sha256').update(`${canonicalIntent(intent)}|${JSON.stringify([facts.environmentRef])}`).digest('hex')
+    createHash('sha256').update(`${canonicalIntent(intent)}|${JSON.stringify([facts.environmentRef, facts.draftVersion ?? null])}`).digest('hex')
   return {
     prepare(intent, facts) {
       const confirmationId = nextId()

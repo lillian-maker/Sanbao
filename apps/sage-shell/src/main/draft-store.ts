@@ -13,9 +13,10 @@
  * selected fragments into the custody action (ADR-0201), and the draft only records the receipt
  * the custody side returned.
  */
-import { createCipheriv, createDecipheriv, randomBytes } from 'node:crypto'
+import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { isDeviceDraftId } from '../appservice/draft-custody-admission.js'
 
 const FILE_VERSION = 1
 const KEY_BYTES = 32
@@ -43,7 +44,10 @@ export interface DraftHistoryEntry {
 export interface DraftAttempt {
   readonly correlation: string
   readonly at: string
-  readonly state: 'pending' | 'unknown' | 'failed'
+  readonly state: 'pending' | 'dispatching' | 'unknown' | 'failed'
+  /** Monotonic content revision for prepared claims; legacy attempts lack this binding. */
+  readonly draftVersion?: number
+  readonly intentDigest?: string
 }
 
 export interface DraftRecord {
@@ -57,6 +61,8 @@ export interface DraftRecord {
   readonly status: 'editing' | 'converted'
   /** Set only from the custody receipt; a local id is never written here (ADR-0201). */
   readonly matterRef: string | null
+  /** Monotonic content revision; absent only on records written before prepared claims. */
+  readonly contentRevision?: number
   readonly createdAt: string
   readonly updatedAt: string
 }
@@ -66,6 +72,8 @@ export interface DraftConversionRequest {
   readonly matterId: string
   readonly revisionId: string
   readonly payload: Readonly<Record<string, string>>
+  /** Main-owned content revision at preparation time; not the formal matter revision. */
+  readonly draftVersion?: number
 }
 
 export type DraftGate =
@@ -78,13 +86,18 @@ export interface DraftStore {
   readonly create: (rawInput: string, allowed: boolean) => DraftGate | undefined
   readonly update: (draftId: string, patch: { readonly fields?: Partial<DraftFields>, readonly clarification?: string, readonly selectedEntryIds?: readonly string[] }, allowed: boolean) => DraftGate | undefined
   /** Validate the draft and build the custody action; refuses without touching the custody side. */
-  readonly prepareConversion: (draftId: string, allowed: boolean) => { readonly state: 'locked' | 'missing' | 'incomplete' | 'already-converted' } | { readonly state: 'ready', readonly request: DraftConversionRequest }
+  readonly prepareConversion: (draftId: string, allowed: boolean) => { readonly state: 'locked' | 'missing' | 'incomplete' | 'already-converted' | 'attempt-pending' | 'attempt-dispatching' | 'attempt-unknown' } | { readonly state: 'ready', readonly request: DraftConversionRequest }
   /** Record the custody receipt; the only place a matterRef is written. */
   readonly commitConversion: (draftId: string, matterRef: string) => DraftRecord | undefined
+  /** Late custody receipts may settle only the attempt they originally queried. */
+  readonly settleAttempt: (draftId: string, correlation: string, matterRef: string) => DraftRecord | undefined
   /** Ticket 003: open the attempt for one confirmation (the request's identity is its correlation). */
-  readonly beginAttempt: (draftId: string, correlation: string) => DraftRecord | undefined
+  readonly beginAttempt: (draftId: string, correlation: string, request?: DraftConversionRequest) => DraftRecord | undefined
+  /** The dispatch boundary freezes a pending request before external custody is reached. */
+  readonly markDispatched: (draftId: string, correlation: string) => DraftRecord | undefined
   /** Ticket 003: how that attempt ended — unknown stays unknown until a reconcile says otherwise. */
   readonly noteAttempt: (draftId: string, correlation: string, state: 'unknown' | 'failed') => DraftRecord | undefined
+  readonly noteMatchingAttempt: (draftId: string, correlation: string, state: 'unknown' | 'failed') => DraftRecord | undefined
   /** Ticket 003 (US-006): cancel an unsubmitted confirmation; the content is untouched. */
   readonly cancelAttempt: (draftId: string) => DraftRecord | undefined
 }
@@ -110,10 +123,11 @@ function parseRecord(value: unknown): DraftRecord | undefined {
   const fieldRecord = fields as Record<string, unknown>
   const strings = ['goal', 'deliverable', 'responsibility', 'projectRef'] as const
   if (!strings.every((key) => typeof fieldRecord[key] === 'string')) return undefined
-  if (typeof record.draftId !== 'string' || record.draftId === '') return undefined
+  if (!isDeviceDraftId(record.draftId)) return undefined
   if (typeof record.clarification !== 'string') return undefined
   if (typeof record.status !== 'string' || (record.status !== 'editing' && record.status !== 'converted')) return undefined
   if (record.matterRef !== null && typeof record.matterRef !== 'string') return undefined
+  if (record.contentRevision !== undefined && (!Number.isSafeInteger(record.contentRevision) || Number(record.contentRevision) < 0)) return undefined
   if (typeof record.createdAt !== 'string' || typeof record.updatedAt !== 'string') return undefined
   if (!Array.isArray(record.history)) return undefined
   const history: DraftHistoryEntry[] = []
@@ -129,8 +143,14 @@ function parseRecord(value: unknown): DraftRecord | undefined {
     if (raw === null || typeof raw !== 'object') return undefined
     const item = raw as Record<string, unknown>
     if (typeof item.correlation !== 'string' || item.correlation === '' || typeof item.at !== 'string') return undefined
-    if (item.state !== 'pending' && item.state !== 'unknown' && item.state !== 'failed') return undefined
-    attempt = { correlation: item.correlation, at: item.at, state: item.state }
+    if (item.state !== 'pending' && item.state !== 'dispatching' && item.state !== 'unknown' && item.state !== 'failed') return undefined
+    if (item.draftVersion !== undefined && (!Number.isSafeInteger(item.draftVersion) || Number(item.draftVersion) < 0)) return undefined
+    if (item.intentDigest !== undefined && (typeof item.intentDigest !== 'string' || !/^[0-9a-f]{64}$/u.test(item.intentDigest))) return undefined
+    attempt = {
+      correlation: item.correlation, at: item.at, state: item.state,
+      ...(item.draftVersion === undefined ? {} : { draftVersion: item.draftVersion as number }),
+      ...(item.intentDigest === undefined ? {} : { intentDigest: item.intentDigest }),
+    }
   }
   return {
     draftId: record.draftId,
@@ -145,6 +165,7 @@ function parseRecord(value: unknown): DraftRecord | undefined {
     history,
     status: record.status,
     matterRef: record.matterRef as string | null,
+    ...(record.contentRevision === undefined ? {} : { contentRevision: record.contentRevision as number }),
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
   }
@@ -152,6 +173,13 @@ function parseRecord(value: unknown): DraftRecord | undefined {
 
 function isComplete(fields: DraftFields): boolean {
   return fields.goal.trim() !== '' && fields.deliverable.trim() !== '' && fields.responsibility.trim() !== ''
+}
+
+function intentDigestOf(request: DraftConversionRequest): string {
+  return createHash('sha256').update(JSON.stringify([
+    request.draftId, request.matterId, request.revisionId,
+    Object.keys(request.payload).sort().map((key) => [key, request.payload[key]]),
+  ]), 'utf8').digest('hex')
 }
 
 /**
@@ -222,6 +250,7 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
   const seal = (record: DraftRecord): Buffer => sealer.seal(record)
 
   const open = (draftId: string): DraftRecord | undefined => {
+    if (!isDeviceDraftId(draftId)) return undefined
     const path = fileOf(draftId)
     if (!existsSync(path)) return undefined
     if (statSync(path).size > MAX_DRAFT_BYTES) return undefined
@@ -231,10 +260,12 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
   /** Enumerated only on the unlocked path: the locked gate never even lists the directory. */
   const listIds = (): string[] => {
     if (!existsSync(deps.draftsDir)) return []
-    return readdirSync(deps.draftsDir).filter((name) => name.endsWith('.draft')).map((name) => name.slice(0, -'.draft'.length)).sort()
+    return readdirSync(deps.draftsDir).filter((name) => name.endsWith('.draft'))
+      .map((name) => name.slice(0, -'.draft'.length)).filter(isDeviceDraftId).sort()
   }
 
   const write = (record: DraftRecord): void => {
+    if (!isDeviceDraftId(record.draftId)) throw new Error('sage shell: invalid draft id')
     mkdirSync(deps.draftsDir, { recursive: true, mode: 0o700 })
     const path = fileOf(record.draftId)
     const temporary = `${path}.tmp`
@@ -258,8 +289,10 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
     create(rawInput, allowed) {
       if (!allowed) return { state: 'locked' }
       const timestamp = deps.now()
+      const draftId = `draft-${deps.nextId()}`
+      if (!isDeviceDraftId(draftId)) return undefined
       const record: DraftRecord = {
-        draftId: `draft-${deps.nextId()}`,
+        draftId,
         // US-010: the organized result never lands in the fields. Only the user's own update fills
         // them, so a fresh draft carries the raw input as history and nothing else.
         fields: emptyFields(),
@@ -267,6 +300,7 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
         history: [{ entryId: `entry-${deps.nextId()}`, text: rawInput, selected: false }],
         status: 'editing',
         matterRef: null,
+        contentRevision: 0,
         createdAt: timestamp,
         updatedAt: timestamp,
       }
@@ -278,6 +312,7 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
       const existing = open(draftId)
       if (existing === undefined) return undefined
       if (existing.status === 'converted') return { state: 'ready', drafts: [existing] }
+      if (existing.attempt !== undefined && existing.attempt.state !== 'failed') return undefined
       const next: DraftRecord = {
         ...existing,
         fields: patch.fields === undefined ? existing.fields : { ...existing.fields, ...patch.fields },
@@ -285,6 +320,7 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
         history: patch.selectedEntryIds === undefined
           ? existing.history
           : existing.history.map((entry) => ({ ...entry, selected: patch.selectedEntryIds?.includes(entry.entryId) ?? entry.selected })),
+        contentRevision: (existing.contentRevision ?? 0) + 1,
         updatedAt: deps.now(),
       }
       write(next)
@@ -296,12 +332,14 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
       if (draft === undefined) return { state: 'missing' }
       // "重开不重复创建": a converted draft never reaches the custody side a second time.
       if (draft.status === 'converted') return { state: 'already-converted' }
+      if (draft.attempt !== undefined && draft.attempt.state !== 'failed') return { state: `attempt-${draft.attempt.state}` }
       if (!isComplete(draft.fields)) return { state: 'incomplete' }
       const attached = draft.history.filter((entry) => entry.selected).map((entry) => entry.text)
       return {
         state: 'ready',
         request: {
           draftId,
+          draftVersion: draft.contentRevision ?? 0,
           matterId: `draft:${draftId}`,
           // The revision counter is the draft's own conversion attempt count in identity form; the
           // custody side owns the formal revision identity (ADR-0201).
@@ -326,11 +364,46 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
       write(next)
       return next
     },
-    beginAttempt(draftId, correlation) {
+    settleAttempt(draftId, correlation, matterRef) {
       const existing = open(draftId)
-      if (existing === undefined) return undefined
-      if (existing.status === 'converted') return existing
-      const next: DraftRecord = { ...existing, attempt: { correlation, at: deps.now(), state: 'pending' }, updatedAt: deps.now() }
+      if (existing === undefined || existing.status !== 'editing'
+        || existing.attempt?.correlation !== correlation) return undefined
+      const attempt = existing.attempt
+      if (attempt.draftVersion === undefined || attempt.intentDigest === undefined) {
+        if (attempt.draftVersion !== undefined || attempt.intentDigest !== undefined
+          || !['pending', 'dispatching', 'unknown'].includes(attempt.state)) return undefined
+      } else if (attempt.state !== 'dispatching' || attempt.draftVersion !== (existing.contentRevision ?? 0)) return undefined
+      const next: DraftRecord = { ...existing, status: 'converted', matterRef, updatedAt: deps.now() }
+      delete (next as { attempt?: DraftAttempt }).attempt
+      write(next)
+      return next
+    },
+    beginAttempt(draftId, correlation, request) {
+      const existing = open(draftId)
+      if (existing === undefined || existing.status === 'converted') return undefined
+      if (existing.attempt !== undefined && existing.attempt.state !== 'failed') return undefined
+      const prepared = this.prepareConversion(draftId, true)
+      if (prepared.state !== 'ready') return undefined
+      if (request !== undefined && (
+        request.draftId !== draftId || request.draftVersion !== prepared.request.draftVersion
+        || intentDigestOf(request) !== intentDigestOf(prepared.request)
+      )) return undefined
+      const next: DraftRecord = {
+        ...existing,
+        attempt: {
+          correlation, at: deps.now(), state: 'pending',
+          ...(request === undefined ? {} : { draftVersion: request.draftVersion, intentDigest: intentDigestOf(request) }),
+        },
+        updatedAt: deps.now(),
+      }
+      write(next)
+      return next
+    },
+    markDispatched(draftId, correlation) {
+      const existing = open(draftId)
+      if (existing === undefined || existing.status !== 'editing'
+        || existing.attempt?.correlation !== correlation || existing.attempt.state !== 'pending') return undefined
+      const next: DraftRecord = { ...existing, attempt: { ...existing.attempt, state: 'dispatching' }, updatedAt: deps.now() }
       write(next)
       return next
     },
@@ -339,7 +412,18 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
       if (existing === undefined) return undefined
       // Only the attempt that is actually open may be updated: a stale answer never rewrites a
       // newer request's state.
-      if (existing.attempt === undefined || existing.attempt.correlation !== correlation) return existing
+      if (existing.attempt === undefined || existing.attempt.correlation !== correlation
+        || existing.status !== 'editing' || existing.attempt.state === 'failed') return existing
+      if (existing.attempt.state === state) return existing
+      const next: DraftRecord = { ...existing, attempt: { ...existing.attempt, state }, updatedAt: deps.now() }
+      write(next)
+      return next
+    },
+    noteMatchingAttempt(draftId, correlation, state) {
+      const existing = open(draftId)
+      if (existing === undefined || existing.status !== 'editing'
+        || existing.attempt?.correlation !== correlation || existing.attempt.state === 'failed') return undefined
+      if (existing.attempt.state === state) return existing
       const next: DraftRecord = { ...existing, attempt: { ...existing.attempt, state }, updatedAt: deps.now() }
       write(next)
       return next

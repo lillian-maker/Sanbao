@@ -82,6 +82,7 @@ describe('opening an edit draft from a reference (US-140)', () => {
     // An unavailable shelf says so instead of showing an empty one.
     const empty = await bootSagePage(payload({ state: 'unavailable', drafts: [] }))
     expect(empty.node('edit-draft-note').textContent).toContain('未核验')
+    expect(empty.node('edit-draft-note').textContent).not.toContain('存储')
   })
 })
 
@@ -199,5 +200,174 @@ describe('the writeback card and its confirm click (US-143/127)', () => {
     expect(harness.node('edit-draft-note').textContent).toContain('已变化')
     await harness.refresh()
     expect(harness.node('edit-draft-note').textContent).toContain('已变化')
+  })
+})
+
+describe('create and update response notices (US-140/141)', () => {
+  it('keeps a refusal visible after polling', async () => {
+    const harness = await bootSagePage(
+      payload({ state: 'read', drafts: [draft()] }),
+      { '/.sage/edit-drafts/create': { state: 'refused', code: 'source-changed' } },
+    )
+    setLinkSelection('matter:1', '')
+    const draftButton = harness.node('file-references').querySelector('[data-file-action="draft"]')!
+    harness.node('file-references').dispatch('click', { target: draftButton })
+    await harness.settle()
+    expect(harness.node('edit-draft-note').textContent).toContain('引用建立后源文件已变化')
+
+    await harness.refresh()
+    expect(harness.node('edit-draft-note').textContent).toContain('引用建立后源文件已变化')
+  })
+
+  it.each(['unavailable', 'denied', 'stale'] as const)('shows a fixed %s admission denial without exposing its metadata', async (state) => {
+    const harness = await bootSagePage(
+      payload({ state: 'read', drafts: [draft()] }),
+      { '/.sage/edit-drafts/create': {
+        state, code: `projection-read-${state}`, stage: 'private-stage', retryable: state === 'unavailable', correlation: 'private-correlation',
+      } },
+    )
+    setLinkSelection('matter:1', '')
+    const draftButton = harness.node('file-references').querySelector('[data-file-action="draft"]')!
+    harness.node('file-references').dispatch('click', { target: draftButton })
+    await harness.settle()
+    expect(harness.node('edit-draft-note').textContent).toContain('修改稿当前不可用')
+    expect(harness.node('edit-draft-note').textContent).not.toContain('private-stage')
+    expect(harness.node('edit-draft-note').textContent).not.toContain('private-correlation')
+    await harness.refresh()
+    expect(harness.node('edit-draft-note').textContent).toContain('修改稿当前不可用')
+  })
+
+  it('uses a neutral unavailable message for an unwired draft route', async () => {
+    const harness = await bootSagePage(
+      payload({ state: 'read', drafts: [draft()] }),
+      { '/.sage/edit-drafts/create': { state: 'refused', code: 'edit-draft-unavailable' } },
+    )
+    setLinkSelection('matter:1', '')
+    const draftButton = harness.node('file-references').querySelector('[data-file-action="draft"]')!
+    harness.node('file-references').dispatch('click', { target: draftButton })
+    await harness.settle()
+    expect(harness.node('edit-draft-note').textContent).toContain('修改稿当前不可用')
+    expect(harness.node('edit-draft-note').textContent).not.toContain('存储')
+  })
+
+  it('clears a refusal after a valid create response', async () => {
+    let calls = 0
+    const harness = await bootSagePage(
+      payload({ state: 'read', drafts: [draft()] }),
+      {
+        '/.sage/edit-drafts/create': () => {
+          calls += 1
+          return calls === 1 ? { state: 'refused', code: 'source-changed' } : { state: 'created', draft: draft() }
+        },
+      },
+    )
+    setLinkSelection('matter:1', '')
+    const clickCreate = async (): Promise<void> => {
+      const draftButton = harness.node('file-references').querySelector('[data-file-action="draft"]')!
+      harness.node('file-references').dispatch('click', { target: draftButton })
+      await harness.settle()
+    }
+    await clickCreate()
+    expect(harness.node('edit-draft-note').textContent).toContain('引用建立后源文件已变化')
+    await clickCreate()
+    expect(harness.node('edit-draft-note').textContent).not.toContain('引用建立后源文件已变化')
+  })
+
+  it('clears a refusal after a valid update response', async () => {
+    let calls = 0
+    const harness = await bootSagePage(
+      payload({ state: 'read', drafts: [draft()] }),
+      {
+        '/.sage/edit-drafts/update': () => {
+          calls += 1
+          return calls === 1 ? { state: 'refused', code: 'draft-not-found' } : { state: 'updated', draft: draft() }
+        },
+      },
+    )
+    const save = async (): Promise<void> => {
+      harness.node('edit-draft-save').dispatch('click')
+      await harness.settle()
+    }
+    await save()
+    expect(harness.node('edit-draft-note').textContent).toContain('这份修改稿不在本次运行的记录里')
+    await save()
+    expect(harness.node('edit-draft-note').textContent).not.toContain('这份修改稿不在本次运行的记录里')
+  })
+
+  it('rejects a claimed create success with no draft shape', async () => {
+    const harness = await bootSagePage(
+      payload({ state: 'read', drafts: [draft()] }),
+      { '/.sage/edit-drafts/create': { state: 'created', draft: { draftId: 'draft-1' } } },
+    )
+    setLinkSelection('matter:1', '')
+    const draftButton = harness.node('file-references').querySelector('[data-file-action="draft"]')!
+    harness.node('file-references').dispatch('click', { target: draftButton })
+    await harness.settle()
+    expect(harness.node('edit-draft-note').textContent).toContain('修改稿响应格式无法识别')
+  })
+
+  it('keeps a refusal when the response uses the wrong success state', async () => {
+    let calls = 0
+    const harness = await bootSagePage(
+      payload({ state: 'read', drafts: [draft()] }),
+      {
+        '/.sage/edit-drafts/create': () => {
+          calls += 1
+          return calls === 1 ? { state: 'refused', code: 'source-changed' } : { state: 'updated', draft: draft() }
+        },
+      },
+    )
+    setLinkSelection('matter:1', '')
+    const clickCreate = async (): Promise<void> => {
+      const draftButton = harness.node('file-references').querySelector('[data-file-action="draft"]')!
+      harness.node('file-references').dispatch('click', { target: draftButton })
+      await harness.settle()
+    }
+    await clickCreate()
+    await clickCreate()
+    expect(harness.node('edit-draft-note').textContent).toContain('修改稿响应格式无法识别')
+  })
+
+  it('reports malformed response JSON separately from a network error', async () => {
+    const harness = await bootSagePage(
+      payload({ state: 'read', drafts: [draft()] }),
+      { '/.sage/edit-drafts/create': { then: (_resolve: unknown, reject: (reason: Error) => void) => reject(new SyntaxError('private-json-error')) } },
+    )
+    setLinkSelection('matter:1', '')
+    const draftButton = harness.node('file-references').querySelector('[data-file-action="draft"]')!
+    harness.node('file-references').dispatch('click', { target: draftButton })
+    await harness.settle()
+    expect(harness.node('edit-draft-note').textContent).toContain('修改稿响应格式无法识别')
+    expect(harness.node('edit-draft-note').textContent).not.toContain('private-json-error')
+  })
+
+  it('shows a fixed network failure and does not retry', async () => {
+    const harness = await bootSagePage(
+      payload({ state: 'read', drafts: [draft()] }),
+      { '/.sage/edit-drafts/create': () => { throw new Error('offline-secret') } },
+    )
+    setLinkSelection('matter:1', '')
+    const draftButton = harness.node('file-references').querySelector('[data-file-action="draft"]')!
+    harness.node('file-references').dispatch('click', { target: draftButton })
+    await harness.settle()
+    expect(harness.node('edit-draft-note').textContent).toContain('修改稿请求失败')
+    expect(harness.node('edit-draft-note').textContent).not.toContain('offline-secret')
+    expect(harness.requests).toHaveLength(1)
+    await harness.refresh()
+    expect(harness.requests).toHaveLength(1)
+    expect(harness.node('edit-draft-note').textContent).toContain('修改稿请求失败')
+  })
+
+  it.each(['secret-refusal-code', 'constructor', '__proto__'])('does not expose an unknown refusal code (%s)', async (code) => {
+    const harness = await bootSagePage(
+      payload({ state: 'read', drafts: [draft()] }),
+      { '/.sage/edit-drafts/create': { state: 'refused', code } },
+    )
+    setLinkSelection('matter:1', '')
+    const draftButton = harness.node('file-references').querySelector('[data-file-action="draft"]')!
+    harness.node('file-references').dispatch('click', { target: draftButton })
+    await harness.settle()
+    expect(harness.node('edit-draft-note').textContent).not.toContain(code)
+    expect(harness.node('edit-draft-note').textContent).toBe('修改稿请求被拒绝：这次操作没有完成。')
   })
 })

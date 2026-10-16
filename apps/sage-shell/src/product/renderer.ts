@@ -1097,13 +1097,16 @@ export function renderSageDocument(): string {
         'confirmation-required': '缺少有效的回写确认：请先「准备回写」展开确认卡。',
         'confirmation-stale': '回写确认已失效：动作、前提或版本已变化——请重新准备。',
         'confirmation-consumed': '这次确认已经用过了：一次确认只兑现一次回写，请重新准备。',
-        'edit-draft-unavailable': '这一版还没有接上修改稿存储。',
+        'edit-draft-unavailable': '修改稿当前不可用：这项能力暂时无法完成。',
         'edit-draft-create-failed': '生成修改稿时出错。',
         'edit-draft-diff-failed': '查看 Diff 时出错。',
         'edit-draft-prepare-failed': '准备回写时出错。',
         'edit-draft-writeback-failed': '回写请求出错。',
       };
-      return notes[code] ?? ('这次请求被拒绝（' + String(code === null ? '响应无法识别' : code) + '）。');
+      if (code === 'projection-read-unavailable' || code === 'projection-read-denied' || code === 'projection-read-stale') {
+        return '修改稿当前不可用：这项能力暂时无法完成。';
+      }
+      return code !== null && Object.prototype.hasOwnProperty.call(notes, code) ? notes[code] : '修改稿请求被拒绝：这次操作没有完成。';
     }
 
     function renderEditDiff() {
@@ -1135,7 +1138,7 @@ export function renderSageDocument(): string {
       if (status.state !== 'read') {
         editDraftRows.textContent = '';
         if (editDraftDetail !== null) editDraftDetail.hidden = true;
-        if (editDraftNote !== null && editDraftLocalNotice === null) editDraftNote.textContent = '未核验：这一版还没有接上修改稿存储。';
+        if (editDraftNote !== null && editDraftLocalNotice === null) editDraftNote.textContent = '未核验：修改稿当前不可用。';
         return;
       }
       editDraftRows.textContent = '';
@@ -2336,14 +2339,47 @@ export function renderSageDocument(): string {
 
     // 027 的动作：生成/保存/Diff/准备回写/确认回写/取消确认。没有任何一处直接写文件。
     async function postEditDraft(path, body) {
+      const expectedState = path === '/.sage/edit-drafts/create' ? 'created' : path === '/.sage/edit-drafts/update' ? 'updated' : null;
       try {
-        await fetchWithinDeadline(path, {
+        const response = await fetchWithinDeadline(path, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
         });
-      } catch { /* state 轮询兜底 */ }
-      queueMicrotask(() => { void refresh(); });
+        let payload;
+        try {
+          payload = await response.json();
+        } catch {
+          editDraftLocalNotice = '修改稿响应格式无法识别：这次请求没有完成。';
+          if (editDraftNote !== null) editDraftNote.textContent = editDraftLocalNotice;
+          return;
+        }
+        const draft = payload !== null && typeof payload === 'object' && payload.draft !== null && typeof payload.draft === 'object'
+          ? payload.draft
+          : null;
+        const success = response.ok && expectedState !== null
+          && payload !== null && typeof payload === 'object' && payload.state === expectedState
+          && draft !== null && typeof draft.draftId === 'string' && draft.draftId !== ''
+          && typeof draft.matterRef === 'string' && draft.matterRef !== ''
+          && typeof draft.path === 'string' && draft.path !== ''
+          && typeof draft.proposedText === 'string' && typeof draft.basedVersion === 'string' && draft.basedVersion !== '';
+        if (success) {
+          editDraftLocalNotice = null;
+        } else if (payload !== null && typeof payload === 'object'
+          && (payload.state === 'refused' || payload.state === 'unavailable' || payload.state === 'denied' || payload.state === 'stale')) {
+          editDraftLocalNotice = editDraftRefusalText(payload);
+        } else if (response.ok) {
+          editDraftLocalNotice = '修改稿响应格式无法识别：这次请求没有完成。';
+        } else {
+          editDraftLocalNotice = '修改稿请求失败：这次请求没有完成。';
+        }
+        if (editDraftNote !== null) editDraftNote.textContent = editDraftLocalNotice;
+      } catch {
+        editDraftLocalNotice = '修改稿请求失败：这次请求没有完成。';
+        if (editDraftNote !== null) editDraftNote.textContent = editDraftLocalNotice;
+      } finally {
+        queueMicrotask(() => { void refresh(); });
+      }
     }
 
     if (editDraftRows !== null) {

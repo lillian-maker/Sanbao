@@ -7,21 +7,29 @@
 // active-matter context CAS. No network, no Electron. The `selectActiveMatter` option below is a
 // deliberate replica of the wiring in `src/main/index.ts` (CTX-01B / T03), refusal mapping
 // included, so each receipt assertion pins what the gate-registered wiring actually returns.
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
+import type { FileReferenceRecord } from '../src/appservice/contracts.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createActiveMatterContext } from '../src/main/active-matter-context.js'
 import { selectActiveMatter } from '../src/main/active-matter-selection.js'
+import { createEditDrafts } from '../src/main/edit-drafts.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { createProjectionReadPolicy } from '../src/main/projection-read-policy.js'
 import type { VaultIdentitySession } from '../src/main/token-vault.js'
 
 const NOW = '2026-10-05T12:00:00.000Z'
 const CALLER = { correlation: 'read:allowed-path' } as const
+
+const versionOf = (absolutePath: string): string => {
+  const stat = statSync(absolutePath)
+  return `${Math.round(stat.mtimeMs)}:${stat.size}`
+}
 
 const SESSION: VaultIdentitySession = {
   sessionRef: 'session:one',
@@ -100,7 +108,7 @@ afterEach(async () => {
 })
 
 /** The production assembly path with fake main-owned facts. */
-async function createHarness(options: { readonly session?: VaultIdentitySession | null } = {}) {
+async function createHarness(options: { readonly session?: VaultIdentitySession | null, readonly invalidateContextDuringSourceRead?: boolean } = {}) {
   const root = await mkdtemp(join(tmpdir(), 'sage-read-policy-path-'))
   tempRoots.push(root)
   const policyPath = join(root, 'organization-policy.json')
@@ -109,8 +117,53 @@ async function createHarness(options: { readonly session?: VaultIdentitySession 
   }
   await writePolicy(policyDocument())
 
-  const session = options.session === undefined ? SESSION : options.session
+  const sourcePath = join(root, 'plan.md')
+  await writeFile(sourcePath, 'source text')
+  const reference: FileReferenceRecord = {
+    referenceId: 'reference:one',
+    matterRef: 'matter:one',
+    workspaceRoot: '/controlled/root',
+    path: 'plan.md',
+    absolutePath: sourcePath,
+    version: versionOf(sourcePath),
+    bytes: statSync(sourcePath).size,
+    createdAt: '2026-10-05T10:00:00.000Z',
+    lastUse: 'unused',
+  }
+  const bridgeCalls = { stat: 0, read: 0 }
   const context = createActiveMatterContext()
+  const callBridge = async (endpoint: string, payload: readonly unknown[] = []): Promise<unknown> => {
+    const request = (payload[0] ?? {}) as Record<string, unknown>
+    if (request.workspaceRoot !== reference.workspaceRoot || request.path !== reference.path) throw new Error('unexpected source path')
+    if (endpoint === 'workspaceFiles/stat') {
+      bridgeCalls.stat += 1
+      return { ok: true, result: { absolutePath: sourcePath, version: versionOf(sourcePath), bytes: statSync(sourcePath).size } }
+    }
+    if (endpoint === 'workspaceFiles/read') {
+      bridgeCalls.read += 1
+      const range = request.range as { readonly offset?: unknown, readonly limit?: unknown } | undefined
+      if (range?.offset !== 1 || range.limit !== 400) throw new Error('unexpected read range')
+      if (options.invalidateContextDuringSourceRead) {
+        const snapshot = context.snapshot()
+        if (snapshot !== null) context.invalidate({ expected: snapshot })
+      }
+      return { ok: true, result: { absolutePath: sourcePath, version: versionOf(sourcePath), text: readFileSync(sourcePath, 'utf8'), lines: 1, eof: true } }
+    }
+    return { ok: false, code: 'bridge-answer-unrecognised' }
+  }
+  let nextDraftId = 0
+  let nextConfirmationId = 0
+  const editDrafts = createEditDrafts(callBridge, {
+    now: () => NOW,
+    nextId: () => `draft:${++nextDraftId}`,
+    references: () => [reference],
+    confirmations: {
+      store: createActionConfirmationStore({ now: () => NOW, nextId: () => `confirmation:${++nextConfirmationId}` }),
+      facts: () => ({ environmentRef: null }),
+    },
+  })
+
+  const session = options.session === undefined ? SESSION : options.session
   const frame = { generation: 7, ready: true, contaminated: false, contaminationReasons: [] as string[] }
 
   // T03: one read-policy object serves both authorization points — `authorizeMatterRead` at
@@ -213,12 +266,18 @@ async function createHarness(options: { readonly session?: VaultIdentitySession 
       unapplied: 0,
     }),
     listFileCandidates,
+    fileReferences: () => [reference],
+    editDraftPrepareCreate: editDrafts.prepareCreate,
     search: searchProvider,
   })
 
   return {
     providers,
     frame,
+    editDrafts,
+    bridgeCalls,
+    sourcePath,
+    reference,
     listFileCandidates,
     searchProvider,
     authorizeMatterRead,
@@ -379,5 +438,61 @@ describe('T03 authorized read path over the real kernel chain', () => {
     // `identity-session-unavailable` maps to the unavailable code, and the policy provider
     // (authorizeMatterRead) was never invoked.
     expect(harness.authorizeMatterRead).not.toHaveBeenCalled()
+  })
+
+  it('blocks edit-draft creation before bridge reads when its projection grant is missing', async () => {
+    const harness = await createHarness()
+    expect(await (await harness.post('/.sage/context/select', SELECT_BODY)).json()).toEqual(SELECTED_RECEIPT)
+    await harness.writePolicy(policyDocument({ grants: [
+      { roleRef: 'role:owner', operation: 'matter.read', actionScope: 'matter.read', effectClass: 'local-read', requiresDecision: false },
+    ] }))
+
+    const response = await harness.post('/.sage/edit-drafts/create', { referenceId: harness.reference.referenceId })
+    expect(await response.json()).toEqual(POLICY_DENIED_CANDIDATES_RECEIPT)
+    expect(harness.bridgeCalls).toEqual({ stat: 0, read: 0 })
+    expect(harness.editDrafts.list().drafts).toEqual([])
+  })
+
+  it('blocks edit-draft creation before bridge reads when the policy version moves after selection', async () => {
+    const harness = await createHarness()
+    expect(await (await harness.post('/.sage/context/select', SELECT_BODY)).json()).toEqual(SELECTED_RECEIPT)
+    await harness.writePolicy(policyDocument({ version: '2' }))
+
+    const response = await harness.post('/.sage/edit-drafts/create', { referenceId: harness.reference.referenceId })
+    expect(await response.json()).toEqual(POLICY_DENIED_CANDIDATES_RECEIPT)
+    expect(harness.bridgeCalls).toEqual({ stat: 0, read: 0 })
+    expect(harness.editDrafts.list().drafts).toEqual([])
+  })
+
+  it('drops the prepared edit draft when its context changes during the source read', async () => {
+    const harness = await createHarness({ invalidateContextDuringSourceRead: true })
+    expect(await (await harness.post('/.sage/context/select', SELECT_BODY)).json()).toEqual(SELECTED_RECEIPT)
+
+    const response = await harness.post('/.sage/edit-drafts/create', { referenceId: harness.reference.referenceId })
+    expect(await response.json()).toEqual({
+      state: 'unavailable', code: 'projection-read-unavailable', stage: 'post-read-freshness',
+      retryable: true, correlation: CALLER.correlation,
+    })
+    expect(harness.bridgeCalls).toEqual({ stat: 1, read: 1 })
+    expect(harness.editDrafts.list().drafts).toEqual([])
+  })
+
+  it('creates an edit draft through the selected policy scope and the production route', async () => {
+    const harness = await createHarness()
+    const select = await harness.post('/.sage/context/select', SELECT_BODY)
+    expect(await select.json()).toEqual(SELECTED_RECEIPT)
+
+    const response = await harness.post('/.sage/edit-drafts/create', { referenceId: harness.reference.referenceId })
+    expect(response.status).toBe(200)
+    expect(await response.json()).toMatchObject({
+      state: 'created',
+      draft: { matterRef: 'matter:one', basedVersion: harness.reference.version, proposedText: 'source text' },
+    })
+    expect(harness.authorizeProjectionRead).toHaveBeenCalledWith({
+      sessionRef: 'session:one', matterId: 'matter:one', operation: 'edit-drafts.create',
+    })
+    expect(harness.bridgeCalls).toEqual({ stat: 1, read: 1 })
+    expect(harness.editDrafts.list().drafts).toHaveLength(1)
+    expect(readFileSync(harness.sourcePath, 'utf8')).toBe('source text')
   })
 })

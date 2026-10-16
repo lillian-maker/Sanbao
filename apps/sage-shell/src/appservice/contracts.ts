@@ -38,7 +38,10 @@ export type ActiveMatterSelectionOutcome =
   | { readonly state: 'selected'; readonly context: Extract<ActiveMatterContextStatus, { readonly state: 'active' }> }
   | {
       readonly state: 'refused'
-      readonly code: 'active-context-unavailable' | 'active-context-denied' | 'active-context-stale'
+      /** P0-5-T2a: `policy-provider-unavailable` is carried through from the kernel so the
+       *  renderer can tell "no policy provisioned" apart from "no identity/context". Collapsing
+       *  it into `active-context-unavailable` (the pre-T2a behaviour) loses that distinction. */
+      readonly code: 'active-context-unavailable' | 'active-context-denied' | 'active-context-stale' | 'policy-provider-unavailable'
       readonly retryable: boolean
     }
 
@@ -250,6 +253,19 @@ export interface EditDraftStatus {
 export type EditDraftCreateOutcome =
   | { readonly state: 'created', readonly draft: EditDraftView }
   | { readonly state: 'refused', readonly code: string }
+
+/** Main-only preparation: source bytes stay private until the admitted caller commits once. */
+export type EditDraftCreatePreparation =
+  | { readonly state: 'prepared', readonly commit: () => EditDraftCreateOutcome }
+  | { readonly state: 'refused', readonly code: string }
+
+/** Only edit-drafts.create may return a deferred local effect to the main read runner. */
+export interface PreparedEditDraftResponse {
+  readonly kind: 'edit-draft-create'
+  readonly commit: () => Response
+}
+
+export type ProjectionReadValue = Response | PreparedEditDraftResponse
 
 export type EditDraftUpdateOutcome =
   | { readonly state: 'updated', readonly draft: EditDraftView }
@@ -681,7 +697,7 @@ export interface DraftView {
   /** Set only from a custody receipt (ADR-0201); never a locally minted id. */
   readonly matterRef: string | null
   /** Ticket 003: the open creation attempt, when one exists (pending / unknown / failed). */
-  readonly attempt: { readonly correlation: string, readonly at: string, readonly state: 'pending' | 'unknown' | 'failed' } | null
+  readonly attempt: { readonly correlation: string, readonly at: string, readonly state: 'pending' | 'dispatching' | 'unknown' | 'failed' } | null
   readonly complete: boolean
   readonly createdAt: string
   readonly updatedAt: string
@@ -1665,10 +1681,14 @@ export interface MatterLinkState {
   readonly trail: readonly MatterLinkTrailRecord[]
 }
 
-/** Ticket 002 (US-011): unlocked projects the device's drafts; locked says nothing about them. */
+/** Ticket 002 (US-011): unlocked projects the device's drafts; locked says nothing about them.
+ *  P0-5-T2a: `code` carries the admission's own named cause on a refusal (e.g.
+ *  `policy-provider-unavailable`) so the renderer can tell "no policy provisioned" apart from
+ *  a generic unavailability. Omitted when the cause is the generic one. */
 export interface DraftStatus {
   readonly state: 'unlocked' | 'locked' | 'unavailable'
   readonly drafts: readonly DraftView[]
+  readonly code?: string
 }
 
 /** The custody action a confirmed draft produces; built by main, never by the renderer (US-004). */
@@ -1677,6 +1697,8 @@ export interface DraftConversionRequest {
   readonly matterId: string
   readonly revisionId: string
   readonly payload: Readonly<Record<string, string>>
+  /** Main-owned content revision at preparation time; omitted by legacy callers. */
+  readonly draftVersion?: number
 }
 
 export type DraftConvertOutcome =
@@ -1696,6 +1718,9 @@ export type ActionConfirmationPrepareOutcome =
 export type DraftConfirmationOutcome =
   | { readonly state: 'prepared', readonly draftId: string, readonly card: ActionConfirmationCard }
   | { readonly state: 'refused', readonly draftId: string | null, readonly code: string }
+  /** B2: the main-owned admission refused before the draft was read or a card minted. Carries the
+   *  same staged shape as the convert denial so the surface words both routes alike. */
+  | { readonly state: 'denied', readonly draftId: string, readonly code: string, readonly stage: string, readonly retryable: boolean }
 
 /** Ticket 003: asking the same request — never a second creation — what actually happened. */
 export type DraftReconcileOutcome =
@@ -1814,7 +1839,7 @@ export type ProjectionReadRouteRunner = (
   intent: ProjectionReadIntent<ProjectionReadCandidate>,
   /** The matter-bound scope, or `null` for the pre-selection device aggregation read
    *  (ADR-0324): that read carries no matter fact, so it passes no scope. */
-  read: (scope: ProjectionReadScope | null) => Promise<Response>,
+  read: (scope: ProjectionReadScope | null) => Promise<ProjectionReadValue>,
 ) => Promise<ProjectionReadAdmissionResult<Response>>
 
 export interface ServiceProviders {
@@ -1901,7 +1926,7 @@ export interface ServiceProviders {
   readonly readSideChat: (request: { readonly sideChatId: string }) => Promise<Response>
   readonly returnSideChat: (request: { readonly sideChatId: string, readonly text: string }) => Promise<Response>
   /** Ticket 027: the edit-draft family — create / update / diff / prepare-writeback / writeback. */
-  readonly createEditDraft: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<Response>
+  readonly prepareEditDraftCreate: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<ProjectionReadValue>
   readonly updateEditDraft: (request: { readonly draftId: string, readonly proposedText: string }) => Promise<Response>
   readonly diffEditDraft: (request: { readonly draftId: string }) => Promise<Response>
   readonly prepareEditDraftWriteback: (request: { readonly draftId: string }) => Promise<Response>

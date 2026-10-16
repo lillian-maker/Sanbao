@@ -23,13 +23,15 @@ export interface MatterListDraftFact {
   readonly draftId: string
   readonly matterRef: string | null
   readonly title: string
-  readonly attempt: { readonly correlation: string, readonly state: 'pending' | 'unknown' | 'failed' } | null
+  readonly attempt: { readonly correlation: string, readonly state: 'pending' | 'dispatching' | 'unknown' | 'failed' } | null
   readonly updatedAt: string
 }
 
 export interface MatterListDeps {
   /** The local record gate: `ready` with facts, or a named reason the list cannot exist. */
   readonly listDraftFacts: () => { readonly state: 'ready', readonly facts: readonly MatterListDraftFact[] } | { readonly state: 'unavailable', readonly code: string }
+  /** A main-owned active context selects a visible row, not a title or an authorization grant. */
+  readonly activeMatterRef?: () => string | null
   /** Pending 待继续 items for one matter (ticket 006's store). */
   readonly pendingCount: (matterRef: string) => number
   /** Observed artifact candidates for one matter (ticket 015's store); count only. */
@@ -104,7 +106,7 @@ export function createMatterList(deps: MatterListDeps): MatterList {
         items.push({
           itemId: fact.matterRef ?? `draft:${fact.draftId}`,
           matterRef: fact.matterRef,
-          title: fact.title === '' ? (fact.matterRef ?? fact.draftId) : fact.title,
+          title: fact.title,
           partition: partitionOf(triggers, candidates),
           triggers,
           acceptanceCandidateCount: candidates,
@@ -121,6 +123,14 @@ export function createMatterList(deps: MatterListDeps): MatterList {
         if (seen >= MAX_PER_PARTITION) continue
         perPartition.set(item.partition, seen + 1)
         capped.push(item)
+      }
+      const activeMatterRef = deps.activeMatterRef?.()
+      if (activeMatterRef !== undefined && activeMatterRef !== null && !capped.some((item) => item.matterRef === activeMatterRef)) {
+        const activeItem = items.find((item) => item.matterRef === activeMatterRef)
+        if (activeItem !== undefined && activeItem.lifecycle === 'active') {
+          const oldest = capped.map((item) => item.partition).lastIndexOf(activeItem.partition)
+          if (oldest >= 0) capped.splice(oldest, 1, activeItem)
+        }
       }
       return {
         state: 'read',

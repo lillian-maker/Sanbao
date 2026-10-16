@@ -183,10 +183,10 @@ describe('selection-time ensure completes the fresh-matter flow (ADR-0291)', () 
 
     const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
     cleanups.push(() => attempts.close())
-    const sessionSend = vi.fn(async () => ({
+    const sessionSend = vi.fn(async (request: { readonly requestId?: string }) => ({
       state: 'accepted' as const,
       sessionId: 'session:sage.e2e',
-      requestId: 'channel:request-1',
+      requestId: request.requestId!,
       mode: 'queue' as const,
     }))
     const vaultFixture = {
@@ -301,6 +301,7 @@ describe('selection-time ensure completes the fresh-matter flow (ADR-0291)', () 
       sessionPromptAttempts: attempts,
       // ADR-0296: no prior turn end in the fixture fold.
       readObservedTurnEndEdge: async () => null,
+      readSendState: async () => ({ state: 'no-session', execution: 'idle', paused: false, pending: [], queue: { state: 'read', occurrences: [] } }),
       revisionDigest: (matterId: string, revisionId: string) => attempts.revisionDigest(matterId, revisionId),
     })
 
@@ -309,10 +310,9 @@ describe('selection-time ensure completes the fresh-matter flow (ADR-0291)', () 
       headers: { 'content-type': 'application/json' },
       body: JSON.stringify({ matterRef: MATTER_ID, workspaceRoot: '/renderer/path', text: 'run' }),
     }), { callerBinding, providers })
-    expect(await response.json()).toEqual({
+    expect(await response.json()).toMatchObject({
       state: 'accepted',
       sessionId: 'session:sage.e2e',
-      requestId: 'channel:request-1',
       mode: 'queue',
     })
     expect(sessionSend).toHaveBeenCalledTimes(1)

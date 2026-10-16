@@ -403,7 +403,7 @@
         "create"
       ],
       "callerBinding": "CB1",
-      "activeContext": "device draft collection",
+      "activeContext": "device scope from caller binding, identity session and frame generation only; the draft store mints the id and no matter, revision or workspace authority exists",
       "providers": [
         "createDraft"
       ],
@@ -433,7 +433,7 @@
         "update"
       ],
       "callerBinding": "CB1",
-      "activeContext": "caller draftId",
+      "activeContext": "caller draftId is a candidate only, matched against the main-owned device draft store inside the device scope; no matter, revision or workspace authority",
       "providers": [
         "updateDraft"
       ],
@@ -463,7 +463,7 @@
         "convert"
       ],
       "callerBinding": "CB1",
-      "activeContext": "caller draftId rebuilt as an exact command intent",
+      "activeContext": "caller draftId is a candidate only, matched against the main-owned device draft store inside the device scope via admitDraftConversionPrecheck (with layered create-matter grant check) before any draft read or custodian operation; no matter, revision or workspace authority",
       "providers": [
         "convertDraft"
       ],
@@ -477,6 +477,10 @@
       "currentAuthority": {
         "status": "compliant",
         "mode": "runCommand"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {
@@ -489,7 +493,7 @@
         "reconcile"
       ],
       "callerBinding": "CB1",
-      "activeContext": "caller draftId and stored attempt correlation",
+      "activeContext": "caller draftId is a candidate only; the device scope is re-checked with session, frame and operation policy after the reconcile await and a corrupted trail is unavailable, never read-empty",
       "providers": [
         "reconcileDraft"
       ],
@@ -519,7 +523,7 @@
         "cancel-confirm"
       ],
       "callerBinding": "CB1",
-      "activeContext": "caller draftId",
+      "activeContext": "caller draftId is a candidate only, matched against the main-owned device draft store inside the device scope; no matter, revision or workspace authority",
       "providers": [
         "cancelDraftConfirm"
       ],
@@ -549,7 +553,7 @@
         "prepare-confirm"
       ],
       "callerBinding": "CB1",
-      "activeContext": "caller draftId rebuilt as an exact command intent",
+      "activeContext": "caller draftId is a candidate only, matched against the main-owned device draft store inside the device scope via admitDraftConversionPrecheck before any confirmation card or store operation; no matter, revision or workspace authority",
       "providers": [
         "prepareDraftConfirmation"
       ],
@@ -563,6 +567,10 @@
       "currentAuthority": {
         "status": "violation",
         "mode": "prepare-only-bypass"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {
@@ -577,20 +585,24 @@
         "set-primary"
       ],
       "callerBinding": "CB1",
-      "activeContext": "caller matterRef and workspace refs",
+      "activeContext": "request matterRef is a candidate; link may establish the default before active selection; workspaceRef is checked against a fresh workspace/follow fold",
       "providers": [
         "linkWorkspace"
       ],
-      "persistence": "durable local matter projection",
+      "persistence": "durable local matter link trail after authority and fresh workspace recheck",
       "runtimeLevel": "L4 local source record",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "direct-provider-bypass"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {
@@ -1551,10 +1563,10 @@
       "callerBinding": "CB1",
       "activeContext": "fresh file-reference projection-read scope binds matterRef and trustedWorkspaceRoot; local edit-draft creation remains a separate protected effect",
       "providers": [
-        "createEditDraft"
+        "prepareEditDraftCreate"
       ],
       "persistence": "run-local edit-draft store",
-      "runtimeLevel": "L3 local edit seam; source read is admitted, complete protected command authority remains unavailable",
+      "runtimeLevel": "L3 local edit seam; source read prepares privately, main commits after post-read freshness and a synchronous scope recheck; complete protected command authority remains unavailable",
       "runCommand": {
         "required": true,
         "actual": false

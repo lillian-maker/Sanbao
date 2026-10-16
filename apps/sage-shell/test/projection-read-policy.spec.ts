@@ -67,16 +67,19 @@ describe('main-owned projection read policy', () => {
     expect(await withoutSession.authorizeMatterRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:one' })).toBeUndefined()
     expect(await withoutSession.authorizeProjectionRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:one', operation: 'state.read' })).toBeUndefined()
 
-    // Session present but the policy file itself is missing: the question cannot be answered.
+    // Session present but the policy file itself is missing: the question cannot be answered —
+    // and P0-5-T2a makes the *cause* travel: a missing policy file is named, not anonymous.
     await rm(policyPath)
     const withSession = makePolicy(SESSION)
-    expect(withSession.authorizeMatterRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:one' })).toBeUndefined()
+    expect(withSession.authorizeMatterRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:one' }))
+      .toEqual({ state: 'unavailable', code: 'policy-provider-unavailable' })
     expect(await withSession.authorizeProjectionRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:one', operation: 'state.read' })).toBeUndefined()
 
     // With both present, selection is decidable (allow), but a projection read for a matter
     // with no bound selection is a denial — never an inheritance from the grant alone.
     await writePolicy(policyFile())
-    expect(withSession.authorizeMatterRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:one' })?.state).toBe('allowed')
+    const readOnlyGrant = await withSession.checkMatterRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:one' })
+    expect(readOnlyGrant).toEqual({ state: 'allowed' })
     expect(await withSession.authorizeProjectionRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:two', operation: 'state.read' }))
       .toEqual({ state: 'denied' })
   })
@@ -138,6 +141,26 @@ describe('main-owned projection read policy', () => {
     // A different matter never inherits another matter's bound scope.
     expect(await policy.authorizeProjectionRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:two', operation: 'state.read' }))
       .toEqual({ state: 'denied' })
+  })
+
+  it('checks a matter read grant for a local write without changing the selected actor scope', async () => {
+    await writePolicy(policyFile())
+    const policy = makePolicy(SESSION)
+    const selected = policy.authorizeMatterRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:one' })
+    expect(selected?.state).toBe('allowed')
+    if (selected?.state !== 'allowed') throw new Error('expected selected scope')
+    const before = policy.authorizeProjectionRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:one', operation: 'state.read' })
+    expect(before).toMatchObject({ state: 'allowed', actorScopeRef: selected.actorScopeRef })
+
+    expect(policy.checkMatterRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:one' })).toEqual({ state: 'allowed' })
+    expect(policy.checkMatterRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:one' })).toEqual({ state: 'allowed' })
+    expect(policy.authorizeProjectionRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:one', operation: 'state.read' }))
+      .toEqual(before)
+
+    await writePolicy(policyFile({ grants: [
+      { roleRef: 'role:owner', operation: 'state.read', actionScope: 'projection.read', effectClass: 'local-read', requiresDecision: false },
+    ] }))
+    expect(policy.checkMatterRead({ sessionRef: SESSION.sessionRef, matterId: 'matter:one' })).toEqual({ state: 'denied' })
   })
 
   it('denies a projection read whose bound scope was minted under a different policy version', async () => {

@@ -2,9 +2,11 @@
 import { randomUUID } from 'node:crypto'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
-import type { ActionConfirmationPrepareOutcome, ActionItemOutcome, ActionItemsStatus, ApprovalAnswerOutcome, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CorrectionOutcome, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, DraftView, EditDraftCreateOutcome, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputPluginView, InputSelectionOutcome, InputSelectionsStatus, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterGroupsOutcome, MatterGroupsStatus, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, ModelConfigStatus, ModelQueueStatus, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, ProjectOutcome, ProjectsStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditRecordView, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, SiteTemplatesStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
+import type { ActionConfirmationPrepareOutcome, ActionItemOutcome, ActionItemsStatus, ApprovalAnswerOutcome, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CorrectionOutcome, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, DraftView, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputPluginView, InputSelectionOutcome, InputSelectionsStatus, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterGroupsOutcome, MatterGroupsStatus, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, ModelConfigStatus, ModelQueueStatus, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, ProjectOutcome, ProjectsStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditRecordView, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, SiteTemplatesStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
 import { DEFAULT_DISPLAY_PREFERENCE_VALUES } from './contracts.js'
 import type {
+  EditDraftCreatePreparation,
+  ProjectionReadValue,
   ActiveMatterContextStatus,
   ActiveMatterSelectionOutcome,
   ActiveMatterSelectionRequest,
@@ -16,6 +18,7 @@ import { runCommand } from './command-pipeline.js'
 import type { CommandDenied, CommandPipelinePorts, CommandResult, SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
 import type { ActionConfirmationsWiring } from './action-confirmations.js'
 import {
+  admitDraftConversionPrecheck,
   admitDraftCustodyEffect,
   type DraftCustodyAdmissionPorts,
   type DraftCustodyAdmissionResult,
@@ -25,8 +28,10 @@ import {
   type MatterGovernanceAdmissionPorts,
   type MatterGovernanceAdmissionResult,
 } from './matter-governance-admission.js'
+import { admitSessionCorePrecheck } from './protected-effect-admission.js'
 import { admitProtectedEffect } from './protected-effect-admission.js'
 import type {
+  ProtectedEffectAdmissionFailure,
   ProtectedEffectAdmissionPorts,
   ProtectedEffectAdmissionResult,
   SessionCoreProtectedEffectCandidate,
@@ -117,10 +122,11 @@ export interface ServiceOptions {
   }) => DraftStatus | undefined
   /** Ticket 002: validate + build the custody action; a refusal never reaches the pipeline. */
   readonly draftPrepareConversion?: (request: { readonly draftId: string }) =>
-    { readonly state: 'locked' | 'missing' | 'incomplete' | 'already-converted' }
+    { readonly state: 'locked' | 'missing' | 'incomplete' | 'already-converted' | 'attempt-pending' | 'attempt-dispatching' | 'attempt-unknown' }
     | { readonly state: 'ready', readonly request: DraftConversionRequest }
   /** Ticket 002: record the custody receipt (the only place a matterRef is written). */
   readonly draftCommitConversion?: (request: { readonly draftId: string, readonly matterRef: string }) => void
+  readonly draftSettleAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) => boolean
   /** Ticket 005: the session channel's two verbs — read the projection, send one prompt. */
   readonly sessionChannel?: () => Promise<SessionChannelStatus>
   readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer' }) => Promise<SessionSendOutcome>
@@ -196,7 +202,7 @@ export interface ServiceOptions {
   readonly sideChatReturn?: (request: { readonly sideChatId: string, readonly text: string }) => Promise<SideChatReturnOutcome>
   /** Ticket 027: matter edit drafts over adopted-workspace files — view + five acts. */
   readonly editDrafts?: () => EditDraftStatus
-  readonly editDraftCreate?: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreateOutcome>
+  readonly editDraftPrepareCreate?: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreatePreparation>
   readonly editDraftUpdate?: (request: { readonly draftId: string, readonly proposedText: string }) => EditDraftUpdateOutcome
   readonly editDraftDiff?: (request: { readonly draftId: string }) => Promise<EditDraftDiffOutcome>
   readonly editDraftPrepareWriteback?: (request: { readonly draftId: string }) => Promise<EditDraftPrepareWritebackOutcome>
@@ -272,8 +278,10 @@ export interface ServiceOptions {
   /** Ticket 008: queue-item edit/remove; absent keeps an honest refusal. */
   readonly queueItemUpdate?: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }) => QueueItemOutcome | Promise<QueueItemOutcome>
   /** Ticket 003: the two halves of the attempt bookkeeping — open/close it, and ask the custodian. */
-  readonly draftBeginAttempt?: (request: { readonly draftId: string, readonly correlation: string }) => void
+  readonly draftBeginAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly prepared?: DraftConversionRequest }) => boolean
+  readonly draftMarkDispatched?: (request: { readonly draftId: string, readonly correlation: string }) => boolean
   readonly draftNoteAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'unknown' | 'failed' }) => void
+  readonly draftNoteMatchingAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'failed' }) => boolean
   readonly draftCancelAttempt?: (request: { readonly draftId: string }) => DraftStatus | undefined
   /** Ask the same request what happened. Absent → the answer stays unknown (never auto-settled). */
   readonly reconcileDraftCreation?: (request: { readonly draftId: string, readonly correlation: string }) =>
@@ -282,8 +290,7 @@ export interface ServiceOptions {
     | { readonly state: 'failed', readonly code: string }
   /** Ticket 011: the Sage-owned link state (associations + trail + defaults), read-only here. */
   readonly matterLinks?: () => MatterLinkState
-  /** The actor is main's to name (it is the side that knows which session asked). */
-  readonly matterLinkApply?: (request: { readonly action: 'link' | 'unlink' | 'set-default', readonly matterRef: string, readonly workspaceRef?: string }) => MatterLinkState | Promise<MatterLinkState> | undefined
+  readonly admitMatterLink?: (request: { readonly action: 'link' | 'unlink' | 'set-default', readonly matterRef: string, readonly workspaceRef?: string }) => Promise<MatterLinkState & { readonly code?: string }>
   /** Ticket 011: re-verify the matter's default environment right before a dispatch. Returning a
    *  refusal blocks that dispatch; the pipeline is not reached at all. */
   readonly verifyEnvironment?: (request: { readonly intent: SageDispatchIntent }) => { readonly ok: true } | { readonly ok: false, readonly code: 'environment-unavailable' } | Promise<{ readonly ok: true } | { readonly ok: false, readonly code: 'environment-unavailable' }>
@@ -407,18 +414,73 @@ function matterGovernanceFailureCode(result: MatterGovernanceAdmissionResult): s
   return result.state === 'dispatched' ? 'protected-effect-outcome-unknown' : result.code
 }
 
+/** B2 (D3): the main-owned precheck the two confirmation routes run before they touch the draft
+ *  store. It evaluates the family's front steps (caller → device context → candidate →
+ *  identity-policy → frame) over the same `draftCustodyPorts`, so a missing caller, session,
+ *  frame, grant or authority refuses by name before any draft read, card mint/spend or Attempt.
+ *  `convert` adds the layered creation grant (D2b). Returns the staged denial to surface, or
+ *  `undefined` when the route may proceed. */
+async function precheckDraftConversion(
+  options: ServiceOptions,
+  operation: 'draft.prepare-confirm' | 'draft.convert',
+  draftId: string,
+): Promise<ProtectedEffectAdmissionFailure | undefined> {
+  const correlation = options.protectedEffectCorrelation?.() ?? randomUUID()
+  const result = await admitDraftConversionPrecheck({
+    intent: {
+      family: 'draft-custody',
+      requestId: randomUUID(),
+      operation,
+      candidate: { kind: 'device-draft', draftId },
+      payload: { draftId },
+    },
+    correlation,
+    ports: options.draftCustodyPorts ?? {},
+    ...(operation === 'draft.convert' ? { layeredOperations: ['create-matter'] } : {}),
+  })
+  return result.state === 'allowed' ? undefined : result
+}
+
+/** P0-5-T2a: map a non-dispatched admission onto the public DraftStatus, keeping its named
+ *  cause when the admission produced one. A `dispatched` admission is handled by the caller
+ *  (it answers with the receipt's own status); the defensive branch here never loses data. */
+function refusalStatus(admission: DraftCustodyAdmissionResult): DraftStatus {
+  const raw = 'code' in admission && typeof admission.code === 'string' ? admission.code : undefined
+  // Only *named* causes travel. The generic `protected-effect-*` codes are already implied by
+  // `state: 'unavailable'`; re-publishing them would widen the public contract without adding
+  // information, and it made an unwired deployment look like a policy failure.
+  const code = raw === undefined || raw.startsWith('protected-effect-') ? undefined : raw
+  return code === undefined
+    ? { state: 'unavailable', drafts: [] }
+    : { state: 'unavailable', drafts: [], code }
+}
+
 async function admitDraftCustodyProtectedEffect(
   options: ServiceOptions,
   operation: 'draft.create' | 'draft.update' | 'draft.cancel' | 'draft.reconcile',
   payload: Readonly<Record<string, unknown>>,
 ): Promise<DraftCustodyAdmissionResult> {
   const correlation = options.protectedEffectCorrelation?.() ?? randomUUID()
+  if (operation === 'draft.create') {
+    return admitDraftCustodyEffect({
+      intent: {
+        family: 'draft-custody',
+        requestId: randomUUID(),
+        operation,
+        candidate: { kind: 'device-draft' },
+        payload,
+      },
+      correlation,
+      ports: options.draftCustodyPorts ?? {},
+    })
+  }
+  const draftId = typeof payload.draftId === 'string' ? payload.draftId : ''
   return admitDraftCustodyEffect({
     intent: {
       family: 'draft-custody',
       requestId: randomUUID(),
       operation,
-      candidate: { kind: 'active-session' },
+      candidate: { kind: 'device-draft', draftId },
       payload,
     },
     correlation,
@@ -638,7 +700,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const admission = await admitDraftCustodyProtectedEffect(options, 'draft.create', { rawInput: request.rawInput })
       const outcome: DraftStatus = admission.state === 'dispatched' && admission.detail.kind === 'draft-created'
         ? admission.detail.status
-        : { state: 'unavailable', drafts: [] }
+        : refusalStatus(admission)
       return serviceJson(outcome, 200)
     },
     async updateDraft(request): Promise<Response> {
@@ -656,6 +718,19 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async convertDraft(request: { readonly draftId: string, readonly confirmationId?: string }): Promise<Response> {
+      // B2 (D3/D4): the main-owned precheck runs FIRST — a missing caller/session/frame/grant or
+      // the layered creation grant refuses by name here, before the draft is read or any card
+      // spent. Only a missing provider (unwired deployment) keeps the older "draft-unavailable".
+      const precheck = await precheckDraftConversion(options, 'draft.convert', request.draftId)
+      if (precheck !== undefined) {
+        return serviceJson({
+          state: 'denied',
+          draftId: request.draftId,
+          code: precheck.code,
+          stage: precheck.stage,
+          retryable: precheck.retryable,
+        } satisfies DraftConvertOutcome, 200)
+      }
       const prepare = options.draftPrepareConversion
       if (prepare === undefined) {
         return serviceJson({ state: 'refused', draftId: request.draftId, code: 'draft-unavailable' } satisfies DraftConvertOutcome, 200)
@@ -669,20 +744,31 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const command = conversionIntent(prepared.request)
       // Ticket 025: the single-card confirmation is this dispatch's necessary condition. Missing,
       // changed (fields included) or already-spent denies here — before an attempt is opened.
-      if (options.actionConfirmations !== undefined) {
-        const verdict = options.actionConfirmations.store.consume(command, request.confirmationId, options.actionConfirmations.facts(command))
-        if (!verdict.ok) {
-          return serviceJson({ state: 'denied', draftId: request.draftId, code: verdict.code, stage: 'confirmation', retryable: false } satisfies DraftConvertOutcome, 200)
-        }
+      const confirmations = options.actionConfirmations
+      if (confirmations === undefined) {
+        return serviceJson({ state: 'denied', draftId: request.draftId, code: 'confirmation-required', stage: 'confirmation', retryable: false } satisfies DraftConvertOutcome, 200)
+      }
+      const verdict = confirmations.store.consume(command, request.confirmationId, {
+        ...confirmations.facts(command),
+        ...(prepared.request.draftVersion === undefined ? {} : { draftVersion: prepared.request.draftVersion }),
+      })
+      if (!verdict.ok) {
+        return serviceJson({ state: 'denied', draftId: request.draftId, code: verdict.code, stage: 'confirmation', retryable: false } satisfies DraftConvertOutcome, 200)
       }
       const correlation = randomUUID()
-      // The attempt is opened before anything runs, so a crash between here and the answer still
-      // leaves "this request exists and its result is not known" on disk (US-005).
-      options.draftBeginAttempt?.({ draftId: prepared.request.draftId, correlation })
+      if (options.draftBeginAttempt?.({ draftId: prepared.request.draftId, correlation, prepared: prepared.request }) !== true) {
+        return serviceJson({ state: 'refused', draftId: request.draftId, code: 'draft-attempt-unavailable' } satisfies DraftConvertOutcome, 200)
+      }
+      if (options.draftMarkDispatched?.({ draftId: prepared.request.draftId, correlation }) !== true) {
+        options.draftNoteAttempt?.({ draftId: prepared.request.draftId, correlation, state: 'unknown' })
+        return serviceJson({ state: 'unknown', draftId: request.draftId, correlation } satisfies DraftConvertOutcome, 200)
+      }
       const result = runCommand({ intent: command, correlation, ports: options.commandPorts ?? PRODUCTION_FAIL_CLOSED_PORTS })
       lastCommand = commandStatus(result)
       if ('receiptRef' in result) {
-        options.draftCommitConversion?.({ draftId: prepared.request.draftId, matterRef: result.receiptRef })
+        if (options.draftSettleAttempt?.({ draftId: prepared.request.draftId, correlation, matterRef: result.receiptRef }) !== true) {
+          return serviceJson({ state: 'unknown', draftId: prepared.request.draftId, correlation } satisfies DraftConvertOutcome, 200)
+        }
         return serviceJson({ state: 'converted', draftId: prepared.request.draftId, matterRef: result.receiptRef } satisfies DraftConvertOutcome, 200)
       }
       if ('availability' in result) {
@@ -697,6 +783,17 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson({ state: 'denied', draftId: prepared.request.draftId, code: result.code, stage: result.stage, retryable: result.retryable } satisfies DraftConvertOutcome, 200)
     },
     async prepareDraftConfirmation(request: { readonly draftId: string }): Promise<Response> {
+      // B2 (D3/D4): same main-owned precheck as convert, run before the draft read or any card.
+      const precheck = await precheckDraftConversion(options, 'draft.prepare-confirm', request.draftId)
+      if (precheck !== undefined) {
+        return serviceJson({
+          state: 'denied',
+          draftId: request.draftId,
+          code: precheck.code,
+          stage: precheck.stage,
+          retryable: precheck.retryable,
+        } satisfies DraftConfirmationOutcome, 200)
+      }
       const confirmations = options.actionConfirmations
       if (confirmations === undefined) {
         return serviceJson({ state: 'refused', draftId: request.draftId, code: 'confirmation-unavailable' } satisfies DraftConfirmationOutcome, 200)
@@ -712,7 +809,10 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       // Same builder as convertDraft: the card describes exactly the intent the convert will
       // rebuild, so a field change in between is a fingerprint change, not a silent swap.
       const command = conversionIntent(prepared.request)
-      const card = confirmations.store.prepare(command, confirmations.facts(command))
+      const card = confirmations.store.prepare(command, {
+        ...confirmations.facts(command),
+        ...(prepared.request.draftVersion === undefined ? {} : { draftVersion: prepared.request.draftVersion }),
+      })
       return serviceJson({ state: 'prepared', draftId: request.draftId, card } satisfies DraftConfirmationOutcome, 200)
     },
     async reconcileDraft(request: { readonly draftId: string }): Promise<Response> {
@@ -782,6 +882,26 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson({ state: 'prepared', card } satisfies ActionConfirmationPrepareOutcome, 200)
     },
     async sendSessionPrompt(request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer' }): Promise<Response> {
+      // P0-5-T2b: run the front ports BEFORE the two pre-admission repairs below. Both repairs
+      // read the Sage-owned matter store, and opening that store creates
+      // `data/business-matter/business-matter-v1.sqlite3` when it is absent — so a send on a
+      // fresh root with no organization policy used to write a database before any authority
+      // step could refuse it, and P0-5-T2's "零写" could not hold. The precheck answers with the
+      // same named, staged refusal the full admission would have produced, having touched nothing.
+      const precheck = await admitSessionCorePrecheck({
+        intent: {
+          family: 'session-core',
+          requestId: randomUUID(),
+          operation: 'session.send',
+          candidate: { kind: 'matter', matterRef: request.matterRef },
+          payload: { text: request.text, ...(request.mode === undefined ? {} : { mode: request.mode }) },
+        },
+        correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+        ports: options.protectedEffectPorts ?? {},
+      })
+      if (precheck.state !== 'allowed') {
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies SessionSendOutcome, 200)
+      }
       // ADR-0293 (alternative C): before this send's admission, give a stuck active attempt one
       // chance to self-heal from the observable fold. Best-effort — a failure never denies the send.
       if (options.reconcileSessionAttempt !== undefined) {
@@ -1229,12 +1349,13 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         : await run(request).catch((): SideChatReturnOutcome => ({ state: 'refused', code: 'side-chat-return-failed' }))
       return serviceJson(outcome, 200)
     },
-    async createEditDraft(request: { readonly referenceId: string, readonly matterRef: string }): Promise<Response> {
-      const run = options.editDraftCreate
-      const outcome: EditDraftCreateOutcome = run === undefined
+    async prepareEditDraftCreate(request: { readonly referenceId: string, readonly matterRef: string }): Promise<ProjectionReadValue> {
+      const run = options.editDraftPrepareCreate
+      const preparation: EditDraftCreatePreparation = run === undefined
         ? { state: 'refused', code: 'edit-draft-unavailable' }
-        : await run(request).catch((): EditDraftCreateOutcome => ({ state: 'refused', code: 'edit-draft-create-failed' }))
-      return serviceJson(outcome, 200)
+        : await run(request).catch((): EditDraftCreatePreparation => ({ state: 'refused', code: 'edit-draft-create-failed' }))
+      if (preparation.state === 'refused') return serviceJson(preparation, 200)
+      return { kind: 'edit-draft-create', commit: () => serviceJson(preparation.commit(), 200) }
     },
     async updateEditDraft(request: { readonly draftId: string, readonly proposedText: string }): Promise<Response> {
       const run = options.editDraftUpdate
@@ -1484,13 +1605,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async linkWorkspace(request): Promise<Response> {
-      const apply = options.matterLinkApply
-      const state = await apply?.({
-        action: request.action,
-        matterRef: request.matterRef,
-        ...(request.workspaceRef === undefined ? {} : { workspaceRef: request.workspaceRef }),
-      })
-      return serviceJson(state ?? { state: 'unavailable', links: [], trail: [] }, 200)
+      const state = await options.admitMatterLink?.(request)
+      return serviceJson(state ?? { state: 'unavailable', code: 'matter-link-unavailable', links: [], trail: [] }, 200)
     },
     async login(): Promise<Response> {
       if (options.login !== undefined) return options.login()

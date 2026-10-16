@@ -1,7 +1,11 @@
 /** L1-C (ADR-0323): the draft-custody dispatch step — per-op payload guards, the live
  *  re-verification subset, and the store-result mapping over the family detail. */
+import { createHash } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+
 import { describe, expect, it, vi } from 'vitest'
 
+import { createDraftCustodyDispatchPort as createCompiledDraftCustodyDispatchPort } from '../lib/main/draft-custody-dispatch.js'
 import { createDraftCustodyDispatchPort } from '../src/main/draft-custody-dispatch.js'
 import type { DraftCustodyIntent } from '../src/appservice/draft-custody-admission.js'
 
@@ -27,8 +31,10 @@ function harness(options: { readonly readContext?: () => unknown } = {}) {
     update: update as never,
     cancel: cancel as never,
     reconcile: reconcile as never,
-    commitConversion,
-    noteAttempt,
+    commitConversion: ({ draftId, correlation, matterRef }) => { commitConversion({ draftId, correlation, matterRef }); return true },
+    noteAttempt: ({ draftId, correlation, state }) => { noteAttempt({ draftId, correlation, state }); return true },
+    readAttemptCorrelation: () => 'attempt:one',
+    recheckIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'decision:1', actorScopeRef: 'actor:1' } }),
     readContext: (options.readContext ?? (() => ({
       sessionRef: 'session:1',
       matterRef: 'matter:1',
@@ -76,14 +82,14 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
       receiptRef: 'receipt:draft-reconcile:draft-1',
       detail: { kind: 'draft-reconciled', draftId: 'draft-1', outcome: { state: 'settled', matterRef: 'receipt:9', draftId: 'draft-1' } },
     })
-    expect(h.commitConversion).toHaveBeenCalledWith({ draftId: 'draft-1', matterRef: 'receipt:9' })
+    expect(h.commitConversion).toHaveBeenCalledWith({ draftId: 'draft-1', correlation: 'attempt:one', matterRef: 'receipt:9' })
 
     // A failed verdict notes the attempt; an unknown verdict notes nothing.
     const failed = harness()
     failed.reconcile.mockResolvedValueOnce({ state: 'failed' as never, code: 'custodian-failed' } as never)
     expect(await failed.port(failed.request(intent('draft.reconcile', { draftId: 'draft-1' })) as never))
       .toMatchObject({ detail: { outcome: { state: 'failed', code: 'custodian-failed' } } })
-    expect(failed.noteAttempt).toHaveBeenCalledWith({ draftId: 'draft-1', state: 'failed' })
+    expect(failed.noteAttempt).toHaveBeenCalledWith({ draftId: 'draft-1', correlation: 'attempt:one', state: 'failed' })
     expect(failed.commitConversion).not.toHaveBeenCalled()
   })
 
@@ -117,5 +123,132 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
     const h = harness()
     h.create.mockImplementationOnce(() => { throw new Error('probe') })
     expect(await h.port(h.request(intent('draft.create', { rawInput: 'x' })) as never)).toEqual({ state: 'outcome-unknown' })
+  })
+
+  it('does not settle a reconcile after the identity changes during the awaited policy recheck', async () => {
+    let resumePolicy!: () => void
+    const policyPending = new Promise<void>((resolve) => { resumePolicy = resolve })
+    let checkingPolicy!: () => void
+    const policyEntered = new Promise<void>((resolve) => { checkingPolicy = resolve })
+    let sessionRef = 'session:1'
+    const commitConversion = vi.fn()
+    const noteAttempt = vi.fn()
+    const port = createDraftCustodyDispatchPort({
+      create: vi.fn(() => STATUS), update: vi.fn(() => STATUS), cancel: vi.fn(() => STATUS),
+      reconcile: vi.fn(async () => ({ state: 'settled' as const, matterRef: 'matter:A' })),
+      commitConversion: ({ draftId, correlation, matterRef }) => { commitConversion({ draftId, correlation, matterRef }); return true },
+      noteAttempt: ({ draftId, correlation, state }) => { noteAttempt({ draftId, correlation, state }); return true },
+      readAttemptCorrelation: () => 'attempt:one',
+    recheckIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'decision:1', actorScopeRef: 'actor:1' } }),
+      readContext: () => ({ sessionRef, matterRef: 'matter:1', revisionRef: 'revision:1', contextGeneration: 1, frameGeneration: 7 }),
+      readIdentitySession: () => ({ sessionRef }),
+      readFrame: () => ({ generation: 7, ready: true, contaminated: false }),
+      recheckIdentityPolicy: async () => {
+        checkingPolicy()
+        await policyPending
+        return { state: 'allowed', value: { decisionRef: 'decision:1', actorScopeRef: 'actor:1' } }
+      },
+    })
+    const request = harness().request(intent('draft.reconcile', { draftId: 'draft-1' }))
+    const result = port(request as never)
+    await policyEntered
+    sessionRef = 'session:rotated'
+    resumePolicy()
+    expect(await result).toEqual({ state: 'not-dispatched' })
+    expect(commitConversion).not.toHaveBeenCalled()
+    expect(noteAttempt).not.toHaveBeenCalled()
+  })
+
+  // B1-T4: this existing probe imports src; the separate lib probe below verifies the
+  // compiled artifact. A matching digest alone does not establish which module ran.
+  // src:  08176b470cc296b5887998a3fb186a15e8b2f7fb06778637abd5a7600aa4a046
+  // lib:  cd28125610143b02badf3a80d32825e623f2fb603d14e92e01a713441a7841de
+  // d.ts: f65f369a55bb421ba22975da90e6d90bec1e1b0a6b61a3c4de5cab5eeb98acf1
+  it('does not commit or note when the attempt correlation rotates during the reconcile await (no-stale-mutation)', async () => {
+    let resumeReconcile!: () => void
+    const reconcilePending = new Promise<void>((resolve) => { resumeReconcile = resolve })
+    // The correlation starts as 'attempt:original'; mid-flight it rotates to 'attempt:rotated'
+    // (simulating a new attempt being opened on the same draft while reconcile is awaited).
+    let currentCorrelation = 'attempt:original'
+    const commitConversion = vi.fn()
+    const noteAttempt = vi.fn()
+    const port = createDraftCustodyDispatchPort({
+      create: vi.fn(() => STATUS), update: vi.fn(() => STATUS), cancel: vi.fn(() => STATUS),
+      reconcile: vi.fn(async () => {
+        await reconcilePending
+        return { state: 'settled' as const, matterRef: 'matter:race' }
+      }),
+      commitConversion: ({ draftId, correlation, matterRef }) => { commitConversion({ draftId, correlation, matterRef }); return true },
+      noteAttempt: ({ draftId, correlation, state }) => { noteAttempt({ draftId, correlation, state }); return true },
+      readAttemptCorrelation: () => currentCorrelation,
+      recheckIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'decision:1', actorScopeRef: 'actor:1' } }),
+      readContext: () => ({ sessionRef: 'session:1', matterRef: 'matter:1', revisionRef: 'revision:1', contextGeneration: 1, frameGeneration: 7 }),
+      readIdentitySession: () => ({ sessionRef: 'session:1' }),
+      readFrame: () => ({ generation: 7, ready: true, contaminated: false }),
+    })
+    const request = harness().request(intent('draft.reconcile', { draftId: 'draft-race' }))
+    const result = port(request as never)
+    // Rotate the correlation while reconcile is still awaited.
+    currentCorrelation = 'attempt:rotated'
+    resumeReconcile()
+    expect(await result).toEqual({ state: 'not-dispatched' })
+    // The stale answer must not touch the store.
+    expect(commitConversion).not.toHaveBeenCalled()
+    expect(noteAttempt).not.toHaveBeenCalled()
+  })
+
+  it('runs no-stale-mutation against the compiled lib for settled and failed custodian answers', async () => {
+    const libFile = new URL('../lib/main/draft-custody-dispatch.js', import.meta.url)
+    const libHash = () => createHash('sha256').update(readFileSync(libFile)).digest('hex')
+    const before = libHash()
+
+    for (const answer of [
+      { state: 'settled' as const, matterRef: 'matter:race' },
+      { state: 'failed' as const, code: 'custodian-failed' },
+    ]) {
+      let resumeReconcile!: () => void
+      const reconcilePending = new Promise<void>((resolve) => { resumeReconcile = resolve })
+      let enteredReconcile!: () => void
+      const reconcileEntered = new Promise<void>((resolve) => { enteredReconcile = resolve })
+      let currentCorrelation = 'attempt:original'
+      const commitConversion = vi.fn()
+      const noteAttempt = vi.fn()
+      const port = createCompiledDraftCustodyDispatchPort({
+        create: vi.fn(() => STATUS), update: vi.fn(() => STATUS), cancel: vi.fn(() => STATUS),
+        reconcile: vi.fn(async () => {
+          enteredReconcile()
+          await reconcilePending
+          return answer
+        }),
+        commitConversion: ({ draftId, correlation, matterRef }) => { commitConversion({ draftId, correlation, matterRef }); return true },
+        noteAttempt: ({ draftId, correlation, state }) => { noteAttempt({ draftId, correlation, state }); return true },
+        readAttemptCorrelation: () => currentCorrelation,
+        recheckIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'decision:1', actorScopeRef: 'actor:1' } }),
+        readContext: () => ({ sessionRef: 'session:1', matterRef: 'matter:1', revisionRef: 'revision:1', contextGeneration: 1, frameGeneration: 7 }),
+        readIdentitySession: () => ({ sessionRef: 'session:1' }),
+        readFrame: () => ({ generation: 7, ready: true, contaminated: false }),
+      })
+      const request = harness().request(intent('draft.reconcile', { draftId: 'draft-race' }))
+      const result = port(request)
+      await reconcileEntered
+      currentCorrelation = 'attempt:rotated'
+      resumeReconcile()
+      expect(await result).toEqual({ state: 'not-dispatched' })
+      expect(commitConversion).not.toHaveBeenCalled()
+      expect(noteAttempt).not.toHaveBeenCalled()
+
+      currentCorrelation = 'attempt:original'
+      expect(await port(request)).toMatchObject({ state: 'receipt', detail: { outcome: answer } })
+      if (answer.state === 'settled') {
+        expect(commitConversion).toHaveBeenCalledOnce()
+        expect(noteAttempt).not.toHaveBeenCalled()
+      } else {
+        expect(noteAttempt).toHaveBeenCalledOnce()
+        expect(commitConversion).not.toHaveBeenCalled()
+      }
+    }
+
+    expect(libHash()).toBe(before)
+    console.info(`B1-T4 lib/main/draft-custody-dispatch.js SHA-256: ${before}`)
   })
 })

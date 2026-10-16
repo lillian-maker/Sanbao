@@ -9,8 +9,8 @@ import type { SageMatterViewState } from '../product/view-state.js'
 import { createSageFixtureViewState, parseSageFixtureStage } from '../product/view-state.js'
 import { createUnavailableFirstService, PRODUCTION_FAIL_CLOSED_PORTS } from '../appservice/composition.js'
 import { serviceJson } from '../appservice/errors.js'
-import type { ModelConfigStatus, ServiceProviders, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, ReadoutProvider, ReadoutState, DraftConversionRequest, DraftStatus, MatterLinkState, PreferencesStatus, SessionChannelStatus, SessionControlOutcome, SessionSendOutcome, SessionAttemptStatus, QueueItemOutcome, SessionHistoryStatus, ClarificationStatus, ClarificationAnswerOutcome, SessionAnchorsStatus, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionEditsStatus, SessionEditSaveOutcome, SessionEditResendOutcome, SessionEditVerifyOutcome, InputSelectionsStatus, InputSelectionOutcome, SessionPlanModeStatus, PlanModeSwitchReceipt, SiteTemplatesStatus, ApprovalStatus, ApprovalAnswerOutcome, ApprovalWithdrawOutcome, ModelQueueStatus, TerminalStatus, TerminalReadOutcome, FeedbackStatus, FeedbackReceiptView, SessionRunDetailOutcome, SessionRunListOutcome, SettingsLeaf, EditDraftStatus, EditDraftCreateOutcome, EditDraftUpdateOutcome, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftWritebackOutcome, ActionItemsStatus, ActionItemOutcome, CorrectionOutcome, ProjectsStatus, ProjectOutcome, MatterAdminStatus, MatterAdminOutcome, MatterBatchResult, MatterRenameResult, MatterGroupsStatus, MatterGroupsOutcome, RunMonitorView, RunLogOutcome, PlansStatus, PlanOutcome, PlanStepOutcome, PlanStepExecuteOutcome, AttachmentStatus, AttachmentPickOutcome, AttachmentUploadOutcome, AttachmentControlOutcome, ArtifactStatus, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactWindowOutcome, ExternalLinkOutcome, SearchOutcome, MatterListState, SideChatsStatus, SideChatCreateOutcome, SideChatSendOutcome, SideChatReadOutcome, SideChatReturnOutcome, ToolResultsStatus, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
-import type { CredentialOutcome, DevicePreferencesState, ModelConfigOutcome } from '../appservice/contracts.js'
+import type { ModelConfigStatus, ServiceProviders, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, ReadoutProvider, ReadoutState, DraftConversionRequest, DraftStatus, MatterLinkState, PreferencesStatus, SessionChannelStatus, SessionControlOutcome, SessionSendOutcome, SessionAttemptStatus, QueueItemOutcome, SessionHistoryStatus, ClarificationStatus, ClarificationAnswerOutcome, SessionAnchorsStatus, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionEditsStatus, SessionEditSaveOutcome, SessionEditResendOutcome, SessionEditVerifyOutcome, InputSelectionsStatus, InputSelectionOutcome, SessionPlanModeStatus, PlanModeSwitchReceipt, SiteTemplatesStatus, ApprovalStatus, ApprovalAnswerOutcome, ApprovalWithdrawOutcome, ModelQueueStatus, TerminalStatus, TerminalReadOutcome, FeedbackStatus, FeedbackReceiptView, SessionRunDetailOutcome, SessionRunListOutcome, SettingsLeaf, EditDraftStatus, EditDraftUpdateOutcome, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftWritebackOutcome, ActionItemsStatus, ActionItemOutcome, CorrectionOutcome, ProjectsStatus, ProjectOutcome, MatterAdminStatus, MatterAdminOutcome, MatterBatchResult, MatterRenameResult, MatterGroupsStatus, MatterGroupsOutcome, RunMonitorView, RunLogOutcome, PlansStatus, PlanOutcome, PlanStepOutcome, PlanStepExecuteOutcome, AttachmentStatus, AttachmentPickOutcome, AttachmentUploadOutcome, AttachmentControlOutcome, ArtifactStatus, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactWindowOutcome, ExternalLinkOutcome, SearchOutcome, MatterListState, SideChatsStatus, SideChatCreateOutcome, SideChatSendOutcome, SideChatReadOutcome, SideChatReturnOutcome, ToolResultsStatus, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
+import type { CredentialOutcome, DevicePreferencesState, EditDraftCreatePreparation, ModelConfigOutcome, PreparedEditDraftResponse, ProjectionReadValue } from '../appservice/contracts.js'
 import { admitDeviceAggregateRead, admitProjectionRead } from '../appservice/projection-read-admission.js'
 import type { ProjectionReadOperation, ProjectionReadScope } from '../appservice/projection-read-admission.js'
 import { admitLocalSystemRead } from '../appservice/local-system-admission.js'
@@ -25,12 +25,19 @@ import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-sto
 import { createSageAuthorityRuntime } from './authority-runtime.js'
 import { assembleAuthorizationRequest } from './authorization-assembly.js'
 import { createSessionCoreIdentityPort } from './session-core-identity.js'
-import type { DraftCustodyAdmissionPorts } from '../appservice/draft-custody-admission.js'
+import {
+  isDeviceDraftId,
+  type DraftCustodyAdmissionPorts,
+} from '../appservice/draft-custody-admission.js'
 import type { MatterGovernanceAdmissionPorts } from '../appservice/matter-governance-admission.js'
 import { createDraftCustodyDispatchPort } from './draft-custody-dispatch.js'
 import { createMatterAdminDispatchPort } from './matter-admin-dispatch.js'
 import { createMatterGroupsDispatchPort } from './matter-groups-dispatch.js'
-import { createSessionPromptDispatchPort } from './session-prompt-dispatch.js'
+import { createMatterLinkAdmission, type MatterLinkAdmissionPorts } from './matter-link-admission.js'
+import { sessionCoreIdentityFacts } from './session-core-identity.js'
+import { assembleSessionCoreAuthorizationRequest } from './authorization-assembly.js'
+import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
+import { createSessionPromptDispatchPort, type SessionSendState } from './session-prompt-dispatch.js'
 import { createSessionPromptPersistencePort } from './session-prompt-persistence.js'
 import { createSessionControlCloseRecorder } from './session-control-close.js'
 import { createSessionDispatchUnknownRecorder } from './session-dispatch-unknown.js'
@@ -130,6 +137,8 @@ export interface SageAppServiceOptions {
   /** ADR-0296: the persist step's closure baseline read (the session fold's turn-end edge,
    *  observed before the attempt is recorded). Absent keeps the persistence step absent. */
   readonly readObservedTurnEndEdge?: (matterRef: string) => Promise<string | null | undefined>
+  /** The channel's current idle/queue facts, read again before an attempt and before dispatch. */
+  readonly readSendState?: (matterRef: string) => Promise<SessionSendState | undefined>
   /** ADR-0293 (alternative C): the send-path reconcile fallback for a stuck active attempt.
    *  Absent keeps the send path without the self-heal (the observer runner still owns closure). */
   readonly sessionSendReconcile?: SessionSendReconcile
@@ -166,9 +175,10 @@ export interface SageAppServiceOptions {
   readonly draftCreate?: (request: { readonly rawInput: string }) => DraftStatus | undefined
   readonly draftUpdate?: SageAppServiceOptionsDraftUpdate
   readonly draftPrepareConversion?: (request: { readonly draftId: string }) =>
-    { readonly state: 'locked' | 'missing' | 'incomplete' | 'already-converted' }
+    { readonly state: 'locked' | 'missing' | 'incomplete' | 'already-converted' | 'attempt-pending' | 'attempt-dispatching' | 'attempt-unknown' }
     | { readonly state: 'ready', readonly request: DraftConversionRequest }
   readonly draftCommitConversion?: (request: { readonly draftId: string, readonly matterRef: string }) => void
+  readonly draftSettleAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) => boolean
   /** Ticket 005: the session channel read + send halves. */
   readonly sessionChannel?: () => Promise<SessionChannelStatus>
   readonly sessionSend?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer' }) => Promise<SessionSendOutcome>
@@ -233,8 +243,10 @@ export interface SageAppServiceOptions {
   readonly sessionAnchorsRead?: (request: { readonly action: 'read' }) => Promise<SessionAnchorListOutcome>
   readonly sessionAnchorLocate?: (request: { readonly action: 'locate', readonly runSeq: number }) => Promise<SessionAnchorLocateOutcome>
   /** Ticket 003: attempt bookkeeping and the reconcile half. */
-  readonly draftBeginAttempt?: (request: { readonly draftId: string, readonly correlation: string }) => void
+  readonly draftBeginAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly prepared?: DraftConversionRequest }) => boolean
+  readonly draftMarkDispatched?: (request: { readonly draftId: string, readonly correlation: string }) => boolean
   readonly draftNoteAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'unknown' | 'failed' }) => void
+  readonly draftNoteMatchingAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'failed' }) => boolean
   readonly draftCancelAttempt?: (request: { readonly draftId: string }) => DraftStatus | undefined
   readonly reconcileDraftCreation?: (request: { readonly draftId: string, readonly correlation: string }) =>
     | { readonly state: 'settled', readonly matterRef: string }
@@ -245,14 +257,15 @@ export interface SageAppServiceOptions {
   readonly createMatter?: NonNullable<CommandPipelinePorts['createMatter']>
   /** Ticket 011: the Sage-owned link state and its three named operations; the gate runs per dispatch. */
   readonly matterLinks?: () => MatterLinkState
-  readonly matterLinkApply?: (request: { readonly action: 'link' | 'unlink' | 'set-default', readonly matterRef: string, readonly workspaceRef?: string }) => MatterLinkState | Promise<MatterLinkState> | undefined
+  /** A link may be established before active selection; the main-owned ports bind that matter explicitly. */
+  readonly matterLinkAdmission?: Omit<MatterLinkAdmissionPorts, 'readCaller' | 'readIdentitySession' | 'readFrame' | 'authorizeAction'>
   readonly verifyEnvironment?: (request: { readonly intent: SageDispatchIntent }) => { readonly ok: true } | { readonly ok: false, readonly code: 'environment-unavailable' } | Promise<{ readonly ok: true } | { readonly ok: false, readonly code: 'environment-unavailable' }>
   /** Ticket 025: the confirmation store + its facts home (the matter's chosen environment). */
   readonly actionConfirmations?: ActionConfirmationsWiring
   /** Ticket 027: matter edit drafts — the view and the five acts; absent keeps the family at
    *  its honest 'edit-draft-unavailable' refusal instead of pretending an empty shelf. */
   readonly editDrafts?: () => EditDraftStatus
-  readonly editDraftCreate?: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreateOutcome>
+  readonly editDraftPrepareCreate?: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreatePreparation>
   readonly editDraftUpdate?: (request: { readonly draftId: string, readonly proposedText: string }) => EditDraftUpdateOutcome
   readonly editDraftDiff?: (request: { readonly draftId: string }) => Promise<EditDraftDiffOutcome>
   readonly editDraftPrepareWriteback?: (request: { readonly draftId: string }) => Promise<EditDraftPrepareWritebackOutcome>
@@ -416,6 +429,12 @@ function matchesProjectionReadScope(
   }).ok === true ? 'allowed' : 'stale'
 }
 
+function isPreparedEditDraftResponse(value: unknown): value is PreparedEditDraftResponse {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+    && (value as PreparedEditDraftResponse).kind === 'edit-draft-create'
+    && typeof (value as PreparedEditDraftResponse).commit === 'function'
+}
+
 /** READ-01A: one production runner owns the entire projection-read admission sequence. The only
  * bypass is the explicit state fixture used by the local window probe; it is visibly fixture-only
  * and cannot authorize any other route. */
@@ -460,13 +479,19 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
               ? { state: 'unavailable' as const }
               : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
           },
-          read: async () => ({ state: 'allowed' as const, value: await read(null) }),
+          read: async () => {
+            const value = await read(null)
+            return value instanceof Response
+              ? { state: 'allowed' as const, value }
+              : { state: 'unavailable' as const }
+          },
           validatesReadValue: (value: unknown): value is Response => value instanceof Response,
         },
       })
     }
 
-    return admitProjectionRead<ProjectionReadCandidate, Response>({
+    let readScope: ProjectionReadScope | undefined
+    const result = await admitProjectionRead<ProjectionReadCandidate, ProjectionReadValue>({
       intent,
       correlation,
       ports: {
@@ -619,11 +644,15 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
             ? { state: 'allowed' as const, value: { freshnessRef: `${scope.contextGeneration}:${scope.frameGeneration}:${scope.revisionRef}` } }
             : { state }
         },
-        read: async ({ scope }) => projectionReadScope.run(scope, async () => ({
-          state: 'allowed' as const,
-          value: await read(scope),
-        })),
-        validatesReadValue: (value: unknown): value is Response => value instanceof Response,
+        read: async ({ scope }) => {
+          readScope = scope
+          return projectionReadScope.run(scope, async () => ({
+            state: 'allowed' as const,
+            value: await read(scope),
+          }))
+        },
+        validatesReadValue: (value: unknown): value is ProjectionReadValue => value instanceof Response
+          || (intent.operation === 'edit-drafts.create' && isPreparedEditDraftResponse(value)),
         checkPostReadFreshness: async ({ scope }) => {
           const state = matchesProjectionReadScope(options, scope)
           return state === 'allowed'
@@ -632,6 +661,18 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
         },
       },
     })
+    if (result.state !== 'read') return result
+    if (result.value instanceof Response) return { ...result, value: result.value }
+    // No await may separate the last scope check from the local commit. The admission's
+    // asynchronous return can yield to a context change even after post-read freshness passed.
+    const state = readScope === undefined ? 'unavailable' : matchesProjectionReadScope(options, readScope)
+    if (state === 'unavailable') {
+      return { state, code: 'projection-read-unavailable', stage: 'post-read-freshness', retryable: true, correlation }
+    }
+    if (state === 'stale') {
+      return { state, code: 'projection-read-stale', stage: 'post-read-freshness', retryable: false, correlation }
+    }
+    return { ...result, value: result.value.commit() }
   }
 }
 
@@ -953,6 +994,52 @@ function createSessionCoreProtectedEffectPorts(
         value: { candidateRef: `active:${context.matterRef}:${context.revisionRef}:${context.generation}` },
       }
   }
+  // P0-4: device-local drafts bind only the verified caller session and current frame. The draft
+  // store is consulted after that binding, and the route still receives one generic refusal when
+  // the opaque id is absent so it cannot become an existence oracle.
+  const deviceDraftContextPort: NonNullable<DraftCustodyAdmissionPorts['resolveDeviceDraftContext']> = async ({ caller }) => {
+    const binding = options.callerBinding
+    if (binding === undefined || binding === null || caller.bindingRef !== binding.correlation) {
+      return { state: 'denied' as const }
+    }
+    const identitySession = readIdentitySessionClosure()
+    if (identitySession === null) return { state: 'unavailable' as const }
+    const frame = options.framePolicySnapshot?.()
+    if (frame === undefined) return { state: 'unavailable' as const }
+    return {
+      state: 'allowed' as const,
+      value: {
+        scope: 'device-draft' as const,
+        callerBindingRef: binding.correlation,
+        sessionRef: identitySession.sessionRef,
+        frameGeneration: frame.generation,
+      },
+    }
+  }
+  const deviceDraftCandidatePort: NonNullable<DraftCustodyAdmissionPorts['matchDeviceDraftCandidate']> = async ({ intent, context }) => {
+    if (context.scope !== 'device-draft') return { state: 'stale' as const }
+    if (intent.candidate.kind !== 'device-draft') return { state: 'stale' as const }
+    if (intent.operation === 'draft.create') {
+      return { state: 'allowed' as const, value: { candidateRef: 'device-draft:create' } }
+    }
+    const draftId = intent.candidate.draftId
+    if (!isDeviceDraftId(draftId)) return { state: 'stale' as const }
+    const status = options.draftList?.()
+    if (status === undefined || status.state !== 'unlocked') return { state: 'unavailable' as const }
+    const draft = status.drafts.find((entry) => entry.draftId === draftId)
+    return draft === undefined
+      ? { state: 'unavailable' as const }
+      : { state: 'allowed' as const, value: { candidateRef: `device-draft:${draftId}` } }
+  }
+  const deviceDraftFramePort: NonNullable<DraftCustodyAdmissionPorts['resolveFrame']> = async ({ context }) => {
+    if (context.scope !== 'device-draft') return { state: 'stale' as const }
+    const frame = options.framePolicySnapshot?.()
+    if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+    return {
+      state: 'allowed' as const,
+      value: { generation: frame.generation, ready: true as const, contaminated: false as const },
+    }
+  }
   // T05 first cut: the real Identity / Policy step for registered session-family operations.
   // Without the instance authority option the step stays absent, exactly as before.
   const identityPolicyPort = options.authority === undefined
@@ -1024,6 +1111,7 @@ function createSessionCoreProtectedEffectPorts(
             publication: options.compatibilityPublication,
             ...reverifyReads,
             readObservedTurnEndEdge: options.readObservedTurnEndEdge,
+            ...(options.readSendState === undefined ? {} : { readSendState: options.readSendState }),
             now: options.authority.now,
           }),
         }),
@@ -1044,6 +1132,8 @@ function createSessionCoreProtectedEffectPorts(
           dispatch: createSessionPromptDispatchPort({
             ...reverifyReads,
             sessionSend: options.sessionSend,
+            ...(options.readSendState === undefined ? {} : { readSendState: options.readSendState }),
+            now: options.authority.now,
             // ADR-0296 D4: the same store handle the revertify reads hold, plus trusted clock.
             recordDispatchUnknown: createSessionDispatchUnknownRecorder({
               attempts: options.sessionPromptAttempts,
@@ -1132,32 +1222,30 @@ function createSessionCoreProtectedEffectPorts(
     verifyCaller: (request) => verifyCallerPort(request as never),
     resolveActiveContext: (request) => activeContextPort(request as never),
     matchCandidate: (request) => candidatePort(request as never),
+    resolveDeviceDraftContext: deviceDraftContextPort,
+    matchDeviceDraftCandidate: deviceDraftCandidatePort,
+    resolveFrame: deviceDraftFramePort,
     ...(identityPolicyPort === undefined ? {} : { resolveIdentityPolicy: (request) => identityPolicyPort(request as never) }),
     ...(options.draftCreate === undefined
       || options.draftUpdate === undefined
       || options.draftCancelAttempt === undefined
       || options.reconcileDraftCreation === undefined
-      || options.draftCommitConversion === undefined
-      || options.draftNoteAttempt === undefined
+      || options.draftSettleAttempt === undefined
+      || options.draftNoteMatchingAttempt === undefined
       ? {}
       : {
           dispatch: createDraftCustodyDispatchPort({
             create: options.draftCreate,
             update: options.draftUpdate,
             cancel: options.draftCancelAttempt,
-            reconcile: async ({ draftId }) => {
-              const correlation = readAttemptCorrelation(draftId)
-              if (correlation === undefined) return { state: 'unknown' as const, code: 'no-open-attempt' }
-              return options.reconcileDraftCreation?.({ draftId, correlation })
-            },
-            commitConversion: options.draftCommitConversion,
-            noteAttempt: ({ draftId, state }) => {
-              const correlation = readAttemptCorrelation(draftId)
-              if (correlation !== undefined) options.draftNoteAttempt?.({ draftId, correlation, state })
-            },
+            reconcile: async ({ draftId, correlation }) => options.reconcileDraftCreation?.({ draftId, correlation }),
+            readAttemptCorrelation,
+            commitConversion: options.draftSettleAttempt,
+            noteAttempt: options.draftNoteMatchingAttempt,
             readContext: readContextClosure,
             readIdentitySession: readIdentitySessionClosure,
             readFrame: readFrameClosure,
+            ...(identityPolicyPort === undefined ? {} : { recheckIdentityPolicy: (request) => identityPolicyPort(request as never) }),
           }),
         }),
   }
@@ -1216,6 +1304,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.draftUpdate === undefined ? {} : { draftUpdate: options.draftUpdate }),
     ...(options.draftPrepareConversion === undefined ? {} : { draftPrepareConversion: options.draftPrepareConversion }),
     ...(options.draftCommitConversion === undefined ? {} : { draftCommitConversion: options.draftCommitConversion }),
+    ...(options.draftSettleAttempt === undefined ? {} : { draftSettleAttempt: options.draftSettleAttempt }),
     ...(options.sessionChannel === undefined ? {} : { sessionChannel: options.sessionChannel }),
     ...(options.sessionSend === undefined ? {} : { sessionSend: options.sessionSend }),
     ...(options.settingsLeaves === undefined ? {} : { settingsLeaves: options.settingsLeaves }),
@@ -1255,15 +1344,45 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.sessionApprovalAnswer === undefined ? {} : { sessionApprovalAnswer: options.sessionApprovalAnswer }),
     ...(options.sessionApprovalWithdraw === undefined ? {} : { sessionApprovalWithdraw: options.sessionApprovalWithdraw }),
     ...(options.draftBeginAttempt === undefined ? {} : { draftBeginAttempt: options.draftBeginAttempt }),
+    ...(options.draftMarkDispatched === undefined ? {} : { draftMarkDispatched: options.draftMarkDispatched }),
     ...(options.draftNoteAttempt === undefined ? {} : { draftNoteAttempt: options.draftNoteAttempt }),
+    ...(options.draftNoteMatchingAttempt === undefined ? {} : { draftNoteMatchingAttempt: options.draftNoteMatchingAttempt }),
     ...(options.draftCancelAttempt === undefined ? {} : { draftCancelAttempt: options.draftCancelAttempt }),
     ...(options.reconcileDraftCreation === undefined ? {} : { reconcileDraftCreation: options.reconcileDraftCreation }),
     ...(options.matterLinks === undefined ? {} : { matterLinks: options.matterLinks }),
-    ...(options.matterLinkApply === undefined ? {} : { matterLinkApply: options.matterLinkApply }),
+    ...(options.matterLinkAdmission === undefined || options.authority === undefined
+      || options.callerBinding === undefined || options.callerBinding === null || options.framePolicySnapshot === undefined
+      ? {}
+      : {
+          admitMatterLink: createMatterLinkAdmission({
+            ...options.matterLinkAdmission,
+            readCaller: () => options.callerBinding?.correlation,
+            readIdentitySession: () => options.vault.identitySession(),
+            readFrame: options.framePolicySnapshot,
+            authorizeAction: (operation) => {
+              if (ACTION_AUTHORITY_TABLE[operation] === undefined) return undefined
+              const session = options.vault.identitySession()
+              const load = loadOrganizationPolicy({
+                policyPath: options.authority!.policyPath,
+                readFileBytes: options.authority!.readFileBytes,
+              })
+              const assembled = assembleSessionCoreAuthorizationRequest({
+                operation,
+                sessionRef: session?.sessionRef ?? null,
+                organizationRef: load.kind === 'loaded' ? load.policy.organizationId : null,
+              })
+              if (assembled.kind !== 'request') return undefined
+              const resolution = createSageAuthorityRuntime({ vault: options.vault, ...options.authority! }).resolve(assembled.request)
+              return resolution.kind === 'authorized'
+                ? { state: 'allowed' as const, actorRef: sessionCoreIdentityFacts(resolution).actorScopeRef }
+                : { state: 'denied' as const }
+            },
+          }),
+        }),
     ...(options.verifyEnvironment === undefined ? {} : { verifyEnvironment: options.verifyEnvironment }),
     ...(options.actionConfirmations === undefined ? {} : { actionConfirmations: options.actionConfirmations }),
     ...(options.editDrafts === undefined ? {} : { editDrafts: options.editDrafts }),
-    ...(options.editDraftCreate === undefined ? {} : { editDraftCreate: options.editDraftCreate }),
+    ...(options.editDraftPrepareCreate === undefined ? {} : { editDraftPrepareCreate: options.editDraftPrepareCreate }),
     ...(options.editDraftUpdate === undefined ? {} : { editDraftUpdate: options.editDraftUpdate }),
     ...(options.editDraftDiff === undefined ? {} : { editDraftDiff: options.editDraftDiff }),
     ...(options.editDraftPrepareWriteback === undefined ? {} : { editDraftPrepareWriteback: options.editDraftPrepareWriteback }),

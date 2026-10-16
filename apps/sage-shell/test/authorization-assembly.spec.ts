@@ -26,6 +26,9 @@ describe('action authority table (WT-02D.2A)', () => {
       'matter.admin.archive', 'matter.admin.restore', 'matter.admin.batch', 'matter.admin.rename',
       'matter.groups.create', 'matter.groups.rename', 'matter.groups.remove', 'matter.groups.membership',
       'draft.create', 'draft.update', 'draft.cancel', 'draft.reconcile',
+      'draft.prepare-confirm', 'draft.convert',
+      'workspace.adopt',
+      'matter.link.add', 'matter.link.remove', 'matter.link.default.set', 'matter.link.default.clear',
     ])
     expect(ACTION_AUTHORITY_TABLE['start-attempt']).toEqual({
       requiredRoleRef: 'role:owner',
@@ -102,6 +105,32 @@ describe('action authority table (WT-02D.2A)', () => {
         actionScope: 'draft.custody',
         effectClass: 'local-write',
         requiresDecision: false,
+      })
+    }
+    for (const [operation, actionScope] of [
+      ['draft.prepare-confirm', 'draft.confirm'],
+      ['draft.convert', 'draft.convert'],
+    ] as const) {
+      expect(ACTION_AUTHORITY_TABLE[operation]).toEqual({
+        requiredRoleRef: 'role:owner',
+        operation,
+        actionScope,
+        effectClass: 'local-write',
+        requiresDecision: false,
+      })
+    }
+    expect(ACTION_AUTHORITY_TABLE['workspace.adopt']).toEqual({
+      requiredRoleRef: 'role:owner',
+      operation: 'workspace.adopt',
+      actionScope: 'workspace.adopt',
+      effectClass: 'local-write',
+      requiresDecision: false,
+    })
+    for (const operation of [
+      'matter.link.add', 'matter.link.remove', 'matter.link.default.set', 'matter.link.default.clear',
+    ]) {
+      expect(ACTION_AUTHORITY_TABLE[operation]).toEqual({
+        requiredRoleRef: 'role:owner', operation, actionScope: 'matter.link', effectClass: 'local-write', requiresDecision: false,
       })
     }
     expect(Object.isFrozen(ACTION_AUTHORITY_TABLE)).toBe(true)

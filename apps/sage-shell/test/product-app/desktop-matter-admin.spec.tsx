@@ -63,6 +63,157 @@ const MATTER_PAYLOAD = {
 }
 
 describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () => {
+  it('links a formal roster matter to a listed workspace, sets its default, then selects with CAS and rereads state', async () => {
+    const payload = desktopSessionPayload()
+    const initial = classifyDesktopState({
+      ...payload, ...MATTER_PAYLOAD, matter: null, matterLinks: { state: 'read', links: [], trail: [] },
+      activeContext: { state: 'inactive', contextGeneration: 4 },
+      sessionChannel: { ...payload.sessionChannel, state: 'no-session', sessionId: null, transcript: [], lastTurnEnd: null },
+    })
+    const selected = classifyDesktopState({ ...payload, ...MATTER_PAYLOAD, matter: null })
+    const read = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(initial).mockResolvedValue(selected)
+    const link = { matterRef: 'matter:one', workspaceRef: 'workspace:one', workspacePath: '/controlled/workspace', linkedAt: '2026-10-14T00:00:00Z' }
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const action = JSON.parse(String(init?.body)) as { action?: string }
+      if (url === '/.sage/matter/link') return Response.json({
+        state: 'read', links: [{ ...link, isDefault: action.action === 'set-default' }], trail: [],
+      })
+      return Response.json({ state: 'selected', context: {
+        state: 'active', contextGeneration: 5, matterId: 'matter:one', revisionId: 'revision:one', workspaceRef: 'workspace:one', frameGeneration: 5,
+      } })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mount(read)
+    await click(control(container, '工作区'))
+    const matter = container.querySelector<HTMLSelectElement>('select[aria-label="关联事项"]')
+    const workspace = container.querySelector<HTMLSelectElement>('select[aria-label="关联工作区"]')
+    expect(Array.from(matter?.options ?? []).map(option => option.value)).toEqual(['', 'matter:one'])
+    expect(Array.from(workspace?.options ?? []).map(option => option.value)).toEqual(['', 'workspace:one'])
+    expect(control(container, '关联并选择事项').disabled).toBe(true)
+    expect(control(container, '选择事项 走查事项').disabled).toBe(true)
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(matter, 'matter:one')
+      matter!.dispatchEvent(new Event('change', { bubbles: true }))
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(workspace, 'workspace:one')
+      workspace!.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    expect(fetcher).not.toHaveBeenCalled()
+    await click(control(container, '关联并选择事项'))
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual([
+      '/.sage/matter/link', '/.sage/matter/link', '/.sage/context/select',
+    ])
+    expect(fetcher.mock.calls.map(([, init]) => JSON.parse(String(init?.body)))).toEqual([
+      { action: 'link', matterRef: 'matter:one', workspaceRef: 'workspace:one' },
+      { action: 'set-default', matterRef: 'matter:one', workspaceRef: 'workspace:one' },
+      { matterId: 'matter:one', expectedContextGeneration: 4 },
+    ])
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(control(container, '当前事项 走查事项').disabled).toBe(true)
+  })
+
+  it('does not set a default or select when the link response lacks the requested association', async () => {
+    const payload = desktopSessionPayload()
+    const initial = classifyDesktopState({
+      ...payload, ...MATTER_PAYLOAD, matter: null, matterLinks: { state: 'read', links: [], trail: [] },
+      activeContext: { state: 'inactive', contextGeneration: 4 },
+    })
+    const read = vi.fn(async () => initial)
+    const fetcher = vi.fn(async () => Response.json({ state: 'read', links: [], trail: [] }))
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mount(read)
+    await click(control(container, '工作区'))
+    const matter = container.querySelector<HTMLSelectElement>('select[aria-label="关联事项"]')!
+    const workspace = container.querySelector<HTMLSelectElement>('select[aria-label="关联工作区"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(matter, 'matter:one')
+      matter.dispatchEvent(new Event('change', { bubbles: true }))
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(workspace, 'workspace:one')
+      workspace.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await click(control(container, '关联并选择事项'))
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(container.textContent).toContain('事项关联未完成（matter-link-unavailable）')
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
+  })
+
+  it('stops before selection on a named default refusal while keeping the new link visible only after reread', async () => {
+    const payload = desktopSessionPayload()
+    const initial = classifyDesktopState({
+      ...payload, ...MATTER_PAYLOAD, matter: null, matterLinks: { state: 'read', links: [], trail: [] },
+      activeContext: { state: 'inactive', contextGeneration: 4 },
+    })
+    const read = vi.fn(async () => initial)
+    const fetcher = vi.fn(async (_url: string, init?: RequestInit) => {
+      const action = JSON.parse(String(init?.body)) as { action: string }
+      if (action.action === 'link') return Response.json({ state: 'read', links: [{
+        matterRef: 'matter:one', workspaceRef: 'workspace:one', workspacePath: '/controlled/workspace', linkedAt: '2026-10-14T00:00:00Z', isDefault: false,
+      }], trail: [] })
+      return Response.json({ state: 'unavailable', links: [], trail: [], code: 'matter-link-access-denied' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mount(read)
+    await click(control(container, '工作区'))
+    const matter = container.querySelector<HTMLSelectElement>('select[aria-label="关联事项"]')!
+    const workspace = container.querySelector<HTMLSelectElement>('select[aria-label="关联工作区"]')!
+    await act(async () => {
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(matter, 'matter:one')
+      matter.dispatchEvent(new Event('change', { bubbles: true }))
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(workspace, 'workspace:one')
+      workspace.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await click(control(container, '关联并选择事项'))
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/.sage/matter/link', '/.sage/matter/link'])
+    expect(container.textContent).toContain('默认工作区未设置（matter-link-access-denied）')
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(control(container, '选择事项 走查事项').disabled).toBe(true)
+  })
+
+  it('selects an active roster matter using only its id and the observed context generation', async () => {
+    const initial = classifyDesktopState({
+      ...desktopSessionPayload(), ...MATTER_PAYLOAD, matter: null,
+      activeContext: { state: 'inactive', contextGeneration: 4 },
+      sessionChannel: { ...desktopSessionPayload().sessionChannel, state: 'no-session', sessionId: null, transcript: [], lastTurnEnd: null },
+    })
+    const selected = classifyDesktopState({ ...desktopSessionPayload(), ...MATTER_PAYLOAD, matter: null })
+    const read = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(initial).mockResolvedValue(selected)
+    const fetcher = vi.fn(async () => Response.json({ state: 'selected', context: {
+      state: 'active', contextGeneration: 5, matterId: 'matter:one', revisionId: 'revision:new', workspaceRef: 'workspace:one', frameGeneration: 5,
+    } }))
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mount(read)
+    await click(control(container, '工作区'))
+    expect(control(container, '选择事项 走查事项').disabled).toBe(false)
+    expect(container.querySelector('button[aria-label="选择事项 已归档事项"]')).toBeNull()
+    expect(fetcher).not.toHaveBeenCalled()
+    await click(control(container, '选择事项 走查事项'))
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher.mock.calls[0]?.[0]).toBe('/.sage/context/select')
+    expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({ matterId: 'matter:one', expectedContextGeneration: 4 })
+    expect(read).toHaveBeenCalledTimes(2)
+    expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
+    expect(control(container, '当前事项 走查事项').disabled).toBe(true)
+  })
+
+  it('keeps an exact selection refusal without minting local context', async () => {
+    const initial = classifyDesktopState({
+      ...desktopSessionPayload(), ...MATTER_PAYLOAD, matter: null,
+      activeContext: { state: 'inactive', contextGeneration: 4 },
+    })
+    const fetcher = vi.fn(async () => Response.json({ state: 'refused', code: 'active-context-stale', retryable: true }))
+    vi.stubGlobal('fetch', fetcher)
+    const read = vi.fn(async () => initial)
+    const container = await mount(read)
+    await click(control(container, '工作区'))
+    await click(control(container, '选择事项 走查事项'))
+    expect(container.textContent).toContain('active-context-stale')
+    expect(read).toHaveBeenCalledTimes(1)
+    // The session view only renders on the task page — probe there, where minted local context
+    // would actually surface (on 工作区 the element is absent regardless of state).
+    await click(control(container, '新任务'))
+    expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
+  })
+
   it('renders the roster, the administration read-backs and the real action entries for the current matter', async () => {
     const read = classifyDesktopState({ ...desktopSessionPayload(), ...MATTER_PAYLOAD })
     const container = await mount(async () => read)
@@ -200,5 +351,213 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     const second = await mount(async () => malformed)
     await click(control(second, '工作区'))
     expect(second.querySelector('[aria-label="事项"]')).toBeNull()
+  })
+})
+
+// OFF-1/OFF-5 (P0-1/P0-2 negative cases). A sendable candidate exists only when the projection
+// proves every binding. session.ts:479-482 forms a `matter: null` candidate only from a
+// closed-world roster row (matterRef match, `active` lifecycle, non-empty title). session.ts:443-444
+// requires a signed-in account. session.ts:458-463 requires a default link that names the active
+// workspace and carries that workspace entry's own path. matter-list.ts caps one partition at 50
+// rows (MAX_PER_PARTITION) and rescues the active row for `active` lifecycles only. A capped
+// projection that drops the active row fails closed here: no candidate, never a bare matterRef
+// title. matter-selection.ts accepts `selected` only when the generation strictly advances.
+describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => {
+  const NO_CONTEXT_REFUSAL = '发送尚未接通：当前没有可用会话上下文，本次未发送，草稿已保留。'
+  const rosterRow = (matterRef: string, title: string, updatedAt: string) => ({
+    itemId: matterRef, matterRef, title, partition: 'in-progress', triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt,
+  })
+  const roster = (items: ReadonlyArray<Record<string, unknown>>) => ({
+    state: 'read', code: null, items,
+    counts: {
+      action: items.filter(item => item.partition === 'action').length,
+      inProgress: items.filter(item => item.partition === 'in-progress').length,
+      acceptance: items.filter(item => item.partition === 'acceptance').length,
+    },
+  })
+  const sendDraft = async (container: HTMLElement, text: string): Promise<HTMLTextAreaElement> => {
+    const field = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')
+    expect(field, 'composer task input').not.toBeNull()
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, text)
+    await act(async () => { field!.dispatchEvent(new Event('input', { bubbles: true })) })
+    await click(control(container, '发送任务'))
+    return field!
+  }
+
+  it('forms the candidate from the roster row title and posts the exact send once', async () => {
+    const listed = classifyDesktopState({
+      ...desktopSessionPayload(), matter: null,
+      matterList: roster([rosterRow('matter:one', '走查事项', '2026-10-13T00:00:00Z')]),
+    })
+    expect(listed).toMatchObject({ kind: 'read', session: { title: '走查事项', canSubmit: true } })
+    const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => ack())
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mount(async () => listed)
+    const view = container.querySelector('[aria-label="当前会话"]')
+    expect(view?.textContent).toContain('走查事项')
+    expect(view?.textContent).not.toContain('matter:one')
+
+    const field = await sendDraft(container, '一条问题')
+    const sends = fetcher.mock.calls.filter(([url]) => url === '/.sage/session/send')
+    expect(sends).toHaveLength(1)
+    expect(JSON.parse(String(sends[0]?.[1]?.body))).toEqual({
+      matterRef: 'matter:one', workspaceRoot: '/controlled/workspace', text: '一条问题', mode: 'queue',
+    })
+    expect(container.textContent).toContain('已进入收件箱，执行进度以会话记录为准。')
+    expect(field.value).toBe('')
+  })
+
+  it('keeps the local draft and posts nothing when a malformed roster removes the only candidate row', async () => {
+    const malformed = classifyDesktopState({
+      ...desktopSessionPayload(), matter: null,
+      // One row-level defect (an unknown partition value) closes the whole slot (client.ts
+      // parseMatterList) — the page must not half-read it into a candidate.
+      matterList: {
+        state: 'read', code: null,
+        items: [{ itemId: 'matter:one', matterRef: 'matter:one', title: '走查事项', partition: 'done', triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: '2026-10-13T00:00:00Z' }],
+        counts: { action: 0, inProgress: 1, acceptance: 0 },
+      },
+    })
+    expect(malformed).toMatchObject({ kind: 'read' })
+    expect('matterList' in malformed).toBe(false)
+    expect('session' in malformed).toBe(false)
+
+    const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => ack())
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mount(async () => malformed)
+    expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
+    await click(control(container, '工作区'))
+    expect(container.querySelector('[aria-label="事项"]')).toBeNull()
+
+    const field = await sendDraft(container, '这一草稿必须保留')
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(container.textContent).toContain(NO_CONTEXT_REFUSAL)
+    expect(field.value).toBe('这一草稿必须保留')
+  })
+
+  it('posts nothing under a signed-out account even when the roster and context read', async () => {
+    const payload = desktopSessionPayload()
+    const signedOut = classifyDesktopState({
+      ...payload, matter: null,
+      matterList: roster([rosterRow('matter:one', '走查事项', '2026-10-13T00:00:00Z')]),
+      service: { ...payload.service, auth: { status: 'signed-out', displayName: null } },
+    })
+    expect(signedOut).toMatchObject({ kind: 'read' })
+    expect('session' in signedOut).toBe(false)
+
+    const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => ack())
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mount(async () => signedOut)
+    expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
+    await click(control(container, '工作区'))
+    expect(container.querySelector('[aria-label="事项列表"]')?.textContent).toContain('走查事项')
+
+    const field = await sendDraft(container, '退出态草稿')
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(container.textContent).toContain(NO_CONTEXT_REFUSAL)
+    expect(field.value).toBe('退出态草稿')
+  })
+
+  it('posts nothing when the default link fails to prove the active workspace', async () => {
+    const payload = desktopSessionPayload()
+    const listed = roster([rosterRow('matter:one', '走查事项', '2026-10-13T00:00:00Z')])
+    // The link is well formed and names a real second workspace — it just is not the active one.
+    const wrongWorkspace = classifyDesktopState({
+      ...payload, matter: null, matterList: listed,
+      workspaces: {
+        ...payload.workspaces,
+        entries: [...payload.workspaces.entries, {
+          workspaceId: 'workspace:two', path: '/controlled/workspace-two', title: '工作区二',
+          sessionCount: 0, createdAt: '2026-10-05T00:00:00Z', updatedAt: '2026-10-05T00:00:00Z',
+        }],
+        order: ['workspace:one', 'workspace:two'],
+      },
+      matterLinks: { state: 'read', trail: [], links: [{
+        matterRef: 'matter:one', workspaceRef: 'workspace:two', workspacePath: '/controlled/workspace-two',
+        linkedAt: '2026-10-05T00:00:00Z', isDefault: true,
+      }] },
+    })
+    expect(wrongWorkspace).toMatchObject({ kind: 'read' })
+    expect('matterLinks' in wrongWorkspace).toBe(true)
+    expect('session' in wrongWorkspace).toBe(false)
+
+    const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => ack())
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mount(async () => wrongWorkspace)
+    expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
+    await click(control(container, '工作区'))
+    expect(container.querySelector('[aria-label="事项列表"]')?.textContent).toContain('走查事项')
+
+    const field = await sendDraft(container, '错绑定草稿')
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(container.textContent).toContain(NO_CONTEXT_REFUSAL)
+    expect(field.value).toBe('错绑定草稿')
+
+    // The same closed-world boundary for the other two link faults: a path that disagrees with the
+    // workspace entry, and no default link for the active matter at all.
+    const baseLink = {
+      matterRef: 'matter:one', workspaceRef: 'workspace:one', workspacePath: '/controlled/workspace',
+      linkedAt: '2026-10-05T00:00:00Z', isDefault: true,
+    }
+    for (const links of [
+      [{ ...baseLink, workspacePath: '/wrong/path' }],
+      [{ ...baseLink, isDefault: false }],
+    ]) {
+      const read = classifyDesktopState({ ...payload, matter: null, matterList: listed, matterLinks: { state: 'read', trail: [], links } })
+      expect(read).toMatchObject({ kind: 'read' })
+      expect('session' in read).toBe(false)
+    }
+  })
+
+  it('never forges a candidate or a title when the capped roster drops the active 51st row', async () => {
+    // matter-list.ts caps one partition at 50 rows and rescues the active row only for `active`
+    // lifecycles. This projection is the cap without the rescue: the active old matter is absent.
+    const cappedRows = Array.from({ length: 50 }, (_, index) => rosterRow(
+      `matter:f${String(index)}`, `事项 ${String(index)}`, `2026-10-13T00:00:${String(index).padStart(2, '0')}Z`,
+    ))
+    const capped = classifyDesktopState({ ...desktopSessionPayload(), matter: null, matterList: roster(cappedRows) })
+    expect(capped).toMatchObject({ kind: 'read' })
+    expect('session' in capped).toBe(false)
+
+    const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => ack())
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mount(async () => capped)
+    expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
+    await click(control(container, '工作区'))
+    expect(container.querySelectorAll('[aria-label="事项列表"] .matter-row')).toHaveLength(50)
+    expect(container.textContent).toContain('待我处理 0 · 进行中 50 · 验收 0')
+    expect(container.querySelector('button[aria-label^="当前事项"]')).toBeNull()
+    // The absent matter's bare ref must never surface as a title.
+    expect(container.textContent).not.toContain('matter:one')
+
+    const field = await sendDraft(container, '旧事项草稿')
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(container.textContent).toContain(NO_CONTEXT_REFUSAL)
+    expect(field.value).toBe('旧事项草稿')
+  })
+
+  it('refuses a selected receipt that does not advance the generation without switching locally', async () => {
+    const initial = classifyDesktopState({
+      ...desktopSessionPayload(), ...MATTER_PAYLOAD, matter: null,
+      activeContext: { state: 'inactive', contextGeneration: 4 },
+    })
+    const read = vi.fn(async () => initial)
+    // The service answers `selected`, but 4 does not strictly advance 4 (matter-selection.ts:21-25):
+    // the page must keep the local projection and name the refusal.
+    const fetcher = vi.fn(async (_url: string, _init?: RequestInit) => Response.json({ state: 'selected', context: {
+      state: 'active', contextGeneration: 4, matterId: 'matter:one', revisionId: 'revision:one', workspaceRef: 'workspace:one', frameGeneration: 4,
+    } }))
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mount(read)
+    await click(control(container, '工作区'))
+    await click(control(container, '选择事项 走查事项'))
+    expect(fetcher).toHaveBeenCalledTimes(1)
+    expect(fetcher.mock.calls[0]?.[0]).toBe('/.sage/context/select')
+    expect(JSON.parse(String(fetcher.mock.calls[0]?.[1]?.body))).toEqual({ matterId: 'matter:one', expectedContextGeneration: 4 })
+    expect(container.textContent).toContain('事项选择未完成（active-context-unavailable）。')
+    expect(read).toHaveBeenCalledTimes(1)
+    expect(control(container, '选择事项 走查事项').disabled).toBe(false)
+    expect(container.querySelector('button[aria-label="当前事项 走查事项"]')).toBeNull()
+    expect(container.querySelector('[aria-label="事项关联与选择"]')).not.toBeNull()
   })
 })

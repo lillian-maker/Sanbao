@@ -16,7 +16,7 @@ import { createSessionPromptAttemptStore } from '../src/main/session-prompt-atte
 import { createSessionPromptDispatchPort } from '../src/main/session-prompt-dispatch.js'
 import { loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
 import { createBundledCapabilityRegistryProvider } from '../src/security/capability-registry-provider.js'
-import { createBusinessMatter, enterEvidence } from '../src/domain/business-matter.js'
+import { createBusinessMatter, enterEvidence, startAttempt } from '../src/domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../src/domain/business-matter-codec.js'
 import { openBusinessMatterEventStore } from '../src/persistence/business-matter-event-store.js'
 import {
@@ -71,10 +71,43 @@ const CONTEXT = {
 }
 const EVIDENCE = { revisionDigest: `sha256:${'d'.repeat(64)}`, attemptId: 'attempt:sage.dispatch-fixture-1' }
 
+function activeMatter() {
+  const created = enterEvidence(createBusinessMatter({
+    matterId: MATTER_ID,
+    eventId: `${MATTER_ID}:created`,
+    occurredAt: '2026-10-10T00:00:00Z',
+    goal: 'Dispatch one request.',
+    responsibleParty: { kind: 'human', roleRef: 'role:owner' },
+  }), {
+    eventId: `${MATTER_ID}:revision`, occurredAt: '2026-10-10T00:01:00Z',
+    revisionId: REVISION_ID, changeReason: 'x', scope: 'x', permissionBoundary: 'x', dataDestination: 'x',
+    evidence: [{ evidenceId: 'e1', source: 'user-selection', observedAt: '2026-10-10T00:00:30Z', status: 'supported' }],
+    unknowns: [], options: [], dependencies: [], experienceRefs: [],
+    actionPolicies: [{ actionScope: 'session.prompt', effectClass: 'external-write', requiresDecision: false }],
+  })
+  return startAttempt(created, {
+    eventId: `${MATTER_ID}:attempt`, occurredAt: '2026-10-10T00:02:00Z',
+    attemptId: EVIDENCE.attemptId, revisionId: REVISION_ID, actionScopes: ['session.prompt'], decisionIds: [],
+    executionSnapshot: {
+      provider: { identity: 'provider:local', version: '1', digest: 'sha256:x' },
+      model: { identity: 'model:local', version: '1', digest: 'sha256:x' },
+      agent: { identity: 'agent:local', version: '1', digest: 'sha256:x' },
+      preset: { identity: 'preset:local', version: '1', digest: 'sha256:x' },
+      capabilities: [],
+    },
+    compatibility: { outcome: 'equivalent', matrixId: 'urn:sage:compatibility-matrix:sha256:x', reason: 'x' },
+    observedTurnEndEdge: null,
+  })
+}
+
 function dispatchHarness(options: {
   readonly text?: unknown
   readonly sessionSend?: unknown
   readonly recordDispatchUnknown?: unknown
+  readonly recordControlClosed?: unknown
+  readonly appendRevision?: unknown
+  readonly readMatter?: unknown
+  readonly readSendState?: (() => unknown) | null
   readonly readContext?: () => unknown
   readonly readWorkspaceRoot?: (matterRef: string) => string | undefined
   readonly targetRef?: string
@@ -91,10 +124,14 @@ function dispatchHarness(options: {
   const sessionSend = (options.sessionSend ?? vi.fn(async () => ({
     state: 'accepted' as const,
     sessionId: 'session:sage.e2e',
-    requestId: 'channel:request-1',
+    requestId: 'req-sage.dispatch-fixture-1',
     mode: 'queue' as const,
   }))) as never
   const recordDispatchUnknown = (options.recordDispatchUnknown ?? vi.fn(async () => undefined)) as never
+  const recordControlClosed = (options.recordControlClosed ?? vi.fn(async () => undefined)) as never
+  const appendRevision = (options.appendRevision ?? vi.fn(() => ({ kind: 'appended' as const }))) as never
+  const readMatter = (options.readMatter ?? vi.fn(() => ({ matter: activeMatter(), version: 3 }))) as never
+  const readSendState = (options.readSendState ?? (() => ({ state: 'no-session', execution: 'idle', paused: false, pending: [] }))) as never
   // The control handlers default to spies; a test that omits one exercises the unwired path.
   const approvalAnswer = (options.approvalAnswer ?? vi.fn(async () => ({ state: 'refused' as const, code: 'not-configured' }))) as never
   const approvalWithdraw = (options.approvalWithdraw ?? vi.fn(async () => ({ state: 'refused' as const, code: 'not-configured' }))) as never
@@ -103,10 +140,13 @@ function dispatchHarness(options: {
   const port = createSessionPromptDispatchPort({
     sessionSend: sessionSend as never,
     recordDispatchUnknown: recordDispatchUnknown as never,
+    now: () => '2026-10-12T00:00:00Z',
+    ...(options.recordControlClosed === undefined ? {} : { recordControlClosed: recordControlClosed as never }),
     resolveTarget: vi.fn(async () => ({ state: 'allowed' as const, value: { targetRef: options.targetRef ?? 'target:admitted' } })) as never,
     resolveRegistry: vi.fn(async () => ({ state: 'allowed' as const, value: { mappingRef: options.registryRef ?? 'mapping:admitted' } })) as never,
     preflight: vi.fn(async () => ({ state: 'allowed' as const, value: { preflightRef: options.preflightRef ?? 'urn:sage:preflight:v1:admitted' } })) as never,
     readWorkspaceRoot: options.readWorkspaceRoot ?? (() => '/trusted/workspace'),
+    ...(options.readSendState === null ? {} : { readSendState }),
     readContext: (options.readContext ?? (() => ({
       sessionRef: 'session:active',
       matterRef: MATTER_ID,
@@ -120,12 +160,13 @@ function dispatchHarness(options: {
     attempts: {
       strictRehydrate: () => ({ matter: {} as never, current: true, version: 3 }),
       revisionDigest: () => EVIDENCE.revisionDigest,
+      readMatter,
+      appendRevision,
     } as never,
     ...(options.approvalAnswer === undefined ? {} : { approvalAnswer: approvalAnswer as never }),
     ...(options.approvalWithdraw === undefined ? {} : { approvalWithdraw: approvalWithdraw as never }),
     ...(options.pendingUpdate === undefined ? {} : { pendingUpdate: pendingUpdate as never }),
     ...(options.queueItemUpdate === undefined ? {} : { queueItemUpdate: queueItemUpdate as never }),
-    ...(options.recordControlClosed === undefined ? {} : { recordControlClosed: options.recordControlClosed as never }),
   })
   const request = {
     intent: {
@@ -148,11 +189,14 @@ function dispatchHarness(options: {
     port,
     sessionSend: sessionSend as unknown as ReturnType<typeof vi.fn>,
     recordDispatchUnknown: recordDispatchUnknown as unknown as ReturnType<typeof vi.fn>,
+    recordControlClosed: recordControlClosed as unknown as ReturnType<typeof vi.fn>,
+    appendRevision: appendRevision as unknown as ReturnType<typeof vi.fn>,
+    readMatter: readMatter as unknown as ReturnType<typeof vi.fn>,
+    readSendState: readSendState as unknown as ReturnType<typeof vi.fn>,
     approvalAnswer: approvalAnswer as unknown as ReturnType<typeof vi.fn>,
     approvalWithdraw: approvalWithdraw as unknown as ReturnType<typeof vi.fn>,
     pendingUpdate: pendingUpdate as unknown as ReturnType<typeof vi.fn>,
     queueItemUpdate: queueItemUpdate as unknown as ReturnType<typeof vi.fn>,
-    recordControlClosed: options.recordControlClosed as unknown as ReturnType<typeof vi.fn>,
     request,
   }
 }
@@ -162,11 +206,11 @@ describe('the real dispatch step (ADR-0289)', () => {
     const accepted = dispatchHarness({})
     expect(await accepted.port(accepted.request)).toEqual({
       state: 'receipt',
-      receiptRef: 'receipt:session-send:channel:request-1',
+      receiptRef: 'receipt:session-send:req-sage.dispatch-fixture-1',
       detail: {
         kind: 'session-send-accepted',
         sessionId: 'session:sage.e2e',
-        requestId: 'channel:request-1',
+        requestId: 'req-sage.dispatch-fixture-1',
         mode: 'queue',
       },
     })
@@ -183,11 +227,11 @@ describe('the real dispatch step (ADR-0289)', () => {
     const deferred = dispatchHarness({
       sessionSend: vi.fn(async () => ({ state: 'deferred' as const, itemId: 'queue-item:1' })),
     })
-    expect(await deferred.port(deferred.request)).toEqual({
-      state: 'receipt',
-      receiptRef: 'receipt:session-send-deferred:queue-item:1',
-      detail: { kind: 'session-send-deferred', itemId: 'queue-item:1' },
-    })
+    expect(await deferred.port(deferred.request)).toEqual({ state: 'refused', code: 'session-send-deferred' })
+    expect(deferred.appendRevision).toHaveBeenCalledWith(expect.objectContaining({
+      appendId: `session-send-failed:${EVIDENCE.attemptId}`,
+      events: [expect.objectContaining({ eventType: 'attempt-failed' })],
+    }))
   })
 
   it('normalizes a determinate channel refusal and everything uncertain honestly', async () => {
@@ -195,6 +239,7 @@ describe('the real dispatch step (ADR-0289)', () => {
       sessionSend: vi.fn(async () => ({ state: 'refused' as const, code: 'session-channel-closed' })),
     })
     expect(await refused.port(refused.request)).toEqual({ state: 'refused', code: 'session-channel-closed' })
+    expect(refused.appendRevision).toHaveBeenCalledWith(expect.objectContaining({ events: [expect.objectContaining({ eventType: 'attempt-failed' })] }))
 
     const thrown = dispatchHarness({
       sessionSend: vi.fn(async () => { throw new Error('probe') }),
@@ -208,6 +253,70 @@ describe('the real dispatch step (ADR-0289)', () => {
     })
     expect(thrown.recordDispatchUnknown).toHaveBeenCalledTimes(1)
     expect(refused.recordDispatchUnknown).not.toHaveBeenCalled()
+  })
+
+  it('fails closed on a second idle read that is executing or paused before reaching the channel', async () => {
+    for (const state of [
+      { state: 'read', execution: 'executing', paused: false, pending: [], queue: { state: 'read', occurrences: [] } },
+      { state: 'read', execution: 'idle', paused: true, pending: [], queue: { state: 'read', occurrences: [] } },
+      { state: 'read', execution: 'idle', paused: false, pending: [], queue: { state: 'read', occurrences: [{ queueItemId: 'x' }] } },
+    ] as const) {
+      const harness = dispatchHarness({ readSendState: () => state })
+      expect(await harness.port(harness.request)).toEqual({ state: 'refused', code: 'session-send-not-idle' })
+      expect(harness.sessionSend).not.toHaveBeenCalled()
+      expect(harness.appendRevision).toHaveBeenCalledWith(expect.objectContaining({ events: [expect.objectContaining({ eventType: 'attempt-failed' })] }))
+    }
+    const steer = dispatchHarness({ payload: { text: 'run', mode: 'steer' } })
+    expect(await steer.port(steer.request)).toEqual({ state: 'refused', code: 'session-send-not-idle' })
+    expect(steer.sessionSend).not.toHaveBeenCalled()
+    const unwired = dispatchHarness({ readSendState: null })
+    expect(await unwired.port(unwired.request)).toEqual({ state: 'refused', code: 'session-send-not-idle' })
+    expect(unwired.sessionSend).not.toHaveBeenCalled()
+  })
+
+  it('does not dispatch without the main-owned channel state read', async () => {
+    const attempt = dispatchHarness({ readSendState: null })
+    expect(await attempt.port(attempt.request)).toEqual({ state: 'refused', code: 'session-send-not-idle' })
+    expect(attempt.sessionSend).not.toHaveBeenCalled()
+    expect(attempt.appendRevision).toHaveBeenCalledWith(expect.objectContaining({ events: [expect.objectContaining({ eventType: 'attempt-failed' })] }))
+  })
+
+  it('records a failed Attempt for deterministic refusals and deferred sends', async () => {
+    for (const sessionSend of [
+      vi.fn(async () => ({ state: 'refused' as const, code: 'session-channel-closed' })),
+      vi.fn(async () => ({ state: 'deferred' as const, itemId: 'pending:1' })),
+    ]) {
+      const harness = dispatchHarness({ sessionSend })
+      const result = await harness.port(harness.request)
+      expect(result.state).toBe('refused')
+      expect(harness.appendRevision).toHaveBeenCalledWith(expect.objectContaining({ matterId: MATTER_ID, events: [expect.objectContaining({ eventType: 'attempt-failed' })] }))
+    }
+  })
+
+  it('does not accept a channel receipt for another rpcId', async () => {
+    const harness = dispatchHarness({ sessionSend: vi.fn(async () => ({
+      state: 'accepted' as const, sessionId: 'session:sage.e2e', requestId: 'req-other', mode: 'queue' as const,
+    })) })
+    expect(await harness.port(harness.request)).toEqual({ state: 'outcome-unknown' })
+    expect(harness.recordDispatchUnknown).toHaveBeenCalledWith({ matterRef: MATTER_ID, attemptId: EVIDENCE.attemptId })
+    expect(harness.appendRevision).not.toHaveBeenCalled()
+  })
+
+  it('refuses to call the channel when the state read races into execution', async () => {
+    const harness = dispatchHarness({ readSendState: () => ({ state: 'read', execution: 'executing', paused: false, pending: [], queue: { state: 'read', occurrences: [] } }) })
+    expect(await harness.port(harness.request)).toEqual({ state: 'refused', code: 'session-send-not-idle' })
+    expect(harness.sessionSend).not.toHaveBeenCalled()
+    expect(harness.appendRevision).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps an uncommitted deterministic refusal unknown and blocks a normal retry', async () => {
+    const harness = dispatchHarness({
+      sessionSend: vi.fn(async () => ({ state: 'refused' as const, code: 'session-channel-closed' })),
+      appendRevision: vi.fn(() => ({ kind: 'storage-busy' as const })),
+    })
+    expect(await harness.port(harness.request)).toEqual({ state: 'outcome-unknown' })
+    expect(harness.recordDispatchUnknown).toHaveBeenCalledTimes(1)
+    expect(harness.sessionSend).toHaveBeenCalledTimes(1)
   })
 
   it('answers not-dispatched when the admitted evidence carries no attempt identity', async () => {
@@ -232,7 +341,11 @@ describe('the real dispatch step (ADR-0289)', () => {
     ]
     for (const item of cases) {
       const harness = item.harness()
-      expect(await harness.port(harness.request), item.name).toEqual({ state: 'not-dispatched' })
+      expect(await harness.port(harness.request), item.name).toEqual(item.name === 'workspace unresolvable'
+        ? { state: 'refused', code: 'session-workspace-unavailable' }
+        : item.name === 'payload invalid'
+          ? { state: 'refused', code: 'session-text-invalid' }
+          : { state: 'refused', code: 'session-send-stale' })
       expect(harness.sessionSend, item.name).not.toHaveBeenCalled()
     }
   })
@@ -670,10 +783,10 @@ describe('the ten-step chain answers real operations end to end', () => {
 
     const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
     cleanups.push(() => attempts.close())
-    const sessionSend = vi.fn(async () => ({
+    const sessionSend = vi.fn(async (request: { readonly requestId?: string }) => ({
       state: 'accepted' as const,
       sessionId: 'session:sage.e2e',
-      requestId: 'channel:request-1',
+      requestId: request.requestId ?? '',
       mode: 'queue' as const,
     }))
 
@@ -750,6 +863,7 @@ describe('the ten-step chain answers real operations end to end', () => {
       capabilityRegistry: createBundledCapabilityRegistryProvider(registryBody as never),
       runtimeEffective: () => OBSERVED,
       sessionPromptAttempts: attempts,
+      readSendState: async () => ({ state: 'no-session', execution: 'idle', paused: false, pending: [] }),
       // ADR-0296: no prior turn end in the fixture fold.
       readObservedTurnEndEdge: async () => null,
       revisionDigest: (matterId: string, revisionId: string) => attempts.revisionDigest(matterId, revisionId),
@@ -765,10 +879,11 @@ describe('the ten-step chain answers real operations end to end', () => {
     expect(first).toEqual({
       state: 'accepted',
       sessionId: 'session:sage.e2e',
-      requestId: 'channel:request-1',
+      requestId: sessionSend.mock.calls[0]?.[0].requestId,
       mode: 'queue',
     })
     expect(sessionSend).toHaveBeenCalledTimes(1)
+    expect(sessionSend.mock.calls[0]?.[0].requestId).toMatch(/^req-sage\./u)
 
     // The attempt stays open until the turn-close flow lands (registered follow-up): a second
     // send fails closed at persist and never reaches the channel.

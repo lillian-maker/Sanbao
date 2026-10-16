@@ -528,11 +528,13 @@ export function DesktopSessionView({
   const state = paused ? 'paused'
     : streamBroken ? 'interrupted'
       : execution === 'executing' ? 'executing'
-        : lastTurnEnd !== null ? 'ended' : 'idle'
+        : lastTurnEnd === 'error' ? 'error'
+          : lastTurnEnd !== null ? 'ended' : 'idle'
   const label = {
     paused: '已暂停',
     interrupted: '连接中断',
     executing: '正在执行',
+    error: '回合失败',
     ended: '本轮已结束',
     idle: '待命',
   }[state]

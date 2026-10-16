@@ -55,7 +55,7 @@ function gateToStatus(gate: { readonly state: 'locked' } | { readonly state: 're
       }
 }
 
-async function harness(options: { readonly identity?: 'authorized' | 'denied' } = {}) {
+async function harness(options: { readonly identity?: 'authorized' | 'denied', readonly settle?: 'unavailable', readonly confirmation?: 'unavailable' } = {}) {
   const container = await mkdtemp(join(await realpath(tmpdir()), 'sage-convert-custody-'))
   const home = join(container, 'home')
   const root = join(container, 'Sage')
@@ -94,12 +94,15 @@ async function harness(options: { readonly identity?: 'authorized' | 'denied' } 
       draftList: () => gateToStatus(drafts.list(true)),
     }),
     draftPrepareConversion: (request) => drafts.prepareConversion(request.draftId, true),
-    draftBeginAttempt: (request) => { drafts.beginAttempt(request.draftId, request.correlation) },
+    draftBeginAttempt: (request) => drafts.beginAttempt(request.draftId, request.correlation, request.prepared) !== undefined,
+    draftMarkDispatched: (request) => drafts.markDispatched(request.draftId, request.correlation) !== undefined,
     // The convert route (outside the custody family) still consumes these two directly: the
     // settled conversion's durable receipt and the denied attempt's note.
     draftNoteAttempt: (request) => { drafts.noteAttempt(request.draftId, request.correlation, request.state) },
-    draftCommitConversion: (request) => { drafts.commitConversion(request.draftId, request.matterRef) },
-    actionConfirmations: { store: confirmations, facts: () => ({ environmentRef: null }) },
+    draftSettleAttempt: (request) => options.settle === 'unavailable'
+      ? false
+      : drafts.settleAttempt(request.draftId, request.correlation, request.matterRef) !== undefined,
+    ...(options.confirmation === 'unavailable' ? {} : { actionConfirmations: { store: confirmations, facts: () => ({ environmentRef: null }) } }),
     commandPorts: {
       ...PRODUCTION_FAIL_CLOSED_PORTS,
       resolveIdentityPolicy: () => options.identity === 'denied'
@@ -189,6 +192,57 @@ describe('the confirmed conversion creates the matter through the real custodian
     expect(again.kind === 'loaded' ? again.version : 0).toBe(2)
   })
 
+  it('does not report converted when the custodian returns a receipt but the correlation CAS cannot settle', async () => {
+    const h = await harness({ settle: 'unavailable' })
+    const draftId = await createCompleteDraft(h)
+    const prepared = await (await h.post('/.sage/draft/prepare-confirm', { draftId })).json() as { readonly card: { readonly confirmationId: string } }
+    const result = await (await h.post('/.sage/draft/convert', {
+      draftId, confirmationId: prepared.card.confirmationId,
+    })).json() as { readonly state: string, readonly correlation?: string }
+    expect(result).toMatchObject({ state: 'unknown', correlation: expect.any(String) })
+    expect(h.drafts.list(true)).toMatchObject({ state: 'ready', drafts: [{ draftId, status: 'editing', attempt: { state: 'dispatching', correlation: result.correlation } }] })
+  })
+
+  it('invalidates a prepared card after the draft changes and then returns to identical fields', async () => {
+    const h = await harness()
+    const draftId = await createCompleteDraft(h)
+    const prepared = await (await h.post('/.sage/draft/prepare-confirm', { draftId })).json() as { readonly card: { readonly confirmationId: string } }
+    h.drafts.update(draftId, { fields: { goal: '临时目标' } }, true)
+    h.drafts.update(draftId, { fields: { goal: '整理季度复盘' } }, true)
+    const denied = await (await h.post('/.sage/draft/convert', {
+      draftId, confirmationId: prepared.card.confirmationId,
+    })).json() as { readonly state: string, readonly code?: string }
+    expect(denied).toMatchObject({ state: 'denied', code: 'confirmation-stale' })
+    expect(h.drafts.list(true)).toMatchObject({ state: 'ready', drafts: [{ draftId, status: 'editing', matterRef: null }] })
+  })
+
+  it('does not bypass draft conversion when the confirmation store is unwired', async () => {
+    const h = await harness({ confirmation: 'unavailable' })
+    const draftId = await createCompleteDraft(h)
+    const result = await (await h.post('/.sage/draft/convert', { draftId })).json() as { readonly state: string, readonly code?: string }
+    expect(result).toMatchObject({ state: 'denied', code: 'confirmation-required' })
+    expect(h.drafts.list(true)).toMatchObject({ state: 'ready', drafts: [{ draftId, status: 'editing' }] })
+  })
+
+  it('blocks a second confirmed conversion while the first attempt is pending or unknown', async () => {
+    const h = await harness()
+    const draftId = await createCompleteDraft(h)
+    const first = h.drafts.beginAttempt(draftId, 'original-correlation')
+    expect(first?.attempt).toMatchObject({ correlation: 'original-correlation', state: 'pending' })
+    const prepared = await (await h.post('/.sage/draft/prepare-confirm', { draftId })).json() as { readonly state: string, readonly card?: { readonly confirmationId: string } }
+    const denied = await (await h.post('/.sage/draft/convert', {
+      draftId, confirmationId: prepared.card?.confirmationId,
+    })).json() as { readonly state: string, readonly code: string }
+    expect(denied).toMatchObject({ state: 'refused', code: 'draft-attempt-pending' })
+    expect(h.drafts.list(true)).toMatchObject({ state: 'ready', drafts: [{ draftId, attempt: { correlation: 'original-correlation' } }] })
+    expect(h.readStore().load('matter:original-correlation').kind).toBe('not-found')
+
+    h.drafts.noteAttempt(draftId, 'original-correlation', 'unknown')
+    const second = await (await h.post('/.sage/draft/convert', { draftId })).json() as { readonly state: string, readonly code: string }
+    expect(second).toMatchObject({ state: 'refused', code: 'draft-attempt-unknown' })
+    expect(h.drafts.list(true)).toMatchObject({ state: 'ready', drafts: [{ draftId, attempt: { correlation: 'original-correlation', state: 'unknown' } }] })
+  })
+
   it('refuses without a confirmation and after an input change, writing nothing', async () => {
     const h = await harness()
     const draftId = await createCompleteDraft(h)
@@ -237,10 +291,11 @@ describe('reconcile settles only from the committed stream', () => {
   it('settles a committed creation and writes the receipt back to the draft', async () => {
     const h = await harness()
     const draftId = await createCompleteDraft(h)
-    h.drafts.beginAttempt(draftId, 'corr-manual')
     const prepared = h.drafts.prepareConversion(draftId, true)
     expect(prepared.state).toBe('ready')
     if (prepared.state !== 'ready') return
+    h.drafts.beginAttempt(draftId, 'corr-manual')
+    h.drafts.markDispatched(draftId, 'corr-manual')
     const result = h.custody.createMatter({
       intent: {
         matterId: prepared.request.matterId,

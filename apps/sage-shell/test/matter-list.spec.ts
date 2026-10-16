@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { createMatterList, type MatterListDeps, type MatterListDraftFact } from '../src/main/matter-list.js'
+import { createActiveMatterContext, type ActiveMatterContextInput } from '../src/main/active-matter-context.js'
 
 /**
  * Ticket 022 (FW-015, US-090~096): the action-need derivation.
@@ -86,6 +87,77 @@ describe('the action-need derivation (US-090/092/093)', () => {
     expect(state.items).toHaveLength(1)
     expect(state.items[0]).toMatchObject({ itemId: 'receipt:1', title: '新标题' })
     expect(state.items[0]!.triggers).toEqual([{ kind: 'attempt-failed', ref: 'c-old' }])
+  })
+
+  it('keeps the active formal matter inside a capped partition without exceeding 50 rows', () => {
+    const facts = Array.from({ length: 51 }, (_, index) => fact({
+      draftId: `draft-${index}`, matterRef: `matter:${index}`, title: `事项 ${index}`,
+      updatedAt: `2026-10-13T00:00:${String(index).padStart(2, '0')}Z`,
+    }))
+    const derive = (activeMatterRef: string | null) => list({
+      listDraftFacts: () => ({ state: 'ready', facts }),
+      activeMatterRef: () => activeMatterRef,
+    }).derive()
+    expect(derive(null).items.some(item => item.matterRef === 'matter:0')).toBe(false)
+    const active = derive('matter:0')
+    expect(active.items).toHaveLength(50)
+    expect(active.counts.inProgress).toBe(50)
+    expect(active.items.filter(item => item.matterRef === 'matter:0')).toHaveLength(1)
+    expect(active.items.some(item => item.matterRef === 'matter:1')).toBe(false)
+    expect(derive('matter:absent').items.some(item => item.matterRef === 'matter:absent')).toBe(false)
+  })
+
+  it('preserves the selected matter through the real active-context wiring index.ts uses', () => {
+    // The test above passes a mocked `activeMatterRef`. Production wires it to the real
+    // context: `activeMatterRef: () => activeMatterContext.snapshot()?.matterId ?? null`
+    // (index.ts:655). This test exercises that exact shape: selecting the 51st (oldest)
+    // matter through the kernel is what makes the roster keep it.
+    const context = createActiveMatterContext()
+    const selection: ActiveMatterContextInput = {
+      actorScopeRef: 'actor:owner',
+      matterId: 'matter:0',
+      revisionId: 'revision:0',
+      workspaceRef: 'workspace:0',
+      trustedWorkspaceRoot: '/trusted/0',
+      sessionRef: null,
+      frameGeneration: 1,
+    }
+    expect(context.activate({ expectedContextGeneration: 0, next: selection }).ok).toBe(true)
+
+    const facts = Array.from({ length: 51 }, (_, index) => fact({
+      draftId: `draft-${index}`, matterRef: `matter:${index}`, title: `事项 ${index}`,
+      updatedAt: `2026-10-13T00:00:${String(index).padStart(2, '0')}Z`,
+    }))
+    const instance = list({
+      listDraftFacts: () => ({ state: 'ready', facts }),
+      activeMatterRef: () => context.snapshot()?.matterId ?? null,
+    })
+    // With the real context active on matter:0, the roster keeps the active oldest row.
+    const state = instance.derive()
+    expect(state.items).toHaveLength(50)
+    expect(state.items.filter(item => item.matterRef === 'matter:0')).toHaveLength(1)
+    // And it still holds after selection moves to another matter: the retained row follows
+    // the active selection rather than being pinned to whichever matter came first.
+    expect(context.select({ expectedContextGeneration: 1, next: { ...selection, matterId: 'matter:5', revisionId: 'revision:5', workspaceRef: 'workspace:5', trustedWorkspaceRoot: '/trusted/5' } }).ok).toBe(true)
+    const moved = instance.derive()
+    expect(moved.items.filter(item => item.matterRef === 'matter:5')).toHaveLength(1)
+    expect(moved.items.some(item => item.matterRef === 'matter:0')).toBe(false)
+  })
+
+  it('never substitutes a bare matter ref for a record with no goal (no title fallback)', () => {
+    const instance = list({
+      listDraftFacts: () => ({
+        state: 'ready',
+        facts: [
+          fact({ draftId: 'd-1', matterRef: 'matter:9', title: '', updatedAt: '2026-10-02T12:00:00.000Z' }),
+          fact({ draftId: 'd-2', matterRef: null, title: '', attempt: { correlation: 'c-1', state: 'unknown' }, updatedAt: '2026-10-02T11:00:00.000Z' }),
+        ],
+      }),
+    })
+    // A record with no goal must not borrow a ref as its display title: the parser treats any
+    // non-empty title as a trusted active title, so a bare `matter:9` / `draft:d-2` would leak a
+    // ref into the workbench as if it were a real matter name. Empty stays empty (fail closed).
+    expect(instance.derive().items.map((item) => item.title)).toEqual(['', ''])
   })
 
   it('keeps the list unavailable-first when the record gate cannot answer (US-096)', () => {

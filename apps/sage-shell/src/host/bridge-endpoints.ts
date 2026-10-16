@@ -76,7 +76,7 @@ interface SessionControllerProvider {
       | { readonly type: 'file', readonly receiptId: string }
     )[]
   }, signal: AbortSignal): unknown
-  page(input: { readonly address: { readonly kind: 'session', readonly sessionId: string }, readonly throughSeq: number, readonly maxMessages?: number }, signal: AbortSignal): unknown
+  page(input: { readonly address: { readonly kind: 'session', readonly sessionId: string }, readonly throughSeq: number, readonly beforeSeq?: number, readonly maxMessages?: number }, signal: AbortSignal): unknown
   /** Ticket 021: bounded full-text search over the live-preferred session corpus. */
   search(input: { readonly query: string }, signal: AbortSignal): unknown
   /** Ticket 024: fork one completed-turn prefix of a session into a child session. */
@@ -85,6 +85,18 @@ interface SessionControllerProvider {
 interface SessionControllerStreamProvider {
   follow(input: { readonly address: { readonly kind: 'session', readonly sessionId: string }, readonly assistantStream?: true }, signal: AbortSignal): unknown
   control(signal: AbortSignal): unknown
+}
+/** Pinned runtime 0.2.0-rc.2 exposes only `create`/`open`/`flush`/`stat`/`list` on the
+ *  sessionPersistence service — there is no id-addressed `readFrom` (`lib/types/index.d.ts`). A
+ *  read is an `open(id, 'read')` handle plus `handle.read(offset, length)`. The declarations below
+ *  mirror that package face; only the read half is wired. */
+interface SessionPersistenceReadHandle {
+  readonly id: string
+  read(offset: number, length: number, options?: { readonly signal?: AbortSignal }): Promise<unknown>
+  close(): Promise<unknown>
+}
+interface SessionPersistenceProvider {
+  open(sessionId: string, access: 'read', options?: { readonly signal?: AbortSignal }): Promise<unknown>
 }
 /** Ticket 039: `ctx.planMode` (`dsh-plan-mode`), shaped as the package declares — read the
  *  cropped `{active, pending}` view and select the state; the base's own outcome
@@ -1214,12 +1226,59 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
     }
   }
 
-  if (endpoint === 'session/page') {
-    const keys = Object.hasOwn(payload[0] ?? {}, 'maxMessages') ? ['sessionId', 'throughSeq', 'maxMessages'] : ['sessionId', 'throughSeq']
-    const record = readWorkspaceRequest(payload, keys)
+  if (endpoint === 'session/durable-end') {
+    const record = readWorkspaceRequest(payload, ['sessionId', 'endSeq', 'endKind'])
     if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
     if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
-    if (typeof record.throughSeq !== 'number' || !Number.isSafeInteger(record.throughSeq) || record.throughSeq < 0) {
+    if (typeof record.endSeq !== 'number' || !Number.isSafeInteger(record.endSeq)
+      || record.endSeq < 0 || Object.is(record.endSeq, -0)
+      || (record.endKind !== 'completed' && record.endKind !== 'error'
+        && record.endKind !== 'max-tokens' && record.endKind !== 'aborted')) return { ok: false, code: 'bridge-payload-invalid' }
+    const persistence = ctx.get('sessionPersistence') as Partial<SessionPersistenceProvider> | undefined
+    if (typeof persistence?.open !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const cancellation = new AbortController()
+    let handle: SessionPersistenceReadHandle | undefined
+    try {
+      // Pinned 0.2.0-rc.2 read face: open one read handle onto the stored log, then read the
+      // single logical event at endSeq. An offset at/past the end yields an empty list, so a
+      // live-only turn end (nothing persisted yet) resolves to not-durable without a throw.
+      const opened = await persistence.open(record.sessionId as string, 'read', { signal: cancellation.signal })
+      if (!isRecord(opened) || opened.id !== record.sessionId
+        || typeof opened.read !== 'function' || typeof opened.close !== 'function') {
+        return { ok: false, code: 'bridge-session-not-durable' }
+      }
+      handle = opened as unknown as SessionPersistenceReadHandle
+      const slice = await handle.read(record.endSeq, 1, { signal: cancellation.signal })
+      const events = isRecord(slice) && Array.isArray(slice.events) ? slice.events : undefined
+      const end = events?.[0]
+      const data = isRecord(end) && isRecord(end.data) ? end.data : undefined
+      const reason = data?.reason
+      const kind = isRecord(reason) ? reason.kind : reason
+      if (events === undefined || !isRecord(end) || end.type !== 'turn/end'
+        || end.seq !== record.endSeq || kind !== record.endKind) {
+        return { ok: false, code: 'bridge-session-not-durable' }
+      }
+      return { ok: true, result: { persisted: true } }
+    } catch {
+      return { ok: false, code: 'bridge-session-not-durable' }
+    } finally {
+      cancellation.abort()
+      // A read handle owns local resources; close is idempotent and must run even on refusal. A
+      // close failure never flips the already-decided answer.
+      if (handle !== undefined) await handle.close().catch(() => undefined)
+    }
+  }
+
+  if (endpoint === 'session/page') {
+    const record = readRequestWithOptional(payload, ['sessionId', 'throughSeq'], ['beforeSeq', 'maxMessages'])
+    if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
+    if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
+    if (typeof record.throughSeq !== 'number' || !Number.isSafeInteger(record.throughSeq)
+      || record.throughSeq < -1 || Object.is(record.throughSeq, -0)) {
+      return { ok: false, code: 'bridge-payload-invalid' }
+    }
+    if (record.beforeSeq !== undefined && (typeof record.beforeSeq !== 'number'
+      || !Number.isSafeInteger(record.beforeSeq) || record.beforeSeq < 0 || Object.is(record.beforeSeq, -0))) {
       return { ok: false, code: 'bridge-payload-invalid' }
     }
     if (record.maxMessages !== undefined
@@ -1233,6 +1292,7 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       const page = await sessions.page({
         address: { kind: 'session', sessionId: record.sessionId as string },
         throughSeq: record.throughSeq,
+        ...(record.beforeSeq === undefined ? {} : { beforeSeq: record.beforeSeq }),
         ...(record.maxMessages === undefined ? {} : { maxMessages: record.maxMessages }),
       }, cancellation.signal)
       return crossable(page)

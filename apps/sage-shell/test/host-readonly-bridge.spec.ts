@@ -197,6 +197,7 @@ describe('host-side read-only bridge', () => {
       ['session/create', 'write'],
       ['session/prompt', 'write'],
       ['session/page', 'read'],
+      ['session/durable-end', 'read'],
       ['session/follow', 'stream'],
       ['session/cancel', 'write'],
       ['session/queue-remove', 'write'],
@@ -1374,6 +1375,109 @@ describe('the artifact content and observation endpoints (ticket 015)', () => {
       .toMatchObject({ ok: false, code: 'bridge-file-scope-unavailable' })
     expect(await resolveBridgeStreamCall({ get: () => undefined }, 'workspaceFiles/changes', [{ workspaceRoot: '/Users/x' }], () => true))
       .toMatchObject({ ok: false, code: 'bridge-provider-unavailable' })
+  })
+})
+
+describe('the current pin session/page cursor', () => {
+  it('forwards -1 and beforeSeq to the provider without losing the backwards page boundary', async () => {
+    const page = vi.fn(async () => ({ records: [], hasMore: false }))
+    const ctx = { get: (name: string) => (name === 'sessionController' ? { page } : undefined) }
+    expect(await resolveBridgeCall(ctx, 'session/page', [{ sessionId: 'session-1', throughSeq: -1, maxMessages: 200 }]))
+      .toEqual({ ok: true, result: { records: [], hasMore: false } })
+    expect(await resolveBridgeCall(ctx, 'session/page', [{ sessionId: 'session-1', throughSeq: 12, beforeSeq: 5, maxMessages: 200 }]))
+      .toEqual({ ok: true, result: { records: [], hasMore: false } })
+    expect(page.mock.calls.map(([request]) => request)).toEqual([
+      { address: { kind: 'session', sessionId: 'session-1' }, throughSeq: -1, maxMessages: 200 },
+      { address: { kind: 'session', sessionId: 'session-1' }, throughSeq: 12, beforeSeq: 5, maxMessages: 200 },
+    ])
+  })
+
+  it('rejects invalid page cursors and unknown fields before calling the provider', async () => {
+    const page = vi.fn(async () => ({ records: [], hasMore: false }))
+    const ctx = { get: (name: string) => (name === 'sessionController' ? { page } : undefined) }
+    for (const request of [
+      { sessionId: 'session-1', throughSeq: -2 },
+      { sessionId: 'session-1', throughSeq: -0 },
+      { sessionId: 'session-1', throughSeq: 3, beforeSeq: -1 },
+      { sessionId: 'session-1', throughSeq: 3, beforeSeq: -0 },
+      { sessionId: 'session-1', throughSeq: 3, beforeSeq: 1.5 },
+      { sessionId: 'session-1', throughSeq: 3, beforeSeq: 2, extra: true },
+    ]) {
+      expect(await resolveBridgeCall(ctx, 'session/page', [request])).toEqual({ ok: false, code: 'bridge-payload-invalid' })
+    }
+    expect(page).not.toHaveBeenCalled()
+  })
+})
+
+describe('the current pin session/durable-end checkpoint', () => {
+  // Pinned 0.2.0-rc.2 exposes open+handle.read, not readFrom. These fakes mirror that face so the
+  // contract test fails on the old shape (which is the whole point of replacing the source-text
+  // assertion): a provider that only offers readFrom must NOT be able to credit a turn end.
+  const turnEnd = (endSeq: number, kind = 'completed') =>
+    ({ type: 'turn/end', seq: endSeq, data: { turn: 1, reason: { kind } } })
+  const handleFor = (endSeq: number, overrides: { readonly id?: string, readonly kind?: string } = {}) => {
+    const read = vi.fn(async () => ({ events: [turnEnd(endSeq, overrides.kind)] }))
+    const close = vi.fn(async () => undefined)
+    return { id: overrides.id ?? 'session-1', read, close }
+  }
+  const ctxFor = (provider: unknown) => ({ get: (name: string) => name === 'sessionPersistence' ? provider : undefined })
+
+  it('never credits a live-only completed turn before the exact end is present in storage', async () => {
+    const read = vi.fn(async () => ({ events: [] }))
+    const close = vi.fn(async () => undefined)
+    const open = vi.fn(async () => ({ id: 'session-1', read, close }))
+    expect(await resolveBridgeCall(ctxFor({ open }), 'session/durable-end', [
+      { sessionId: 'session-1', endSeq: 12, endKind: 'completed' },
+    ])).toEqual({ ok: false, code: 'bridge-session-not-durable' })
+    expect(open).toHaveBeenCalledWith('session-1', 'read', { signal: expect.any(AbortSignal) })
+    expect(read).toHaveBeenCalledWith(12, 1, { signal: expect.any(AbortSignal) })
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('returns only a boolean proof after the matching persisted turn/end', async () => {
+    const handle = handleFor(12)
+    const open = vi.fn(async () => handle)
+    expect(await resolveBridgeCall(ctxFor({ open }), 'session/durable-end', [
+      { sessionId: 'session-1', endSeq: 12, endKind: 'completed' },
+    ])).toEqual({ ok: true, result: { persisted: true } })
+    expect(handle.read).toHaveBeenCalledWith(12, 1, { signal: expect.any(AbortSignal) })
+    expect(handle.close).toHaveBeenCalledTimes(1)
+  })
+
+  it('refuses a mismatched edge, a foreign session handle, an absent provider, and unbounded inputs', async () => {
+    const wrongEdge = handleFor(11)
+    const ctx = ctxFor({ open: vi.fn(async () => wrongEdge) })
+    const payload = { sessionId: 'session-1', endSeq: 12, endKind: 'completed' }
+    expect(await resolveBridgeCall(ctx, 'session/durable-end', [payload])).toEqual({ ok: false, code: 'bridge-session-not-durable' })
+
+    // A handle opened for another session is refused before any read.
+    const foreign = handleFor(12, { id: 'session-2' })
+    expect(await resolveBridgeCall(ctxFor({ open: vi.fn(async () => foreign) }), 'session/durable-end', [payload]))
+      .toEqual({ ok: false, code: 'bridge-session-not-durable' })
+    expect(foreign.read).not.toHaveBeenCalled()
+
+    // A kind that does not match the requested endKind is not durable.
+    expect(await resolveBridgeCall(ctxFor({ open: vi.fn(async () => handleFor(12, { kind: 'aborted' })) }), 'session/durable-end', [payload]))
+      .toEqual({ ok: false, code: 'bridge-session-not-durable' })
+
+    // A provider with only the (nonexistent) readFrom face is unavailable, not credited.
+    expect(await resolveBridgeCall(ctxFor({ readFrom: vi.fn() }), 'session/durable-end', [payload]))
+      .toEqual({ ok: false, code: 'bridge-provider-unavailable' })
+    expect(await resolveBridgeCall({ get: () => undefined }, 'session/durable-end', [payload]))
+      .toEqual({ ok: false, code: 'bridge-provider-unavailable' })
+
+    // open throwing (NotFoundError shape) is not-durable, never a crash.
+    expect(await resolveBridgeCall(ctxFor({ open: vi.fn(async () => { throw new Error('not found') }) }), 'session/durable-end', [payload]))
+      .toEqual({ ok: false, code: 'bridge-session-not-durable' })
+
+    for (const candidate of [
+      { ...payload, endSeq: -1 },
+      { ...payload, endSeq: 12.5 },
+      { ...payload, endKind: 'unexpected' },
+      { ...payload, extra: 'moved' },
+    ]) {
+      expect(await resolveBridgeCall(ctx, 'session/durable-end', [candidate])).toEqual({ ok: false, code: 'bridge-payload-invalid' })
+    }
   })
 })
 

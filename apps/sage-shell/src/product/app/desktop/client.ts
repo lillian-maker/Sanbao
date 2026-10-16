@@ -280,6 +280,28 @@ function parseMatterLinks(value: unknown): DesktopMatterLinks | null {
   return { state, links: parsed }
 }
 
+export async function postDesktopMatterLink(action: 'link' | 'set-default', matterRef: string, workspaceRef: string): Promise<{ readonly ok: boolean; readonly code: string | null }> {
+  try {
+    const response = await fetch('/.sage/matter/link', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action, matterRef, workspaceRef }),
+      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const result: unknown = await response.json()
+    const links = parseMatterLinks(result)
+    const linked = links?.links.some((entry) => entry.matterRef === matterRef && entry.workspaceRef === workspaceRef)
+    const defaults = links?.links.filter((entry) => entry.matterRef === matterRef && entry.isDefault)
+    if (response.ok && links?.state === 'read' && linked
+      && (action === 'link' || (defaults?.length === 1 && defaults[0]?.workspaceRef === workspaceRef))) {
+      return { ok: true, code: null }
+    }
+    return { ok: false, code: isRecord(result) && typeof result.code === 'string' && result.code !== ''
+      ? result.code : 'matter-link-unavailable' }
+  } catch {
+    return { ok: false, code: 'matter-link-unavailable' }
+  }
+}
+
 function parseActiveContext(value: unknown): DesktopActiveContext | null {
   if (!isRecord(value)) return null
   const { state, contextGeneration, matterId, revisionId, workspaceRef, frameGeneration } = value
@@ -309,14 +331,14 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     || (runtime.status !== 'ready' && runtime.status !== 'unavailable' && runtime.status !== 'recovering')) {
     return { kind: 'unavailable' }
   }
-  const session = parseDesktopSession(input)
+  const matterList = parseMatterList(input.matterList)
+  const session = parseDesktopSession(input, matterList)
   const workspaces = parseWorkspaces(input.workspaces)
   const matterLinks = parseMatterLinks(input.matterLinks)
   const activeContext = parseActiveContext(input.activeContext)
   const artifacts = parseArtifacts(input.artifacts)
   const monitor = parseMonitor(input.runMonitor)
   const settingsLeaves = parseSettingsLeaves(input.settingsLeaves)
-  const matterList = parseMatterList(input.matterList)
   const matterAdmin = parseMatterAdmin(input.matterAdmin)
   const matterGroups = parseMatterGroups(input.matterGroups)
   const readout = isRecord(input.readout) ? input.readout : null

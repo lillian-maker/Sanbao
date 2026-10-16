@@ -2,7 +2,8 @@
 
 import { existsSync, readFileSync } from 'node:fs'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'
-import { readdir, realpath, readFile } from 'node:fs/promises'
+import { readdir, realpath, readFile, stat, access } from 'node:fs/promises'
+import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, dialog, nativeTheme, protocol, shell } from 'electron'
@@ -13,7 +14,7 @@ import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './startup-failure.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { DraftRecord } from './draft-store.js'
-import type { DraftStatus, WorkspaceListStatus } from '../appservice/contracts.js'
+import type { DraftConversionRequest, DraftStatus, WorkspaceListStatus } from '../appservice/contracts.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
 import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'
 import { ShellHostProcess, type ShellHostRuntimeSnapshot } from './host-process.js'
@@ -23,7 +24,7 @@ import { createSessionPromptAttemptStore } from './session-prompt-attempt-store.
 import { projectBusinessMatter } from '../domain/business-matter.js'
 import { createSessionTurnClose } from './session-turn-close.js'
 import { createSessionSendReconcile } from './session-send-reconcile.js'
-import { sessionRequestIdForAttempt } from './session-prompt-dispatch.js'
+import { sessionRequestIdForAttempt, type SessionSendState } from './session-prompt-dispatch.js'
 import type { SessionAttemptStatus } from '../appservice/contracts.js'
 import { isInventoryObservationCurrent } from './runtime-inventory-currency.js'
 import { createSessionPromptPrepareEnsure } from './session-prompt-prepare.js'
@@ -35,6 +36,10 @@ import { loadSessionPromptCapabilityRegistry, loadSessionPromptCompatibilityPubl
 import { createBundledCapabilityRegistryProvider } from '../security/capability-registry-provider.js'
 import { classifySettingsDescribeAnswer, classifySettingsDescribeFailure } from './settings-readout.js'
 import { createWorkspaceAdoption } from './workspace-adoption.js'
+import { createSageAuthorityRuntime } from './authority-runtime.js'
+import { assembleSessionCoreAuthorizationRequest } from './authorization-assembly.js'
+import { loadOrganizationPolicy } from './organization-policy.js'
+import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 import { createWorkspaceMutations } from './workspace-mutations.js'
 import { createFileCandidates, createFileReferences } from './workspace-files.js'
 import { createDraftStore } from './draft-store.js'
@@ -74,8 +79,8 @@ import type { PreferenceValues } from './preferences.js'
 import { createDisplayThemeAdapter } from './display-theme.js'
 import { listSettingsLeaves } from './settings-leaves.js'
 import { createMatterLinkStore } from './matter-workspace-links.js'
+import type { MatterLinkAdmissionPorts } from './matter-link-admission.js'
 import { classifyDiagnostics, classifyPlugins, classifyVisibility } from './sage-readout.js'
-import { loadOrganizationPolicy } from './organization-policy.js'
 import { readWorkspaceList } from './workspace-list.js'
 import { resolveHostRuntime, resolveSageElectronPaths } from './runtime.js'
 import { routeSchemeRequest } from './route.js'
@@ -166,11 +171,87 @@ async function main(paths: SagePaths): Promise<void> {
   const matterCustody = createMatterCustody({ sagePaths: paths })
   // ADR-0288: the persist step's own store handle; mirrors the rehydrate port's lazy-open shape.
   const sessionPromptAttempts = createSessionPromptAttemptStore({ sagePaths: paths })
+  const sessionBindingsFile = join(paths.root, 'sessions', 'bindings.json')
+  const readSessionId = (matterRef: string): string | undefined => {
+    try {
+      const value = JSON.parse(readFileSync(sessionBindingsFile, 'utf8')) as unknown
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+      const sessionId = (value as Record<string, unknown>)[matterRef]
+      return typeof sessionId === 'string' && sessionId !== '' ? sessionId : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const readSendState = async (matterRef: string): Promise<SessionSendState | undefined> => {
+    try {
+      const status = await sessionChannel.read({ matterRef })
+      if (status.state !== 'read' && status.state !== 'no-session') return undefined
+      return {
+        state: status.state,
+        execution: status.execution,
+        paused: status.paused,
+        pending: status.pending,
+        queue: status.queue,
+      }
+    } catch {
+      return undefined
+    }
+  }
+  const readDurablePage = async (request: {
+    readonly matterRef: string
+    readonly throughSeq: number
+    readonly beforeSeq?: number
+    readonly maxMessages: number
+  }): Promise<{ readonly sessionId: string; readonly records: readonly unknown[]; readonly hasMore: boolean } | undefined> => {
+    const sessionId = readSessionId(request.matterRef)
+    if (sessionId === undefined) return undefined
+    const payload: Record<string, unknown> = {
+      sessionId,
+      throughSeq: request.throughSeq,
+      maxMessages: request.maxMessages,
+    }
+    if (request.beforeSeq !== undefined) payload.beforeSeq = request.beforeSeq
+    try {
+      const answer = await host.bridgeCall('session/page', [payload])
+      if (answer === null || typeof answer !== 'object' || (answer as { ok?: unknown }).ok !== true) return undefined
+      const result = (answer as { result?: unknown }).result
+      if (result === null || typeof result !== 'object' || Array.isArray(result)) return undefined
+      const records = (result as { records?: unknown }).records
+      const hasMore = (result as { hasMore?: unknown }).hasMore
+      return Array.isArray(records) && typeof hasMore === 'boolean' ? { sessionId, records, hasMore } : undefined
+    } catch {
+      return undefined
+    }
+  }
+  const readPersistedTurnEnd = async (request: {
+    readonly matterRef: string
+    readonly sessionId: string
+    readonly endSeq: number
+    readonly endKind: string
+  }): Promise<boolean> => {
+    const sessionId = readSessionId(request.matterRef)
+    if (sessionId === undefined || sessionId !== request.sessionId) return false
+    try {
+      const answer = await host.bridgeCall('session/durable-end', [{
+        sessionId, endSeq: request.endSeq, endKind: request.endKind,
+      }])
+      return answer !== null && typeof answer === 'object'
+        && (answer as { ok?: unknown }).ok === true
+        && (answer as { result?: unknown }).result !== null
+        && typeof (answer as { result?: unknown }).result === 'object'
+        && (answer as { result: { persisted?: unknown } }).result.persisted === true
+        && readSessionId(request.matterRef) === sessionId
+    } catch {
+      return false
+    }
+  }
   // ADR-0293: the turn-end closure runner — completes the attempt when the session fold reports
   // a terminal turn end, so the next send may start.
   const sessionTurnClose = createSessionTurnClose({
     attempts: sessionPromptAttempts,
     now: () => new Date().toISOString(),
+    readDurablePage: async (request) => readDurablePage(request),
+    readPersistedTurnEnd,
   })
   // ADR-0293 (alternative C): the next send heals a stuck attempt the observer never saw.
   const sessionSendReconcile = createSessionSendReconcile({
@@ -313,7 +394,11 @@ async function main(paths: SagePaths): Promise<void> {
             history: draft.history,
             status: draft.status,
             matterRef: draft.matterRef,
-            attempt: draft.attempt ?? null,
+            attempt: draft.attempt === undefined ? null : {
+              correlation: draft.attempt.correlation,
+              at: draft.attempt.at,
+              state: draft.attempt.state,
+            },
             complete: draft.fields.goal.trim() !== '' && draft.fields.deliverable.trim() !== '' && draft.fields.responsibility.trim() !== '',
             createdAt: draft.createdAt,
             updatedAt: draft.updatedAt,
@@ -339,8 +424,13 @@ async function main(paths: SagePaths): Promise<void> {
       return gate === undefined ? undefined : toDraftStatus(gate)
     },
     draftPrepareConversion: (request: { readonly draftId: string }) => drafts.prepareConversion(request.draftId, signedIn()),
-    draftBeginAttempt: (request: { readonly draftId: string, readonly correlation: string }) => { drafts.beginAttempt(request.draftId, request.correlation) },
+    draftBeginAttempt: (request: { readonly draftId: string, readonly correlation: string, readonly prepared?: DraftConversionRequest }) =>
+      drafts.beginAttempt(request.draftId, request.correlation, request.prepared) !== undefined,
+    draftMarkDispatched: (request: { readonly draftId: string, readonly correlation: string }) =>
+      drafts.markDispatched(request.draftId, request.correlation) !== undefined,
     draftNoteAttempt: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'unknown' | 'failed' }) => { drafts.noteAttempt(request.draftId, request.correlation, request.state) },
+    draftNoteMatchingAttempt: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'failed' }) =>
+      drafts.noteMatchingAttempt(request.draftId, request.correlation, request.state) !== undefined,
     draftCancelAttempt: (request: { readonly draftId: string }) => {
       const record = drafts.cancelAttempt(request.draftId)
       return record === undefined ? undefined : toDraftStatus({ state: 'ready', drafts: [record] })
@@ -349,6 +439,8 @@ async function main(paths: SagePaths): Promise<void> {
     // request. An unobserved creation stays unknown — never a settled guess.
     reconcileDraftCreation: (request: { readonly draftId: string, readonly correlation: string }) => matterCustody.reconcileCreation(request),
     draftCommitConversion: (request: { readonly draftId: string, readonly matterRef: string }) => { drafts.commitConversion(request.draftId, request.matterRef) },
+    draftSettleAttempt: (request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) =>
+      drafts.settleAttempt(request.draftId, request.correlation, request.matterRef) !== undefined,
   }
 
   // Ticket 011: Sage-owned matter ↔ workspace links. The trail is the store; the fold is the
@@ -583,6 +675,7 @@ async function main(paths: SagePaths): Promise<void> {
   // Ticket 022: the matter list derives on every read from the stores itself — drafts, pending
   // inputs and observed artifacts — so a fact change moves the item and nothing is cached (US-093).
   const matterList = createMatterList({
+    activeMatterRef: () => activeMatterContext.snapshot()?.matterId ?? null,
     listDraftFacts: () => {
       const gate = drafts.list(signedIn())
       if (gate.state !== 'ready') return { state: 'unavailable' as const, code: gate.state === 'locked' ? 'matter-list-locked' : 'matter-list-unreadable' }
@@ -633,16 +726,28 @@ async function main(paths: SagePaths): Promise<void> {
   // One observation read per new turn-end edge (never a timer): the fold is what says a turn
   // ended, and the matter's default environment names the workspace the clues belong to.
   const lastTurnEndSeen = new Map<string, string>()
+  const artifactEdgeSeen = new Map<string, string>()
+  const turnCloseInFlight = new Set<string>()
   // ADR-0293: the post-turn observer now keys on the EDGE (`cursor:kind`) so two consecutive
   // same-kind turns are both seen. A terminal edge also closes the session-family attempt
   // (light `attempt-succeeded` or the existing `attempt-failed`), before the artifact observation.
   const observePostTurn = (matterRef: string, edge: string | null, kind: string | null): void => {
     if (matterRef === '' || edge === null || edge === '') return
-    if (lastTurnEndSeen.get(matterRef) === edge) return
-    lastTurnEndSeen.set(matterRef, edge)
-    if (kind !== null && kind !== '') {
-      void sessionTurnClose({ matterRef, endKind: kind, edge }).catch(() => undefined)
+    if (lastTurnEndSeen.get(matterRef) !== edge && !turnCloseInFlight.has(`${matterRef}\u0000${edge}`)) {
+      if (kind !== null && kind !== '') {
+        const key = `${matterRef}\u0000${edge}`
+        turnCloseInFlight.add(key)
+        void sessionTurnClose({ matterRef, endKind: kind, edge }).then((closed) => {
+          if (closed) lastTurnEndSeen.set(matterRef, edge)
+        }).catch(() => undefined).finally(() => {
+          turnCloseInFlight.delete(key)
+        })
+      } else {
+        lastTurnEndSeen.set(matterRef, edge)
+      }
     }
+    if (artifactEdgeSeen.get(matterRef) === edge) return
+    artifactEdgeSeen.set(matterRef, edge)
     const defaultLink = matterLinks.snapshot().links.find((link) => link.matterRef === matterRef && link.isDefault)
     if (defaultLink === undefined) return
     void artifacts.observe({ matterRef, workspaceRoot: defaultLink.workspacePath }).catch(() => undefined)
@@ -769,6 +874,47 @@ async function main(paths: SagePaths): Promise<void> {
     lastWorkspaceFold = status
     return status
   }
+  // Workspace adoption retains the Host registry as its only write owner. The main process owns
+  // the native picker, directory checks and action-scoped authorization before that write.
+  const workspaceAuthority = () => createSageAuthorityRuntime({
+    vault,
+    policyPath: paths.organizationPolicyFile,
+    readFileBytes: readFileSync,
+    now: () => new Date().toISOString(),
+  })
+  const authorizeWorkspaceAdoption = async () => {
+    const frame = framePolicy.snapshot()
+    const session = vault.identitySession()
+    if (!frame.ready || frame.contaminated || session === null) {
+      return { state: 'refused' as const, code: 'workspace-authority-unavailable' }
+    }
+    const load = loadOrganizationPolicy({ policyPath: paths.organizationPolicyFile, readFileBytes: readFileSync })
+    const assembled = assembleSessionCoreAuthorizationRequest({
+      operation: 'workspace.adopt',
+      sessionRef: session.sessionRef,
+      organizationRef: load.kind === 'loaded' ? load.policy.organizationId : null,
+      table: ACTION_AUTHORITY_TABLE,
+    })
+    if (assembled.kind !== 'request') return { state: 'refused' as const, code: 'workspace-authority-unavailable' }
+    const resolution = workspaceAuthority().resolve(assembled.request)
+    if (resolution.kind !== 'authorized') return { state: 'refused' as const, code: 'workspace-authority-denied' }
+    return {
+      state: 'allowed' as const,
+      binding: [session.sessionRef, frame.generation, resolution.authoritySnapshot.policy.digest].join('\u0000'),
+    }
+  }
+  const adoptWorkspace = createWorkspaceAdoption((endpoint, payload) => host.bridgeCall(endpoint, payload), {
+    pickDirectory: async () => {
+      const picked = await dialog.showOpenDialog({ properties: ['openDirectory'], title: '选择已有目录作为工作区' })
+      return picked.canceled ? null : picked.filePaths.length !== 1 ? '' : picked.filePaths[0]!
+    },
+    realpath,
+    stat,
+    access: (path) => access(path, fsConstants.R_OK | fsConstants.W_OK | fsConstants.X_OK),
+    readWorkspaces: () => foldWorkspaces(),
+    authorize: authorizeWorkspaceAdoption,
+  })
+
   // Ticket 025/027: one confirmation store per run serves both the dispatch gate and the edit
   // drafts' writeback card; the facts home both read is the matter's chosen default environment.
   const actionConfirmations = {
@@ -777,40 +923,51 @@ async function main(paths: SagePaths): Promise<void> {
   }
   const matterLinkWiring = {
     matterLinks: () => matterLinks.snapshot(),
-    matterLinkApply: async (request: { readonly action: 'link' | 'unlink' | 'set-default', readonly matterRef: string, readonly workspaceRef?: string }) => {
-      const actorRef = vault.status() === 'signed-in' ? 'session:verified' : 'session:anonymous'
-      if (request.workspaceRef === undefined) {
-        // `set-default` without a workspace clears the default; link/unlink always name one.
-        if (request.action !== 'set-default') return matterLinks.snapshot()
-        matterLinks.setDefault({ matterRef: request.matterRef, workspaceRef: '', actorRef })
-        if (activeMatterContext.snapshot()?.matterId === request.matterRef) invalidateActiveMatterContext()
-        return matterLinks.snapshot()
-      }
-      if (request.action === 'link') {
-        // Only an actually adopted workspace may be linked: the live fold is the authority, and it
-        // is a metadata read — no file content is touched (US-070).
-        const status = await foldWorkspaces()
-        const entry = status.state === 'read' ? status.entries.find((item) => item.workspaceId === request.workspaceRef) : undefined
-        if (entry === undefined) return matterLinks.snapshot()
-        matterLinks.link({ matterRef: request.matterRef, workspaceRef: request.workspaceRef, workspacePath: entry.path, actorRef })
-        return matterLinks.snapshot()
-      }
-      if (request.action === 'unlink') {
-        matterLinks.unlink({ matterRef: request.matterRef, workspaceRef: request.workspaceRef, actorRef })
-        const active = activeMatterContext.snapshot()
-        if (active?.matterId === request.matterRef && active.workspaceRef === request.workspaceRef) {
-          invalidateActiveMatterContext()
+    // This is a synchronous store write after main-owned caller, read policy, action policy,
+    // current Matter and fresh Host registry have all been checked by the admission port.
+    matterLinkAdmission: {
+      authorizeMatterRead: ({ sessionRef, matterRef }) => {
+        const result = readPolicyFor().checkMatterRead({ sessionRef, matterId: matterRef })
+        if (result === undefined) return undefined
+        // P0-5-T2a: carry a named cause (e.g. the policy file is absent) instead of a bare state.
+        if (result.state === 'unavailable') {
+          return result.code === undefined ? { state: 'unavailable' as const } : { state: 'unavailable' as const, code: result.code }
         }
-        return matterLinks.snapshot()
-      }
-      matterLinks.setDefault({ matterRef: request.matterRef, workspaceRef: request.workspaceRef, actorRef })
-      const active = activeMatterContext.snapshot()
-      if (
-        active?.matterId === request.matterRef
-        && matterLinks.defaultOf(request.matterRef) !== active.workspaceRef
-      ) invalidateActiveMatterContext()
-      return matterLinks.snapshot()
-    },
+        return { state: result.state }
+      },
+      resolveCurrentMatter: (matterRef) => {
+        const revision = matterRehydrate.resolveCurrent(matterRef)
+        return revision === undefined || 'denied' in revision
+          ? undefined : { revisionId: revision.currentRevisionId }
+      },
+      readWorkspaces: foldWorkspaces,
+      readLinks: () => matterLinks.snapshot(),
+      write: ({ operation, matterRef, workspaceRef, workspacePath, actorRef }) => {
+        if (operation === 'matter.link.default.clear') {
+          const result = matterLinks.clearDefault({ matterRef, actorRef })
+          if (result.state !== 'read') return result
+          if (activeMatterContext.snapshot()?.matterId === matterRef) invalidateActiveMatterContext()
+          return result
+        }
+        if (workspaceRef === undefined) return { state: 'unavailable' as const, links: [], trail: [] }
+        if (operation === 'matter.link.add') {
+          if (workspacePath === undefined) return { state: 'unavailable' as const, links: [], trail: [] }
+          return matterLinks.link({ matterRef, workspaceRef, workspacePath, actorRef })
+        }
+        if (operation === 'matter.link.remove') {
+          const result = matterLinks.unlink({ matterRef, workspaceRef, actorRef })
+          if (result.state !== 'read') return result
+          const active = activeMatterContext.snapshot()
+          if (active?.matterId === matterRef && active.workspaceRef === workspaceRef) invalidateActiveMatterContext()
+          return result
+        }
+        const result = matterLinks.setDefault({ matterRef, workspaceRef, actorRef })
+        if (result.state !== 'read') return result
+        const active = activeMatterContext.snapshot()
+        if (active?.matterId === matterRef && matterLinks.defaultOf(matterRef) !== active.workspaceRef) invalidateActiveMatterContext()
+        return result
+      },
+    } satisfies Omit<MatterLinkAdmissionPorts, 'readCaller' | 'readIdentitySession' | 'readFrame' | 'authorizeAction'>,
     // Ticket 011: per-dispatch re-check of the chosen environment. No default → nothing to verify;
     // a default that is no longer in the live fold blocks the dispatch (never a switch).
     verifyEnvironment: async (request: { readonly intent: SageDispatchIntent }) => {
@@ -859,7 +1016,7 @@ async function main(paths: SagePaths): Promise<void> {
   })
   const editDraftWiring = {
     editDrafts: editDrafts.list,
-    editDraftCreate: editDrafts.create,
+    editDraftPrepareCreate: editDrafts.prepareCreate,
     editDraftUpdate: editDrafts.update,
     editDraftDiff: editDrafts.diff,
     editDraftPrepareWriteback: editDrafts.prepareWriteback,
@@ -1056,6 +1213,12 @@ async function main(paths: SagePaths): Promise<void> {
           if (result.code === 'read-access-denied') {
             return { state: 'refused' as const, code: 'active-context-denied' as const, retryable: false }
           }
+          // P0-5-T2a: the read policy's own named cause survives to the route. Before this,
+          // "the policy file is absent" and "the context could not be resolved" were the same
+          // wire value (`active-context-unavailable`), so the renderer could not tell them apart.
+          if (result.code === 'policy-provider-unavailable') {
+            return { state: 'refused' as const, code: 'policy-provider-unavailable' as const, retryable: true }
+          }
           return { state: 'refused' as const, code: 'active-context-unavailable' as const, retryable: true }
         },
         // T03: the projection read policy is the same main-owned evaluation as selection-time
@@ -1185,6 +1348,7 @@ async function main(paths: SagePaths): Promise<void> {
             return undefined
           }
         },
+        readSendState,
         sessionSendReconcile,
         // Ticket 030: the capability surface reads the same main-owned roster observation the
         // inventory provider uses. The reader is typed `unknown` on purpose, so re-validate the
@@ -1192,9 +1356,9 @@ async function main(paths: SagePaths): Promise<void> {
         matterRehydrate: matterRehydrate.strictRehydrate,
         // Ticket 017: the model-config view reads the base's own settings document through the
         // read-only bridge; the bridge refuses before touching a provider when it cannot.
-        // Ticket 010: pick an existing directory, then adopt it — a cancelled pick stops after
-        // the first call, so nothing is created and nothing is recorded.
-        adoptWorkspace: createWorkspaceAdoption((endpoint, payload) => host.bridgeCall(endpoint, payload)),
+        // P0-3: main owns directory selection, admission and fresh Host read-back. The Host's
+        // directory/pick endpoint remains registered for compatibility but is not used here.
+        adoptWorkspace,
         // Ticket 012: one subscription per read; folding starts empty, so a reconnect reconciles
         // against the fresh baseline instead of merging into a stale local view.
         // One fold function serves the projection, the link checks and the index leaf: the

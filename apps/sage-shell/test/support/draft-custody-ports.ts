@@ -50,21 +50,42 @@ export function draftCustodyTestPorts(overrides: DraftCustodyPortOverrides = {})
       },
     }),
     matchCandidate: async () => ({ state: 'allowed', value: { candidateRef: 'matter:one' } }),
+    resolveDeviceDraftContext: async () => ({
+      state: 'allowed',
+      value: {
+        scope: 'device-draft',
+        callerBindingRef: binding,
+        sessionRef: SESSION,
+        frameGeneration: 7,
+      },
+    }),
+    matchDeviceDraftCandidate: async ({ intent }) => ({
+      state: 'allowed',
+      value: {
+        candidateRef: intent.operation === 'draft.create'
+          ? 'device-draft:create'
+          : `device-draft:${intent.candidate.kind === 'device-draft' ? intent.candidate.draftId : 'unknown'}`,
+      },
+    }),
+    resolveFrame: async () => ({ state: 'allowed', value: { generation: 7, ready: true, contaminated: false } }),
     resolveIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'decision:one', actorScopeRef: 'actor:one' } }),
     dispatch: createDraftCustodyDispatchPort({
       create: overrides.create ?? (() => undefined),
       update: overrides.update ?? (() => undefined),
       cancel: overrides.cancel ?? (() => undefined),
-      reconcile: async ({ draftId }) => {
-        const correlation = readAttemptCorrelation(draftId)
-        if (correlation === undefined) return { state: 'unknown', code: 'no-open-attempt' }
-        return overrides.reconcileCreation?.({ draftId, correlation })
+      reconcile: async ({ draftId, correlation }) => overrides.reconcileCreation?.({ draftId, correlation }),
+      readAttemptCorrelation,
+      commitConversion: ({ draftId, correlation, matterRef }) => {
+        if (readAttemptCorrelation(draftId) !== correlation) return false
+        overrides.commitConversion?.({ draftId, matterRef })
+        return true
       },
-      commitConversion: overrides.commitConversion ?? (() => undefined),
-      noteAttempt: ({ draftId, state }) => {
-        const correlation = readAttemptCorrelation(draftId)
-        if (correlation !== undefined) overrides.noteAttempt?.({ draftId, correlation, state })
+      noteAttempt: ({ draftId, correlation, state }) => {
+        if (readAttemptCorrelation(draftId) !== correlation) return false
+        overrides.noteAttempt?.({ draftId, correlation, state })
+        return true
       },
+      recheckIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'decision:one', actorScopeRef: 'actor:one' } }),
       readContext: () => ({
         sessionRef: SESSION,
         matterRef: 'matter:one',

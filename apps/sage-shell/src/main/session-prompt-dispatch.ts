@@ -17,12 +17,15 @@
  *     handler's own code, and everything uncertain -> outcome-unknown. No retry happens here;
  *     the renderer's no-retry rule for protected-effect-outcome-unknown stays intact.
  *
- *  v1 writes no domain closure events (turn-close flow is the registered follow-up ticket); a
- *  handler failure never replays the append.
+ *  A deterministic refusal after persistence records an `attempt-failed` event for the same
+ *  attempt. An uncertain channel outcome keeps it open and never replays the dispatch.
  */
 import type { ProtectedEffectAdmissionPorts } from '../appservice/protected-effect-admission.js'
-import type { ApprovalAnswerOutcome, ApprovalWithdrawOutcome, QueueItemOutcome, SessionSendOutcome } from '../appservice/contracts.js'
+import { failAttempt } from '../domain/business-matter.js'
+import { encodeBusinessMatterEvents } from '../domain/business-matter-codec.js'
+import type { ApprovalAnswerOutcome, ApprovalWithdrawOutcome, QueueItemOutcome, SessionChannelStatus, SessionSendOutcome } from '../appservice/contracts.js'
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
+import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
 import type { SessionControlCloseOutcome, SessionControlCloseRecorder } from './session-control-close.js'
 import { verifyAdmittedFactsStillHold, type SessionPromptReverifyReads } from './session-prompt-reverify.js'
 
@@ -36,6 +39,18 @@ export type SessionSendPort = (
     readonly requestId?: string
   },
 ) => Promise<SessionSendOutcome>
+
+export type SessionSendState = Pick<SessionChannelStatus, 'state' | 'execution' | 'paused' | 'pending' | 'queue'>
+
+/** P0-A2 permits only an idle first queue send. A malformed or partial read is unavailable. */
+export function isIdleFirstSend(status: SessionSendState | undefined): boolean {
+  if (status?.state === 'no-session') return status.execution === 'idle' && status.paused === false
+    && Array.isArray(status.pending) && status.pending.length === 0
+  return status?.state === 'read' && status.execution === 'idle' && status.paused === false
+    && Array.isArray(status.pending) && status.pending.length === 0
+    && status.queue?.state === 'read' && Array.isArray(status.queue.occurrences)
+    && status.queue.occurrences.length === 0
+}
 
 /** ADR-0296 D5: the channel request id is DERIVED from the attempt identity (service-issued,
  *  unique per attempt) — no second identity to mint, persist or reconcile against. The host
@@ -69,6 +84,7 @@ export type QueueItemUpdatePort = (
 ) => QueueItemOutcome | Promise<QueueItemOutcome>
 
 export interface SessionPromptDispatchOptions extends SessionPromptReverifyReads {
+  readonly attempts: SessionPromptAttemptStorePort
   /** The real channel adapter — the product's existing session-send port. */
   readonly sessionSend: SessionSendPort
   /** ADR-0296 D4: the durable note for an outcome-unknown dispatch (best-effort, never throws). */
@@ -76,6 +92,12 @@ export interface SessionPromptDispatchOptions extends SessionPromptReverifyReads
     readonly matterRef: string
     readonly attemptId: string
   }) => Promise<void>
+  /** Existing control operations' synchronous closure. */
+  readonly recordControlClosed?: SessionControlCloseRecorder
+  /** Main-owned channel state read immediately before sending; absent fails closed. */
+  readonly readSendState?: (matterRef: string) => Promise<SessionSendState | undefined>
+  /** Trusted time for a deterministic pre-dispatch failure event. */
+  readonly now?: () => string
   /** The same cheap real ports the admission chain ran; re-invoked at this instant. */
   readonly resolveTarget: NonNullable<ProtectedEffectAdmissionPorts['resolveTarget']>
   readonly resolveRegistry: NonNullable<ProtectedEffectAdmissionPorts['resolveRegistry']>
@@ -88,7 +110,6 @@ export interface SessionPromptDispatchOptions extends SessionPromptReverifyReads
   readonly pendingUpdate?: PendingUpdatePort
   readonly queueItemUpdate?: QueueItemUpdatePort
   /** B batch stage 4 (ADR-0317 D4): the synchronous attempt closure for a control outcome. */
-  readonly recordControlClosed?: SessionControlCloseRecorder
 }
 
 /** The same upper bound every real text handler enforces (session-channel / pending-inputs).
@@ -160,6 +181,44 @@ function prepareDispatch(
 export function createSessionPromptDispatchPort(
   options: SessionPromptDispatchOptions,
 ): NonNullable<ProtectedEffectAdmissionPorts['dispatch']> {
+  const failSend = async (matterRef: string, attemptId: string, code: string): Promise<{ state: 'refused', code: string } | { state: 'outcome-unknown' }> => {
+    try {
+      if (options.now === undefined) return answerUnknown(matterRef, attemptId)
+      const read = options.attempts.readMatter(matterRef)
+      if (read === undefined || 'denied' in read) return answerUnknown(matterRef, attemptId)
+      const next = failAttempt(read.matter, {
+        eventId: `attempt-failed:${attemptId}`,
+        occurredAt: options.now(),
+        attemptId,
+        source: 'runtime',
+        reason: `发送未执行：${code}`,
+        impact: '本次请求没有进入模型；可以发起新的请求。',
+      })
+      const events = encodeBusinessMatterEvents(next).slice(read.matter.events.length).map((event) => ({
+        matterId: event.matterId,
+        eventId: event.eventId,
+        eventType: event.eventType,
+        eventSchemaVersion: event.eventSchemaVersion,
+        occurredAt: event.occurredAt,
+        payloadBytes: event.payloadBytes.slice(),
+      }))
+      if (events.length !== 1) return answerUnknown(matterRef, attemptId)
+      const append = options.attempts.appendRevision({
+        matterId: matterRef,
+        expectedVersion: { kind: 'exact', value: read.version },
+        appendId: `session-send-failed:${attemptId}`,
+        events,
+      })
+      if (append.kind !== 'appended' && append.kind !== 'replayed') return answerUnknown(matterRef, attemptId)
+      return { state: 'refused', code }
+    } catch {
+      return answerUnknown(matterRef, attemptId)
+    }
+  }
+  const answerUnknown = async (matterRef: string, attemptId: string): Promise<{ state: 'outcome-unknown' }> => {
+    await options.recordDispatchUnknown({ matterRef, attemptId })
+    return { state: 'outcome-unknown' }
+  }
   return async ({ intent, context, target, compatibility, registry, preflight: admittedPreflight }) => {
     if (ACTION_AUTHORITY_TABLE[intent.operation] === undefined) return { state: 'not-dispatched' }
 
@@ -170,6 +229,12 @@ export function createSessionPromptDispatchPort(
     if (typeof evidence.attemptId !== 'string' || evidence.attemptId === '') return { state: 'not-dispatched' }
 
     const prepared = prepareDispatch(intent.operation, intent.payload)
+    const answerUnknownForRequest = () => answerUnknown(context.matterRef, evidence.attemptId)
+    const failSendForRequest = (code: string) => failSend(context.matterRef, evidence.attemptId, code)
+    if (intent.operation === 'session.send') {
+      if (intent.payload.mode === 'steer') return failSendForRequest('session-send-not-idle')
+      if (prepared === undefined) return failSendForRequest('session-text-invalid')
+    }
     if (prepared === undefined) return { state: 'not-dispatched' }
 
     // Handler presence is a cheap guard too: an unwired operation stays not-dispatched.
@@ -182,37 +247,41 @@ export function createSessionPromptDispatchPort(
       return { state: 'not-dispatched' }
     }
 
-    // Every remaining guard below still answers not-dispatched: the effect provably did not run,
-    // so the kernel maps it back to the retryable admission-unavailable — never outcome-unknown.
+    // After persistence, every pre-call refusal must settle the send Attempt. Uncertain writes
+    // keep it open and return outcome-unknown rather than permitting a duplicate prompt.
     const reverified = verifyAdmittedFactsStillHold(options, { context, revisionDigest: evidence.revisionDigest })
-    if (!reverified.ok) return { state: 'not-dispatched' }
+    if (!reverified.ok) return intent.operation === 'session.send'
+      ? failSendForRequest('session-send-stale') : { state: 'not-dispatched' }
 
     // The cheap real ports re-run for this instant; ref equality is the freshness test.
     const reTarget = await options.resolveTarget({ intent } as never)
-    if (reTarget.state !== 'allowed' || reTarget.value.targetRef !== target.targetRef) return { state: 'not-dispatched' }
+    if (reTarget.state !== 'allowed' || reTarget.value.targetRef !== target.targetRef) return intent.operation === 'session.send'
+      ? failSendForRequest('session-send-stale') : { state: 'not-dispatched' }
     const reRegistry = await options.resolveRegistry({ intent } as never)
-    if (reRegistry.state !== 'allowed' || reRegistry.value.mappingRef !== registry.mappingRef) return { state: 'not-dispatched' }
+    if (reRegistry.state !== 'allowed' || reRegistry.value.mappingRef !== registry.mappingRef) return intent.operation === 'session.send'
+      ? failSendForRequest('session-send-stale') : { state: 'not-dispatched' }
     const rePreflight = await options.preflight({ intent, target, registry } as never)
     if (rePreflight.state !== 'allowed' || rePreflight.value.preflightRef !== admittedPreflight.preflightRef) {
-      return { state: 'not-dispatched' }
+      return intent.operation === 'session.send' ? failSendForRequest('session-send-stale') : { state: 'not-dispatched' }
     }
 
-    // ADR-0296 D4: the unknown is durable before it is answered — best-effort note, then the
-    // same outcome the product already speaks. B batch stage 4 (ADR-0317 D4): a control
-    // operation completes inside this request — its attempt closes durably with the outcome
-    // (receipt -> succeeded, determinate refusal -> failed, unknown -> the existing marker,
-    // attempt left open fail-closed). Both recorders are best-effort and never throw.
-    const answerUnknown = async (): Promise<{ state: 'outcome-unknown' }> => {
-      await options.recordDispatchUnknown({ matterRef: context.matterRef, attemptId: evidence.attemptId })
-      return { state: 'outcome-unknown' }
-    }
+    // ADR-0296 D4: unknown keeps the Attempt open; control operations keep their own closure.
     const closeControl = async (closeOutcome: SessionControlCloseOutcome): Promise<void> => {
       await options.recordControlClosed?.({ matterRef: context.matterRef, attemptId: evidence.attemptId, outcome: closeOutcome })
     }
 
+    // The channel may have entered execution since step 9. A rejected dispatch still owns a
+    // durable Attempt; settle it as failed before telling the caller it may try a new send.
     if (prepared.op === 'session.send') {
+      let sendState: SessionSendState | undefined
+      try {
+        sendState = await options.readSendState?.(context.matterRef)
+      } catch {
+        return failSendForRequest('session-send-not-idle')
+      }
+      if (prepared.mode === 'steer' || !isIdleFirstSend(sendState)) return failSendForRequest('session-send-not-idle')
       const workspaceRoot = options.readWorkspaceRoot(context.matterRef)
-      if (workspaceRoot === undefined) return { state: 'not-dispatched' }
+      if (workspaceRoot === undefined) return failSendForRequest('session-workspace-unavailable')
 
       let outcome: SessionSendOutcome
       try {
@@ -224,10 +293,11 @@ export function createSessionPromptDispatchPort(
           requestId: sessionRequestIdForAttempt(evidence.attemptId),
         })
       } catch {
-        return answerUnknown()
+        return answerUnknownForRequest()
       }
 
       if (outcome.state === 'accepted') {
+        if (outcome.requestId !== sessionRequestIdForAttempt(evidence.attemptId) || outcome.mode !== 'queue') return answerUnknownForRequest()
         return {
           state: 'receipt',
           receiptRef: `receipt:session-send:${outcome.requestId}`,
@@ -239,14 +309,8 @@ export function createSessionPromptDispatchPort(
           },
         }
       }
-      if (outcome.state === 'deferred') {
-        return {
-          state: 'receipt',
-          receiptRef: `receipt:session-send-deferred:${outcome.itemId}`,
-          detail: { kind: 'session-send-deferred', itemId: outcome.itemId },
-        }
-      }
-      return { state: 'refused', code: outcome.code }
+      if (outcome.state === 'deferred') return failSendForRequest('session-send-deferred')
+      return failSendForRequest(outcome.code)
     }
 
     if (prepared.op === 'session.approval.answer') {
@@ -256,7 +320,7 @@ export function createSessionPromptDispatchPort(
       try {
         outcome = await handler({ matterRef: context.matterRef, requestId: prepared.requestId, outcome: prepared.outcome })
       } catch {
-        return answerUnknown()
+        return answerUnknownForRequest()
       }
       if (outcome.state === 'recorded') {
         await closeControl({ state: 'succeeded' })
@@ -277,7 +341,7 @@ export function createSessionPromptDispatchPort(
       try {
         outcome = await handler({ matterRef: context.matterRef, requestId: prepared.requestId })
       } catch {
-        return answerUnknown()
+        return answerUnknownForRequest()
       }
       if (outcome.state === 'recorded') {
         await closeControl({ state: 'succeeded' })
@@ -303,7 +367,7 @@ export function createSessionPromptDispatchPort(
           context.matterRef,
         )
       } catch {
-        return answerUnknown()
+        return answerUnknownForRequest()
       }
       if (result.ok) {
         await closeControl({ state: 'succeeded' })
@@ -329,7 +393,7 @@ export function createSessionPromptDispatchPort(
         ? { action: 'edit', itemId: prepared.itemId, text: prepared.text }
         : { action: 'remove', itemId: prepared.itemId })
     } catch {
-      return answerUnknown()
+      return answerUnknownForRequest()
     }
     if (outcome.state === 'ok') {
       await closeControl({ state: 'succeeded' })

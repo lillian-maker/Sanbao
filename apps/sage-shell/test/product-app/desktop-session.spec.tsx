@@ -19,6 +19,12 @@ const inertPreferencesController: DevicePreferencesController = {
   save: async () => ({ outcome: 'refused', read: unavailablePreferences }),
 }
 const snapshot = () => classifyDesktopState(desktopSessionPayload())
+const productionMatterList = {
+  state: 'read' as const, code: null,
+  items: [{ itemId: 'item:one', matterRef: 'matter:one', title: '当前事项', partition: 'action' as const, triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active' as const, updatedAt: '2026-10-13T00:00:00Z' }],
+  counts: { action: 1, inProgress: 0, acceptance: 0 },
+}
+const productionSnapshot = () => classifyDesktopState({ ...desktopSessionPayload(), matter: null, matterList: productionMatterList })
 const ack = () => Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:one', mode: 'queue' })
 function deferred<T>() {
   let resolve!: (value: T) => void
@@ -62,6 +68,36 @@ beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
 afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('default desktop session submission lifecycle', () => {
+  it('offers the real session candidate when the production matter slot is null', async () => {
+    const fetcher = vi.fn(async () => ack())
+    vi.stubGlobal('fetch', fetcher)
+    const read = vi.fn(async () => productionSnapshot())
+    const { container } = await mount(read)
+    expect(container.querySelector('[aria-label="当前会话"]')).not.toBeNull()
+    const draft = write(container, '首条消息')
+    await click(control(container, '发送任务'))
+    expect(read.mock.calls.length).toBeGreaterThanOrEqual(3)
+    expect(fetcher.mock.calls.filter(([url]) => url === '/.sage/session/send')).toHaveLength(1)
+    expect(draft.value).toBe('')
+    expect(container.textContent).toContain('已进入收件箱')
+  })
+
+  it('keeps the production draft if the fresh read loses the default workspace', async () => {
+    const fetcher = vi.fn()
+    vi.stubGlobal('fetch', fetcher)
+    const fresh = classifyDesktopState({
+      ...desktopSessionPayload(), matter: null,
+      matterLinks: { state: 'read', links: [], trail: [] },
+    })
+    const read = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(productionSnapshot()).mockResolvedValue(fresh)
+    const { container } = await mount(read)
+    const draft = write(container, '仍然保留的输入')
+    await click(control(container, '发送任务'))
+    expect(container.textContent).toContain('上下文已失效')
+    expect(draft.value).toBe('仍然保留的输入')
+    expect(fetcher).not.toHaveBeenCalled()
+  })
+
   it('renders the actual session and clears only the accepted submitted draft', async () => {
     const requests: unknown[] = []
     vi.stubGlobal('fetch', async (url: string, init: RequestInit) => { requests.push([url, JSON.parse(String(init.body))]); return ack() })

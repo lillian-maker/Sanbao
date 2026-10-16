@@ -47,6 +47,7 @@ export interface MatterLinkStore {
   readonly link: (input: { readonly matterRef: string, readonly workspaceRef: string, readonly workspacePath: string, readonly actorRef: string }) => MatterLinkState
   readonly unlink: (input: { readonly matterRef: string, readonly workspaceRef: string, readonly actorRef: string }) => MatterLinkState
   readonly setDefault: (input: { readonly matterRef: string, readonly workspaceRef: string, readonly actorRef: string }) => MatterLinkState
+  readonly clearDefault: (input: { readonly matterRef: string, readonly actorRef: string }) => MatterLinkState
   /** The matter's default environment, or undefined when none was chosen. */
   readonly defaultOf: (matterRef: string) => string | undefined
 }
@@ -112,15 +113,15 @@ export function createMatterLinkStore(deps: MatterLinkStoreDeps): MatterLinkStor
   // Paths are presentation metadata for the fold; they live beside the trail, never inside it.
   const pathsFile = join(deps.linksDir, 'workspace-paths.json')
 
-  const readTrail = (): MatterLinkRecord[] => {
+  const readTrail = (): MatterLinkRecord[] | undefined => {
     if (!existsSync(trailFile)) return []
     let text: string
     try {
       const bytes = readFileSync(trailFile, 'utf8')
-      if (bytes.length > MAX_TRAIL_BYTES) return []
+      if (bytes.length > MAX_TRAIL_BYTES) return undefined
       text = bytes
     } catch {
-      return []
+      return undefined
     }
     const records: MatterLinkRecord[] = []
     for (const line of text.split('\n')) {
@@ -131,10 +132,10 @@ export function createMatterLinkStore(deps: MatterLinkStoreDeps): MatterLinkStor
       } catch {
         // A corrupt line makes the whole trail untrustworthy: an association set folded from a
         // half-read history could silently drop a link.
-        return []
+        return undefined
       }
       const record = parseRecord(value)
-      if (record === undefined) return []
+      if (record === undefined) return undefined
       records.push(record)
     }
     return records
@@ -164,12 +165,14 @@ export function createMatterLinkStore(deps: MatterLinkStoreDeps): MatterLinkStor
   }
 
   const append = (record: MatterLinkRecord): void => {
+    if (readTrail() === undefined) throw new Error('sage shell: matter link history unavailable')
     mkdirSync(deps.linksDir, { recursive: true, mode: 0o700 })
     appendFileSync(trailFile, `${JSON.stringify(record)}\n`, { mode: 0o600 })
   }
 
   const snapshot = (): MatterLinkState => {
     const trail = readTrail()
+    if (trail === undefined) return { state: 'unavailable', links: [], trail: [] }
     const folded = foldLinks(trail)
     const paths = readPaths()
     return {
@@ -186,22 +189,38 @@ export function createMatterLinkStore(deps: MatterLinkStoreDeps): MatterLinkStor
   return {
     snapshot,
     link(input) {
-      // The same link twice is not two associations: the fold already de-duplicates, and the trail
-      // still records the request, so "who linked what when" stays answerable.
+      const current = snapshot()
+      if (current.state !== 'read') throw new Error('sage shell: matter link history unavailable')
+      if (current.links.some((entry) => entry.matterRef === input.matterRef && entry.workspaceRef === input.workspaceRef)) return current
       rememberPath(input.workspaceRef, input.workspacePath)
       append({ linkId: `link-${deps.nextId()}`, at: deps.now(), action: 'linked', matterRef: input.matterRef, workspaceRef: input.workspaceRef, actorRef: input.actorRef })
       return snapshot()
     },
     unlink(input) {
+      const current = snapshot()
+      if (current.state !== 'read') throw new Error('sage shell: matter link history unavailable')
+      if (!current.links.some((entry) => entry.matterRef === input.matterRef && entry.workspaceRef === input.workspaceRef)) return current
       append({ linkId: `link-${deps.nextId()}`, at: deps.now(), action: 'unlinked', matterRef: input.matterRef, workspaceRef: input.workspaceRef, actorRef: input.actorRef })
       return snapshot()
     },
     setDefault(input) {
+      const current = snapshot()
+      if (current.state !== 'read') throw new Error('sage shell: matter link history unavailable')
+      if (current.links.some((entry) => entry.matterRef === input.matterRef && entry.workspaceRef === input.workspaceRef && entry.isDefault)) return current
+      if (!current.links.some((entry) => entry.matterRef === input.matterRef && entry.workspaceRef === input.workspaceRef)) return current
       append({ linkId: `link-${deps.nextId()}`, at: deps.now(), action: 'default-set', matterRef: input.matterRef, workspaceRef: input.workspaceRef, actorRef: input.actorRef })
       return snapshot()
     },
+    clearDefault(input) {
+      const current = snapshot()
+      if (current.state !== 'read') throw new Error('sage shell: matter link history unavailable')
+      if (!current.links.some((entry) => entry.matterRef === input.matterRef && entry.isDefault)) return current
+      append({ linkId: `link-${deps.nextId()}`, at: deps.now(), action: 'default-cleared', matterRef: input.matterRef, actorRef: input.actorRef })
+      return snapshot()
+    },
     defaultOf(matterRef) {
-      return foldLinks(readTrail()).defaults.get(matterRef)
+      const trail = readTrail()
+      return trail === undefined ? undefined : foldLinks(trail).defaults.get(matterRef)
     },
   }
 }

@@ -64,6 +64,14 @@ describe('desktop session reads source projections instead of prototype observat
     expect(node.querySelector('[role="status"]')?.textContent).toBe(label)
   })
 
+  it('shows a failed model turn in the session header even when process details are absent', () => {
+    const node = renderSession({ execution: 'idle', lastTurnEnd: 'error', turnProcess: undefined })
+    const status = node.querySelector('.session-state')
+    expect(status?.getAttribute('data-session-state')).toBe('error')
+    expect(status?.textContent).toBe('回合失败')
+    expect(node.textContent).not.toContain('事项已完成')
+  })
+
   it.each(['failed', 'cancelled', ''])('does not label turn end %j as success', lastTurnEnd => {
     const node = renderSession({ execution: 'idle', lastTurnEnd })
     expect(node.querySelector('[role="status"]')?.textContent).toBe('本轮已结束')

@@ -9,6 +9,7 @@ import { resolveSagePaths } from '../src/profile/paths.js'
 
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { createActiveMatterContext } from '../src/main/active-matter-context.js'
+import { createMatterLinkStore } from '../src/main/matter-workspace-links.js'
 
 /**
  * Loop repair (ticket 033): the assembly point in `main/app-service.ts` was silently dropping
@@ -305,6 +306,175 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     const bare = assemble({})
     expect(await (await bare.feedbackSubmit({ action: 'submit', text: 'x' })).json()).toMatchObject({ code: 'feedback-sink-unavailable' })
     expect(await (await bare.feedbackVerify({ action: 'verify', requestId: 'fb-2' })).json()).toMatchObject({ code: 'feedback-sink-unavailable' })
+  })
+
+  it('refuses matter links before the raw provider without caller or organization policy', async () => {
+    // OFF-3 repair: the spy rides the CURRENT raw write port (`matterLinkAdmission.write`). The
+    // earlier `matterLinkApply` option no longer exists in the assembly, which had made the
+    // "was not called" assertions vacuous — a spy on nothing could never go red.
+    const apply = vi.fn(() => ({ state: 'read' as const, links: [], trail: [] }))
+    const withoutCaller = assemble({ matterLinkAdmission: { write: apply } })
+    const requested = { action: 'link' as const, matterRef: 'matter:1', workspaceRef: 'ws-1' }
+    expect(await (await withoutCaller.linkWorkspace(requested)).json()).toMatchObject({ state: 'unavailable' })
+    expect(apply).not.toHaveBeenCalled()
+    const withoutAuthority = assemble({ matterLinkAdmission: { write: apply }, callerBinding: { correlation: 'caller-1' } })
+    expect(await (await withoutAuthority.linkWorkspace(requested)).json()).toMatchObject({ state: 'unavailable' })
+    expect(apply).not.toHaveBeenCalled()
+  })
+
+  it('does not promote a raw link store into a command without the main-owned admission ports', async () => {
+    const write = vi.fn(() => ({ state: 'read' as const, links: [], trail: [] }))
+    const service = assemble({ matterLinkAdmission: { write }, callerBinding: { correlation: 'caller-1' } })
+    expect(await (await service.linkWorkspace({ action: 'link', matterRef: 'matter:one', workspaceRef: 'ws-one' })).json())
+      .toMatchObject({ state: 'unavailable', code: 'matter-link-unavailable' })
+    expect(write).not.toHaveBeenCalled()
+  })
+
+  type LinkOutcomeShape = {
+    readonly state: string
+    readonly links: readonly { readonly matterRef: string, readonly workspaceRef: string, readonly workspacePath: string, readonly isDefault: boolean }[]
+    readonly trail: readonly { readonly action: string, readonly matterRef: string, readonly workspaceRef?: string }[]
+  }
+
+  it('OFF-3: link, set-default and clear-default ride the real combined assembly before selection', async () => {
+    // The first link may precede active matter selection (matter-link-admission). This drives the
+    // REAL createSageAppServiceProviders with the whole governance front on one side and the
+    // caller-supplied admission ports over the REAL Sage-owned link store on the other:
+    // link → set-default → clear-default must each reach the synchronous write and come back as the
+    // fold. If the assembly drops any of these families again (ticket-033 style), exactly these
+    // assertions go red.
+    const container = await mkdtemp(join(tmpdir(), 'sage-link-wiring-'))
+    cleanups.push(() => rm(container, { recursive: true, force: true }))
+    const home = join(container, 'home')
+    await mkdir(home, { recursive: true })
+    const paths = resolveSagePaths({ home, platform: 'darwin', root: join(container, 'Sage') })
+    await mkdir(paths.root, { recursive: true })
+    await writeFile(paths.organizationPolicyFile, JSON.stringify({
+      schemaVersion: 'sage.organization-policy.v1',
+      organizationId: 'organization:sage',
+      policy: { identity: 'policy:local', version: '1' },
+      validFrom: '2026-10-01T00:00:00Z',
+      expiresAt: '2027-10-01T00:00:00Z',
+      membership: { mode: 'instance-operator', roleRefs: ['role:owner'] },
+      grants: ['add', 'remove', 'default.set', 'default.clear'].map((suffix) => ({
+        roleRef: 'role:owner',
+        operation: `matter.link.${suffix}`,
+        actionScope: 'matter.link',
+        effectClass: 'local-write',
+        requiresDecision: false,
+      })),
+    }), 'utf8')
+
+    const context = createActiveMatterContext()
+    let nextId = 0
+    const store = createMatterLinkStore({
+      linksDir: join(container, 'links'),
+      now: () => '2026-10-15T00:00:00.000Z',
+      nextId: () => String(++nextId),
+    })
+    // The write port mirrors main's adapter over the real store (minus the active-context family,
+    // which this test keeps inactive on purpose).
+    const write = vi.fn((effect: {
+      readonly operation: 'matter.link.add' | 'matter.link.remove' | 'matter.link.default.set' | 'matter.link.default.clear'
+      readonly matterRef: string
+      readonly workspaceRef?: string
+      readonly workspacePath?: string
+      readonly actorRef: string
+    }) => {
+      if (effect.operation === 'matter.link.default.clear') {
+        return store.clearDefault({ matterRef: effect.matterRef, actorRef: effect.actorRef })
+      }
+      if (effect.workspaceRef === undefined) return { state: 'unavailable' as const, links: [], trail: [] }
+      if (effect.operation === 'matter.link.add') {
+        if (effect.workspacePath === undefined) return { state: 'unavailable' as const, links: [], trail: [] }
+        return store.link({ matterRef: effect.matterRef, workspaceRef: effect.workspaceRef, workspacePath: effect.workspacePath, actorRef: effect.actorRef })
+      }
+      if (effect.operation === 'matter.link.remove') {
+        return store.unlink({ matterRef: effect.matterRef, workspaceRef: effect.workspaceRef, actorRef: effect.actorRef })
+      }
+      return store.setDefault({ matterRef: effect.matterRef, workspaceRef: effect.workspaceRef, actorRef: effect.actorRef })
+    })
+
+    const front = {
+      callerBinding: { correlation: 'caller-off3' },
+      vault: {
+        ...vault,
+        identitySession: () => ({
+          sessionRef: 'session:off3',
+          identityHandle: 'actor:local',
+          issuer: 'https://issuer.invalid',
+          authenticatedAt: '2026-10-03T00:00:00.000Z',
+          expiresAt: '2026-10-03T01:00:00.000Z',
+        }),
+      },
+      authority: {
+        policyPath: paths.organizationPolicyFile,
+        readFileBytes: (path: string) => readFileSync(path),
+        now: () => '2026-10-03T00:30:00.000Z',
+      },
+      matterLinkAdmission: {
+        authorizeMatterRead: () => ({ state: 'allowed' as const }),
+        resolveCurrentMatter: () => ({ revisionId: 'revision:off3' }),
+        readWorkspaces: async () => ({
+          source: 'workspace-follow' as const, state: 'read' as const, reason: null,
+          entries: [{ workspaceId: 'ws-one', path: '/workspace/one', title: 'W', sessionCount: 0, createdAt: 't', updatedAt: 't' }],
+          order: ['ws-one'], archivedSessions: 0, frames: 1, unapplied: 0,
+        }),
+        readLinks: () => store.snapshot(),
+        write,
+      },
+    }
+    const service = assemble({
+      ...front,
+      activeMatterContext: context,
+      framePolicySnapshot: () => ({ generation: 5, ready: true, contaminated: false, contaminationReasons: [] }),
+    })
+
+    // Premise pinned: no active selection exists — this is exactly the "first link precedes it" case.
+    expect((await (await service.readState()).json() as { activeContext: unknown }).activeContext)
+      .toEqual({ state: 'inactive', contextGeneration: 0 })
+
+    const linked = await (await service.linkWorkspace({ action: 'link', matterRef: 'matter:one', workspaceRef: 'ws-one' })).json() as LinkOutcomeShape
+    expect(linked.state).toBe('read')
+    expect(linked.links).toHaveLength(1)
+    expect(linked.links[0]).toMatchObject({ matterRef: 'matter:one', workspaceRef: 'ws-one', workspacePath: '/workspace/one', isDefault: false })
+    expect(linked.trail.map((record) => record.action)).toEqual(['linked'])
+
+    const defaulted = await (await service.linkWorkspace({ action: 'set-default', matterRef: 'matter:one', workspaceRef: 'ws-one' })).json() as LinkOutcomeShape
+    expect(defaulted.state).toBe('read')
+    expect(defaulted.links[0]).toMatchObject({ workspaceRef: 'ws-one', isDefault: true })
+    expect(defaulted.trail.map((record) => record.action)).toEqual(['linked', 'default-set'])
+    expect(store.defaultOf('matter:one')).toBe('ws-one')
+
+    // `clear-default` is spelled as `set-default` without a workspace: one action, one meaning.
+    const cleared = await (await service.linkWorkspace({ action: 'set-default', matterRef: 'matter:one' })).json() as LinkOutcomeShape
+    expect(cleared.state).toBe('read')
+    expect(cleared.links[0]).toMatchObject({ workspaceRef: 'ws-one', isDefault: false })
+    expect(cleared.trail.map((record) => record.action)).toEqual(['linked', 'default-set', 'default-cleared'])
+    expect(cleared.trail[2]).not.toHaveProperty('workspaceRef')
+    expect(store.defaultOf('matter:one')).toBeUndefined()
+
+    // The three operations each reached the synchronous write, named, with the resolved actor ref.
+    expect(write).toHaveBeenCalledTimes(3)
+    const effects = write.mock.calls.map((call) => call[0])
+    expect(effects.map((effect) => effect.operation)).toEqual(['matter.link.add', 'matter.link.default.set', 'matter.link.default.clear'])
+    expect(effects[0]).toMatchObject({ matterRef: 'matter:one', workspaceRef: 'ws-one', workspacePath: '/workspace/one' })
+    const actorRefs = effects.map((effect) => effect.actorRef)
+    expect(actorRefs[0]).toMatch(/^urn:sage:actor-scope:v1:[0-9a-f]{64}$/)
+    expect(actorRefs[1]).toBe(actorRefs[0])
+    expect(actorRefs[2]).toBe(actorRefs[0])
+
+    // None of the three selected anything: the context is exactly as inactive as before.
+    expect(context.snapshot()).toBeNull()
+    expect((await (await service.readState()).json() as { activeContext: unknown }).activeContext)
+      .toEqual({ state: 'inactive', contextGeneration: 0 })
+
+    // The front is load-bearing family by family (this spec's ticket-033 doctrine): with only the
+    // frame family missing, the same ports are refused and the write stays untouched.
+    const withoutFrame = assemble(front)
+    expect(await (await withoutFrame.linkWorkspace({ action: 'link', matterRef: 'matter:one', workspaceRef: 'ws-one' })).json())
+      .toMatchObject({ state: 'unavailable', code: 'matter-link-unavailable' })
+    expect(write).toHaveBeenCalledTimes(3)
   })
 
   it('ticket 049: the group ports reach the service; a group change moves nothing else and infers no permission', async () => {

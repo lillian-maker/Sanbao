@@ -410,6 +410,22 @@ describe('T01 desktop entry and token-only geometry', () => {
 })
 
 describe('T02 account entry reads the local-system bootstrap', () => {
+  it('refreshes the blocked desktop state after a successful login receipt', async () => {
+    const bootstrapReader = vi.fn<() => Promise<DesktopBootstrapRead>>()
+      .mockResolvedValueOnce({ kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' } })
+      .mockResolvedValue({ kind: 'read', state: { runtime: 'ready', auth: 'signed-in', theme: 'system', density: 'comfortable' } })
+    const readState = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(blocked).mockResolvedValue(ready)
+    const { container } = mount(readState, bootstrapReader)
+    await settle()
+    expect(container.querySelector('[data-desktop-read="blocked"]')).not.toBeNull()
+    click(button(container, '账号与设置'))
+    requests.mockResolvedValue(new Response(JSON.stringify({ auth: 'signed-in', displayName: null }), { status: 202 }))
+    await act(async () => { button(container, '登录').click() })
+    expect(readState).toHaveBeenCalledTimes(2)
+    expect(container.querySelector('[data-desktop-read="read"]')).not.toBeNull()
+    expect(requests.mock.calls.filter(([url]) => url === '/.sage/login')).toHaveLength(1)
+  })
+
   it('shows the read identity status and only triggers login from an explicit click', async () => {
     const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
       kind: 'read',
@@ -429,7 +445,85 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     expect(requests.mock.calls[0]?.[0]).toBe('/.sage/login')
     expect(requests.mock.calls[0]?.[1]?.method).toBe('GET')
     expect(bootstrapReader.mock.calls.length).toBeGreaterThanOrEqual(2)
-    expect(container.textContent).toContain('登录请求已发出')
+    // P7-O1: a signed-in receipt is surfaced as success, not the old blanket "request sent".
+    expect(container.textContent).toContain('登录成功')
+  })
+
+  // --- P7-O1: login convergence (4 cases) ------------------------------------------------
+  it('shows no false "not delivered" notice when the login request is still in flight', async () => {
+    // The login route blocks on the OIDC consent flow; a client deadline must not fire mid-flight.
+    // A never-resolving request plus the old 5 s timeout would produce "未能送达".
+    vi.useFakeTimers()
+    try {
+      const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
+        kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' },
+      }))
+      const { container } = mount(async () => blocked, bootstrapReader)
+      await act(async () => { await Promise.resolve() })
+      click(button(container, '账号与设置'))
+      requests.mockReturnValue(new Promise(() => undefined)) // never settles
+      act(() => { button(container, '登录').click() })
+      // Advance well past the old 5 s SAGE_REQUEST_TIMEOUT_MS.
+      await act(async () => { vi.advanceTimersByTime(10_000) })
+      expect(container.textContent).not.toContain('未能送达')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('converges to signed-in from pending without an extra click', async () => {
+    vi.useFakeTimers()
+    try {
+      // signed-out at mount (so the 登录 button exists) → pending after the login click → signed-in
+      // when the browser flow completes elsewhere.
+      let phase: 'signed-out' | 'pending' | 'signed-in' = 'signed-out'
+      const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
+        kind: 'read',
+        state: { runtime: 'ready', auth: phase, theme: 'system', density: 'comfortable' },
+      }))
+      const readState = vi.fn(async () => ready)
+      const { container } = mount(readState, bootstrapReader)
+      await act(async () => { await Promise.resolve() })
+      click(button(container, '账号与设置'))
+      requests.mockReturnValue(new Promise(() => undefined)) // login itself hangs in the browser
+      act(() => { button(container, '登录').click() })
+      // The pending state is now observed; the browser completes the flow.
+      phase = 'pending'
+      await act(async () => { vi.advanceTimersByTime(2_100) })
+      const before = bootstrapReader.mock.calls.length
+      phase = 'signed-in'
+      await act(async () => { vi.advanceTimersByTime(2_100) })
+      expect(bootstrapReader.mock.calls.length).toBeGreaterThan(before)
+      expect(container.textContent).toContain('已登录')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('surfaces a named refusal code when login returns HTTP 200 with a code', async () => {
+    const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
+      kind: 'read', state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' },
+    }))
+    const { container } = mount(async () => blocked, bootstrapReader)
+    await settle()
+    click(button(container, '账号与设置'))
+    requests.mockResolvedValue(new Response(JSON.stringify({ code: 'idp-unreachable', stage: 'login', retryable: true, correlation: 'x' }), { status: 200 }))
+    await act(async () => { button(container, '登录').click() })
+    expect(container.textContent).toContain('idp-unreachable')
+    expect(container.textContent).not.toContain('登录请求已发出')
+  })
+
+  it('offers a re-read entry while the account is pending', async () => {
+    const bootstrapReader = vi.fn(async (): Promise<DesktopBootstrapRead> => ({
+      kind: 'read', state: { runtime: 'ready', auth: 'pending', theme: 'system', density: 'comfortable' },
+    }))
+    const { container } = mount(async () => blocked, bootstrapReader)
+    await settle()
+    click(button(container, '账号与设置'))
+    const before = bootstrapReader.mock.calls.length
+    click(button(container, '重新读取身份状态'))
+    await settle()
+    expect(bootstrapReader.mock.calls.length).toBeGreaterThan(before)
   })
 
   it('mounts the independent device preference controller at root and opens the eight-item Settings view', async () => {
@@ -637,6 +731,35 @@ describe('T03 home workspace summary consumes the real binding', () => {
     await settle()
     expect(node(container, '.workspace-summary').textContent).toContain('工作区待接入')
   })
+
+  // P7-O3: before this ticket the sidebar workspace row was a hard-coded literal — it showed
+  // 「工作区待接入」 no matter what the projection said. The assertions below pin the binding in
+  // BOTH directions, because a one-sided test passes against the old literal too (the literal
+  // happens to equal the not-yet-read fallback).
+  it('P7-O3: the sidebar workspace row shows the real title when the binding is read', async () => {
+    const { container } = mount(async () => boundRead)
+    await settle()
+    const row = node(container, '.sidebar-row.workspace-row')
+    expect(row.textContent).toContain('一号工作区')
+    expect(row.textContent).not.toContain('工作区待接入')
+  })
+
+  it('P7-O3: the sidebar workspace row keeps the honest fallback when the binding is not read', async () => {
+    const { container } = mount(async () => ready)
+    await settle()
+    const row = node(container, '.sidebar-row.workspace-row')
+    expect(row.textContent).toContain('工作区待接入')
+    expect(row.textContent).not.toContain('一号工作区')
+  })
+
+  it('P7-O3: the sidebar row and the home card agree on the same binding (one home, not two reads)', async () => {
+    const { container } = mount(async () => boundRead)
+    await settle()
+    const row = node(container, '.sidebar-row.workspace-row')
+    const card = node(container, '.workspace-summary')
+    expect(row.textContent).toContain('一号工作区')
+    expect(card.textContent).toContain('一号工作区')
+  })
 })
 
 describe('T03-C workspace adopt entry consumes the adopt route', () => {
@@ -707,5 +830,56 @@ describe('T03-M3 composer draft size notice', () => {
     expect(note.textContent).toContain(`${new TextEncoder().encode(large).length} 字节`)
     expect(note.textContent).toContain('4096')
     expect(note.textContent).toContain('草稿保留')
+  })
+})
+
+// P7-O2: the send button's named readiness. Before this the button's `disabled` omitted
+// `executing`, so a running turn left it enabled and the click round-tripped to the backend's
+// `session-send-not-idle` refusal. The assertions pin BOTH halves — the named reason AND the
+// disabled state — because the attribute ALREADY carried 执行中 before the fix; a test that only
+// read the attribute would have passed against the broken code.
+describe('P7-O2 composer send readiness', () => {
+  const sendButton = (container: HTMLElement): HTMLButtonElement => button(container, '发送任务')
+  /** A read projection whose session slot is mid-turn. `executing` comes from this slot, never
+   *  from local state, so the fixture has to carry a whole session. */
+  const executingRead: DesktopRead = {
+    kind: 'read',
+    runtime: { status: 'ready', message: '运行时已连接', retryable: false },
+    session: {
+      context: { matterRef: 'm1', revisionRef: 'r1', workspaceRef: 'w1', workspaceRoot: '/controlled/w1', contextGeneration: 1, frameGeneration: 2, sessionId: 's1' },
+      title: '进行中的会话', messages: [], execution: 'executing', lastTurnEnd: null,
+      turnProcess: { durationMs: null, endedAt: null, iterations: null, fileWrites: [], hunks: [] },
+      contextUsage: null, approvals: null, modelQueue: null, plans: null, pending: [],
+      queue: { state: 'read', occurrences: [] }, terminal: null, toolResults: null, sideChats: null,
+      paused: false, streamBroken: false, canSubmit: true,
+    },
+  }
+
+  it('blocks the send and names the reason while a turn is executing', async () => {
+    const { container } = mount(async () => executingRead)
+    await settle()
+    write(container, '一段草稿')
+    const send = sendButton(container)
+    expect(send.getAttribute('data-send-readiness')).toBe('执行中')
+    // The half the old code failed: the reason was shown but the button stayed clickable.
+    expect(send.disabled).toBe(true)
+  })
+
+  it('leaves the send enabled with no named reason once the draft is real and no turn runs', async () => {
+    const { container } = mount(async () => ready)
+    await settle()
+    write(container, '一段草稿')
+    const send = sendButton(container)
+    expect(send.disabled).toBe(false)
+    expect(send.getAttribute('data-send-readiness')).toBeNull()
+  })
+
+  it('keeps the button disabled but claims no reason while the draft is empty', async () => {
+    const { container } = mount(async () => ready)
+    await settle()
+    const send = sendButton(container)
+    // An empty draft is not a blocked send, so it must not borrow a named readiness for itself.
+    expect(send.disabled).toBe(true)
+    expect(send.getAttribute('data-send-readiness')).toBeNull()
   })
 })

@@ -93,7 +93,7 @@ function productionOptions(overrides: Partial<SageAppServiceOptions> = {}): {
   return { options, context, matterRehydrate, workspaceList }
 }
 
-function bridgeBackedEditDrafts(references: readonly FileReferenceRecord[]) {
+function bridgeBackedEditDrafts(references: readonly FileReferenceRecord[], duringRead?: () => void) {
   const calls = { stat: 0, read: 0 }
   let nextDraftId = 0
   const callBridge = async (endpoint: string): Promise<unknown> => {
@@ -103,6 +103,7 @@ function bridgeBackedEditDrafts(references: readonly FileReferenceRecord[]) {
     }
     if (endpoint === 'workspaceFiles/read') {
       calls.read += 1
+      duringRead?.()
       return { ok: true, result: { version: 'v1', text: 'source text', lines: 1, eof: true } }
     }
     return { ok: false, code: 'bridge-answer-unrecognised' }
@@ -306,7 +307,7 @@ describe('production projection-read assembly', () => {
     const { calls, store } = bridgeBackedEditDrafts([record])
     const { options } = productionOptions({
       fileReferences: () => [record],
-      editDraftCreate: store.create,
+      editDraftPrepareCreate: store.prepareCreate,
     })
     const providers = createSageAppServiceProviders(options)
     const response = await handleSageServiceRequest(new Request('dsh-app://app/.sage/edit-drafts/create', {
@@ -350,7 +351,7 @@ describe('production projection-read assembly', () => {
     const { calls, store } = bridgeBackedEditDrafts(records)
     const { options } = productionOptions({
       fileReferences: () => records,
-      editDraftCreate: store.create,
+      editDraftPrepareCreate: store.prepareCreate,
     })
     const providers = createSageAppServiceProviders(options)
     const referenceId = records[0]?.referenceId ?? 'ref:unknown'
@@ -374,9 +375,70 @@ describe('production projection-read assembly', () => {
     expect(store.list()).toEqual({ state: 'read', drafts: [] })
   })
 
+  it.each([
+    { timing: 'during source read', state: 'unavailable' },
+    { timing: 'after post-read freshness', state: 'unavailable' },
+    { timing: 'after post-read freshness', state: 'stale' },
+  ] as const)(
+    'leaves no draft after $state context drift $timing and creates only one on retry', async ({ timing, state }) => {
+    const record: FileReferenceRecord = {
+      referenceId: 'ref:drift', matterRef: ACTIVE_SCOPE.matterId,
+      workspaceRoot: ACTIVE_SCOPE.trustedWorkspaceRoot, path: 'notes.md',
+      absolutePath: `${ACTIVE_SCOPE.trustedWorkspaceRoot}/notes.md`, version: 'v1',
+      createdAt: '2026-10-03T00:00:00.000Z', lastUse: 'unused',
+    }
+    const context = activeContext()
+    let drift = true
+    let sourceRead = false
+    const { calls, store } = bridgeBackedEditDrafts([record], () => {
+      sourceRead = true
+      if (drift && timing === 'during source read') context.invalidate({ expected: context.snapshot()! })
+    })
+    const observedContext: ActiveMatterContext = {
+      ...context,
+      match: (expected) => {
+        const result = context.match(expected)
+        if (result.ok && drift && sourceRead && timing === 'after post-read freshness') {
+          queueMicrotask(() => {
+            expect(context.invalidate({ expected }).ok).toBe(true)
+            if (state === 'stale') {
+              expect(context.activate({ expectedContextGeneration: context.contextGeneration(), next: ACTIVE_SCOPE }).ok).toBe(true)
+            }
+          })
+        }
+        return result
+      },
+    }
+    const { options } = productionOptions({
+      activeMatterContext: observedContext, fileReferences: () => [record], editDraftPrepareCreate: store.prepareCreate,
+    })
+    const providers = createSageAppServiceProviders(options)
+    const create = () => handleSageServiceRequest(new Request('dsh-app://app/.sage/edit-drafts/create', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ referenceId: record.referenceId }),
+    }), { callerBinding: { correlation: 'caller:one' }, providers })
+
+    expect(await (await create()).json()).toMatchObject({
+      state, code: `projection-read-${state}`, stage: 'post-read-freshness', retryable: state === 'unavailable',
+    })
+    expect(calls).toEqual({ stat: 1, read: 1 })
+    expect(store.list()).toEqual({ state: 'read', drafts: [] })
+
+    drift = false
+    if (state === 'unavailable') {
+      expect(context.activate({ expectedContextGeneration: context.contextGeneration(), next: ACTIVE_SCOPE }).ok).toBe(true)
+    }
+    expect(await (await create()).json()).toMatchObject({
+      state: 'created', draft: { matterRef: ACTIVE_SCOPE.matterId, proposedText: 'source text' },
+    })
+    expect(calls).toEqual({ stat: 2, read: 2 })
+    expect(store.list()).toMatchObject({ state: 'read', drafts: [{ matterRef: ACTIVE_SCOPE.matterId }] })
+    expect(store.list().drafts).toHaveLength(1)
+  })
+
   it('rejects a renderer-supplied matterRef before edit-draft admission', async () => {
-    const createEditDraft = vi.fn(async () => Response.json({ state: 'created' }))
-    const { options } = productionOptions({ editDraftCreate: createEditDraft })
+    const createEditDraft = vi.fn(async () => ({ state: 'refused' as const, code: 'not-called' }))
+    const { options } = productionOptions({ editDraftPrepareCreate: createEditDraft })
     const providers = createSageAppServiceProviders(options)
     const response = await handleSageServiceRequest(new Request('dsh-app://app/.sage/edit-drafts/create', {
       method: 'POST',
@@ -387,6 +449,18 @@ describe('production projection-read assembly', () => {
     expect(response.status).toBe(400)
     expect(await response.json()).toMatchObject({ code: 'invalid-edit-draft-request', stage: 'intent' })
     expect(createEditDraft).not.toHaveBeenCalled()
+  })
+
+  it.each(['active', 'inactive', 'fixture'] as const)('never commits a preparation through the %s state read', async (mode) => {
+    const { options } = productionOptions(mode === 'inactive' ? { activeMatterContext: createActiveMatterContext() } : {})
+    const runner = createSageAppServiceProviders(mode === 'fixture'
+      ? { ...options, fixtureProjection: () => undefined as never }
+      : options).runProjectionRead!
+    const commit = vi.fn(() => Response.json({ unexpected: true }))
+    const result = await runner({ operation: 'state.read', candidate: { kind: 'collection', collection: 'state' } },
+      async () => ({ kind: 'edit-draft-create', commit }))
+    expect(result).toMatchObject({ state: 'unavailable', stage: 'read' })
+    expect(commit).not.toHaveBeenCalled()
   })
 
   it('drops a value when ActiveContext changes during the raw read', async () => {

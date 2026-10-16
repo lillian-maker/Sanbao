@@ -65,6 +65,9 @@ export interface DesktopSettingsViewProps {
     readonly auth: 'signed-in' | 'signed-out' | 'pending'
     readonly busy: boolean
     readonly onAction: (action: 'login' | 'logout') => void | Promise<void>
+    /** P7-O1: re-read the account facts (bootstrap). Optional so display-only consumers that never
+     *  pass it keep working — the pending refresh control only renders when it is present. */
+    readonly onRefresh?: () => void | Promise<void>
   }
   /** R17-A: the observed 返回应用 navigation. Absent = no back control (display-only consumers). */
   readonly onBack?: () => void
@@ -276,6 +279,12 @@ function ProfilePane({ account }: {
           aria-label={account.auth === 'signed-in' ? '退出登录' : '登录'}
           onClick={() => { void account.onAction(account.auth === 'signed-in' ? 'logout' : 'login') }}>
           {account.auth === 'signed-in' ? '退出登录' : '登录'}
+        </button>
+        : null}
+      {account !== undefined && account.auth === 'pending' && account.onRefresh !== undefined
+        ? <button type="button" className="text-button" disabled={account.busy}
+          aria-label="重新读取身份状态" onClick={() => { void account.onRefresh?.() }}>
+          重新读取身份状态
         </button>
         : null}
     </section>

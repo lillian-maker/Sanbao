@@ -39,9 +39,10 @@ function defaultRefusalLabel(code: string): string {
   }
 }
 
-export function ModelSelector({ controller }: { readonly controller?: ModelRoutesController }): ReactNode {
-  // Lazy by design: the composer mounts on every page, so the catalog is read when the menu
-  // opens (and re-read on every open — providers may have changed), never at mount.
+export function ModelSelector({ controller, initialDefault }: { readonly controller?: ModelRoutesController; readonly initialDefault?: string }): ReactNode {
+  // P7-O4: show the default model name on the first screen before the menu is ever opened.
+  // Lazy catalog read on open keeps the mount cost zero (ADR-0340 D2); the initialDefault prop
+  // lets the parent pass a pre-read name so the button label is populated from the first render.
   const [read, setRead] = useState<ModelCatalogOutcome | { kind: 'loading' } | null>(null)
   const [open, setOpen] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -68,16 +69,16 @@ export function ModelSelector({ controller }: { readonly controller?: ModelRoute
     setNotice(defaultRefusalLabel(outcome.kind === 'refused' ? outcome.code : 'unreachable'))
   }
   return <span className="model-selector" data-model-selector="composer">
-    <button type="button" className="text-button" aria-label="模型"
+    <button type="button" className="text-button" aria-label="默认模型"
       aria-haspopup="menu" aria-expanded={open}
       onClick={() => { setOpen(!open); setNotice(null); if (!open) void refresh() }}>
-      {read === null ? '模型' : read.kind === 'loading' ? '模型读取中…' : catalog === null ? '模型未知' : selectionLabel(catalog)}
+      {read === null ? (initialDefault !== undefined ? `默认模型 · ${initialDefault}` : '默认模型') : read.kind === 'loading' ? '默认模型读取中…' : catalog === null ? '默认模型未知' : `默认模型 · ${selectionLabel(catalog)}`}
       {' '}<Icon name="down" size={12} />
     </button>
     {open
       ? <>
         <div className="model-selector-backdrop" role="presentation" onClick={() => setOpen(false)} />
-        <div className="model-selector-menu" role="menu" aria-label="选择模型"
+        <div className="model-selector-menu" role="menu" aria-label="切换默认模型"
           onKeyDown={event => { if (event.key === 'Escape') { event.stopPropagation(); setOpen(false) } }}>
           {catalog === null
             ? <p className="settings-observed-note" role="status">{read !== null && read.kind === 'unavailable'
@@ -104,7 +105,7 @@ export function ModelSelector({ controller }: { readonly controller?: ModelRoute
                   {catalog.failures.map(failure => <p key={failure.id}>{failure.name}：{failure.message}</p>)}
                 </div>
                 : null}
-              <p className="settings-observed-note">切换影响下一次请求；已有回合的会话保持其首次使用的模型。</p>
+              <p className="settings-observed-note">这里切换本机默认模型，仅影响下一次请求；不更改当前事项或已有会话回合的模型。</p>
             </>}
           {notice !== null ? <p className="settings-observed-note" role="status">{notice}</p> : null}
         </div>

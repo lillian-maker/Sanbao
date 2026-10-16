@@ -188,4 +188,57 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'local-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
+  // B2 (D2a): the confirmation pipeline's two steps. Prepare mints the single-use card, convert
+  // spends it — both are local writes over the Sage-owned draft store, distinct from the four
+  // custody commands. Their own grant is necessary but, for convert, not sufficient: the convert
+  // additionally requires the creation grant below (D2b, layered not merged).
+  'draft.prepare-confirm': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'draft.prepare-confirm',
+    actionScope: 'draft.confirm',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'draft.convert': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'draft.convert',
+    actionScope: 'draft.convert',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'workspace.adopt': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'workspace.adopt',
+    actionScope: 'workspace.adopt',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'matter.link.add': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'matter.link.add',
+    actionScope: 'matter.link',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'matter.link.remove': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'matter.link.remove',
+    actionScope: 'matter.link',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'matter.link.default.set': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'matter.link.default.set',
+    actionScope: 'matter.link',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'matter.link.default.clear': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'matter.link.default.clear',
+    actionScope: 'matter.link',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
 })

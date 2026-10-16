@@ -1,17 +1,23 @@
-/** Ticket 010: turn the bridge's pick + create answers into one adoption outcome.
- *
- * The sequence is fixed and short: ask the host to pick (interactive), and only when a path came
- * back ask it to adopt (write). A cancelled pick stops after the first call, so "the user closed
- * the picker" can never create anything — the second call is not merely skipped by a flag, it is
- * never made. The result is projected as three distinct states; a bridge refusal keeps its own
- * machine code so the surface can word it.
- */
-import type { WorkspaceAdoptOutcome } from '../appservice/contracts.js'
+/** P0-3: main-owned picker and authorization, with the Host registry as the only write owner.
+ * A cancelled native selection never reaches Host. A write is reported as adopted only after
+ * the next fresh workspace/follow fold confirms the exact canonical path and workspace id. */
+import { isAbsolute } from 'node:path'
+
+import type { WorkspaceAdoptOutcome, WorkspaceListStatus } from '../appservice/contracts.js'
 
 /** The bridge's answer shape, as far as this module is concerned. */
 export type BridgeAnswer = { readonly ok: true; readonly result: unknown } | { readonly ok: false; readonly code: string }
 
 export type BridgeCaller = (endpoint: string, payload?: readonly unknown[]) => Promise<unknown>
+
+export interface WorkspaceAdoptionPorts {
+  readonly pickDirectory: () => Promise<string | null>
+  readonly realpath: (path: string) => Promise<string>
+  readonly stat: (path: string) => Promise<{ isDirectory(): boolean }>
+  readonly access: (path: string) => Promise<void>
+  readonly readWorkspaces: () => Promise<WorkspaceListStatus>
+  readonly authorize: () => Promise<{ readonly state: 'allowed', readonly binding: string } | { readonly state: 'refused', readonly code: string }>
+}
 
 function asAnswer(value: unknown): BridgeAnswer {
   if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
@@ -31,20 +37,81 @@ function readString(value: unknown, key: string): string | undefined {
   return typeof candidate === 'string' && candidate !== '' ? candidate : undefined
 }
 
-export function createWorkspaceAdoption(callBridge: BridgeCaller): () => Promise<WorkspaceAdoptOutcome> {
-  return async () => {
-    const picked = asAnswer(await callBridge('directory/pick', []))
-    if (!picked.ok) return { state: 'refused', code: picked.code }
-    const path = readString(picked.result, 'path')
-    // `path: null` is the picker's own cancellation: stop here, having created nothing.
-    if (path === undefined) return { state: 'cancelled' }
-
-    const created = asAnswer(await callBridge('workspace/create', [{ path }]))
-    if (!created.ok) return { state: 'refused', code: created.code }
-    const workspace = (created.result as { workspace?: unknown } | null | undefined)?.workspace
-    const workspaceId = readString(workspace, 'workspaceId')
-    const adoptedPath = readString(workspace, 'path') ?? path
-    if (workspaceId === undefined) return { state: 'refused', code: 'bridge-answer-unrecognised' }
-    return { state: 'adopted', workspaceId, path: adoptedPath, title: readString(workspace, 'title') ?? adoptedPath }
+export function createWorkspaceAdoption(
+  callBridge: BridgeCaller,
+  ports: WorkspaceAdoptionPorts,
+): () => Promise<WorkspaceAdoptOutcome> {
+  let pending: Promise<WorkspaceAdoptOutcome> | null = null
+  return () => {
+    if (pending !== null) return pending
+    pending = (async () => {
+      const initial = await ports.authorize()
+      if (initial.state === 'refused') return { state: 'refused', code: initial.code }
+      let path: string | null
+      try {
+        path = await ports.pickDirectory()
+      } catch {
+        return { state: 'refused', code: 'workspace-picker-unavailable' }
+      }
+      if (path === null) return { state: 'cancelled' }
+      if (!isAbsolute(path) || path.includes('\u0000') || path.length > 4096 || path !== path.trim()) {
+        return { state: 'refused', code: 'bridge-path-invalid' }
+      }
+      const checked = await ports.authorize()
+      if (checked.state !== 'allowed' || checked.binding !== initial.binding) {
+        return { state: 'refused', code: checked.state === 'refused' ? checked.code : 'workspace-authority-stale' }
+      }
+      let canonical: string
+      try {
+        canonical = await ports.realpath(path)
+        if (!isAbsolute(canonical) || canonical.includes('\u0000') || canonical.length > 4096
+          || canonical !== canonical.trim() || !(await ports.stat(canonical)).isDirectory()) {
+          return { state: 'refused', code: 'workspace-directory-invalid' }
+        }
+        await ports.access(canonical)
+      } catch {
+        return { state: 'refused', code: 'workspace-directory-unavailable' }
+      }
+      const before = await ports.readWorkspaces()
+      if (before.state !== 'read' || before.frames === 0 || before.unapplied > 0) {
+        return { state: 'refused', code: 'workspace-follow-unavailable' }
+      }
+      const matches = before.entries.filter((entry) => entry.path === canonical)
+      if (matches.length > 1 || before.entries.some((entry) => entry.path === canonical && !before.order.includes(entry.workspaceId))) {
+        return { state: 'refused', code: 'workspace-follow-conflict' }
+      }
+      if (matches.length === 1) {
+        const existing = matches[0]!
+        const fresh = await ports.authorize()
+        if (fresh.state !== 'allowed' || fresh.binding !== checked.binding) {
+          return { state: 'refused', code: fresh.state === 'refused' ? fresh.code : 'workspace-authority-stale' }
+        }
+        return { state: 'adopted', workspaceId: existing.workspaceId, path: existing.path, title: existing.title }
+      }
+      const fresh = await ports.authorize()
+      if (fresh.state !== 'allowed' || fresh.binding !== checked.binding) {
+        return { state: 'refused', code: fresh.state === 'refused' ? fresh.code : 'workspace-authority-stale' }
+      }
+      const created = asAnswer(await callBridge('workspace/create', [{ path: canonical }]))
+      if (!created.ok) return { state: 'refused', code: created.code }
+      const workspace = (created.result as { workspace?: unknown } | null | undefined)?.workspace
+      const workspaceId = readString(workspace, 'workspaceId')
+      const adoptedPath = readString(workspace, 'path')
+      if (workspaceId === undefined || adoptedPath !== canonical) {
+        return { state: 'refused', code: 'bridge-answer-unrecognised' }
+      }
+      const after = await ports.readWorkspaces()
+      if (after.state !== 'read' || after.frames === 0 || after.unapplied > 0) {
+        return { state: 'refused', code: 'workspace-follow-unavailable' }
+      }
+      const adopted = after.entries.filter((entry) => entry.path === canonical || entry.workspaceId === workspaceId)
+      if (adopted.length !== 1 || adopted[0]?.workspaceId !== workspaceId || adopted[0]?.path !== canonical
+        || !after.order.includes(workspaceId)) {
+        return { state: 'refused', code: 'workspace-follow-conflict' }
+      }
+      return { state: 'adopted', workspaceId, path: canonical, title: adopted[0].title }
+    })()
+    void pending.then(() => { pending = null }, () => { pending = null })
+    return pending
   }
 }

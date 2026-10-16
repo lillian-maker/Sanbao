@@ -253,14 +253,17 @@ export function DraftRegion({ store, container }: DraftRegionProps): JSX.Element
     : !known ? '' : current === null ? '还没有草案：在上面的输入框里写下需求并发送。' : '')
   const currentComplete = current !== null && current.complete === true
   const currentConverted = current !== null && current.status === 'converted'
-  const blockedByAttempt = attemptState === 'pending' || attemptState === 'unknown'
+  const blockedByAttempt = attemptState === 'pending' || attemptState === 'dispatching' || attemptState === 'unknown'
   const confirmDisabled = !known || current === null || !currentComplete || currentConverted || blockedByAttempt || pendingForCurrent
   const confirmLabel = currentConverted ? '已建项（不重复创建）'
     : attemptState === 'unknown' ? '结果未知期间不重复建项'
+      : attemptState === 'dispatching' ? '请求待核对，期间不重复建项'
       : pendingForCurrent ? '待确认：见下方执行前确认卡' : '确认建项'
   const attemptNote = attemptState === 'pending'
-    ? '创建中：请求已发出，结果还没回来。可以继续等待，或取消这次未提交的确认（草案内容不会丢）。'
-    : attemptState === 'unknown'
+    ? '创建中：请求尚未进入托管侧。可以等待或取消未提交确认，草案内容不会丢。'
+    : attemptState === 'dispatching'
+      ? '建项请求已发出或可能已发出；暂不重复创建，也不能取消。请核对同一请求。'
+      : attemptState === 'unknown'
       ? '结果未知：这次建项可能已经生效。请用「核对同一请求」确认状态——不要重复建项。'
       : attemptState === 'failed'
         ? '确定失败：这次建项没有生效（可回下面的字段修正后再次确认）。'
@@ -348,7 +351,7 @@ export function DraftRegion({ store, container }: DraftRegionProps): JSX.Element
         <p id="draft-history-note" className="sage-card-note">{historyNote}</p>
         <button className="sage-primary-button" id="draft-confirm" type="button" disabled={confirmDisabled || preparing} onClick={prepareConfirm}>{confirmLabel}</button>
         <p id="draft-attempt" className="sage-card-note" role="status" aria-live="polite">{attemptNote}</p>
-        <button className="sage-secondary-button" id="draft-reconcile" type="button" hidden={attemptState !== 'unknown'} disabled={reconciling} onClick={reconcile}>核对同一请求</button>
+        <button className="sage-secondary-button" id="draft-reconcile" type="button" hidden={attemptState !== 'unknown' && attemptState !== 'dispatching'} disabled={reconciling} onClick={reconcile}>核对同一请求</button>
         <button className="sage-secondary-button" id="draft-cancel" type="button" hidden={attemptState !== 'pending'} disabled={cancellingAttempt} onClick={cancelAttempt}>取消未提交的确认</button>
         <div className="sage-draft-confirmation" id="draft-confirmation" role="group" aria-label="执行前确认（单张卡）" hidden={!showConfirmation}>
           <p className="sage-draft-confirmation-title">执行前确认 · 单张卡</p>

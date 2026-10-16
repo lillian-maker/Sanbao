@@ -3,11 +3,15 @@ import { describe, expect, it } from 'vitest'
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
 import { createUnavailableFirstService, PRODUCTION_FAIL_CLOSED_PORTS } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
+import { draftCustodyTestPorts } from './support/draft-custody-ports.js'
 
 /**
  * Ticket 025 on the draft path (US-124~128): 确认建项 now first asks for the single pre-execution
  * card; the convert that follows carries the one-time credential, and main re-checks the exact
  * custody intent — fields included — before the attempt is even opened.
+ *
+ * B2 (ADR-0350): both routes now run the main-owned precheck over `draftCustodyPorts` first, so
+ * these fixtures wire the same family admission ports the custody commands use.
  */
 
 function harness(options: { readonly wired?: boolean } = {}) {
@@ -15,6 +19,8 @@ function harness(options: { readonly wired?: boolean } = {}) {
   let payload: Record<string, string> = { goal: 'g', deliverable: 'd', responsibleParty: 'r' }
   let tick = 0
   const providers = createUnavailableFirstService(null, {
+    // B2: the same-source draft-custody admission the precheck evaluates.
+    draftCustodyPorts: draftCustodyTestPorts({ bindingRef: 'c-025' }),
     ...(options.wired === false ? {} : {
       actionConfirmations: {
         store: createActionConfirmationStore({ now: () => '2026-10-02T21:00:00.000Z', nextId: () => `cf-${tick += 1}` }),
@@ -25,8 +31,9 @@ function harness(options: { readonly wired?: boolean } = {}) {
       state: 'ready',
       request: { draftId: request.draftId, matterId: `draft:${request.draftId}`, revisionId: 'draft-revision:1', payload },
     }),
-    draftBeginAttempt: () => { calls.push('begin') },
-    draftCommitConversion: ({ matterRef }) => { calls.push(`commit:${matterRef}`) },
+    draftBeginAttempt: () => { calls.push('begin'); return true },
+    draftMarkDispatched: () => true,
+    draftSettleAttempt: ({ matterRef }) => { calls.push(`commit:${matterRef}`); return true },
     commandPorts: {
       ...PRODUCTION_FAIL_CLOSED_PORTS,
       resolveIdentityPolicy: () => ({ kind: 'authorized' as const, actor: {}, authoritySnapshot: {} }),
@@ -95,16 +102,17 @@ describe('the draft confirm path with the single-card gate (ticket 025)', () => 
     expect(h.calls).toEqual([])
   })
 
-  it('keeps the pre-025 behavior while the store is unwired, and says so on the prepare route', async () => {
+  it('refuses conversion when the confirmation store is unwired', async () => {
     const h = harness({ wired: false })
     expect(await (await h.prepare()).json()).toEqual({ state: 'refused', draftId: 'draft-1', code: 'confirmation-unavailable' })
     const converted = await h.convert({ draftId: 'draft-1' })
-    expect(await converted.json()).toEqual({ state: 'converted', draftId: 'draft-1', matterRef: 'receipt:42' })
-    expect(h.calls).toEqual(['begin', 'custody', 'commit:receipt:42'])
+    expect(await converted.json()).toEqual({ state: 'denied', draftId: 'draft-1', code: 'confirmation-required', stage: 'confirmation', retryable: false })
+    expect(h.calls).toEqual([])
   })
 
   it('prepares nothing for a draft the convert gate would refuse', async () => {
     const providers = createUnavailableFirstService(null, {
+      draftCustodyPorts: draftCustodyTestPorts({ bindingRef: 'c-025' }),
       actionConfirmations: {
         store: createActionConfirmationStore({ now: () => 't', nextId: () => 'cf-1' }),
         facts: () => ({ environmentRef: null }),

@@ -1,8 +1,11 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { classifyDesktopState } from '../src/product/app/desktop/client.js'
+import { classifyDesktopState, readDesktopState } from '../src/product/app/desktop/client.js'
 import { parseDesktopSession, submitDesktopSession } from '../src/product/app/desktop/session.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
+import { createMatterList, type MatterListDraftFact } from '../src/main/matter-list.js'
+import { createDraftStore } from '../src/main/draft-store.js'
+import type { DraftStatus, MatterAdminStatus } from '../src/appservice/contracts.js'
 import { desktopSessionPayload } from './support/desktop-session-fixture.js'
 
 afterEach(() => { vi.unstubAllGlobals(); vi.restoreAllMocks() })
@@ -25,10 +28,136 @@ describe('desktop session projection binding', () => {
     expect(classifyDesktopState(desktopSessionPayload())).toMatchObject({ kind: 'read', session: parsed })
   })
 
+  it('reads a production session candidate only from a complete active matter-list row', () => {
+    const base = desktopSessionPayload()
+    const matterList = {
+      state: 'read' as const, code: null,
+      items: [{ itemId: 'item:one', matterRef: 'matter:one', title: '当前事项', partition: 'action' as const, triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active' as const, updatedAt: '2026-10-13T00:00:00Z' }],
+      counts: { action: 1, inProgress: 0, acceptance: 0 },
+    }
+    const production = { ...base, matter: null, matterList }
+    const classified = classifyDesktopState(production)
+    const parsed = classified.kind === 'read' ? classified.session : null
+    expect(parsed).toMatchObject({
+      title: '当前事项',
+      context: { matterRef: 'matter:one', revisionRef: 'revision:one', workspaceRoot: '/controlled/workspace' },
+      messages: [{ role: 'user', text: '实际问题' }, { role: 'assistant', text: '实际回复' }],
+      canSubmit: true,
+    })
+    expect(classified).toMatchObject({ kind: 'read', session: parsed })
+
+    const noCandidate = [
+      { ...base, matter: null },
+      { ...base, matter: null, matterList: { ...matterList, state: 'unavailable' as const, code: 'matter-list-unavailable', items: [] } },
+      { ...base, matter: null, matterList: { ...matterList, items: [{ ...matterList.items[0], title: 42 }] } },
+      { ...base, matter: null, matterList: { ...matterList, items: [{ ...matterList.items[0], lifecycle: 'archived' as const }] } },
+      { ...base, matter: null, matterList: { ...matterList, items: [{ ...matterList.items[0], matterRef: 'matter:other' }] } },
+    ]
+    for (const value of noCandidate) {
+      expect(classifyDesktopState(value)).not.toHaveProperty('session')
+    }
+  })
+
+  it('blocks a production candidate when the session stream is broken', () => {
+    const base = desktopSessionPayload()
+    const matterList = {
+      state: 'read' as const, code: null,
+      items: [{ itemId: 'item:one', matterRef: 'matter:one', title: '当前事项', partition: 'action' as const, triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active' as const, updatedAt: '2026-10-13T00:00:00Z' }],
+      counts: { action: 1, inProgress: 0, acceptance: 0 },
+    }
+    const parsed = parseDesktopSession({
+      ...base, matter: null, matterList,
+      sessionChannel: { ...base.sessionChannel, streamBroken: true },
+    }, matterList)
+    expect(parsed).toMatchObject({ title: '当前事项', streamBroken: true, canSubmit: false })
+  })
+
+  it('keeps a no-session production candidate for the first send only with a matching matter row', () => {
+    const base = desktopSessionPayload()
+    const matterList = {
+      state: 'read' as const, code: null,
+      items: [{ itemId: 'item:one', matterRef: 'matter:one', title: '当前事项', partition: 'action' as const, triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active' as const, updatedAt: '2026-10-13T00:00:00Z' }],
+      counts: { action: 1, inProgress: 0, acceptance: 0 },
+    }
+    const noSession = {
+      ...base, matter: null, matterList,
+      sessionChannel: { ...base.sessionChannel, state: 'no-session' as const, sessionId: null, transcript: [], lastTurnEnd: null },
+    }
+    expect(parseDesktopSession(noSession, matterList)).toMatchObject({
+      title: '当前事项', context: { sessionId: null }, messages: [], canSubmit: true,
+    })
+    expect(parseDesktopSession({ ...noSession, matterList: undefined }, null)).toBeNull()
+  })
+
+  it('keeps the active matter session when 50 newer records fill its partition', () => {
+    const base = desktopSessionPayload()
+    const facts: MatterListDraftFact[] = [
+      ...Array.from({ length: 50 }, (_, index) => ({
+        draftId: `draft:${index}`, matterRef: `matter:${index}`, title: `事项 ${index}`,
+        attempt: null, updatedAt: `2026-10-13T00:00:${String(index).padStart(2, '0')}Z`,
+      })),
+      { draftId: 'draft:active', matterRef: 'matter:one', title: '第 51 条当前事项', attempt: null, updatedAt: '2026-10-12T00:00:00Z' },
+    ]
+    const matterList = createMatterList({
+      listDraftFacts: () => ({ state: 'ready', facts }),
+      activeMatterRef: () => 'matter:one',
+      pendingCount: () => 0,
+      acceptanceCandidateCount: () => 0,
+    }).derive()
+    expect(matterList.items).toHaveLength(50)
+    expect(matterList.items.filter(item => item.matterRef === 'matter:one')).toHaveLength(1)
+    const draft: DraftStatus = {
+      state: 'unlocked', drafts: [
+        ...facts.slice(0, 50).map((entry) => ({
+          draftId: entry.draftId, matterRef: entry.matterRef, status: 'converted' as const,
+          fields: { goal: entry.title, deliverable: '交付', responsibility: 'role:owner', projectRef: '' },
+          clarification: '', history: [], attempt: null, complete: true,
+          createdAt: entry.updatedAt, updatedAt: entry.updatedAt,
+        })),
+        {
+          draftId: 'draft:active', matterRef: 'matter:one', status: 'converted',
+          fields: { goal: '第 51 条当前事项', deliverable: '交付', responsibility: 'role:owner', projectRef: '' },
+          clarification: '', history: [], attempt: null, complete: true,
+          createdAt: '2026-10-12T00:00:00Z', updatedAt: '2026-10-12T00:00:00Z',
+        },
+      ],
+    }
+    const matterAdmin: MatterAdminStatus = { state: 'read', entries: [], trail: [], rename: null, batch: null }
+    const classified = classifyDesktopState({ ...base, matter: null, matterList, draft, matterAdmin })
+    expect(classified).toMatchObject({
+      kind: 'read',
+      matterList: { items: matterList.items },
+      session: { title: '第 51 条当前事项', context: { matterRef: 'matter:one' }, canSubmit: true },
+    })
+    for (const override of [
+      { matterList: { ...matterList, items: [{ ...matterList.items[0], title: 42 }] } },
+      { matterList: { ...matterList, items: matterList.items.filter(item => item.matterRef !== 'matter:one') } },
+      { matterList: { ...matterList, items: matterList.items.filter(item => item.matterRef !== 'matter:one'), counts: { action: 0, inProgress: 50, acceptance: 0 } } },
+      { matterList: { ...matterList, items: matterList.items.map(item => item.matterRef === 'matter:one' ? { ...item, lifecycle: 'archived' } : item) } },
+      { matterList: { ...matterList, items: matterList.items.map(item => item.matterRef === 'matter:one' ? { ...item, title: '' } : item) } },
+      { matterList: { ...matterList, items: matterList.items.map(item => item.matterRef === 'matter:one' ? { ...item, matterRef: 'matter:other' } : item) } },
+    ]) {
+      expect(classifyDesktopState({ ...base, matter: null, matterList, draft, matterAdmin, ...override })).not.toHaveProperty('session')
+    }
+    expect(classifyDesktopState({
+      ...base, matter: null, matterList, draft, matterAdmin,
+      sessionChannel: { ...base.sessionChannel, state: 'no-session', sessionId: null, transcript: [], lastTurnEnd: null },
+    })).toMatchObject({ kind: 'read', session: { title: '第 51 条当前事项', context: { sessionId: null }, messages: [], canSubmit: true } })
+  })
+
   it('rejects fixtures, wrong context and missing or ambiguous workspace bindings', () => {
     const base = desktopSessionPayload()
+    const production = { ...base, matter: null }
     for (const value of [
       { ...base, matter: { ...base.matter, projectionSource: 'fixture' } },
+      { ...production, matter: undefined },
+      { ...production, workspaces: { ...base.workspaces, entries: [] } },
+      { ...production, workspaces: { ...base.workspaces, entries: [...base.workspaces.entries, ...base.workspaces.entries] } },
+      { ...production, matterLinks: { ...base.matterLinks, links: [] } },
+      { ...production, matterLinks: { ...base.matterLinks, links: [{ ...base.matterLinks.links[0], workspacePath: '/wrong/path' }] } },
+      { ...production, activeContext: { state: 'inactive', contextGeneration: 3 } },
+      { ...production, sessionChannel: { ...base.sessionChannel, state: 'unavailable' } },
+      { ...production, service: { ...base.service, auth: { status: 'signed-out', displayName: null } } },
       { ...base, activeContext: { ...base.activeContext, matterId: 'other' } },
       { ...base, activeContext: { ...base.activeContext, revisionId: 'other' } },
       { ...base, activeContext: { ...base.activeContext, contextGeneration: -1 } },
@@ -132,5 +261,93 @@ describe('existing session routes from the desktop', () => {
     expect(await submitDesktopSession(running, { kind: 'stop' })).toEqual({ kind: 'settled', action: 'stop', interrupted: false })
     expect(await submitDesktopSession({ ...session(), paused: true }, { kind: 'resume' })).toEqual({ kind: 'settled', action: 'resume', interrupted: false })
     expect(seen).toEqual([['/.sage/session/stop', { matterRef: 'matter:one' }], ['/.sage/session/resume', { matterRef: 'matter:one', workspaceRoot: '/controlled/workspace' }]])
+  })
+})
+
+describe('P0-1 production wiring: matter list 51-item boundary through the real state envelope', () => {
+  // These tests exercise the full JSON serialization path:
+  //   createMatterList (real) → createUnavailableFirstService.readState() → JSON → classifyDesktopState
+  // The 51-item tests above call classifyDesktopState with a hand-built payload, never
+  // exercising the envelope serialization or the real list derivation. A bug in how the
+  // envelope includes matterList, or in parseMatterList, would pass those tests but fail here.
+
+  function makeList(activeMatterRef: string | null, facts: Array<{ draftId: string; matterRef: string; title: string; updatedAt: string }>) {
+    return createMatterList({
+      listDraftFacts: () => ({
+        state: 'ready',
+        facts: facts.map((f): MatterListDraftFact => ({
+          draftId: f.draftId,
+          matterRef: f.matterRef,
+          title: f.title,
+          attempt: null,
+          updatedAt: f.updatedAt,
+        })),
+      }),
+      activeMatterRef: activeMatterRef === null ? undefined : () => activeMatterRef,
+      pendingCount: () => 0,
+      acceptanceCandidateCount: () => 0,
+    })
+  }
+
+  it('passes the active 51st item through the real state envelope JSON round trip', async () => {
+    // 51 in-progress items newest-first; item 0 is the oldest and would be capped without the fix
+    const facts = Array.from({ length: 51 }, (_, i) => ({
+      draftId: `draft-${i}`,
+      matterRef: `matter:${i}`,
+      title: `事项 ${i}`,
+      updatedAt: `2026-10-13T00:00:${String(i).padStart(2, '0')}Z`,
+    }))
+    const matterList = makeList('matter:0', facts)
+    const providers = createUnavailableFirstService(
+      { status: 'ready', message: 'ready', retryable: true },
+      { matterList: () => matterList.derive() },
+    )
+
+    // Go through the real serialization: readState produces the JSON envelope, then
+    // classifyDesktopState parses it, which calls parseMatterList internally.
+    const payload = await providers.readState().then((r) => r.json())
+    const state = classifyDesktopState(payload)
+
+    expect(state).toMatchObject({
+      matterList: expect.objectContaining({
+        items: expect.arrayContaining([
+          expect.objectContaining({ matterRef: 'matter:0', title: '事项 0' }),
+        ]),
+      }),
+    })
+    const result = state as { matterList: { items: Array<{ matterRef: string }> } }
+    expect(result.matterList.items).toHaveLength(50)
+    // The active item (oldest, position 51) must survive
+    expect(result.matterList.items.some((item) => item.matterRef === 'matter:0')).toBe(true)
+    // Item 1 is the second oldest — it's the one displaced to make room for item 0
+    expect(result.matterList.items.some((item) => item.matterRef === 'matter:1')).toBe(false)
+  })
+
+  it('never emits a bare matterRef as a roster title through the serialization path', async () => {
+    // A fact with an empty goal must not have its matterRef substituted as its title.
+    // The parser (session.ts:480) gates on title.trim() !== '', so an empty title must
+    // stay empty — not become 'matter:empty' which the parser would treat as a real title.
+    const facts = [
+      { draftId: 'draft-empty', matterRef: 'matter:empty', title: '', updatedAt: '2026-10-13T00:00:01Z' },
+      { draftId: 'draft-named', matterRef: 'matter:named', title: '有标题', updatedAt: '2026-10-13T00:00:02Z' },
+    ]
+    const matterList = makeList(null, facts)
+    const providers = createUnavailableFirstService(
+      { status: 'ready', message: 'ready', retryable: true },
+      { matterList: () => matterList.derive() },
+    )
+
+    const payload = await providers.readState().then((r) => r.json())
+    const state = classifyDesktopState(payload) as { matterList?: { items: Array<{ matterRef: string; title: string }> } }
+
+    expect(state.matterList).toBeDefined()
+    const emptyRow = state.matterList!.items.find((item) => item.matterRef === 'matter:empty')
+    // If the row is present, its title must be '' not 'matter:empty'
+    if (emptyRow !== undefined) {
+      expect(emptyRow.title).toBe('')
+    }
+    // The named item must still come through correctly
+    const namedRow = state.matterList!.items.find((item) => item.matterRef === 'matter:named')
+    expect(namedRow).toMatchObject({ matterRef: 'matter:named', title: '有标题' })
   })
 })

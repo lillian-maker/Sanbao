@@ -126,11 +126,16 @@ describe('the session-family identity port (ADR-0275)', () => {
 
   it('stays unavailable without a session or without a loadable policy', async () => {
     const bare = harness()
-    // No session and no policy file at all.
-    expect(await bare.port(requestFor('session.send'))).toEqual({ state: 'unavailable' })
-    // A session without a loadable policy is still unavailable, never denied.
+    // No session and no policy file at all. P0-5-T2a names the cause on both halves below:
+    // the policy read happens before the session is consulted, so a missing file is reported
+    // as such whether or not a session exists.
+    expect(await bare.port(requestFor('session.send')))
+      .toEqual({ state: 'unavailable', code: 'policy-provider-unavailable' })
+    // A session without a loadable policy is still unavailable, never denied — and P0-5-T2a
+    // names the cause so the route can tell it apart from "the context could not be resolved".
     signIn(bare.vault)
-    expect(await bare.port(requestFor('session.send'))).toEqual({ state: 'unavailable' })
+    expect(await bare.port(requestFor('session.send')))
+      .toEqual({ state: 'unavailable', code: 'policy-provider-unavailable' })
   })
 
   it('stays unavailable with a loadable policy but no session', async () => {

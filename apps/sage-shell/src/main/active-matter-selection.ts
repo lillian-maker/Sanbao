@@ -24,6 +24,9 @@ export interface ActiveIdentitySessionFact {
 export type MatterReadAuthorizationFact =
   | { readonly state: 'allowed', readonly actorScopeRef: string }
   | { readonly state: 'denied' }
+  /** P0-5-T2a: the question could not be answered; `code` names the cause when one is known
+   *  (a missing policy file is the case this ticket exists for). */
+  | { readonly state: 'unavailable', readonly code?: string }
 
 export interface CurrentMatterRevisionFact {
   readonly matterId: string
@@ -86,6 +89,8 @@ export type ActiveMatterSelectionRefusalCode =
   | 'identity-session-unavailable'
   | 'read-access-unavailable'
   | 'read-access-denied'
+  /** P0-5-T2a: the read policy answered `unavailable` with the policy kernel's own cause. */
+  | 'policy-provider-unavailable'
   | 'current-revision-unavailable'
   | 'current-revision-mismatch'
   | 'default-workspace-unavailable'
@@ -171,6 +176,10 @@ function parseAuthorization(value: unknown): MatterReadAuthorizationFact | undef
   const record = plainRecord(value)
   if (record === undefined) return undefined
   if (record.values.state === 'denied') return { state: 'denied' }
+  if (record.values.state === 'unavailable') {
+    const code = nonBlank(record.values.code)
+    return code === undefined ? { state: 'unavailable' } : { state: 'unavailable', code }
+  }
   if (record.values.state !== 'allowed') return undefined
   const actorScopeRef = nonBlank(record.values.actorScopeRef)
   return actorScopeRef === undefined ? undefined : { state: 'allowed', actorScopeRef }
@@ -261,6 +270,13 @@ export async function selectActiveMatter(request: ActiveMatterSelectionRequest):
   const authorization = authorizationRead.ok ? parseSafely(parseAuthorization, authorizationRead.value) : undefined
   if (authorization === undefined) return refused('read-access-unavailable')
   if (authorization.state === 'denied') return refused('read-access-denied')
+  // P0-5-T2a: a named cause (e.g. the policy file is absent) is a different answer than a
+  // generic "the read policy could not be evaluated", and the route must be able to tell them apart.
+  if (authorization.state === 'unavailable') {
+    return refused(authorization.code === 'policy-provider-unavailable'
+      ? 'policy-provider-unavailable'
+      : 'read-access-unavailable')
+  }
 
   // The governed ensure runs before the current-revision read: after this point the CAS must
   // bind the revision that actually ran (or will run). An absent port keeps the old behaviour.

@@ -30,14 +30,16 @@ interface Call {
   readonly payload: readonly unknown[]
 }
 
-async function channel(answers: Record<string, unknown>, frames: readonly unknown[] = []) {
+async function channel(answers: Record<string, unknown>, frames: readonly unknown[] = [], controlFrames: readonly unknown[] = [], pages: readonly unknown[] = []) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-session-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const calls: Call[] = []
   let counter = 0
+  let pageIndex = 0
   const instance = createSessionChannel(
     async (endpoint, payload = []) => {
       calls.push({ endpoint, payload })
+      if (endpoint === 'session/page' && pageIndex < pages.length) return pages[pageIndex++]
       return answers[endpoint]
     },
     {
@@ -46,7 +48,7 @@ async function channel(answers: Record<string, unknown>, frames: readonly unknow
       nextId: () => `id-${String(++counter)}`,
       streamCall: async (endpoint, payload, onFrame) => {
         calls.push({ endpoint, payload })
-        for (const frame of frames) {
+        for (const frame of endpoint === 'session/control' ? controlFrames : frames) {
           if (!onFrame(frame)) break
         }
         return answers[endpoint]
@@ -354,6 +356,92 @@ describe('036: the caller-minted request identity rides the same send', () => {
 })
 
 describe('read: reopening reads, never re-sends; a broken stream reconciles from history', () => {
+  it('uses the current pin Inbox baseline and replacement for the bound session and preserves source.rpcId', async () => {
+    const queued = { id: 'q-1', rpcId: 'forged', source: { kind: 'user', rpcId: 'req-1' }, content: [{ type: 'text', text: '排队的这条' }] }
+    const steering = { id: 'q-2', source: { kind: 'user', rpcId: 'req-2' }, content: [{ type: 'text', text: '下一步骤' }] }
+    const context = { id: 'q-3', rpcId: 'forged', source: { kind: 'plugin', plugin: 'fixture' }, content: [{ type: 'text', text: '上下文提示' }] }
+    const { channel: instance } = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: true, result: { frames: 0 } },
+      'session/page': { ok: true, result: { records: [], hasMore: false } },
+      'session/control': { ok: true, result: { frames: 2 } },
+    }, [], [
+      { type: 'baseline', value: { projections: {
+        'session-1': { asOfSeq: 1, values: { inbox: { 'next-turn': [queued], 'next-step': [steering] } } },
+        'another-session': { asOfSeq: 1, values: { inbox: { 'next-turn': [{ id: 'foreign', source: { kind: 'user', rpcId: 'foreign' }, content: [] }], 'next-step': [] } } },
+      } } },
+      { type: 'projection', sessionId: 'session-1', key: 'inbox', seq: 2, value: { 'next-turn': [queued], 'next-step': [steering, context] } },
+    ])
+    await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '问题' })
+    const status = await instance.read({ matterRef: 'receipt:1' })
+    expect(status.queue).toEqual({ state: 'read', occurrences: [
+      { queueItemId: 'q-1', position: 'queued', requestId: 'req-1', preview: '排队的这条' },
+      { queueItemId: 'q-2', position: 'steering', requestId: 'req-2', preview: '下一步骤' },
+      { queueItemId: 'q-3', position: 'context', requestId: null, preview: '上下文提示' },
+    ] })
+  })
+
+  it('reads current-pin empty Inbox as an authoritative empty queue', async () => {
+    const { channel: instance } = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: true, result: { frames: 0 } },
+      'session/page': { ok: true, result: { records: [], hasMore: false } },
+      'session/control': { ok: true, result: { frames: 1 } },
+    }, [], [{ type: 'baseline', value: { projections: { 'session-1': { asOfSeq: -1, values: { inbox: { 'next-turn': [], 'next-step': [] } } } } } }])
+    await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '问题' })
+    expect((await instance.read({ matterRef: 'receipt:1' })).queue).toEqual({ state: 'read', occurrences: [] })
+  })
+
+  it('uses current-pin page cursor -1 for a broken follow with no snapshot', async () => {
+    const { channel: instance, calls } = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: false, code: 'bridge-stream-closed' },
+      'session/page': { ok: true, result: { records: [], hasMore: false } },
+    })
+    await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '问题' })
+    await instance.read({ matterRef: 'receipt:1' })
+    expect(calls.find((call) => call.endpoint === 'session/page')?.payload).toEqual([
+      { sessionId: 'session-1', throughSeq: -1, maxMessages: 200 },
+    ])
+  })
+
+  it('reads older pin pages by beforeSeq when the newest page lacks the opening turn', async () => {
+    const { channel: instance, calls } = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: false, code: 'bridge-stream-closed' },
+    }, [snapshot([], 5)], [], [
+      { ok: true, result: { records: [turnEnd(5, 'completed')], hasMore: true } },
+      { ok: true, result: { records: [turnStart(1), assistantEvent(2, '旧回复'), assistantEvent(3, '最终回复'), turnEnd(4, 'completed')], hasMore: false } },
+    ])
+    await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '问题' })
+    const status = await instance.read({ matterRef: 'receipt:1' })
+    expect(calls.filter((call) => call.endpoint === 'session/page').map((call) => call.payload)).toEqual([
+      [{ sessionId: 'session-1', throughSeq: 5, maxMessages: 200 }],
+      [{ sessionId: 'session-1', throughSeq: 5, beforeSeq: 5, maxMessages: 200 }],
+    ])
+    expect(status).toMatchObject({ state: 'read', reconciled: true, streamBroken: false })
+    expect(status.transcript.some((entry) => entry.role === 'assistant' && entry.text === '最终回复')).toBe(true)
+  })
+
+  it('does not leave a broken read reconciled after an incomplete page chain', async () => {
+    const { channel: instance, calls } = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: false, code: 'bridge-stream-closed' },
+    }, [snapshot([], 5)], [], [
+      { ok: true, result: { records: [turnEnd(5, 'completed')], hasMore: true } },
+      { ok: false, code: 'bridge-page-failed' },
+    ])
+    await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '问题' })
+    const status = await instance.read({ matterRef: 'receipt:1' })
+    expect(calls.filter((call) => call.endpoint === 'session/page')).toHaveLength(2)
+    expect(status).toMatchObject({ streamBroken: true, reconciled: false, code: 'bridge-stream-closed' })
+  })
+
   it('does not create a session just because someone looked', async () => {
     const { channel: instance, calls } = await channel({})
     const status = await instance.read({ matterRef: 'receipt:1' })

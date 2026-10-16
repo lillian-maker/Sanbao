@@ -88,7 +88,7 @@ describe('route authority truth matrix', () => {
     ])
   })
 
-  it('records two runCommand routes, nineteen admitted protected routes, one source-read-admitted route, one context selection route, and 18 remaining bypasses', () => {
+  it('records two runCommand routes, twenty-one admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 17 remaining bypasses', () => {
     const protectedRoutes = matrix.routes.filter((route) => route.classification === 'protected-effect')
     const throughRunCommand = protectedRoutes.filter((route) => route.runCommand.actual)
     const throughProtectedAdmission = protectedRoutes.filter((route) => route.protectedAdmission?.actual === true)
@@ -102,12 +102,16 @@ describe('route authority truth matrix', () => {
       '/.sage/corrections',
       // L1-C (ADR-0323): the draft-custody family's four commands.
       '/.sage/draft/cancel',
+      // L1-C (ADR-0351): the two confirmation-pipeline commands run the device precheck before the store.
+      '/.sage/draft/convert',
       '/.sage/draft/create',
+      '/.sage/draft/prepare-confirm',
       '/.sage/draft/reconcile',
       '/.sage/draft/update',
       // L1-A/L1-B (ADR-0320/0321): the matter-governance family's admitted routes.
       '/.sage/matter-admin',
       '/.sage/matter-groups',
+      '/.sage/matter/link',
       '/.sage/session/approval-answer',
       '/.sage/session/approval-withdraw',
       '/.sage/session/clarification-answer',
@@ -119,18 +123,25 @@ describe('route authority truth matrix', () => {
       '/.sage/session/send',
       '/.sage/session/stop',
     ])
-    expect(throughProtectedAdmission.every((route) =>
+    // The core admission slice uses the unavailable-first authority mode; the two conversion-precheck
+    // routes keep their own authority declarations (runCommand and prepare-only-bypass respectively)
+    // but record the same precheck fact in protectedAdmission.
+    const CONVERSION_PRECHECK = new Set(['/.sage/draft/prepare-confirm', '/.sage/draft/convert'])
+    const coreAdmission = throughProtectedAdmission.filter((route) => !CONVERSION_PRECHECK.has(route.path))
+    expect(coreAdmission.every((route) =>
       !route.runCommand.required
       && route.protectedAdmission?.required === true
       && route.currentAuthority.mode === 'protected-effect-admission-unavailable-first')).toBe(true)
+    const precheckAdmission = throughProtectedAdmission.filter((route) => CONVERSION_PRECHECK.has(route.path))
+    expect(precheckAdmission.every((route) => route.protectedAdmission?.required === true)).toBe(true)
     expect(throughContextSelection.map((route) => route.path)).toEqual(['/.sage/context/select'])
     expect(throughContextSelection.every((route) =>
       !route.runCommand.required
       && route.contextSelection?.required === true
       && route.currentAuthority.mode === 'active-context-selection-unavailable-first')).toBe(true)
-    expect(bypasses).toHaveLength(18)
+    expect(bypasses).toHaveLength(17)
     expect(bypasses.every((route) => route.runCommand.required && route.currentAuthority.status === 'violation')).toBe(true)
-    expect(bypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')).toHaveLength(12)
+    expect(bypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')).toHaveLength(11)
     expect(matrix.routes.find((route) => route.path === '/.sage/edit-drafts/create')).toMatchObject({
       sourceReadAdmission: { required: true, actual: true },
       currentAuthority: { status: 'violation', mode: 'protected-effect-source-read-admitted' },

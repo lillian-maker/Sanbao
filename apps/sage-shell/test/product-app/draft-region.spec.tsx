@@ -239,6 +239,17 @@ describe('creation attempt entries (React region)', () => {
     expect(reconcileDraft).toHaveBeenCalledWith('draft-1')
   })
 
+  it('keeps a dispatched attempt frozen and offers only same-request reconciliation', async () => {
+    const { container, store } = mountRegion()
+    setRegion(store, 'draft', readSlot([draft({ complete: true, attempt: attempt('dispatching') })]))
+    expect(node(container, '#draft-attempt').textContent).toContain('可能已发出')
+    expect((node(container, '#draft-confirm') as HTMLButtonElement).disabled).toBe(true)
+    expect((node(container, '#draft-cancel') as HTMLElement).hidden).toBe(true)
+    expect((node(container, '#draft-reconcile') as HTMLElement).hidden).toBe(false)
+    await act(async () => { (node(container, '#draft-reconcile') as HTMLButtonElement).click() })
+    expect(reconcileDraft).toHaveBeenCalledWith('draft-1')
+  })
+
   it('lets a pending attempt be waited on or cancelled, without losing content', async () => {
     const { container, store } = mountRegion()
     setRegion(store, 'draft', readSlot([draft({ complete: true, attempt: attempt('pending'), clarification: '还想确认口径', fields: { goal: 'g', deliverable: 'd', responsibility: 'r', projectRef: 'p' } })]))

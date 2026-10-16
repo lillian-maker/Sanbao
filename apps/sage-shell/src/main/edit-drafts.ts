@@ -20,6 +20,7 @@ import type { ActionConfirmationFacts, ActionConfirmationStore } from '../appser
 import type { SageActionIntentV2 } from '../appservice/command-contracts.js'
 import type {
   EditDraftCreateOutcome,
+  EditDraftCreatePreparation,
   EditDraftDiff,
   EditDraftDiffLine,
   EditDraftDiffOutcome,
@@ -73,6 +74,7 @@ export interface EditDraftsDeps {
 export interface EditDraftsStore {
   readonly list: () => EditDraftStatus
   readonly create: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreateOutcome>
+  readonly prepareCreate: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreatePreparation>
   readonly update: (request: { readonly draftId: string, readonly proposedText: string }) => EditDraftUpdateOutcome
   readonly diff: (request: { readonly draftId: string }) => Promise<EditDraftDiffOutcome>
   readonly prepareWriteback: (request: { readonly draftId: string }) => Promise<EditDraftPrepareWritebackOutcome>
@@ -203,51 +205,65 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
     }
   }
 
+  const prepareCreate: EditDraftsStore['prepareCreate'] = async (request) => {
+    const reference = deps.references().find((entry) => entry.referenceId === request.referenceId)
+    if (reference === undefined) return { state: 'refused', code: 'reference-not-found' }
+    // The reference's own version is the basis: a reference that already moved on refuses here
+    // rather than silently re-basing the draft onto newer content.
+    const stat = await statOf(reference.workspaceRoot, reference.path)
+    if (!stat.ok) return { state: 'refused', code: stat.code }
+    if (stat.version !== reference.version) return { state: 'refused', code: 'source-changed' }
+    const answer = asAnswer(await callBridge('workspaceFiles/read', [{
+      workspaceRoot: reference.workspaceRoot,
+      path: reference.path,
+      range: { offset: 1, limit: EDIT_DRAFT_MAX_LINES },
+    }]))
+    if (!answer.ok) return { state: 'refused', code: answer.code ?? 'bridge-answer-unrecognised' }
+    const text = (answer.result as { text?: unknown } | null | undefined)?.text
+    const readVersion = readString(answer.result, 'version')
+    const eof = (answer.result as { eof?: unknown } | null | undefined)?.eof
+    if (typeof text !== 'string' || readVersion === undefined || typeof eof !== 'boolean') {
+      return { state: 'refused', code: 'bridge-answer-unrecognised' }
+    }
+    // A file the bounded page cannot finish is refused whole: a half-file draft would diff a lie.
+    if (!eof) return { state: 'refused', code: 'draft-source-too-large' }
+    if (readVersion !== reference.version) return { state: 'refused', code: 'source-changed' }
+    const record: EditDraftRecord = {
+      draftId: deps.nextId(),
+      matterRef: request.matterRef,
+      workspaceRoot: reference.workspaceRoot,
+      path: reference.path,
+      name: reference.path.split('/').pop() ?? reference.path,
+      absolutePath: reference.absolutePath,
+      basedVersion: reference.version,
+      basedText: text,
+      proposedText: text,
+      createdAt: deps.now(),
+      updatedAt: deps.now(),
+      sourceState: 'unchanged',
+      lastCurrentVersion: reference.version,
+      confirmationId: null,
+      writeback: { state: 'none' },
+    }
+    let committed = false
+    return {
+      state: 'prepared',
+      commit: () => {
+        if (committed) return { state: 'refused', code: 'edit-draft-preparation-consumed' }
+        const outcome: EditDraftCreateOutcome = { state: 'created', draft: view(record) }
+        committed = true
+        records.push(record)
+        return outcome
+      },
+    }
+  }
+
   return {
     list: () => ({ state: 'read', drafts: records.map(view) }),
-
+    prepareCreate,
     async create(request) {
-      const reference = deps.references().find((entry) => entry.referenceId === request.referenceId)
-      if (reference === undefined) return { state: 'refused', code: 'reference-not-found' }
-      // The reference's own version is the basis: a reference that already moved on refuses here
-      // rather than silently re-basing the draft onto newer content.
-      const stat = await statOf(reference.workspaceRoot, reference.path)
-      if (!stat.ok) return { state: 'refused', code: stat.code }
-      if (stat.version !== reference.version) return { state: 'refused', code: 'source-changed' }
-      const answer = asAnswer(await callBridge('workspaceFiles/read', [{
-        workspaceRoot: reference.workspaceRoot,
-        path: reference.path,
-        range: { offset: 1, limit: EDIT_DRAFT_MAX_LINES },
-      }]))
-      if (!answer.ok) return { state: 'refused', code: answer.code ?? 'bridge-answer-unrecognised' }
-      const text = (answer.result as { text?: unknown } | null | undefined)?.text
-      const readVersion = readString(answer.result, 'version')
-      const eof = (answer.result as { eof?: unknown } | null | undefined)?.eof
-      if (typeof text !== 'string' || readVersion === undefined || typeof eof !== 'boolean') {
-        return { state: 'refused', code: 'bridge-answer-unrecognised' }
-      }
-      // A file the bounded page cannot finish is refused whole: a half-file draft would diff a lie.
-      if (!eof) return { state: 'refused', code: 'draft-source-too-large' }
-      if (readVersion !== reference.version) return { state: 'refused', code: 'source-changed' }
-      const record: EditDraftRecord = {
-        draftId: deps.nextId(),
-        matterRef: request.matterRef,
-        workspaceRoot: reference.workspaceRoot,
-        path: reference.path,
-        name: reference.path.split('/').pop() ?? reference.path,
-        absolutePath: reference.absolutePath,
-        basedVersion: reference.version,
-        basedText: text,
-        proposedText: text,
-        createdAt: deps.now(),
-        updatedAt: deps.now(),
-        sourceState: 'unchanged',
-        lastCurrentVersion: reference.version,
-        confirmationId: null,
-        writeback: { state: 'none' },
-      }
-      records.push(record)
-      return { state: 'created', draft: view(record) }
+      const preparation = await prepareCreate(request)
+      return preparation.state === 'prepared' ? preparation.commit() : preparation
     },
 
     update(request) {

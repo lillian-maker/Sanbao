@@ -2,10 +2,12 @@
 import type {
   DisplayPreferenceValues,
   ProjectionReadCandidate,
+  ProjectionReadValue,
   ServiceDeps,
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
+import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
 import { MAX_SAGE_ACTION_BYTES, serviceJson } from './errors.js'
 import type { ProjectionReadOperation, ProjectionReadScope } from './projection-read-admission.js'
@@ -157,7 +159,7 @@ async function runProjectionRead(
   deps: ServiceDeps,
   operation: ProjectionReadOperation,
   candidate: ProjectionReadCandidate,
-  read: (scope: ProjectionReadScope | null) => Promise<Response>,
+  read: (scope: ProjectionReadScope | null) => Promise<ProjectionReadValue>,
   blocked: () => Response | Promise<Response>,
 ): Promise<Response> {
   const runner = deps.providers.runProjectionRead
@@ -675,7 +677,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
         // this matter-bound source read refuses instead of inventing a matter.
         (scope) => scope === null
           ? Promise.resolve(serviceJson({ state: 'refused', code: 'edit-draft-unavailable' }, 200))
-          : deps.providers.createEditDraft({ referenceId: create.referenceId, matterRef: scope.matterRef }),
+          : deps.providers.prepareEditDraftCreate({ referenceId: create.referenceId, matterRef: scope.matterRef }),
         () => serviceJson({ state: 'refused', code: 'edit-draft-unavailable' }, 200),
       )
     }
@@ -1496,7 +1498,7 @@ function parseDraftRequest(body: string, pathname: string): unknown {
     // Ticket 025: the convert carries the one-time credential of the prepared card; the body is
     // still exact — `{draftId}` or `{draftId, confirmationId}`, nothing else.
     const keys = Object.keys(record)
-    if (typeof record.draftId !== 'string' || record.draftId === '' || record.draftId.length > 256) return undefined
+    if (!isDeviceDraftId(record.draftId)) return undefined
     if (keys.length === 1) return { draftId: record.draftId }
     if (keys.length === 2 && keys.includes('confirmationId')
       && typeof record.confirmationId === 'string' && record.confirmationId !== '' && record.confirmationId.length <= 256) {
@@ -1505,12 +1507,12 @@ function parseDraftRequest(body: string, pathname: string): unknown {
     return undefined
   }
   if (pathname.endsWith('/reconcile') || pathname.endsWith('/cancel') || pathname.endsWith('/prepare-confirm')) {
-    if (Object.keys(record).length !== 1 || typeof record.draftId !== 'string' || record.draftId === '' || record.draftId.length > 256) return undefined
+    if (Object.keys(record).length !== 1 || !isDeviceDraftId(record.draftId)) return undefined
     return { draftId: record.draftId }
   }
   // update: {draftId, fields?, clarification?, selectedEntryIds?} — every member strictly typed.
   const keys = Object.keys(record)
-  if (keys.length < 2 || keys.length > 4 || typeof record.draftId !== 'string' || record.draftId === '' || record.draftId.length > 256) return undefined
+  if (keys.length < 2 || keys.length > 4 || !isDeviceDraftId(record.draftId)) return undefined
   if (!keys.every((key) => ['draftId', 'fields', 'clarification', 'selectedEntryIds'].includes(key))) return undefined
   if (record.fields !== undefined) {
     if (record.fields === null || typeof record.fields !== 'object' || Array.isArray(record.fields)) return undefined

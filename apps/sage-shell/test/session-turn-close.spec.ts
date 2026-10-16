@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 
 import { createSessionTurnClose } from '../src/main/session-turn-close.js'
 import { createSessionPromptAttemptStore } from '../src/main/session-prompt-attempt-store.js'
@@ -112,7 +112,21 @@ async function temporaryRoot(name: string) {
   return { root, home }
 }
 
-function runner(paths: ReturnType<typeof resolveSagePaths>) {
+function pageFor(endSeq: number, kind: string, requestId = 'req-sage.close-1') {
+  const turn = endSeq + 1
+  return {
+    sessionId: 'session:bound',
+    hasMore: false,
+    records: [
+      { type: 'event', event: { type: 'turn/start', seq: endSeq - 3, data: { turn } } },
+      { type: 'event', event: { type: 'user/message', seq: endSeq - 2, data: { role: 'user', source: { kind: 'user', rpcId: requestId } } } },
+      { type: 'event', event: { type: 'assistant/message', seq: endSeq - 1, data: { turn, message: { content: [{ type: 'text', text: 'durable reply' }] } } } },
+      { type: 'event', event: { type: 'turn/end', seq: endSeq, data: { turn, reason: { kind } } } },
+    ],
+  }
+}
+
+function runner(paths: ReturnType<typeof resolveSagePaths>, kind = 'completed') {
   const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
   cleanups.push(() => attempts.close())
   return {
@@ -120,6 +134,8 @@ function runner(paths: ReturnType<typeof resolveSagePaths>) {
     close: createSessionTurnClose({
       attempts,
       now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }: { readonly throughSeq: number }) => pageFor(throughSeq, kind),
+      readPersistedTurnEnd: async () => true,
     }),
   }
 }
@@ -168,7 +184,7 @@ describe('turn-end closure (ADR-0293)', () => {
   it('maps failure kinds to attempt-failed and leaves blocked or unknown kinds open', async () => {
     const failedRoot = await temporaryRoot('failed')
     const failedCase = await seeded(failedRoot.root, failedRoot.home, true)
-    const failed = runner(failedCase.paths)
+    const failed = runner(failedCase.paths, 'error')
     await failed.close({ matterRef: MATTER_ID, endKind: 'error', edge: '3:error' })
     const loadedFailed = failedCase.store.load(MATTER_ID)
     if (loadedFailed.kind !== 'loaded') throw new Error('expected loaded')
@@ -178,7 +194,7 @@ describe('turn-end closure (ADR-0293)', () => {
     for (const kind of ['blocked', 'mystery']) {
       const openRoot = await temporaryRoot(`open-${kind}`)
       const openCase = await seeded(openRoot.root, openRoot.home, true)
-      const open = runner(openCase.paths)
+      const open = runner(openCase.paths, kind)
       const before = openCase.store.load(MATTER_ID)
       if (before.kind !== 'loaded') throw new Error('expected loaded')
       await open.close({ matterRef: MATTER_ID, endKind: kind, edge: `3:${kind}` })
@@ -265,7 +281,7 @@ describe('turn-end closure (ADR-0293)', () => {
     })
     expect(seededReview.kind).toBe('appended')
 
-    const { close } = runner(paths)
+    const { close } = runner(paths, 'error')
     const before = store.load(MATTER_ID)
     if (before.kind !== 'loaded') throw new Error('expected loaded')
     await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '3:completed' })
@@ -332,10 +348,180 @@ describe('turn-end closure (ADR-0293)', () => {
     expect(projectBusinessMatter(afterClose.matter).activeAttemptId).toBeUndefined()
   })
 
+  it('accepts current-pin packed assistant chunks between the request and durable reply', async () => {
+    const { root, home } = await temporaryRoot('packed-chunks')
+    const { paths, store } = await seeded(root, home, true)
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    cleanups.push(() => attempts.close())
+    const records = [
+      { type: 'event', event: { type: 'turn/start', seq: 0, data: { turn: 1 } } },
+      { type: 'event', event: { type: 'step/start', seq: 1, data: { turn: 1, step: 1 } } },
+      { type: 'event', event: { type: 'user/message', seq: 2, data: { role: 'user', source: { kind: 'user', rpcId: 'req-sage.close-1' } } } },
+      { type: 'chunks', event: { type: 'chunkrow/text-chunks', seq: 3, time: 1, data: { turn: 1, step: 1, index: 0, texts: ['a', 'b', 'c'], dt: [1, 1] } } },
+      { type: 'event', event: { type: 'assistant/message', seq: 6, data: { turn: 1, message: { content: [{ type: 'text', text: 'durable reply' }] } } } },
+      { type: 'event', event: { type: 'step/end', seq: 7, data: { turn: 1, step: 1 } } },
+      { type: 'event', event: { type: 'turn/end', seq: 8, data: { turn: 1, reason: { kind: 'completed' } } } },
+    ]
+    const close = createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async () => ({ sessionId: 'session:bound', records, hasMore: false }),
+      readPersistedTurnEnd: async () => true,
+    })
+    expect(await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '8:completed' })).toBe(true)
+    const loaded = store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(loaded.matter.events.at(-1)?.type).toBe('attempt-succeeded')
+  })
+
+  it('does not close a live-completed turn until the matching end edge is durable', async () => {
+    const { root, home } = await temporaryRoot('durable-end-checkpoint')
+    const { paths, store } = await seeded(root, home, true)
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    cleanups.push(() => attempts.close())
+    let persisted = false
+    const readPersistedTurnEnd = vi.fn(async () => persisted)
+    const close = createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }) => pageFor(throughSeq, 'completed'),
+      readPersistedTurnEnd,
+    })
+    const input = { matterRef: MATTER_ID, endKind: 'completed', edge: '3:completed' }
+    expect(await close(input)).toBe(false)
+    let loaded = store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(projectBusinessMatter(loaded.matter).activeAttemptId).toBe('attempt:sage.close-1')
+    expect(readPersistedTurnEnd).toHaveBeenCalledWith({ matterRef: MATTER_ID, sessionId: 'session:bound', endSeq: 3, endKind: 'completed' })
+
+    persisted = true
+    expect(await close(input)).toBe(true)
+    loaded = store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(loaded.matter.events.at(-1)?.type).toBe('attempt-succeeded')
+  })
+
+  it('does not close if the durable checkpoint belongs to a different bound Session', async () => {
+    const { root, home } = await temporaryRoot('session-binding-changed')
+    const { paths, store } = await seeded(root, home, true)
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    cleanups.push(() => attempts.close())
+    const readPersistedTurnEnd = vi.fn(async (input: { readonly sessionId: string }) => input.sessionId === 'session:other')
+    const close = createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }) => ({ ...pageFor(throughSeq, 'completed'), sessionId: 'session:one' }),
+      readPersistedTurnEnd,
+    })
+    expect(await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '3:completed' })).toBe(false)
+    expect(readPersistedTurnEnd).toHaveBeenCalledWith({ matterRef: MATTER_ID, sessionId: 'session:one', endSeq: 3, endKind: 'completed' })
+    const loaded = store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(projectBusinessMatter(loaded.matter).activeAttemptId).toBe('attempt:sage.close-1')
+  })
+
+  it('requires the same rpcId, turn, and durable assistant content before completing a send', async () => {
+    for (const [name, records] of [
+      ['other-rpc', [
+        { type: 'turn/start', seq: 0, data: { turn: 1 } },
+        { type: 'user/message', seq: 1, data: { role: 'user', source: { kind: 'user', rpcId: 'req-another' } } },
+        { type: 'assistant/message', seq: 2, data: { turn: 1, message: { content: [{ type: 'text', text: 'reply' }] } } },
+        { type: 'turn/end', seq: 3, data: { turn: 1, reason: { kind: 'completed' } } },
+      ]],
+      ['other-turn', [
+        { type: 'turn/start', seq: 0, data: { turn: 1 } },
+        { type: 'user/message', seq: 1, data: { role: 'user', source: { kind: 'user', rpcId: 'req-sage.close-1' } } },
+        { type: 'assistant/message', seq: 2, data: { turn: 2, message: { content: [{ type: 'text', text: 'reply' }] } } },
+        { type: 'turn/end', seq: 3, data: { turn: 2, reason: { kind: 'completed' } } },
+      ]],
+      ['no-assistant', [
+        { type: 'turn/start', seq: 0, data: { turn: 1 } },
+        { type: 'user/message', seq: 1, data: { role: 'user', source: { kind: 'user', rpcId: 'req-sage.close-1' } } },
+        { type: 'turn/end', seq: 3, data: { turn: 1, reason: { kind: 'completed' } } },
+      ]],
+    ] as const) {
+      const { root, home } = await temporaryRoot(name)
+      const { paths, store } = await seeded(root, home, true, null)
+      const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+      cleanups.push(() => attempts.close())
+      const close = createSessionTurnClose({
+        attempts,
+        now: () => '2026-10-12T00:00:01.000Z',
+        readDurablePage: async () => ({ sessionId: 'session:bound', records: records.map((event) => ({ type: 'event', event })), hasMore: false }),
+        readPersistedTurnEnd: async () => true,
+      } as never)
+
+      expect(await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '3:completed' }), name).toBe(false)
+      const loaded = store.load(MATTER_ID)
+      if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+      expect(projectBusinessMatter(loaded.matter).activeAttemptId, name).toBe('attempt:sage.close-1')
+    }
+  })
+
+  it('reads older pages to find the same request, and never credits another turn', async () => {
+    const { root, home } = await temporaryRoot('backward-pages')
+    const { paths, store } = await seeded(root, home, true)
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    cleanups.push(() => attempts.close())
+    const readDurablePage = vi.fn(async ({ beforeSeq }: { readonly beforeSeq?: number }) => beforeSeq === undefined
+      ? { sessionId: 'session:bound', hasMore: true, records: pageFor(8, 'completed').records.slice(2) }
+      : { sessionId: 'session:bound', hasMore: false, records: pageFor(8, 'completed').records.slice(0, 2) })
+    const close = createSessionTurnClose({ attempts, now: () => '2026-10-12T00:00:01.000Z', readDurablePage, readPersistedTurnEnd: async () => true })
+    expect(await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '8:completed' })).toBe(true)
+    expect(readDurablePage).toHaveBeenNthCalledWith(1, { matterRef: MATTER_ID, throughSeq: 8, maxMessages: 200 })
+    expect(readDurablePage).toHaveBeenNthCalledWith(2, { matterRef: MATTER_ID, throughSeq: 8, beforeSeq: 7, maxMessages: 200 })
+    const loaded = store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(loaded.matter.events.at(-1)?.type).toBe('attempt-succeeded')
+  })
+
+  it('rejects a partial page chain and keeps the Attempt open', async () => {
+    const { root, home } = await temporaryRoot('partial-pages')
+    const { paths, store } = await seeded(root, home, true)
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    cleanups.push(() => attempts.close())
+    const close = createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async () => ({ sessionId: 'session:bound', hasMore: true, records: pageFor(8, 'completed').records.slice(2) }),
+      readPersistedTurnEnd: async () => true,
+    })
+    expect(await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '8:completed' })).toBe(false)
+    const loaded = store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(projectBusinessMatter(loaded.matter).activeAttemptId).toBe('attempt:sage.close-1')
+  })
+
+  it('keeps the observer edge retryable when the closure append fails', async () => {
+    const { root, home } = await temporaryRoot('append-retry')
+    const { paths, store } = await seeded(root, home, true)
+    const { attempts } = runner(paths)
+    let failAppend = true
+    const close = createSessionTurnClose({
+      attempts: {
+        ...attempts,
+        appendRevision: (request) => failAppend ? { kind: 'storage-busy' as const } : attempts.appendRevision(request),
+      },
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async () => pageFor(3, 'completed'),
+      readPersistedTurnEnd: async () => true,
+    })
+    expect(await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '3:completed' })).toBe(false)
+    let loaded = store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(projectBusinessMatter(loaded.matter).activeAttemptId).toBe('attempt:sage.close-1')
+
+    failAppend = false
+    expect(await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '3:completed' })).toBe(true)
+    loaded = store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(loaded.matter.events.at(-1)?.type).toBe('attempt-succeeded')
+  })
+
   it('no-ops when no attempt is active or the matter is unknown', async () => {
     const { root, home } = await temporaryRoot('noop')
     const { paths, store } = await seeded(root, home, false)
-    const { close } = runner(paths)
+    const { close } = runner(paths, 'error')
     const before = store.load(MATTER_ID)
     if (before.kind !== 'loaded') throw new Error('expected loaded')
     await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '3:completed' })
@@ -343,5 +529,164 @@ describe('turn-end closure (ADR-0293)', () => {
     const after = store.load(MATTER_ID)
     if (after.kind !== 'loaded') throw new Error('expected loaded')
     expect(after.matter.events.length).toBe(before.matter.events.length)
+  })
+
+  it('keeps the attempt open without erroring while no durable proof is available, then closes on the same edge', async () => {
+    const { root, home } = await temporaryRoot('proof-unavailable')
+    const { paths, store } = await seeded(root, home, true)
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    cleanups.push(() => attempts.close())
+    const input = { matterRef: MATTER_ID, endKind: 'completed', edge: '3:completed' }
+
+    // No durable page at all: the persisted-turn-end check is never consulted.
+    const afterUnboundPage = vi.fn(async () => true)
+    const closeWithoutPage = createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async () => undefined,
+      readPersistedTurnEnd: afterUnboundPage,
+    })
+    await expect(closeWithoutPage(input)).resolves.toBe(false)
+    expect(afterUnboundPage).not.toHaveBeenCalled()
+
+    // A transient fault in the durability check is not an error, and it proves nothing.
+    const transientCheckpoint = vi.fn(async () => { throw new Error('session storage offline') })
+    const closeWithTransientCheckpoint = createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }) => pageFor(throughSeq, 'completed'),
+      readPersistedTurnEnd: transientCheckpoint,
+    })
+    await expect(closeWithTransientCheckpoint(input)).resolves.toBe(false)
+
+    let loaded = store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(projectBusinessMatter(loaded.matter).activeAttemptId).toBe('attempt:sage.close-1')
+    expect(loaded.matter.events.some((event) => event.type === 'attempt-succeeded' || event.type === 'attempt-failed')).toBe(false)
+
+    // The same edge stays retryable: a healthy proof closes it.
+    const close = createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }) => pageFor(throughSeq, 'completed'),
+      readPersistedTurnEnd: async () => true,
+    })
+    await expect(close(input)).resolves.toBe(true)
+    loaded = store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(loaded.matter.events.at(-1)?.type).toBe('attempt-succeeded')
+  })
+
+  it('keeps a failure kind open until its own durable turn end is proven, then fails on the same edge', async () => {
+    const { root, home } = await temporaryRoot('failure-proof')
+    const { paths, store } = await seeded(root, home, true)
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    cleanups.push(() => attempts.close())
+    let persisted = false
+    const close = createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }) => pageFor(throughSeq, 'error'),
+      readPersistedTurnEnd: async () => persisted,
+    })
+    const input = { matterRef: MATTER_ID, endKind: 'error', edge: '3:error' }
+
+    await expect(close(input)).resolves.toBe(false)
+    let loaded = store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(loaded.matter.events.some((event) => event.type === 'attempt-failed')).toBe(false)
+    expect(projectBusinessMatter(loaded.matter).activeAttemptId).toBe('attempt:sage.close-1')
+
+    persisted = true
+    await expect(close(input)).resolves.toBe(true)
+    loaded = store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(loaded.matter.events.at(-1)?.type).toBe('attempt-failed')
+    expect(projectBusinessMatter(loaded.matter).attempts[0]?.status).toBe('failed')
+  })
+
+  it('never succeeds a completed turn without a durable, non-empty, uninterrupted reply after the request', async () => {
+    for (const [name, records] of [
+      ['whitespace-reply', [
+        { type: 'turn/start', seq: 0, data: { turn: 1 } },
+        { type: 'user/message', seq: 1, data: { role: 'user', source: { kind: 'user', rpcId: 'req-sage.close-1' } } },
+        { type: 'assistant/message', seq: 2, data: { turn: 1, message: { content: [{ type: 'text', text: '   ' }] } } },
+        { type: 'turn/end', seq: 3, data: { turn: 1, reason: { kind: 'completed' } } },
+      ]],
+      ['empty-content', [
+        { type: 'turn/start', seq: 0, data: { turn: 1 } },
+        { type: 'user/message', seq: 1, data: { role: 'user', source: { kind: 'user', rpcId: 'req-sage.close-1' } } },
+        { type: 'assistant/message', seq: 2, data: { turn: 1, message: { content: [] } } },
+        { type: 'turn/end', seq: 3, data: { turn: 1, reason: { kind: 'completed' } } },
+      ]],
+      ['interrupted-reply', [
+        { type: 'turn/start', seq: 0, data: { turn: 1 } },
+        { type: 'user/message', seq: 1, data: { role: 'user', source: { kind: 'user', rpcId: 'req-sage.close-1' } } },
+        { type: 'assistant/message', seq: 2, data: { turn: 1, interrupted: true, message: { content: [{ type: 'text', text: 'partial reply' }] } } },
+        { type: 'turn/end', seq: 3, data: { turn: 1, reason: { kind: 'completed' } } },
+      ]],
+      ['reply-before-request', [
+        { type: 'turn/start', seq: 0, data: { turn: 1 } },
+        { type: 'assistant/message', seq: 1, data: { turn: 1, message: { content: [{ type: 'text', text: 'reply' }] } } },
+        { type: 'user/message', seq: 2, data: { role: 'user', source: { kind: 'user', rpcId: 'req-sage.close-1' } } },
+        { type: 'turn/end', seq: 3, data: { turn: 1, reason: { kind: 'completed' } } },
+      ]],
+    ] as const) {
+      const { root, home } = await temporaryRoot(name)
+      const { paths, store } = await seeded(root, home, true, null)
+      const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+      cleanups.push(() => attempts.close())
+      const close = createSessionTurnClose({
+        attempts,
+        now: () => '2026-10-12T00:00:01.000Z',
+        readDurablePage: async () => ({ sessionId: 'session:bound', records: records.map((event) => ({ type: 'event', event })), hasMore: false }),
+        readPersistedTurnEnd: async () => true,
+      } as never)
+
+      expect(await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '3:completed' }), name).toBe(false)
+      const loaded = store.load(MATTER_ID)
+      if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+      expect(projectBusinessMatter(loaded.matter).activeAttemptId, name).toBe('attempt:sage.close-1')
+      expect(loaded.matter.events.some((event) => event.type === 'attempt-succeeded'), name).toBe(false)
+    }
+  })
+
+  it('never succeeds when the durable page does not contain the claimed end', async () => {
+    // The page's turn/end reason disagrees with the claimed kind: the checkpoint never runs.
+    const mismatchRoot = await temporaryRoot('end-kind-mismatch')
+    const mismatchCase = await seeded(mismatchRoot.root, mismatchRoot.home, true)
+    const mismatchAttempts = createSessionPromptAttemptStore({ sagePaths: mismatchCase.paths })
+    cleanups.push(() => mismatchAttempts.close())
+    const mismatchCheckpoint = vi.fn(async () => true)
+    const mismatch = createSessionTurnClose({
+      attempts: mismatchAttempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }) => pageFor(throughSeq, 'error'),
+      readPersistedTurnEnd: mismatchCheckpoint,
+    })
+    await expect(mismatch({ matterRef: MATTER_ID, endKind: 'completed', edge: '3:completed' })).resolves.toBe(false)
+    expect(mismatchCheckpoint).not.toHaveBeenCalled()
+    let loaded = mismatchCase.store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(projectBusinessMatter(loaded.matter).activeAttemptId).toBe('attempt:sage.close-1')
+    expect(loaded.matter.events.some((event) => event.type === 'attempt-succeeded' || event.type === 'attempt-failed')).toBe(false)
+
+    // The page is complete but its last turn/end is at seq 3, while the edge claims seq 5.
+    const missingRoot = await temporaryRoot('edge-missing')
+    const missingCase = await seeded(missingRoot.root, missingRoot.home, true)
+    const missingAttempts = createSessionPromptAttemptStore({ sagePaths: missingCase.paths })
+    cleanups.push(() => missingAttempts.close())
+    const missingCheckpoint = vi.fn(async () => true)
+    const missing = createSessionTurnClose({
+      attempts: missingAttempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async () => pageFor(3, 'completed'),
+      readPersistedTurnEnd: missingCheckpoint,
+    })
+    await expect(missing({ matterRef: MATTER_ID, endKind: 'completed', edge: '5:completed' })).resolves.toBe(false)
+    expect(missingCheckpoint).not.toHaveBeenCalled()
+    loaded = missingCase.store.load(MATTER_ID)
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    expect(projectBusinessMatter(loaded.matter).activeAttemptId).toBe('attempt:sage.close-1')
   })
 })

@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
+import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
 import { createDraftStore, type DraftStore } from '../src/main/draft-store.js'
 import { createUnavailableFirstService, PRODUCTION_FAIL_CLOSED_PORTS } from '../src/appservice/composition.js'
 import { draftCustodyTestPorts } from './support/draft-custody-ports.js'
@@ -74,6 +75,35 @@ describe('conversion is gated, single-shot and receipt-bound', () => {
   const fill = (store: DraftStore, draftId: string) => store.update(draftId, {
     fields: { goal: '季度复盘', deliverable: '对外交付说明', responsibility: 'role:owner', projectRef: '' },
   }, true)
+
+  it('rejects a claim whose prepared content is stale, including an edit back to the same fields', async () => {
+    const { store } = await freshStore()
+    const created = store.create('输入', true)
+    const draftId = created?.state === 'ready' ? created.drafts[0]!.draftId : ''
+    await fill(store, draftId)
+    const prepared = store.prepareConversion(draftId, true)
+    expect(prepared.state).toBe('ready')
+    if (prepared.state !== 'ready') return
+    store.update(draftId, { fields: { goal: '改变目标' } }, true)
+    store.update(draftId, { fields: { goal: '季度复盘' } }, true)
+    expect(store.beginAttempt(draftId, 'c-stale', prepared.request)).toBeUndefined()
+    expect(store.list(true)).toMatchObject({ state: 'ready', drafts: [{ status: 'editing', matterRef: null }] })
+  })
+
+  it('settles only a dispatched correlation with the prepared content still bound', async () => {
+    const { store } = await freshStore()
+    const created = store.create('输入', true)
+    const draftId = created?.state === 'ready' ? created.drafts[0]!.draftId : ''
+    await fill(store, draftId)
+    const prepared = store.prepareConversion(draftId, true)
+    expect(prepared.state).toBe('ready')
+    if (prepared.state !== 'ready') return
+    expect(store.beginAttempt(draftId, 'c-fresh', prepared.request)?.attempt?.state).toBe('pending')
+    expect(store.settleAttempt(draftId, 'c-fresh', 'matter:too-early')).toBeUndefined()
+    expect(store.markDispatched(draftId, 'c-fresh')?.attempt?.state).toBe('dispatching')
+    expect(store.settleAttempt(draftId, 'c-other', 'matter:wrong')).toBeUndefined()
+    expect(store.settleAttempt(draftId, 'c-fresh', 'matter:fresh')?.matterRef).toBe('matter:fresh')
+  })
 
   it('refuses while any required field is missing, and never builds a request', async () => {
     const { store } = await freshStore()
@@ -238,18 +268,26 @@ describe('the draft routes and the confirm path through the pipeline (ticket 002
     const unwired = createUnavailableFirstService(null, {})
     expect(await (await post('/.sage/draft/create', JSON.stringify({ rawInput: 'x' }), unwired)).json())
       .toEqual({ state: 'unavailable', drafts: [] })
-    expect(await (await post('/.sage/draft/convert', JSON.stringify({ draftId: 'd' }), unwired)).json())
-      .toMatchObject({ state: 'refused', code: 'draft-unavailable' })
+    // B2 (ADR-0350): the prepare/convert routes now run the main-owned precheck first, so an
+    // entirely unwired deployment answers the honest unavailable-first denial (at the caller
+    // stage) rather than reaching the prepare provider. That is the intended order.
+    expect(await (await post('/.sage/draft/convert', JSON.stringify({ draftId: 'draft-missing' }), unwired)).json())
+      .toMatchObject({ state: 'denied', code: 'protected-effect-unavailable', stage: 'caller', retryable: true })
   })
 
   it('runs the confirm through the same pipeline: an incomplete gate never reaches it, and a receipt makes the draft converted', async () => {
     const calls: string[] = []
     const providers = createUnavailableFirstService(null, {
+      // B2 (ADR-0350): the precheck rides the same family admission ports.
+      draftCustodyPorts: draftCustodyTestPorts({ bindingRef: 'c-002' }),
       draftPrepareConversion: (request) => {
         calls.push(`prepare:${request.draftId}`)
         return { state: 'ready', request: { draftId: request.draftId, matterId: `draft:${request.draftId}`, revisionId: 'draft-revision:1', payload: { goal: 'g', deliverable: 'd', responsibleParty: 'r' } } }
       },
-      draftCommitConversion: (request) => { calls.push(`commit:${request.draftId}:${request.matterRef}`) },
+      draftBeginAttempt: () => true,
+      draftMarkDispatched: () => true,
+      draftSettleAttempt: (request) => { calls.push(`commit:${request.draftId}:${request.matterRef}`); return true },
+      actionConfirmations: { store: createActionConfirmationStore({ now: () => '2026-10-14T00:00:00.000Z', nextId: () => 'cf-002' }), facts: () => ({ environmentRef: null }) },
       // A custodian that answers with a receipt: the only shape that settles a creation.
       commandPorts: {
         ...PRODUCTION_FAIL_CLOSED_PORTS,
@@ -257,32 +295,49 @@ describe('the draft routes and the confirm path through the pipeline (ticket 002
         createMatter: () => ({ receiptRef: 'receipt:42' }),
       },
     })
+    const card = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/draft/prepare-confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ draftId: 'draft-1' }) }),
+      { callerBinding: { correlation: 'c-002' }, providers } as never,
+    )
+    expect(await card.json()).toMatchObject({ state: 'prepared' })
     const response = await handleSageServiceRequest(
-      new Request('dsh-app://app/.sage/draft/convert', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ draftId: 'draft-1' }) }),
+      new Request('dsh-app://app/.sage/draft/convert', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ draftId: 'draft-1', confirmationId: 'cf-002' }) }),
       { callerBinding: { correlation: 'c-002' }, providers } as never,
     )
     expect(await response.json()).toEqual({ state: 'converted', draftId: 'draft-1', matterRef: 'receipt:42' })
-    expect(calls).toEqual(['prepare:draft-1', 'commit:draft-1:receipt:42'])
+    expect(calls).toEqual(['prepare:draft-1', 'prepare:draft-1', 'commit:draft-1:receipt:42'])
 
     // Without a custodian the very same path answers not-ready — and nothing is committed.
     const noCustodian: string[] = []
     const unwired = createUnavailableFirstService(null, {
+      draftCustodyPorts: draftCustodyTestPorts({ bindingRef: 'c-002' }),
       draftPrepareConversion: (request) => ({ state: 'ready', request: { draftId: request.draftId, matterId: `draft:${request.draftId}`, revisionId: 'draft-revision:1', payload: { goal: 'g', deliverable: 'd', responsibleParty: 'r' } } }),
-      draftCommitConversion: () => { noCustodian.push('commit') },
+      draftBeginAttempt: () => true,
+      draftMarkDispatched: () => true,
+      draftSettleAttempt: () => { noCustodian.push('commit'); return true },
+      actionConfirmations: { store: createActionConfirmationStore({ now: () => '2026-10-14T00:00:00.000Z', nextId: () => 'cf-absent' }), facts: () => ({ environmentRef: null }) },
       commandPorts: {
         ...PRODUCTION_FAIL_CLOSED_PORTS,
         resolveIdentityPolicy: () => ({ kind: 'authorized' as const, actor: {}, authoritySnapshot: {} }),
       },
     })
+    const absentCard = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/draft/prepare-confirm', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ draftId: 'draft-1' }) }),
+      { callerBinding: { correlation: 'c-002' }, providers: unwired } as never,
+    )
+    expect(await absentCard.json()).toMatchObject({ state: 'prepared' })
     const denied = await handleSageServiceRequest(
-      new Request('dsh-app://app/.sage/draft/convert', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ draftId: 'draft-1' }) }),
+      new Request('dsh-app://app/.sage/draft/convert', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ draftId: 'draft-1', confirmationId: 'cf-absent' }) }),
       { callerBinding: { correlation: 'c-002' }, providers: unwired } as never,
     )
     expect(await denied.json()).toMatchObject({ state: 'denied', code: 'persistence-unavailable', stage: 'create', retryable: true })
     expect(noCustodian).toEqual([])
 
     // A refused gate never builds an intent or reaches the pipeline.
-    const gated = createUnavailableFirstService(null, { draftPrepareConversion: () => ({ state: 'already-converted' }) })
+    const gated = createUnavailableFirstService(null, {
+      draftCustodyPorts: draftCustodyTestPorts({ bindingRef: 'c-002' }),
+      draftPrepareConversion: () => ({ state: 'already-converted' }),
+    })
     const refused = await handleSageServiceRequest(
       new Request('dsh-app://app/.sage/draft/convert', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ draftId: 'draft-1' }) }),
       { callerBinding: { correlation: 'c-002' }, providers: gated } as never,
@@ -298,10 +353,13 @@ describe('the draft routes and the confirm path through the pipeline (ticket 002
     const commit = vi.fn()
     const strictRehydrate = vi.fn(() => undefined)
     const providers = createUnavailableFirstService(null, {
+      draftCustodyPorts: draftCustodyTestPorts({ bindingRef: 'c-002' }),
       draftPrepareConversion: (request) => store.prepareConversion(request.draftId, true),
-      draftBeginAttempt: (request) => { store.beginAttempt(request.draftId, request.correlation) },
+      draftBeginAttempt: (request) => store.beginAttempt(request.draftId, request.correlation) !== undefined,
+      draftMarkDispatched: (request) => store.markDispatched(request.draftId, request.correlation) !== undefined,
       draftNoteAttempt: (request) => { store.noteAttempt(request.draftId, request.correlation, request.state) },
-      draftCommitConversion: commit,
+      draftSettleAttempt: () => { commit(); return true },
+      actionConfirmations: { store: createActionConfirmationStore({ now: () => '2026-10-14T00:00:00.000Z', nextId: () => 'cf-real' }), facts: () => ({ environmentRef: null }) },
       commandPorts: {
         ...PRODUCTION_FAIL_CLOSED_PORTS,
         resolveIdentityPolicy: () => ({ kind: 'authorized' as const, actor: {}, authoritySnapshot: {} }),
@@ -310,11 +368,18 @@ describe('the draft routes and the confirm path through the pipeline (ticket 002
       },
     })
 
+    const realCard = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/draft/prepare-confirm', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ draftId }),
+      }),
+      { callerBinding: { correlation: 'c-002-real-draft' }, providers } as never,
+    )
+    expect(await realCard.json()).toMatchObject({ state: 'prepared' })
     const response = await handleSageServiceRequest(
       new Request('dsh-app://app/.sage/draft/convert', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({ draftId }),
+        body: JSON.stringify({ draftId, confirmationId: 'cf-real' }),
       }),
       { callerBinding: { correlation: 'c-002-real-draft' }, providers } as never,
     )
@@ -367,6 +432,88 @@ describe('the creation attempt: unknown, reconcile, cancel (ticket 003)', () => 
     expect(store.noteAttempt(draftId, 'c-1', 'failed')?.attempt?.state).toBe('failed')
   })
 
+  it('does not replace a pending or unknown attempt when confirmation begins again', async () => {
+    const { store } = await freshStore()
+    const draftId = await fillAndPrepare(store)
+
+    const first = store.beginAttempt(draftId, 'c-1')
+    expect(first?.attempt).toMatchObject({ correlation: 'c-1', state: 'pending' })
+    expect(store.beginAttempt(draftId, 'c-2')).toBeUndefined()
+    const pending = store.list(true)
+    expect(pending.state === 'ready' ? pending.drafts[0]?.attempt : undefined)
+      .toMatchObject({ correlation: 'c-1', state: 'pending' })
+
+    store.noteAttempt(draftId, 'c-1', 'unknown')
+    expect(store.beginAttempt(draftId, 'c-3')).toBeUndefined()
+    const unknown = store.list(true)
+    expect(unknown.state === 'ready' ? unknown.drafts[0]?.attempt : undefined)
+      .toMatchObject({ correlation: 'c-1', state: 'unknown' })
+  })
+
+  it('settles only the matching attempt after a newer confirmation begins', async () => {
+    const { store } = await freshStore()
+    const draftId = await fillAndPrepare(store)
+    store.beginAttempt(draftId, 'c-A')
+    store.cancelAttempt(draftId)
+    store.beginAttempt(draftId, 'c-B')
+
+    expect(store.settleAttempt(draftId, 'c-A', 'matter:A')).toBeUndefined()
+    expect(store.noteAttempt(draftId, 'c-A', 'failed')?.attempt)
+      .toMatchObject({ correlation: 'c-B', state: 'pending' })
+    const current = store.list(true)
+    expect(current.state === 'ready' ? current.drafts[0] : undefined).toMatchObject({
+      status: 'editing', matterRef: null, attempt: { correlation: 'c-B', state: 'pending' },
+    })
+  })
+
+  it('freezes the draft before custody dispatch and allows cancellation only before that boundary', async () => {
+    const { store } = await freshStore()
+    const draftId = await fillAndPrepare(store)
+    store.beginAttempt(draftId, 'c-dispatch')
+    expect(store.markDispatched(draftId, 'c-dispatch')?.attempt?.state).toBe('dispatching')
+    expect(store.prepareConversion(draftId, true)).toEqual({ state: 'attempt-dispatching' })
+    expect(store.update(draftId, { fields: { goal: 'late change' } }, true)).toBeUndefined()
+    expect(store.cancelAttempt(draftId)?.attempt).toMatchObject({ correlation: 'c-dispatch', state: 'dispatching' })
+    expect(store.beginAttempt(draftId, 'c-second')).toBeUndefined()
+    const afterRestart = store.list(true)
+    expect(afterRestart).toMatchObject({ state: 'ready', drafts: [{ draftId, attempt: { state: 'dispatching' } }] })
+    expect(store.settleAttempt(draftId, 'c-dispatch', 'matter:original')?.matterRef).toBe('matter:original')
+  })
+
+  // B1-T3: the legacy settle branch handles attempt records written before the draftVersion /
+  // intentDigest fields were introduced. Such records exist on users' data roots upgraded from
+  // earlier builds; removing this branch would leave those attempts permanently un-settleable.
+  it('settles a legacy attempt that has neither draftVersion nor intentDigest (migration-state compatibility)', async () => {
+    const { store, path: storePath } = await freshStore()
+    const draftId = await fillAndPrepare(store)
+    // Begin a new attempt without the request (no draftVersion/intentDigest).
+    expect(store.beginAttempt(draftId, 'c-legacy')?.attempt).toMatchObject({ correlation: 'c-legacy', state: 'pending' })
+    // Confirm the attempt record has neither field.
+    const pendingGate = store.list(true)
+    const pending = pendingGate.state === 'ready' ? pendingGate.drafts.find((d) => d.draftId === draftId) : undefined
+    expect(pending?.attempt?.draftVersion).toBeUndefined()
+    expect(pending?.attempt?.intentDigest).toBeUndefined()
+    // settle in pending state is allowed for legacy records.
+    expect(store.settleAttempt(draftId, 'c-legacy', 'matter:legacy')?.matterRef).toBe('matter:legacy')
+    const settled = store.list(true)
+    const after = settled.state === 'ready' ? settled.drafts.find((d) => d.draftId === draftId) : undefined
+    expect(after?.status).toBe('converted')
+    expect(after?.matterRef).toBe('matter:legacy')
+  })
+
+  it('rejects unsafe ids at the storage boundary before creating paths', async () => {
+    const { store } = await freshStore()
+    const id = await fillAndPrepare(store)
+    for (const unsafeId of ['draft-../outside', 'draft-./outside', 'draft-/absolute', 'draft-\\u0000', 'draft-' + 'x'.repeat(201)]) {
+      expect(store.update(unsafeId, { fields: { goal: 'unsafe' } }, true)).toBeUndefined()
+      expect(store.prepareConversion(unsafeId, true)).toEqual({ state: 'missing' })
+      expect(store.beginAttempt(unsafeId, 'probe')).toBeUndefined()
+      expect(store.commitConversion(unsafeId, 'matter:unsafe')).toBeUndefined()
+    }
+    const gate = store.list(true)
+    expect(gate).toMatchObject({ state: 'ready', drafts: [{ draftId: id, status: 'editing' }] })
+  })
+
   it('cancels only a pending confirmation, and the draft content is untouched', async () => {
     const { store } = await freshStore()
     const created = store.create('保留这段输入', true)
@@ -398,9 +545,9 @@ describe('the unknown path end to end (US-005/119): inject unknown → reconcile
     clarification: '', history: [], status: 'editing', matterRef: null, attempt: null, complete: true,
     createdAt: 'x', updatedAt: 'x', ...overrides,
   })
-  const convertBody = JSON.stringify({ draftId: 'draft-1' })
+  let conversionConfirmationId: string | undefined
   const route = (path: string, providers: ReturnType<typeof createUnavailableFirstService>) => handleSageServiceRequest(
-    new Request(`dsh-app://app${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: path === '/.sage/draft/convert' ? convertBody : JSON.stringify({ draftId: 'draft-1' }) }),
+    new Request(`dsh-app://app${path}`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(path === '/.sage/draft/convert' ? { draftId: 'draft-1', confirmationId: conversionConfirmationId } : { draftId: 'draft-1' }) }),
     { callerBinding: { correlation: 'c-003' }, providers } as never,
   )
 
@@ -411,9 +558,11 @@ describe('the unknown path end to end (US-005/119): inject unknown → reconcile
     const providers = createUnavailableFirstService(null, {
       draftList: () => ({ state: 'unlocked', drafts: [draft] as never }),
       draftPrepareConversion: () => ({ state: 'ready', request: { draftId: 'draft-1', matterId: 'draft:draft-1', revisionId: 'draft-revision:1', payload: { goal: 'g', deliverable: 'd', responsibleParty: 'r' } } }),
-      draftBeginAttempt: ({ correlation }) => { draft = { ...draft, attempt: { correlation, at: 't', state: 'pending' } }; events.push('begin') },
+      draftBeginAttempt: ({ correlation }) => { draft = { ...draft, attempt: { correlation, at: 't', state: 'pending' } }; events.push('begin'); return true },
+      draftMarkDispatched: () => true,
       draftNoteAttempt: ({ state }) => { draft = { ...draft, attempt: { ...(draft.attempt as object), state } }; events.push(`note:${state}`) },
-      draftCommitConversion: ({ matterRef }) => { draft = { ...draft, status: 'converted', matterRef, attempt: null }; events.push('commit') },
+      draftSettleAttempt: ({ matterRef }) => { draft = { ...draft, status: 'converted', matterRef, attempt: null }; events.push('commit'); return true },
+      actionConfirmations: { store: createActionConfirmationStore({ now: () => '2026-10-14T00:00:00.000Z', nextId: () => 'cf-unknown' }), facts: () => ({ environmentRef: null }) },
       commandPorts: {
         ...PRODUCTION_FAIL_CLOSED_PORTS,
         resolveIdentityPolicy: () => ({ kind: 'authorized' as const, actor: {}, authoritySnapshot: {} }),
@@ -438,6 +587,8 @@ describe('the unknown path end to end (US-005/119): inject unknown → reconcile
       }),
     })
 
+    expect(await (await route('/.sage/draft/prepare-confirm', providers)).json()).toMatchObject({ state: 'prepared' })
+    conversionConfirmationId = 'cf-unknown'
     const converted = await (await route('/.sage/draft/convert', providers)).json() as Record<string, unknown>
     expect(converted).toMatchObject({ state: 'unknown', draftId: 'draft-1' })
     const correlation = (draft.attempt as { correlation: string }).correlation

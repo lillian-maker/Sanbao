@@ -93,6 +93,14 @@ describe('reading the list through the bridge', () => {
     expect(status.entries.map((item) => item.workspaceId)).toEqual(['a', 'b'])
   })
 
+  it('does not turn an increment without a baseline into a readable registry', async () => {
+    const status = await readWorkspaceList(async (_endpoint, _payload, onFrame) => {
+      onFrame({ type: 'upsert', workspace: entry('a') })
+      return { ok: true, result: { frames: 1 } }
+    })
+    expect(status).toMatchObject({ state: 'unavailable', entries: [], order: [], frames: 1 })
+  })
+
   it('counts frames it cannot parse on the real read path, not just in the helper', async () => {
     const frames = [baseline(['a']), { type: 'upsert', workspace: { workspaceId: 'broken' } }, { type: 'mystery' }]
     const status = await readWorkspaceList(async (_endpoint, _payload, onFrame) => {

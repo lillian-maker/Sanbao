@@ -28,6 +28,7 @@ import type { ProtectedEffectAdmissionPorts } from '../appservice/protected-effe
 import { startAttempt, type BusinessMatter } from '../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../domain/business-matter-codec.js'
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
+import { isIdleFirstSend, type SessionSendState } from './session-prompt-dispatch.js'
 import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from './publication-bundle.js'
 import { matrixBytesReference } from './session-prompt-evaluation-evidence.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
@@ -43,6 +44,8 @@ export interface SessionPromptPersistenceOptions extends SessionPromptReverifyRe
    *  recorded (`null` = observed, none exists). `undefined` = the fold was unreadable — the
    *  attempt may not be recorded without its closure baseline, so the step fails closed. */
   readonly readObservedTurnEndEdge: (matterRef: string) => Promise<string | null | undefined>
+  /** Bound channel state at attempt creation. Missing read means no P0 send attempt. */
+  readonly readSendState?: (matterRef: string) => Promise<SessionSendState | undefined>
   readonly now: () => string
 }
 
@@ -63,6 +66,16 @@ export function createSessionPromptPersistencePort(
 
     const table = ACTION_AUTHORITY_TABLE[intent.operation]
     if (table === undefined) return { state: 'unavailable' }
+    if (intent.operation === 'session.send') {
+      if (intent.payload.mode !== undefined && intent.payload.mode !== 'queue') return { state: 'unavailable' }
+      let sendState: SessionSendState | undefined
+      try {
+        sendState = await options.readSendState?.(context.matterRef)
+      } catch {
+        return { state: 'unavailable' }
+      }
+      if (!isIdleFirstSend(sendState)) return { state: 'unavailable' }
+    }
     const declaring = bundle.snapshot.entries.filter((candidate) => candidate.actionRequirements
       .some((action) => action.actionScope === table.actionScope))
     const requirement = declaring.length === 1 ? declaring[0] : undefined
@@ -91,6 +104,15 @@ export function createSessionPromptPersistencePort(
     // cannot yield a baseline; recording the attempt anyway would leave it unadjudicable.
     const observedTurnEndEdge = await options.readObservedTurnEndEdge(context.matterRef)
     if (observedTurnEndEdge === undefined) return { state: 'unavailable' }
+    if (intent.operation === 'session.send') {
+      let sendState: SessionSendState | undefined
+      try {
+        sendState = await options.readSendState?.(context.matterRef)
+      } catch {
+        return { state: 'unavailable' }
+      }
+      if (!isIdleFirstSend(sendState)) return { state: 'unavailable' }
+    }
 
     // The domain kernel authors the event payload; anything it refuses stays unwritten.
     let next: BusinessMatter

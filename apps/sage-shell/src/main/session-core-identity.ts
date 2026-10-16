@@ -77,13 +77,22 @@ export function createSessionCoreIdentityPort(
     if (ACTION_AUTHORITY_TABLE[intent.operation] === undefined) return { state: 'unavailable' }
     const session = options.vault.identitySession()
     const load = loadOrganizationPolicy(policyInput)
+    // P0-5-T2a: name the cause instead of flattening into the generic `unavailable`/`denied`.
+    // A missing policy file and a malformed one are different answers, and the route layer must
+    // be able to tell "no policy provisioned" apart from "no identity/context".
+    if (load.kind === 'unavailable') return { state: 'unavailable', code: 'policy-provider-unavailable' }
+    if (load.kind === 'invalid') return { state: 'denied', code: 'policy-snapshot-invalid' }
     const assembled = assembleSessionCoreAuthorizationRequest({
       operation: intent.operation,
       sessionRef: session?.sessionRef ?? null,
-      organizationRef: load.kind === 'loaded' ? load.policy.organizationId : null,
+      organizationRef: load.policy.organizationId,
     })
     if (assembled.kind !== 'request') return { state: 'unavailable' }
     const resolution = runtime.resolve(assembled.request)
+    // Deliberately bare `denied`: the ticket names the *policy-provisioning* causes only
+    // (`policy-provider-unavailable` / `policy-snapshot-invalid`). A definite denial is already
+    // distinguishable by its state, and forwarding every kernel denial code would widen the
+    // public surface far past what P0-5-T2a asks for.
     if (resolution.kind !== 'authorized') return { state: 'denied' }
     return { state: 'allowed', value: sessionCoreIdentityFacts(resolution) }
   }

@@ -17,7 +17,7 @@ export const allowProjectionReadForTest: ProjectionReadRouteRunner = async (_int
     contextGeneration: 1,
     frameGeneration: 1,
   })
-  return { state: 'read', correlation: 'test-projection-read', value }
+  return { state: 'read', correlation: 'test-projection-read', value: value instanceof Response ? value : value.commit() }
 }
 
 export function withProjectionReadTestAdmission<T extends ServiceProviders>(providers: T): T {

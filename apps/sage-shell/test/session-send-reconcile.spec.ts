@@ -21,6 +21,7 @@ import { encodeBusinessMatterEvents } from '../src/domain/business-matter-codec.
 import { openBusinessMatterEventStore } from '../src/persistence/business-matter-event-store.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
 
+const CALLER_CORRELATION = 'caller:session-core'
 const MATTER_ID = 'matter:sage.send-reconcile-1'
 const REVISION_ID = 'revision:1'
 type Fold = { readonly state: 'read' | 'no-session' | 'unavailable', readonly execution: 'idle' | 'executing', readonly lastTurnEnd: string | null, readonly lastTurnEndEdge: string | null }
@@ -105,6 +106,20 @@ async function temporaryRoot(name: string) {
   return { root, home }
 }
 
+function readPage(throughSeq: number) {
+  const turn = throughSeq + 1
+  return {
+    sessionId: 'session:bound',
+    hasMore: false,
+    records: [
+      { type: 'event', event: { type: 'turn/start', seq: throughSeq - 3, data: { turn } } },
+      { type: 'event', event: { type: 'user/message', seq: throughSeq - 2, data: { role: 'user', source: { kind: 'user', rpcId: 'req-sage.reconcile-1' } } } },
+      { type: 'event', event: { type: 'assistant/message', seq: throughSeq - 1, data: { turn, message: { content: [{ type: 'text', text: 'durable reply' }] } } } },
+      { type: 'event', event: { type: 'turn/end', seq: throughSeq, data: { turn, reason: { kind: 'completed' } } } },
+    ],
+  }
+}
+
 function harness(
   paths: ReturnType<typeof resolveSagePaths>,
   fold: Fold,
@@ -113,7 +128,12 @@ function harness(
   const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
   cleanups.push(() => attempts.close())
   const close = overrides?.close
-    ?? createSessionTurnClose({ attempts, now: () => '2026-10-12T00:00:01.000Z' })
+    ?? createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }) => readPage(throughSeq),
+      readPersistedTurnEnd: async () => true,
+    })
   const readChannel = vi.fn(async (): Promise<Fold> => fold)
   const reconcile = createSessionSendReconcile({ attempts, readChannel, close })
   return { attempts, close, readChannel, reconcile }
@@ -142,6 +162,25 @@ describe('the send-path reconcile fallback (ADR-0293 alternative C)', () => {
     expect(projection.activeAttemptId).toBeUndefined()
     expect(projection.attempts.map((attempt) => attempt.status)).toEqual(['succeeded'])
     expect(matter.events.at(-1)?.type).toBe('attempt-succeeded')
+  })
+
+  it('keeps the Attempt open when the fold edge lacks same-request durable content', async () => {
+    const { root, home } = await temporaryRoot('no-durable-reply')
+    const { paths, store } = await seededWithActiveAttempt(root, home)
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    cleanups.push(() => attempts.close())
+    const close = createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }) => ({
+        ...readPage(throughSeq),
+        records: readPage(throughSeq).records.filter((record) => record.event.type !== 'assistant/message'),
+      }),
+      readPersistedTurnEnd: async () => true,
+    })
+    const { reconcile } = harness(paths, { state: 'read', execution: 'idle', lastTurnEnd: 'completed', lastTurnEndEdge: '12:completed' }, { close })
+    await reconcile({ matterRef: MATTER_ID })
+    expect(projectBusinessMatter(loadedMatter(store)).activeAttemptId).toBe('attempt:sage.reconcile-1')
   })
 
   it('never appends while the turn is still executing', async () => {
@@ -228,6 +267,26 @@ describe('the send route rides the reconcile before prepare (composition)', () =
     const providers = createUnavailableFirstService(null, {
       reconcileSessionAttempt: options.reconcile as never,
       ...(options.prepare === undefined ? {} : { prepareSessionPrompt: options.prepare as never }),
+      // P0-5-T2b: `sendSessionPrompt` now runs the front-port precheck before these two repairs,
+      // so an unwired deployment refuses at the caller step and never reaches the reconcile. These
+      // are the minimum ports that let the precheck pass — the reconcile/prepare spies stay the
+      // subject of these cases.
+      protectedEffectPorts: {
+        verifyCaller: async () => ({ state: 'allowed', value: { bindingRef: CALLER_CORRELATION } }),
+        resolveActiveContext: async () => ({
+          state: 'allowed',
+          value: {
+            scope: 'request',
+            callerBindingRef: CALLER_CORRELATION,
+            sessionRef: 'session:reconcile',
+            matterRef: MATTER_ID,
+            revisionRef: REVISION_ID,
+            generation: '1',
+          },
+        }),
+        matchCandidate: async () => ({ state: 'allowed', value: { candidateRef: 'candidate:reconcile' } }),
+        resolveIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'decision:1', actorScopeRef: 'actor:1' } }),
+      },
     })
     return handleSageServiceRequest(new Request('dsh-app://app/.sage/session/send', {
       method: 'POST',

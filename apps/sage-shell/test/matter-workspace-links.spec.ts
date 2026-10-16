@@ -71,7 +71,24 @@ describe('the trail is the store', () => {
     expect(bytes.trim().split('\n')).toHaveLength(4)
   })
 
-  it('refuses to make an unlinked workspace the default, and folds a corrupt trail to nothing', async () => {
+  it('does not append a second record for the same link or default request', async () => {
+    const { store, dir } = await freshStore()
+    const link = { matterRef: 'receipt:1', workspaceRef: 'ws-1', workspacePath: '/a', actorRef: 'actor:one' }
+    store.link(link)
+    store.link(link)
+    store.setDefault({ matterRef: 'receipt:1', workspaceRef: 'ws-1', actorRef: 'actor:one' })
+    store.setDefault({ matterRef: 'receipt:1', workspaceRef: 'ws-1', actorRef: 'actor:one' })
+    const current = store.snapshot()
+    expect(current.trail.map(({ action }) => action)).toEqual(['linked', 'default-set'])
+    store.clearDefault({ matterRef: 'receipt:1', actorRef: 'actor:one' })
+    store.clearDefault({ matterRef: 'receipt:1', actorRef: 'actor:one' })
+    store.unlink({ matterRef: 'receipt:1', workspaceRef: 'ws-1', actorRef: 'actor:one' })
+    store.unlink({ matterRef: 'receipt:1', workspaceRef: 'ws-1', actorRef: 'actor:one' })
+    expect(store.snapshot().trail.map(({ action }) => action)).toEqual(['linked', 'default-set', 'default-cleared', 'unlinked'])
+    expect((await readFile(join(dir, 'trail.jsonl'), 'utf8')).trim().split('\n')).toHaveLength(4)
+  })
+
+  it('refuses to make an unlinked workspace the default and fails closed for corrupt history', async () => {
     const { store, dir } = await freshStore()
     store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-1', workspacePath: '/a', actorRef: 'session:verified' })
     store.setDefault({ matterRef: 'receipt:1', workspaceRef: 'ws-9', actorRef: 'session:verified' })
@@ -80,7 +97,22 @@ describe('the trail is the store', () => {
     const { writeFileSync } = await import('node:fs')
     writeFileSync(join(dir, 'trail.jsonl'), '{"linkId":"x"\nnot json\n')
     const state = store.snapshot()
-    expect(state.links).toEqual([])
+    expect(state).toMatchObject({ state: 'unavailable', links: [], trail: [] })
+  })
+
+  it('clears a default with a valid trail record and never treats corrupt history as an empty set', async () => {
+    const { store, dir } = await freshStore()
+    store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-1', workspacePath: '/a', actorRef: 'session:verified' })
+    store.setDefault({ matterRef: 'receipt:1', workspaceRef: 'ws-1', actorRef: 'session:verified' })
+    const cleared = store.clearDefault({ matterRef: 'receipt:1', actorRef: 'session:verified' })
+    expect(cleared).toMatchObject({ state: 'read', links: [{ workspaceRef: 'ws-1', isDefault: false }] })
+    expect(cleared.trail.at(-1)).toMatchObject({ action: 'default-cleared', matterRef: 'receipt:1' })
+    expect(cleared.trail.at(-1)).not.toHaveProperty('workspaceRef')
+    const { writeFileSync } = await import('node:fs')
+    writeFileSync(join(dir, 'trail.jsonl'), '{bad json\n')
+    expect(store.snapshot()).toMatchObject({ state: 'unavailable', links: [], trail: [] })
+    expect(store.defaultOf('receipt:1')).toBeUndefined()
+    expect(() => store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-2', workspacePath: '/b', actorRef: 'session:verified' })).toThrow()
   })
 
   it('folds a hand-written trail the same way (the fold is the only reader)', () => {
@@ -99,7 +131,7 @@ describe('the trail is the store', () => {
 })
 
 describe('the link route and its assertions', () => {
-  it('posts the three named actions and refuses anything else before any provider runs', async () => {
+  it('parses the three named link actions but refuses raw provider calls without admission', async () => {
     const seen: string[] = []
     const providers = createUnavailableFirstService(null, {
       matterLinkApply: (request) => {
@@ -107,16 +139,15 @@ describe('the link route and its assertions', () => {
         return { state: 'read', links: [], trail: [] }
       },
     })
-    expect((await post(JSON.stringify({ action: 'link', matterRef: 'receipt:1', workspaceRef: 'ws-1' }), providers)).status).toBe(200)
-    expect((await post(JSON.stringify({ action: 'unlink', matterRef: 'receipt:1', workspaceRef: 'ws-1' }), providers)).status).toBe(200)
-    expect((await post(JSON.stringify({ action: 'set-default', matterRef: 'receipt:1', workspaceRef: 'ws-1' }), providers)).status).toBe(200)
-    expect((await post(JSON.stringify({ action: 'set-default', matterRef: 'receipt:1' }), providers)).status).toBe(200)
-    expect(seen).toEqual([
-      'link:receipt:1:ws-1',
-      'unlink:receipt:1:ws-1',
-      'set-default:receipt:1:ws-1',
-      'set-default:receipt:1:',
-    ])
+    for (const candidate of [
+      { action: 'link', matterRef: 'receipt:1', workspaceRef: 'ws-1' },
+      { action: 'unlink', matterRef: 'receipt:1', workspaceRef: 'ws-1' },
+      { action: 'set-default', matterRef: 'receipt:1', workspaceRef: 'ws-1' },
+      { action: 'set-default', matterRef: 'receipt:1' },
+    ]) {
+      expect(await (await post(JSON.stringify(candidate), providers)).json()).toMatchObject({ state: 'unavailable' })
+    }
+    expect(seen).toEqual([])
 
     const refused: string[] = [
       'not json',
@@ -129,9 +160,9 @@ describe('the link route and its assertions', () => {
     for (const body of refused) {
       expect((await post(body, providers)).status, body).toBe(400)
     }
-    expect(seen).toHaveLength(4)
+    expect(seen).toHaveLength(0)
     expect(await (await post(JSON.stringify({ action: 'link', matterRef: 'm', workspaceRef: 'w' }), createUnavailableFirstService(null, {}))).json())
-      .toEqual({ state: 'unavailable', links: [], trail: [] })
+      .toMatchObject({ state: 'unavailable', links: [], trail: [] })
   })
 
   it('blocks a dispatch whose default environment is gone, without running the pipeline', async () => {

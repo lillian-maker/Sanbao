@@ -1,55 +1,169 @@
-/** ADR-0293: turn-end closure of the session-family attempt.
- *
- *  A real send leaves the attempt active (persist starts it; dispatch v1 writes no closure).
- *  Without closure the matter is single-shot: the next send fails closed on `active-attempt`.
- *  This main-owned runner closes the attempt when the SESSION fold reports a terminal turn end —
- *  the observable fact the fold already produces.
- *
- *  Closure styles are deliberately split by governance weight:
- *  - `completed` -> `attempt-succeeded`: the light terminal event (this ADR). No artifact and no
- *    receipt ride a normal turn; the matter returns to `evidence`, ready for the next attempt in
- *    the same revision. The artifact/receipt review path stays available for matters that need
- *    it (human verdict), untouched.
- *  - `error` / `max-tokens` / `aborted` -> the existing `attempt-failed` (source `runtime`); the
- *    matter enters `failed-retry`, whose re-entry ceremony already exists.
- *  - `blocked` and unknown kinds: the attempt stays open (no honest terminal meaning yet;
- *    registered as an adjudication item in ADR-0293).
- *
- *  The runner is observation-driven and idempotent: the appendId binds
- *  `turn-close:<attemptId>:<kind>` and a second observation of the same edge finds no active
- *  attempt and returns. It never throws to its caller — the observer path is fire-and-forget.
- *
- *  ADR-0296 closure-evidence scoping (the single home for both callers): an edge may close the
- *  attempt only when it DIFFERS from the baseline recorded when the attempt started. An edge
- *  equal to the baseline was already the fold's state before dispatch — it proves nothing about
- *  this attempt's turn (the stale-edge hole). An attempt with no recorded baseline (legacy
- *  record) is never auto-closed.
- */
+/** Main-owned closure of a session attempt (ADR-0293/0296/0347).
+ *  A bounded page binds the turn end to the attempt's request and assistant text.
+ *  A separate persisted-prefix check proves the end event is durable before closure. */
 import { failAttempt, projectBusinessMatter, succeedAttempt } from '../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../domain/business-matter-codec.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
+import { sessionRequestIdForAttempt } from './session-prompt-dispatch.js'
 
+/** The existing session/page bridge response for a bound matter's session. */
+export interface SessionTurnPage {
+  readonly sessionId: string
+  readonly records: readonly unknown[]
+  readonly hasMore: boolean
+}
+
+/** Only a proven append returns true. A false result leaves the observer cursor retryable. */
 export type SessionTurnClose = (request: {
   readonly matterRef: string
   readonly endKind: string
-  /** ADR-0296: the observed edge (`${cursor}:${kind}`) the close decision rides on. */
   readonly edge: string
-}) => Promise<void>
+}) => Promise<boolean>
 
 export interface SessionTurnCloseOptions {
   readonly attempts: SessionPromptAttemptStorePort
   readonly now: () => string
+  /** Current-pin session/page over the main-owned matter → session binding; absence fails closed. */
+  readonly readDurablePage?: (request: {
+    readonly matterRef: string
+    readonly throughSeq: number
+    readonly beforeSeq?: number
+    readonly maxMessages: number
+  }) => Promise<SessionTurnPage | undefined>
+  /** Physical session storage must contain this exact turn end before the domain event is appended. */
+  readonly readPersistedTurnEnd?: (request: {
+    readonly matterRef: string
+    readonly sessionId: string
+    readonly endSeq: number
+    readonly endKind: string
+  }) => Promise<boolean>
 }
 
+const MAX_PAGES = 8
+const MAX_MESSAGES = 200
 const SUCCESS_KINDS = new Set(['completed'])
 const FAILURE_KINDS = new Set(['error', 'max-tokens', 'aborted'])
 
+function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function turnOf(value: unknown): number | undefined {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined
+}
+
+function eventOf(record: unknown): Readonly<Record<string, unknown>> | undefined {
+  return isRecord(record) && record.type === 'event' && isRecord(record.event) ? record.event : undefined
+}
+
+/** The pin packs consecutive assistant deltas into one page record. They count for cursor
+ * ordering, but never serve as a durable assistant/message or a request identity. */
+function recordRange(record: unknown): {
+  readonly firstSeq: number
+  readonly lastSeq: number
+  readonly event?: Readonly<Record<string, unknown>>
+  readonly chunkTurn?: number
+} | undefined {
+  const event = eventOf(record)
+  if (event !== undefined) {
+    const seq = turnOf(event.seq)
+    return seq === undefined ? undefined : { firstSeq: seq, lastSeq: seq, event }
+  }
+  if (!isRecord(record) || record.type !== 'chunks' || !isRecord(record.event)) return undefined
+  const chunk = record.event
+  if (chunk.type !== 'chunkrow/text-chunks' && chunk.type !== 'chunkrow/reasoning-chunks'
+    && chunk.type !== 'chunkrow/tool-call-chunks') return undefined
+  const firstSeq = turnOf(chunk.seq)
+  const data = isRecord(chunk.data) ? chunk.data : undefined
+  const chunkTurn = turnOf(data?.turn)
+  const parts = chunk.type === 'chunkrow/tool-call-chunks' ? data?.args : data?.texts
+  const gaps = data?.dt
+  if (firstSeq === undefined || chunkTurn === undefined || !Array.isArray(parts)
+    || parts.length === 0 || parts.length > 4096 || !parts.every((part) => typeof part === 'string')
+    || !Array.isArray(gaps) || gaps.length !== parts.length - 1
+    || !gaps.every((gap) => typeof gap === 'number' && Number.isSafeInteger(gap))) return undefined
+  const lastSeq = firstSeq + parts.length - 1
+  return Number.isSafeInteger(lastSeq) ? { firstSeq, lastSeq, chunkTurn } : undefined
+}
+
+function reasonOf(data: Readonly<Record<string, unknown>>): string | undefined {
+  const reason = data.reason
+  if (isRecord(reason) && typeof reason.kind === 'string') return reason.kind
+  return typeof reason === 'string' ? reason : undefined
+}
+
+/** The page is bounded and complete before any reply is credited to the attempt. */
+async function hasMatchingTurn(
+  readPage: NonNullable<SessionTurnCloseOptions['readDurablePage']>,
+  matterRef: string,
+  endSeq: number,
+  endKind: string,
+  attemptId: string,
+): Promise<string | undefined> {
+  let sessionId: string | undefined
+  let beforeSeq: number | undefined
+  let upperSeq = endSeq + 1
+  let turn: number | undefined
+  let assistantSeq: number | undefined
+  let requestSeq: number | undefined
+  for (let index = 0; index < MAX_PAGES; index++) {
+    const page = await readPage({ matterRef, throughSeq: endSeq, ...(beforeSeq === undefined ? {} : { beforeSeq }), maxMessages: MAX_MESSAGES })
+    if (page === undefined || typeof page.sessionId !== 'string' || page.sessionId === ''
+      || (sessionId !== undefined && sessionId !== page.sessionId)
+      || !Array.isArray(page.records) || page.records.length > 4096 || typeof page.hasMore !== 'boolean') return undefined
+    sessionId = page.sessionId
+    const earliest = recordRange(page.records[0])
+    if (page.hasMore && (earliest === undefined || (beforeSeq !== undefined && earliest.firstSeq >= beforeSeq)
+      || earliest.firstSeq === 0)) return undefined
+    for (let recordIndex = page.records.length - 1; recordIndex >= 0; recordIndex--) {
+      const range = recordRange(page.records[recordIndex])
+      if (range === undefined || range.lastSeq >= upperSeq || range.lastSeq > endSeq) return undefined
+      upperSeq = range.firstSeq
+      const event = range.event
+      if (event === undefined) {
+        if (turn === undefined || range.chunkTurn !== turn) return undefined
+        continue
+      }
+      const seq = range.firstSeq
+      const data = isRecord(event.data) ? event.data : undefined
+      if (turn === undefined) {
+        if (seq !== endSeq || event.type !== 'turn/end' || data === undefined || reasonOf(data) !== endKind) return undefined
+        turn = turnOf(data.turn)
+        if (turn === undefined) return undefined
+        continue
+      }
+      if (event.type === 'turn/start') {
+        return data !== undefined && turnOf(data.turn) === turn && requestSeq !== undefined
+          && (endKind !== 'completed' || (assistantSeq !== undefined && assistantSeq > requestSeq))
+          ? sessionId : undefined
+      }
+      if (event.type === 'assistant/message' && data !== undefined && turnOf(data.turn) === turn && data.interrupted !== true) {
+        const message = isRecord(data.message) ? data.message : undefined
+        if (message !== undefined && Array.isArray(message.content) && message.content.some((part: unknown) =>
+          isRecord(part) && part.type === 'text' && typeof part.text === 'string' && part.text.trim() !== '')) assistantSeq = seq
+      }
+      if (event.type === 'user/message' && data !== undefined) {
+        const source = isRecord(data.source) ? data.source : undefined
+        if (source?.kind === 'user' && source.rpcId === sessionRequestIdForAttempt(attemptId)) requestSeq = seq
+      }
+    }
+    if (!page.hasMore) return undefined
+    beforeSeq = earliest!.firstSeq
+  }
+  return undefined
+}
+
 export function createSessionTurnClose(options: SessionTurnCloseOptions): SessionTurnClose {
   return async ({ matterRef, endKind, edge }) => {
-    if (!SUCCESS_KINDS.has(endKind) && !FAILURE_KINDS.has(endKind)) return
+    if (!SUCCESS_KINDS.has(endKind) && !FAILURE_KINDS.has(endKind)) return false
+    if (options.readDurablePage === undefined || options.readPersistedTurnEnd === undefined) return false
+    const suffix = `:${endKind}`
+    if (!edge.endsWith(suffix)) return false
+    const endSeq = turnOf(Number(edge.slice(0, -suffix.length)))
+    if (endSeq === undefined || String(endSeq) !== edge.slice(0, -suffix.length)) return false
 
     const readMatter = options.attempts.readMatter(matterRef)
-    if (readMatter === undefined || 'denied' in readMatter) return
+    if (readMatter === undefined || 'denied' in readMatter) return false
     let attemptId: string | undefined
     let reviewRequired = false
     let edgeIsNew = false
@@ -57,22 +171,28 @@ export function createSessionTurnClose(options: SessionTurnCloseOptions): Sessio
       const projection = projectBusinessMatter(readMatter.matter)
       attemptId = projection.activeAttemptId
       const attempt = projection.attempts.find((item) => item.attemptId === attemptId)
-      // ADR-0296: only an edge NEWER than the attempt's start baseline is evidence about this
-      // attempt's turn. Equal edge (stale re-observation) or absent baseline proves nothing.
+      const baseline = attempt?.observedTurnEndEdge
+      const baselineSeq = baseline === null || baseline === undefined ? -1 : Number(baseline.split(':', 1)[0])
       edgeIsNew = attempt !== undefined
-        && attempt.observedTurnEndEdge !== undefined
-        && attempt.observedTurnEndEdge !== edge
-      // ADR-0295 strategy split: an attempted scope whose revision policy demands a decision
-      // keeps the review path (artifact/receipt) — a completed turn must NOT light-close it.
+        && baseline !== undefined
+        && (baseline === null || (/^(0|[1-9][0-9]*):[^:]+$/u.test(baseline) && Number.isSafeInteger(baselineSeq)))
+        && endSeq > baselineSeq
       const revision = projection.revisions.find((item) => item.revisionId === projection.currentRevisionId)
       reviewRequired = revision !== undefined && (attempt?.actionScopes ?? []).some((scope) =>
         revision.actionPolicies.some((policy) => policy.actionScope === scope && policy.requiresDecision === true))
     } catch {
-      return
+      return false
     }
-    if (attemptId === undefined) return
-    if (!edgeIsNew) return
-    if (SUCCESS_KINDS.has(endKind) && reviewRequired) return
+    if (attemptId === undefined || !edgeIsNew) return false
+    if (SUCCESS_KINDS.has(endKind) && reviewRequired) return false
+
+    try {
+      const sessionId = await hasMatchingTurn(options.readDurablePage, matterRef, endSeq, endKind, attemptId)
+      if (sessionId === undefined) return false
+      if (!await options.readPersistedTurnEnd({ matterRef, sessionId, endSeq, endKind })) return false
+    } catch {
+      return false
+    }
 
     const occurredAt = options.now()
     let next
@@ -92,7 +212,7 @@ export function createSessionTurnClose(options: SessionTurnCloseOptions): Sessio
             impact: '本次回合未完成；同一事项的再次发送需先重新确认修订。',
           })
     } catch {
-      return
+      return false
     }
 
     const events = encodeBusinessMatterEvents(next).slice(readMatter.matter.events.length).map((event) => ({
@@ -103,18 +223,18 @@ export function createSessionTurnClose(options: SessionTurnCloseOptions): Sessio
       occurredAt: event.occurredAt,
       payloadBytes: event.payloadBytes.slice(),
     }))
-    if (events.length === 0) return
+    if (events.length === 0) return false
 
     try {
-      options.attempts.appendRevision({
+      const appended = options.attempts.appendRevision({
         matterId: matterRef,
         expectedVersion: { kind: 'exact', value: readMatter.version },
         appendId: `turn-close:${attemptId}:${endKind}`,
         events,
       })
+      return appended.kind === 'appended' || appended.kind === 'replayed'
     } catch {
-      // Fire-and-forget observer path: a failed close leaves the attempt active, which the
-      // next send surfaces as the honest active-attempt refusal.
+      return false
     }
   }
 }

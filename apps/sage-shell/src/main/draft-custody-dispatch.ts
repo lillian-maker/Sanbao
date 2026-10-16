@@ -8,7 +8,13 @@
  *  -> outcome-unknown. No retry happens here.
  */
 import type { DraftStatus } from '../appservice/contracts.js'
-import type { DraftCustodyAdmissionPorts } from '../appservice/draft-custody-admission.js'
+import {
+  isDeviceDraftId,
+  isDraftCustodyCandidate,
+  type DraftCustodyAdmissionPorts,
+  type DraftCustodyContext,
+  type DraftCustodyIntent,
+} from '../appservice/draft-custody-admission.js'
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 
 export interface DraftCustodyDispatchOptions {
@@ -20,15 +26,16 @@ export interface DraftCustodyDispatchOptions {
     readonly selectedEntryIds?: readonly string[]
   }) => DraftStatus | undefined
   readonly cancel: (request: { readonly draftId: string }) => DraftStatus | undefined
-  readonly reconcile: (request: { readonly draftId: string }) => Promise<
+  readonly reconcile: (request: { readonly draftId: string, readonly correlation: string }) => Promise<
     | { readonly state: 'settled', readonly matterRef: string }
     | { readonly state: 'failed', readonly code: string }
     | { readonly state: 'unknown', readonly code: string }
     | undefined
   >
   /** The settled conversion's durable receipt and the failed attempt's note (same store). */
-  readonly commitConversion: (request: { readonly draftId: string, readonly matterRef: string }) => void
-  readonly noteAttempt: (request: { readonly draftId: string, readonly state: 'failed' }) => void
+  readonly commitConversion: (request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) => boolean
+  readonly noteAttempt: (request: { readonly draftId: string, readonly correlation: string, readonly state: 'failed' }) => boolean
+  readonly readAttemptCorrelation: (draftId: string) => string | undefined
   /** Live reads for the pre-call re-verification; missing facts fail closed. */
   readonly readContext: () => {
     readonly sessionRef: string
@@ -39,6 +46,8 @@ export interface DraftCustodyDispatchOptions {
   } | null
   readonly readIdentitySession: () => { readonly sessionRef: string } | null
   readonly readFrame: () => { readonly generation: number, readonly ready: boolean, readonly contaminated: boolean } | undefined
+  /** Re-evaluate the operation grant after a reconcile await before committing a receipt. */
+  readonly recheckIdentityPolicy?: NonNullable<DraftCustodyAdmissionPorts['resolveIdentityPolicy']>
 }
 
 function isRef(value: unknown): value is string {
@@ -73,7 +82,7 @@ function prepare(operation: string, payload: Readonly<Record<string, unknown>>):
   }
   if (operation === 'draft.update') {
     const draftId = payload.draftId
-    if (!isRef(draftId)) return undefined
+    if (!isDeviceDraftId(draftId)) return undefined
     const fields = payload.fields
     if (fields !== undefined) {
       if (typeof fields !== 'object' || fields === null || Array.isArray(fields)) return undefined
@@ -99,36 +108,62 @@ function prepare(operation: string, payload: Readonly<Record<string, unknown>>):
   }
   if (operation === 'draft.cancel' || operation === 'draft.reconcile') {
     const draftId = payload.draftId
-    if (!isRef(draftId)) return undefined
+    if (!isDeviceDraftId(draftId)) return undefined
     return operation === 'draft.cancel' ? { op: 'draft.cancel', draftId } : { op: 'draft.reconcile', draftId }
   }
   return undefined
 }
 
+function scopeMatchesIntent(intent: DraftCustodyIntent, context: DraftCustodyContext): boolean {
+  if (!isDraftCustodyCandidate(intent)) return false
+  return context.scope === 'device-draft'
+    ? intent.candidate.kind === 'device-draft'
+    : intent.candidate.kind === 'active-session'
+}
+
+function hasFreshLiveFacts(
+  options: DraftCustodyDispatchOptions,
+  context: DraftCustodyContext,
+): boolean {
+  const identitySession = options.readIdentitySession()
+  if (identitySession === null || identitySession.sessionRef !== context.sessionRef) return false
+
+  const frame = options.readFrame()
+  if (frame === undefined || !frame.ready || frame.contaminated) return false
+
+  if (context.scope === 'device-draft') {
+    return frame.generation === context.frameGeneration
+  }
+
+  const live = options.readContext()
+  return live !== null
+    && live.sessionRef === context.sessionRef
+    && live.matterRef === context.matterRef
+    && live.revisionRef === context.revisionRef
+    && live.contextGeneration === Number(context.generation)
+    && frame.generation === live.frameGeneration
+}
+
 export function createDraftCustodyDispatchPort(
   options: DraftCustodyDispatchOptions,
 ): NonNullable<DraftCustodyAdmissionPorts['dispatch']> {
-  return async ({ intent, context }) => {
+  return async ({ intent, correlation, caller, context, candidate }) => {
     if (ACTION_AUTHORITY_TABLE[intent.operation] === undefined) return { state: 'not-dispatched' }
+    if (!scopeMatchesIntent(intent, context) || !isRef(candidate.candidateRef)) return { state: 'not-dispatched' }
 
     const prepared = prepare(intent.operation, intent.payload)
-    if (prepared === undefined) return { state: 'not-dispatched' }
-
-    const live = options.readContext()
-    if (live === null) return { state: 'not-dispatched' }
-    if (live.sessionRef !== context.sessionRef
-      || live.matterRef !== context.matterRef
-      || live.revisionRef !== context.revisionRef
-      || live.contextGeneration !== Number(context.generation)) {
-      return { state: 'not-dispatched' }
-    }
-    const identitySession = options.readIdentitySession()
-    if (identitySession === null || identitySession.sessionRef !== context.sessionRef) return { state: 'not-dispatched' }
-    const frame = options.readFrame()
-    if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'not-dispatched' }
-    if (frame.generation !== live.frameGeneration) return { state: 'not-dispatched' }
+    if (prepared === undefined || !hasFreshLiveFacts(options, context)) return { state: 'not-dispatched' }
+    const attemptCorrelation = prepared.op === 'draft.reconcile'
+      ? options.readAttemptCorrelation(prepared.draftId)
+      : undefined
+    if (prepared.op === 'draft.reconcile' && !isRef(attemptCorrelation)) return { state: 'not-dispatched' }
 
     try {
+      if (prepared.op !== 'draft.reconcile') {
+        if (options.recheckIdentityPolicy === undefined) return { state: 'not-dispatched' }
+        const policy = await options.recheckIdentityPolicy({ intent, correlation, caller, context, candidate })
+        if (policy.state !== 'allowed' || !hasFreshLiveFacts(options, context)) return { state: 'not-dispatched' }
+      }
       if (prepared.op === 'draft.create') {
         const status = options.create({ rawInput: prepared.rawInput })
         if (status === undefined) return { state: 'refused', code: 'draft-create-refused' }
@@ -161,12 +196,17 @@ export function createDraftCustodyDispatchPort(
           detail: { kind: 'draft-canceled', draftId: prepared.draftId, status },
         }
       }
-      const answer = await options.reconcile({ draftId: prepared.draftId })
+      const answer = await options.reconcile({ draftId: prepared.draftId, correlation: attemptCorrelation as string })
       if (answer === undefined) return { state: 'refused', code: 'reconcile-unavailable' }
+      if (!hasFreshLiveFacts(options, context)) return { state: 'not-dispatched' }
+      if (options.recheckIdentityPolicy === undefined) return { state: 'not-dispatched' }
+      const policy = await options.recheckIdentityPolicy({ intent, correlation, caller, context, candidate })
+      if (policy.state !== 'allowed' || !hasFreshLiveFacts(options, context)) return { state: 'not-dispatched' }
+      if (options.readAttemptCorrelation(prepared.draftId) !== attemptCorrelation || attemptCorrelation === undefined) return { state: 'not-dispatched' }
       if (answer.state === 'settled') {
-        options.commitConversion({ draftId: prepared.draftId, matterRef: answer.matterRef })
+        if (!options.commitConversion({ draftId: prepared.draftId, correlation: attemptCorrelation, matterRef: answer.matterRef })) return { state: 'not-dispatched' }
       } else if (answer.state === 'failed') {
-        options.noteAttempt({ draftId: prepared.draftId, state: 'failed' })
+        if (!options.noteAttempt({ draftId: prepared.draftId, correlation: attemptCorrelation, state: 'failed' })) return { state: 'not-dispatched' }
       }
       return {
         state: 'receipt',

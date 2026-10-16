@@ -1,4 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import type { DesktopMatterList } from './client.js'
 
 export interface DesktopSessionContext {
   readonly matterRef: string
@@ -38,6 +39,7 @@ export interface DesktopSession {
   readonly sideChats: DesktopSideChats | null
   readonly paused: boolean
   readonly streamBroken: boolean
+  /** The renderer has a send candidate; each operation still requires fresh main-owned admission. */
   readonly canSubmit: boolean
 }
 
@@ -435,7 +437,7 @@ function parseSideChats(input: unknown): DesktopSideChats | null {
   return { state: input.state, code: typeof input.code === 'string' ? input.code : null, items }
 }
 
-export function parseDesktopSession(input: unknown): DesktopSession | null {
+export function parseDesktopSession(input: unknown, matterList: DesktopMatterList | null = null): DesktopSession | null {
   if (!isRecord(input)) return null
   const { service, activeContext: active, matter, workspaces, matterLinks, sessionChannel: channel } = input
   if (!isRecord(service) || service.reason !== 'authenticated'
@@ -443,9 +445,10 @@ export function parseDesktopSession(input: unknown): DesktopSession | null {
     || !isRecord(active) || active.state !== 'active'
     || !reference(active.matterId) || !reference(active.revisionId) || !reference(active.workspaceRef)
     || !generation(active.contextGeneration) || !generation(active.frameGeneration)
-    || !isRecord(matter) || matter.schemaVersion !== 'sage.matter-view.v1' || matter.projectionSource !== 'live'
-    || !isRecord(matter.matter) || matter.matter.matterId !== active.matterId
-    || matter.matter.currentRevisionId !== active.revisionId || typeof matter.matter.goal !== 'string'
+    || (matter !== null && (!isRecord(matter) || matter.schemaVersion !== 'sage.matter-view.v1'
+      || matter.projectionSource !== 'live' || !isRecord(matter.matter)
+      || matter.matter.matterId !== active.matterId || matter.matter.currentRevisionId !== active.revisionId
+      || typeof matter.matter.goal !== 'string'))
     || !isRecord(workspaces) || workspaces.source !== 'workspace-follow' || workspaces.state !== 'read'
     || !Array.isArray(workspaces.entries) || !isRecord(matterLinks) || matterLinks.state !== 'read'
     || !Array.isArray(matterLinks.links) || !isRecord(channel)) return null
@@ -473,13 +476,20 @@ export function parseDesktopSession(input: unknown): DesktopSession | null {
       || (entry.at !== null && typeof entry.at !== 'string') || !Array.isArray(entry.attachments)) return null
     messages.push({ role: entry.role, text: entry.text })
   }
+  const rosterItem = matter === null && matterList?.state === 'read'
+    ? matterList.items.find(item => item.matterRef === active.matterId && item.lifecycle === 'active' && item.title.trim() !== '')
+    : undefined
+  if (matter === null && rosterItem === undefined) return null
+  const title = matter === null
+    ? rosterItem?.title ?? ''
+    : (matter.matter as { readonly goal: string }).goal
   return {
     context: {
       matterRef: active.matterId, revisionRef: active.revisionId, workspaceRef: active.workspaceRef,
       workspaceRoot: workspace.path, contextGeneration: active.contextGeneration, frameGeneration: active.frameGeneration,
       sessionId: channel.sessionId as string | null,
     },
-    title: matter.matter.goal, messages, execution: channel.execution, lastTurnEnd: channel.lastTurnEnd,
+    title, messages, execution: channel.execution, lastTurnEnd: channel.lastTurnEnd,
     turnProcess: parseTurnProcess(channel.turnProcess),
     contextUsage: parseContextUsage(channel.contextUsage),
     approvals: parseApprovals(input.sessionApprovals),
@@ -492,8 +502,9 @@ export function parseDesktopSession(input: unknown): DesktopSession | null {
     toolResults: parseToolResults(input.toolResults),
     sideChats: parseSideChats(input.sideChats),
     paused: channel.paused, streamBroken: channel.streamBroken,
-    canSubmit: matter.actionability === 'allowed' && matter.authorizationState === 'authorized'
-      && matter.compatibilityOutcome === 'equivalent' && matter.availabilityState === 'available' && !channel.streamBroken,
+    canSubmit: !channel.streamBroken && (matter === null || (matter.actionability === 'allowed'
+      && matter.authorizationState === 'authorized' && matter.compatibilityOutcome === 'equivalent'
+      && matter.availabilityState === 'available')),
   }
 }
 

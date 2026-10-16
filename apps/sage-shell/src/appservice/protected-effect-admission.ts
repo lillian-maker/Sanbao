@@ -72,7 +72,13 @@ export interface ProtectedEffectPersistenceFact {
 
 export type ProtectedEffectStepResult<T> =
   | { readonly state: 'allowed'; readonly value: T }
-  | { readonly state: 'unavailable' | 'denied' | 'stale' }
+  /** P0-5-T2a: a step may name *why* it is unavailable so a specific cause (e.g.
+   *  `policy-provider-unavailable`) survives all the way to the route instead of collapsing
+   *  into the generic `protected-effect-unavailable`. Omitted by steps that have no more
+   *  specific answer — the generic code remains the default. */
+  | { readonly state: 'unavailable'; readonly code?: string }
+  | { readonly state: 'denied'; readonly code?: string }
+  | { readonly state: 'stale' }
 
 interface AdmissionRequestBase {
   readonly intent: SessionCoreProtectedEffectIntent
@@ -196,6 +202,7 @@ export type ProtectedEffectAdmissionStep =
   | 'context'
   | 'candidate-match'
   | 'identity-policy'
+  | 'frame'
   | 'target'
   | 'compatibility'
   | 'registry'
@@ -206,14 +213,16 @@ export type ProtectedEffectAdmissionStep =
 export type ProtectedEffectAdmissionFailure =
   | {
       readonly state: 'unavailable'
-      readonly code: 'protected-effect-unavailable'
+      /** P0-5-T2a: a step's own named cause (e.g. `policy-provider-unavailable`) when it gave one;
+       *  the generic `protected-effect-unavailable` otherwise. */
+      readonly code: 'protected-effect-unavailable' | (string & {})
       readonly stage: ProtectedEffectAdmissionStep
       readonly retryable: true
       readonly correlation: string
     }
   | {
       readonly state: 'denied'
-      readonly code: 'protected-effect-denied'
+      readonly code: 'protected-effect-denied' | (string & {})
       readonly stage: ProtectedEffectAdmissionStep
       readonly retryable: false
       readonly correlation: string
@@ -258,7 +267,9 @@ type PreDispatchFailureState = 'unavailable' | 'denied' | 'stale'
 
 type CheckedStep<T> =
   | { readonly ok: true; readonly value: T }
-  | { readonly ok: false; readonly state: PreDispatchFailureState }
+  /** P0-5-T2a: `code` carries a step's own named cause through to the failure constructor.
+   *  Absent = the generic `protected-effect-*` code for that state. */
+  | { readonly ok: false; readonly state: PreDispatchFailureState; readonly code?: string }
 
 export function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -353,7 +364,10 @@ export async function checkStep<Request, Fact>(
     const result: unknown = await provider(request)
     if (!isRecord(result)) return { ok: false, state: 'unavailable' }
     if (result.state === 'unavailable' || result.state === 'denied' || result.state === 'stale') {
-      return { ok: false, state: result.state }
+      // P0-5-T2a: forward the step's own named cause when it gave one, so a specific answer
+      // (e.g. `policy-provider-unavailable`) reaches the route instead of being flattened.
+      const code = typeof result.code === 'string' && result.code !== '' ? result.code : undefined
+      return { ok: false, state: result.state, ...(code === undefined ? {} : { code }) }
     }
     if (result.state !== 'allowed' || !validates(result.value)) {
       return { ok: false, state: 'unavailable' }
@@ -368,14 +382,16 @@ function failure(
   state: PreDispatchFailureState,
   stage: ProtectedEffectAdmissionStep,
   correlation: string,
+  /** P0-5-T2a: the step's own named cause, when it produced one. */
+  code?: string,
 ): ProtectedEffectAdmissionFailure {
   if (state === 'unavailable') {
-    return { state, code: 'protected-effect-unavailable', stage, retryable: true, correlation }
+    return { state, code: code ?? 'protected-effect-unavailable', stage, retryable: true, correlation }
   }
   if (state === 'stale') {
     return { state, code: 'protected-effect-stale', stage, retryable: false, correlation }
   }
-  return { state, code: 'protected-effect-denied', stage, retryable: false, correlation }
+  return { state, code: code ?? 'protected-effect-denied', stage, retryable: false, correlation }
 }
 
 function outcomeUnknown(correlation: string): ProtectedEffectAdmissionFailure {
@@ -392,6 +408,73 @@ function outcomeUnknown(correlation: string): ProtectedEffectAdmissionFailure {
  * Evaluate exactly one protected-effect attempt. This function never retries dispatch, including
  * when the provider throws or returns a malformed result after invocation.
  */
+/**
+ * P0-5-T2b: the session family's **front-port precheck**.
+ *
+ * Why it exists: `sendSessionPrompt` must run two pre-admission repairs (ADR-0293's reconcile and
+ * ADR-0290's first-revision prepare). Both read the Sage-owned matter store, and opening that
+ * store *creates* `data/business-matter/business-matter-v1.sqlite3` when it does not exist. On a
+ * fresh root with no organization policy, that meant a message send wrote a database before any
+ * authority step had a chance to refuse it — the "零写" half of P0-5-T2 could not hold.
+ *
+ * This runs exactly the front ports of `admitProtectedEffect` (caller → context → candidate →
+ * identity-policy) and stops. A refusal here is the named, staged answer the route returns, and
+ * nothing downstream has been touched. It mirrors `admitDraftConversionPrecheck` (ADR-0351),
+ * which solved the identical ordering problem for the draft family.
+ *
+ * Deliberately *not* a refactor of `admitProtectedEffect`: the front chain is short and the two
+ * callers differ in what they do with the facts (this one discards them). Extracting a shared
+ * helper would add an indirection whose only customer is this function.
+ */
+export async function admitSessionCorePrecheck(input: {
+  readonly intent: SessionCoreProtectedEffectIntent
+  readonly correlation: string
+  readonly ports: ProtectedEffectAdmissionPorts
+}): Promise<{ readonly state: 'allowed' } | ProtectedEffectAdmissionFailure> {
+  const { intent, correlation, ports } = input
+  const base: AdmissionRequestBase = { intent, correlation }
+
+  const callerStep = await checkStep(ports.verifyCaller, base, isCallerFact)
+  if (!callerStep.ok) return failure(callerStep.state, 'caller', correlation, callerStep.code)
+  const caller: CallerAdmissionFact = { bindingRef: callerStep.value.bindingRef }
+
+  const contextStep = await checkStep(ports.resolveActiveContext, { ...base, caller }, isActiveContext)
+  if (!contextStep.ok) return failure(contextStep.state, 'context', correlation, contextStep.code)
+  const context: RequestScopedActiveContext = {
+    scope: 'request',
+    callerBindingRef: contextStep.value.callerBindingRef,
+    sessionRef: contextStep.value.sessionRef,
+    matterRef: contextStep.value.matterRef,
+    revisionRef: contextStep.value.revisionRef,
+    generation: contextStep.value.generation,
+  }
+  if (context.callerBindingRef !== caller.bindingRef) return failure('denied', 'context', correlation)
+
+  const intentCandidate: unknown = intent.candidate
+  if (!isRecord(intentCandidate)) return failure('stale', 'candidate-match', correlation)
+  if (intentCandidate.kind === 'matter') {
+    if (!isRef(intentCandidate.matterRef) || intentCandidate.matterRef !== context.matterRef) {
+      return failure('stale', 'candidate-match', correlation)
+    }
+  } else if (intentCandidate.kind !== 'active-session') {
+    return failure('stale', 'candidate-match', correlation)
+  }
+
+  const contextRequest: ContextBoundRequest = { ...base, caller, context }
+  const candidateStep = await checkStep(ports.matchCandidate, contextRequest, isMatchedCandidateFact)
+  if (!candidateStep.ok) return failure(candidateStep.state, 'candidate-match', correlation, candidateStep.code)
+  const candidateMatch: MatchedCandidateFact = { candidateRef: candidateStep.value.candidateRef }
+
+  const identityStep = await checkStep(
+    ports.resolveIdentityPolicy,
+    { ...contextRequest, candidateMatch },
+    isIdentityPolicyFact,
+  )
+  if (!identityStep.ok) return failure(identityStep.state, 'identity-policy', correlation, identityStep.code)
+
+  return { state: 'allowed' }
+}
+
 export async function admitProtectedEffect(input: {
   readonly intent: SessionCoreProtectedEffectIntent
   readonly correlation: string
@@ -401,7 +484,7 @@ export async function admitProtectedEffect(input: {
   const base: AdmissionRequestBase = { intent, correlation }
 
   const callerStep = await checkStep(ports.verifyCaller, base, isCallerFact)
-  if (!callerStep.ok) return failure(callerStep.state, 'caller', correlation)
+  if (!callerStep.ok) return failure(callerStep.state, 'caller', correlation, callerStep.code)
   const caller: CallerAdmissionFact = { bindingRef: callerStep.value.bindingRef }
 
   const contextStep = await checkStep(
@@ -438,7 +521,7 @@ export async function admitProtectedEffect(input: {
     contextRequest,
     isMatchedCandidateFact,
   )
-  if (!candidateStep.ok) return failure(candidateStep.state, 'candidate-match', correlation)
+  if (!candidateStep.ok) return failure(candidateStep.state, 'candidate-match', correlation, candidateStep.code)
   const candidateMatch: MatchedCandidateFact = { candidateRef: candidateStep.value.candidateRef }
 
   const candidateRequest: CandidateBoundRequest = { ...contextRequest, candidateMatch }
@@ -447,7 +530,7 @@ export async function admitProtectedEffect(input: {
     candidateRequest,
     isIdentityPolicyFact,
   )
-  if (!identityStep.ok) return failure(identityStep.state, 'identity-policy', correlation)
+  if (!identityStep.ok) return failure(identityStep.state, 'identity-policy', correlation, identityStep.code)
   const identityPolicy: FreshIdentityPolicyFact = {
     decisionRef: identityStep.value.decisionRef,
     actorScopeRef: identityStep.value.actorScopeRef,

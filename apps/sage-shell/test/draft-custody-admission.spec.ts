@@ -1,6 +1,6 @@
 /** L1-C (ADR-0323): the draft-custody admission family — the five-step profile, the
  *  active-session candidate rule, the per-step failure vocabulary and the detail guard. */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 
 import {
   admitDraftCustodyEffect,
@@ -92,5 +92,151 @@ describe('the draft-custody family (ADR-0323)', () => {
     // The reconcile outcome's identity must equal the detail's draftId — no drifted receipts.
     expect(isDraftCustodyDispatchDetail({ kind: 'draft-reconciled', draftId: 'draft-2', outcome })).toBe(false)
     expect(isDraftCustodyDispatchDetail({ kind: 'draft-reconciled', draftId: 'draft-1', outcome: { state: 'made-up', draftId: 'draft-1' } })).toBe(false)
+  })
+
+  it.each([
+    ['draft.create', { rawInput: '首个事项草案' }, { kind: 'draft-created', status: STATUS }],
+    ['draft.update', { draftId: 'draft:1', fields: { goal: '目标' } }, { kind: 'draft-updated', draftId: 'draft:1', status: STATUS }],
+    ['draft.cancel', { draftId: 'draft:1' }, { kind: 'draft-canceled', draftId: 'draft:1', status: STATUS }],
+    ['draft.reconcile', { draftId: 'draft:1' }, { kind: 'draft-reconciled', draftId: 'draft:1', outcome: { state: 'settled', draftId: 'draft:1', matterRef: 'matter:1' } }],
+  ] as const)('admits %s as a device draft without an active matter context', async (operation, payload, detail) => {
+    const dispatch = vi.fn(async () => ({
+      state: 'receipt' as const,
+      receiptRef: `receipt:${operation}`,
+      detail,
+    }))
+    const result = await admitDraftCustodyEffect({
+      intent: {
+        family: 'draft-custody',
+        requestId: `device-${operation}`,
+        operation,
+        candidate: operation === 'draft.create'
+          ? { kind: 'device-draft' }
+          : { kind: 'device-draft', draftId: 'draft:1' },
+        payload,
+      } as unknown as DraftCustodyIntent,
+      correlation: `device:${operation}`,
+      ports: {
+        verifyCaller: async () => ({ state: 'allowed', value: { bindingRef: 'caller:device' } }),
+        resolveActiveContext: undefined,
+        resolveDeviceDraftContext: async () => ({
+          state: 'allowed',
+          value: {
+            scope: 'device-draft',
+            callerBindingRef: 'caller:device',
+            sessionRef: 'session:device',
+            frameGeneration: 7,
+          },
+        }),
+        matchDeviceDraftCandidate: async () => ({ state: 'allowed', value: { candidateRef: 'draft:1' } }),
+        resolveIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'decision:device', actorScopeRef: 'actor:device' } }),
+        resolveFrame: async () => ({ state: 'allowed', value: { generation: 7, ready: true, contaminated: false } }),
+        dispatch,
+      } as unknown as DraftCustodyAdmissionPorts,
+    })
+
+    expect(result).toMatchObject({ state: 'dispatched', correlation: `device:${operation}` })
+    expect(dispatch).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the active-session path and does not substitute a device scope when it is used', async () => {
+    const activeDispatch = vi.fn(async () => ({
+      state: 'receipt' as const,
+      receiptRef: 'receipt:active',
+      detail: { kind: 'draft-created' as const, status: STATUS },
+    }))
+    const deviceContext = vi.fn(async () => ({ state: 'allowed' as const, value: {
+      scope: 'device-draft', callerBindingRef: 'caller:1', sessionRef: 'session:device', frameGeneration: 7,
+    } }))
+    const result = await call({
+      resolveActiveContext: ports().resolveActiveContext,
+      dispatch: activeDispatch,
+      resolveDeviceDraftContext: deviceContext,
+    } as unknown as Partial<DraftCustodyAdmissionPorts>)
+
+    expect(result).toMatchObject({ state: 'dispatched', detail: { kind: 'draft-created' } })
+    expect(activeDispatch).toHaveBeenCalledTimes(1)
+    expect(deviceContext).not.toHaveBeenCalled()
+  })
+
+  it('fails closed before any device-draft provider when caller, identity, policy, or frame is missing', async () => {
+    const cases = [
+      {
+        name: 'caller',
+        overrides: { verifyCaller: async () => ({ state: 'unavailable' as const }) },
+        expected: { state: 'unavailable', stage: 'caller' },
+      },
+      {
+        name: 'identity-policy',
+        overrides: { resolveIdentityPolicy: async () => ({ state: 'denied' as const }) },
+        expected: { state: 'denied', stage: 'identity-policy' },
+      },
+      {
+        name: 'frame',
+        overrides: { resolveFrame: async () => ({ state: 'unavailable' as const }) },
+        expected: { state: 'unavailable', stage: 'frame' },
+      },
+    ] as const
+
+    for (const testCase of cases) {
+      const dispatch = vi.fn(async () => ({
+        state: 'receipt' as const,
+        receiptRef: 'receipt:must-not-run',
+        detail: { kind: 'draft-created' as const, status: STATUS },
+      }))
+      const result = await admitDraftCustodyEffect({
+        intent: {
+          family: 'draft-custody',
+          requestId: `missing-${testCase.name}`,
+          operation: 'draft.create',
+          candidate: { kind: 'device-draft' },
+          payload: { rawInput: '不能越过准入' },
+        } as unknown as DraftCustodyIntent,
+        correlation: `missing:${testCase.name}`,
+        ports: {
+          verifyCaller: async () => ({ state: 'allowed', value: { bindingRef: 'caller:device' } }),
+          resolveActiveContext: undefined,
+          resolveDeviceDraftContext: async () => ({ state: 'allowed', value: {
+            scope: 'device-draft', callerBindingRef: 'caller:device', sessionRef: 'session:device', frameGeneration: 7,
+          } }),
+          matchDeviceDraftCandidate: async () => ({ state: 'allowed', value: { candidateRef: 'draft:1' } }),
+          resolveIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'decision:device', actorScopeRef: 'actor:device' } }),
+          resolveFrame: async () => ({ state: 'allowed', value: { generation: 7, ready: true, contaminated: false } }),
+          dispatch,
+          ...testCase.overrides,
+        } as unknown as DraftCustodyAdmissionPorts,
+      })
+
+      expect(result, testCase.name).toMatchObject(testCase.expected)
+      expect(dispatch, testCase.name).not.toHaveBeenCalled()
+    }
+  })
+
+  it('does not reveal whether an unknown device draft exists', async () => {
+    const dispatch = vi.fn()
+    const result = await admitDraftCustodyEffect({
+      intent: {
+        family: 'draft-custody',
+        requestId: 'unknown-device-draft',
+        operation: 'draft.update',
+        candidate: { kind: 'device-draft', draftId: 'draft:unknown' },
+        payload: { draftId: 'draft:unknown', fields: { goal: 'x' } },
+      } as unknown as DraftCustodyIntent,
+      correlation: 'unknown-device-draft',
+      ports: {
+        verifyCaller: async () => ({ state: 'allowed', value: { bindingRef: 'caller:device' } }),
+        resolveActiveContext: undefined,
+        resolveDeviceDraftContext: async () => ({ state: 'allowed', value: {
+          scope: 'device-draft', callerBindingRef: 'caller:device', sessionRef: 'session:device', frameGeneration: 7,
+        } }),
+        matchDeviceDraftCandidate: async () => ({ state: 'unavailable' as const }),
+        resolveIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'decision:device', actorScopeRef: 'actor:device' } }),
+        dispatch,
+      } as unknown as DraftCustodyAdmissionPorts,
+    })
+
+    expect(result).toMatchObject({ state: 'unavailable', stage: 'candidate-match' })
+    expect(JSON.stringify(result)).not.toContain('draft:unknown')
+    expect(dispatch).not.toHaveBeenCalled()
   })
 })

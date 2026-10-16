@@ -22,6 +22,7 @@ import type { BridgeCaller } from './workspace-adoption.js'
 
 const MAX_TEXT = 16_384
 const MAX_ENTRIES = 64
+const MAX_HISTORY_PAGES = 8
 
 /** Ticket 014: one attachment riding the next send. The receipt is same-session authority; the
  *  file reference is what a transcript row shows — the receipt itself never enters a projection. */
@@ -493,26 +494,52 @@ async function readQueue(deps: SessionChannelDeps, sessionId: string): Promise<{
   } catch (error) {
     return { ok: false, occurrences: [], code: error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string' ? (error as { code: string }).code : 'bridge-host-not-ready' }
   }
-  let items: readonly unknown[] | undefined
+  let inbox: unknown
+  let legacyItems: readonly unknown[] | undefined
   for (const frame of frames) {
     if (!isRecord(frame)) continue
-    if (frame.type === 'baseline' && isRecord(frame.value) && isRecord(frame.value.queues)) {
-      items = Array.isArray(frame.value.queues[sessionId]) ? frame.value.queues[sessionId] as readonly unknown[] : []
-      continue
+    if (frame.type === 'baseline' && isRecord(frame.value)) {
+      const projections = isRecord(frame.value.projections) ? frame.value.projections : undefined
+      const session = projections?.[sessionId]
+      const values = isRecord(session) ? session.values : undefined
+      inbox = isRecord(values) ? values.inbox : undefined
+      // The earlier queue transport remains readable for existing sessions until compatibility is retired.
+      legacyItems = session === undefined && isRecord(frame.value.queues) && Array.isArray(frame.value.queues[sessionId])
+        ? frame.value.queues[sessionId] as readonly unknown[] : undefined
     }
-    if (frame.type === 'queue' && frame.sessionId === sessionId && Array.isArray(frame.items)) items = frame.items
+    if (frame.type === 'projection' && frame.sessionId === sessionId && frame.key === 'inbox') {
+      inbox = frame.value
+      legacyItems = undefined
+    }
   }
-  if (items === undefined) return { ok: false, occurrences: [], code: 'queue-snapshot-absent' }
   const occurrences: QueueOccurrence[] = []
-  for (const item of items) {
-    if (!isRecord(item) || typeof item.id !== 'string' || item.id === '') continue
-    const position = item.placement === 'steering' ? 'steering' as const : item.placement === 'context' ? 'context' as const : 'queued' as const
-    occurrences.push({
-      queueItemId: item.id,
-      position,
-      ...(typeof item.rpcId === 'string' ? { requestId: item.rpcId } : {}),
-      preview: queuePreview(item.message),
-    })
+  if (isRecord(inbox) && Array.isArray(inbox['next-turn']) && Array.isArray(inbox['next-step'])) {
+    for (const target of ['next-turn', 'next-step'] as const) {
+      for (const item of inbox[target] as readonly unknown[]) {
+        if (!isRecord(item) || typeof item.id !== 'string' || item.id === '') continue
+        const source = isRecord(item.source) ? item.source : undefined
+        const position = target === 'next-turn' ? 'queued' as const : source?.kind === 'user' ? 'steering' as const : 'context' as const
+        occurrences.push({
+          queueItemId: item.id,
+          position,
+          ...(source?.kind === 'user' && typeof source.rpcId === 'string' && source.rpcId !== '' ? { requestId: source.rpcId } : {}),
+          preview: queuePreview(item),
+        })
+      }
+    }
+  } else if (legacyItems !== undefined) {
+    for (const item of legacyItems) {
+      if (!isRecord(item) || typeof item.id !== 'string' || item.id === '') continue
+      const position = item.placement === 'steering' ? 'steering' as const : item.placement === 'context' ? 'context' as const : 'queued' as const
+      occurrences.push({
+        queueItemId: item.id,
+        position,
+        ...(typeof item.rpcId === 'string' ? { requestId: item.rpcId } : {}),
+        preview: queuePreview(item.message),
+      })
+    }
+  } else {
+    return { ok: false, occurrences: [], code: 'queue-snapshot-absent' }
   }
   return { ok: true, occurrences, code: null }
 }
@@ -687,15 +714,44 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       let fold = foldSessionFrames(frames)
       let reconciled = false
       if (streamBroken || fold.assistantText === null) {
-        // Reconcile against the history: the durable log is the final word, and a broken stream is
-        // exactly the case this read exists for.
-        const page = asAnswer(await callBridge('session/page', [{
-          sessionId,
-          throughSeq: fold.cursor < 0 ? 0 : fold.cursor,
-          maxMessages: 200,
-        }]))
-        if (page.ok && isRecord(page.result) && Array.isArray(page.result.records)) {
-          const pageFold = foldSessionRecords(page.result.records)
+        // Keep the follow cursor's exact cut; -1 is an empty log, never the first event.
+        // Pages are message-bounded, so older records need beforeSeq until the chain ends.
+        const records: unknown[] = []
+        let beforeSeq: number | undefined
+        let pageCode: string | null = null
+        let complete = false
+        for (let index = 0; index < MAX_HISTORY_PAGES; index++) {
+          const page = asAnswer(await callBridge('session/page', [{
+            sessionId,
+            throughSeq: fold.cursor,
+            maxMessages: 200,
+            ...(beforeSeq === undefined ? {} : { beforeSeq }),
+          }]))
+          if (!page.ok) {
+            pageCode = page.code
+            break
+          }
+          if (!isRecord(page.result) || !Array.isArray(page.result.records) || typeof page.result.hasMore !== 'boolean') {
+            pageCode = 'reconcile-unrecognised'
+            break
+          }
+          const earliest = page.result.records[0]
+          const event = eventOf(earliest)
+          const nextBeforeSeq = event?.seq
+          if (page.result.hasMore && (typeof nextBeforeSeq !== 'number' || !Number.isSafeInteger(nextBeforeSeq)
+            || nextBeforeSeq < 1 || (beforeSeq !== undefined && nextBeforeSeq >= beforeSeq))) {
+            pageCode = 'reconcile-unrecognised'
+            break
+          }
+          records.unshift(...page.result.records)
+          if (!page.result.hasMore) {
+            complete = true
+            break
+          }
+          beforeSeq = nextBeforeSeq as number
+        }
+        if (complete) {
+          const pageFold = foldSessionRecords(records)
           fold = {
             ...fold,
             assistantText: pageFold.assistantText ?? fold.assistantText,
@@ -709,14 +765,14 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
             openToolCalls: new Map([...fold.openToolCalls, ...pageFold.openToolCalls]),
             contextPressure: pageFold.contextPressure ?? fold.contextPressure,
             unapplied: fold.unapplied + pageFold.unapplied,
-            records: fold.records + page.result.records.length,
+            records: fold.records + records.length,
             userMessages: appendUserMessages(fold.userMessages, pageFold.userMessages),
           }
           reconciled = true
           if (streamBroken && pageFold.assistantText !== null) streamBroken = false
           if (streamBroken) code = code ?? 'reconcile-empty'
         } else if (streamBroken) {
-          code = code ?? (page.ok ? 'reconcile-unrecognised' : page.code)
+          code = code ?? pageCode ?? 'reconcile-page-limit'
         }
       }
       const transcript: SessionChannelEntry[] = []

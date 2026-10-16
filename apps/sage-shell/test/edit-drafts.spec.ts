@@ -145,6 +145,22 @@ describe('generating an edit draft (US-140) reads the source and changes nothing
     expect(bytesOf(f.absolute)).toBe(before)
   })
 
+  it('keeps preparations private and commits each one at most once', async () => {
+    const f = fixture('准备中的内容\n')
+    const drafts = createEditDrafts(f.call, deps(f))
+    const before = bytesOf(f.absolute)
+    const preparation = await drafts.prepareCreate({ referenceId: 'ref-1', matterRef: 'matter:1' })
+    expect(preparation.state).toBe('prepared')
+    expect(drafts.list()).toEqual({ state: 'read', drafts: [] })
+    expect(JSON.stringify(preparation)).not.toContain('准备中的内容')
+    if (preparation.state !== 'prepared') throw new Error('expected preparation')
+    expect(preparation.commit().state).toBe('created')
+    expect(preparation.commit()).toEqual({ state: 'refused', code: 'edit-draft-preparation-consumed' })
+    expect(drafts.list().drafts).toHaveLength(1)
+    expect(bytesOf(f.absolute)).toBe(before)
+    expect(f.calls.map((entry) => entry.endpoint)).toEqual(['workspaceFiles/stat', 'workspaceFiles/read'])
+  })
+
   it('refuses a stale reference, an unknown reference and an oversized source without writing', async () => {
     const f = fixture('老内容\n')
     const staleRef = f.reference({ version: 'stale-token:1' })
