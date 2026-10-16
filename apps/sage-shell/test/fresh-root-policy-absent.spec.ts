@@ -369,9 +369,19 @@ describe('P0-5-T2 · fresh root without organization-policy.json', () => {
   })
 
   // 2026-10-16 实机更正：本用例**读作生产声明是不成立的**。它依赖上面的 activateContext
-  // 夹具（`activeMatterContext.activate()`）把上下文置为 active，而裸 fresh root 上该状态
-  // **产品不可达**——生产激活路径只有 `selectActiveMatter`，它先要 `matter.read` 授权，
-  // 而缺 policy 时该读返回 policy-provider-unavailable（`src` 内 `.activate(` 零命中）。
+  // 夹具（`activeMatterContext.activate()`）把上下文置为 active。
+  //
+  // 注意区分两件事（先前版本此处写作「该状态产品不可达」，2026-10-17 更正为过度声称）：
+  //   (a) 从**裸 fresh root 从零激活**：生产不可达。激活路径只有 `selectActiveMatter`
+  //       （`src` 内 `.activate(` 与 `.replace(` 零命中；唯一的 `ActiveMatterContext.select`
+  //       调用点是 active-matter-selection.ts:326），它先要 `matter.read` 授权，而缺 policy
+  //       时该读返回 policy-provider-unavailable。
+  //   (b) 「上下文已激活 + 随后失去 policy」这个**状态**：生产**可达**。上下文是内存件，
+  //       policy 每次请求现读（session-core-identity.ts:79），而 `invalidateActiveMatterContext`
+  //       的全部 5 个调用点（index.ts:367/949/961/967/1376）分别由 frame 污染、三处 matter-link
+  //       变更与 workspace 删除触发，**没有 policy 失效钩子**。先供给 policy 并选中 matter，
+  //       再删除 policy 文件即进入该态 —— spec:193-196 的既有注释已独立记录此路径。
+  // 夹具绕过的只是 (a) 的激活步，不是 (b) 的状态本身。
   //
   // 实机读数（dmg-07 安装副本，已登录、无 policy）：
   //   context/select / matter/link / draft/create -> policy-provider-unavailable
@@ -399,6 +409,29 @@ describe('P0-5-T2 · fresh root without organization-policy.json', () => {
     // 只在 `activateContext` 夹具（spec:154）预先置活上下文时成立。裸 fresh root 上活动上下文
     // 产品不可达，send 实际落在 precheck 的 context 步，读数为 `protected-effect-unavailable`。
     expect(publicCode(result.body)).toBe(NAMED_POLICY_CODE)
+  })
+
+  // 生产可达态的正反对照（sage-71，2026-10-17）：上方 send 用例断言的是「上下文已激活 +
+  // 缺 policy」这个状态下的具名码。这不是唯一状态，其反面（上下文未激活）在生产上**可达**
+  // ——裸 fresh root 从零激活即落在那里——且应当给通用码。把两态并排断言，文档里
+  // 「两个 code 是分层准入对两种状态的设计答案」就不再是叙述，而是仪器每次都要过的判据。
+  //
+  // 唯一自变量是 `activateContext` 夹具；route、root 构造、已登录 vault、缺 policy 全部相同。
+  // 期望值取自 protected-session-effects.spec.ts:372-377 已固定的「无 active context」答案。
+  requirementIt('session/send on a bare root (context never activated) refuses with the generic code', async () => {
+    const h = await freshRootWithoutPolicy({ activateContext: false })
+    const before = snapshotEntries(h.paths.root)
+
+    const result = await post(h.providers, '/.sage/session/send', {
+      matterRef: 'matter:fresh-root',
+      workspaceRoot: '/trusted/workspace',
+      text: '一条在裸 fresh root 上发送的消息',
+    })
+
+    // 零写半边与另外三条同判据：context 步先于任何写点。
+    expect(gainedEntries(h.paths.root, before)).toEqual([])
+    // 上下文步不给具名码（app-service.ts:913-916），故落默认通用码——**不是** NAMED_POLICY_CODE。
+    expect(publicCode(result.body)).toBe('protected-effect-unavailable')
   })
 
   // Positive control (P-02): the four zero-write assertions above are only evidence if this

@@ -100,8 +100,11 @@ ADR-0357 确立五项决定，此处只记要点：
 ```
 pnpm --dir apps/sage-shell test fresh-root-policy-absent
 → Test Files  1 passed (1)
-   Tests  5 passed (5)
+   Tests  6 passed (6)
 ```
+
+（2026-10-17：由 5 条增至 6 条。新增「裸 root 未激活上下文 → `protected-effect-unavailable`」
+反面对照，见下方 Consequences 的二次更正。）
 
 `pnpm --dir apps/sage-shell run typecheck`（`tsc --noEmit`）无输出，退出 0。
 
@@ -127,9 +130,13 @@ pnpm --dir apps/sage-shell test fresh-root-policy-absent
 - 四入口在 fresh root 缺 policy 时返回 `policy-provider-unavailable`，数据根零新增文件。
   **（2026-10-16 实机更正）**：该句对 `context/select`、`matter/link`、`draft/create` 成立，对 **`session/send` 不字面成立**。
   裸 fresh root 上活动上下文永不激活，send 的 precheck 在 **context 步**先失败，而该端口不给具名码，
-  落默认 `protected-effect-unavailable`。这不是缺陷——两个 code 是分层准入对**两种状态**的答案；
+  落默认 `protected-effect-unavailable`。
+  **（2026-10-17 二次更正）**：先前此处写作「该状态产品不可达」——过度声称。「上下文已激活 + 随后失去 policy」
+  这个**状态**生产可达：上下文是内存件，policy 每请求现读，而 `invalidateActiveMatterContext` 的 5 个调用点
+  无一由 policy 失效触发（frame 污染、三处 matter-link 变更、workspace 删除）。不可达的只是从裸 root
+  从零激活那一步。详见 [ADR-0357](../../../adr/ADR-0357.md) 的 Consequences 段。
+- 这不是缺陷——两个 code 是分层准入对**两种状态**的答案；
   `protected-session-effects.spec.ts:372-377` 已把它固定为「无 active context 时」的正确期望。
-  详见 [ADR-0357](../../../adr/ADR-0357.md) 的 Consequences 段。
 - `DraftStatus.code?` 与 `context/select` 的 code union 为本次新增的公开契约面。
 - 成功路径上 send 的前四步被求值两次。代价已登记在代码注释与 ADR-0357 D3。
 - `fresh-root-policy-absent.spec.ts` 撤除 `SAGE_POLICY_ABSENT_SPEC` env-gate，进默认 suite。
