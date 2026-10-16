@@ -5,7 +5,7 @@
   "source": {
     "repository": "zjgulai/sanbao_ui",
     "branch": "main",
-    "commit": "b861d046013fb8bee9a1f3224ed0965efcf42111",
+    "commit": "879f1f14d42f0d704095aa434aca545483541743",
     "runtimeDependencyAllowed": false,
     "catalog": {
       "path": "src/catalog-data.json",

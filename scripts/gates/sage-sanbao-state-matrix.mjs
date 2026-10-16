@@ -11,7 +11,7 @@ export const TICKETS_REL_PATH = 'docs/plans/2026-10-05-sanbao-in-sage-integratio
 export const ROUTE_MATRIX_REL_PATH = 'apps/sage-shell/src/appservice/route-authority-matrix.json'
 
 export const PIN = Object.freeze({
-  commit: 'b861d046013fb8bee9a1f3224ed0965efcf42111',
+  commit: '879f1f14d42f0d704095aa434aca545483541743',
   catalogSha256: '9eaf593a5bdc214ec0d938951e7aaa6859111823c361a2719c736210276398d3',
   ledgerSha256: '0244bd8b25cd2d9323b0f22e54123515cfa37ea8b08b45b4a24dc692e3a3a63e',
   stateIdsSha256: 'a89ad30a082d23b67616a67402c734e781dae0094d1c6af12e061609e6df4698',

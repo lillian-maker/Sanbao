@@ -72,7 +72,7 @@
 | 根包、Sage Shell与profile seed | 根包没有workspace，Shell须独立安装；Harness来自seed npm版本，`COMPOSED_PACKAGES=[]` | 将现行manifest/lock/安装配置纳入可迁移清单；根部两份ignored lock先比对包管理器事实再确定唯一安装合同，不能直接丢弃 |
 | vendor桌面与Harness仓 | `scripts/gate.mjs` 核对nested Git HEAD及桌面manifest；实读HEAD分别与各自pin一致 | 保留固定源码与必要Git身份的可恢复方式；以离线bundle恢复再核pin，不能只传pin文件，也不依赖当前nested checkout缓存 |
 | 少量legacy package脚本 | gate在scope过滤之前静态import `dsh-overseas-skills`；role-brief检查引用`dsh-role-matrix-local`源码；路径自测消费legacy packaging | 先保留精确闭包，或在不改变Sage检查集合/断言的前提下去除legacy加载耦合并重验；整目录删除不合格 |
-| Sanbao原型 | `sanbao-surface-root.ts`可选承载消费dist/_site；矩阵生成器消费catalog、ledger和源Git HEAD | 默认桌面不依赖该原型，但再生成与相关验证需要；收纳固定源码、锁和静态资源，并保留来源身份验证；当前只读源HEAD为`b861d046`，执行前再冻结 |
+| Sanbao原型 | `sanbao-surface-root.ts`可选承载消费dist/_site；矩阵生成器消费catalog、ledger和源Git HEAD | 默认桌面不依赖该原型，但再生成与相关验证需要；收纳固定源码、锁和静态资源，并保留来源身份验证；只读源HEAD以 `vendor/sanbao-prototype.pin` 为准（原快照 `b861d046`，2026-10-17 已同步至 `879f1f14`） |
 | 品牌SVG | `generate-sage-assets.mjs`原始输入为`A_StarSail_Product_symbol.svg`，已读摘要匹配 | 收纳实际匹配的原SVG、许可证/来源声明，不以同名`_light`变体替代；保留生成资产和原有未批准权属边界 |
 | Sage内测打包 | producer强制离线冻结安装，assembler读取Shell的Electron.app | 源码与锁之外还需可复现的依赖预取步骤；用独立构建缓存供应离线producer，明确Electron和Darwin arm64资源；不将缓存充当源码或复制真实profile |
 | 设计仓与旧worktree任务 | 外部判者反向调用Sage；部分未闭任务在ignored账本 | 收纳仍有效规格、票据、判者及最小fixture闭包，改用主仓相对入口；历史LOOP读数不冒充当前验收；Plugins目前仅有研究引用，不整包导入 |

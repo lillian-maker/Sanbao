@@ -27,7 +27,7 @@ catalog.states[].id
 
 | 输入 | 固定值 | 用途 |
 |---|---|---|
-| Sanbao commit | `b861d046013fb8bee9a1f3224ed0965efcf42111` | 源状态版本 |
+| Sanbao commit | `879f1f14d42f0d704095aa434aca545483541743` | 源状态版本（2026-10-17 由 `b861d046` 增量同步至含 Batch26 契约与搜索键盘交互的提交） |
 | `src/catalog-data.json` | SHA-256 `9eaf593a5bdc214ec0d938951e7aaa6859111823c361a2719c736210276398d3` | 59 组、206 状态与 source truth |
 | `evidence/wiring/ledger.csv` | SHA-256 `0244bd8b25cd2d9323b0f22e54123515cfa37ea8b08b45b4a24dc692e3a3a63e` | 仅记录原型接线事实 |
 | v1 state map | 15 条显式复核、191 条默认复核 | 保留旧 UI-00 处置历史，不代表交付 |

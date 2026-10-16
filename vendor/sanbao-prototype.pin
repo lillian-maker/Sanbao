@@ -8,10 +8,10 @@
 # 本目录是异机交接的唯一本地权威副本；Sage 同级快照仓布局仅作本机历史回退，不再是唯一入口。
 upstream-url: https://github.com/zjgulai/sanbao_ui
 upstream-branch: main
-upstream-sha: b861d046013fb8bee9a1f3224ed0965efcf42111
+upstream-sha: 879f1f14d42f0d704095aa434aca545483541743
 catalog-sha256: 9eaf593a5bdc214ec0d938951e7aaa6859111823c361a2719c736210276398d3
 ledger-sha256: 0244bd8b25cd2d9323b0f22e54123515cfa37ea8b08b45b4a24dc692e3a3a63e
-site-main-sha256: 7364bd11b0d2e1aa5769fed6881d85e52f065531d5a5413bd9822c80c236fa23
+site-main-sha256: b51e0ad2fbdfa8ac6b069b68c27c2f12696659beafa3c62c9a7d93f4b9370dac
 site-index-sha256: be08c10a352960ca81528016c05d4bd51c9b78cc554ff0cb83b8d876744f987e
-copy-date: 2026-10-06
+copy-date: 2026-10-17
 copy-excludes: node_modules、.playwright-cli、output、.DS_Store（可重建物；缓存不入库）
