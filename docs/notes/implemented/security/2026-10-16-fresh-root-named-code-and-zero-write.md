@@ -125,6 +125,11 @@ pnpm --dir apps/sage-shell test fresh-root-policy-absent
 ## Consequences
 
 - 四入口在 fresh root 缺 policy 时返回 `policy-provider-unavailable`，数据根零新增文件。
+  **（2026-10-16 实机更正）**：该句对 `context/select`、`matter/link`、`draft/create` 成立，对 **`session/send` 不字面成立**。
+  裸 fresh root 上活动上下文永不激活，send 的 precheck 在 **context 步**先失败，而该端口不给具名码，
+  落默认 `protected-effect-unavailable`。这不是缺陷——两个 code 是分层准入对**两种状态**的答案；
+  `protected-session-effects.spec.ts:372-377` 已把它固定为「无 active context 时」的正确期望。
+  详见 [ADR-0357](../../../adr/ADR-0357.md) 的 Consequences 段。
 - `DraftStatus.code?` 与 `context/select` 的 code union 为本次新增的公开契约面。
 - 成功路径上 send 的前四步被求值两次。代价已登记在代码注释与 ADR-0357 D3。
 - `fresh-root-policy-absent.spec.ts` 撤除 `SAGE_POLICY_ABSENT_SPEC` env-gate，进默认 suite。
