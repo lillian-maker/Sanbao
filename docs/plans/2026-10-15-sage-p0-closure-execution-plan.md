@@ -21,7 +21,9 @@ source: human+ai
 ## 0. 执行者必读
 
 1. 开工前读：`AGENTS.md`、`docs/pitfalls-playbook.md`、`docs/architecture.md`、[本机活动仓基线](../notes/implemented/process/2026-09-27-local-active-repository-baseline.md)、ADR-0160。
-2. 保持 `no stage / no commit / no push / no reset / no clean / no stash`，除非本计划某票显式要求（见决策 5、P0-8a-4）。
+2. 保持 `no stage / no commit / no push / no reset / no clean / no stash`，除非本票显式要求。
+   - 计划内的显式提交要求：**P0-8a-5**（acceptance JSON 复制入 `docs/notes/implemented/packaging/evidence/` **并 commit**——tracked 才能作矩阵证据）。
+   - **（2026-10-17 更正）** 此处原写「见决策 5、P0-8a-4」，两处引用均错：决策 5（第 38 行）裁定的是 **dirty 打包**，即「不在产包前提交」——方向相反，不是提交例外；P0-8a-4（第 168 行）是 DMG `--replace`，不含提交要求。
 3. 绝不动 `vendor/`、`vendor/dsh-desktop.pin`、`deepseek-harness`、凭据或 `/Applications/Sage.app`。
 4. 逐文件核对归属；编辑前备份到 `~/.claude/file-history/`。
 5. 一切测试/门禁数字**以命令输出为准**，不写死进文档（CLAUDE.md）。
