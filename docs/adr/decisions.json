@@ -8533,6 +8533,16 @@
             "B remains available as a future ticket",
             "T03 source-read convergence is not full live completion"
           ]
+        },
+        {
+          "id": "D6",
+          "text": "edit-drafts/create 的源读取只能生成 main-only preparation；post-read freshness 通过后，main runner 必须同步复核原 scope 并至多消费一次 preparation。准入拒绝不得留下可见草稿；完整 protected command authority 仍未完成。",
+          "constraints": [
+            "no eager records.push in read callback",
+            "no await between final scope check and commit",
+            "preparation stays in main and is single-use",
+            "source-read convergence is not full command compliance"
+          ]
         }
       ]
     },
@@ -10965,9 +10975,9 @@
         },
         {
           "id": "D4",
-          "text": "非 dispatched 保持诚实 unavailable/unknown；永不自 settle。",
+          "text": "非 dispatched 保持诚实 unavailable/unknown；永不自 settle。（2026-10-16 由 ADR-0357 修订：DraftStatus 现含可选 code?: string，原「contract has no code field」已过期。）",
           "constraints": [
-            "contract has no code field"
+            "no self-settle"
           ]
         },
         {
@@ -10975,6 +10985,16 @@
           "text": "门禁翻转 16/10/19 + 三族识别 + selftest 同步。",
           "constraints": [
             "deliberate edit"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "首个事项前的四个 draft route 使用不含 matter、revision 或 workspace 的 device-draft scope；active-session admission 保留。",
+          "constraints": [
+            "create 不携带 draftId",
+            "update/cancel/reconcile 使用安全且精确匹配的 draftId",
+            "reconcile await 后复核 session/frame/policy",
+            "不产生正式事项 authority"
           ]
         }
       ]
@@ -11896,6 +11916,666 @@
           "text": "矩阵登记归独立 catalog 扩展批；本批不冒充现有行。",
           "constraints": [
             "no silent registration"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0347",
+      "title": "ADR-0347 · P0 首条 AI 会话垂直闭环与 REA-informed UI 边界",
+      "status": "accepted（2026-10-14）",
+      "date": "2026-10-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "P0 的唯一主验收是当前构建完成真实 AI 回合，并覆盖登录、工作区、事项、模型、发送、durable reply、重启和新内测 DMG。",
+          "constraints": [
+            "accepted is not completed",
+            "same-build evidence required"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "production matter 保持 null；renderer 只形成 candidate，main-owned Application Service 重新执行 protected-effect admission。",
+          "constraints": [
+            "no fixture fallback",
+            "no placeholder authority",
+            "fail closed"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "事项选择使用 matterId 与 expectedContextGeneration 的 CAS 请求，成功后重新读取 authoritative state。",
+          "constraints": [
+            "no renderer-local activation",
+            "no renderer-supplied actor/session/policy/grant"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "REA、Qoder、Accio、Sanbao 和邻仓只作为设计输入；Sage-owned renderer 是唯一运行时 UI owner。",
+          "constraints": [
+            "no external runtime dependency",
+            "visual evidence cannot replace behavior evidence"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "只有在同版本 renderer crash、main-frame load failure 或 blank surface 被复现后才实现 main-owned renderer recovery。",
+          "constraints": [
+            "bounded attempts",
+            "clean FramePolicy generation",
+            "no business replay",
+            "no automatic Host restart"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "新 DMG 只走 packaging-sage 的隔离输入、Sage 内测签名和新 evidence 根，不覆盖 /Applications/Sage.app。",
+          "constraints": [
+            "internal unsigned-publicly claim forbidden",
+            "legacy packaging forbidden",
+            "cleanup required"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "P0 的首条真实模型会话仅限 idle queue；executing 不创建新 Attempt 或 dispatch，完成证据要把同一 source.rpcId、turn、durable assistant message 和 Sage closure 对齐。",
+          "constraints": [
+            "accepted is not completed",
+            "no turn-end-only success",
+            "no automatic unknown retry"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "设备草稿与正式事项分别授权；prepare-confirm、convert、workspace adoption 和 matter link 必须由 main-owned workflow 准入，晚到回执只改写原 correlation。",
+          "constraints": [
+            "no default owner grant",
+            "device scope is not matter authority",
+            "correlation-safe settle",
+            "fail closed"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0348",
+      "title": "ADR-0348 · 首用 Matter link 的独立 local-write 准入",
+      "status": "accepted（2026-10-14）",
+      "date": "2026-10-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "首次 Matter link 使用独立 main-owned local-write admission；link 与显式 context/select 分离。",
+          "constraints": [
+            "no active-context prerequisite",
+            "no implicit selection",
+            "raw provider zero-call on denial"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "每次 link 写入需要 caller、session、ready frame、独立 matter.read、正式当前 revision、fresh workspace fold 和精确 matter.link.* grant，并在同步写之前重验。",
+          "constraints": [
+            "no anonymous actor",
+            "no selection-scope remint",
+            "no grant inferred from roster"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "link store 是关联事实的唯一来源；重复写入幂等，成功回执只包含当前 Matter，未知结果不自动重派。",
+          "constraints": [
+            "corrupt trail unavailable",
+            "no cross-matter path in receipt",
+            "unknown requires readback"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0349",
+      "title": "ADR-0349 · 同请求 idle queue 会话的持久回复验收",
+      "status": "accepted（2026-10-14）",
+      "date": "2026-10-14",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "首条 session.send 仅限 idle queue；同 Attempt 派生 rpcId，确定性 pre-call 失败收口，未知结果不重派。",
+          "constraints": [
+            "no new Attempt while executing",
+            "same requestId on receipt",
+            "unknown keeps active"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Attempt 成功只在同 rpcId、同 turn、完整非空 assistant 回复与同 Session 物理持久 turn-end proof 对齐后产生。",
+          "constraints": [
+            "session/page is live-preferred",
+            "no turn-end-only success",
+            "packed chunks are not assistant messages",
+            "failed proof keeps observer cursor retryable"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "真实执行模型由当次 request/header 观察；静态 requirement 不作为 effective model 证据。",
+          "constraints": [
+            "no model provenance inference",
+            "installed Electron and second process remain required"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0350",
+      "title": "ADR-0350 · 登录链路收敛修复——去 5s 截断、有界轮询与具名回执（P7-O1）",
+      "status": "accepted",
+      "date": "2026-10-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "从 login fetch 移除 5s 客户端 AbortSignal.timeout；OIDC 流最多等待 5 分钟，logout 仍保有界超时。",
+          "constraints": [
+            "no abort on login fetch",
+            "logout timeout unchanged"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "按回执定性分三路：具名 code 显示 code、signed-in 显示成功、在途显示「已发出请求状态将自动收敛」；catch 不写假错误文案。",
+          "constraints": [
+            "no false not-delivered on abort",
+            "named code visible in UI"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增 loginConverging 标志驱动有界收敛轮询（2s × 150 次）；以意图为 key 而非观察到的 pending 状态，与 main 的阻塞行为解耦。",
+          "constraints": [
+            "poll keyed on intent not observed state",
+            "max 150 attempts",
+            "refreshNow once on signed-in"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "pending 态菜单新增「重新读取身份状态」入口；settings-view.tsx 新增可选 onRefresh prop。",
+          "constraints": [
+            "no new required prop",
+            "display-only consumers unaffected"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0351",
+      "title": "ADR-0351 · 草稿转换预检入家族——prepare-confirm 与 convert 的 admitDraftConversionPrecheck（B2-T3）",
+      "status": "accepted",
+      "date": "2026-10-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "新增 admitDraftConversionPrecheck——在 prepare-confirm 和 convert 两路由的任何存储操作前运行与托管家族相同的四步设备草稿前端口（caller/context/candidate/identity-policy/frame）。",
+          "constraints": [
+            "precheck before any draft read (true only after the ADR-0361 reorder)",
+            "precheck before any card operation",
+            "no dispatch in precheck"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "convert 额外传入 layeredOperations: ['create-matter']，强制 D2b 要求同时持有 draft.convert grant 与 create-matter grant。",
+          "constraints": [
+            "layered grant required for convert",
+            "prepare-confirm has no layered requirement"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "以独立 CONVERSION_PRECHECK_PATHS 集合跟踪预检事实，不改变 prepare-confirm（prepare-only-bypass）和 convert（runCommand）的现有权威模式声明；admittedRoutes 计数从 20 → 21（convert 为 compliant）。",
+          "constraints": [
+            "no change to existing authority mode",
+            "no change to runCommand.required calculation",
+            "prepare-confirm stays violation"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "两行 activeContext 更新为精确字符串并以等值检查锁定；旧描述「caller draftId rebuilt as an exact command intent」在门禁中判红。",
+          "constraints": [
+            "old description judges RED",
+            "gate equality check not just non-empty"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0352",
+      "title": "ADR-0352 · Fresh-Root Provisioning 样例与测试边界（P0-5-T3）",
+      "status": "accepted",
+      "date": "2026-10-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "供给时序——新根首启落 pristine → 再写 organization-policy.json → 记录 sha256；首启前预放会触发白屏。",
+          "constraints": [
+            "policy after first launch",
+            "no pre-bundled policy"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "grant 样例是 ACTION_AUTHORITY_TABLE 的超集：29 条表内 operation 的 roleRef/actionScope/effectClass/requiresDecision 维度逐项匹配；表外 10 条（attachment.cancel、attachment.upload、session.clarification.answer、session.clarification.withdraw、session.correction、session.resume、session.stop、session.plan-mode.enter、actions.prepare、generic-action）在 policy 读取前因 operation 未注册返回 unavailable，grant 不被求值；draft.convert 额外要求 create-matter grant（D2b 分层）。2026-10-16 修订（ADR-0358）：样例增至 58 条，补入 19 条读取 grant（matter.read×1 + PROJECTION_READ_OPERATIONS×18），它们走 projection-read-policy.evaluateGrant 而非本表，缺席即读取全拒，不属于表外惰性。",
+          "constraints": [
+            "29 registered operations covered",
+            "10 out-of-table grants inert",
+            "layered grant for convert",
+            "no merged scope"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "测试边界——P0 验证四入口（context/select、matter/link、draft.create、session/send）缺 policy 时具名拒绝+零写、供给后同进程重求值；不覆盖 offline 失效与撤销流程。",
+          "constraints": [
+            "four entries sufficient",
+            "no offline policy design",
+            "no revocation flow"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "文档留痕——样例（29 条表内 + 10 条惰性表外 + 19 条读取 grant = 58 条，2026-10-16 修订见 ADR-0358）、sha256、时序、边界入 Note；来源/有效期/撤销/测试理由入 ADR。",
+          "constraints": [
+            "sample in Note",
+            "reasoning in ADR"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0353",
+      "title": "ADR-0353 · P0-5-T2 重定级：fresh-root 缺 policy 不是离线测试票，是 production 票",
+      "status": "accepted",
+      "date": "2026-10-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "P0-5-T2 从 offline 测试票重定为 production 契约票，拆为 T2a（把 kernel 的具名 code 传播到 route 层；session/send 与 matter/link 已有 code 位、draft.create 的 DraftStatus 与 context/select 的 code union 需扩）与 T2b（消除 session/send 在 policy 准入前建 sqlite 库）。",
+          "constraints": [
+            "no weakened assertions",
+            "T2b needs migration and rollback for ADR-0290/0293",
+            "DraftStatus contract change required",
+            "the limit-to-three-entries candidate is NOT approved and requires explicit user ruling"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "交付 spec fresh-root-policy-absent.spec.ts 以 SAGE_POLICY_ABSENT_SPEC 具名 env-gate 落地：默认 skip，置位时真跑取真 Red；T2a/T2b 落地后删 gate 转绿进默认 suite。",
+          "constraints": [
+            "default skip keeps gate green",
+            "explicit env var",
+            "remove gate when fixed"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "不在用户裁定前把未核实的票面状态钉进文档；簿记修正与票面重定级同批落盘，避免一条事实多个家。",
+          "constraints": [
+            "no unruled premises in docs",
+            "bookkeeping with reclassification"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0354",
+      "title": "ADR-0354 · P7-O2/O3/O4 拆票与重排：三票都是 production 缺口",
+      "status": "accepted",
+      "date": "2026-10-15",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "P7-O2/O3/O4 拆为三张独立票，各带 Owner/依赖/Allowed files/Red/Green/停止条件，不再合列。",
+          "constraints": [
+            "independent tickets",
+            "no bundled entry"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "三票都是 production 票；不得以补测试闭合任一张，都必须改 product/app/desktop/ 下的 production 代码。",
+          "constraints": [
+            "production changes required",
+            "no test-only closure"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "重排顺序 P7-O3 → P7-O2 → P7-O4：O3 改动最局部可探路，O2 需接三类 readiness 状态源，O4 被产品语义阻塞。",
+          "constraints": [
+            "O3 first",
+            "O4 last"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "P7-O4 先裁定首屏 label 的数据源再实现：ADR-0340 禁挂载期请求与『首屏三态』冲突，候选为 state/bootstrap 携带、降级裸文案（需批准）、或改用 model-config 投影。2026-10-16 已裁定（候选 1）；但该源实测不携带模型名，落地仍受阻，见 ADR-0360。",
+          "constraints": [
+            "no mount-time fetch",
+            "product ruling required before code",
+            "ADR-0340 tradeoff attached"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "不得用死代码或 fixture 声明完成；catalogDefault 这类已声明已消费但从未喂数据的链路在修正前登记 partial。",
+          "constraints": [
+            "partial until fed",
+            "no fixture-based done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0355",
+      "title": "ADR-0355 · 草稿 legacy settle 分支保留——迁移态兼容与盘点证据边界（B1-T3）",
+      "status": "accepted",
+      "date": "2026-10-16",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "保留 legacy settle 路径：移除「可能正在服务历史记录」的兼容分支代价不可逆，且盘点在信息不足下无法定论。",
+          "constraints": [
+            "irreversibility argument",
+            "no removal without inventory"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "保留不等于放宽：legacy 路径继续只接受两个绑定字段均缺失的记录，带绑定字段的 attempt 仍走新路径严格校验。",
+          "constraints": [
+            "binding fields still enforced",
+            "no widened acceptance"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "盘点诚实边界：$SAGE_ROOT 存在（目录, size 352, mode 0700），其内部条目 unknown；两份互相矛盾的 prose 报告都不采信为证据。",
+          "constraints": [
+            "prose is not evidence",
+            "two contradictory reports cannot corroborate each other"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "补一条显式迁移态测试：不传 request 的 beginAttempt 产生无绑定字段的 attempt，可在 pending 态收口且 status=converted。",
+          "constraints": [
+            "explicit migration-state test",
+            "draft-store.spec.ts"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0356",
+      "title": "ADR-0356 · 侧栏工作区行接入真实绑定——单一投影读出点与双向断言（P7-O3）",
+      "status": "accepted",
+      "date": "2026-10-16",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 page.tsx 桌面根求值一次 boundWorkspace = workspaceSummaryOf(state)，侧栏行、composer chip 与首页卡片全部消费该值，不在消费者内重复读投影。",
+          "constraints": [
+            "single projection read",
+            "no per-consumer re-read"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Sidebar 新增可选 workspaceTitle?: string；未传即「未读出」并渲染具名 fallback。不得设为必填。",
+          "constraints": [
+            "optional prop",
+            "no fabricated workspace data in callers"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "断言必须双向：已读出显示真 title 且不含 fallback；未读出显示 fallback 且不含真 title；另加侧栏与首页卡片一致性断言。",
+          "constraints": [
+            "bidirectional assertion",
+            "the fallback-side test alone also passes against the old literal, so it cannot tell an honest fallback from a hard-coded string"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "第三条断言的边界如实登记：它钉的是「同一绑定事实」，不能发现「同一纯函数被调用两次」（恒真）；能发现的是消费者改换来源导致的分叉。",
+          "constraints": [
+            "no overclaiming",
+            "single-read guard is code shape, not DOM comparison"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0357",
+      "title": "ADR-0357 · send 路径准入前零写——前置预检（precheck）而非后移 prepare（P0-5-T2a/T2b 实施）",
+      "status": "accepted",
+      "date": "2026-10-16",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "新增 admitSessionCorePrecheck 跑完整准入前四步后即停，在 reconcileSessionAttempt 与 prepareSessionPrompt 之前调用，以「前置 authority」替代「后移写点」达成同一目标。",
+          "constraints": [
+            "precheck covers caller/context/candidate/identity-policy only",
+            "no persist or dispatch",
+            "same named refusal shape as full admission"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "这是对用户「移到准入之后（彻底）」裁定的偏离，必须在 ADR 与 Note 中显式登记；偏离不等于放宽，四条零写断言全部保留。",
+          "constraints": [
+            "deviation recorded explicitly",
+            "no assertion weakened"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "接受代价：成功路径上前四步被求值两次（含 resolveActiveContext 的真实异步读）。后一次求值仍是权威。",
+          "constraints": [
+            "double evaluation accepted",
+            "second evaluation authoritative"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "零写断言必须配阳性对照：直接调用已接线的 reconcileSessionAttempt，要求产生的 sqlite 库出现在 gained-entry 列表中。对照已双向验证（改错期望文件名即判红，实测 Array(3)）。",
+          "constraints": [
+            "positive control required",
+            "instrument must be shown able to see a write"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "不转发 session-family 的全部 kernel denial code：只点名 policy-provisioning 两类成因；composition.ts 的 refusalStatus 过滤 protected-effect- 前缀通用码，避免泄漏进 DraftStatus。",
+          "constraints": [
+            "no widened public code surface",
+            "generic codes filtered"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0358",
+      "title": "ADR-0358 · Policy 供给样例补读取授权——19 条 local-read grant 与求值器边界（修订 ADR-0352 D2）",
+      "status": "accepted",
+      "date": "2026-10-16",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "policy 样例补 19 条读取 grant：matter.read×1（选择时读授权）+ PROJECTION_READ_OPERATIONS 全表 18 条（actionScope=projection.read）；样例由 39 条增至 58 条。",
+          "constraints": [
+            "shape from existing test fixtures",
+            "effectClass local-read",
+            "requiresDecision false"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "读取 grant 不是表外惰性：它走 projection-read-policy.evaluateGrant 而非 ACTION_AUTHORITY_TABLE，缺席即读取全拒。ADR-0352 D2 的分类需分三层（29 表内 / 10 惰性表外 / 19 读取）。",
+          "constraints": [
+            "two evaluators",
+            "absent read grant is a live denial"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "修订方式：事实修正（计数、清单）原地改 ADR-0352 与 Note；决策变更（新增授权面、D2 分三层）记本 ADR。",
+          "constraints": [
+            "no stale count left behind",
+            "ADR-0015 dual track"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "本 ADR 只修文档事实；样例的真实供给可用性仍需 needs-real-machine 验证四入口。",
+          "constraints": [
+            "doc fix is not provisioning verification",
+            "needs-real-machine"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0359",
+      "title": "ADR-0359 · composer 发送就绪——修 executing 缺口并窄化五态范围（P7-O2）",
+      "status": "accepted",
+      "date": "2026-10-16",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "本票只修 executing：disabled 补 executing，与 submit 的拒绝集（空草稿/busy/uncertain/executing）对齐。",
+          "constraints": [
+            "one real gap",
+            "disabled and submit agree"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "另外四态窄化：unknown 已正确、workspace 已由 P7-O3 诚实表达、credential 与 policy 登记为受阻不实现。窄化不等于放宽，本票不宣称五态完成。",
+          "constraints": [
+            "scope narrowed explicitly",
+            "no claim of five-state completion"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "credential 与 policy 若要做须单开票，且前置工作是主进程侧投影而非 composer 小改；policy 需新增只读面与 DesktopRead 槽。",
+          "constraints": [
+            "separate tickets",
+            "main-side projection first"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "不得用 canSubmit 布尔冒充具名 readiness：它折叠了 matter 四维，说不出失败原因。",
+          "constraints": [
+            "boolean is not a named reason",
+            "named reason needs main-side projection"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0360",
+      "title": "ADR-0360 · P7-O4 首屏模型 label——已批数据源不携带模型名，落地需先补主进程投影",
+      "status": "accepted",
+      "date": "2026-10-16",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "用户已裁定的既有 state/bootstrap 投影经实测不携带默认模型名；登记为「裁定已做、落地受阻」，阻塞点从缺裁定变为缺数据通路。",
+          "constraints": [
+            "ruling complete is not implementation-ready",
+            "no conflation"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在满足 ADR-0340 D4 的数据通路出现前不实现；三条候选（新增只读面 / 并入 state 投影 / 放宽 D4 允许挂载期读）各需动 ADR 或公开契约，都不是 renderer 小改。",
+          "constraints": [
+            "no mount-time fetch",
+            "each candidate needs approval",
+            "no renderer-only path exists"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "不得用 settings/describe 的 value 做该通路：该字段按 never-a-value 隐私规则故意丢弃（会连带带出 apiKey），且由 model-config-projection.spec.ts:67 锁定；若扩展须做字段级白名单。",
+          "constraints": [
+            "value stays dropped",
+            "field-level allowlist only",
+            "test-locked rule"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "catalogDefault 保持 partial（ADR-0354 D5）：声明于 page.tsx:1136/1151、消费于 :1178、唯一调用点从不传入，不得因代码存在记 done。",
+          "constraints": [
+            "partial until data source exists",
+            "no dead-code-as-done"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0361",
+      "title": "ADR-0361 · 草稿转换 precheck 步序重排——让「读草案前拒绝」的判据真正成立（修订 ADR-0351）",
+      "status": "accepted",
+      "date": "2026-10-16",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "admitDraftConversionPrecheck 重排为 caller → context → identity-policy →（layered）→ frame → candidate，使「读草案前拒绝」判据成立；两个前置端口都不消费 candidate，前移无信息损失。",
+          "constraints": [
+            "identity and frame before candidate",
+            "resolveIdentityPolicy.candidate becomes optional",
+            "precheck path omits candidate"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "只改 precheck；admitDraftCustodyEffect（create/update/cancel/reconcile）保持原序，因为只有转换路由作出了该承诺，且改四命令会动摇三族不变量。",
+          "constraints": [
+            "custody order unchanged",
+            "local deviation only"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "判据不变、实现改到判据上；明确否决「窄化判据」这一替代。",
+          "constraints": [
+            "criterion unchanged",
+            "no wording-based relief"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "登记不变量松弛：precheck 路径与 custody 路径不再同序，「三族共用同一五步 profile」在 draft-custody 家族内部被有意打破。",
+          "constraints": [
+            "invariant relaxation recorded",
+            "not concealed"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "断言两侧都有：所有拒绝用例期望 candidate-list 读取数为 0，正例另加 >0 的对照，证明计数器能移动。",
+          "constraints": [
+            "zero expectations plus a positive control",
+            "counter must be shown able to move"
           ]
         }
       ]

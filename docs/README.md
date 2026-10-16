@@ -28,6 +28,10 @@
 | [architecture.md](architecture.md) | 平台架构与维护/生效语义（含万物互联与出海技能当前产品形态，2026-09-09 对齐） |
 | [plans/2026-09-24-sage-self-owned-desktop-execution-plan.md](plans/2026-09-24-sage-self-owned-desktop-execution-plan.md) | Sage 自有桌面端的阶段边界与验收出口；accepted 不等于全部已实现 |
 | [plans/2026-10-05-sanbao-in-sage-integration-tickets.md](plans/2026-10-05-sanbao-in-sage-integration-tickets.md) | **当前任务入口**：T01–T14 与 DMG-INTERNAL 的范围 / 依赖 / 验收；进度只读 [tracked 矩阵](specs/2026-09-27-sanbao-to-sage-ui-state-map.json) 逐行事实，票据文字不承载状态 |
+| [plans/2026-10-14-sage-ai-session-and-rea-p0-plan.md](plans/2026-10-14-sage-ai-session-and-rea-p0-plan.md) | **当前 P0 主线**：首条 AI 会话垂直闭环、REA-informed UI assembly 与新 Sage 内测 DMG；完成度以同版本真实证据为准 |
+| [plans/2026-10-14-sage-ai-session-and-rea-p0-tickets.md](plans/2026-10-14-sage-ai-session-and-rea-p0-tickets.md) | P0-0～P0-8 owner、依赖、允许文件、Red/Green、Electron 验收与停止条件 |
+| [plans/2026-10-16-sage-p0-residual-defect-tickets.md](plans/2026-10-16-sage-p0-residual-defect-tickets.md) | P0 遗留缺陷四票（RD-1 grant 计数 / RD-2 固定版 lib 证据 / RD-3 API 面表述 / RD-4 gate 负载读数）：均为「已声明机制与实测不符」，每条带第一手核实 |
+| [notes/implemented/process/2026-10-14-sage-p0-first-vertical-audit.md](notes/implemented/process/2026-10-14-sage-p0-first-vertical-audit.md) | 当前产品形态、证据边界、P0 根因与 REA 来源消歧审计 |
 | [notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md](notes/implemented/process/2026-10-06-portable-cleanup-and-handoff.md) | **异机交接与清理记录**：保全 / 收纳 / 删除边界、恢复步骤与下一台电脑 Codex 的续作清单（[ADR-0272](adr/ADR-0272.md)） |
 | [design-loop/](design-loop/README.md) | 设计回路输入快照（工单 / 规格 / 判者）；历史读数不得冒充现行验收，判者在 `scripts/design-loop/` |
 | [upgrade-2.0.5-window-plan.md](upgrade-2.0.5-window-plan.md) | **升级窗口执行方案**（基座升级时整窗执行；含品牌/主题/导航的锚点处置现状与窗口复验清单） |

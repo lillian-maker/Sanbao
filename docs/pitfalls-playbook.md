@@ -1884,3 +1884,11 @@
   以本期新增面的内容标记（或与 produce 源的逐字节比对）作锚；看到「验收绿但疑似旧物」先做
   内容取证（grep 标记/比对 sha），再谈重装。凡涉及路径参数，先打印解析后的绝对路径再执行。
 - **详见**：[Note](notes/implemented/packaging/2026-10-12-v5-input-path-and-metadata-correction.md)。
+
+## P-71 · 丢弃异步读取结果不等于撤销 callback 已产生的状态
+
+- **症状**：`edit-drafts/create` 返回 post-read freshness 拒绝，但真实 store 已留下草稿；context 恢复后重试又新增一份。仅断言拒绝响应的测试仍全绿。
+- **根因类**：把 admission 的结果边界当成状态事务边界。`records.push()` 在 raw read callback 内已发生，后置检查只能丢弃返回值；异步 admission 返回到调用方之间还存在微任务间隙。
+- **已落地机制**：`gate:sage-route-authority` 钉住 preparation-only production 接线、成功 admission、提交前同步 scope 复核与无 await 的 commit；负向自测验证提前提交、缺少复核、插入 await 和双 scope 条件放宽均判红。`projection-read-production.spec.ts` 检查两个漂移时点的真实 store 零残留及恢复后的单次创建，`edit-drafts.spec.ts` 验证 preparation 不可见且仅可消费一次。
+- **下一版默认动作**：对任何后置准入校验，同时断言响应和实际状态。read callback 中若含写入，先把读取准备与提交分开；最后复核到本地提交间不得让出执行权。不得用成功响应被丢弃或最终列表回滚冒充副作用从未发生。
+- **详见**：[T03 Note](notes/implemented/architecture/2026-10-05-read-policy-wiring-t03.md#追加2026-10-13源读取拒绝后不得残留草稿)。

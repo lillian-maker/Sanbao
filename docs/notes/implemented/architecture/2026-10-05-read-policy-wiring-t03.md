@@ -36,7 +36,7 @@
 
 - parser 只接受 `{ referenceId }`，renderer 自报 `matterRef` 在 intent 阶段返回 400。
 - route 使用独立 operation `edit-drafts.create` 和 `{ kind: 'opaque', resource: 'file-reference', id: referenceId }` candidate。
-- create provider 只能在 projection-read runner callback 内执行，`matterRef` 从 fresh `ProjectionReadScope` 注入。
+- 源读取只能在 projection-read runner callback 内执行，`matterRef` 从 fresh `ProjectionReadScope` 注入；本地提交时序由下方 2026-10-13 追加收紧。
 - production resolver 只在 reference 的 main-owned `matterRef` 与 `workspaceRoot` 同时匹配 fresh scope 时放行；unknown、cross-matter、cross-workspace 共享 unavailable 结果，raw provider 不被调用。
 - `file-reference` 是当前唯一允许的 opaque resolver；artifact、current-artifact、edit-draft、search 继续 unavailable。
 - route 仍标记 protected-effect，source-read admission 只证明源读取边界已收敛，不证明完整 command `runCommand` authority。
@@ -70,3 +70,35 @@
 桌面搜索页消费真实 `/.sage/search`：`src/product/app/desktop/search.ts` 本地守卫（trim 空或超 500 字→`invalid-search-request`，不发请求）、POST 单键 `{query}`、传输码映射（400/403/405/413/415）、响应形状不符→固定 `search-result-unrecognised`（绝不渲染任何命中）；`page.tsx` SearchPage 标题逐字「搜索」、composition 期间 Enter 不提交、refused/unknown 不渲染结果行、重提交先清旧结果。本次未登录实机验证仅证明搜索请求遭拒，未记录具体准入拒绝阶段；不能据此声称请求到达 candidate-match。源码另确认 ADR-0268 仍封锁 `collection:'search'`，因此登录就绪也不足以开放搜索。页面显示不可用提示且无结果行；这不等于真实空命中态已验收。
 
 验证：`test/product-app/desktop-search.spec.tsx` 8/8；聚焦 85/85；全量 195 文件/1780 通过/1 skip；tsc 0；gate 27/27；实机探针（隔离 dev 根，新证据目录 `.birdview/evidence/sanbao-desktop-t03-search-2026-10-05/`）exit 0——搜索阶段恰 1 次 POST `/.sage/search`（唯一写形请求）、拒答文案逐字、0 结果行、0 异常、1440/660/320 无横向回流。矩阵 `QDR.P02.search.empty`→implementing；真实搜索结果/空命中态需登录＋search 对象 resolver，保持未完成。
+
+## 追加（2026-10-13）：源读取拒绝后不得残留草稿
+
+### Problem
+
+源读取 callback 曾直接执行 `records.push()`；读取期间 context 漂移后，post-read freshness 虽然拒绝返回结果，store 仍留下一份草稿。admission 返回与调用方恢复执行之间还存在微任务间隙，单独把 push 移到 `await admitProjectionRead()` 后仍不能封住最后一次漂移。
+
+### Decision
+
+- `prepareCreate()` 完成受限 stat/read、version/eof 验证后，仅返回 main-only preparation；源文本与未提交 record 不进入草稿列表或 response。
+- production 只接 `editDraftPrepareCreate: editDrafts.prepareCreate`。runner 仅在 `edit-drafts.create` 接受 preparation；inactive state 聚合、fixture 与其他 read operation 只接受普通 Response。
+- admission 成功后，runner 同步复核原 `ProjectionReadScope`；unavailable/stale 继续返回 typed post-read-freshness failure。复核与 commit 间不得出现 await；同一 preparation 只能消费一次。
+- renderer 校验 create/update response 的状态与基本 draft 形状；成功清除旧提示，拒绝提示在轮询后保留。未知拒绝码只显示固定文案，映射只接受自有属性；不自动重试，create 请求仍只提交 referenceId。
+- 决策归属 [ADR-0268 D6](../../../adr/ADR-0268.md#机器可读决策)，复发机制归属 [P-71](../../../pitfalls-playbook.md#p-71--丢弃异步读取结果不等于撤销-callback-已产生的状态)。
+
+### Alternatives considered
+
+- 拒绝后从列表移除草稿：不能证明草稿从未可见，也可能干扰并发请求；不采用补偿回滚。
+- 仅等待 admission 成功后直接提交：无法覆盖最后一次异步返回的微任务间隙；增加提交前同步 scope 复核。
+- 将 route 改为 read-only 或让 renderer 决定是否提交：前者错误抹掉本地写入，后者形成平行 authority；均不采用。
+
+### Consequences
+
+`edit-drafts/create` 仍是 protected-effect；矩阵保留 `runCommand.actual=false` 与 `currentAuthority.status=violation`。本次只修正 source-read 与本地提交时序，不提供独立 POST 间的 durable idempotency，也不宣称完整 command authority、真实身份/Host 链或 T04–T06 验收完成。
+
+### Verification
+
+2026-10-13：旧实现的 Red 证明 post-read 拒绝后 store 含 `draft:production-1`；修复后 7 个定向 spec 共 135/135 通过，覆盖 source read 期间失效、post-read 返回微任务内失效、失效后重新激活到新 generation 的 stale、零残留与恢复后的单次创建，以及 state.read 三态拒绝 preparation。`pnpm --dir apps/sage-shell run typecheck` exit 0；`pnpm --dir apps/sage-shell run build` exit 0；renderer 定向 21/21、route-authority 自测 60/60。
+
+真实 Electron 43.3.0 窗口 probe exit 0：拒绝提示经过实际 2 秒轮询后仍可见，合法 created 清除提示，未知码只显示固定文案，3 次 create POST body 均只有 referenceId。临时脚本与 JSON evidence 位于 `tmp/scratch/edit-draft-renderer-window-{probe,evidence}-20261013.{mjs,json}`，使用 synthetic state/route、脚本设置 selection 与 DOM `.click()`；该证据只覆盖真实 renderer/CSP/DOM/轮询，不证明真实用户输入路径、OIDC、Host、默认 desktop 或安装包验收。
+
+`pnpm --dir apps/sage-shell test`：246 文件通过，2250 passed / 1 skipped；跳过项为需显式 `SAGE_REAL_GENERATION=1` 启用的真实 active generation 扫描。`pnpm run test:gate`：272/272；`pnpm run gate`：32/32，objects 323/323、0 skipped；ADR ledger check：346 篇 ADR、1139 条决策、121 篇既有豁免（未增加）；`git diff --check` exit 0。`pnpm run gate:strict` 首次 exit 1：31/32，唯一失败为 `sage-shell-quality` 内 `desktop-experts-window.spec.ts:50` 的 `result.fatal` 非空，原因被门禁末 8 行输出裁剪；定向调查未复现，未修改 probe 或放宽断言。23:42 在稳定工作区以现有 `SAGE_EXPERTS_PROBE_EVIDENCE` 保存完整证据后重跑：exit 0、32/32、objects 323/323、0 skipped；逐文件 SHA 见证确认运行期间源码无变化，EP-1 `fatal:null`。完整日志、探针 JSON/截图与见证在 `tmp/debug/tmp-debug-ep1-gate-20261013-234202/`；该次门禁另包含并行会话已稳定的 session parser 三文件修改，其归属不计入本次修复。首次间歇失败的根因仍未定位，不将本次通过声明为根除。未运行：真实登录/Host 业务验收、Sage.app 打包与 DMG fresh-root/same-root 验收。

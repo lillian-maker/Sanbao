@@ -33,7 +33,7 @@ source: human+ai
 |---|---|---|---|
 | D1 | organization-policy 供给 | **(a)** 维持 [ADR-0188](../adr/ADR-0188.md) 原裁决：`$SAGE_ROOT/organization-policy.json` 为实例级权威，手动配置 + 文档样例；不新增产品决策。仅补 provision 样例与 sha256 记录 | P0-5-T3 |
 | D2 | grant 表新增 | **(a)** 在 `ACTION_AUTHORITY_TABLE` 新增 `draft.prepare-confirm` 与 `draft.convert` 两行（四维齐全）；**(b)** convert 的 precheck **同时要求** `create-matter` grant（分层，不合并） | B2-T2、P0-5-T3 |
-| D3 | ADR-0323 D3 修订 | **(a)** 把 prepare-confirm/convert 迁入 main-owned admission。**新开 ADR-0350** 记录修订（编号已预留，索引当前到 ADR-0349）。必须正面重答 [ADR-0323](../adr/ADR-0323.md) 备选表的旧否决理由，不得只改结论 | B2-T3 |
+| D3 | ADR-0323 D3 修订 | **(a)** 把 prepare-confirm/convert 迁入 main-owned admission。**新开 ADR-0351** 记录修订（原计划预留 ADR-0350，该号最终归 P7-O1 登录收敛）。必须正面重答 [ADR-0323](../adr/ADR-0323.md) 备选表的旧否决理由，不得只改结论 | B2-T3 |
 | D4 | 烧卡语义 | **(a) 分层**：precheck 拒绝（读草案/铸卡/consume **之前**）→ 零消耗、零 Attempt；claim 后运行期拒绝（policy/session/frame 漂移）→ 消耗卡 + attempt 记 failed | B2-T2、B2-T1 |
 | D5 | 提交 vs dirty 打包 | **(b) dirty 打包**：不在产包前提交，evidence 诚实标注 `relevantTrackedWorktreeClean=false` + input byte digests。**仅对内测成立**，非可复现 | P0-8a-0、P0-8a-5 |
 
@@ -74,7 +74,7 @@ P0-0-F1 → P0-0-F2 → P0-0-F3（归因 → 证据冻结 → 基线验证链）
   → B2-T1 → B2-T2（三例改真 Red + positive control → main-owned precheck 与 consume/claim 顺序）
   → A2-T1 → A2-T2 → A2-T3 → A2-T6（pinned 读面实证 → durable-end 重接 → closure 不变量 → 文档事实修正）
   → P7-O1（登录收敛：5s 失配修复 + 有界轮询 + 回执语义）
-  → P0-5-T1 → B2-T3（route matrix/gate 声明串行收口；ADR-0323 修订落 ADR-0350）
+  → P0-5-T1 → B2-T3（route matrix/gate 声明串行收口；ADR-0323 修订落 **ADR-0351**）
   → P0-5-T3（fresh-root provisioning 样例，含新增 grants）
   → A2-T4（真实 Host 同连接 Inbox/page 读数；漂移则回 Phase 1 修补并重跑门禁，必须在打包冻结前）
   → P0-8a-0（源码冻结 + typecheck/build/test + 三 gate 分项登记）
@@ -133,13 +133,14 @@ P0-0-F1 → P0-0-F2 → P0-0-F3（归因 → 证据冻结 → 基线验证链）
 - **A2-T3 · closure 不变量补测**（offline）：proof 不可得 → Attempt 保持 open；同 edge 可重试；无 false success。
 - **A2-T6 · readFrom 相关文档事实修正**（offline）：ADR-0349:29、Note:30、plan:85、tickets、audit:48 对 readFrom 的「当前 pin API」陈述改为与 T1 实测一致。一份事实一个家。
 - **P0-5-T1 · device-scope 机器事实入 gate/selftest/matrix**（offline）：先写对旧错误描述判红（`sage-route-authority.mjs:1694-1696`）的反向自测，再新增 device-draft 精确检查。计数变化以命令输出为准。
-- **B2-T3 · convert/prepare-confirm 声明同步**（offline，在 P0-5-T1 之后同 writer）：matrix 两行改为与 source 探测一致的 admission 声明；gate 内嵌 note 移除「the convert route stays outside the family」旧句；**ADR-0350**（ADR-0323 D3 修订，按 D3）+ Note 四段 + tickets 状态行。
-- **P0-5-T3 · fresh-root provisioning 记录**（offline + 需批准）：来源/有效期/撤销/测试边界写入 Note + ADR；provisioning 样例与 `ACTION_AUTHORITY_TABLE` 四维全等（含 `draft.custody×4`、`matter.link×4`、`workspace.adopt`、`matter.create`；新增 `draft.prepare-confirm`/`draft.convert` 按 D2 落）。
+- **B2-T3 · convert/prepare-confirm 声明同步**（offline，在 P0-5-T1 之后同 writer）：matrix 两行改为与 source 探测一致的 admission 声明；gate 内嵌 note 移除「the convert route stays outside the family」旧句；**ADR-0351**（ADR-0323 D3 修订，按 D3）+ Note 四段 + tickets 状态行。
+- **P0-5-T3 · fresh-root provisioning 记录**（offline + 需批准）：来源/有效期/撤销/测试边界写入 Note + ADR；provisioning 样例与 `ACTION_AUTHORITY_TABLE` 的关系按 [ADR-0352](../adr/ADR-0352.md) D2 为「**超集**」（58 条 = 29 条表内 + 10 条表外惰性 + 19 条读取 grant；2026-10-16 由 39 条修订，见 [ADR-0358](../adr/ADR-0358.md)），不是全等（含 `draft.custody×4`、`matter.link×4`、`workspace.adopt`、`matter.create`；新增 `draft.prepare-confirm`/`draft.convert` 按 D2 落）。
 - **P7-O1 · 登录链路收敛**（offline）：4 个红用例（abort 后无假文案；pending→signed-in 自动收敛（有界轮询）；200-code 拒绝回执具名；pending 菜单/设置页重读入口）。登录请求去 5s 截断；signed-in 后触发一次 state 重读；logout 回归。附 Note + ADR（ADR-0015）。
-- **P7-O2 · composer 首用具名 readiness**（offline）：executing/unknown/credential/policy/workspace 前置禁用与具名文案。
-- **P7-O3 · 侧栏/composer workspace/运行模式 chip 绑定真实 state**（offline）。
-- **P7-O4 · composer 默认模型流内消费者**（offline）：首屏三态 label；附 ADR-0340 lazy 取舍说明。
-- **P0-5-T2 · fresh-root 缺 policy 零写 focused 断言**（offline）：四入口（`context/select`、`matter/link`、`draft.create`、`session/send`）具名拒绝 + 零写。
+- **P7-O3 · 侧栏与 composer chip 绑定真实 state**（**production**，重排首位）：侧栏 workspace 行去硬编码（`page.tsx:972`），composer 两 chip 补绑定断言。见 [ADR-0354](../adr/ADR-0354.md)。**2026-10-16 已落地**（[ADR-0356](../adr/ADR-0356.md)）。
+- **P7-O2 · composer 首用具名 readiness**（**production**，重排次位）：executing/unknown/credential/policy/workspace 前置禁用与具名文案；当前 `sendBlocked`（`page.tsx:1160-1165`）只覆盖三态，`:1183` 的 `disabled` 不消费 executing。见 [ADR-0354](../adr/ADR-0354.md)。**2026-10-16 部分落地**（[ADR-0359](../adr/ADR-0359.md)）：用户裁定只修 `executing`；`credential` / `policy` 登记为受阻（前置工作是主进程侧投影，非 composer 小改）。
+- **P7-O4 · composer 默认模型首屏**（**production**，已裁数据源）：首屏三态 label；附 ADR-0340 lazy 取舍说明。`catalogDefault` 在唯一调用点从不传入（`page.tsx:1383-1400`）。**数据源已裁定但落地受阻**（2026-10-16）：用户选「用既有的 state/bootstrap 投影」；实测该投影不携带默认模型名（见 [ADR-0360](../adr/ADR-0360.md)）。唯一真源 `catalog()` 是请求，挂载期取即违 ADR-0340 D4。阻塞点已从「缺裁定」变为「缺数据通路」；三条候选通路各需动 ADR 或公开契约。
+- **P0-5-T2a · 四入口具名拒绝（契约层）**（**production**）：为 `context/select`、`matter/link`、`draft.create`、`session/send` 的公开契约补具名 code 通道，把 kernel 的 `policy-provider-unavailable` 传到 route 层。`draft.create` 需改 `DraftStatus` 契约（`contracts.ts:1682-1685` 无 `code` 字段）。见 [ADR-0353](../adr/ADR-0353.md)。
+- **P0-5-T2b · send 路径准入前写盘（顺序层）**（**production**）：消除 `session/send` 在 policy 准入前建 sqlite 库（`composition.ts:872-884` → `session-prompt-prepare.ts:95` → `business-matter-event-store.ts:1310`）。两条候选路径（移 admission 之后 / 限定前三入口），需附 ADR-0290、ADR-0293 的迁移与回退方案。见 [ADR-0353](../adr/ADR-0353.md)。
 - **OFF-1+OFF-5 · desktop-matter-admin.spec.tsx 负例**（offline，单 writer）。
 - **OFF-2 · matter-link-admission 负例**（offline）：corrupt trail → unavailable 且 write=0；write 抛错 → `matter-link-outcome-unknown` 零重派；重复 link 不追加。
 - **OFF-3 · link 组合装配正例**（offline）：经 `createSageAppServiceProviders` 在 inactive context 下走通 link/set-default/clear-default。
@@ -176,7 +177,7 @@ P0-0-F1 → P0-0-F2 → P0-0-F3（归因 → 证据冻结 → 基线验证链）
 
 **并行**：否。**singleWriter**：回合操作者一人；`SAGE_ROOT` 唯一；证据目录唯一；**不写凭据进日志**。
 
-- **准备**（needs-user）：新 root 先首启落 pristine → 之后写 `organization-policy.json` 并记录 sha256（**D1 约束**）；`DEEPSEEK_API_KEY` 注入 launch env；真实 Logto 人工浏览器完成。
+- **准备**（needs-user）：新 root 先首启落 pristine → 之后写 `organization-policy.json` 并记录 sha256（**D1 约束**）；**凭据走应用内模型页实例 API Key 卡写入**（`/.sage/credentials`，ADR-0334；**`DEEPSEEK_API_KEY` 不得经 launch env 注入**——`packaging-sage/scripts/accept-dmg.mjs:264-269` 的 `buildLaunchEnvironment` 白名单不含它，按 env 注入的凭据不会到达应用）；真实 Logto 人工浏览器完成。
 - **P7-E1 · 登录收敛记录**（needs-real-machine）：点击登录 → bootstrap pending → 浏览器完成 → 无人工动作收敛 signed-in；无「未能送达」文案；token 不进日志；重启 signed-out 为预期（内存 vault）。
 - **P0-5-T4 · fresh-root 诚实不可用 → 供给后不重启重求值**（needs-real-machine）：未供给时 selection/link/draft/send 具名拒绝零写；写入 policy 后同一进程下一次请求即重新求值。
 - **OS-2 · picker→adopt→state 读回→link→set-default→CAS select→composer 可见**（needs-real-machine）：取消零写；失败具名且不重跑 create-matter；回执 contextGeneration 递增。
@@ -217,7 +218,7 @@ pnpm run gate:full
 
 1. **A2 假绿与文档陈旧**（P-01/P-02/P-07 复发形态）：未按 A2-T1/T2/T6 收口前，任何「A2 已闭环」陈述都是未验证事实被钉进出货面。
 2. **B2 三例 negative 假绿可能复活**：只改断言文本或复用该 harness 取 Green = 仪器假绿。必须以副作用读数 + positive control 为判据。
-3. **未裁定冲突制造「一条事实多个家」**：ADR-0323 D3 与 ADR-0347 D8 直接冲突；不先裁定就同步声明会再造 P-07。→ **D3 已裁定，落 ADR-0350。**
+3. **未裁定冲突制造「一条事实多个家」**：ADR-0323 D3 与 ADR-0347 D8 直接冲突；不先裁定就同步声明会再造 P-07。→ **D3 已裁定，落 ADR-0351。**
 4. **烧卡语义两 spec 互斥**：→ **D4 已裁定分层。**
 5. **同包判据张力**：closure 要求同新安装副本；dev 腿只能标 interim。
 6. **打包链外部门与资源风险**：SecurityAgent ×2、`release/` --replace、fresh root pristine、16GB 机器 jetsam 误伤（前台非沙箱执行）、签名清理失败即停。

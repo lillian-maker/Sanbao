@@ -1,3 +1,6 @@
 !/**
 /staging/
 /release/
+# 第 1 行的 `!/**` 会把根 .gitignore 的 `.DS_Store` 规则一并推翻，
+# 故此处必须重述一次（2026-10-16 实测：`packaging-sage/.DS_Store` 未被忽略）。
+.DS_Store
