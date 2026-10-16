@@ -1,0 +1,844 @@
+{
+  "id": "wp5-screenshot-state-index",
+  "generated": "2026-10-17",
+  "scope": "assets/qoder-reference/screenshots 44 张真机截图 × 206 状态矩阵 sourceStateId 映射索引（WP-5）",
+  "matrix": {
+    "path": "docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json",
+    "schemaVersion": 2,
+    "rows": 206,
+    "visualAcceptance": {
+      "statusPending": 206,
+      "evidenceRefs": 0
+    },
+    "integrationIntegrated": 0
+  },
+  "conditions": {
+    "app": "Qoder 0.4.4（真机）",
+    "os": "macOS",
+    "window": "1270x919",
+    "scale": "2x",
+    "pixels": "2540x1838",
+    "theme": "mint-light"
+  },
+  "sourceDocs": [
+    "docs/notes/implemented/surface/2026-10-13-vf0-live-screenshots.md",
+    "docs/notes/implemented/surface/2026-10-13-vf0-live-screenshots-batch2.md",
+    "docs/notes/implemented/surface/2026-10-13-vf-sh1-screenshots.md",
+    "docs/notes/implemented/surface/2026-10-13-vf-sh2-screenshots.md",
+    "docs/notes/implemented/surface/2026-10-13-vf3-pipeline-probe.md"
+  ],
+  "inventorySummary": {
+    "files": 44,
+    "uniqueImages": 43,
+    "totalBytes": 20122563,
+    "byBatch": {
+      "base-20261012": 5,
+      "base-20261013": 22,
+      "base-20261013-sh1": 13,
+      "base-20261013-sh2": 4
+    }
+  },
+  "kindLegend": {
+    "exact": "截图状态与矩阵叶状态描述一致",
+    "exact-drift": "一致但含 0.4.4 内容漂移（计数/文案/规模）",
+    "composite": "单图同时覆盖多个叶状态",
+    "page-superset": "矩阵仅登记该页入口（entry）；截图为页面本体新观测",
+    "family": "206 行无对应叶，仅族级（scope.unexpanded / group）证据",
+    "host": "覆盖叶状态的宿主页，未触发叶本身",
+    "duplicate-misnamed": "文件与另一文件字节相同且名不符实",
+    "exact-review": "一致但登记视图粒度待复核"
+  },
+  "files": [
+    {
+      "f": "base-20261012/session-main-mint-light-1270x919.png",
+      "sha256": "74c6e0eb8fd211baccca9ccc8766e940f345f497cf8650320a9272fea5fc2789",
+      "bytes": 715131,
+      "batch": "base-20261012",
+      "kind": "composite",
+      "primary": [
+        "QDR.M01.reply.completed",
+        "QDR.M01.reply.actions",
+        "QDR.P16.review.summary",
+        "QDR.S10.context.usage"
+      ],
+      "related": [
+        "QDR.S01.session.running",
+        "QDR.S09.scope.unexpanded"
+      ],
+      "shown": "三栏会话：工具折叠『执行工具 12 次』+ 完成回复 + 操作行；右栏回顾卡（更新于 19:05）/环境信息/子智能体/技能与 MCP/产出；上下文 48%",
+      "note": "批 1『会话主页（三栏全开）』；单图复合覆盖 M01/P16/S10 叶 + S09 子智能体 rail 首证"
+    },
+    {
+      "f": "base-20261012/settings-models-add-dialog-mint-light-1270x919.png",
+      "sha256": "5f338434d0e0bd2c19711bf30298e347f1152fc0d266368ac93ca494b8e703b4",
+      "bytes": 682072,
+      "batch": "base-20261012",
+      "kind": "exact",
+      "primary": [
+        "QDR.P06.settings.models.add.default"
+      ],
+      "related": [
+        "QDR.P06.settings.models.entry",
+        "QDR.P06.settings.models.default"
+      ],
+      "shown": "添加模型弹窗：供应商 阿里云百炼-中国 / 类型 Token plan + 购买 Token Plan ↗ / 模型 选择模型 / API Key 空占位 + 取消 + 禁用『校验并添加模型』；重模糊遮罩",
+      "note": "QB20-02 真身；验证 Sage R17-B 复刻结构正确；VF-2 弹窗遮罩/玻璃效果改造点"
+    },
+    {
+      "f": "base-20261012/settings-models-list-mint-light-1270x919.png",
+      "sha256": "a6013b64509561007ae0d7e4988eb0d315e1358b65ccfd98d378771e9b145f32",
+      "bytes": 342928,
+      "batch": "base-20261012",
+      "kind": "exact-drift",
+      "primary": [
+        "QDR.P06.settings.models.default"
+      ],
+      "related": [
+        "QDR.P06.settings.models.entry",
+        "QDR.P06.settings.models.add.default"
+      ],
+      "shown": "模型页已配置列表态（14+ 行：DeepSeek V4.1 Flash/V4 Pro、GLM-5.1/5.2、MiniMax-M2.5、GPT-5.6 Terra/Luna、GPT-6 Sol、Hy3/Hy4 preview、Kimi K3/K2.6；每行 routing group + OpenAI Compatible + 开关 + …）",
+      "note": "矩阵 196 为 0.3.4 空列表态；本图为 0.4.4 列表态新观测（矩阵外内容，潜在追加行）"
+    },
+    {
+      "f": "base-20261012/settings-profile-mint-light-1270x919.png",
+      "sha256": "1d21022e64f9cbc66d09d51ec2b3a772ca79b73ec45d52f3d5ea8f197c6bd819",
+      "bytes": 342852,
+      "batch": "base-20261012",
+      "kind": "exact",
+      "primary": [
+        "QDR.P06.settings.profile.default"
+      ],
+      "related": [
+        "QDR.P06.settings.profile.entry"
+      ],
+      "shown": "设置·个人资料默认页（头像/名称/编辑/分享/成就墙；Qoder 统计为真实值 394.5/244.1/0/17，0.4.4 非零）",
+      "note": "矩阵 144 notes 记统计四项为 0；真实账户非零属内容漂移"
+    },
+    {
+      "f": "base-20261012/settings-search-model-mint-light-1270x919.png",
+      "sha256": "9c74eae040dee9d79f8777c342eea9c04ed5b98cef2eeea8c77fde93b1835cb9",
+      "bytes": 268149,
+      "batch": "base-20261012",
+      "kind": "family",
+      "primary": [],
+      "family": [
+        "P06"
+      ],
+      "related": [
+        "QDR.P06.settings.profile.default"
+      ],
+      "shown": "设置搜索过滤态：搜索框『模型』→ 侧栏过滤为 模型/网络 两行；主区仍为个人资料页",
+      "note": "206 行无设置搜索叶状态；仅族级（P06 设置总入口及子页）行为证据"
+    },
+    {
+      "f": "base-20261013/settings-appearance-mint-light-1270x919.png",
+      "sha256": "4778959696e16930a128618aba656781dd5ac442a1c365ec4d466d3631feb1a8",
+      "bytes": 441218,
+      "batch": "base-20261013",
+      "kind": "exact",
+      "primary": [
+        "QDR.P06.settings.appearance.default"
+      ],
+      "related": [
+        "QDR.P06.settings.appearance.entry"
+      ],
+      "shown": "外观页：主题模式 4 卡（森林/薄荷/蜜蜂/羊皮纸，薄荷选中）、终端主题 跟随主题、终端链接使用内置浏览器、语言 简体中文、字体风格 无衬线、内容宽度 宽、文件图标 Qoder、模糊与玻璃效果（开）、图标样式",
+      "note": "下拉展开叶 113-119 未采集（图中全部闭合）；『模糊与玻璃效果』= 弹窗重模糊的产品开关"
+    },
+    {
+      "f": "base-20261013/settings-archived-mint-light-1270x919.png",
+      "sha256": "85c409c7d82f46950c536afbf7a6aaa78ead5090d0c02f4d0cdc932ba50b9333",
+      "bytes": 251838,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.archived-tasks.entry"
+      ],
+      "related": [],
+      "shown": "设置·已归档页面本体",
+      "note": "矩阵仅登记入口（46）；页面本体为 0.4.4 新观测"
+    },
+    {
+      "f": "base-20261013/settings-computer-use-mint-light-1270x919.png",
+      "sha256": "d44d64d0a1984f93fa8441181ce5fd68ade751fdccd8b7f7adc5292e953bd683",
+      "bytes": 915375,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.computer-control.entry"
+      ],
+      "related": [],
+      "shown": "设置·电脑操控页面本体",
+      "note": "文件名 computer-use 与矩阵 computer-control 同页异名"
+    },
+    {
+      "f": "base-20261013/settings-connections-mint-light-1270x919.png",
+      "sha256": "3bd6754f0d37b7c361d4a3b8a7e1784fdfcd2ce3f53347db699e4a10002c01b5",
+      "bytes": 240060,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.connections.entry"
+      ],
+      "related": [
+        "QDR.O06.scope.unexpanded"
+      ],
+      "shown": "设置·连接页面本体（SSH 区块）",
+      "note": "与 sh1 的 settings-connections-mcp 同页；后者为搜索过滤态 + SSH 空态"
+    },
+    {
+      "f": "base-20261013/settings-experiments-mint-light-1270x919.png",
+      "sha256": "d2a4741693398a33bbb1d3a64488d3523042e5086e2d03adda23532c608bd8e8",
+      "bytes": 380532,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.experiments.entry"
+      ],
+      "related": [],
+      "shown": "设置·实验功能页面本体",
+      "note": ""
+    },
+    {
+      "f": "base-20261013/settings-extensions-mint-light-1270x919.png",
+      "sha256": "f335291d8ad57cefdec30b200abf63ae2294189d603fd0ccc74e40311bbd3078",
+      "bytes": 416363,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.extensions.entry"
+      ],
+      "related": [
+        "QDR.P04.installed.plugins.empty"
+      ],
+      "shown": "设置·扩展管理页面本体",
+      "note": "与 sh1 的 settings-extensions-default 同页族（后者为默认 tab 详情）"
+    },
+    {
+      "f": "base-20261013/settings-general-mint-light-1270x919.png",
+      "sha256": "17937e6f86295bc47120acc446eff9121f90f627d02a2ab6f163ee75ce75f1fc",
+      "bytes": 529520,
+      "batch": "base-20261013",
+      "kind": "exact",
+      "primary": [
+        "QDR.P06.settings.general.default"
+      ],
+      "related": [
+        "QDR.P06.settings.general.entry"
+      ],
+      "shown": "设置·常规默认页（批 2 深验 3 张之一）",
+      "note": ""
+    },
+    {
+      "f": "base-20261013/settings-git-mint-light-1270x919.png",
+      "sha256": "89389ff6fae303e8e1085c506f79735d0e331ccec5f2ebebe6c06d9d6889ea2c",
+      "bytes": 292018,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.git.entry"
+      ],
+      "related": [],
+      "shown": "设置·Git 页面本体",
+      "note": ""
+    },
+    {
+      "f": "base-20261013/settings-hooks-mint-light-1270x919.png",
+      "sha256": "612ce1e4362c219434c5f27c3223453434f565f2d5ed8db6c80df4e35b945af9",
+      "bytes": 298020,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.hooks.entry"
+      ],
+      "related": [],
+      "shown": "设置·钩子页面本体",
+      "note": ""
+    },
+    {
+      "f": "base-20261013/settings-import-mint-light-1270x919.png",
+      "sha256": "010525040f22c168b063b264d3b4718048a4159a009156d452b3b375078fc665",
+      "bytes": 389656,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.import.entry"
+      ],
+      "related": [],
+      "shown": "设置·数据导入页面本体",
+      "note": ""
+    },
+    {
+      "f": "base-20261013/settings-memory-mint-light-1270x919.png",
+      "sha256": "a617202dd7502c0a805922c3992430fea2f323ecb7e88c0b08b16e96c4bdb708",
+      "bytes": 396193,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.memory.entry"
+      ],
+      "related": [],
+      "shown": "设置·记忆页面本体",
+      "note": ""
+    },
+    {
+      "f": "base-20261013/settings-mobile-mint-light-1270x919.png",
+      "sha256": "c50572fd330ea7f26100e5952ffe21570abbf1aa67b1b4a9bf050b3a83fc4f72",
+      "bytes": 857519,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.mobile.entry"
+      ],
+      "related": [
+        "QDR.P06.settings.mobile.partial"
+      ],
+      "shown": "设置·移动端页面本体",
+      "note": "矩阵 109 为历史部分观察；本图为其完整页形态"
+    },
+    {
+      "f": "base-20261013/settings-mode-mint-light-1270x919.png",
+      "sha256": "3ff82a0215bca02102b62e585bee205272583f033ad28c652fccc9ee5c2f7775",
+      "bytes": 524993,
+      "batch": "base-20261013",
+      "kind": "exact",
+      "primary": [
+        "QDR.P06.settings.mode.default"
+      ],
+      "related": [
+        "QDR.P06.settings.mode.entry"
+      ],
+      "shown": "设置·模式配置默认页",
+      "note": ""
+    },
+    {
+      "f": "base-20261013/settings-network-mint-light-1270x919.png",
+      "sha256": "7951b2fe8137214dc34b8f50710ce48d5acfbc63f96e3106714184dd73c3b224",
+      "bytes": 295406,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.network.entry"
+      ],
+      "related": [],
+      "shown": "设置·网络页面本体",
+      "note": ""
+    },
+    {
+      "f": "base-20261013/settings-pet-mint-light-1270x919.png",
+      "sha256": "62c1e74e9d6d327ab37c25569ad9bb7d6625a0f3d17944d66a83d0c38bc935e7",
+      "bytes": 292418,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.pet.entry"
+      ],
+      "related": [],
+      "shown": "设置·桌面宠物页面本体",
+      "note": ""
+    },
+    {
+      "f": "base-20261013/settings-playground-mint-light-1270x919.png",
+      "sha256": "d4fe977079cfc865a643bbb9d6b692cf56704c629c3eb990937b9e389f901783",
+      "bytes": 1654927,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.playground.entry"
+      ],
+      "related": [],
+      "shown": "设置·QQQ 游乐场页面本体",
+      "note": ""
+    },
+    {
+      "f": "base-20261013/settings-security-mint-light-1270x919.png",
+      "sha256": "4637aeceac9e85426fe1d3643eeeed5b62e8bb6b28fbd623f6e04a3d1bf0d706",
+      "bytes": 305974,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.security.entry"
+      ],
+      "related": [],
+      "shown": "设置·安全页面本体",
+      "note": ""
+    },
+    {
+      "f": "base-20261013/settings-shortcuts-mint-light-1270x919.png",
+      "sha256": "d4d385f2e965a3832e3ba84969c0e448804686baa8adc251ed5d4ec33a5caf09",
+      "bytes": 379872,
+      "batch": "base-20261013",
+      "kind": "exact-drift",
+      "primary": [
+        "QDR.P06.settings.shortcuts.default"
+      ],
+      "related": [
+        "QDR.P06.settings.shortcuts.entry"
+      ],
+      "shown": "设置·快捷键默认页（批 2 深验 3 张之一；真实键帽渲染；发送消息行为 Enter 下拉）",
+      "note": "0.4.4 显示 17 个快捷键（capture 为 16）；搜索/编辑叶 185-188 未采集"
+    },
+    {
+      "f": "base-20261013/settings-task-monitor-mint-light-1270x919.png",
+      "sha256": "3ee239477af67f712bd456fa1c8190e3f20d18070a673c4deda3fdb85f7cae57",
+      "bytes": 422834,
+      "batch": "base-20261013",
+      "kind": "exact",
+      "primary": [
+        "QDR.P06.settings.task-monitor.default"
+      ],
+      "related": [
+        "QDR.P06.settings.task-monitor.entry"
+      ],
+      "shown": "设置·任务监控默认页",
+      "note": ""
+    },
+    {
+      "f": "base-20261013/settings-voice-mint-light-1270x919.png",
+      "sha256": "e1ad3df12447136aafcd145eaa830ba194ca2524f8e4228bedfc9b21ce9c8ec6",
+      "bytes": 427474,
+      "batch": "base-20261013",
+      "kind": "exact",
+      "primary": [
+        "QDR.P06.settings.voice.default"
+      ],
+      "related": [
+        "QDR.P06.settings.voice.entry"
+      ],
+      "shown": "语音页：输入设备 自动、语音输入/润色/声纹/自动发送开关、常用词纠正、语音输入记录 2 条、实时语音快捷键 ⌘⇧L、播报音色 Amy",
+      "note": "音色/语速等展开叶 190-195 未采集（下拉闭合）"
+    },
+    {
+      "f": "base-20261013/settings-workspace-index-mint-light-1270x919.png",
+      "sha256": "240a2bec6fc0f2bd9f2ea69195b6ad12a83966c52c173fe110ca061fe937febc",
+      "bytes": 343656,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.workspace-index.entry"
+      ],
+      "related": [],
+      "shown": "设置·工作区索引页面本体",
+      "note": ""
+    },
+    {
+      "f": "base-20261013/settings-worktrees-mint-light-1270x919.png",
+      "sha256": "0b3f290eedb4f24635f591370d192c4dccc2fb395dabc9f6b74468835edba8fb",
+      "bytes": 318285,
+      "batch": "base-20261013",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.worktrees.entry"
+      ],
+      "related": [],
+      "shown": "设置·Worktrees 页面本体",
+      "note": ""
+    },
+    {
+      "f": "base-20261013-sh1/account-menu-open-mint-light-1270x919.png",
+      "sha256": "f9c69f2f89481abb344d1d74728b56769991588f4cd0c152b3256d0e716e1e6c",
+      "bytes": 377442,
+      "batch": "base-20261013-sh1",
+      "kind": "exact",
+      "primary": [
+        "QDR.OBS04.user.menu.open"
+      ],
+      "related": [],
+      "shown": "账号/用户菜单展开：设置 ⌘, / 显示宠物 / 外观 > / 更新日志 / 获取移动端 / 关于 Qoder / 退出登录（背景为自动化空态页）",
+      "note": "外观子菜单未展开 → 121 appearance.menu.open 未获证"
+    },
+    {
+      "f": "base-20261013-sh1/automation-default-mint-light-1270x919.png",
+      "sha256": "8464c1ce78ee2c14dc6588626f9bf8054212841e7eef23fb901abdf7cd26c872",
+      "bytes": 371101,
+      "batch": "base-20261013-sh1",
+      "kind": "exact",
+      "primary": [
+        "QDR.P03.list.empty"
+      ],
+      "related": [],
+      "shown": "自动化空态：保持设备唤醒横幅 + 自动化/模板/执行记录 tabs + 『还没有自动化』",
+      "note": "与矩阵 0 行 0.3.4 观察结构一致"
+    },
+    {
+      "f": "base-20261013-sh1/extensions-installed-skills-mint-light-1270x919.png",
+      "sha256": "483ad80e78b17996696beb926764f3efafe1c7c3d1831995f08b0d1fa266178b",
+      "bytes": 592642,
+      "batch": "base-20261013-sh1",
+      "kind": "exact-drift",
+      "primary": [
+        "QDR.P04.installed.skills.empty"
+      ],
+      "related": [
+        "QDR.P04.installed.plugins.empty",
+        "QDR.P04.installed.connectors.empty",
+        "QDR.P04.installed.agents.empty"
+      ],
+      "shown": "扩展管理·技能 tab：计数 插件11/技能383/连接器17/智能体1；Qoder 市场 96 + 本地 Skill 197 分组列表",
+      "note": "矩阵 146 为空态；本图为 0.4.4 非空形态。注意与 market-plugins-installed 字节相同（重复）"
+    },
+    {
+      "f": "base-20261013-sh1/knowledge-default-mint-light-1270x919.png",
+      "sha256": "bd399159e93f0b8d5b0d6bdb377fbf0c7dc144fb67d6143f60eb9106a8b72c7f",
+      "bytes": 365197,
+      "batch": "base-20261013-sh1",
+      "kind": "exact",
+      "primary": [
+        "QDR.OBS02.knowledge.empty"
+      ],
+      "related": [
+        "QDR.OBS02.knowledge.entry"
+      ],
+      "shown": "知识中心·知识库空态（还没有知识库 + 创建知识库按钮）",
+      "note": "与矩阵 133 notes 描述一致"
+    },
+    {
+      "f": "base-20261013-sh1/market-connectors-default-mint-light-1270x919.png",
+      "sha256": "90ab5e6a3fae62fecaf02b40cb244a364c7a872214b46f141ab5842dea0418f7",
+      "bytes": 642949,
+      "batch": "base-20261013-sh1",
+      "kind": "exact",
+      "primary": [
+        "QDR.P04.market.connectors.default"
+      ],
+      "related": [],
+      "shown": "产品壳市场·连接器 tab：发现 Connectors 聚焦内容创作、知识研究；GitHub/PolarDB/云效/Figma/Postman/Supabase/HeyGen/Todoist/Notion/HuggingFace/GitLab/Cloudflare 等网格",
+      "note": "副标题与矩阵 159 notes 一致"
+    },
+    {
+      "f": "base-20261013-sh1/market-plugins-installed-mint-light-1270x919.png",
+      "sha256": "483ad80e78b17996696beb926764f3efafe1c7c3d1831995f08b0d1fa266178b",
+      "bytes": 592642,
+      "batch": "base-20261013-sh1",
+      "kind": "duplicate-misnamed",
+      "primary": [],
+      "related": [
+        "QDR.P04.installed.plugins.empty"
+      ],
+      "duplicateOf": "base-20261013-sh1/extensions-installed-skills-mint-light-1270x919.png",
+      "shown": "字节与 extensions-installed-skills 相同；内容为扩展管理-技能 tab",
+      "note": "名义目标 P04.installed.plugins（产品壳市场已安装页）未采集；SH-1 文档『+1 重复剔除』即此；待重采"
+    },
+    {
+      "f": "base-20261013-sh1/newtask-default-mint-light-1270x919.png",
+      "sha256": "ec7131c715a3b5551c3c825defc9c9d9ec0bf3fa914be35c0fe5ef4277c0dda7",
+      "bytes": 397660,
+      "batch": "base-20261013-sh1",
+      "kind": "host",
+      "primary": [
+        "QDR.P01.home.workspace"
+      ],
+      "related": [
+        "QDR.P13.create.empty",
+        "QDR.P13.create.ready"
+      ],
+      "shown": "新任务页（工作区 adk 绑定）：『不止于编程』品牌区 + 会话/Credits 热力图 + 空 composer（一切从这里开始....）+ Qwen3.8-Flash 选择器 + 完全访问开关 + 底栏 本地模式/分支",
+      "note": "SH-1 文档称『P13 前置』；结构对应矩阵 5（已绑定工作区的新任务）；P13.create.empty/ready 表单需输入触发，未采集"
+    },
+    {
+      "f": "base-20261013-sh1/repowiki-default-mint-light-1270x919.png",
+      "sha256": "7ee48aa21c314a367f2a2f1f648fcba4be872440a6caa55898148137c8a496cb",
+      "bytes": 448917,
+      "batch": "base-20261013-sh1",
+      "kind": "exact-review",
+      "primary": [
+        "QDR.OBS02.repo-wiki.list"
+      ],
+      "related": [
+        "QDR.OBS02.repo-wiki.default",
+        "QDR.OBS02.repo-wiki.generated.empty",
+        "QDR.OBS02.repo-wiki.setup"
+      ],
+      "shown": "知识中心·Repo Wiki：将代码转化为 Repo Wiki/涵盖技术栈与架构；全部/已生成/未生成筛选；工作区卡片网格（adk/freefish/paper_to_skills/Career/Video_demo/medical_audit/FlowAgentic/Sanbao/KB-For-Agent/qoder-ui-fixture，每卡 未生成 + 去生成）",
+      "note": "目视内容为全部筛选+卡片视图；矩阵 138=卡片视图、140=列表视图。SH-1 登记 140；索引保留双号供 WP-5 复核"
+    },
+    {
+      "f": "base-20261013-sh1/settings-connections-mcp-mint-light-1270x919.png",
+      "sha256": "6e605f01e6e6e9e5b91c98dd8f6931ad4c537e5231f448b1359b0d3580b612ea",
+      "bytes": 170319,
+      "batch": "base-20261013-sh1",
+      "kind": "page-superset",
+      "primary": [
+        "QDR.P06.settings.connections.entry"
+      ],
+      "related": [
+        "QDR.O06.scope.unexpanded"
+      ],
+      "shown": "设置·连接页（搜索『连接』过滤态）：SSH 空态『通过 SSH 连接到远程设备』+ 添加按钮",
+      "note": "O06（SSH 连接族，row 72）首个真机画面证据；对 O08（row 74）为负证据：搜『MCP』无匹配 → MCP 表单不在设置侧栏（属会话态入口）"
+    },
+    {
+      "f": "base-20261013-sh1/settings-extensions-default-mint-light-1270x919.png",
+      "sha256": "569ec890fb4f3a51c17bda495503f3f1b887dcba6afba8b4fc0073ddf3cd376c",
+      "bytes": 414367,
+      "batch": "base-20261013-sh1",
+      "kind": "exact-drift",
+      "primary": [
+        "QDR.P04.installed.plugins.empty"
+      ],
+      "related": [
+        "QDR.P04.installed.skills.empty",
+        "QDR.P04.installed.connectors.empty",
+        "QDR.P04.installed.agents.empty"
+      ],
+      "shown": "扩展管理默认页·插件 tab（计数 11/383/17/1；Qoder 市场 11 + 已装列表：Andrej Karpaty Skills/架构可视化/仓颉/Context7/GStack/MoonBit）",
+      "note": "矩阵 145 为空态；本图 0.4.4 非空形态；右上『市场』按钮=市场入口"
+    },
+    {
+      "f": "base-20261013-sh1/settings-extensions-market-default-mint-light-1270x919.png",
+      "sha256": "d1413c4b9654516381904ab54f876c398aa0e24599ba9eb609a46c6ff096a30b",
+      "bytes": 643579,
+      "batch": "base-20261013-sh1",
+      "kind": "exact-drift",
+      "primary": [
+        "QDR.P04.market.plugins.default"
+      ],
+      "related": [
+        "QDR.P04.market.skills.default"
+      ],
+      "shown": "产品壳市场·插件默认页：发现 Plugins；全部/精选/办公效率/内容创作/代码开发… 筛选 chips；热门/最新；PPT/Context7/架构可视化/Superpowers/Chrome DevTools/Qoder Cloud Agents/Design Review/产品设计/Postman/Playwright/Vercel/MongoDB 等两列网格",
+      "note": "副标题 0.4.4 为『聚焦 效率、数据分析、设计』（矩阵 152 记『编码』）；SH-1 描述『设置壳内市场按钮』与内容有出入——内容为产品壳市场页"
+    },
+    {
+      "f": "base-20261013-sh1/sites-default-mint-light-1270x919.png",
+      "sha256": "fa2cbfd2524cb5d8c86aec0fb470ee1676c257cf2a213e21631cbfd45997a6eb",
+      "bytes": 401246,
+      "batch": "base-20261013-sh1",
+      "kind": "exact",
+      "primary": [
+        "QDR.OBS03.sites.empty"
+      ],
+      "related": [
+        "QDR.OBS03.sites.entry"
+      ],
+      "shown": "站点·我的站点空态（还没有站点 + 印章插画）",
+      "note": ""
+    },
+    {
+      "f": "base-20261013-sh1/sites-shared-empty-mint-light-1270x919.png",
+      "sha256": "ddd8945f38b7fac4c63e70394044ca821649becee1702d21212853d542758fa0",
+      "bytes": 396488,
+      "batch": "base-20261013-sh1",
+      "kind": "exact",
+      "primary": [
+        "QDR.OBS03.sites.shared.empty"
+      ],
+      "related": [],
+      "shown": "站点·共享给我的空态（暂时没有分享给你的站点。）",
+      "note": ""
+    },
+    {
+      "f": "base-20261013-sh2/composer-drafted-mint-light-1270x919.png",
+      "sha256": "f67169b19fd10b14d0234c7d695b9e300493e70891e9a74e446e7fa70b783741",
+      "bytes": 400425,
+      "batch": "base-20261013-sh2",
+      "kind": "host",
+      "primary": [
+        "QDR.P01.home.workspace"
+      ],
+      "family": [
+        "O02"
+      ],
+      "related": [],
+      "shown": "新任务页：composer 已输入草稿『List the files in the current directory, then say done.』（发送前全控件：+ / 附件 / 完全访问 / 模型选择器 / mic）",
+      "note": "O02 输入区控件族（row 68）族级画面；发送未触发"
+    },
+    {
+      "f": "base-20261013-sh2/composer-focused-mint-light-1270x919.png",
+      "sha256": "3ae8f2dcd746c2719854c78b157cefa4a0ed2692aaa806e49e1651c788543f5c",
+      "bytes": 395875,
+      "batch": "base-20261013-sh2",
+      "kind": "host",
+      "primary": [
+        "QDR.P01.home.workspace"
+      ],
+      "family": [
+        "O02"
+      ],
+      "related": [],
+      "shown": "新任务页：composer 聚焦态（空框 + 光标，placeholder 一切从这里开始....）",
+      "note": "与 composer-drafted 同页两态"
+    },
+    {
+      "f": "base-20261013-sh2/session-streaming-mint-light-1270x919.png",
+      "sha256": "4ad5f06695a23b6f4d069af62a88e8120b6aab5f2142d782a4dd9f16d718ba47",
+      "bytes": 362298,
+      "batch": "base-20261013-sh2",
+      "kind": "exact",
+      "primary": [
+        "QDR.S01.session.running"
+      ],
+      "related": [
+        "QDR.S01.session.streaming",
+        "QDR.P14.sidepanel.entry"
+      ],
+      "shown": "会话流式中（思考阶段）：思考文案『提炼一下…』+ 音符 loader + 停止按钮（发送键原位变形 ■）；右栏 环境信息（无变更/本地/分支/提交或推送）/产出/来源/Quick Notes；任务标题进侧栏",
+      "note": "匹配矩阵 6（思考摘要/停止生成/右侧产出来源）；7（Markdown 增量）未在图中出现，不判覆盖"
+    },
+    {
+      "f": "base-20261013-sh2/session-toolcall-mint-light-1270x919.png",
+      "sha256": "53775aa6f30917190514014cce9c007ea5c2b5c1d7b4075b9999cc4834387b85",
+      "bytes": 424133,
+      "batch": "base-20261013-sh2",
+      "kind": "composite",
+      "primary": [
+        "QDR.M01.reply.completed",
+        "QDR.M01.reply.actions",
+        "QDR.P16.review.summary",
+        "QDR.S10.context.usage"
+      ],
+      "related": [
+        "QDR.P14.sidepanel.entry"
+      ],
+      "shown": "会话完成：工具折叠『1 执行工具 1 次』+ done. + 操作行（复制/赞/踩/分支/…）；右栏回顾卡（星标 + 更新于 04:13）+ 环境信息/产出/来源；底部上下文进度条 6%",
+      "note": "单图覆盖 M01 两叶 + P16 回顾卡 + S10 上下文条；比批 1 session-main 的 48% 为同一件不同数值"
+    }
+  ],
+  "coverage": {
+    "coveredRows": 49,
+    "coveredStateIds": [
+      "QDR.P03.list.empty",
+      "QDR.P01.home.workspace",
+      "QDR.S01.session.running",
+      "QDR.M01.reply.completed",
+      "QDR.M01.reply.actions",
+      "QDR.P16.review.summary",
+      "QDR.S10.context.usage",
+      "QDR.P06.settings.profile.entry",
+      "QDR.P06.settings.general.entry",
+      "QDR.P06.settings.mode.entry",
+      "QDR.P06.settings.task-monitor.entry",
+      "QDR.P06.settings.shortcuts.entry",
+      "QDR.P06.settings.appearance.entry",
+      "QDR.P06.settings.voice.entry",
+      "QDR.P06.settings.models.entry",
+      "QDR.P06.settings.pet.entry",
+      "QDR.P06.settings.memory.entry",
+      "QDR.P06.settings.import.entry",
+      "QDR.P06.settings.extensions.entry",
+      "QDR.P06.settings.hooks.entry",
+      "QDR.P06.settings.computer-control.entry",
+      "QDR.P06.settings.mobile.entry",
+      "QDR.P06.settings.git.entry",
+      "QDR.P06.settings.worktrees.entry",
+      "QDR.P06.settings.workspace-index.entry",
+      "QDR.P06.settings.connections.entry",
+      "QDR.P06.settings.security.entry",
+      "QDR.P06.settings.archived-tasks.entry",
+      "QDR.P06.settings.experiments.entry",
+      "QDR.P06.settings.network.entry",
+      "QDR.P06.settings.playground.entry",
+      "QDR.P06.settings.appearance.default",
+      "QDR.OBS04.user.menu.open",
+      "QDR.OBS02.knowledge.empty",
+      "QDR.OBS03.sites.empty",
+      "QDR.OBS02.repo-wiki.list",
+      "QDR.OBS03.sites.shared.empty",
+      "QDR.P06.settings.profile.default",
+      "QDR.P04.installed.plugins.empty",
+      "QDR.P04.installed.skills.empty",
+      "QDR.P04.market.plugins.default",
+      "QDR.P04.market.connectors.default",
+      "QDR.P06.settings.general.default",
+      "QDR.P06.settings.mode.default",
+      "QDR.P06.settings.task-monitor.default",
+      "QDR.P06.settings.shortcuts.default",
+      "QDR.P06.settings.voice.default",
+      "QDR.P06.settings.models.default",
+      "QDR.P06.settings.models.add.default"
+    ],
+    "partialOrFamily": [
+      "QDR.S01.session.streaming（未见 Markdown 增量，部分）",
+      "QDR.O02.scope.unexpanded（composer 控件族）",
+      "QDR.O06.scope.unexpanded（SSH 空态）",
+      "QDR.O08.scope.unexpanded（负证据：MCP 不在设置）",
+      "QDR.S09.scope.unexpanded（子智能体 rail）",
+      "QDR.P06.settings.mobile.partial（完整页形态）",
+      "QDR.P14.sidepanel.entry（右栏部分）",
+      "QDR.OBS02.repo-wiki.default / generated.empty / setup（同页相关叶）",
+      "QDR.P13.create.empty / create.ready（宿主页已覆盖，表单未触发）"
+    ],
+    "touchedGroups": {
+      "M01": 3,
+      "OBS02": 2,
+      "OBS03": 2,
+      "OBS04": 1,
+      "P01": 2,
+      "P03": 1,
+      "P04": 4,
+      "P06": 35,
+      "P13": 1,
+      "P16": 1,
+      "S01": 1,
+      "S10": 1
+    },
+    "groupsTotal": 59,
+    "untouchedRows": 157,
+    "note": "覆盖计数按 primary/页级证据计 49 行；展开态叶（113-119、121-131、134、137、139、141、143、147-151、153-158、160-180、185-195、198-205）与会话态 S02-S13 多数未采集"
+  },
+  "findings": [
+    "44/44 张全部 2540×1838 像素 @2x、mint-light、窗口 1270×919（逐文件 sips 核验），与各批文档条件声明一致。",
+    "唯一重复：base-20261013-sh1/market-plugins-installed 与 extensions-installed-skills 字节相同（sha256 483ad80e…，592642 B）；两张内容均为『扩展管理-技能 tab』；SH-1 文档『+1 重复剔除』与此对应；唯一图像 43 张。",
+    "批 1 文档 5 条 sha256 前 12 位与实测逐一一致（74c6e0eb8fd2 / 1d21022e64f9 / 9c74eae040de / a6013b645095 / 5f338434d0e0），可作为哈希旁证。",
+    "矩阵 206 行 source.evidence 均记『尚无可下载本地证据图片』；本 44 张为第一批入仓、可回读、可 git-track 的 PNG，是 VF-3 证据链 qoderPng 侧的现成引用来源。",
+    "批 2 文档标题『22 张』与磁盘 22 文件一致；其清单枚举 24 个页名（个人资料、模型两页实际在批 1 目录）。",
+    "0.4.4 漂移点已在映射 note 内标注：模型列表态、快捷键 17 vs 16、市场副标题、扩展计数 11/383/17/1、个人资料统计非零等。",
+    "settings-search-model 属设置搜索过滤态，206 行无对应叶，仅有 P06 族级证据价值；open-menu 类叶普遍缺失。",
+    "visualAcceptance 闭合分母未动：206 行全 pending、evidenceRefs 全空、integrated 0 行（与本索引提供的 qoderPng 侧引用合流后，仍需 Sage 侧截图 + compare.mjs + 人工回看才可落 countsAsVerification:true）。"
+  ],
+  "vf3": {
+    "gateFile": "scripts/gates/sage-sanbao-state-matrix.mjs",
+    "kindRule": [
+      {
+        "file": "scripts/gates/sage-sanbao-state-matrix.mjs",
+        "lines": "32-38",
+        "fact": "REQUIRED_DIMENSIONS 常量含 'visualAcceptance'（五维之一）。"
+      },
+      {
+        "file": "scripts/gates/sage-sanbao-state-matrix.mjs",
+        "lines": "102-104",
+        "fact": "evidenceRefsFor(row)：对五维（含 visualAcceptance）flatMap 收集 evidenceRefs。"
+      },
+      {
+        "file": "scripts/gates/sage-sanbao-state-matrix.mjs",
+        "lines": "304-306",
+        "fact": "唯一 kind 校验：countsAsVerification === true 且 !ref.kind → issue 'untyped-verification-evidence'（行 305）。不枚举合法值；不区分维度；visualAcceptance 无专属分支。"
+      }
+    ],
+    "adjacentConstraints": [
+      {
+        "file": "scripts/gates/sage-sanbao-state-matrix.mjs",
+        "lines": "127-129",
+        "issue": "verified-without-evidence"
+      },
+      {
+        "file": "scripts/gates/sage-sanbao-state-matrix.mjs",
+        "lines": "135-138",
+        "issue": "forbidden-verification-evidence（绝对路径 / file: / ~ / .birdview / .scratch / fixtures / pages）"
+      },
+      {
+        "file": "scripts/gates/sage-sanbao-state-matrix.mjs",
+        "lines": "139-141",
+        "issue": "verified-with-candidate-evidence（verified 行只允许 countsAsVerification:true 的 ref）"
+      },
+      {
+        "file": "scripts/gates/sage-sanbao-state-matrix.mjs",
+        "lines": "142-144",
+        "issue": "untracked-verification-evidence（ref 须 git-tracked）"
+      },
+      {
+        "file": "scripts/gates/sage-sanbao-state-matrix.mjs",
+        "lines": "310-322",
+        "issue": "gitTrackedEvidenceChecker：ref.split('#')[0] + git ls-files --error-unmatch；forbiddenEvidenceRef 先行拒绝"
+      }
+    ],
+    "testCoverage": {
+      "file": "scripts/gates/sage-sanbao-state-matrix.test.mjs",
+      "referenceLines": "44-47（kind:'test-report' 形态）、178-192（visualAcceptance verified 全绿集成用例）",
+      "gap": "'untyped-verification-evidence' 无专项用例，建议补一条缺 kind 的负例"
+    },
+    "closurePath": "VF-3 落证据形态：{kind: 非空字符串（如 'live-readings'）, ref: 'assets/qoder-reference/screenshots/…png' 等 git-tracked 仓内路径, countsAsVerification: true}；合流条件见 docs/notes/implemented/surface/2026-10-13-vf3-pipeline-probe.md D2（sagePng + qoderPng + scripts/visual-fidelity/compare.mjs --json toolOutput + grid + conditions + 人工回看 verdict）。",
+    "currentMatrixState": "206 行 visualAcceptance 均 pending、零 evidenceRefs；按门禁 260-265 行，integrated 需五维全 verified。"
+  }
+}

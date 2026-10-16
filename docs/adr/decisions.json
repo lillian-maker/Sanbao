@@ -12579,6 +12579,71 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0362",
+      "title": "ADR-0362 · 桌面 UI 产品化装配与 REA 语义 Token 扩阶（修订 ADR-0336 D1）",
+      "status": "accepted",
+      "date": "2026-10-17",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "修订 ADR-0336 D1，在 theme-tokens.ts 扩充 highlight、quaternary、border-tertiary、brand-border 四个 Qoder 0.4.4 实测色槽（21→25 项），并把偏离集合升级为精确计数（light 45 / dark 30）；四主题卡维持 ADR-0283 D1 门控。",
+          "constraints": [
+            "sole palette owner intact",
+            "exact deviation count 45/30",
+            "ADR-0283 gate preserved"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "首页事项管理与事项分组卡收入默认收起的原生 details 抽屉，.workspace-summary 后新增只导航不改权威的 .workspace-chips，全站清理自由工程批号文案并降噪 ReadStatus。",
+          "constraints": [
+            "native details without controlled open",
+            "workspace chips navigate only"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "SearchPage 实现 ArrowUp/ArrowDown/Home/End 漫游、aria-selected、.search-result-active（token 色）与入场/离场焦点恢复，不造无路由的 Enter 打开。",
+          "constraints": [
+            "roving focus without extra requests",
+            "no dead Enter open action"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "会话页接入 sessionClarifications 与 /.sage/session/clarification-answer，TurnProcessFooter 扩运行态折叠，右栏升级为任务脉络/环境信息/产出/来源四区（宽屏默认展开，≤950px 初始收起）。",
+          "constraints": [
+            "zero fabrication",
+            "real clarification route and projection"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "assets/qoder-reference/screenshots-index.json 入库，记录 44 张真机截图 sha256、重复标记与 49/206 行 sourceStateId 映射。",
+          "constraints": [
+            "git-tracked screenshot index"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "vendor/sanbao-prototype.pin 与 scripts/gates/sage-sanbao-state-matrix.mjs PIN.commit 同步至 879f1f14，矩阵仅更新 source.commit；未在新机重跑的宿主爬检标注「待新机验证」；提交时 pin 变更与行为变更必须分开提交（ADR-0008）。",
+          "constraints": [
+            "separate commit for pin bump",
+            "pending new-machine verification annotated"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "MECE 全站补齐 AutomationPage、MobilePage、UsageEntry 用量浮层与设置 5 组 24 项子页，收窄非任务面 Composer，并将全站卡片、表单与 24px 标题统一至 VF-2 白卡体系。",
+          "constraints": [
+            "24 settings entries",
+            "Composer hidden on non-task/non-workspace pages",
+            "VF-2 card consistency"
+          ]
+        }
+      ]
     }
   ]
 }
