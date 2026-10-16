@@ -10968,7 +10968,7 @@
         },
         {
           "id": "D3",
-          "text": "convert 路留族外；commit/note 选项双职共用闭包。",
+          "text": "convert 路留族外；commit/note 选项双职共用闭包。（2026-10-15 由 ADR-0351 修订：prepare-confirm 与 convert 已补入 admitDraftConversionPrecheck，不再留族外——原文「convert 路留族外」已过期；确认流水线内部未动。其 D1 判据又经 ADR-0361 重排。）",
           "constraints": [
             "no confirmation-pipeline change"
           ]
