@@ -2,7 +2,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { MarkdownText } from '../markdown.js'
 import type { DesktopArtifacts } from './client.js'
-import type { DesktopApprovals, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResultField, DesktopToolResults, DesktopTurnProcess } from './session.js'
+import { Icon } from './icons.js'
+import type { DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResultField, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import type { DesktopTerminalRead } from './terminal.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 
@@ -17,8 +18,9 @@ export interface DesktopSessionViewProps {
   readonly streaming?: string | null
   /** ADR-0301: the last turn's process facts (footer + live file activity). */
   readonly turnProcess?: DesktopTurnProcess
-  /** ADR-0313: the session-control surfaces (S03/S05/S06/S07). */
+  /** ADR-0313: the session-control surfaces (S03/S05/S06/S07) plus Ticket 034 clarifications. */
   readonly approvals?: DesktopApprovals | null
+  readonly clarifications?: DesktopClarifications | null
   readonly modelQueue?: DesktopModelQueue | null
   readonly pending?: readonly DesktopPendingItem[]
   readonly queue?: DesktopQueue
@@ -30,11 +32,13 @@ export interface DesktopSessionViewProps {
   readonly sideChats?: DesktopSideChats | null
   readonly onApprovalAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected') => Promise<SessionControlResult>
   readonly onApprovalWithdraw?: (requestId: string) => Promise<SessionControlResult>
+  readonly onClarificationAnswer?: (requestId: string, answers: readonly DesktopClarificationAnswer[]) => Promise<SessionControlResult>
   readonly onPendingChange?: (action: { readonly kind: 'edit', readonly itemId: string, readonly text: string } | { readonly kind: 'remove', readonly itemId: string }) => Promise<SessionControlResult>
   readonly onQueueChange?: (action: { readonly kind: 'edit', readonly itemId: string, readonly text: string } | { readonly kind: 'remove', readonly itemId: string }) => Promise<SessionControlResult>
   readonly onVerifyQueue?: () => void
   /** ADR-0300: the artifact cards and the one side-preview state (absent = slot omitted). */
   readonly artifacts?: DesktopArtifacts
+  readonly workspace?: { readonly title: string; readonly path: string }
   readonly onArtifactOpen?: (artifactId: string) => void
   readonly onArtifactRetry?: () => void
   readonly onArtifactClose?: () => void
@@ -90,20 +94,21 @@ function DiffHunk({ hunk, index }: {
   </div>
 }
 
-/** ADR-0301: the settled turn's footer — outcome, duration, iterations and the file list.
+/** ADR-0301: the settled or running turn's process card — outcome, duration, iterations and the file list.
  *  ADR-0302 adds the round's change summary and the review surface (审阅 opens the same list). */
 export function TurnProcessFooter({ lastTurnEnd, turnProcess }: {
-  readonly lastTurnEnd: string
+  readonly lastTurnEnd: string | null
   readonly turnProcess: DesktopTurnProcess
 }): ReactNode {
   const [open, setOpen] = useState(false)
-  const label = lastTurnEnd === 'completed' ? '已完成'
+  const label = lastTurnEnd === null ? '正在执行'
+    : lastTurnEnd === 'completed' ? '已完成'
     : lastTurnEnd === 'error' ? '回合失败'
       : lastTurnEnd === 'aborted' ? '已停止'
         : lastTurnEnd === 'blocked' ? '被阻断结束'
           : '本轮已结束'
   const meta: string[] = []
-  if (turnProcess.durationMs !== null && lastTurnEnd !== 'error' && lastTurnEnd !== 'aborted') {
+  if (turnProcess.durationMs !== null && lastTurnEnd !== null && lastTurnEnd !== 'error' && lastTurnEnd !== 'aborted') {
     meta.push(`耗时 ${formatDuration(turnProcess.durationMs)}`)
   }
   if (turnProcess.iterations !== null) meta.push(`${turnProcess.iterations} 步`)
@@ -111,7 +116,7 @@ export function TurnProcessFooter({ lastTurnEnd, turnProcess }: {
   const fileCount = new Set(turnProcess.fileWrites.map((item) => item.file).filter((file): file is string => file !== null)).size
   const addedTotal = changed.reduce((sum, item) => sum + (item.added ?? 0), 0)
   const removedTotal = changed.reduce((sum, item) => sum + (item.removed ?? 0), 0)
-  return <div className="turn-process" data-turn-end={lastTurnEnd}>
+  return <div className="turn-process" {...(lastTurnEnd !== null ? { 'data-turn-end': lastTurnEnd } : { 'data-turn-process': 'running' })}>
     <span className="turn-process-label" role="status">{label}{meta.length === 0 ? '' : ` · ${meta.join(' · ')}`}</span>
     {changed.length > 0
       ? <span className="turn-process-summary">
@@ -122,7 +127,7 @@ export function TurnProcessFooter({ lastTurnEnd, turnProcess }: {
       : null}
     {turnProcess.fileWrites.length > 0
       ? <div className="turn-process-files">
-        <button className="text-button" aria-label="执行过程" onClick={() => setOpen((value) => !value)}>执行过程（{turnProcess.fileWrites.length}）</button>
+        <button className="text-button turn-process-toggle" aria-label="执行过程" aria-expanded={open} onClick={() => setOpen((value) => !value)}><Icon name={open ? 'down' : 'chevron'} size={12} />执行过程（{turnProcess.fileWrites.length}）</button>
         {open
           ? <ul>
             {turnProcess.fileWrites.map((item, index) => <li key={index}>
@@ -169,8 +174,11 @@ function bytesLabel(bytes: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-/** ADR-0300: the right rail — cards stay visible (left of the panel) while the preview is open. */
-function ArtifactRail({ artifacts, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow }: {
+/** ADR-0300 + WP-3e: the four-section right rail — task thread, environment facts, artifacts, and sources. */
+function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow }: {
+  readonly title: string
+  readonly turnProcess?: DesktopTurnProcess
+  readonly workspace?: { readonly title: string; readonly path: string }
   readonly artifacts: DesktopArtifacts
   readonly onArtifactOpen?: (artifactId: string) => void
   readonly onArtifactRetry?: () => void
@@ -180,54 +188,77 @@ function ArtifactRail({ artifacts, onArtifactOpen, onArtifactRetry, onArtifactCl
 }): ReactNode {
   const preview = artifacts.preview
   return <aside className="artifact-rail" aria-label="产出物">
-    <header className="artifact-rail-header"><strong>产出物</strong></header>
-    {artifacts.cards.length === 0
-      ? <p className="artifact-empty">尚无观察到产出物</p>
-      : artifacts.cards.map((card) => <div className="artifact-card" key={card.artifactId}>
-        <div className="artifact-card-title"><span className="artifact-name">{card.name}</span><span className="artifact-kind">{card.kind}</span></div>
-        {card.kind === 'office'
-          ? <div className="artifact-kind-note">原格式预览尚未接通</div>
-          : card.kind === 'binary'
-            ? <div className="artifact-kind-note">不支持预览</div>
-            : null}
-        <div className="artifact-card-meta">{card.state === 'ready' ? bytesLabel(card.bytes) : card.state === 'absent' ? '已不在工作区' : '尚未确认'}</div>
-        <div className="artifact-card-actions">
-          <button className="text-button" aria-label={`面板打开 ${card.name}`} onClick={() => onArtifactOpen?.(card.artifactId)}>打开</button>
-        </div>
-        <details className="artifact-menu">
-          <summary aria-label={`更多文件操作 ${card.name}`}>更多操作</summary>
-          <div className="artifact-menu-body">
-            <button className="text-button" aria-label={`面板打开选项 ${card.name}`} onClick={() => onArtifactOpen?.(card.artifactId)}>面板打开</button>
-            <button
-              className="text-button"
-              aria-label={`独立窗口 ${card.name}`}
-              disabled={preview.state !== 'ready'}
-              onClick={() => onArtifactWindow?.('open')}
-            >独立窗口</button>
+    <section className="rail-section rail-thread" aria-label="任务脉络">
+      <h2>任务脉络</h2>
+      <p className="rail-thread-title">{title}</p>
+      <p className="rail-thread-updated">{turnProcess?.endedAt !== null && turnProcess?.endedAt !== undefined
+        ? `更新于 ${new Date(turnProcess.endedAt).toLocaleString('zh-CN', { hour12: false })}`
+        : '尚无已结束回合'}</p>
+    </section>
+    <section className="rail-section rail-environment" aria-label="环境信息">
+      <h2>环境信息</h2>
+      {workspace !== undefined
+        ? <>
+          <p className="rail-env-row">工作区：{workspace.title}</p>
+          <p className="rail-env-row">路径：{workspace.path}</p>
+        </>
+        : <p className="rail-env-row">工作区待接入</p>}
+      <p className="rail-env-row rail-env-unwired">分支与变更读数未接通。</p>
+    </section>
+    <section className="rail-section rail-artifacts" aria-label="产出">
+      <header className="artifact-rail-header"><strong>产出物</strong></header>
+      {artifacts.cards.length === 0
+        ? <p className="artifact-empty">尚无观察到产出物</p>
+        : artifacts.cards.map((card) => <div className="artifact-card" key={card.artifactId}>
+          <div className="artifact-card-title"><span className="artifact-name">{card.name}</span><span className="artifact-kind">{card.kind}</span></div>
+          {card.kind === 'office'
+            ? <div className="artifact-kind-note">原格式预览尚未接通</div>
+            : card.kind === 'binary'
+              ? <div className="artifact-kind-note">不支持预览</div>
+              : null}
+          <div className="artifact-card-meta">{card.state === 'ready' ? bytesLabel(card.bytes) : card.state === 'absent' ? '已不在工作区' : '尚未确认'}</div>
+          <div className="artifact-card-actions">
+            <button className="text-button" aria-label={`面板打开 ${card.name}`} onClick={() => onArtifactOpen?.(card.artifactId)}>打开</button>
           </div>
-        </details>
-      </div>)}
-    {preview.state === 'opening'
-      ? <div className="artifact-preview-status" data-artifact-preview="opening" role="status">正在打开：{preview.name}</div>
-      : null}
-    {preview.state === 'ready'
-      ? <div className="artifact-preview-status" data-artifact-preview="ready" role="status">
-        <p>已在右侧打开：{preview.name}</p>
-        <div className="artifact-card-actions">
-          <button className="text-button" aria-label="关闭预览" onClick={() => onArtifactClose?.()}>关闭预览</button>
-          <button className="text-button" aria-label={preview.expanded ? '退出全屏' : '全屏查看'} onClick={() => onArtifactFullscreen?.(!preview.expanded)}>{preview.expanded ? '退出全屏' : '全屏查看'}</button>
-          {preview.window
-            ? <button className="text-button" aria-label="关闭独立窗口" onClick={() => onArtifactWindow?.('close')}>关闭独立窗口</button>
-            : <button className="text-button" aria-label="打开独立窗口" onClick={() => onArtifactWindow?.('open')}>独立窗口</button>}
+          <details className="artifact-menu">
+            <summary aria-label={`更多文件操作 ${card.name}`}>更多操作</summary>
+            <div className="artifact-menu-body">
+              <button className="text-button" aria-label={`面板打开选项 ${card.name}`} onClick={() => onArtifactOpen?.(card.artifactId)}>面板打开</button>
+              <button
+                className="text-button"
+                aria-label={`独立窗口 ${card.name}`}
+                disabled={preview.state !== 'ready'}
+                onClick={() => onArtifactWindow?.('open')}
+              >独立窗口</button>
+            </div>
+          </details>
+        </div>)}
+      {preview.state === 'opening'
+        ? <div className="artifact-preview-status" data-artifact-preview="opening" role="status">正在打开：{preview.name}</div>
+        : null}
+      {preview.state === 'ready'
+        ? <div className="artifact-preview-status" data-artifact-preview="ready" role="status">
+          <p>已在右侧打开：{preview.name}</p>
+          <div className="artifact-card-actions">
+            <button className="text-button" aria-label="关闭预览" onClick={() => onArtifactClose?.()}>关闭预览</button>
+            <button className="text-button" aria-label={preview.expanded ? '退出全屏' : '全屏查看'} onClick={() => onArtifactFullscreen?.(!preview.expanded)}>{preview.expanded ? '退出全屏' : '全屏查看'}</button>
+            {preview.window
+              ? <button className="text-button" aria-label="关闭独立窗口" onClick={() => onArtifactWindow?.('close')}>关闭独立窗口</button>
+              : <button className="text-button" aria-label="打开独立窗口" onClick={() => onArtifactWindow?.('open')}>独立窗口</button>}
+          </div>
         </div>
-      </div>
-      : null}
-    {preview.state === 'failed'
-      ? <div className="artifact-preview-status" data-artifact-preview="failed" role="status">
-        <p>打开失败：{ARTIFACT_FAILURE_SENTENCE[preview.code] ?? preview.code}</p>
-        {preview.retryable ? <button className="text-button" aria-label="重试打开" onClick={() => onArtifactRetry?.()}>重试</button> : null}
-      </div>
-      : null}
+        : null}
+      {preview.state === 'failed'
+        ? <div className="artifact-preview-status" data-artifact-preview="failed" role="status">
+          <p>打开失败：{ARTIFACT_FAILURE_SENTENCE[preview.code] ?? preview.code}</p>
+          {preview.retryable ? <button className="text-button" aria-label="重试打开" onClick={() => onArtifactRetry?.()}>重试</button> : null}
+        </div>
+        : null}
+    </section>
+    <section className="rail-section rail-sources" aria-label="来源">
+      <h2>来源</h2>
+      <p className="rail-env-row rail-env-unwired">来源读数未接通。</p>
+    </section>
   </aside>
 }
 
@@ -273,6 +304,147 @@ function ApprovalsSection({ approvals, onAnswer, onWithdraw }: {
       </div>
     </div>)}
     {note !== '' ? <p className="approval-note" role="status">{note}</p> : null}
+  </section>
+}
+
+const CLARIFICATION_REFUSAL: Readonly<Record<string, string>> = {
+  'clarification-paused': '会话已暂停：停止可能已中止该提问——回答不会送达；继续会话后再回答。',
+  'clarification-not-pending': '该提问已不在等待中（可能已中止或已被处理）：未提交，不给重试。',
+  'clarification-answer-invalid': '回答不完整或不在候选项内：每个问题至少选一项或填自定义（两者同权）。',
+}
+
+const CLARIFICATION_RECEIPT_LABEL: Readonly<Record<'accepted' | 'effective' | 'aborted' | 'unknown', string>> = {
+  accepted: '已接收（等待生效）',
+  effective: '已生效',
+  aborted: '已中止（停止可能已中止该提问；回答不会送达）',
+  unknown: '结果未知（已记录，待核对，不自动重试）',
+}
+
+/** WP-3c (Ticket 034): the clarification wait cards, deferred rows and receipts. */
+function ClarificationsSection({ clarifications, onAnswer }: {
+  readonly clarifications: DesktopClarifications
+  readonly onAnswer?: (requestId: string, answers: readonly DesktopClarificationAnswer[]) => Promise<SessionControlResult>
+}): ReactNode {
+  const [drafts, setDrafts] = useState<Record<string, { readonly selected: readonly string[]; readonly custom: string; readonly customOpen: boolean }>>({})
+  const [busyId, setBusyId] = useState<string | null>(null)
+  const [notes, setNotes] = useState<Record<string, string>>({})
+  if (clarifications.state !== 'read'
+    || (clarifications.pending.length === 0 && clarifications.deferred.length === 0 && clarifications.receipts.length === 0)) {
+    return null
+  }
+  const keyOf = (requestId: string, questionId: string) => `${requestId}::${questionId}`
+  const stateOf = (requestId: string, questionId: string) =>
+    drafts[keyOf(requestId, questionId)] ?? { selected: [], custom: '', customOpen: false }
+  const toggleOption = (requestId: string, questionId: string, label: string, multiSelect: boolean) => {
+    const key = keyOf(requestId, questionId)
+    const current = stateOf(requestId, questionId)
+    const nextSelected = multiSelect
+      ? (current.selected.includes(label) ? current.selected.filter((item) => item !== label) : [...current.selected, label])
+      : (current.selected[0] === label ? [] : [label])
+    setDrafts((previous) => ({ ...previous, [key]: { ...current, selected: nextSelected } }))
+  }
+  const toggleCustom = (requestId: string, questionId: string) => {
+    const key = keyOf(requestId, questionId)
+    const current = stateOf(requestId, questionId)
+    setDrafts((previous) => ({ ...previous, [key]: { ...current, customOpen: !current.customOpen } }))
+  }
+  const setCustom = (requestId: string, questionId: string, custom: string) => {
+    const key = keyOf(requestId, questionId)
+    const current = stateOf(requestId, questionId)
+    setDrafts((previous) => ({ ...previous, [key]: { ...current, custom } }))
+  }
+  const submit = (requestId: string, questions: DesktopClarifications['pending'][number]['questions']) => {
+    if (onAnswer === undefined || busyId !== null) return
+    const answers: DesktopClarificationAnswer[] = questions.map((question) => {
+      const current = stateOf(requestId, question.questionId)
+      const trimmed = current.custom.trim()
+      return trimmed === ''
+        ? { questionId: question.questionId, selected: current.selected }
+        : { questionId: question.questionId, selected: current.selected, custom: trimmed }
+    })
+    setBusyId(requestId)
+    void onAnswer(requestId, answers).then((result) => {
+      setBusyId(null)
+      const message = !result.ok
+        ? (result.code !== null ? CLARIFICATION_REFUSAL[result.code] : undefined)
+          ?? describeControlRefusal(result.code)
+          ?? `回答提交失败（${result.code ?? '未知'}）：未确认送达，请核对。`
+        : result.receiptState === 'unknown'
+          ? '结果未知（已记录，待核对，不自动重试）。'
+          : '已提交并等待服务记录。'
+      setNotes((previous) => ({ ...previous, [requestId]: message }))
+    })
+  }
+  return <section className="clarifications-section" aria-label="等待澄清">
+    {clarifications.pending.length > 0 ? <strong>需要你的选择（{clarifications.pending.length}）</strong> : null}
+    {clarifications.pending.map((card) => {
+      const answeredAll = card.questions.every((question) => {
+        const current = stateOf(card.requestId, question.questionId)
+        return current.selected.length > 0 || current.custom.trim() !== ''
+      })
+      const singleApproveLabel = card.questions.length === 1 ? card.questions[0]?.approveLabel ?? null : null
+      const submitLabel = singleApproveLabel !== null && singleApproveLabel.trim() !== '' ? singleApproveLabel : '发送答案'
+      const cardNote = notes[card.requestId]
+      return <div className="clarification-card" key={card.requestId} data-clarification-request={card.requestId}>
+        <div className="clarification-heading">
+          <Icon name="chat" size={16} />
+          <strong>{card.questions.length > 1 ? `${card.questions.length} 个问题` : '需要你的选择'}</strong>
+        </div>
+        {card.questions.map((question) => {
+          const current = stateOf(card.requestId, question.questionId)
+          return <div className="clarification-question" key={question.questionId}>
+            {question.header !== null ? <span className="clarification-header">{question.header}</span> : null}
+            <p className="clarification-prompt">{question.question}</p>
+            {question.detail !== null ? <small className="clarification-detail">{question.detail}</small> : null}
+            <div className="clarification-options">
+              {question.options.map((option, index) => {
+                const badge = String.fromCharCode(65 + (index % 26))
+                const selected = current.selected.includes(option.label)
+                return onAnswer !== undefined
+                  ? <button key={option.label} type="button"
+                    className={selected ? 'clarification-option selected' : 'clarification-option'}
+                    aria-label={`选择 ${option.label}`} aria-pressed={selected}
+                    onClick={() => toggleOption(card.requestId, question.questionId, option.label, question.multiSelect)}>
+                    <span className="clarification-badge">{badge}</span>
+                    <span>{option.label}{option.description !== null ? ` — ${option.description}` : ''}</span>
+                  </button>
+                  : <div key={option.label} className="clarification-option">
+                    <span className="clarification-badge">{badge}</span>
+                    <span>{option.label}{option.description !== null ? ` — ${option.description}` : ''}</span>
+                  </div>
+              })}
+              {onAnswer !== undefined
+                ? <button type="button" className={current.customOpen ? 'clarification-option selected' : 'clarification-option'}
+                  aria-label={`自定义答案 ${question.question}`} aria-expanded={current.customOpen}
+                  onClick={() => toggleCustom(card.requestId, question.questionId)}>
+                  <span className="clarification-badge">+</span>
+                  <span>自定义答案</span>
+                </button>
+                : null}
+            </div>
+            {onAnswer !== undefined && current.customOpen
+              ? <textarea className="clarification-custom" aria-label={`输入自定义答案 ${question.question}`}
+                placeholder="输入补充说明…" rows={2} value={current.custom}
+                onChange={(event) => setCustom(card.requestId, question.questionId, event.currentTarget.value)} />
+              : null}
+          </div>
+        })}
+        {onAnswer !== undefined
+          ? <div className="clarification-footer">
+            <button type="button" className="text-button" aria-label={submitLabel}
+              disabled={!answeredAll || busyId === card.requestId}
+              onClick={() => submit(card.requestId, card.questions)}>{submitLabel}</button>
+          </div>
+          : null}
+        {cardNote !== undefined && cardNote !== '' ? <p className="control-note" role="status">{cardNote}</p> : null}
+      </div>
+    })}
+    {clarifications.deferred.map((item) => <p className="control-note" key={`deferred:${item.requestId}`} data-clarification-deferred={item.reason}>
+      {item.questions[0]?.question ?? item.requestId} · {item.reason === 'stopped' ? '待继续' : '已中止'}
+    </p>)}
+    {clarifications.receipts.map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-clarification-receipt={receipt.state}>
+      {receipt.requestId} · {CLARIFICATION_RECEIPT_LABEL[receipt.state]}
+    </p>)}
   </section>
 }
 
@@ -505,19 +677,20 @@ function SideChatsSection({ sideChats }: { readonly sideChats: DesktopSideChats 
 
 export function DesktopSessionView({
   title, execution, lastTurnEnd, paused, streamBroken, messages, streaming = null,
-  turnProcess, artifacts, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
-  approvals = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [] },
+  turnProcess, artifacts, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
+  approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [] },
   terminal = null, toolResults = null, sideChats = null,
-  onApprovalAnswer, onApprovalWithdraw, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
+  onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
 }: DesktopSessionViewProps): ReactNode {
-  // ADR-0309: the side-panel entry (OBS: the button is visible on the first-run page; its click
-  // path was not observed) — it toggles the artifact rail locally. No provider is involved.
-  const [sidePanelOpen, setSidePanelOpen] = useState(false)
+  // ADR-0309 + WP-3e: the four-section right rail is open by default on wide viewports and collapses
+  // into a drawer when the viewport is narrow (≤950px); the header button toggles it at any width.
+  const [railClosed, setRailClosed] = useState(() =>
+    typeof window !== 'undefined' && typeof window.matchMedia === 'function'
+      && window.matchMedia('(max-width: 950px)').matches)
   const runningWrite = execution === 'executing'
     ? turnProcess?.fileWrites.find((item) => item.state === 'running')
     : undefined
-  const railVisible = sidePanelOpen || (artifacts !== undefined && artifacts.state === 'read'
-    && (artifacts.cards.length > 0 || artifacts.preview.state !== 'closed'))
+  const railVisible = !railClosed
   // ADR-0298: the viewport follows the output while it grows, as the observed product does.
   const scroller = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
@@ -539,12 +712,12 @@ export function DesktopSessionView({
     idle: '待命',
   }[state]
 
-  return <section className="session-page" aria-label="当前会话">
+  return <section className="session-page" aria-label="当前会话" data-rail={railVisible ? 'open' : 'closed'}>
     <header className="session-header">
       <strong>{title}</strong>
       <span className="session-state" data-session-state={state} role="status">{label}</span>
       <button type="button" className="text-button side-panel-toggle" aria-label="侧面板"
-        aria-pressed={sidePanelOpen} onClick={() => setSidePanelOpen((value) => !value)}>侧面板</button>
+        aria-pressed={railVisible} onClick={() => setRailClosed((value) => !value)}>侧面板</button>
     </header>
     <div className={`session-layout${artifacts !== undefined && (artifacts.preview.state === 'opening' || artifacts.preview.state === 'ready') ? ' preview-open' : ''}`}>
       <div className="conversation">
@@ -552,6 +725,10 @@ export function DesktopSessionView({
           ? <ApprovalsSection approvals={approvals}
             {...(onApprovalAnswer === undefined ? {} : { onAnswer: onApprovalAnswer })}
             {...(onApprovalWithdraw === undefined ? {} : { onWithdraw: onApprovalWithdraw })} />
+          : null}
+        {clarifications !== null
+          ? <ClarificationsSection clarifications={clarifications}
+            {...(onClarificationAnswer === undefined ? {} : { onAnswer: onClarificationAnswer })} />
           : null}
         {modelQueue !== null
           ? <ModelQueueCard queue={modelQueue} {...(onVerifyQueue === undefined ? {} : { onVerify: onVerifyQueue })} />
@@ -571,7 +748,7 @@ export function DesktopSessionView({
               <div className="reply-body"><MarkdownText text={streaming} /></div>
             </div>
             : null}
-          {lastTurnEnd !== null && turnProcess !== undefined
+          {turnProcess !== undefined && (lastTurnEnd !== null || (execution === 'executing' && (turnProcess.fileWrites.length > 0 || turnProcess.iterations !== null)))
             ? <TurnProcessFooter lastTurnEnd={lastTurnEnd} turnProcess={turnProcess} />
             : null}
         </div>
@@ -611,6 +788,9 @@ export function DesktopSessionView({
       </div>
       {railVisible
         ? <ArtifactRail
+          title={title}
+          {...(turnProcess === undefined ? {} : { turnProcess })}
+          {...(workspace === undefined ? {} : { workspace })}
           artifacts={artifacts ?? { state: 'read', cards: [], preview: { state: 'closed' } }}
           {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })}
           {...(onArtifactRetry === undefined ? {} : { onArtifactRetry })}

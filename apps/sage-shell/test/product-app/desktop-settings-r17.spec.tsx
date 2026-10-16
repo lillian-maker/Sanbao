@@ -150,4 +150,23 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     click(button(container, '返回应用'))
     expect(onBack).toHaveBeenCalledTimes(1)
   })
+
+  it('renders the full 24-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
+    const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
+    const nav = container.querySelector('[aria-label="设置导航"]')!
+    expect(nav.querySelectorAll('li button')).toHaveLength(24)
+    for (const group of ['个人', '集成', '编码', '归档管理', '其他']) {
+      expect(nav.textContent).toContain(group)
+    }
+    click(button(container, '设置项 安全'))
+    const security = container.querySelector('[aria-label="安全"]')!
+    expect(security.querySelector('h2')?.textContent).toBe('安全')
+    expect(security.textContent).toContain('静态检查（免费）')
+    expect(security.textContent).toContain('未接线')
+
+    click(button(container, '设置项 移动端'))
+    const mobile = container.querySelector('[aria-label="移动端"]')!
+    expect(mobile.querySelector('h1')?.textContent).toBe('移动端')
+    expect(mobile.textContent).toContain('启用远程控制 · 尚未接通')
+  })
 })

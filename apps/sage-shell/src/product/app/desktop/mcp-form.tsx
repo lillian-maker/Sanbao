@@ -63,7 +63,7 @@ export function McpForm({ onClose }: McpFormProps): ReactNode {
 
   const requestClose = () => { if (dirty) setDiscardOpen(true); else onClose() }
   const notWired = (what: string) => {
-    setNotice(`${what}尚未接通：能力治理链未建立（T10）；本次修改不会保存或导入。`)
+    setNotice(`${what}尚未接通；本次修改不会保存或导入。`)
   }
   const rowList = (
     rows: readonly Row[], set: (next: readonly Row[]) => void, prefix: string, removePrefix: string,
@@ -160,7 +160,7 @@ export function McpForm({ onClose }: McpFormProps): ReactNode {
       </div>
       : <div className="mcp-form-body">
         <textarea aria-label="MCP JSON" rows={10} value={json} onChange={(event) => setJson(event.target.value)} />
-        <p className="mcp-hint">标准 MCP JSON 示例；预览导入不解析实际配置。</p>
+        <p className="mcp-hint">示例：标准 MCP JSON。预览导入只读取结构，不解析实际配置。</p>
       </div>}
     {notice !== '' ? <p className="mcp-notice" role="status">{notice}</p> : null}
     <footer className="mcp-form-footer">

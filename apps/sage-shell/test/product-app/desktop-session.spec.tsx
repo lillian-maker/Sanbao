@@ -262,11 +262,12 @@ describe('default desktop session submission lifecycle', () => {
     await click(control(container, '重试打开'))
     expect(fetcher.mock.calls.some(([url]) => url === '/.sage/artifacts/retry')).toBe(true)
 
-    // A malformed slot is omitted entirely: no rail, no crash.
+    // A malformed slot is omitted entirely: the rail keeps its thread/environment sections, with no cards or preview.
     const malformed = classifyDesktopState({ ...payload, artifacts: { state: 'read', cards: [{ artifactId: 'x' }], preview: { state: 'closed' } } })
     expect('artifacts' in malformed).toBe(false)
     const second = await mount(async () => malformed)
-    expect(second.container.querySelector('.artifact-rail')).toBeNull()
+    expect(second.container.querySelector('.artifact-rail')).not.toBeNull()
+    expect(second.container.querySelector('.artifact-card, [data-artifact-preview]')).toBeNull()
   })
 
   it('renders the settled turn process footer and the live write row (ADR-0301)', async () => {
@@ -449,6 +450,79 @@ describe('default desktop session submission lifecycle', () => {
     const withdraw = fetcher.mock.calls.find(([url]) => url === '/.sage/session/approval-withdraw')
     expect(JSON.parse(String(withdraw?.[1]?.body))).toEqual({ matterRef: 'matter:one', requestId: 'approval:1' })
     expect(container.textContent).toContain('已撤回等待')
+  })
+
+  it('renders the clarification wait card, posts the answer to /.sage/session/clarification-answer, and reports honest refusals (WP-3c)', async () => {
+    const fetcher = vi.fn(async (url: string) => url === '/.sage/session/clarification-answer'
+      ? Response.json({ state: 'refused', code: 'clarification-paused' })
+      : ack())
+    vi.stubGlobal('fetch', fetcher)
+    const payload = desktopSessionPayload()
+    const withClarifications = classifyDesktopState({
+      ...payload,
+      sessionClarifications: {
+        state: 'read', code: null,
+        pending: [{
+          requestId: 'clar:1',
+          questions: [{
+            questionId: 'q1',
+            question: '这次优先验证哪一部分？',
+            header: '范围确认',
+            detail: '仅影响当前回合',
+            options: [
+              { label: '小型示例', description: '最小闭环' },
+              { label: '完整流程', description: '端到端' },
+            ],
+            multiSelect: false,
+            intentKind: null,
+            approveLabel: '确认选择',
+          }],
+          run: { runSeq: 1, turn: 1 },
+          raisedAt: '2026-10-16T00:00:00Z',
+        }],
+        deferred: [{
+          requestId: 'clar:2',
+          questions: [{
+            questionId: 'q2',
+            question: '暂缓的问题',
+            header: null,
+            detail: null,
+            options: [{ label: '选项一', description: null }],
+            multiSelect: false,
+            intentKind: null,
+            approveLabel: null,
+          }],
+          run: null,
+          raisedAt: '2026-10-16T00:00:00Z',
+          reason: 'stopped',
+        }],
+        receipts: [{
+          requestId: 'clar:0',
+          state: 'unknown',
+          submittedAt: '2026-10-16T00:00:00Z',
+          code: null,
+          verifyOnly: true,
+        }],
+      },
+    })
+    const { container } = await mount(async () => withClarifications)
+    const section = container.querySelector('.clarifications-section')
+    expect(section).not.toBeNull()
+    expect(section?.textContent).toContain('这次优先验证哪一部分？')
+    expect(section?.textContent).toContain('暂缓的问题 · 待继续')
+    expect(section?.textContent).toContain('clar:0 · 结果未知（已记录，待核对，不自动重试）')
+    const submitBtn = control(container, '确认选择')
+    expect(submitBtn.hasAttribute('disabled')).toBe(true)
+    await click(control(container, '选择 小型示例'))
+    expect(submitBtn.hasAttribute('disabled')).toBe(false)
+    await click(submitBtn)
+    const call = fetcher.mock.calls.find(([url]) => url === '/.sage/session/clarification-answer')
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+      matterRef: 'matter:one',
+      requestId: 'clar:1',
+      answers: [{ questionId: 'q1', selected: ['小型示例'] }],
+    })
+    expect(section?.textContent).toContain('会话已暂停：停止可能已中止该提问——回答不会送达；继续会话后再回答。')
   })
 
   it('derives the control refusal families from the code set alone (ADR-0317 stage 7)', () => {

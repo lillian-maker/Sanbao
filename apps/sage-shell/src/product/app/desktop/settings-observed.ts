@@ -205,3 +205,215 @@ export const VOICE_GROUPS: readonly SettingsObservedGroup[] = [
     ],
   },
 ]
+
+export interface SettingsMissingPageSpec {
+  readonly pane: string
+  readonly title: string
+  readonly note: string
+  readonly groups: readonly SettingsObservedGroup[]
+}
+
+/** Qoder 0.4.4 其余已观测设置子页（assets/qoder-reference/screenshots/base-20261013/）. */
+export const SETTINGS_MISSING_PAGES: readonly SettingsMissingPageSpec[] = [
+  {
+    pane: 'pet',
+    title: '桌面宠物',
+    note: '管理显示在桌面上的宠物。本页只展示结构，不保存任何设置。',
+    groups: [
+      {
+        group: '显示', icon: 'monitor',
+        rows: [
+          { label: '显示桌面宠物', note: '在桌面上显示互动宠物，可快速发起任务或查看状态。' },
+          { label: '当前宠物', note: '切换桌面上展示的宠物形象。' },
+          { label: '显示大小', note: '调整桌面宠物的显示尺寸。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'memory',
+    title: '记忆',
+    note: '查看和管理在本机保存的长期记忆。本页只展示结构，不保存任何设置。',
+    groups: [
+      {
+        group: '记忆行为', icon: 'file',
+        rows: [
+          { label: '全局记忆', note: '跨工作区共享的偏好与长期背景说明。' },
+          { label: '项目记忆', note: '按工作区隔离保存的项目结构与协作约定。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'import',
+    title: '数据导入',
+    note: '从其他开发工具导入配置与历史记录；不建立自动同步，也不改变来源数据。',
+    groups: [
+      {
+        group: '从应用导入', icon: 'file',
+        rows: [
+          { label: 'Qoder IDE（Quest）', note: '导入已有配置、MCP 与会话记录（本机尚未接入读取）。' },
+          { label: 'QoderWork', note: '导入工作区与协作偏好（本机尚未接入读取）。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'extensions',
+    title: '扩展管理',
+    note: '已安装与市场管理位于侧栏「扩展」页；此处只登记设置入口，不重复管理面。',
+    groups: [
+      {
+        group: '扩展与连接器', icon: 'grid',
+        rows: [
+          { label: '已安装扩展', note: '管理本机已安装的插件、技能、连接器和智能体。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'hooks',
+    title: '钩子',
+    note: '在关键生命周期节点执行自定义脚本。本页只展示结构，不保存任何设置。',
+    groups: [
+      {
+        group: '生命周期钩子', icon: 'bolt',
+        rows: [
+          { label: '任务前与任务后钩子', note: '配置在工具调用或回合结束前后触发的受控命令。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'computer-control',
+    title: '电脑操控',
+    note: '管理屏幕理解与桌面自动化操作权限。本页只展示结构，不保存任何设置。',
+    groups: [
+      {
+        group: '操控权限', icon: 'monitor',
+        rows: [
+          { label: '允许桌面操控', note: '控制是否允许在受控边界内执行界面点击与键盘输入。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'git',
+    title: 'Git',
+    note: '管理版本控制提交、分支与比较偏好。本页只展示结构，不保存任何设置。',
+    groups: [
+      {
+        group: '提交与分支', icon: 'file',
+        rows: [
+          { label: '提交信息前缀与签名', note: '设置默认分支命名与提交说明格式。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'worktrees',
+    title: 'Worktrees',
+    note: '管理并行任务使用的 Git Worktree 隔离目录。本页只展示结构，不保存任何设置。',
+    groups: [
+      {
+        group: '隔离工作树', icon: 'panel',
+        rows: [
+          { label: '自动清理已合并工作树', note: '控制并行任务结束后隔离目录的保留与清理策略。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'workspace-index',
+    title: '工作区索引',
+    note: '管理代码与文档索引范围以加速语义检索。本页只展示结构，不保存任何设置。',
+    groups: [
+      {
+        group: '索引状态', icon: 'file',
+        rows: [
+          { label: '自动索引工作区文件', note: '打开工作区时建立本地符号与文件结构索引。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'connections',
+    title: '连接',
+    note: '通过 SSH 连接到远程设备或开发容器。本页只展示结构，不保存任何设置。',
+    groups: [
+      {
+        group: 'SSH 远程连接', icon: 'monitor',
+        rows: [
+          { label: '通过 SSH 连接到远程设备', note: '配置远程主机并在远端环境中运行工作区任务。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'security',
+    title: '安全',
+    note: '将安全能力嵌入开发流程，通过三层渐进式扫描让每次代码提交更安全。',
+    groups: [
+      {
+        group: '扫描层级', icon: 'bolt',
+        rows: [
+          { label: '静态检查（免费）', note: '在提交前执行本地规则与敏感信息静态检查。' },
+          { label: '轻量扫描', note: '针对变更代码片段进行快速安全复核。' },
+          { label: '深度扫描', note: '结合调用链与数据流进行跨文件安全审计。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'archived-tasks',
+    title: '已归档',
+    note: '查看和管理已归档的历史事项与会话。本页只展示结构，不保存任何设置。',
+    groups: [
+      {
+        group: '归档列表', icon: 'clock',
+        rows: [
+          { label: '已归档任务记录', note: '已归档事项可在工作区页的「事项管理」抽屉中查看或恢复。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'experiments',
+    title: '实验功能',
+    note: '预览正在验证中的实验性特性。本页只展示结构，不保存任何设置。',
+    groups: [
+      {
+        group: '实验室', icon: 'bolt',
+        rows: [
+          { label: '实验性特性开关', note: '实验功能可能随时调整，默认保持关闭。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'network',
+    title: '网络',
+    note: '配置网络代理与连通性诊断。本页只展示结构，不保存任何设置。',
+    groups: [
+      {
+        group: '代理与连接', icon: 'monitor',
+        rows: [
+          { label: 'HTTP / SOCKS 代理', note: '设置访问外部模型服务与代码托管平台时的代理地址。' },
+        ],
+      },
+    ],
+  },
+  {
+    pane: 'playground',
+    title: 'QQQ 游乐场',
+    note: '体验互动示例与小游戏。本页只展示结构，不保存任何设置。',
+    groups: [
+      {
+        group: '互动体验', icon: 'grid',
+        rows: [
+          { label: '游乐场示例', note: '在独立沙盒中试用提示词与交互原型。' },
+        ],
+      },
+    ],
+  },
+]

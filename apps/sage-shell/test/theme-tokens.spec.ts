@@ -21,12 +21,16 @@ const COLOR_ROLES = [
   'raised',
   'overlay',
   'bubble',
+  'highlight',
   'ink',
   'muted',
   'faint',
+  'quaternary',
   'divider',
   'divider-hairline',
   'border',
+  'border-tertiary',
+  'brand-border',
   'brand',
   'focus',
   'success',
@@ -35,8 +39,8 @@ const COLOR_ROLES = [
 ] as const
 
 const SURFACE_ROLES = ['canvas', 'sidebar', 'surface', 'raised', 'overlay'] as const
-const TEXT_ROLES = ['ink', 'muted', 'faint'] as const
-const NON_TEXT_ROLES = ['divider', 'border', 'brand', 'focus', 'success', 'warning', 'danger'] as const
+const TEXT_ROLES = ['ink', 'muted', 'faint', 'quaternary'] as const
+const NON_TEXT_ROLES = ['divider', 'border', 'border-tertiary', 'brand-border', 'brand', 'focus', 'success', 'warning', 'danger'] as const
 const DENSITY_ROLES = [
   'nav-item-padding',
   'main-padding',
@@ -108,13 +112,13 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
   // and is revisited at VF-4 ("surpass") with per-usage WCAG analysis.
   it('anchors the VF-1 replica palette — every token equals the pinned Qoder-derived value', () => {
     const expectedLight: Record<string, string> = {
-      canvas: '#f9f9f9', sidebar: '#dff1ea', surface: '#ffffff', raised: '#ffffff', overlay: '#cfe0d9', bubble: '#e6f5f0',
-      ink: '#141414', muted: '#636261', faint: '#838280', divider: '#eeeae5', 'divider-hairline': '#f0f7f4', border: '#ddd8d2',
+      canvas: '#f9f9f9', sidebar: '#dff1ea', surface: '#ffffff', raised: '#ffffff', overlay: '#cfe0d9', bubble: '#e6f5f0', highlight: '#080807',
+      ink: '#141414', muted: '#636261', faint: '#838280', quaternary: '#aaa9a8', divider: '#eeeae5', 'divider-hairline': '#f0f7f4', border: '#ddd8d2', 'border-tertiary': '#e6e6e6', 'brand-border': '#d5dbd8',
       brand: '#4fa98f', focus: '#3b81e9', success: '#579b6e', warning: '#efb041', danger: '#e04b53',
     }
     const expectedDark: Record<string, string> = {
-      canvas: '#111110', sidebar: '#1a251c', surface: '#22221f', raised: '#1c1b19', overlay: '#1e2f21', bubble: '#1c281d',
-      ink: '#eeeeeb', muted: '#b4b4ac', faint: '#7b7b74', divider: '#20201e', 'divider-hairline': '#262624', border: '#31312d',
+      canvas: '#111110', sidebar: '#1a251c', surface: '#22221f', raised: '#1c1b19', overlay: '#1e2f21', bubble: '#1c281d', highlight: '#ffffff',
+      ink: '#eeeeeb', muted: '#b4b4ac', faint: '#7b7b74', quaternary: '#585853', divider: '#20201e', 'divider-hairline': '#262624', border: '#31312d', 'border-tertiary': '#292926', 'brand-border': '#335942',
       brand: '#5cb870', focus: '#0b83f1', success: '#73cd94', warning: '#faad14', danger: '#ff8a8e',
     }
     for (const [theme, expected] of [['light', expectedLight], ['dark', expectedDark]] as const) {
@@ -131,15 +135,15 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
 
   it('keeps the contrast instrument and records the known replica deviations', () => {
     // The instrument stays honest: the deviation set below is exactly the known Qoder-inherited
-    // shortfalls (hairline dividers/borders, tertiary text, brand/success/warning on light
+    // shortfalls (hairline dividers/borders, tertiary/quaternary text, brand/success/warning on light
     // surfaces, muted on the selected-overlay). If a value change alters this set, the ledger
     // must be updated in the same commit.
     const lightDeviations = contrastFailures(SAGE_THEME_TOKENS.light)
     const darkDeviations = contrastFailures(SAGE_THEME_TOKENS.dark)
-    expect(lightDeviations.length).toBeGreaterThan(0)
-    expect(darkDeviations.length).toBeGreaterThan(0)
-    for (const entry of lightDeviations) expect(entry).toMatch(/^(faint|muted|divider|border|brand|focus|success|warning|danger) on /)
-    for (const entry of darkDeviations) expect(entry).toMatch(/^(faint|divider|border) on /)
+    expect(lightDeviations.length).toBe(45)
+    expect(darkDeviations.length).toBe(30)
+    for (const entry of lightDeviations) expect(entry).toMatch(/^(faint|quaternary|muted|divider|border|border-tertiary|brand-border|brand|focus|success|warning|danger) on /)
+    for (const entry of darkDeviations) expect(entry).toMatch(/^(faint|quaternary|divider|border|border-tertiary|brand-border) on /)
     // The instrument itself still rejects a mutation of a text role.
     const light = SAGE_THEME_TOKENS.light
     const mutated: SageThemeTokens = Object.freeze({ ...light, faint: light.surface })

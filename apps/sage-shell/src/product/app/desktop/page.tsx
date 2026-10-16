@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import { readDesktopBootstrapState, readDesktopState, postDesktopMatterLink, type DesktopBootstrapRead, type DesktopRead, type DesktopReadoutKnowledge } from './client.js'
@@ -16,16 +16,17 @@ import { createDesktopMatterGroup, removeDesktopMatterGroup, renameDesktopMatter
 import { describeControlRefusal } from './session-controls.js'
 import { DesktopSettingsView } from './settings-view.js'
 import { useDesktopSession, type DesktopReadState } from './session-controller.js'
-import type { DesktopPlans, DesktopSession } from './session.js'
+import type { DesktopClarificationAnswer, DesktopPlans, DesktopSession } from './session.js'
 import type { DesktopArtifacts } from './client.js'
 import { listDesktopFileCandidates, type DesktopFileCandidate } from './files.js'
 import { McpForm } from './mcp-form.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { ExpertsPage } from './experts.js'
+import { MobilePage } from './mobile-page.js'
 import { DEVICE_PREFERENCE_OPTIONS, type DevicePreferencePatch } from './device-preferences.js'
 import { DesktopSessionView, TurnProcessFooter } from './session-view.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
-import { answerDesktopApproval, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
+import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
 import { readDesktopTerminal } from './terminal.js'
 
 // P7-O1: how long the desktop keeps re-reading the account after a login click, and how often.
@@ -36,7 +37,7 @@ const ACCOUNT_CONVERGENCE_MAX_ATTEMPTS = 150
 
 // Sanbao b861d04: ProductPages.tsx:31–36,73–75 and Controls.tsx:199–234.
 // Keep the research desktop's structure, not its routes, fixtures or optimistic send/clear behavior.
-type Page = '新任务' | '通用' | '搜索' | '工作区' | '专家' | '知识中心' | '站点' | '自动化' | '扩展' | '账号与设置' | '移动端' | '模型' | '运行模式'
+type Page = '新任务' | '通用' | '搜索' | '工作区' | '专家' | '知识中心' | '站点' | '自动化' | '扩展' | '账号与设置' | '移动端' | '运行模式'
 const navigation = [
   { label: '专家', icon: 'bolt' }, { label: '知识中心', icon: 'book' }, { label: '站点', icon: 'globe' },
   { label: '自动化', icon: 'clock' }, { label: '扩展', icon: 'grid' },
@@ -46,11 +47,6 @@ const contextItems = [
   { label: '站点', icon: 'globe' }, { label: '工作区文件', icon: 'folder' },
   { label: '插件', icon: 'grid' }, { label: '技能', icon: 'bolt' },
 ] as const
-const outstanding: Record<Exclude<Page, '新任务' | '工作区' | '搜索' | '专家' | '账号与设置' | '扩展' | '知识中心' | '站点' | '运行模式' | '模型'>, string> = {
-  通用: '通用任务模式尚未接通；当前选择只改变本地浏览页面。',
-  自动化: '自动化尚未接通；没有安排任务或启动定时运行。',
-  移动端: '移动端入口尚未接通；没有打开下载页面。',
-}
 // T03 follow-up (M-3): the send route caps the whole request body at 4096 bytes — far below the
 // 16384-character text limit once UTF-8 multi-byte text plus matter/workspace fields are counted.
 // Surface the pressure honestly before a submit is locally refused with request-too-large.
@@ -97,8 +93,8 @@ const MATTER_TRIGGER_LABEL: Record<string, string> = {
 const GROUP_TRAIL_LABEL: Record<string, string> = {
   create: '建立', rename: '改名', remove: '移除', 'add-members': '加入成员', 'remove-members': '移出成员',
 }
-const MATTER_ADMIN_NOTE = '批量与分组写路径尚未接通（L1-B 与选择态）；本卡提供当前事项的重命名/归档/恢复，全部走事项治理 admission。'
-const GROUPS_UNWIRED_NOTE = '成员变更尚未接通（选择态随后续批）；本卡提供分组建立/改名/移除，全部走事项治理 admission。'
+const MATTER_ADMIN_NOTE = '批量与分组写路径尚未接通（L1-B 与选择态）；可在此重命名、归档或恢复当前事项。'
+const GROUPS_UNWIRED_NOTE = '成员变更尚未接通（选择态随后续批）；可在此建立、改名或移除分组。'
 
 /** L1-A.2 (ADR-0320): the real action entries — rename / archive / restore for the CURRENT
  *  matter (the active context's matterRef), all riding the admitted route. The read-backs below
@@ -140,10 +136,11 @@ function MatterAdminActions({ matterRef, archived, refresh }: {
   </div>
 }
 
-function MatterSection({ state, currentMatterRef, refresh }: {
+function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }: {
   readonly state: DesktopReadState
   readonly currentMatterRef?: string
   readonly refresh?: () => void
+  readonly prefillWorkspaceId?: string
 }): ReactNode {
   // L1-B (ADR-0321): the group command entries — create / rename / remove. Membership stays a
   // named follow-up (its selection state lands with its own batch).
@@ -158,6 +155,9 @@ function MatterSection({ state, currentMatterRef, refresh }: {
   const [newGroupName, setNewGroupName] = useState('')
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
+  useEffect(() => {
+    if (prefillWorkspaceId !== undefined) setLinkWorkspaceRef(prefillWorkspaceId)
+  }, [prefillWorkspaceId])
   if (state.kind !== 'read') return null
   const { matterList, matterAdmin, matterGroups, matterLinks, workspaces, activeContext } = state
   if (matterList === undefined && matterAdmin === undefined && matterGroups === undefined) return null
@@ -268,85 +268,92 @@ function MatterSection({ state, currentMatterRef, refresh }: {
       </div>)}
     {matterAdmin !== undefined && (matterAdmin.state !== 'read'
       ? <p className="workspace-note" role="status">事项管理读取不可用；不据此断言无归档记录。</p>
-      : <div className="matter-admin-card" aria-label="事项管理读回">
-        {matterAdmin.entries.length === 0 ? null : <ul className="workspace-list" aria-label="已归档事项">
-          {matterAdmin.entries.map(entry => <li key={entry.matterRef} className="matter-row">
-            <strong>{entry.matterRef}</strong>
-            <span className="control-item-badge">{entry.ground === 'completed' ? '已完成归档' : '已停止归档'}</span>
-            <small>{entry.archivedAt}</small>
-          </li>)}</ul>}
-        {matterAdmin.rename === null ? null
-          : <p className="control-note">{`最近重命名：${matterAdmin.rename.requested} → ${matterAdmin.rename.effective}（以服务回读为准）`}</p>}
-        {matterAdmin.batch === null ? null
-          : <p className="control-note">{`最近批量（${matterAdmin.batch.operation === 'archive' ? '归档' : '恢复'}）：共 ${String(matterAdmin.batch.rows.length)} · 受理 ${String(matterAdmin.batch.okCount)} / 拒绝 ${String(matterAdmin.batch.refusedCount)}`}</p>}
-        {matterAdmin.trail.length === 0 ? null : <ul className="workspace-list" aria-label="事项管理轨迹">
-          {matterAdmin.trail.slice(-6).map((record, index) => <li key={index} className="matter-row">
-            <small>{`${record.at} · ${record.action === 'archive' ? '归档' : '恢复'} ${record.matterRef}`}</small>
-          </li>)}</ul>}
-        {currentMatterRef !== undefined && refresh !== undefined
-          ? <MatterAdminActions matterRef={currentMatterRef}
-            archived={matterAdmin.entries.some(entry => entry.matterRef === currentMatterRef)}
-            refresh={refresh} />
-          : null}
-        <p className="control-note" role="status">{MATTER_ADMIN_NOTE}</p>
-      </div>)}
+      : <details className="matter-drawer matter-admin-drawer">
+        <summary>事项管理</summary>
+        <div className="matter-admin-card" aria-label="事项管理读回">
+          {matterAdmin.entries.length === 0 ? null : <ul className="workspace-list" aria-label="已归档事项">
+            {matterAdmin.entries.map(entry => <li key={entry.matterRef} className="matter-row">
+              <strong>{entry.matterRef}</strong>
+              <span className="control-item-badge">{entry.ground === 'completed' ? '已完成归档' : '已停止归档'}</span>
+              <small>{entry.archivedAt}</small>
+            </li>)}</ul>}
+          {matterAdmin.rename === null ? null
+            : <p className="control-note">{`最近重命名：${matterAdmin.rename.requested} → ${matterAdmin.rename.effective}（以服务回读为准）`}</p>}
+          {matterAdmin.batch === null ? null
+            : <p className="control-note">{`最近批量（${matterAdmin.batch.operation === 'archive' ? '归档' : '恢复'}）：共 ${String(matterAdmin.batch.rows.length)} · 受理 ${String(matterAdmin.batch.okCount)} / 拒绝 ${String(matterAdmin.batch.refusedCount)}`}</p>}
+          {matterAdmin.trail.length === 0 ? null : <ul className="workspace-list" aria-label="事项管理轨迹">
+            {matterAdmin.trail.slice(-6).map((record, index) => <li key={index} className="matter-row">
+              <small>{`${record.at} · ${record.action === 'archive' ? '归档' : '恢复'} ${record.matterRef}`}</small>
+            </li>)}</ul>}
+          {currentMatterRef !== undefined && refresh !== undefined
+            ? <MatterAdminActions matterRef={currentMatterRef}
+              archived={matterAdmin.entries.some(entry => entry.matterRef === currentMatterRef)}
+              refresh={refresh} />
+            : null}
+          <p className="control-note" role="status">{MATTER_ADMIN_NOTE}</p>
+        </div>
+      </details>)}
     {matterGroups !== undefined && (matterGroups.state !== 'read'
       ? <p className="workspace-note" role="status">事项分组读取不可用（{matterGroups.code ?? 'matter-groups-unavailable'}）。</p>
-      : <div className="matter-groups-card" aria-label="事项分组读回">
-        {matterGroups.groups.length === 0
-          ? <p className="control-note" role="status">当前没有事项分组。</p>
-          : <ul className="workspace-list" aria-label="事项分组列表">{matterGroups.groups.map(group => <li key={group.groupId} className="matter-row">
-            {renamingGroupId === group.groupId
-              ? <span className="settings-inline-input">
-                <input type="text" aria-label={`分组新名称 ${group.name}`} value={renameDraft}
-                  disabled={groupsBusy} onChange={event => setRenameDraft(event.currentTarget.value)} />
-                <button type="button" className="text-button" aria-label={`确认改名 ${group.name}`}
-                  disabled={groupsBusy || renameDraft.trim() === ''}
-                  onClick={() => runGroup(() => renameDesktopMatterGroup(group.groupId, renameDraft.trim()), '分组改名已提交（以服务回读为准）。')}>确认</button>
-                <button type="button" className="text-button" aria-label={`取消改名 ${group.name}`}
-                  onClick={() => { setRenamingGroupId(null); setRenameDraft('') }}>取消</button>
-              </span>
-              : <>
-                <strong>{group.name}</strong>
-                <span className="control-item-badge">{`${String(group.memberCount)} 项`}</span>
-                <button type="button" className="text-button" aria-label={`改名分组 ${group.name}`}
-                  disabled={groupsBusy} onClick={() => { setRenamingGroupId(group.groupId); setRenameDraft(group.name) }}>改名</button>
-                <button type="button" className="text-button" aria-label={`移除分组 ${group.name}`}
-                  disabled={groupsBusy}
-                  onClick={() => runGroup(() => removeDesktopMatterGroup(group.groupId), '分组移除已提交（以服务回读为准）。')}>移除</button>
-              </>}
-          </li>)}</ul>}
-        <div className="matter-admin-actions" aria-label="新建分组">
-          <input type="text" aria-label="新分组名称" placeholder="新分组名称" value={newGroupName}
-            disabled={groupsBusy} onChange={event => setNewGroupName(event.currentTarget.value)} />
-          <button type="button" className="text-button" aria-label="创建分组"
-            disabled={groupsBusy || newGroupName.trim() === ''}
-            onClick={() => {
-              // The draft clears only on success — a refusal keeps the name for a retry.
-              const name = newGroupName.trim()
-              runGroup(() => createDesktopMatterGroup(name).then((result) => {
-                if (result.ok) setNewGroupName('')
-                return result
-              }), '分组已创建（以服务回读为准）。')
-            }}>创建分组</button>
+      : <details className="matter-drawer matter-groups-drawer">
+        <summary>事项分组</summary>
+        <div className="matter-groups-card" aria-label="事项分组读回">
+          {matterGroups.groups.length === 0
+            ? <p className="control-note" role="status">当前没有事项分组。</p>
+            : <ul className="workspace-list" aria-label="事项分组列表">{matterGroups.groups.map(group => <li key={group.groupId} className="matter-row">
+              {renamingGroupId === group.groupId
+                ? <span className="settings-inline-input">
+                  <input type="text" aria-label={`分组新名称 ${group.name}`} value={renameDraft}
+                    disabled={groupsBusy} onChange={event => setRenameDraft(event.currentTarget.value)} />
+                  <button type="button" className="text-button" aria-label={`确认改名 ${group.name}`}
+                    disabled={groupsBusy || renameDraft.trim() === ''}
+                    onClick={() => runGroup(() => renameDesktopMatterGroup(group.groupId, renameDraft.trim()), '分组改名已提交（以服务回读为准）。')}>确认</button>
+                  <button type="button" className="text-button" aria-label={`取消改名 ${group.name}`}
+                    onClick={() => { setRenamingGroupId(null); setRenameDraft('') }}>取消</button>
+                </span>
+                : <>
+                  <strong>{group.name}</strong>
+                  <span className="control-item-badge">{`${String(group.memberCount)} 项`}</span>
+                  <button type="button" className="text-button" aria-label={`改名分组 ${group.name}`}
+                    disabled={groupsBusy} onClick={() => { setRenamingGroupId(group.groupId); setRenameDraft(group.name) }}>改名</button>
+                  <button type="button" className="text-button" aria-label={`移除分组 ${group.name}`}
+                    disabled={groupsBusy}
+                    onClick={() => runGroup(() => removeDesktopMatterGroup(group.groupId), '分组移除已提交（以服务回读为准）。')}>移除</button>
+                </>}
+            </li>)}</ul>}
+          <div className="matter-admin-actions" aria-label="新建分组">
+            <input type="text" aria-label="新分组名称" placeholder="新分组名称" value={newGroupName}
+              disabled={groupsBusy} onChange={event => setNewGroupName(event.currentTarget.value)} />
+            <button type="button" className="text-button" aria-label="创建分组"
+              disabled={groupsBusy || newGroupName.trim() === ''}
+              onClick={() => {
+                // The draft clears only on success — a refusal keeps the name for a retry.
+                const name = newGroupName.trim()
+                runGroup(() => createDesktopMatterGroup(name).then((result) => {
+                  if (result.ok) setNewGroupName('')
+                  return result
+                }), '分组已创建（以服务回读为准）。')
+              }}>创建分组</button>
+          </div>
+          {groupsNote !== '' && <p className="workspace-note" role="status">{groupsNote}</p>}
+          {matterGroups.rename === null ? null
+            : <p className="control-note">{`最近改名：${matterGroups.rename.requested} → ${matterGroups.rename.effective}（以服务回读为准）`}</p>}
+          {matterGroups.batch === null ? null
+            : <p className="control-note">{`最近成员批量（${matterGroups.batch.operation === 'add' ? '加入' : '移出'}）：受理 ${String(matterGroups.batch.okCount)} / 未变 ${String(matterGroups.batch.unchangedCount)} / 拒绝 ${String(matterGroups.batch.refusedCount)}`}</p>}
+          {matterGroups.trail.length === 0 ? null : <ul className="workspace-list" aria-label="事项分组轨迹">
+            {matterGroups.trail.slice(-6).map((record, index) => <li key={index} className="matter-row">
+              <small>{`${record.at} · ${GROUP_TRAIL_LABEL[record.action] ?? record.action} ${record.name}（${String(record.count)}）`}</small>
+            </li>)}</ul>}
+          <p className="control-note" role="status">{GROUPS_UNWIRED_NOTE}</p>
         </div>
-        {groupsNote !== '' && <p className="workspace-note" role="status">{groupsNote}</p>}
-        {matterGroups.rename === null ? null
-          : <p className="control-note">{`最近改名：${matterGroups.rename.requested} → ${matterGroups.rename.effective}（以服务回读为准）`}</p>}
-        {matterGroups.batch === null ? null
-          : <p className="control-note">{`最近成员批量（${matterGroups.batch.operation === 'add' ? '加入' : '移出'}）：受理 ${String(matterGroups.batch.okCount)} / 未变 ${String(matterGroups.batch.unchangedCount)} / 拒绝 ${String(matterGroups.batch.refusedCount)}`}</p>}
-        {matterGroups.trail.length === 0 ? null : <ul className="workspace-list" aria-label="事项分组轨迹">
-          {matterGroups.trail.slice(-6).map((record, index) => <li key={index} className="matter-row">
-            <small>{`${record.at} · ${GROUP_TRAIL_LABEL[record.action] ?? record.action} ${record.name}（${String(record.count)}）`}</small>
-          </li>)}</ul>}
-        <p className="control-note" role="status">{GROUPS_UNWIRED_NOTE}</p>
-      </div>)}
+      </details>)}
   </section>
 }
 
 function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopReadState; readonly retry: () => void; readonly navigate: (page: Page) => void }): ReactNode {
   const [adoptBusy, setAdoptBusy] = useState(false)
   const [adoptNotice, setAdoptNotice] = useState('')
+  const [prefillWorkspaceId, setPrefillWorkspaceId] = useState<string | undefined>(undefined)
   // Loop-Q R12 line A: the create form's draft state lives here — above the read-branch render —
   // so a retry()'s transient loading read never discards what the user already picked.
   const [createDir, setCreateDir] = useState<{ readonly title: string; readonly path: string } | null>(null)
@@ -381,6 +388,7 @@ function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopRead
       }
     })
   }
+  const canPrefill = state.kind === 'read' && state.activeContext?.state === 'inactive'
   let body: ReactNode
   if (state.kind === 'read') {
     const list = state.workspaces
@@ -390,7 +398,21 @@ function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopRead
       body = rows.length === 0
         ? <p className="workspace-note" role="status">暂无已接入工作区。</p>
         : <ul className="workspace-list" aria-label="已接入工作区列表">
-          {rows.map(entry => <li key={entry.workspaceId} className="workspace-entry">
+          {rows.map(entry => <li key={entry.workspaceId} className="workspace-entry"
+            {...(canPrefill
+              ? {
+                role: 'button',
+                tabIndex: 0,
+                'aria-label': `关联工作区 ${entry.title}`,
+                onClick: () => setPrefillWorkspaceId(entry.workspaceId),
+                onKeyDown: (event: KeyboardEvent<HTMLLIElement>) => {
+                  if (event.key === 'Enter' || event.key === ' ') {
+                    event.preventDefault()
+                    setPrefillWorkspaceId(entry.workspaceId)
+                  }
+                },
+              }
+              : {})}>
             <strong>{entry.title}</strong><span>{entry.path}</span><small>{`会话数 ${entry.sessionCount}`}</small>
           </li>)}
         </ul>
@@ -406,9 +428,11 @@ function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopRead
         : '未能取得可用读数；工作区列表暂不能显示，可以重新读取。'
     body = <p className="workspace-note" role="status">{waiting}</p>
   }
-  return <section className="welcome-content outstanding-feature" aria-label="工作区">
-    <h1>工作区</h1>
-    <button className="text-button" aria-label="接入工作区" disabled={adoptBusy} onClick={startAdopt}>接入工作区</button>
+  return <section className="workspace-page" aria-label="工作区">
+    <div className="workspace-header">
+      <h1>工作区</h1>
+      <button className="primary-button" aria-label="接入工作区" disabled={adoptBusy} onClick={startAdopt}><Icon name="plus" size={13} />接入工作区</button>
+    </div>
     {state.kind === 'read' && <section className="workspace-create" aria-label="新建工作区">
       <h2>接入已有目录</h2>
       <p className="control-note">选择文件夹后立即接入工作区。名称、图标和颜色仅供预览，尚未保存。</p>
@@ -439,6 +463,7 @@ function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopRead
     {body}
     <MatterSection state={state}
       {...(state.kind === 'read' && state.session !== undefined ? { currentMatterRef: state.session.context.matterRef } : {})}
+      {...(prefillWorkspaceId !== undefined ? { prefillWorkspaceId } : {})}
       refresh={retry} />
     {adoptNotice !== '' && <p className="workspace-note workspace-adopt-note" role="status">{adoptNotice}</p>}
     <button className="text-button" onClick={() => navigate('新任务')}>返回任务输入</button>
@@ -454,15 +479,28 @@ function shortSessionId(value: string): string {
 // T03-D: the sessions section keeps the base's own three states distinct. An unmounted query
 // engine (`unavailable`) or a failed call (`failed`) is never rendered as "no hits"; only an
 // `available` engine that returned zero items may say so.
-function SearchSessions({ sessions }: { readonly sessions: DesktopSearchSessions }): ReactNode {
+function SearchSessions({ sessions, activeIndex, offset, onSelect }: {
+  readonly sessions: DesktopSearchSessions
+  readonly activeIndex: number
+  readonly offset: number
+  readonly onSelect: (index: number) => void
+}): ReactNode {
   if (sessions.state === 'unavailable') return <p className="search-note" role="status">{`会话搜索不可用（${sessions.code}）`}</p>
   if (sessions.state === 'failed') return <p className="search-note" role="status">{`会话搜索失败（${sessions.code}）`}</p>
   if (sessions.items.length === 0) return <p className="search-note" role="status">没有会话命中。</p>
   return <>
-    <ul className="search-sessions" aria-label="会话命中列表">
-      {sessions.items.map((item, index) => <li key={`${item.sessionId}:${index}`} className="search-session">
-        <code>{shortSessionId(item.sessionId)}</code><span>{item.snippet}</span>
-      </li>)}
+    <ul className="search-sessions" role="listbox" aria-label="会话命中列表">
+      {sessions.items.map((item, index) => {
+        const optionIndex = offset + index
+        const selected = optionIndex === activeIndex
+        return <li key={`${item.sessionId}:${index}`} id={`search-option-${String(optionIndex)}`}
+          role="option" aria-selected={selected} data-option-index={optionIndex}
+          tabIndex={selected ? 0 : -1}
+          className={selected ? 'search-session search-result-active' : 'search-session'}
+          onMouseEnter={() => onSelect(optionIndex)}>
+          <code>{shortSessionId(item.sessionId)}</code><span>{item.snippet}</span>
+        </li>
+      })}
     </ul>
     {sessions.hasMore && <p className="search-note" role="status">还有更多会话命中；当前只显示本次返回的部分。</p>}
   </>
@@ -471,7 +509,11 @@ function SearchSessions({ sessions }: { readonly sessions: DesktopSearchSessions
 // T03-D: every rendered line comes from one real response. Unknown and refused show no rows at
 // all; the two sections are rendered from the same validated read and never borrow each other's
 // wording.
-function SearchResult({ outcome }: { readonly outcome: DesktopSearchOutcome }): ReactNode {
+function SearchResult({ outcome, activeIndex, onSelect }: {
+  readonly outcome: DesktopSearchOutcome
+  readonly activeIndex: number
+  readonly onSelect: (index: number) => void
+}): ReactNode {
   if (outcome.kind === 'unknown') {
     return <p className="search-note" role="status">结果未知：未能确认搜索是否执行，可以重新尝试；没有显示任何结果。</p>
   }
@@ -483,17 +525,24 @@ function SearchResult({ outcome }: { readonly outcome: DesktopSearchOutcome }): 
       <h2>事项命中</h2>
       {outcome.matters.length === 0
         ? <p className="search-note" role="status">没有事项命中。</p>
-        : <ul className="search-hits" aria-label="事项命中列表">
-          {outcome.matters.map((hit, index) => <li key={`${hit.matterRef}:${index}`} className="search-hit">
-            <strong>{hit.title}</strong>
-            <small>{`命中字段：${SEARCH_MATCHED_FIELD_LABELS[hit.matchedField]}`}</small>
-            <code>{hit.matterRef}</code>
-          </li>)}
+        : <ul className="search-hits" role="listbox" aria-label="事项命中列表">
+          {outcome.matters.map((hit, index) => {
+            const selected = index === activeIndex
+            return <li key={`${hit.matterRef}:${index}`} id={`search-option-${String(index)}`}
+              role="option" aria-selected={selected} data-option-index={index}
+              tabIndex={selected ? 0 : -1}
+              className={selected ? 'search-hit search-result-active' : 'search-hit'}
+              onMouseEnter={() => onSelect(index)}>
+              <strong>{hit.title}</strong>
+              <small>{`命中字段：${SEARCH_MATCHED_FIELD_LABELS[hit.matchedField]}`}</small>
+              <code>{hit.matterRef}</code>
+            </li>
+          })}
         </ul>}
     </section>
     <section className="search-section" aria-label="会话">
       <h2>会话</h2>
-      <SearchSessions sessions={outcome.sessions} />
+      <SearchSessions sessions={outcome.sessions} activeIndex={activeIndex} offset={outcome.matters.length} onSelect={onSelect} />
     </section>
   </>
 }
@@ -541,42 +590,52 @@ export function ExtensionsPage(): ReactNode {
   if (market) {
     return <section className="extensions-page" aria-label="扩展市场">
       <ExtensionsMarketView kind={kind === '智能体' ? '插件' : kind} onKind={setMarketKind}
-        onBack={() => setMarket(false)} />
+        onBack={() => setMarket(false)}
+        onAddConnector={() => { setMarket(false); setKind('连接器'); setAdding(true) }} />
     </section>
   }
   return <section className="extensions-page" aria-label="扩展管理">
-    <h1>扩展管理</h1>
-    <p className="page-note">管理本机已安装的插件、技能、连接器和智能体。</p>
-    <div className="page-tools" aria-label="已安装工具">
-      <button type="button" className="text-button" aria-label="市场" onClick={() => setMarket(true)}>市场</button>
-      <button type="button" className="text-button" aria-label="刷新已安装项"
-        onClick={() => setAddNote('刷新尚未接通：扩展服务未建立；未取得任何读数。')}>刷新</button>
-      <input aria-label="搜索已安装项" placeholder="搜索已安装项" value={query}
-        onChange={(event) => setQuery(event.target.value)} />
-    </div>
-    <div className="page-tabs" role="tablist" aria-label="扩展类型">
-      {EXTENSION_KINDS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
-        aria-selected={kind === label} className={kind === label ? 'active' : ''}
-        onClick={() => { setKind(label); setAdding(false); setAddMenuOpen(false); setAddNote('') }}>{label}
-        <span className="extensions-count">—</span></button>)}
-    </div>
-    {(EXTENSION_ADD_MENUS[kind] !== undefined) && <div className="page-tools" aria-label={`${kind}添加工具`}>
-      <div className="relative">
-        <button type="button" className="text-button" aria-label={EXTENSION_ADD_MENUS[kind]!.trigger}
-          aria-haspopup="menu" aria-expanded={addMenuOpen} onClick={() => setAddMenuOpen(value => !value)}>添加</button>
-        {addMenuOpen
-          ? <div className="small-menu extensions-add-menu" role="menu" aria-label={`${kind}添加菜单`}>
-            {EXTENSION_ADD_MENUS[kind]!.items.map(([label, hint]) => <button key={label} type="button"
-              role="menuitem" aria-label={`${kind}添加 ${label}`} onClick={() => setAddNote(EXTENSION_ADD_NOTE)}>
-              <strong>{label}</strong><small>{hint}</small>
-            </button>)}
-          </div>
-          : null}
+    <div className="extensions-header">
+      <div>
+        <h1>扩展管理</h1>
+        <p className="page-note">管理本机已安装的插件、技能、连接器和智能体。</p>
       </div>
-    </div>}
-    {kind === '连接器' && <div className="page-tools" aria-label="连接器添加工具">
-      <button type="button" className="text-button" aria-label="添加 MCP" onClick={() => setAdding(true)}>添加 MCP</button>
-    </div>}
+      <div className="page-tools" aria-label="已安装工具">
+        <button type="button" className="market-back" aria-label="市场" onClick={() => setMarket(true)}>市场</button>
+      </div>
+    </div>
+    <div className="page-tools extensions-install-row">
+      <div className="page-tabs" role="tablist" aria-label="扩展类型">
+        {EXTENSION_KINDS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
+          aria-selected={kind === label} className={kind === label ? 'active' : ''}
+          onClick={() => { setKind(label); setAdding(false); setAddMenuOpen(false); setAddNote('') }}>{label}
+          <span className="extensions-count">—</span></button>)}
+      </div>
+      <div className="extensions-install-tools">
+        <button type="button" className="text-button" aria-label="刷新已安装项"
+          onClick={() => setAddNote('刷新尚未接通；暂时没有可显示的读数。')}>刷新</button>
+        <input aria-label="搜索已安装项" placeholder="搜索已安装项" value={query}
+          onChange={(event) => setQuery(event.target.value)} />
+        {(EXTENSION_ADD_MENUS[kind] !== undefined) && <div className="page-tools" aria-label={`${kind}添加工具`}>
+          <div className="relative">
+            <button type="button" className="market-add" aria-label={EXTENSION_ADD_MENUS[kind]!.trigger}
+              aria-haspopup="menu" aria-expanded={addMenuOpen} onClick={() => setAddMenuOpen(value => !value)}>添加</button>
+            {addMenuOpen
+              ? <div className="small-menu extensions-add-menu" role="menu" aria-label={`${kind}添加菜单`}>
+                {EXTENSION_ADD_MENUS[kind]!.items.map(([label, hint]) => <button key={label} type="button"
+                  role="menuitem" aria-label={`${kind}添加 ${label}`} onClick={() => setAddNote(EXTENSION_ADD_NOTE)}>
+                  <strong>{label}</strong><small>{hint}</small>
+                </button>)}
+              </div>
+              : null}
+          </div>
+        </div>}
+        {kind === '连接器' && <div className="page-tools" aria-label="连接器添加工具">
+          <button type="button" className="market-add" aria-label="添加 MCP" onClick={() => setAdding(true)}>添加 MCP</button>
+        </div>}
+      </div>
+    </div>
+    <p className="page-note extensions-section-label">已安装项</p>
     {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
     <div className="extensions-empty" role="status">扩展服务未接通（extensions-store-unavailable）</div>
     {kind === '连接器' && adding
@@ -613,7 +672,7 @@ function MonitorPage({ state, session, artifacts, plans, navigate }: {
     </div>
     {plans !== undefined && plans !== null
       ? <section className="plans-roster" aria-label="计划步骤">
-        <strong>计划步骤</strong>
+        <h2>计划步骤</h2>
         {plans.state !== 'read'
           ? <p className="monitor-empty">计划读取不可用——不据此断言无计划。</p>
           : acceptedPlans.length === 0
@@ -635,7 +694,7 @@ function MonitorPage({ state, session, artifacts, plans, navigate }: {
       ? <p className="monitor-empty">尚无已结束的回合可供回顾。</p>
       : <article className="review-card" aria-label="本轮回顾">
         <header className="review-card-header">
-          <strong>本轮回顾</strong>
+          <h2>本轮回顾</h2>
           <span className="review-updated">{updated === null ? '更新时间未知' : `更新于 ${updated}`}</span>
         </header>
         <TurnProcessFooter lastTurnEnd={session.lastTurnEnd} turnProcess={turnProcess ?? { durationMs: null, endedAt: null, iterations: null, fileWrites: [] }} />
@@ -659,36 +718,85 @@ function MonitorPage({ state, session, artifacts, plans, navigate }: {
   </section>
 }
 
-function SearchPage({ navigate }: { readonly navigate: (page: Page) => void }): ReactNode {
+function SearchPage({ navigate, restoreFocus }: { readonly navigate: (page: Page) => void; readonly restoreFocus?: () => void }): ReactNode {
   const [query, setQuery] = useState('')
   const [outcome, setOutcome] = useState<DesktopSearchOutcome | undefined>(undefined)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
+  const [activeIndex, setActiveIndex] = useState(0)
   const composing = useRef(false)
+  const queryRef = useRef<HTMLTextAreaElement>(null)
+  const resultsRef = useRef<HTMLDivElement>(null)
+  const optionCount = outcome?.kind === 'read'
+    ? outcome.matters.length + (outcome.sessions.state === 'available' ? outcome.sessions.items.length : 0)
+    : 0
+  useEffect(() => {
+    queryRef.current?.focus()
+  }, [])
+  const moveSelection = (key: string, fromIndex = activeIndex) => {
+    if (optionCount === 0) return
+    const nextIndex = key === 'Home' ? 0
+      : key === 'End' ? optionCount - 1
+      : key === 'ArrowDown' ? (fromIndex + 1) % optionCount
+      : (fromIndex - 1 + optionCount) % optionCount
+    setActiveIndex(nextIndex)
+    resultsRef.current?.querySelector<HTMLElement>(`[data-option-index="${String(nextIndex)}"]`)?.focus()
+  }
   const submit = () => {
     if (busy) return
     if (query.trim() === '') { setOutcome(undefined); setNotice('请输入查询内容。'); return }
     setOutcome(undefined)
     setNotice('')
     setBusy(true)
-    void searchDesktop(query).then(result => { setOutcome(result); setBusy(false) })
+    void searchDesktop(query).then(result => {
+      setOutcome(result)
+      setActiveIndex(0)
+      setBusy(false)
+      queryRef.current?.focus()
+    })
   }
-  return <section className="welcome-content search-page" aria-label="搜索">
+  return <section className="welcome-content search-page" aria-label="搜索" onKeyDown={event => {
+    if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return
+    if (event.key === 'Escape') {
+      event.preventDefault()
+      navigate('新任务')
+      restoreFocus?.()
+    }
+  }}>
     <h1>搜索</h1>
     <div className="search-form">
-      <textarea aria-label="搜索查询" placeholder="输入查询内容…" rows={2} value={query}
-        onChange={event => setQuery(event.target.value)}
+      <textarea ref={queryRef} aria-label="搜索查询" placeholder="输入查询内容…" rows={2} value={query}
+        onChange={event => { setQuery(event.target.value); setActiveIndex(0) }}
         onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
         onKeyDown={event => {
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && !composing.current && event.keyCode !== 229) {
+          if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return
+          if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+            if (optionCount === 0) return
+            event.preventDefault()
+            moveSelection(event.key)
+            return
+          }
+          if (event.key === 'Enter' && !event.shiftKey) {
             event.preventDefault(); submit()
           }
         }} />
       <button className="text-button" aria-label="执行搜索" disabled={busy} onClick={submit}>执行搜索</button>
     </div>
     {notice !== '' && <p className="search-note" role="status">{notice}</p>}
-    {outcome !== undefined && <SearchResult outcome={outcome} />}
-    <button className="text-button" onClick={() => navigate('新任务')}>返回任务输入</button>
+    {outcome !== undefined && <div ref={resultsRef} onKeyDown={event => {
+      if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return
+      if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
+        if (optionCount === 0) return
+        event.preventDefault()
+        const target = event.target instanceof HTMLElement ? event.target.closest<HTMLElement>('[data-option-index]') : null
+        const raw = target?.getAttribute('data-option-index')
+        const current = raw !== null && raw !== undefined && !Number.isNaN(Number(raw)) ? Number(raw) : activeIndex
+        moveSelection(event.key, current)
+      }
+    }}>
+      <SearchResult outcome={outcome} activeIndex={activeIndex} onSelect={setActiveIndex} />
+    </div>}
+    <button className="text-button" onClick={() => { navigate('新任务'); restoreFocus?.() }}>返回任务输入</button>
   </section>
 }
 
@@ -698,7 +806,7 @@ function SearchPage({ navigate }: { readonly navigate: (page: Page) => void }): 
 // search input structure the page only; nothing here posts, creates or generates.
 function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason: string): ReactNode {
   const reason = slot !== undefined && slot.state === 'not-wired' ? slot.reason : fallbackReason
-  return <p className="page-note" role="status">{`知识库服务未接通（${reason}）`}</p>
+  return <div className="empty-card"><p className="page-note" role="status">{`知识库服务未接通（${reason}）`}</p></div>
 }
 
 export interface KnowledgeWorkspaceOption {
@@ -775,26 +883,41 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [] }: {
 }): ReactNode {
   const [view, setView] = useState<'知识库' | 'Repo Wiki'>('知识库')
   const [layout, setLayout] = useState<'卡片' | '列表'>('卡片')
+  const [kbQuery, setKbQuery] = useState('')
   const [wikiFilter, setWikiFilter] = useState<'全部' | '已生成' | '未生成'>('全部')
   const [wikiQuery, setWikiQuery] = useState('')
   const [wikiLayout, setWikiLayout] = useState<'卡片' | '列表'>('卡片')
   const [filterOpen, setFilterOpen] = useState(false)
   const [filter, setFilter] = useState<string>('全部工作区')
   const [creating, setCreating] = useState(false)
+  const [topNote, setTopNote] = useState('')
   return <section className="knowledge-page" aria-label="知识中心">
-    <h1>知识中心</h1>
-    <div className="page-tabs" role="tablist" aria-label="知识视图">
-      <button type="button" role="tab" aria-label="知识库" aria-selected={view === '知识库'} className={view === '知识库' ? 'active' : ''}
-        onClick={() => setView('知识库')}>知识库</button>
-      <button type="button" role="tab" aria-label="Repo Wiki" aria-selected={view === 'Repo Wiki'} className={view === 'Repo Wiki' ? 'active' : ''}
-        onClick={() => setView('Repo Wiki')}>Repo Wiki</button>
+    <div className="knowledge-topbar">
+      <div className="page-tabs" role="tablist" aria-label="知识视图">
+        <button type="button" role="tab" aria-label="知识库" aria-selected={view === '知识库'} className={view === '知识库' ? 'active' : ''}
+          onClick={() => { setView('知识库'); setTopNote('') }}>知识库</button>
+        <button type="button" role="tab" aria-label="Repo Wiki" aria-selected={view === 'Repo Wiki'} className={view === 'Repo Wiki' ? 'active' : ''}
+          onClick={() => { setView('Repo Wiki'); setTopNote('') }}>Repo Wiki</button>
+      </div>
+      <div className="knowledge-topbar-tools">
+        <button type="button" className="text-button" aria-label="刷新"
+          onClick={() => setTopNote('知识库刷新尚未接通（knowledge-store-unavailable）。')}>刷新</button>
+        <button type="button" className="text-button" aria-label="问题反馈"
+          onClick={() => setTopNote('问题反馈尚未接通：不会提交任何内容。')}>问题反馈</button>
+        {view === '知识库'
+          ? <input aria-label="搜索知识库" placeholder="搜索知识库" value={kbQuery}
+            onChange={(event) => setKbQuery(event.target.value)} />
+          : <input aria-label="搜索 Repo Wiki 项目" placeholder="搜索项目" value={wikiQuery}
+            onChange={(event) => setWikiQuery(event.target.value)} />}
+      </div>
     </div>
+    <h1>知识中心</h1>
     {view === '知识库'
       ? <>
         <div className="page-tools" aria-label="知识库工具">
           <button type="button" className="text-button" aria-label="全部工作区" aria-expanded={filterOpen}
             onClick={() => setFilterOpen(value => !value)}>{filter}</button>
-          <button type="button" className="text-button" aria-label="创建知识库" onClick={() => setCreating(true)}>创建知识库</button>
+          <button type="button" className="primary-button" aria-label="创建知识库" onClick={() => setCreating(true)}><Icon name="plus" size={13} />创建知识库</button>
           {(['卡片', '列表'] as const).map(label => <button key={label} type="button" aria-pressed={layout === label}
             className={layout === label ? 'active' : ''} onClick={() => setLayout(label)}>{label}</button>)}
         </div>
@@ -806,37 +929,131 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [] }: {
           </div>
           : null}
         {notWiredNote(readoutKnowledge, 'knowledge-store-unavailable')}
-        {creating ? <CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)} /> : null}
+        {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
+        {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)} /></div> : null}
       </>
       : <>
         <p className="page-note">将代码转化为 Repo Wiki／涵盖技术栈与架构。</p>
         <div className="page-tools" aria-label="Repo Wiki 筛选">
           {(['全部', '已生成', '未生成'] as const).map(label => <button key={label} type="button" aria-pressed={wikiFilter === label}
             className={wikiFilter === label ? 'active' : ''} onClick={() => setWikiFilter(label)}>{label}</button>)}
-          <input aria-label="搜索 Repo Wiki 项目" placeholder="搜索项目" value={wikiQuery}
-            onChange={(event) => setWikiQuery(event.target.value)} />
           <div className="page-tools" aria-label="Repo Wiki 视图切换">
             {(['卡片', '列表'] as const).map(label => <button key={label} type="button" aria-pressed={wikiLayout === label}
               className={wikiLayout === label ? 'active' : ''} onClick={() => setWikiLayout(label)}>{label}</button>)}
           </div>
         </div>
         {notWiredNote(readoutKnowledge, 'knowledge-store-unavailable')}
+        {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
       </>}
   </section>
 }
 
 export function SitesPage(): ReactNode {
   const [view, setView] = useState<'我的站点' | '共享给我的'>('我的站点')
+  const [layout, setLayout] = useState<'卡片' | '列表'>('卡片')
+  const [query, setQuery] = useState('')
+  const [note, setNote] = useState('')
   return <section className="sites-page" aria-label="站点">
-    <h1>站点</h1>
-    <div className="page-tabs" role="tablist" aria-label="站点视图">
-      <button type="button" role="tab" aria-label="我的站点" aria-selected={view === '我的站点'} className={view === '我的站点' ? 'active' : ''}
-        onClick={() => setView('我的站点')}>我的站点</button>
-      <button type="button" role="tab" aria-label="共享给我的" aria-selected={view === '共享给我的'} className={view === '共享给我的' ? 'active' : ''}
-        onClick={() => setView('共享给我的')}>共享给我的</button>
+    <div className="sites-topbar">
+      <div className="page-tabs sites-tabs" role="tablist" aria-label="站点视图">
+        <button type="button" role="tab" aria-label="我的站点" aria-selected={view === '我的站点'} className={view === '我的站点' ? 'active' : ''}
+          onClick={() => { setView('我的站点'); setNote('') }}>我的站点</button>
+        <button type="button" role="tab" aria-label="共享给我的" aria-selected={view === '共享给我的'} className={view === '共享给我的' ? 'active' : ''}
+          onClick={() => { setView('共享给我的'); setNote('') }}>共享给我的</button>
+      </div>
+      <div className="page-tools">
+        <input aria-label="搜索站点" placeholder="搜索站点" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <button type="button" className="primary-button" aria-label="添加站点"
+          onClick={() => setNote('添加站点尚未接通：不会新建任何站点。')}><Icon name="plus" size={13} />添加站点</button>
+        <div className="page-tools" role="group" aria-label="站点视图切换">
+          {(['卡片', '列表'] as const).map((label) => <button key={label} type="button" aria-pressed={layout === label}
+            className={layout === label ? 'active' : ''} onClick={() => setLayout(label)}>{label}</button>)}
+        </div>
+      </div>
     </div>
-    <p className="page-note" role="status">站点服务未接通（sites-store-unavailable）</p>
+    <h1>站点</h1>
+    <div className="empty-card"><p className="page-note" role="status">站点服务未接通（sites-store-unavailable）</p></div>
+    {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
   </section>
+}
+
+function AutomationPage({ onBack }: { readonly onBack: () => void }): ReactNode {
+  const [tab, setTab] = useState<'自动化' | '模板' | '执行记录'>('自动化')
+  const [scope, setScope] = useState<'全部' | '本地' | '云端'>('全部')
+  const [note, setNote] = useState('')
+  return <section className="automation-page" aria-label="自动化">
+    <header className="automation-header">
+      <div>
+        <h1>自动化</h1>
+        <p className="page-note">按计划自动启动 Agent 工作，并集中查看每次执行结果。</p>
+      </div>
+      <div className="page-tools">
+        <button type="button" className="primary-button" aria-label="新建自动化"
+          onClick={() => setNote('自动化尚未接通：不会创建或安排任何任务。')}><Icon name="plus" size={13} />新建自动化</button>
+        <button type="button" className="text-button" onClick={onBack}>返回任务输入</button>
+      </div>
+    </header>
+    <div className="automation-banner" role="note">
+      <div>
+        <strong>保持设备唤醒</strong>
+        <span>运行期间阻止系统休眠，避免错过计划或中断任务（尚未接通）。</span>
+      </div>
+      <button type="button" className="switch-pill" role="switch" aria-checked={false} disabled aria-label="保持设备唤醒" />
+    </div>
+    <div className="market-filter-row">
+      <div className="page-tabs" role="tablist" aria-label="自动化视图">
+        {(['自动化', '模板', '执行记录'] as const).map((label) => <button key={label} type="button" role="tab"
+          aria-label={`自动化页签 ${label}`} aria-selected={tab === label} className={tab === label ? 'active' : ''}
+          onClick={() => setTab(label)}>{label}</button>)}
+      </div>
+      <div className="page-tools market-sort" role="group" aria-label="自动化筛选">
+        {(['全部', '本地', '云端'] as const).map((label) => <button key={label} type="button"
+          aria-pressed={scope === label} className={scope === label ? 'active' : ''}
+          onClick={() => setScope(label)}>{label}</button>)}
+        <span className="control-item-badge">最新创建</span>
+      </div>
+    </div>
+    <section className="empty-card outstanding-feature" role="status">
+      <p>自动化尚未接通。暂时不能安排任务或启动定时运行。</p>
+    </section>
+    {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
+  </section>
+}
+
+function UsageEntry(): ReactNode {
+  const [open, setOpen] = useState(false)
+  const [note, setNote] = useState('')
+  const root = useRef<HTMLDivElement>(null)
+  const dialog = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const close = () => { setOpen(false); setNote(''); opener.current?.focus() }
+  useEffect(() => {
+    if (!open) return
+    dialog.current?.querySelector<HTMLButtonElement>('button')?.focus()
+    const outside = (event: PointerEvent) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) { setOpen(false); setNote('') }
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
+  return <div className="usage-root" ref={root}
+    onKeyDown={open ? (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() } } : undefined}>
+    <button type="button" ref={opener} className="sidebar-row" aria-label="用量" aria-haspopup="dialog" aria-expanded={open}
+      onClick={() => { if (open) close(); else setOpen(true) }}><Icon name="monitor" />用量</button>
+    {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-label="用量">
+      <p className="usage-heading">套餐额度</p>
+      <p className="usage-row" role="status">用量读数未接通（usage-provider-unavailable）</p>
+      <p className="usage-heading">资源包</p>
+      <p className="usage-row">资源包读数未接通</p>
+      <div className="usage-actions">
+        <button type="button" className="text-button" aria-label="刷新用量"
+          onClick={() => setNote('刷新尚未接通：不会请求任何用量服务。')}>刷新</button>
+        <button type="button" className="text-button" aria-label="用量详情"
+          onClick={() => setNote('详情尚未接通：不会打开外部页面。')}>详情</button>
+      </div>
+      {note !== '' ? <p className="usage-row" role="status">{note}</p> : null}
+    </div> : null}
+  </div>
 }
 
 type WorkspaceSummaryCard = { readonly bound: true; readonly title: string; readonly path: string } | { readonly bound: false }
@@ -948,7 +1165,7 @@ function AccountEntry({ account, navigate, preferences }: { readonly account: De
   </div>
 }
 
-function Sidebar({ page, navigate, account, preferences, workspaceTitle }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string }): ReactNode {
+function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null> }): ReactNode {
   const [collapsed, setCollapsed] = useState(false)
   const row = (label: Page, icon: DesktopIconName) => <button type="button"
     className={`sidebar-row ${page === label ? 'active' : ''}`} aria-label={label}
@@ -967,12 +1184,14 @@ function Sidebar({ page, navigate, account, preferences, workspaceTitle }: { rea
       </div>
       <div className="sidebar-primary">
         <button className="sidebar-row new-task" aria-label="新任务" aria-current={page === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="plus" />新任务</button>
-        {row('搜索', 'search')}
+        <button type="button" ref={searchTrigger} className={`sidebar-row ${page === '搜索' ? 'active' : ''}`} aria-label="搜索"
+          aria-current={page === '搜索' ? 'page' : undefined} onClick={() => navigate('搜索')}><Icon name="search" />搜索</button>
         <div className="sidebar-label">工作区<button className="icon-button" aria-label="新建工作区" onClick={() => navigate('工作区')}><Icon name="plus" /></button></div>
         <button className="sidebar-row workspace-row" aria-label="工作区" onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={14} /></span><span>{workspaceTitle !== undefined ? workspaceTitle : '工作区待接入'}</span><Icon name="down" size={12} /></button>
       </div>
       <div className="sidebar-bottom">
         {navigation.map(item => <div key={item.label}>{row(item.label, item.icon)}</div>)}
+        <UsageEntry />
         <div className="sidebar-divider" />
         <AccountEntry account={account} navigate={navigate} preferences={preferences} />
       </div>
@@ -980,7 +1199,13 @@ function Sidebar({ page, navigate, account, preferences, workspaceTitle }: { rea
   </aside>
 }
 
-function HomeContent({ navigate, suggest, workspace }: { readonly navigate: (page: Page) => void; readonly suggest: (text: string) => void; readonly workspace: WorkspaceSummaryCard }): ReactNode {
+function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], boundWorkspaceId }: {
+  readonly navigate: (page: Page) => void
+  readonly suggest: (text: string) => void
+  readonly workspace: WorkspaceSummaryCard
+  readonly availableWorkspaces?: readonly { readonly workspaceId: string; readonly title: string }[]
+  readonly boundWorkspaceId?: string
+}): ReactNode {
   const [tab, setTab] = useState<'会话' | 'Credits'>('会话')
   return <div className="welcome-content">
     <div className="welcome-heading"><div><h1>不止于编程</h1><p>你好，欢迎来到 Sage。</p></div><TreeStamp /></div>
@@ -990,14 +1215,22 @@ function HomeContent({ navigate, suggest, workspace }: { readonly navigate: (pag
         ? <><div><strong>{workspace.title}</strong><span>{workspace.path}</span></div><small>已绑定</small></>
         : <><div><strong>工作区待接入</strong><span>绑定状态未知</span></div><small>尚未读取</small></>}
     </div>
+    {availableWorkspaces.length > 0
+      ? <div className="workspace-chips" aria-label="可用工作区">
+        {availableWorkspaces.map((entry) => <button key={entry.workspaceId} type="button" className="workspace-chip"
+          aria-label={`打开工作区 ${entry.title}`}
+          aria-current={boundWorkspaceId === entry.workspaceId ? 'true' : undefined}
+          onClick={() => navigate('工作区')}><Icon name="folder" size={12} />{entry.title}</button>)}
+      </div>
+      : null}
     <section className="activity-card" aria-label="活动概览">
       <div className="activity-heading"><div className="activity-tabs" aria-label="活动类型">
         {(['会话', 'Credits'] as const).map(label => <button key={label} className={tab === label ? 'active' : ''}
           aria-pressed={tab === label} onClick={() => setTab(label)}>{label}</button>)}
-      </div><span>统计范围未知 <Icon name="down" size={11} /></span></div>
+      </div></div>
       {/* Keep the heatmap footprint, never synthesize contribution cells or zero counts. */}
-      <div className="activity-unavailable" role="status"><span>{tab}活动数据不可用</span><small>等待独立读取授权与活动数据接入</small></div>
-      <div className="activity-caption"><span>从一个想法，开始新的探索</span><span>未读取，不代表没有活动</span></div>
+      <div className="activity-unavailable" role="status"><span>{tab}活动数据不可用</span><small>活动统计准备好后会自动显示</small></div>
+      <div className="activity-caption"><span>从一个想法，开始新的探索</span><span>数据接入后自动显示</span></div>
     </section>
     <div className="welcome-prompts">
       <button onClick={() => suggest('帮我梳理一个想法')}><Icon name="chat" size={14} />帮我梳理一个想法</button>
@@ -1182,20 +1415,20 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
         <ContextMenu notice={setNotice} {...(workspaceRoot === undefined ? {} : { workspaceRoot })} />
         <ModelSelector controller={modelRoutesController} {...(catalogDefault !== undefined ? { initialDefault: catalogDefault } : {})} />
       </div>
-        {executing && <button className="text-button" aria-label="停止生成" disabled={busy || uncertain} onClick={() => { void onAction('stop') }}>停止生成</button>}
+        {executing && <button className="text-button composer-stop-button" aria-label="停止生成" disabled={busy || uncertain} onClick={() => { void onAction('stop') }}>停止生成</button>}
         {paused && <button className="text-button" aria-label="继续会话" disabled={busy || uncertain} onClick={() => { void onAction('resume') }}>继续会话</button>}
         {/* P7-O2: show named readiness on the send button's data attribute so tests and tools can see the reason without changing the accessible label. `disabled` consumes the same four conditions `submit` refuses on — previously it omitted `executing`, so a running turn left the button enabled and the click round-tripped to a backend `session-send-not-idle` refusal. */}
         <button className="send-button" aria-label="发送任务" data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} disabled={!draft.trim() || busy || uncertain || executing} onClick={submit}><Icon name="arrow" size={18} /></button>
       </div>
-      {/* P7-O3: workspace and run-mode chips bound to real state */}
-      <div className="composer-context">
-        <button onClick={() => navigate('工作区')}><Icon name="folder" size={13} />{workspaceTitle !== undefined ? workspaceTitle : '工作区待接入'} <Icon name="down" size={11} /></button>
-        <button aria-label="运行模式" onClick={() => navigate('运行模式')}><Icon name="monitor" size={13} />{runMode !== undefined ? runMode : '运行模式未知'}</button>
-      </div>
-      {draftBytes > DRAFT_BYTE_NOTICE_AT && <p className="composer-byte-note" role="note">
-        草稿当前 {draftBytes} 字节；发送请求总上限 4096 字节（含事项与工作区字段），超出会被本地拒绝，草稿保留。
+      {draftBytes > DRAFT_BYTE_NOTICE_AT && <p className="composer-byte-note" role="note" title="发送请求总上限含事项与工作区字段">
+        草稿当前 {draftBytes} 字节；单次发送上限 4096 字节，超出会被本地拒绝，草稿保留。
       </p>}
       {notice && <p className="composer-local-note" role="status">{notice}</p>}
+    </div>
+    {/* P7-O3: workspace and run-mode chips bound to real state */}
+    <div className="composer-context">
+      <button onClick={() => navigate('工作区')}><Icon name="folder" size={13} />{workspaceTitle !== undefined ? workspaceTitle : '工作区待接入'} <Icon name="down" size={11} /></button>
+      <button aria-label="运行模式" onClick={() => navigate('运行模式')}><Icon name="monitor" size={13} />{runMode !== undefined ? runMode : '运行模式未知'}</button>
     </div>
     <p>
       {contextUsage !== null && contextUsage.pressureTokens !== null && contextUsage.contextWindow !== null
@@ -1326,30 +1559,45 @@ export function DesktopPage({
   // sidebar row, the composer chip and the home card all render from this same value.
   // `undefined` title means "not yet read" and each consumer renders its own named fallback —
   // never a literal baked into the read path.
+  const searchTrigger = useRef<HTMLButtonElement>(null)
   const boundWorkspace = workspaceSummaryOf(state)
   const boundWorkspaceTitle = boundWorkspace.bound ? boundWorkspace.title : undefined
+  const availableWorkspaces = state.kind === 'read' && state.workspaces?.state === 'read'
+    ? state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title }))
+    : []
+  const boundWorkspaceId = state.kind === 'read' && state.workspaces?.state === 'read' && boundWorkspace.bound
+    ? state.workspaces.entries.find((entry) => entry.title === boundWorkspace.title && entry.path === boundWorkspace.path)?.workspaceId
+    : undefined
+  const taskSurface = page === '新任务' || page === '通用'
+  const composerSurface = taskSurface || page === '工作区'
   return <div className="sage-desktop product-window">
-    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} />
+    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} />
     <main className="product-surface" aria-label="Sage 桌面">
-      <div className="home-page"><div className="home-top"><span />
-        <button className="text-button" onClick={() => navigate('移动端')}><Icon name="monitor" size={15} />下载移动端 <Icon name="chevron" size={12} /></button>
-      </div>
-        <ReadStatus state={state} retry={retry} busy={busy} />
-        {page === '新任务'
-          ? (session === undefined ? <HomeContent navigate={navigate} suggest={suggest} workspace={boundWorkspace} />
+      <div className="home-page">
+        {taskSurface ? <div className="home-top"><span />
+          <button className="text-button" onClick={() => navigate('移动端')}><Icon name="monitor" size={15} />下载移动端 <Icon name="chevron" size={12} /></button>
+        </div> : null}
+        {composerSurface ? <ReadStatus state={state} retry={retry} busy={busy} /> : null}
+        {taskSurface
+          ? (session === undefined ? <HomeContent navigate={navigate} suggest={suggest} workspace={boundWorkspace}
+              availableWorkspaces={availableWorkspaces}
+              {...(boundWorkspaceId === undefined ? {} : { boundWorkspaceId })} />
             : <DesktopSessionView title={session.title} execution={session.execution} lastTurnEnd={session.lastTurnEnd}
               paused={session.paused} streamBroken={session.streamBroken} messages={session.messages}
               streaming={streamingText}
               turnProcess={session.turnProcess}
               approvals={session.approvals}
+              clarifications={session.clarifications}
               modelQueue={session.modelQueue}
               pending={session.pending}
               queue={session.queue}
               terminal={session.terminal}
               toolResults={session.toolResults}
               sideChats={session.sideChats}
+              {...(boundWorkspace.bound ? { workspace: { title: boundWorkspace.title, path: boundWorkspace.path } } : {})}
               onApprovalAnswer={(requestId, outcome) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome))}
               onApprovalWithdraw={(requestId) => runSessionControl(() => withdrawDesktopApproval(session.context.matterRef, requestId))}
+              onClarificationAnswer={(requestId, answers: readonly DesktopClarificationAnswer[]) => runSessionControl(() => answerDesktopClarification(session.context.matterRef, requestId, answers))}
               onPendingChange={(action) => runSessionControl(() => action.kind === 'edit' ? editPendingInput(action.itemId, action.text) : removePendingInput(action.itemId))}
               onQueueChange={(action) => runSessionControl(() => action.kind === 'edit' ? editQueueItem(action.itemId, action.text) : removeQueueItem(action.itemId))}
               onTerminalRead={(terminalId) => readDesktopTerminal(terminalId)}
@@ -1372,6 +1620,10 @@ export function DesktopPage({
                 : {})} />
           : page === '站点'
             ? <SitesPage />
+          : page === '自动化'
+            ? <AutomationPage onBack={() => navigate('新任务')} />
+          : page === '移动端'
+            ? <MobilePage onBack={() => navigate('新任务')} />
           : page === '运行模式'
             ? <MonitorPage state={state}
               {...(session === undefined ? {} : { session })}
@@ -1381,7 +1633,7 @@ export function DesktopPage({
           : page === '工作区'
             ? <WorkspacePage state={state} retry={retry} navigate={navigate} />
             : page === '搜索'
-              ? <SearchPage navigate={navigate} />
+              ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} />
               : page === '账号与设置'
                 ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController}
                   {...(state.kind === 'read' && state.settingsLeaves !== undefined ? { leaves: state.settingsLeaves } : {})}
@@ -1389,9 +1641,9 @@ export function DesktopPage({
                   {...(accountRead.kind === 'read'
                     ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } }
                     : {})} />
-                : <section className="welcome-content outstanding-feature"><h1>{page}</h1><p>{page in outstanding ? outstanding[page as keyof typeof outstanding] : '本页尚未接通。'}</p>
+                : <section className="welcome-content outstanding-feature"><h1>{page}</h1><p>本页尚未接通。</p>
                   <button className="text-button" onClick={() => navigate('新任务')}>返回任务输入</button></section>}
-        <Composer draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
+        {composerSurface ? <Composer draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
           busy={busy} uncertain={uncertain} hasSession={session !== undefined}
           executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} workspaceRoot={session?.context.workspaceRoot}
           workspaceTitle={boundWorkspaceTitle}
@@ -1404,7 +1656,7 @@ export function DesktopPage({
             return steps.state === 'running' ? '运行中' : steps.state === 'idle' ? '空闲' : undefined
           })()}
           onAction={actOnSession}
-          modelRoutesController={modelRoutesController} />
+          modelRoutesController={modelRoutesController} /> : null}
       </div>
     </main>
   </div>

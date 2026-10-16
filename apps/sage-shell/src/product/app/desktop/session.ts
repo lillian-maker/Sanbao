@@ -23,6 +23,8 @@ export interface DesktopSession {
   readonly contextUsage: { readonly pressureTokens: number | null, readonly contextWindow: number | null } | null
   /** ADR-0313 (S03): the external-authorization waits (Ticket 041), read-only display facts. */
   readonly approvals: DesktopApprovals | null
+  /** WP-3c: the clarification waits and receipts (Ticket 034), bound to real state. */
+  readonly clarifications: DesktopClarifications | null
   /** ADR-0313 (S05): the model-queue verdict (Ticket 042) — the service's own facts. */
   readonly modelQueue: DesktopModelQueue | null
   /** ADR-0313 (S06): the plans roster (read-only; carries no prepare/execute entry). */
@@ -73,6 +75,44 @@ export interface DesktopApprovals {
   readonly state: 'read' | 'no-session' | 'unavailable'
   readonly pending: readonly DesktopApprovalCard[]
   readonly code: string | null
+}
+export interface DesktopClarificationQuestion {
+  readonly questionId: string
+  readonly question: string
+  readonly header: string | null
+  readonly detail: string | null
+  readonly options: readonly { readonly label: string; readonly description: string | null }[]
+  readonly multiSelect: boolean
+  readonly intentKind: string | null
+  readonly approveLabel: string | null
+}
+export interface DesktopClarificationCard {
+  readonly requestId: string
+  readonly questions: readonly DesktopClarificationQuestion[]
+  readonly run: { readonly runSeq: number; readonly turn: number | null } | null
+  readonly raisedAt: string
+}
+export interface DesktopClarificationDeferred extends DesktopClarificationCard {
+  readonly reason: 'stopped' | 'gone'
+}
+export interface DesktopClarificationReceipt {
+  readonly requestId: string
+  readonly state: 'accepted' | 'effective' | 'aborted' | 'unknown'
+  readonly submittedAt: string
+  readonly code: string | null
+  readonly verifyOnly: boolean
+}
+export interface DesktopClarifications {
+  readonly state: 'read' | 'no-session' | 'unavailable'
+  readonly pending: readonly DesktopClarificationCard[]
+  readonly deferred: readonly DesktopClarificationDeferred[]
+  readonly receipts: readonly DesktopClarificationReceipt[]
+  readonly code: string | null
+}
+export interface DesktopClarificationAnswer {
+  readonly questionId: string
+  readonly selected: readonly string[]
+  readonly custom?: string
 }
 export interface DesktopModelQueueRetry {
   readonly retryId: string
@@ -269,6 +309,76 @@ function parseApprovals(input: unknown): DesktopApprovals | null {
     })
   }
   return { state: input.state, pending, code: typeof input.code === 'string' ? input.code : null }
+}
+
+function parseClarificationCard(card: unknown): DesktopClarificationCard | null {
+  if (!isRecord(card) || !reference(card.requestId) || typeof card.raisedAt !== 'string' || !Array.isArray(card.questions) || card.questions.length === 0) return null
+  const questions: DesktopClarificationQuestion[] = []
+  for (const item of card.questions) {
+    if (!isRecord(item) || !reference(item.questionId) || typeof item.question !== 'string' || item.question.trim() === ''
+      || (item.header !== null && item.header !== undefined && typeof item.header !== 'string')
+      || (item.detail !== null && item.detail !== undefined && typeof item.detail !== 'string')
+      || typeof item.multiSelect !== 'boolean'
+      || (item.intentKind !== null && item.intentKind !== undefined && typeof item.intentKind !== 'string')
+      || (item.approveLabel !== null && item.approveLabel !== undefined && typeof item.approveLabel !== 'string')
+      || !Array.isArray(item.options)) return null
+    const options: Array<{ label: string; description: string | null }> = []
+    for (const option of item.options) {
+      if (!isRecord(option) || typeof option.label !== 'string' || option.label.trim() === ''
+        || (option.description !== null && option.description !== undefined && typeof option.description !== 'string')) return null
+      options.push({ label: option.label, description: typeof option.description === 'string' ? option.description : null })
+    }
+    questions.push({
+      questionId: item.questionId,
+      question: item.question,
+      header: typeof item.header === 'string' ? item.header : null,
+      detail: typeof item.detail === 'string' ? item.detail : null,
+      options,
+      multiSelect: item.multiSelect,
+      intentKind: typeof item.intentKind === 'string' ? item.intentKind : null,
+      approveLabel: typeof item.approveLabel === 'string' ? item.approveLabel : null,
+    })
+  }
+  let run: DesktopClarificationCard['run'] = null
+  if (card.run !== null && card.run !== undefined) {
+    if (!isRecord(card.run) || typeof card.run.runSeq !== 'number'
+      || (card.run.turn !== null && card.run.turn !== undefined && typeof card.run.turn !== 'number')) return null
+    run = { runSeq: card.run.runSeq, turn: typeof card.run.turn === 'number' ? card.run.turn : null }
+  }
+  return { requestId: card.requestId, questions, run, raisedAt: card.raisedAt }
+}
+
+function parseClarifications(input: unknown): DesktopClarifications | null {
+  if (!isRecord(input) || (input.state !== 'read' && input.state !== 'no-session' && input.state !== 'unavailable')) return null
+  if (!Array.isArray(input.pending) || !Array.isArray(input.deferred) || !Array.isArray(input.receipts)) return null
+  const pending: DesktopClarificationCard[] = []
+  for (const item of input.pending) {
+    const parsed = parseClarificationCard(item)
+    if (parsed === null) return null
+    pending.push(parsed)
+  }
+  const deferred: DesktopClarificationDeferred[] = []
+  for (const item of input.deferred) {
+    if (!isRecord(item) || (item.reason !== 'stopped' && item.reason !== 'gone')) return null
+    const parsed = parseClarificationCard(item)
+    if (parsed === null) return null
+    deferred.push({ ...parsed, reason: item.reason })
+  }
+  const receipts: DesktopClarificationReceipt[] = []
+  for (const item of input.receipts) {
+    if (!isRecord(item) || !reference(item.requestId) || typeof item.submittedAt !== 'string'
+      || (item.state !== 'accepted' && item.state !== 'effective' && item.state !== 'aborted' && item.state !== 'unknown')
+      || (item.code !== null && item.code !== undefined && typeof item.code !== 'string')
+      || typeof item.verifyOnly !== 'boolean') return null
+    receipts.push({
+      requestId: item.requestId,
+      state: item.state,
+      submittedAt: item.submittedAt,
+      code: typeof item.code === 'string' ? item.code : null,
+      verifyOnly: item.verifyOnly,
+    })
+  }
+  return { state: input.state, pending, deferred, receipts, code: typeof input.code === 'string' ? input.code : null }
 }
 
 function parseModelQueue(input: unknown): DesktopModelQueue | null {
@@ -493,6 +603,7 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
     turnProcess: parseTurnProcess(channel.turnProcess),
     contextUsage: parseContextUsage(channel.contextUsage),
     approvals: parseApprovals(input.sessionApprovals),
+    clarifications: parseClarifications(input.sessionClarifications),
     modelQueue: parseModelQueue(input.modelQueue),
     plans: parsePlans(input.plans),
     pending: parsePending(channel.pending),

@@ -244,4 +244,49 @@ describe('T03-D search page consumes the real search route', () => {
     expect(container.textContent).toContain('没有事项命中')
     expect(requests).toHaveBeenCalledTimes(2)
   })
+
+  it('moves the roving selection with ArrowUp/ArrowDown/Home/End and marks aria-selected + .search-result-active without extra requests (WP-3b)', async () => {
+    const container = await openSearch()
+    const input = node<HTMLTextAreaElement>(container, 'textarea[aria-label="搜索查询"]')
+    expect(document.activeElement).toBe(input)
+    requests.mockResolvedValue(json({
+      state: 'read', query: '运行时状态',
+      matters: [
+        { matterRef: 'm1', title: '一号事项', matchedField: 'goal' },
+        { matterRef: 'm2', title: '二号事项', matchedField: 'deliverable' },
+      ],
+      sessions: {
+        state: 'available', hasMore: false,
+        items: [{ sessionId: 'sess-a', snippet: '第一段摘录' }],
+      },
+    }))
+    await runSearch(container, '运行时状态')
+    const options = Array.from(container.querySelectorAll<HTMLElement>('[role="option"]'))
+    expect(options).toHaveLength(3)
+    expect(options[0]?.getAttribute('aria-selected')).toBe('true')
+    expect(options[0]?.classList.contains('search-result-active')).toBe(true)
+
+    key(input, 'ArrowDown')
+    expect(options[1]?.getAttribute('aria-selected')).toBe('true')
+    expect(options[1]?.classList.contains('search-result-active')).toBe(true)
+    expect(document.activeElement).toBe(options[1])
+
+    key(options[1]!, 'End')
+    expect(options[2]?.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(options[2])
+
+    key(options[2]!, 'ArrowDown')
+    expect(options[0]?.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(options[0])
+
+    key(options[0]!, 'ArrowUp')
+    expect(options[2]?.getAttribute('aria-selected')).toBe('true')
+
+    key(options[2]!, 'Home')
+    expect(options[0]?.getAttribute('aria-selected')).toBe('true')
+    expect(requests).toHaveBeenCalledTimes(1)
+
+    click(button(container, '返回任务输入'))
+    expect(document.activeElement).toBe(button(container, '搜索'))
+  })
 })

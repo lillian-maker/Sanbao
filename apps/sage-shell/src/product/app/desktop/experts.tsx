@@ -37,7 +37,7 @@ export function ExpertsPage(): ReactNode {
           value={query} onChange={event => setQuery(event.currentTarget.value)} />
       </label>
     </div>
-    <p id="expert-catalogue-note" className="expert-catalogue-note">设计目录 · 来源：AI 组织变革。目录不授予数据或工具权限，暂不支持新建或对话。</p>
+    <p id="expert-catalogue-note" className="expert-catalogue-note">设计目录 · 来源：AI 组织变革。目录不代表任何权限，暂不支持新建或对话。</p>
     <p className="experts-result-count" role="status" aria-live="polite">显示 {experts.length} 位专家</p>
     {experts.length === 0
       ? <div className="experts-empty"><p>没有匹配的专家。</p><button type="button" className="text-button"

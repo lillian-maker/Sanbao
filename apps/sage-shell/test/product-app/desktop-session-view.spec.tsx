@@ -111,18 +111,52 @@ describe('desktop session reads source projections instead of prototype observat
 
   it('toggles the artifact rail from the side-panel entry (P14.sidepanel.entry)', async () => {
     const node = renderSession()
-    // No cards and no preview: the rail is closed until the side-panel button asks for it.
-    expect(node.querySelector('.artifact-rail')).toBeNull()
-    const toggle = node.querySelector<HTMLButtonElement>('button[aria-label="侧面板"]')!
-    expect(toggle).not.toBeNull()
-    expect(toggle.getAttribute('aria-pressed')).toBe('false')
-    await act(async () => { toggle.click() })
+    // On wide viewports (or jsdom without matchMedia), the four-section rail is open by default.
     const rail = node.querySelector('.artifact-rail')
     expect(rail).not.toBeNull()
+    expect(rail?.textContent).toContain('任务脉络')
+    expect(rail?.textContent).toContain('环境信息')
     expect(rail?.textContent).toContain('尚无观察到产出物')
+    expect(rail?.textContent).toContain('来源读数未接通。')
+    const toggle = node.querySelector<HTMLButtonElement>('button[aria-label="侧面板"]')!
+    expect(toggle).not.toBeNull()
     expect(toggle.getAttribute('aria-pressed')).toBe('true')
     await act(async () => { toggle.click() })
     expect(node.querySelector('.artifact-rail')).toBeNull()
+    expect(toggle.getAttribute('aria-pressed')).toBe('false')
+    await act(async () => { toggle.click() })
+    expect(node.querySelector('.artifact-rail')).not.toBeNull()
+    expect(toggle.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('renders clarification waits for a display-only consumer without dead controls (WP-3c)', () => {
+    const node = renderSession({
+      clarifications: {
+        state: 'read',
+        code: null,
+        pending: [{
+          requestId: 'clar:1',
+          questions: [{
+            questionId: 'q1',
+            question: '这次优先验证哪一部分？',
+            header: null,
+            detail: null,
+            options: [{ label: '小型示例', description: null }],
+            multiSelect: false,
+            intentKind: null,
+            approveLabel: null,
+          }],
+          run: null,
+          raisedAt: '2026-10-16T00:00:00Z',
+        }],
+        deferred: [],
+        receipts: [],
+      },
+    })
+    const section = node.querySelector('.clarifications-section')
+    expect(section).not.toBeNull()
+    expect(section?.textContent).toContain('这次优先验证哪一部分？')
+    expect(section?.querySelector('button')).toBeNull()
   })
 
   it('labels a blocked turn end as 被阻断结束 (ADR-0313 S06)', () => {

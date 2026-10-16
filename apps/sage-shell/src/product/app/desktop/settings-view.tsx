@@ -31,11 +31,13 @@ import {
 import {
   GENERAL_GROUPS,
   MODE_GROUPS,
+  SETTINGS_MISSING_PAGES,
   SHORTCUT_GROUPS,
   TASK_MONITOR_GROUPS,
   VOICE_GROUPS,
   type SettingsObservedGroup,
 } from './settings-observed.js'
+import { MobilePage } from './mobile-page.js'
 import {
   DEEPSEEK_MODEL_OPTIONS,
   DEEPSEEK_TYPE_OPTIONS,
@@ -118,13 +120,13 @@ function draftFrom(snapshot: DevicePreferencesControllerSnapshot): DevicePrefere
 }
 
 function statusText(snapshot: DevicePreferencesControllerSnapshot): string {
-  if (snapshot.saving) return '正在保存；完成前不会把表单值当作设备权威值。'
+  if (snapshot.saving) return '正在保存；保存完成后才会生效。'
   if (snapshot.lastSave === 'refused') {
     return snapshot.read.kind === 'read'
-      ? '保存未确认；已回读并恢复为本设备的权威值。'
-      : '保存未确认，且本设备权威值当前未核验。'
+      ? '保存未确认；已恢复为本机保存值。'
+      : '保存未确认；本机保存值当前未核验。'
   }
-  if (snapshot.read.kind !== 'read') return '本设备显示设置当前未核验。'
+  if (snapshot.read.kind !== 'read') return '本机显示设置当前未核验。'
   const saved = snapshot.read.value.savedAt === null
     ? '本设备还没有成功保存过。'
     : `已保存到本设备：${snapshot.read.value.savedAt}`
@@ -236,7 +238,7 @@ function ObservedGroupsPane({ heading, note, groups, extraRows }: {
       <p>{note}</p>
     </header>
     {groups.map((group) => <section className="settings-observed-group" key={group.group} aria-label={group.group}>
-      <h3 className="settings-group-label">{group.group}</h3>
+      <h3>{group.group}</h3>
       <ul>
         {group.rows.map((row) => <li className="settings-observed-row" key={row.label}>
           <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
@@ -266,16 +268,16 @@ function ProfilePane({ account }: {
   return <section className="settings-observed settings-profile" aria-label="个人资料">
     <header>
       <h2>个人资料</h2>
-      <p>身份以最小投影呈现：只显示身份会话状态，不显示凭据、令牌或原始账号标识。</p>
+      <p>这里只显示身份会话状态，不显示凭据、令牌或原始账号标识。</p>
     </header>
-    <section className="settings-observed-group" aria-label="身份">
+    <section className="settings-observed-group settings-observed-card" aria-label="身份">
       <h3>身份</h3>
       <div className="settings-profile-identity">
         <span className="settings-profile-avatar" aria-hidden="true">?</span>
         <span><strong>{authLabel}</strong><small>Sage 身份会话（本机）</small></span>
       </div>
       {account !== undefined && account.auth !== 'pending'
-        ? <button type="button" className="text-button" disabled={account.busy}
+        ? <button type="button" className={account.auth === 'signed-in' ? 'text-button danger-button' : 'text-button'} disabled={account.busy}
           aria-label={account.auth === 'signed-in' ? '退出登录' : '登录'}
           onClick={() => { void account.onAction(account.auth === 'signed-in' ? 'logout' : 'login') }}>
           {account.auth === 'signed-in' ? '退出登录' : '登录'}
@@ -288,13 +290,21 @@ function ProfilePane({ account }: {
         </button>
         : null}
     </section>
-    <section className="settings-observed-group" aria-label="账户计量">
+    <section className="settings-observed-group settings-observed-card" aria-label="账户计量">
       <h3>账户</h3>
-      <p className="settings-observed-note">用量与活跃统计未接线：没有真实计量服务时不显示伪造读数。</p>
+      <p className="settings-observed-note">用量与活跃统计未接线：没有真实计量服务，不显示估算数字。</p>
     </section>
-    <section className="settings-observed-group" aria-label="订阅">
+    <section className="settings-observed-group settings-observed-card" aria-label="订阅">
       <h3>订阅</h3>
-      <p className="settings-observed-note">订阅与套餐信息未接线；编辑、分享与成就墙未采集。</p>
+      <div className="settings-observed-row">
+        <span className="settings-row-tile" aria-hidden="true"><Icon name="bolt" size={14} /></span>
+        <span className="settings-row-text">
+          <strong>当前计划</strong>
+          <small>当前订阅套餐读数未接线；不显示估算套餐。</small>
+        </span>
+        <span className="settings-observed-state">未接线</span>
+      </div>
+      <p className="settings-observed-note">订阅与套餐尚未接入；编辑、分享与成就墙暂未采集。</p>
     </section>
   </section>
 }
@@ -336,7 +346,7 @@ function ShortcutsPane(): ReactNode {
   return <section className="settings-observed" aria-label="快捷键">
     <header>
       <h2>快捷键</h2>
-      <p>搜索、查看并修改内置命令的快捷键。本机未接线：不录制、不保存任何绑定。</p>
+      <p>搜索并查看内置命令的快捷键。本机尚未接入录制与保存。</p>
     </header>
     <section className="settings-observed-group" aria-label="应用快捷键">
       <h3>应用快捷键</h3>
@@ -352,7 +362,7 @@ function ShortcutsPane(): ReactNode {
         : null}
     </section>
     {groups.map((group) => <section className="settings-observed-group" key={group.group} aria-label={group.group}>
-      <h3 className="settings-group-label">{group.group}</h3>
+      <h3>{group.group}</h3>
       <ul>
         {group.rows.map((row) => <li className="settings-observed-row" key={row.label}>
           <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
@@ -381,7 +391,7 @@ function VoicePane(): ReactNode {
   return <section className="settings-observed" aria-label="语音">
     <header>
       <h2>语音</h2>
-      <p>集中配置语音输入与实时语音。本机未接线：不录音、不保存任何偏好。</p>
+      <p>语音输入与实时语音设置。本机尚未接入录音与偏好保存。</p>
     </header>
     {VOICE_GROUPS.map((group) => <section className="settings-observed-group" key={group.group} aria-label={group.group}>
       <h3 className="settings-group-label">{group.group}</h3>
@@ -511,7 +521,7 @@ function InstanceCredentialCard({ controller }: { readonly controller: InstanceC
   const saveDisabled = busy || draft === ''
   return <section className="settings-models-credential" aria-label="实例 API Key">
     <h3>实例 API Key</h3>
-    <p>内置模型（DeepSeek）使用它发起真实模型回合。保存后立即生效；值不会回显。</p>
+    <p>内置模型（DeepSeek）使用它工作。保存后立即生效；值不会回显。</p>
     <p role="status" className="settings-observed-note">{credentialReadLabel(read)}</p>
     <div className="settings-models-field">
       <label htmlFor="models-instance-key">API Key（{INSTANCE_CREDENTIAL_NAME}）</label>
@@ -520,7 +530,7 @@ function InstanceCredentialCard({ controller }: { readonly controller: InstanceC
         onChange={event => setDraft(event.currentTarget.value)} />
     </div>
     <div className="settings-modal-actions">
-      <button type="button" className="text-button" aria-label="保存实例 API Key"
+      <button type="button" className="primary-button" aria-label="保存实例 API Key"
         disabled={saveDisabled} onClick={() => { void save() }}>
         {busy ? '正在保存…' : '保存'}
       </button>
@@ -874,11 +884,15 @@ function ModelsPane({ credential, modelRoutes }: {
   }
   const routes = listRead !== null && listRead.kind === 'read' ? listRead.routes : null
   return <section className="settings-observed settings-models" aria-label="模型">
-    <header>
-      <h2>模型</h2>
-      {modelRoutes !== undefined
-        ? <p>使用自有 API Key 管理自定义模型。兼容供应商可录入并保存（保存不触发供应商请求）；「测试连接」为显式动作，结果绑定当次的配置与凭据。</p>
-        : <p>使用自有 API Key 管理自定义模型。自定义模型编辑器未接线（不录入、不校验、不保存）。</p>}
+    <header className="settings-models-heading">
+      <div>
+        <h2>模型</h2>
+        {modelRoutes !== undefined
+          ? <p>使用自有 API Key 管理自定义模型。保存不会请求供应商；「测试连接」会显式发起一次请求。</p>
+          : <p>使用自有 API Key 管理自定义模型。自定义模型编辑器尚未接线：不录入、不校验、不保存。</p>}
+      </div>
+      <button type="button" className="primary-button" aria-label="添加模型"
+        onClick={() => { setProvider('aliyun'); setPanel(null); setNotice(null); setFormOpen(true) }}><Icon name="plus" size={13} />添加模型</button>
     </header>
     {credential !== undefined ? <InstanceCredentialCard controller={credential} /> : null}
     {routes !== null && routes.length > 0
@@ -926,8 +940,6 @@ function ModelsPane({ credential, modelRoutes }: {
       : routes === null && listRead !== null && listRead.kind === 'unavailable'
         ? <p className="settings-observed-note" role="status">模型列表读取失败（{listRead.code}）。</p>
         : <p className="settings-models-empty">暂无自定义模型，点击添加模型开始使用</p>}
-    <button type="button" className="text-button" aria-label="添加模型"
-      onClick={() => { setProvider('aliyun'); setPanel(null); setNotice(null); setFormOpen(true) }}>添加模型</button>
     {notice !== null && !formOpen ? <p className="settings-observed-note" role="status">{notice}</p> : null}
     {formOpen && !confirming
       ? <div className="settings-modal-backdrop" role="presentation"
@@ -995,7 +1007,7 @@ function ModelsPane({ credential, modelRoutes }: {
             </div>
             {catalogMode
               ? <div className="settings-models-field">
-                <p className="settings-observed-note">内置目录供应商：端点、协议与模型来自身边安装的目录默认值，此处只需 API Key；保存后该供应商的模型目录即可用。</p>
+                <p className="settings-observed-note">这个供应商使用内置目录的端点和模型，只需要 API Key。</p>
               </div>
               : compatible
               ? <>
@@ -1123,34 +1135,34 @@ function ModelsPane({ credential, modelRoutes }: {
                 : <>
                   <input id="models-api-key-readonly" type="password" aria-label="API Key"
                     placeholder="请输入 API Key" value="" readOnly autoComplete="off" spellCheck={false} />
-                  <p className="settings-observed-note">API Key 未接线：本机不录入、不校验、不保存任何凭据；凭证写入路径独立成批。</p>
+                  <p className="settings-observed-note">API Key 未接线：不会录入或保存任何凭据。</p>
                 </>}
             </div>
             {notice !== null ? <p className="settings-observed-note" role="status">{notice}</p> : null}
             <div className="settings-modal-actions">
               <button type="button" className="text-button" aria-label="取消" onClick={closeForm}>取消</button>
               {(wired || catalogMode) && editRoute !== null
-                ? <button type="button" className="text-button"
+                ? <button type="button" className="primary-button"
                   disabled={busy || (!catalogMode && (derived === undefined || modelIds.length === 0))}
                   aria-label="保存修改" onClick={() => { void submitEdit() }}>
                   {busy ? '正在保存…' : '保存修改'}
                 </button>
                 : catalogMode
-                  ? <button type="button" className="text-button" disabled={!canSubmit}
+                  ? <button type="button" className="primary-button" disabled={!canSubmit}
                     aria-label="保存" onClick={() => { void submitAdd() }}>
                     {busy ? '正在保存…' : '保存'}
                   </button>
                   : wired
-                    ? <button type="button" className="text-button" disabled={!canSubmit}
+                    ? <button type="button" className="primary-button" disabled={!canSubmit}
                       aria-label="校验并添加模型" onClick={() => { void submitAdd() }}>
                       {busy ? '正在保存…' : '校验并添加模型'}
                     </button>
                     : deepseekWired
-                      ? <button type="button" className="text-button" disabled={!deepseekCanSubmit}
+                      ? <button type="button" className="primary-button" disabled={!deepseekCanSubmit}
                         aria-label="校验并添加模型" onClick={() => { void submitDeepseek() }}>
                         {busy ? '正在保存…' : '校验并添加模型'}
                       </button>
-                      : <button type="submit" className="text-button" disabled aria-label="校验并添加模型">校验并添加模型</button>}
+                      : <button type="submit" className="primary-button" disabled aria-label="校验并添加模型">校验并添加模型</button>}
             </div>
           </form>
         </div>
@@ -1172,27 +1184,53 @@ function ModelsPane({ credential, modelRoutes }: {
   </section>
 }
 
-type SettingsPane = 'appearance' | 'profile' | 'general' | 'mode' | 'task-monitor' | 'shortcuts' | 'voice' | 'models'
+type SettingsPane =
+  | 'appearance' | 'profile' | 'general' | 'mode' | 'task-monitor' | 'shortcuts' | 'voice' | 'models'
+  | 'pet' | 'memory' | 'import'
+  | 'extensions' | 'hooks' | 'computer-control' | 'mobile'
+  | 'git' | 'worktrees' | 'workspace-index' | 'connections' | 'security'
+  | 'archived-tasks'
+  | 'experiments' | 'network' | 'playground'
 
-const PANES: readonly { readonly pane: SettingsPane, readonly label: string }[] = [
-  { pane: 'profile', label: '个人资料' },
-  { pane: 'general', label: '常规' },
-  { pane: 'mode', label: '模式配置' },
-  { pane: 'task-monitor', label: '任务监控' },
-  { pane: 'shortcuts', label: '快捷键' },
-  { pane: 'voice', label: '语音' },
-  { pane: 'models', label: '模型' },
-  { pane: 'appearance', label: '外观与显示' },
+type SettingsNavGroup = '个人' | '集成' | '编码' | '归档管理' | '其他'
+
+const PANES: readonly { readonly pane: SettingsPane, readonly label: string, readonly group: SettingsNavGroup }[] = [
+  { pane: 'profile', label: '个人资料', group: '个人' },
+  { pane: 'general', label: '常规', group: '个人' },
+  { pane: 'mode', label: '模式配置', group: '个人' },
+  { pane: 'task-monitor', label: '任务监控', group: '个人' },
+  { pane: 'shortcuts', label: '快捷键', group: '个人' },
+  { pane: 'appearance', label: '外观与显示', group: '个人' },
+  { pane: 'voice', label: '语音', group: '个人' },
+  { pane: 'models', label: '模型', group: '个人' },
+  { pane: 'pet', label: '桌面宠物', group: '个人' },
+  { pane: 'memory', label: '记忆', group: '个人' },
+  { pane: 'import', label: '数据导入', group: '个人' },
+  { pane: 'extensions', label: '扩展管理', group: '集成' },
+  { pane: 'hooks', label: '钩子', group: '集成' },
+  { pane: 'computer-control', label: '电脑操控', group: '集成' },
+  { pane: 'mobile', label: '移动端', group: '集成' },
+  { pane: 'git', label: 'Git', group: '编码' },
+  { pane: 'worktrees', label: 'Worktrees', group: '编码' },
+  { pane: 'workspace-index', label: '工作区索引', group: '编码' },
+  { pane: 'connections', label: '连接', group: '编码' },
+  { pane: 'security', label: '安全', group: '编码' },
+  { pane: 'archived-tasks', label: '已归档', group: '归档管理' },
+  { pane: 'experiments', label: '实验功能', group: '其他' },
+  { pane: 'network', label: '网络', group: '其他' },
+  { pane: 'playground', label: 'QQQ 游乐场', group: '其他' },
 ]
 
+const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '归档管理', '其他']
+
 /** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
- *  导航项) over the reproduced pages. The default pane stays 外观与显示 so every existing
- *  appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state; only entries
- *  whose pages exist render — later waves add their entries together with their pages. */
+ *  24 个分组导航项) over the reproduced pages. The default pane stays 外观与显示 so every existing
+ *  appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
 export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, onBack }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
   const [query, setQuery] = useState('')
   const visible = PANES.filter((entry) => entry.label.includes(query.trim()))
+  const extraPage = SETTINGS_MISSING_PAGES.find((item) => item.pane === pane)
   return <div className="settings-shell">
     <nav className="settings-nav" aria-label="设置导航">
       {onBack !== undefined
@@ -1206,12 +1244,19 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
       {visible.length === 0
         ? <p className="settings-nav-empty">没有匹配的设置项。<button type="button" className="text-button"
           aria-label="清空搜索" onClick={() => setQuery('')}>清空搜索</button></p>
-        : <ul>
-          {visible.map((entry) => <li key={entry.pane}>
-            <button type="button" className="text-button" aria-current={pane === entry.pane ? 'page' : undefined}
-              aria-label={`设置项 ${entry.label}`} onClick={() => setPane(entry.pane)}>{entry.label}</button>
-          </li>)}
-        </ul>}
+        : NAV_GROUPS.map((group) => {
+          const items = visible.filter((entry) => entry.group === group)
+          if (items.length === 0) return null
+          return <div className="settings-nav-group" key={group}>
+            <p className="settings-nav-group-label">{group}</p>
+            <ul>
+              {items.map((entry) => <li key={entry.pane}>
+                <button type="button" className="text-button" aria-current={pane === entry.pane ? 'page' : undefined}
+                  aria-label={`设置项 ${entry.label}`} onClick={() => setPane(entry.pane)}>{entry.label}</button>
+              </li>)}
+            </ul>
+          </div>
+        })}
     </nav>
     <div className="settings-pane">
       {pane === 'appearance'
@@ -1220,21 +1265,27 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
           ? <ProfilePane account={account} />
           : pane === 'general'
             ? <ObservedGroupsPane heading="常规" groups={GENERAL_GROUPS}
-              note="本页复刻观测结构（QB15-01）；写路径在独立批，控件不保存任何设置，读数不伪造。" />
+              note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
             : pane === 'mode'
               ? <ObservedGroupsPane heading="模式配置" groups={MODE_GROUPS}
-                note="本页复刻观测结构（QB15-02，编程/通用各六行）；写路径在独立批，控件不保存任何设置，读数不伪造。" />
+                note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
               : pane === 'task-monitor'
                 ? <ObservedGroupsPane heading="任务监控" groups={TASK_MONITOR_GROUPS}
                   extraRows={[{ group: '进度与上下文', label: '任务回顾' }]}
-                  note="本页复刻观测结构（QB16-01，五组十四行）；写路径在独立批，控件不保存任何设置，读数不伪造。" />
+                  note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
                 : pane === 'shortcuts'
                   ? <ShortcutsPane />
                   : pane === 'models'
                     ? <ModelsPane
                         {...(credential === undefined ? {} : { credential })}
                         {...(modelRoutes === undefined ? {} : { modelRoutes })} />
-                    : <VoicePane />}
+                    : pane === 'voice'
+                      ? <VoicePane />
+                      : pane === 'mobile'
+                        ? <MobilePage onBack={() => setPane('appearance')} />
+                        : extraPage !== undefined
+                          ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups} note={extraPage.note} />
+                          : <VoicePane />}
     </div>
   </div>
 }

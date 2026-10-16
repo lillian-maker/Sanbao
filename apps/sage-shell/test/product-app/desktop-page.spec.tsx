@@ -377,7 +377,7 @@ describe('T01 desktop entry and token-only geometry', () => {
     expect(getComputedStyle(node(container, '.composer-context')).display).toBe('flex')
     expect(getComputedStyle(node(container, '.activity-unavailable')).minHeight).toBe('84px')
     expect(SAGE_DESKTOP_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|--[\w-]+\s*:|var\([^)]*,/i)
-    const names = ['canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble', 'ink', 'muted', 'faint', 'divider', 'divider-hairline', 'border', 'brand', 'focus', 'success', 'warning', 'danger', 'radius', 'shadow', 'spacing', 'motion', 'density-nav-item-padding', 'density-main-padding', 'density-card-padding', 'density-row-gap', 'density-control-min-height']
+    const names = ['canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble', 'highlight', 'ink', 'muted', 'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary', 'brand-border', 'brand', 'focus', 'success', 'warning', 'danger', 'radius', 'shadow', 'spacing', 'motion', 'density-nav-item-padding', 'density-main-padding', 'density-card-padding', 'density-row-gap', 'density-control-min-height']
     const tokens = Array.from(SAGE_DESKTOP_CSS.matchAll(/var\(--([\w-]+)\)/g), match => match[1])
     expect(tokens.length).toBeGreaterThan(0)
     for (const token of tokens) expect(names.map(name => `sage-${name}`)).toContain(token)
@@ -759,6 +759,9 @@ describe('T03 home workspace summary consumes the real binding', () => {
     const card = node(container, '.workspace-summary')
     expect(row.textContent).toContain('一号工作区')
     expect(card.textContent).toContain('一号工作区')
+    const chips = node(container, '.workspace-chips')
+    const activeChip = chips.querySelector('button[aria-label="打开工作区 一号工作区"]')
+    expect(activeChip?.getAttribute('aria-current')).toBe('true')
   })
 })
 
@@ -881,5 +884,30 @@ describe('P7-O2 composer send readiness', () => {
     // An empty draft is not a blocked send, so it must not borrow a named readiness for itself.
     expect(send.disabled).toBe(true)
     expect(send.getAttribute('data-send-readiness')).toBeNull()
+  })
+
+  it('renders the structured AutomationPage, MobilePage, UsageEntry dialog, and hides Composer on non-task surfaces (MECE P1)', async () => {
+    const { container } = mount(async () => blocked)
+    await settle()
+    expect(container.querySelector('.home-composer')).not.toBeNull()
+
+    click(button(container, '用量'))
+    const usageDialog = node(container, '[role="dialog"][aria-label="用量"]')
+    expect(usageDialog.textContent).toContain('套餐额度')
+    expect(usageDialog.textContent).toContain('用量读数未接通（usage-provider-unavailable）')
+    key(usageDialog, 'Escape')
+    expect(container.querySelector('[role="dialog"][aria-label="用量"]')).toBeNull()
+
+    click(button(container, '自动化'))
+    expect(node(container, '.automation-page h1').textContent).toBe('自动化')
+    expect(node(container, '[role="tablist"][aria-label="自动化视图"]').textContent).toContain('执行记录')
+    expect(container.querySelector('.home-composer')).toBeNull()
+
+    click(button(container, '返回任务输入'))
+    expect(container.querySelector('.home-composer')).not.toBeNull()
+    click(button(container, '下载移动端'))
+    expect(node(container, '.mobile-page h1').textContent).toBe('移动端')
+    expect(node(container, '.mobile-page').textContent).toContain('启用远程控制 · 尚未接通')
+    expect(container.querySelector('.home-composer')).toBeNull()
   })
 })

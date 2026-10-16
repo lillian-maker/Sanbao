@@ -1,12 +1,14 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import type { DesktopClarificationAnswer } from './session.js'
 
 /** ADR-0313: the session-control action posts — thin wrappers over the existing compliant
- *  routes (approval answer/withdraw, pending-input, queue-item). The approval routes are
+ *  routes (approval answer/withdraw, clarification answer, pending-input, queue-item). The approval routes are
  *  protected-effect admitted: today they answer the honest unavailable refusal; the wrappers
  *  pass the code through and never invent an outcome. */
 const PATHS = {
   approvalAnswer: '/.sage/session/approval-answer',
   approvalWithdraw: '/.sage/session/approval-withdraw',
+  clarificationAnswer: '/.sage/session/clarification-answer',
   pending: '/.sage/session/pending',
   queue: '/.sage/session/queue',
 } as const
@@ -57,6 +59,9 @@ export const answerDesktopApproval = (matterRef: string, requestId: string, outc
 
 export const withdrawDesktopApproval = (matterRef: string, requestId: string): Promise<SessionControlResult> =>
   post(PATHS.approvalWithdraw, { matterRef, requestId })
+
+export const answerDesktopClarification = (matterRef: string, requestId: string, answers: readonly DesktopClarificationAnswer[]): Promise<SessionControlResult> =>
+  post(PATHS.clarificationAnswer, { matterRef, requestId, answers })
 
 /** ADR-0317 D4 (stage 7, code-set derivation): the ONE home of the retryable contract for a
  *  control refusal. Retryability is a property of the refusal code — the closed set the kernel
