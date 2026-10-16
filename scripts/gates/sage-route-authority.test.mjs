@@ -40,6 +40,8 @@ const baseline = Object.freeze({
   sessionTurnCloseText: read('apps/sage-shell/src/main/session-turn-close.ts'),
   sessionChannelText: read('apps/sage-shell/src/main/session-channel.ts'),
   sessionSendReconcileText: read('apps/sage-shell/src/main/session-send-reconcile.ts'),
+  matterLinkAdmissionText: read('apps/sage-shell/src/main/matter-link-admission.ts'),
+  protocolText: read('apps/sage-shell/src/protocol.ts'),
   sessionDispatchUnknownText: read('apps/sage-shell/src/main/session-dispatch-unknown.ts'),
   sessionControlCloseText: read('apps/sage-shell/src/main/session-control-close.ts'),
   matterGovernanceAdmissionText: read('apps/sage-shell/src/appservice/matter-governance-admission.ts'),
@@ -94,6 +96,46 @@ const expectNamedFailure = (result, needle) => {
   assert.ok(result.violations.some((violation) => violation.includes(needle)), JSON.stringify(result.violations))
 }
 
+// P0-5-T1: the old device-scope descriptions must now judge RED. Each is the pre-D6 string that
+// used to pass the generic "non-empty string" check.
+test('the stale device-scope descriptions are rejected by the precise check', () => {
+  for (const [path, stale] of [
+    ['/.sage/draft/create', 'device draft collection'],
+    ['/.sage/draft/update', 'caller draftId'],
+    ['/.sage/draft/cancel', 'caller draftId'],
+    ['/.sage/draft/reconcile', 'caller draftId and stored attempt correlation'],
+  ]) {
+    const matrix = JSON.parse(baseline.matrixText)
+    const route = matrix.routes.find((candidate) => candidate.path === path)
+    route.activeContext = stale
+    expectNamedFailure(check({ matrixText: JSON.stringify(matrix) }), `activeContext must be`)
+  }
+})
+
+// B2-T3 (ADR-0351): the stale "rebuilt as an exact command intent" descriptions for the two
+// confirmation-pipeline routes must judge RED, and missing or false protectedAdmission on either
+// must also judge RED.
+test('the stale conversion-pipeline activeContext strings are rejected by the precise check', () => {
+  for (const path of ['/.sage/draft/prepare-confirm', '/.sage/draft/convert']) {
+    const matrix = JSON.parse(baseline.matrixText)
+    const route = matrix.routes.find((candidate) => candidate.path === path)
+    route.activeContext = 'caller draftId rebuilt as an exact command intent'
+    expectNamedFailure(check({ matrixText: JSON.stringify(matrix) }), `activeContext must be`)
+  }
+})
+
+test('missing or false protectedAdmission on the conversion-pipeline routes fails', () => {
+  for (const path of ['/.sage/draft/prepare-confirm', '/.sage/draft/convert']) {
+    const missingAdmission = JSON.parse(baseline.matrixText)
+    delete missingAdmission.routes.find((route) => route.path === path).protectedAdmission
+    expectNamedFailure(check({ matrixText: JSON.stringify(missingAdmission) }), path)
+
+    const falseAdmission = JSON.parse(baseline.matrixText)
+    falseAdmission.routes.find((route) => route.path === path).protectedAdmission.actual = false
+    expectNamedFailure(check({ matrixText: JSON.stringify(falseAdmission) }), path)
+  }
+})
+
 test('current 64-route registry matches source without claiming product availability', () => {
   const result = check()
   assert.equal(result.status, 'pass', JSON.stringify(result))
@@ -101,11 +143,13 @@ test('current 64-route registry matches source without claiming product availabi
     { expected: result.expected, discovered: result.discovered, checked: result.checked, skipped: result.skipped, failed: result.failed },
     { expected: 64, discovered: 64, checked: 64, skipped: 0, failed: 0 },
   )
+  assert.match(result.reason, /64 Sage routes match/)
   assert.match(result.note, /15 read-only routes enter projection-read admission/)
   assert.match(result.note, /2 local-system routes enter device-local admission/)
-  assert.match(result.note, /19 protected-effect routes enter unavailable-first admission/)
-  assert.match(result.note, /18 protected-effect bypasses remain registered as violations/)
-  assert.match(result.note, /12 direct-provider bypasses/)
+  assert.match(result.note, /21 protected-effect routes enter unavailable-first admission/)
+  assert.match(result.note, /17 protected-effect bypasses remain registered as violations/)
+  assert.match(result.note, /11 direct-provider bypasses/)
+  assert.match(result.note, /Matter link \(ADR-0348\)/)
   assert.match(result.note, /file-reference is the only admitted opaque resolver/)
   assert.match(result.note, /rides the real custodian over the Sage-owned authoritative store/)
   assert.match(result.note, /evaluates the real Identity \/ Policy step for the registered session\.send/)
@@ -619,6 +663,28 @@ test('edit-drafts/create source-read admission cannot drift from its scope-bound
   expectNamedFailure(check({ routeSkeletonText: parserDrift }), 'edit-drafts/create parser must accept exactly one key')
 })
 
+test('edit-draft preparations commit only after freshness and production never wires eager create', () => {
+  const mutations = [
+    ['mainAppServiceText', 'const result = await admitProjectionRead<ProjectionReadCandidate, ProjectionReadValue>(', 'const result = admitProjectionRead<ProjectionReadCandidate, ProjectionReadValue>(', 'edit-draft commit must await successful read admission'],
+    ['mainAppServiceText', "if (result.state !== 'read') return result", "if (false) return result", 'edit-draft commit must await successful read admission'],
+    ['mainAppServiceText', "readScope === undefined ? 'unavailable' : matchesProjectionReadScope(options, readScope)", "'allowed'", 'edit-draft commit must synchronously recheck scope'],
+    ['mainAppServiceText', 'value: result.value.commit()', 'value: await result.value.commit()', 'edit-draft commit must remain synchronous'],
+    ['mainAppServiceText', '    return { ...result, value: result.value.commit() }', '    await Promise.resolve()\n    return { ...result, value: result.value.commit() }', 'edit-draft commit must remain synchronous'],
+    ['mainAppServiceText', "    if (state === 'stale') {", '    if (false) {', 'edit-draft commit must synchronously recheck scope'],
+    ['mainAppServiceText', '...(options.editDraftPrepareCreate === undefined ? {} : { editDraftPrepareCreate: options.editDraftPrepareCreate }),', '', 'app-service must merge the preparation-only edit-draft port'],
+    ['mainAppServiceText', "intent.operation === 'edit-drafts.create' && isPreparedEditDraftResponse(value)", 'isPreparedEditDraftResponse(value)', 'only edit-drafts.create may admit a preparation'],
+    ['mainAppServiceText', '&& reference.workspaceRoot === scope.trustedWorkspaceRoot', '|| reference.workspaceRoot === scope.trustedWorkspaceRoot', 'file-reference scope checks must be conjunctive'],
+    ['compositionText', "return { kind: 'edit-draft-create', commit: () => serviceJson(preparation.commit(), 200) }", 'return serviceJson(preparation.commit(), 200)', 'composition must defer edit-draft commit'],
+    ['mainIndexText', 'editDraftPrepareCreate: editDrafts.prepareCreate,', 'editDraftPrepareCreate: editDrafts.create,', 'index must wire the preparation-only edit-draft port'],
+    ['mainIndexText', '...request,\n      matterRef: scopedMatterRef(),\n    }),\n    useFileReference:', "...request,\n      matterRef: 'renderer-matter',\n    }),\n    useFileReference:", 'file-reference creation must bind the admitted matter'],
+  ]
+  for (const [field, from, to, failure] of mutations) {
+    const changed = baseline[field].replace(from, to)
+    assert.notEqual(changed, baseline[field], failure)
+    expectNamedFailure(check({ [field]: changed }), failure)
+  }
+})
+
 test('the home-page custodian cannot drift from its scope-bound wiring facts', () => {
   const unwiredCreate = baseline.mainIndexText.replace(
     'createMatter: (request) => matterCustody.createMatter(request),',
@@ -1050,12 +1116,12 @@ test('the real dispatch step cannot drift from its wiring, guard order, ref equa
   assert.notEqual(refCompareDrop, baseline.sessionPromptDispatchText)
   expectNamedFailure(check({ sessionPromptDispatchText: refCompareDrop }), 'the dispatch step must re-run the cheap real ports and require ref equality')
 
-  const closureWrite = baseline.sessionPromptDispatchText.replace(
-    'options.sessionSend({',
-    'startAttempt(); options.sessionSend({',
+  const refusalCloseDrop = baseline.sessionPromptDispatchText.replace(
+    'const next = failAttempt(read.matter, {',
+    'const next = undefined as never',
   )
-  assert.notEqual(closureWrite, baseline.sessionPromptDispatchText)
-  expectNamedFailure(check({ sessionPromptDispatchText: closureWrite }), 'dispatch v1 writes no domain closure events (turn-close is the registered ticket)')
+  assert.notEqual(refusalCloseDrop, baseline.sessionPromptDispatchText)
+  expectNamedFailure(check({ sessionPromptDispatchText: refusalCloseDrop }), 'a deterministic refused send must close the persisted attempt before answering')
 })
 
 test('the governed prepare write cannot drift from its registration, witness, order or refusal family', () => {
@@ -1194,8 +1260,8 @@ test('the turn-end closure cannot drift from its edge key, taxonomy, order or id
   expectNamedFailure(check({ sessionTurnCloseText: appendIdDrift }), 'the closure append must be idempotent per attempt and kind')
 
   const orderSwap = baseline.mainIndexText.replace(
-    '    if (kind !== null && kind !== \'\') {\n      void sessionTurnClose({ matterRef, endKind: kind, edge }).catch(() => undefined)\n    }',
-    '',
+    'void sessionTurnClose({ matterRef, endKind: kind, edge }).then((closed) => {',
+    'void artifacts.observe({ matterRef, workspaceRoot: defaultLink.workspacePath }).then(() => {',
   )
   assert.notEqual(orderSwap, baseline.mainIndexText)
   expectNamedFailure(check({ mainIndexText: orderSwap }), 'the turn-end closure must run before the artifact observation')
@@ -1289,13 +1355,13 @@ test('the epoch-gated projection and the review split cannot drift', () => {
 })
 
 test('the closure baseline cannot drift (ADR-0296)', () => {
-  const guardDrop = baseline.sessionTurnCloseText.replace('if (!edgeIsNew) return', '')
+  const guardDrop = baseline.sessionTurnCloseText.replace('if (attemptId === undefined || !edgeIsNew) return false', '')
   assert.notEqual(guardDrop, baseline.sessionTurnCloseText)
-  expectNamedFailure(check({ sessionTurnCloseText: guardDrop }), 'the closure must require an edge newer than the attempt start baseline')
+  expectNamedFailure(check({ sessionTurnCloseText: guardDrop }), 'the closure must bind a newer edge to the durable request, turn and assistant reply')
 
-  const equalityDrop = baseline.sessionTurnCloseText.replace('attempt.observedTurnEndEdge !== edge', 'true')
+  const equalityDrop = baseline.sessionTurnCloseText.replace('endSeq > baselineSeq', 'true')
   assert.notEqual(equalityDrop, baseline.sessionTurnCloseText)
-  expectNamedFailure(check({ sessionTurnCloseText: equalityDrop }), 'the closure must require an edge newer than the attempt start baseline')
+  expectNamedFailure(check({ sessionTurnCloseText: equalityDrop }), 'the closure must bind a newer edge to the durable request, turn and assistant reply')
 
   const failClosedDrop = baseline.sessionPromptPersistenceText.replace(
     "if (observedTurnEndEdge === undefined) return { state: 'unavailable' }",
@@ -1305,11 +1371,26 @@ test('the closure baseline cannot drift (ADR-0296)', () => {
   expectNamedFailure(check({ sessionPromptPersistenceText: failClosedDrop }), 'the persistence step must record the fold edge baseline or fail closed')
 
   const wiringDrop = baseline.mainIndexText.replace(
-    'readObservedTurnEndEdge: async (matterRef: string) => {',
-    'unusedBaselineRead: async (matterRef: string) => {',
+    'readDurablePage: async (request) => readDurablePage(request),',
+    'unusedPageRead: async (request) => readDurablePage(request),',
   )
   assert.notEqual(wiringDrop, baseline.mainIndexText)
-  expectNamedFailure(check({ mainIndexText: wiringDrop }), 'index must wire the closure baseline read from the raw channel fold')
+  expectNamedFailure(check({ mainIndexText: wiringDrop }), 'main must bind one Session, keep failed closure retryable and dedupe artifact observation')
+
+  const persistenceDrop = baseline.mainIndexText.replace('readPersistedTurnEnd,', '')
+  assert.notEqual(persistenceDrop, baseline.mainIndexText)
+  expectNamedFailure(check({ mainIndexText: persistenceDrop }), 'main must bind one Session, keep failed closure retryable and dedupe artifact observation')
+
+  const crossSession = baseline.mainIndexText.replace('sessionId === undefined || sessionId !== request.sessionId', 'sessionId === undefined')
+  assert.notEqual(crossSession, baseline.mainIndexText)
+  expectNamedFailure(check({ mainIndexText: crossSession }), 'main must bind one Session, keep failed closure retryable and dedupe artifact observation')
+
+  const duplicateArtifact = baseline.mainIndexText.replace('if (artifactEdgeSeen.get(matterRef) === edge) return', '')
+  assert.notEqual(duplicateArtifact, baseline.mainIndexText)
+  expectNamedFailure(check({ mainIndexText: duplicateArtifact }), 'main must bind one Session, keep failed closure retryable and dedupe artifact observation')
+
+  // The durable-end proof is asserted by the contract test in test/host-readonly-bridge.spec.ts
+  // (open + handle.read), not by source-text matching — so there is no source mutation here.
 
   const edgeDrop = baseline.sessionSendReconcileText.replace(', edge: fold.lastTurnEndEdge })', ' })')
   assert.notEqual(edgeDrop, baseline.sessionSendReconcileText)
@@ -1325,7 +1406,7 @@ test('the dispatch unknown marker and derived request id cannot drift (ADR-0296 
   expectNamedFailure(check({ sessionPromptDispatchText: requestIdDrop }), 'the dispatch must derive the request id and mark the unknown durably')
 
   const markerDrop = baseline.sessionPromptDispatchText.replace(
-    'await options.recordDispatchUnknown({ matterRef: context.matterRef, attemptId: evidence.attemptId })',
+    'await options.recordDispatchUnknown({ matterRef, attemptId })',
     '',
   )
   assert.notEqual(markerDrop, baseline.sessionPromptDispatchText)
@@ -1391,10 +1472,25 @@ test('main assembly and request-scoped owner cannot be replaced by a process-glo
   expectNamedFailure(check({ mainIndexText }), 'projection-read request owner')
 })
 
-test('an unregistered protected route claiming compliance while bypassing runCommand fails', () => {
-  const matrix = JSON.parse(baseline.matrixText)
-  matrix.routes.find((route) => route.path === '/.sage/matter/link').currentAuthority.status = 'compliant'
-  expectNamedFailure(check({ matrixText: JSON.stringify(matrix) }), '/.sage/matter/link')
+test('matter link cannot claim admission if main no longer checks the independent read grant or offers a raw fallback', () => {
+  const readGrantDrop = baseline.mainIndexText.replace('authorizeMatterRead: ({ sessionRef, matterRef }) =>', 'readMatterWithoutGrant: ({ sessionRef, matterRef }) =>')
+  assert.notEqual(readGrantDrop, baseline.mainIndexText)
+  expectNamedFailure(check({ mainIndexText: readGrantDrop }), '/.sage/matter/link')
+
+  const rawFallback = baseline.compositionText.replace(
+    'const state = await options.admitMatterLink?.(request)',
+    'const state = await options.admitMatterLink?.(request) ?? await options.matterLinkApply?.(request)',
+  )
+  assert.notEqual(rawFallback, baseline.compositionText)
+  expectNamedFailure(check({ compositionText: rawFallback }), '/.sage/matter/link')
+
+  const recheckDrop = baseline.matterLinkAdmissionText.replace('const liveActionGrant = ports.authorizeAction(operation)', 'const liveActionGrant = { state: \'allowed\', actorRef: fresh.actorRef }')
+  assert.notEqual(recheckDrop, baseline.matterLinkAdmissionText)
+  expectNamedFailure(check({ matterLinkAdmissionText: recheckDrop }), '/.sage/matter/link')
+
+  const unscopedReceipt = baseline.matterLinkAdmissionText.replace('links: written.links.filter((entry) => entry.matterRef === request.matterRef)', 'links: written.links')
+  assert.notEqual(unscopedReceipt, baseline.matterLinkAdmissionText)
+  expectNamedFailure(check({ matterLinkAdmissionText: unscopedReceipt }), '/.sage/matter/link')
 })
 
 test('removing runCommand from dispatch fails even if the route registry still claims it', () => {

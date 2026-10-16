@@ -24,6 +24,8 @@ const REQUIRED_SAGE_CHECKS = [
   'sage-data-isolation-selftest',
   'sage-base-path-hygiene',
   'sage-base-path-hygiene-selftest',
+  'test-probe-scope',
+  'test-probe-scope-selftest',
   'sage-assets-generated',
   'gitignore-whitelist',
   'adr-index',

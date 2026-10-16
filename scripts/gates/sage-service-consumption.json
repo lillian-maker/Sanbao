@@ -11,6 +11,7 @@
     "workspaceFiles",
     "sessions",
     "sessionController",
+    "sessionPersistence",
     "fileUploads",
     "sessionQuery",
     "sageUserQuestionRelay",

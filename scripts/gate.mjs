@@ -51,6 +51,7 @@ import {
 } from './gates/sage-packaging-contracts.mjs'
 import { checkSageDataIsolation, collectSageDataIsolationFiles } from './gates/sage-data-isolation.mjs'
 import { checkSageBasePathHygiene, collectSageBasePathFiles } from './gates/sage-base-path-hygiene.mjs'
+import { checkTestProbeScope } from './gates/test-probe-scope.mjs'
 import { buildOutputRoot, checkDependencyReproducibility, packageScriptOrder } from './gates/dependency-reproducibility.mjs'
 import { checkProfileBundleSync, checkProfileFilesSync, checkProfileMetadata } from './gates/sync-profile.mjs'
 import { checkPackageFilesCoverage, createFileSource, listPackageTree } from './gates/package-files-coverage.mjs'
@@ -481,6 +482,22 @@ const CHECKS = [
     },
   },
   {
+    name: 'test-probe-scope',
+    remediation:
+      '把临时探针移出 apps/sage-shell/test/（vitest include=test/**/*.spec.ts(x) 会收集它，于是进全量 suite 与 gate 计数）。探针请放 tmp/probes/（.gitignore 已忽略）；注意 vitest 不收集 include 之外的路径，探针须以纯 node 脚本运行或显式 --config 覆盖 include。',
+    run() {
+      return checkTestProbeScope({ repoRoot })
+    },
+  },
+  {
+    name: 'test-probe-scope-selftest',
+    remediation:
+      '跑 node --test scripts/gates/test-probe-scope.test.mjs；本项只断言「探针落进测试射程」这一件事，不检查探针的读写副作用，也不检查硬编码机器路径（那是 sage-base-path-hygiene 的射程）。',
+    run() {
+      return runTestProbeScopeSelftest()
+    },
+  },
+  {
     name: 'sage-assets-generated',
     remediation:
       '运行 node scripts/generate-sage-assets.mjs --check，并按 manifest 修复 Sage 候选资产的字节或元数据漂移；本项不把 blocked release gate 误报为已获批准。',
@@ -718,6 +735,8 @@ const CHECKS = [
         activeMatterSelectionText: readRepoText('apps/sage-shell/src/main/active-matter-selection.ts'),
         sessionTurnCloseText: readRepoText('apps/sage-shell/src/main/session-turn-close.ts'),
         sessionSendReconcileText: readRepoText('apps/sage-shell/src/main/session-send-reconcile.ts'),
+        matterLinkAdmissionText: readRepoText('apps/sage-shell/src/main/matter-link-admission.ts'),
+        protocolText: readRepoText('apps/sage-shell/src/protocol.ts'),
         sessionDispatchUnknownText: readRepoText('apps/sage-shell/src/main/session-dispatch-unknown.ts'),
         sessionControlCloseText: readRepoText('apps/sage-shell/src/main/session-control-close.ts'),
         matterGovernanceAdmissionText: readRepoText('apps/sage-shell/src/appservice/matter-governance-admission.ts'),
@@ -2627,6 +2646,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-data-isolation-selftest',
   'sage-base-path-hygiene',
   'sage-base-path-hygiene-selftest',
+  'test-probe-scope',
+  'test-probe-scope-selftest',
   'sage-assets-generated',
   'gitignore-whitelist',
   'adr-index',
@@ -3100,6 +3121,15 @@ function runSageBasePathSelftests() {
     violations,
     note: '只验证动态仓根、file: 改写和 assemble 语法；没有执行 legacy 打包或 DMG 接线',
   }
+}
+
+/** 只跑探针射程自测；不检查探针的读写副作用，也不检查硬编码机器路径。 */
+function runTestProbeScopeSelftest() {
+  return runNodeTestFiles(
+    ['scripts/gates/test-probe-scope.test.mjs'],
+    '临时探针射程自测失败',
+    120000,
+  )
 }
 
 function runSageAssetsCheck() {

@@ -64,6 +64,7 @@ const RUN_COMMAND_PATHS = new Set([
 const PROTECTED_ADMISSION_PATHS = new Set([
   '/.sage/attachments/cancel',
   '/.sage/attachments/upload',
+  '/.sage/matter/link',
   '/.sage/session/send',
   '/.sage/session/stop',
   '/.sage/session/resume',
@@ -78,11 +79,22 @@ const PROTECTED_ADMISSION_PATHS = new Set([
   // L1-A/L1-B (ADR-0320/0321): the matter-governance family's admin and groups routes.
   '/.sage/matter-admin',
   '/.sage/matter-groups',
-  // L1-C (ADR-0323): the draft-custody family's four commands (prepare-confirm stays prepare-only).
+  // L1-C (ADR-0323/ADR-0351): the draft-custody family's four custody commands plus the two
+  // confirmation-pipeline commands (prepare-confirm and convert) that run the same-source device
+  // precheck via admitDraftConversionPrecheck before touching the store.
   '/.sage/draft/create',
   '/.sage/draft/update',
   '/.sage/draft/cancel',
   '/.sage/draft/reconcile',
+])
+
+// L1-C (ADR-0351): the two confirmation-pipeline routes run admitDraftConversionPrecheck before
+// touching the store. They do NOT enter the unavailable-first authority mode (prepare-confirm is
+// still a prepare-only-bypass violation; convert still runs via runCommand) — the precheck is
+// tracked separately so the matrix can record it without changing those authority declarations.
+const CONVERSION_PRECHECK_PATHS = new Set([
+  '/.sage/draft/prepare-confirm',
+  '/.sage/draft/convert',
 ])
 
 const EDIT_DRAFT_CREATE_PATH = '/.sage/edit-drafts/create'
@@ -91,12 +103,34 @@ const EDIT_DRAFT_CREATE_AUTHORITY = Object.freeze({
   mode: 'protected-effect-source-read-admitted',
 })
 
+const MATTER_LINK_PATH = '/.sage/matter/link'
 const CORRECTION_PATH = '/.sage/corrections'
 const CORRECTION_ACTIVE_CONTEXT = 'request matterRef is a candidate only; renderer workspaceRoot is not authority'
 const ATTACHMENT_UPLOAD_PATH = '/.sage/attachments/upload'
 const ATTACHMENT_UPLOAD_ACTIVE_CONTEXT = 'request matterRef is a candidate only; itemId is an opaque clue and renderer workspaceRoot is not authority'
 const ATTACHMENT_CANCEL_PATH = '/.sage/attachments/cancel'
 const ATTACHMENT_CANCEL_ACTIVE_CONTEXT = 'active session is resolved server-side; itemId is an opaque clue and not authority'
+
+// P0-5-T1 (ADR-0323 D6): the four device-scope draft commands. The device scope is bound only to
+// the trusted caller binding, the identity session and the frame generation — it carries no matter,
+// revision or workspace authority — and a caller-supplied draftId is a candidate the main-owned
+// device draft store must match, never an authoritative id.
+const DRAFT_CREATE_PATH = '/.sage/draft/create'
+const DRAFT_CREATE_ACTIVE_CONTEXT = 'device scope from caller binding, identity session and frame generation only; the draft store mints the id and no matter, revision or workspace authority exists'
+const DRAFT_UPDATE_PATH = '/.sage/draft/update'
+const DRAFT_UPDATE_ACTIVE_CONTEXT = 'caller draftId is a candidate only, matched against the main-owned device draft store inside the device scope; no matter, revision or workspace authority'
+const DRAFT_CANCEL_PATH = '/.sage/draft/cancel'
+const DRAFT_CANCEL_ACTIVE_CONTEXT = 'caller draftId is a candidate only, matched against the main-owned device draft store inside the device scope; no matter, revision or workspace authority'
+const DRAFT_RECONCILE_PATH = '/.sage/draft/reconcile'
+const DRAFT_RECONCILE_ACTIVE_CONTEXT = 'caller draftId is a candidate only; the device scope is re-checked with session, frame and operation policy after the reconcile await and a corrupted trail is unavailable, never read-empty'
+
+// L1-C (ADR-0351): the two confirmation-pipeline commands run the same-source device precheck via
+// admitDraftConversionPrecheck before touching the store; convert adds the layered create-matter
+// grant (D2b). The precise activeContext strings lock the admission fact against generic phrasing.
+const DRAFT_PREPARE_CONFIRM_PATH = '/.sage/draft/prepare-confirm'
+const DRAFT_PREPARE_CONFIRM_ACTIVE_CONTEXT = 'caller draftId is a candidate only, matched against the main-owned device draft store inside the device scope via admitDraftConversionPrecheck before any confirmation card or store operation; no matter, revision or workspace authority'
+const DRAFT_CONVERT_PATH = '/.sage/draft/convert'
+const DRAFT_CONVERT_ACTIVE_CONTEXT = 'caller draftId is a candidate only, matched against the main-owned device draft store inside the device scope via admitDraftConversionPrecheck (with layered create-matter grant check) before any draft read or custodian operation; no matter, revision or workspace authority'
 
 const CONTEXT_SELECTION_PATHS = new Set([
   '/.sage/context/select',
@@ -233,15 +267,49 @@ function providerUsesProtectedAdmission(compositionText, providers) {
     && compositionText.includes('return admitMatterGovernanceEffect({')
   const draftHelperBound = compositionText.includes('function admitDraftCustodyProtectedEffect(')
     && compositionText.includes('return admitDraftCustodyEffect({')
-  if (!sessionHelperBound && !matterHelperBound && !draftHelperBound) return false
+  // L1-C (ADR-0351): the draft conversion precheck runs the same device-draft front ports before
+  // any store operation; its presence in a provider block satisfies the admission requirement.
+  const draftConversionPrecheckBound = compositionText.includes('async function precheckDraftConversion(')
+  if (!sessionHelperBound && !matterHelperBound && !draftHelperBound && !draftConversionPrecheckBound) return false
   return providers.some((provider) => {
     const block = extractMethodBlock(compositionText, provider)
     if (block === null) return false
     if (sessionHelperBound && block.includes('admitSessionCoreProtectedEffect(')) return true
     if (matterHelperBound && block.includes('admitMatterGovernanceProtectedEffect(')) return true
     if (draftHelperBound && block.includes('admitDraftCustodyProtectedEffect(')) return true
+    if (draftConversionPrecheckBound && block.includes('precheckDraftConversion(')) return true
     return false
   })
+}
+
+function matterLinkAdmissionViolations(input) {
+  const block = extractMethodBlock(input.compositionText, 'linkWorkspace')
+  const violations = []
+  if (block === null || !block.includes('await options.admitMatterLink?.(request)')
+    || block.includes('matterLinkApply')) violations.push('linkWorkspace must use main-owned admission without a raw store fallback')
+  if (!input.mainAppServiceText.includes('admitMatterLink: createMatterLinkAdmission({')
+    || !input.mainAppServiceText.includes('readIdentitySession: () => options.vault.identitySession()')
+    || !input.mainAppServiceText.includes('readFrame: options.framePolicySnapshot')
+    || !input.mainAppServiceText.includes('authorizeAction: (operation) =>')) {
+    violations.push('matter link main assembly must bind caller, session, frame and exact action authorization')
+  }
+  if (!input.mainIndexText.includes('matterLinkAdmission: {')
+    || !input.mainIndexText.includes('authorizeMatterRead: ({ sessionRef, matterRef }) =>')
+    || !input.mainIndexText.includes('matterRehydrate.resolveCurrent(matterRef)')
+    || !input.mainIndexText.includes('readWorkspaces: foldWorkspaces')
+    || input.mainIndexText.includes("'session:anonymous'")) {
+    violations.push('matter link must use independent read grant, formal matter and fresh workspace fold')
+  }
+  if (!input.matterLinkAdmissionText?.includes('export function createMatterLinkAdmission(')
+    || !input.matterLinkAdmissionText.includes('const liveReadGrant = liveSession === null ? undefined : ports.authorizeMatterRead(')
+    || !input.matterLinkAdmissionText.includes('const liveActionGrant = ports.authorizeAction(operation)')
+    || !input.matterLinkAdmissionText.includes("liveActionGrant?.state !== 'allowed' || liveActionGrant.actorRef !== fresh.actorRef")
+    || !input.matterLinkAdmissionText.includes('const written = ports.write({')
+    || !input.matterLinkAdmissionText.includes('links: written.links.filter((entry) => entry.matterRef === request.matterRef)')
+    || !input.matterLinkAdmissionText.includes('trail: written.trail.filter((entry) => entry.matterRef === request.matterRef)')) {
+    violations.push('matter link admission must recheck authority and scope its receipt before answering')
+  }
+  return violations
 }
 
 function correctionProtectedAdmissionViolations(compositionText) {
@@ -370,7 +438,7 @@ function providerUsesContextSelection(compositionText, providers) {
     && extractMethodBlock(compositionText, provider)?.includes('options.selectActiveMatter') === true)
 }
 
-function editDraftCreateSourceViolations(routeSkeletonText, mainAppServiceText) {
+function editDraftCreateSourceViolations({ routeSkeletonText, mainAppServiceText, mainIndexText, compositionText }) {
   const violations = []
   const routeStart = typeof routeSkeletonText === 'string'
     ? routeSkeletonText.indexOf("if (url.pathname === SAGE_EDIT_DRAFTS_CREATE_PATH)")
@@ -386,6 +454,9 @@ function editDraftCreateSourceViolations(routeSkeletonText, mainAppServiceText) 
     }
     if (!routeBlock.includes('matterRef: scope.matterRef')) {
       violations.push('edit-drafts/create provider matterRef must come from the admitted scope')
+    }
+    if (!routeBlock.includes('prepareEditDraftCreate(')) {
+      violations.push('edit-drafts/create must invoke the preparation provider')
     }
     if (!routeBlock.includes('runProjectionRead(')) violations.push('edit-drafts/create must enter projection-read admission')
     if (routeBlock.includes('parsed as { referenceId: string, matterRef: string }')) {
@@ -422,11 +493,56 @@ function editDraftCreateSourceViolations(routeSkeletonText, mainAppServiceText) 
     if (!runnerBlock.includes('reference.workspaceRoot === scope.trustedWorkspaceRoot')) {
       violations.push('file-reference resolver must bind workspaceRoot to trusted scope')
     }
+    if (!/return reference !== undefined\s*&& reference\.matterRef === scope\.matterRef\s*&& reference\.workspaceRoot === scope\.trustedWorkspaceRoot\s*\?/u.test(runnerBlock)) {
+      violations.push('file-reference scope checks must be conjunctive')
+    }
+    if (!runnerBlock.includes("intent.operation === 'edit-drafts.create' && isPreparedEditDraftResponse(value)")) {
+      violations.push('only edit-drafts.create may admit a preparation')
+    }
+    const admissionAt = runnerBlock.indexOf('const result = await admitProjectionRead<ProjectionReadCandidate, ProjectionReadValue>({')
+    const acceptedAt = runnerBlock.indexOf("if (result.state !== 'read') return result")
+    const commitAt = runnerBlock.indexOf('return { ...result, value: result.value.commit() }')
+    if (admissionAt < 0 || acceptedAt < admissionAt || commitAt < acceptedAt) {
+      violations.push('edit-draft commit must await successful read admission')
+    }
+    const recheckAt = runnerBlock.indexOf("const state = readScope === undefined ? 'unavailable' : matchesProjectionReadScope(options, readScope)")
+    const commitBoundary = recheckAt < 0 || commitAt < 0 ? '' : runnerBlock.slice(recheckAt, commitAt)
+    if (recheckAt < acceptedAt || !commitBoundary.includes("if (state === 'unavailable') {")
+      || !commitBoundary.includes("if (state === 'stale') {")
+      || !commitBoundary.includes("return { state, code: 'projection-read-unavailable'")
+      || !commitBoundary.includes("return { state, code: 'projection-read-stale'")) {
+      violations.push('edit-draft commit must synchronously recheck scope')
+    }
+    if (commitAt < 0 || /\bawait\b/u.test(commitBoundary)
+      || [...runnerBlock.matchAll(/\.commit\(/gu)].length !== 1) {
+      violations.push('edit-draft commit must remain synchronous')
+    }
     if (!runnerBlock.includes('// Artifact, current-artifact and edit-draft ids still need their own main-owned resolver.')) {
       violations.push('artifact/current-artifact/edit-draft opaque resources must remain explicitly blocked')
     }
     if (!runnerBlock.includes("candidate.collection === 'state'")) violations.push('state collection source fact is missing')
     if (!runnerBlock.includes(": { state: 'unavailable' as const }")) violations.push('unresolved collections and opaque resources must remain unavailable')
+  }
+
+  const compositionBlock = typeof compositionText === 'string'
+    ? extractMethodBlock(compositionText, 'prepareEditDraftCreate')
+    : null
+  if (compositionBlock === null
+    || !compositionBlock.includes('const run = options.editDraftPrepareCreate')
+    || !compositionBlock.includes("return { kind: 'edit-draft-create', commit: () => serviceJson(preparation.commit(), 200) }")
+    || [...compositionBlock.matchAll(/preparation\.commit\(/gu)].length !== 1) {
+    violations.push('composition must defer edit-draft commit')
+  }
+  if (typeof mainIndexText !== 'string' || !mainIndexText.includes('editDraftPrepareCreate: editDrafts.prepareCreate,')) {
+    violations.push('index must wire the preparation-only edit-draft port')
+  }
+  if (typeof mainAppServiceText !== 'string'
+    || !mainAppServiceText.includes('...(options.editDraftPrepareCreate === undefined ? {} : { editDraftPrepareCreate: options.editDraftPrepareCreate }),')) {
+    violations.push('app-service must merge the preparation-only edit-draft port')
+  }
+  if (typeof mainIndexText !== 'string'
+    || !/createFileReference:[\s\S]*?fileReferences\.create\(\{\s*\.\.\.request,\s*matterRef: scopedMatterRef\(\),\s*\}\)/u.test(mainIndexText)) {
+    violations.push('file-reference creation must bind the admitted matter')
   }
   return violations
 }
@@ -731,14 +847,19 @@ function sessionPromptDispatchViolations(input) {
     || !dispatchText.includes("return { state: 'refused', code: outcome.code }")) {
     violations.push('the channel outcomes must normalize to receipt detail or a determinate refusal')
   }
-  if (dispatchText.includes('startAttempt(') || dispatchText.includes('failAttempt(') || dispatchText.includes('recordReceipt(')) {
-    violations.push('dispatch v1 writes no domain closure events (turn-close is the registered ticket)')
+  if (dispatchText.includes('startAttempt(') || dispatchText.includes('recordReceipt(')) {
+    violations.push('dispatch must not start another attempt or invent a receipt event')
+  }
+  if (!dispatchText.includes('failAttempt(read.matter, {')
+    || !dispatchText.includes('appendId: `session-send-failed:${attemptId}`')
+    || !dispatchText.includes("if (append.kind !== 'appended' && append.kind !== 'replayed') return answerUnknown")) {
+    violations.push('a deterministic refused send must close the persisted attempt before answering')
   }
   // ADR-0296 D4/D5: the request id derives from the attempt identity (one identity, no second
   // mint), and the unknown is marked durably before it is answered.
   if (!dispatchText.includes("if (typeof evidence.attemptId !== 'string' || evidence.attemptId === '') return { state: 'not-dispatched' }")
     || !dispatchText.includes('requestId: sessionRequestIdForAttempt(evidence.attemptId),')
-    || !dispatchText.includes('await options.recordDispatchUnknown({ matterRef: context.matterRef, attemptId: evidence.attemptId })')) {
+    || !dispatchText.includes('await options.recordDispatchUnknown({ matterRef, attemptId })')) {
     violations.push('the dispatch must derive the request id and mark the unknown durably')
   }
   if (!dispatchText.includes("return `req-${attemptId.replace(/^attempt:/u, '')}`")) {
@@ -928,7 +1049,8 @@ function sessionPromptTurnCloseViolations(input) {
   const indexText = typeof input?.mainIndexText === 'string' ? input.mainIndexText : ''
   const channelText = typeof input?.sessionChannelText === 'string' ? input.sessionChannelText : ''
   const closeText = typeof input?.sessionTurnCloseText === 'string' ? input.sessionTurnCloseText : ''
-  if (indexText === '' || channelText === '' || closeText === '') {
+  const protocolText = typeof input?.protocolText === 'string' ? input.protocolText : ''
+  if (indexText === '' || channelText === '' || closeText === '' || protocolText === '') {
     violations.push('session turn-close sources are unavailable')
     return violations
   }
@@ -959,19 +1081,36 @@ function sessionPromptTurnCloseViolations(input) {
   if (!closeText.includes('turn-close:${attemptId}:${endKind}')) {
     violations.push('the closure append must be idempotent per attempt and kind')
   }
-  if (!closeText.includes('if (!SUCCESS_KINDS.has(endKind) && !FAILURE_KINDS.has(endKind)) return')) {
+  if (!closeText.includes('if (!SUCCESS_KINDS.has(endKind) && !FAILURE_KINDS.has(endKind)) return false')) {
     violations.push('blocked and unknown kinds must leave the attempt open')
   }
   // ADR-0295 strategy split: a decision-demanding scope keeps the review path.
   if (!closeText.includes('policy.actionScope === scope && policy.requiresDecision === true')
-    || !closeText.includes('if (SUCCESS_KINDS.has(endKind) && reviewRequired) return')) {
+    || !closeText.includes('if (SUCCESS_KINDS.has(endKind) && reviewRequired) return false')) {
     violations.push('a completed turn on a decision-demanding scope must stay open for review')
   }
-  // ADR-0296: only a turn-end edge newer than the attempt's start baseline may close it.
-  if (!closeText.includes('attempt.observedTurnEndEdge !== undefined')
-    || !closeText.includes('attempt.observedTurnEndEdge !== edge')
-    || !closeText.includes('if (!edgeIsNew) return')) {
-    violations.push('the closure must require an edge newer than the attempt start baseline')
+  // ADR-0296/0347: the edge must be newer. The page must prove this exact request, turn
+  // and reply. A separate physical-prefix read must prove that the end event was persisted.
+  if (!closeText.includes('endSeq > baselineSeq')
+    || !closeText.includes('if (attemptId === undefined || !edgeIsNew) return false')
+    || !closeText.includes('const sessionId = await hasMatchingTurn(options.readDurablePage, matterRef, endSeq, endKind, attemptId)')
+    || !closeText.includes('if (sessionId === undefined) return false')
+    || !closeText.includes('if (!await options.readPersistedTurnEnd({ matterRef, sessionId, endSeq, endKind })) return false')
+    || !closeText.includes('source.rpcId === sessionRequestIdForAttempt(attemptId)')
+    || !closeText.includes("endKind !== 'completed' || (assistantSeq !== undefined && assistantSeq > requestSeq)")) {
+    violations.push('the closure must bind a newer edge to the durable request, turn and assistant reply')
+  }
+  if (!indexText.includes('readDurablePage: async (request) =>')
+    || !indexText.includes('readPersistedTurnEnd,')
+    || !indexText.includes("host.bridgeCall('session/durable-end', [{")
+    || !indexText.includes('sessionId === undefined || sessionId !== request.sessionId')
+    || !indexText.includes('if (closed) lastTurnEndSeen.set(matterRef, edge)')
+    || !indexText.includes('if (artifactEdgeSeen.get(matterRef) === edge) return')
+    || !indexText.includes('artifactEdgeSeen.set(matterRef, edge)')) {
+    violations.push('main must bind one Session, keep failed closure retryable and dedupe artifact observation')
+  }
+  if (!protocolText.includes("'session/durable-end': 'read'")) {
+    violations.push('the durable-end endpoint must stay classified read in the protocol')
   }
   return violations
 }
@@ -1405,7 +1544,7 @@ function failAll(discovered, violations) {
 }
 
 /**
- * @param {{matrixText: string|null, routeSkeletonText: string|null, compositionText: string|null, callerBindingText: string|null, mainAppServiceText: string|null, projectionReadAdmissionText: string|null, hostProcessText: string|null, hostEntryText: string|null, mainIndexText: string|null, matterCustodyText: string|null, sessionCoreIdentityText: string|null, actionAuthorityTableText: string|null, capabilityRegistryProviderText: string|null, sessionPromptPublicationText: string|null, sessionPromptTargetText: string|null, publicationBundleText: string|null, sessionPromptCompatibilityText: string|null, sessionPromptRegistryText: string|null, capabilityEntryDerivationText: string|null, runtimeInventoryProviderText: string|null, sessionPromptPreflightText: string|null, sessionPromptPersistenceText: string|null, sessionPromptAttemptStoreText: string|null, sessionPromptEvaluationEvidenceText: string|null, sessionPromptReverifyText: string|null, sessionPromptDispatchText: string|null, protectedEffectAdmissionText: string|null, sessionPromptPrepareText: string|null, activeMatterSelectionText: string|null, sessionTurnCloseText: string|null, sessionChannelText: string|null, sessionSendReconcileText: string|null, runtimeInventoryCurrencyText: string|null, sageReadoutText: string|null}} input
+ * @param {{matrixText: string|null, routeSkeletonText: string|null, compositionText: string|null, callerBindingText: string|null, mainAppServiceText: string|null, projectionReadAdmissionText: string|null, hostProcessText: string|null, hostEntryText: string|null, mainIndexText: string|null, matterCustodyText: string|null, sessionCoreIdentityText: string|null, actionAuthorityTableText: string|null, capabilityRegistryProviderText: string|null, sessionPromptPublicationText: string|null, sessionPromptTargetText: string|null, publicationBundleText: string|null, sessionPromptCompatibilityText: string|null, sessionPromptRegistryText: string|null, capabilityEntryDerivationText: string|null, runtimeInventoryProviderText: string|null, sessionPromptPreflightText: string|null, sessionPromptPersistenceText: string|null, sessionPromptAttemptStoreText: string|null, sessionPromptEvaluationEvidenceText: string|null, sessionPromptReverifyText: string|null, sessionPromptDispatchText: string|null, protectedEffectAdmissionText: string|null, sessionPromptPrepareText: string|null, activeMatterSelectionText: string|null, sessionTurnCloseText: string|null, sessionChannelText: string|null, sessionSendReconcileText: string|null, matterLinkAdmissionText: string|null, protocolText: string|null, runtimeInventoryCurrencyText: string|null, sageReadoutText: string|null}} input
  */
 export function checkSageRouteAuthority(input) {
   const sourceRoutes = discoverRouteConstants(input?.routeSkeletonText)
@@ -1475,6 +1614,12 @@ export function checkSageRouteAuthority(input) {
   }
   if (typeof input?.sessionSendReconcileText !== 'string') {
     return failAll(discovered, ['session send-reconcile source unavailable; the send-path reconcile cannot be checked'])
+  }
+  if (typeof input?.matterLinkAdmissionText !== 'string') {
+    return failAll(discovered, ['matter-link admission source unavailable; the link write boundary cannot be checked'])
+  }
+  if (typeof input?.protocolText !== 'string') {
+    return failAll(discovered, ['durable-end protocol classification unavailable; the read classification cannot be checked'])
   }
   if (typeof input?.runtimeInventoryCurrencyText !== 'string') {
     return failAll(discovered, ['runtime inventory currency source unavailable; the epoch check cannot be checked'])
@@ -1588,6 +1733,24 @@ export function checkSageRouteAuthority(input) {
     if (path === ATTACHMENT_CANCEL_PATH && rawRoute.activeContext !== ATTACHMENT_CANCEL_ACTIVE_CONTEXT) {
       failRoute(path, `activeContext must be ${ATTACHMENT_CANCEL_ACTIVE_CONTEXT}`)
     }
+    if (path === DRAFT_CREATE_PATH && rawRoute.activeContext !== DRAFT_CREATE_ACTIVE_CONTEXT) {
+      failRoute(path, `activeContext must be ${DRAFT_CREATE_ACTIVE_CONTEXT}`)
+    }
+    if (path === DRAFT_UPDATE_PATH && rawRoute.activeContext !== DRAFT_UPDATE_ACTIVE_CONTEXT) {
+      failRoute(path, `activeContext must be ${DRAFT_UPDATE_ACTIVE_CONTEXT}`)
+    }
+    if (path === DRAFT_CANCEL_PATH && rawRoute.activeContext !== DRAFT_CANCEL_ACTIVE_CONTEXT) {
+      failRoute(path, `activeContext must be ${DRAFT_CANCEL_ACTIVE_CONTEXT}`)
+    }
+    if (path === DRAFT_RECONCILE_PATH && rawRoute.activeContext !== DRAFT_RECONCILE_ACTIVE_CONTEXT) {
+      failRoute(path, `activeContext must be ${DRAFT_RECONCILE_ACTIVE_CONTEXT}`)
+    }
+    if (path === DRAFT_PREPARE_CONFIRM_PATH && rawRoute.activeContext !== DRAFT_PREPARE_CONFIRM_ACTIVE_CONTEXT) {
+      failRoute(path, `activeContext must be ${DRAFT_PREPARE_CONFIRM_ACTIVE_CONTEXT}`)
+    }
+    if (path === DRAFT_CONVERT_PATH && rawRoute.activeContext !== DRAFT_CONVERT_ACTIVE_CONTEXT) {
+      failRoute(path, `activeContext must be ${DRAFT_CONVERT_ACTIVE_CONTEXT}`)
+    }
     if (!stringArray(rawRoute.providers)) failRoute(path, 'providers must be a non-empty string array')
 
     const branch = typeof rawRoute.sourceConstant === 'string' ? branchByConstant.get(rawRoute.sourceConstant) : undefined
@@ -1627,15 +1790,17 @@ export function checkSageRouteAuthority(input) {
       } else {
         if (rawRoute.protectedAdmission.required !== true) failRoute(path, 'protectedAdmission.required must be true')
         if (rawRoute.protectedAdmission.actual !== true) failRoute(path, 'protectedAdmission.actual must be true')
-        const exactAdmissionViolations = path === CORRECTION_PATH
-          ? correctionProtectedAdmissionViolations(input.compositionText)
+        const exactAdmissionViolations = path === MATTER_LINK_PATH
+          ? matterLinkAdmissionViolations(input)
+          : path === CORRECTION_PATH
+            ? correctionProtectedAdmissionViolations(input.compositionText)
           : path === ATTACHMENT_UPLOAD_PATH
             ? attachmentUploadProtectedAdmissionViolations(input.compositionText)
             : path === ATTACHMENT_CANCEL_PATH
               ? attachmentCancelProtectedAdmissionViolations(input.compositionText)
               : []
         for (const violation of exactAdmissionViolations) failRoute(path, violation)
-        const sourceActual = path === CORRECTION_PATH || path === ATTACHMENT_UPLOAD_PATH || path === ATTACHMENT_CANCEL_PATH
+        const sourceActual = path === MATTER_LINK_PATH || path === CORRECTION_PATH || path === ATTACHMENT_UPLOAD_PATH || path === ATTACHMENT_CANCEL_PATH
           ? exactAdmissionViolations.length === 0
           : Array.isArray(rawRoute.providers)
             && providerUsesProtectedAdmission(input.compositionText, rawRoute.providers)
@@ -1643,8 +1808,24 @@ export function checkSageRouteAuthority(input) {
           failRoute(path, `protectedAdmission source fact is ${sourceActual}, matrix says ${String(rawRoute.protectedAdmission.actual)}`)
         }
       }
-    } else if (rawRoute.protectedAdmission !== undefined) {
+    } else if (rawRoute.protectedAdmission !== undefined && !CONVERSION_PRECHECK_PATHS.has(path)) {
       failRoute(path, 'protectedAdmission is only valid for the registered protected-effect admission slice')
+    }
+    // L1-C (ADR-0351): the conversion-precheck paths run admitDraftConversionPrecheck before any
+    // store operation but keep their existing authority declarations (prepare-only-bypass and
+    // runCommand). Track the precheck separately so the matrix can record it without changing them.
+    if (CONVERSION_PRECHECK_PATHS.has(path)) {
+      if (!isRecord(rawRoute.protectedAdmission)) {
+        failRoute(path, 'protectedAdmission object is required for conversion-precheck paths')
+      } else {
+        if (rawRoute.protectedAdmission.required !== true) failRoute(path, 'protectedAdmission.required must be true')
+        if (rawRoute.protectedAdmission.actual !== true) failRoute(path, 'protectedAdmission.actual must be true')
+        const sourceActual = Array.isArray(rawRoute.providers)
+          && providerUsesProtectedAdmission(input.compositionText, rawRoute.providers)
+        if (sourceActual !== rawRoute.protectedAdmission.actual) {
+          failRoute(path, `protectedAdmission source fact is ${sourceActual}, matrix says ${String(rawRoute.protectedAdmission.actual)}`)
+        }
+      }
     }
     if (expectedContextSelection) {
       if (!isRecord(rawRoute.contextSelection)) {
@@ -1712,7 +1893,7 @@ export function checkSageRouteAuthority(input) {
       } else {
         if (rawRoute.sourceReadAdmission.required !== true) failRoute(path, 'sourceReadAdmission.required must be true')
         if (rawRoute.sourceReadAdmission.actual !== true) failRoute(path, 'sourceReadAdmission.actual must be true')
-        const sourceViolations = editDraftCreateSourceViolations(input.routeSkeletonText, input.mainAppServiceText)
+        const sourceViolations = editDraftCreateSourceViolations(input)
         for (const violation of sourceViolations) failRoute(path, violation)
         if (sourceViolations.length !== 0) failRoute(path, 'sourceReadAdmission source facts are incomplete')
       }
@@ -1777,7 +1958,7 @@ export function checkSageRouteAuthority(input) {
   if (!bindingSourceMatches) failGlobal('CB1 source no longer matches the registered partial checks')
 
   const projectionReadAssemblyMatches = input.mainAppServiceText.includes('function createProjectionReadRunner(')
-    && input.mainAppServiceText.includes('return admitProjectionRead<ProjectionReadCandidate, Response>({')
+    && input.mainAppServiceText.includes('const result = await admitProjectionRead<ProjectionReadCandidate, ProjectionReadValue>({')
     && input.mainAppServiceText.includes('runProjectionRead: createProjectionReadRunner(options)')
     // T03/A (user-authorised): the device state collection rides the active-matter grant; the
     // blanket "every collection unavailable" pin must not return, and no other collection is
@@ -1879,13 +2060,13 @@ export function checkSageRouteAuthority(input) {
     && route.runCommand.actual === false
     && isRecord(route.currentAuthority)
     && route.currentAuthority.status === 'violation')
-  if (protectedBypasses.length !== 18) {
-    failGlobal(`expected 18 protected-effect bypass violations, registered ${protectedBypasses.length}`)
+  if (protectedBypasses.length !== 17) {
+    failGlobal(`expected 17 protected-effect bypass violations, registered ${protectedBypasses.length}`)
   }
 
   const directProviderBypasses = protectedBypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')
-  if (directProviderBypasses.length !== 12) {
-    failGlobal(`expected 12 direct-provider-bypass violations, registered ${directProviderBypasses.length}`)
+  if (directProviderBypasses.length !== 11) {
+    failGlobal(`expected 11 direct-provider-bypass violations, registered ${directProviderBypasses.length}`)
   }
 
   const admittedProtectedRoutes = matrix.routes.filter((route) => isRecord(route)
@@ -1894,8 +2075,8 @@ export function checkSageRouteAuthority(input) {
     && route.protectedAdmission.actual === true
     && isRecord(route.currentAuthority)
     && route.currentAuthority.status === 'compliant')
-  if (admittedProtectedRoutes.length !== 19) {
-    failGlobal(`expected 19 protected-effect admitted routes, registered ${admittedProtectedRoutes.length}`)
+  if (admittedProtectedRoutes.length !== 21) {
+    failGlobal(`expected 21 protected-effect admitted routes, registered ${admittedProtectedRoutes.length}`)
   }
 
   const custodyViolations = matterCustodyViolations(input)
@@ -1958,8 +2139,8 @@ export function checkSageRouteAuthority(input) {
       skipped: 0,
       failed: 0,
       typedSkips: [],
-      reason: '60 Sage routes match the checked-in authority truth matrix',
-      note: '15 read-only routes enter projection-read admission; projection reads evaluate the main-owned read policy (identity session + instance-local organization policy grants, local-read only) and stay unavailable without a session, grants or a bound selection; the device state collection rides the active-matter grant (T03/A), file-reference is the only admitted opaque resolver for edit-drafts/create source reads, and search plus other opaque-object reads still need their own main-owned object resolvers. CTX-01C (ADR-0324): while the context is inactive, exactly one read is admitted session-scoped — the device aggregation (`state.read`), how the renderer learns the matter roster and the CAS generation that activate the first matter — gated on the request-scoped caller, a signed-in identity session and a ready, uncontaminated frame, carrying no matter fact and echoing identity/frame after the read; the typed admission failure rides the wire with its real stage instead of the former generic collapse. 2 local-system routes enter device-local admission: bootstrap exposes only the runtime enum, auth status and requested theme/density; device-preferences exposes only the eight requested values, savedAt and observed effectiveTheme. Each remains unavailable-first without its own main-owned runner. The home-page creation branch rides the real custodian over the Sage-owned authoritative store (T04): appendId idempotent per attempt, formal identity derived from the service-issued correlation, and a receipt only from a proven commit. The session family evaluates the real Identity / Policy step for the registered session.send (T05 first cut): an unregistered operation answers not-ready before any policy read, a missing grant is a denial, and the chain now also passes the real target step over the shipped requirement bundle (T05 mid, ADR-0282) and the real compatibility step over the shipped matrix publication at the last trusted observation instant (T05 mid step 6, ADR-0284) and the real registry step (T05 mid step 7, ADR-0286) — which resolves the approved first-party capability of the operation from the same published-snapshot provider the inventory observed, binding snapshot generation, requirement declaration and approval state — the real preflight step over the live runtime-effective observation of the Host epoch (T05 mid step 8, ADR-0287) and the real persistence step — pre-write re-verification plus the atomic attempt and evaluation-evidence append over the Sage-owned store (T05 mid step 9, ADR-0288) — the real dispatch step — shared re-verification, cheap port re-runs, then the sole channel call with its own outcome detail (T05 mid step 10, ADR-0289) — the governed first-revision prepare over the same front ports (T05 prepare, ADR-0290) — where the selection kernel ensures the runnable revision before its CAS, so the bound context names the revision that runs (ADR-0291) — the turn-end closure that completes the attempt, light `attempt-succeeded` for completed turns and the existing `attempt-failed` for error kinds, keyed on the cursor-edged turn end (ADR-0293), and the send-path reconcile that heals a stuck attempt from the observable fold before the next admission (ADR-0293 alternative C). The admission-visible inventory observation is served only while the live Host snapshot still names the same active epoch (ADR-0294), and the plugin readout lists rows only for that same epoch (ADR-0295). Completed turns on decision-demanding scopes stay open for the review path (ADR-0295). The runtime inventory composition carries the Capability Registry at its kernel-sealed published face (C2D.2A; first-party publication, ADR-0285): a shipped first-party snapshot — admitted only through the kernel parse plus re-seal round trip — supersedes the bundled empty default, releasing the descriptor stage end to end. The first session-prompt target publication (T05 mid): owner-approved policy statements and plan constants compose through the candidate line into a sealed requirement over a freshly re-observed descriptor (strict exact model face), the sealed snapshot ships in the shell-owned publications tree and is kernel-parsed once at startup. 19 protected-effect routes enter unavailable-first admission; 18 protected-effect bypasses remain registered as violations, including 12 direct-provider bypasses and one protected route with an admitted source read. L1-A (ADR-0320): the matter-governance family is the second protected-effect family — its five-step profile (caller/context/candidate/identity/dispatch) admits the four matter.admin writes over the real identity policy, the renderer matterRef is only a candidate paired against the active context, and each dispatched receipt carries the provider-owned read-back status. L1-B (ADR-0321): the matter-groups route joins the same family — the four named group commands (create/rename/remove/membership) ride the five-step profile, membership stays row-by-row, and the route pairs each receipt identity before answering. L1-C (ADR-0323): the draft-custody family is the third — the four custody commands (create/update/cancel/reconcile) ride the same five-step profile over the Sage-owned draft store, the reconcile verdict (settled/failed/unknown) is the custodian-owned determinate answer, and the convert route stays outside the family on its confirmed pipeline. B batch stage 3 (ADR-0317): the dispatch step serves all seven registered session-control operations through their own real handlers — each success carries a per-operation receipt, the approval receipt is shape-checked and identity-paired across the kernel seam, and an unwired handler keeps exactly its own operation not-dispatched (retryable admission-unavailable). B batch stage 4: a control operation closes its attempt synchronously with the proven outcome — succeeded or failed through the domain kernel, outcome-unknown keeps the durable marker and the attempt stays open fail-closed. ADR-0339 adds the device-local saved-model-routes surface (/.sage/model-config): identity-gated in the main-owned port, path-addressed settings writes into the llm-pi-ai user layer, and a connectivity test that interrogates only the SAVED route (renderer never supplies an endpoint) with no business content — registered as a protected-effect bypass like its credential sibling. ADR-0334 adds the device-local instance credential surface (/.sage/credentials): caller-bound, identity-session-gated, name-allowlisted and value-grammar-checked in the main-owned port before the bridge hop; the value is write-only and the read half cannot carry it — registered as a protected-effect bypass because its bespoke admission is not a member of any registered family. Gate pass is registry/source agreement, not full product availability.',
+      reason: '64 Sage routes match the checked-in authority truth matrix',
+      note: '15 read-only routes enter projection-read admission; projection reads evaluate the main-owned read policy (identity session + instance-local organization policy grants, local-read only) and stay unavailable without a session, grants or a bound selection; the device state collection rides the active-matter grant (T03/A), file-reference is the only admitted opaque resolver for edit-drafts/create source reads, and search plus other opaque-object reads still need their own main-owned object resolvers. CTX-01C (ADR-0324): while the context is inactive, exactly one read is admitted session-scoped — the device aggregation (`state.read`), how the renderer learns the matter roster and the CAS generation that activate the first matter — gated on the request-scoped caller, a signed-in identity session and a ready, uncontaminated frame, carrying no matter fact and echoing identity/frame after the read; the typed admission failure rides the wire with its real stage instead of the former generic collapse. 2 local-system routes enter device-local admission: bootstrap exposes only the runtime enum, auth status and requested theme/density; device-preferences exposes only the eight requested values, savedAt and observed effectiveTheme. Each remains unavailable-first without its own main-owned runner. The home-page creation branch rides the real custodian over the Sage-owned authoritative store (T04): appendId idempotent per attempt, formal identity derived from the service-issued correlation, and a receipt only from a proven commit. The session family evaluates the real Identity / Policy step for the registered session.send (T05 first cut): an unregistered operation answers not-ready before any policy read, a missing grant is a denial, and the chain now also passes the real target step over the shipped requirement bundle (T05 mid, ADR-0282) and the real compatibility step over the shipped matrix publication at the last trusted observation instant (T05 mid step 6, ADR-0284) and the real registry step (T05 mid step 7, ADR-0286) — which resolves the approved first-party capability of the operation from the same published-snapshot provider the inventory observed, binding snapshot generation, requirement declaration and approval state — the real preflight step over the live runtime-effective observation of the Host epoch (T05 mid step 8, ADR-0287) and the real persistence step — pre-write re-verification plus the atomic attempt and evaluation-evidence append over the Sage-owned store (T05 mid step 9, ADR-0288) — the real dispatch step — shared re-verification, cheap port re-runs, then the sole channel call with its own outcome detail (T05 mid step 10, ADR-0289) — the governed first-revision prepare over the same front ports (T05 prepare, ADR-0290) — where the selection kernel ensures the runnable revision before its CAS, so the bound context names the revision that runs (ADR-0291) — the turn-end closure that completes the attempt, light `attempt-succeeded` for completed turns and the existing `attempt-failed` for error kinds, keyed on the cursor-edged turn end (ADR-0293), and the send-path reconcile that heals a stuck attempt from the observable fold before the next admission (ADR-0293 alternative C). The admission-visible inventory observation is served only while the live Host snapshot still names the same active epoch (ADR-0294), and the plugin readout lists rows only for that same epoch (ADR-0295). Completed turns on decision-demanding scopes stay open for the review path (ADR-0295). The runtime inventory composition carries the Capability Registry at its kernel-sealed published face (C2D.2A; first-party publication, ADR-0285): a shipped first-party snapshot — admitted only through the kernel parse plus re-seal round trip — supersedes the bundled empty default, releasing the descriptor stage end to end. The first session-prompt target publication (T05 mid): owner-approved policy statements and plan constants compose through the candidate line into a sealed requirement over a freshly re-observed descriptor (strict exact model face), the sealed snapshot ships in the shell-owned publications tree and is kernel-parsed once at startup. 21 protected-effect routes enter unavailable-first admission; 17 protected-effect bypasses remain registered as violations, including 11 direct-provider bypasses and one protected route with an admitted source read. Matter link (ADR-0348): link/default writes use an independent matter-read grant, exact local-write grant, formal current Matter, fresh workspace/follow fold and a final main-owned recheck before the durable trail append; link may precede active context selection, but never activates it. L1-A (ADR-0320): the matter-governance family is the second protected-effect family — its five-step profile (caller/context/candidate/identity/dispatch) admits the four matter.admin writes over the real identity policy, the renderer matterRef is only a candidate paired against the active context, and each dispatched receipt carries the provider-owned read-back status. L1-B (ADR-0321): the matter-groups route joins the same family — the four named group commands (create/rename/remove/membership) ride the five-step profile, membership stays row-by-row, and the route pairs each receipt identity before answering. L1-C (ADR-0323/ADR-0351): the draft-custody family is the third — the four custody commands (create/update/cancel/reconcile) ride the same five-step profile over the Sage-owned draft store, the reconcile verdict (settled/failed/unknown) is the custodian-owned determinate answer, and the two confirmation-pipeline routes (prepare-confirm and convert) run the same-source device precheck (admitDraftConversionPrecheck) before touching the store; convert adds the layered creation grant (D2b, ADR-0351). B batch stage 3 (ADR-0317): the dispatch step serves all seven registered session-control operations through their own real handlers — each success carries a per-operation receipt, the approval receipt is shape-checked and identity-paired across the kernel seam, and an unwired handler keeps exactly its own operation not-dispatched (retryable admission-unavailable). B batch stage 4: a control operation closes its attempt synchronously with the proven outcome — succeeded or failed through the domain kernel, outcome-unknown keeps the durable marker and the attempt stays open fail-closed. ADR-0339 adds the device-local saved-model-routes surface (/.sage/model-config): identity-gated in the main-owned port, path-addressed settings writes into the llm-pi-ai user layer, and a connectivity test that interrogates only the SAVED route (renderer never supplies an endpoint) with no business content — registered as a protected-effect bypass like its credential sibling. ADR-0334 adds the device-local instance credential surface (/.sage/credentials): caller-bound, identity-session-gated, name-allowlisted and value-grammar-checked in the main-owned port before the bridge hop; the value is write-only and the read half cannot carry it — registered as a protected-effect bypass because its bespoke admission is not a member of any registered family. Gate pass is registry/source agreement, not full product availability.',
       violations: [],
     }
   }

@@ -171,6 +171,54 @@ test('超时读数：进程读不到时必须说出来，且不许把 load 一�
 // 门禁报出的却是「侧效应见证六条结束路径的反向自测失败（退出码 124）」——
 // 判词说「自测失败」，而自测根本没失败：是**预算**读不到结论。读的人据此去改代码，方向就错了。
 
+test('非超时失败：同样附当场机器读数（RD-4，2026-10-16）', () => {
+  // 旧实现只在超时分支调 readMachineLoad()，于是 `sage-shell-quality`（vitest 以
+  // 退出码 1 退出，不是超时）判红时报告里只有 stack trace——「环境假红」与「代码真红」
+  // 在输出上完全同形。2026-10-15 一天内实测 6 次该路径的负载假红，每次都只能靠人工
+  // `uptime` + 隔离单跑归因。本项钉住「非超时失败也必须带读数」。
+  const result = runScript(CWD, 'exit 1', TIMEOUT_MS)
+
+  assert.equal(result.code, 1)
+  const note = result.note ?? ''
+  assert.match(
+    note,
+    /当时读数：load \d+\.\d{2}\/\d+\.\d{2}\/\d+\.\d{2}（\d+ 核）/,
+    `非超时失败必须带当场 load 读数，否则负载假红与代码红同形：${note}`,
+  )
+  assert.doesNotMatch(note, /超时/, `这不是超时，note 不得混入超时判词：${note}`)
+})
+
+test('非超时失败：load 读数是当场取的，不是常量（与独立读数一致）', () => {
+  const result = runScript(CWD, 'exit 1', TIMEOUT_MS)
+  const note = result.note ?? ''
+  const m = /当时读数：load (\d+\.\d{2})\/(\d+\.\d{2})\/(\d+\.\d{2})/.exec(note)
+  assert.ok(m !== null, `note 里必须有 load 读数：${note}`)
+
+  const [one] = loadavg()
+  const parsed = Number(m[1])
+  assert.ok(
+    Math.abs(parsed - one) <= 1.5,
+    `note 里的 1 分钟 load（${parsed}）必须与独立读数（${one.toFixed(2)}）对得上——差太多说明它是编的`,
+  )
+})
+
+test('非超时失败：被信号终止时读数附在信号说明之后，两者都在', () => {
+  const result = runScript(CWD, 'kill -TERM $$', TIMEOUT_MS)
+
+  assert.equal(result.code, null)
+  const note = result.note ?? ''
+  assert.match(note, /被信号 SIGTERM 终止/, `信号原因不能因为加了读数就丢掉：${note}`)
+  assert.match(note, /当时读数：load /, `信号终止同样要带读数：${note}`)
+})
+
+test('非超时失败：失败原因与读数并存，顺序为「原因；当时读数：…」', () => {
+  const result = runScript(CWD, 'kill -TERM $$', TIMEOUT_MS)
+  const note = result.note ?? ''
+  const reasonAt = note.indexOf('被信号 SIGTERM 终止')
+  const readingAt = note.indexOf('当时读数：')
+  assert.ok(reasonAt >= 0 && readingAt > reasonAt, `原因必须在前、读数在后：${note}`)
+})
+
 test('判词分类：超时报的是预算，不谎称「反向自测失败」', () => {
   const result = runScript(CWD, 'sleep 5', 300)
   assert.equal(result.code, 124)

@@ -114,3 +114,15 @@ packaging/backup/**/*.app/
 # 射程收窄到具体产物名而非「.scratch 下所有无扩展名文件」——后者会误伤将来可能有意的数据文件。
 # 新工具编译出产物后请在此追加一行；这是纪律，不是机制，故门禁 gitignore-whitelist 不守它。
 .scratch/sidebar-research/scanrow
+
+# —— 本机工具状态：体积型，且各机器各异，不入库（2026-10-16）——
+# 第 15 行 `!*/` 会重新纳入「所有目录」，因此下面两个目录连同其内容都不会被 `*` 忽略掉；
+# 必须显式排除。2026-10-16 实测：`.claude/` 169 MB、`.codegraph/` 77 MB，
+# 一次 `git add -A` 就会把 246 MB 本机状态写进对象库。
+# `.claude/` 内目前只有 `settings.local.json`（个人设置）、`worktrees/`（agent 工作树）与锁文件——
+# 全是个人/机器级。若将来需要入库项目共享的 `.claude/settings.json`，届时按 ADR-0013
+# 追加一条 `!.claude/settings.json` 白名单条目，不要放宽本行。
+.claude/
+# CodeGraph 索引库与本机 daemon 状态。该目录内自带 .gitignore 只覆盖 *.db/*.log 等，
+# `.gitignore` 自身与 `daemon.pid`/`daemon.sock` 仍会暴露，故整目录排除。
+.codegraph/

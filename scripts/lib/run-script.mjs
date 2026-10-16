@@ -117,11 +117,23 @@ export function runScript(cwd, script, timeoutMs, extraEnv = {}) {
         : error.signal
           ? `被信号 ${error.signal} 终止`
           : undefined
+    // RD-4（2026-10-16）：**非超时失败同样附当场机器读数**。
+    //
+    // 原实现只在超时分支给读数，于是 `sage-shell-quality`（vitest 以退出码 1 退出，
+    // 不是超时）判红时，报告里只有 stack trace——「环境假红」与「代码真红」在输出上
+    // 完全同形，与 P-11 要防的形态一模一样。2026-10-15 一天内实测 6 次该路径负载假红
+    // （涉及 desktop-experts-window 与 sage-fixture-projection-window 两个 spec），
+    // 每一次都只能靠人工 `uptime` + 隔离单跑才能归因——那是纪律守，不是机制守。
+    //
+    // 读数只在**该步失败时**取（此分支），绿跑不承担 `ps` 的成本。
+    // 格式统一为 `…；当时读数：<load>；占 CPU 前 N：…`，好让 `machineReadingOr`
+    // 对超时与非超时两种 note 用同一条解析规则。
+    const reading = `当时读数：${readMachineLoad()}`
     return {
       code: typeof error.status === 'number' ? error.status : null,
       stdout,
       stderr,
-      ...(note ? { note } : {}),
+      note: note === undefined ? reading : `${note}；${reading}`,
     }
   }
 }
