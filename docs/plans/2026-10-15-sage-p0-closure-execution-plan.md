@@ -62,7 +62,22 @@ dirty 产物的唯一 provenance 是字节摘要，**别人无法从 commit 复�
 
 ### 缺口 1 · A2 的 durable-end 依赖不存在的 API（最严重）
 
-`sessionPersistence.readFrom` 在 **pinned runtime 0.2.0-rc.2 里不存在**。本次可用的读路径是 `open` → `handle.read`（→ `handle.close`）；service 面另有 `create` / `open` / `flush` / `stat` / `list`，故不得表述为「API 面只有 open/read」（更正见 RD-3，`docs/plans/2026-10-16-sage-p0-residual-defect-tickets.md`）。（`staged lib/types/handle.d.ts:75`）
+`sessionPersistence.readFrom` 在 **pinned runtime 0.2.0-rc.2 里不存在**（`staged lib/types/` 全树
+`grep -rn readFrom` 计数 = 0）。该结论不受下方更正影响。
+
+**精确 API 面**（dmg-08 staged 包实测，2026-10-17）：
+
+| 面 | 成员 | 位置 |
+|---|---|---|
+| `SessionPersistence`（service，abstract class） | `create(header, options?)`、`open(id, access, options?)`、`flush()`、`stat(id, options?)`、`list(options?)`；另有 `identity: symbol` 与 `constructor(ctx)` | `lib/types/index.d.ts:99`；方法在 `:110` / `:124` / `:136` / `:151` / `:157` |
+| `SessionHandle` | `read(offset?, length?, options?)`、`append(events, options?)`、`flush(options?)`、`close()`；另有 `id` / `header` / `inheritedEventCount` / `access` | `lib/types/handle.d.ts`；方法在 `:75` / `:88` / `:99` / `:105` |
+
+**关键纠正**：`read` 的签名是 `read(offset?: number, length?: number, options?)`，
+**支持定点范围读**，不是只能顺序读。原文「staged 包只有 `open`/`handle.read`」
+容易被读成「无法定点读历史」，会误导后续修 RD-5/D4 的人。
+同理，「handle 面只有 read」也不准确 —— handle 另有 `append` / `flush` / `close`。
+
+更正依据见 RD-3（`docs/plans/2026-10-16-sage-p0-residual-defect-tickets.md`）。
 
 - 假绿来源：focused test 用手写 `{readFrom}` provider 注入掩盖（`host-readonly-bridge.spec.ts:1420-1421`）；gate 只断言源码文本（`sage-route-authority.mjs:1079-1083`）；ADR-0349:29、Note:30、plan:85、audit:48 把 readFrom 记为「当前 pin API」。
 - **推断**（待 A2-T1 实测）：真实 Host 的 closure 必答 `bridge-provider-unavailable`，attempt 无法收口。
