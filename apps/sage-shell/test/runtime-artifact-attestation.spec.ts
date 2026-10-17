@@ -506,14 +506,18 @@ describe('runtime artifact attestation filesystem boundary', () => {
         } catch { /* the target may be mid-read; a later tick retries */ }
       }, 1)
       try {
-        await expect(verifyRuntimeArtifactAttestation({
+        // Three fail-closed paths can notice this, depending on where the swap lands relative to
+        // the walk: mid-read (hashRegularFile), post-loop (the per-entry recheck), or before the
+        // walk starts (the digest comparison). All three are correct; what must never happen is
+        // that a tampered tree verifies. Assert the stable code, not one message wording.
+        const failure = await verifyRuntimeArtifactAttestation({
           profileDir: fixture.profileDir,
           generation: 'fixture-generation',
           ownedProfileDigest: OWNED_PROFILE_DIGEST,
           expectedArtifactAttestationDigest: created.artifactAttestationDigest,
-          // Under load the swap can land before the walk starts; the digest check catches it then.
-          // Either way a tampered tree must never verify.
-        })).rejects.toThrow(/installed artifact entry was replaced|installed runtime artifact set no longer matches/u)
+        }).then(() => null, (error: unknown) => error as { readonly code?: string })
+        expect(failure, 'a tampered tree must never verify').not.toBeNull()
+        expect(['artifact-tree-changed', 'artifact-set-digest-mismatch']).toContain(failure?.code)
       } finally {
         clearInterval(swapper)
       }
