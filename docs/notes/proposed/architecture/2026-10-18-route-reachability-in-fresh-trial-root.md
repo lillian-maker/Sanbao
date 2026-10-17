@@ -184,10 +184,88 @@ rg -nF '/.sage/actions/prepare' apps/sage-shell/src/product
 3. **真实 model credential + default model route**。它不能替代 context，但会把 `/.sage/session/send` 从“可通过 admission”推进到真实 turn；随后才可能产生 session history、terminal、approval、clarification、artifact 与 queue 的真实事实。
 
 优先级外但不能忽略：为 `/.sage/actions/prepare` 连接 product caller；修复上表 15 条恒不可用 source seam。否则“64 条 path 被引用”仍不是完整前后端装配。
+## P1-T23 · 15 条恒不可用路由的根因与补齐代价
 
-## Alternatives considered
+本节只分析上表的 15 条恒不可用 route。分类按**首个不可由产品事实补齐的 source seam**，而不是按 URL 家族；例如 artifact fullscreen/window 的直接拒绝来自 preview state，但根因归到 artifact candidate resolver 缺失，因为它阻断了唯一的 ready-preview 生产者。
 
-- **把 matrix 的 `currentAuthority.mode` 当可达性结论**：拒绝。它只说明 authority 路径形态，不说明 active matter、grant、resolver、executor、sink 或 frontend caller 存在。
-- **只按 product 的 63 条 literal path 统计**：拒绝。literal path 不证明 handler 有成功路径；#6 反向证明没有 caller 的 API 仍可直接工作。
-- **在本票用 fixture / fake bridge 逐条打绿**：拒绝。那会把 test seam 当 product capability，违反本记录的固定起点。
+### 分类计数
+
+| 类别 | 条数 | 路由 |
+|---|---:|---|
+| A. session operation registry / dispatch 缺口 | 7 | queue、clarification-answer、edits、plan-mode、attachments/upload、attachments/cancel、corrections |
+| B. projection-read opaque candidate resolver 缺口 | 4 | search、artifacts/open、artifacts/retry、edit-drafts/diff |
+| C. artifact 预览依赖级联 | 2 | artifacts/fullscreen、artifacts/window |
+| D. production executor / sink 未接线 | 2 | feedback、edit-drafts/writeback |
+| **合计** | **15** | 与上表恒不可用清单一致。 |
+
+### A · session operation registry / dispatch 缺口（7）
+
+共同事实需要拆开：
+
+1. **未注册 operation**：identity port 在 `ACTION_AUTHORITY_TABLE` 查不到 operation 时，在 policy 读取前返回 `unavailable`（`apps/sage-shell/src/main/session-core-identity.ts:74-78`）。补 trial grant 不能跨过这一步。
+2. **完整 dispatch 三件套**：新 operation 即使已经加表项，仍必须同步扩写 target requirement、compatibility matrix、capability registry（`main/publication-bundle.ts:34-39,85-159`；`main/session-prompt-target.ts:32-43`；`main/session-prompt-registry.ts:62-84`；`main/session-prompt-compatibility.ts:79-106`）。否则完整 chain 停在 target / registry / compatibility 的 unavailable。
+3. **dispatch seam**：`session-prompt-dispatch.ts:134-179` 的 `prepareDispatch` 只识别 send、approval、pending、queue；未知 operation 在 `:231-238` 变成 `not-dispatched`。`app-service.ts:1181-1184` 也只注入 approval/pending/queue handler，receipt union 只允许现有 detail（`appservice/protected-effect-admission.ts:130-152,341-355`）。
+
+| Route | 当前根因 | fixScope / 补齐需要什么 | fixFiles | 红线 / 外部依赖 | 试用模式内可补？ |
+|---|---|---|---|---|---|
+| `/.sage/session/queue` | operation、publication、queue dispatch 都已存在；但 handler `IX:868-873` 在 protected dispatch 中调用 projection-only `scopedMatterRef()`，它抛出的异常被 dispatch 捕获为 `protected-effect-outcome-unknown` / dispatch-unknown marker，不是主进程 crash。 | **main handler context propagation**：把 admission `context.matterRef` 显式传给 queue handler；保留 close/unknown 语义。另需遵守下方治理锁：trial policy 故意不授 queue external-write grant。 | `main/index.ts:868-873`; `main/session-prompt-dispatch.ts:388-409`; `main/app-service.ts:1156-1185` | 触及 Application Service / active-context authority；真回执依赖 live Host queue。 | **部分**。可修 source seam；不可擅自加 trial grant。 |
+| `/.sage/session/clarification-answer` | operation 无表项；CP handler 没有 dispatched receipt mapping。 | **table + publication + dispatch mapping + trial grant**：注册 operation，扩三 publication JSON，扩 `prepareDispatch`/handler injection/detail union，route 映射 `clarifications.answer` 的 provider-owned receipt。 | `main/action-authority-table.ts`; `publications/session-prompt.requirement-snapshot.json`; `publications/session-prompt.compatibility-matrix-bundle.json`; `publications/session-prompt.capability-registry.json`; `main/session-prompt-dispatch.ts`; `main/app-service.ts`; `appservice/protected-effect-admission.ts`; `appservice/composition.ts:1122-1134`; `main/index.ts:829-831`; `config/trial-organization-policy.template.json` | Compatibility/Registry publication；依赖真实 Host clarification wait。 | **否，完整补齐需 wait/provider。** |
+| `/.sage/session/edits` | save/resend/verify 无表项；CP 三 handler 永远 refused。 | **table + publication + dispatch mapping + trial grant**：为三 action 建 table/publication/detail/handler；save 可在完整授权后先试用，resend/verify 仍需 transcript/session。 | `main/action-authority-table.ts`; 三 publication JSON; `main/session-prompt-dispatch.ts`; `main/app-service.ts`; `appservice/protected-effect-admission.ts`; `appservice/composition.ts:1213-1251`; `main/index.ts:553-562,881`; `config/trial-organization-policy.template.json` | session identity/registry/dispatch；resend 还存在 workspaceRoot 红线，见下节。 | **部分**，但先补 grant 与完整 seam。 |
+| `/.sage/session/plan-mode` | switch 无表项，main 只 wire read。 | **table + publication + dispatch mapping + trial grant**：接 `planMode.switch` 的 Host write handler 与 receipt detail。 | `main/action-authority-table.ts`; 三 publication JSON; `main/session-prompt-dispatch.ts`; `main/app-service.ts`; `appservice/protected-effect-admission.ts`; `appservice/composition.ts:1200-1212`; `main/index.ts:586-593,848-850`; `config/trial-organization-policy.template.json` | session policy/publication；依赖 Host plan-mode endpoint。 | **否，完整补齐需 Host provider。** |
+| `/.sage/attachments/upload` | `session.attachment.upload` 无表项；CP 恒 refused。 | **table + publication + dispatch mapping + trial grant**：同时补 opaque item resolver、artifact provenance、Host upload commit receipt；不能只加 table。 | `main/action-authority-table.ts`; 三 publication JSON; `main/session-prompt-dispatch.ts`; `main/app-service.ts`; `appservice/protected-effect-admission.ts`; `appservice/composition.ts:1292-1303`; `main/index.ts:520-532,719-724`; `config/trial-organization-policy.template.json` | attachment I/O deny-before-provider、secret/path redaction；renderer workspaceRoot 红线，见下节；依赖 Host file I/O。 | **否。** |
+| `/.sage/attachments/cancel` | `session.attachment.cancel` 无表项；CP 恒 refused。 | **table + publication + dispatch mapping + trial grant**：接 attachment-store mutation 的 determinate receipt；不是仅 local 方法调用。 | `main/action-authority-table.ts`; 三 publication JSON; `main/session-prompt-dispatch.ts`; `main/app-service.ts`; `appservice/protected-effect-admission.ts`; `appservice/composition.ts:1305-1316`; `main/index.ts:719-724`; `config/trial-organization-policy.template.json` | protected effect；需保持 attachment ownership。 | **部分**，完整正式契约仍需发布与 grant。 |
+| `/.sage/corrections` | `session.correction.submit` 无表项，且 `correctionCreate` 已在 IX wiring（`IX:1112-1122`）却从不被 CP handler 调用（`CP:1473-1488`）。 | **table + publication + dispatch mapping + trial grant**：在 dispatch 内调用 correctionCreate，返回新的 validated detail，再由 composition 映射；不能等待“不存在的 dispatched result”后才调用 handler。 | `main/action-authority-table.ts`; 三 publication JSON; `main/session-prompt-dispatch.ts`; `main/app-service.ts`; `appservice/protected-effect-admission.ts`; `appservice/composition.ts:1473-1488`; `main/index.ts:1041-1055,1112-1122`; `config/trial-organization-policy.template.json` | correction durable dispatch / session send；renderer workspaceRoot 红线，见下节；未知结果不得重放。 | **部分**，正式 correction 仍依赖 Host session/model。 |
+
+### 红线风险 · renderer 的 `workspaceRoot` 不能升级为 trusted root
+
+以下三条 route 当前解析 renderer/body 给出的 `workspaceRoot`，随后把它传到会建立 session 或会读取/发送的 provider。它不是可通过“加 table / 加 grant”解决的普通缺口；补齐时必须像 `CP:1057-1061` 的 resume 先例一样，从 main-owned `matterLinks` 的唯一 default link 推导 trusted workspace path，再拒绝缺失/歧义链。
+
+| Route | 当前直传链 | 风险 | 修复方向 |
+|---|---|---|---|
+| `/.sage/attachments/upload` | `RS:1465-1468` 接受 body `workspaceRoot` → `attachments.upload`；`main/attachments.ts:209` 用 `ensureSession(input.matterRef, input.workspaceRoot)`。 | renderer 可影响 session create cwd。 | main 从 active matter/default link 取 root；route body 不再作为 authority。 |
+| `/.sage/session/edits` 的 resend | `RS:1185-1190` 接受可选 `workspaceRoot` → `main/session-edits.ts:197-201` 直传给 `deps.send`。 | renderer 可影响 resend session cwd。 | 从 edit 所属 matter 的 default link 推导；保留 body 仅作非 authority hint 或删除该键。 |
+| `/.sage/corrections` | `RS:1695-1715` 接受 body `workspaceRoot` → `main/action-items.ts:205-212` 直传 `deps.send`。 | renderer 可影响 correction send cwd。 | admission context / default link 生成 trusted root；拒绝无唯一 default link。 |
+
+这三项触及 Application Service 与 Host/file-I/O 红线。没有完成 trusted-root 收敛前，禁止把对应 route 视作可用或仅靠 grant 放行。
+
+### 治理锁 · queue grant 不能为了探针临时加入 trial policy
+
+`config/trial-organization-policy.template.json` 由 `provisionTrialPolicy()` 每次活跃 trial 启动重写（`main/trial-mode.ts:165-191`）。而 `test/trial-mode.spec.ts:313-317` 锁定 template 的 external-write 只有 `create-matter` 与 `session.send`；`:319-330` 明确断言 `session.queue.edit` / `session.queue.remove` 必须不在 policy。因此 queue 的 source seam 修复后，trial 模式仍应按 policy denied，除非另一个受治理决策显式改变模板、spec 与 policy 边界。不得为了“让 probe 绿”加 grant。
+
+### B · projection-read opaque candidate resolver 缺口（4）
+
+共同事实：production projection matcher 只处理 collection `state`、active-matter、workspace、matter-workspace、file-reference；其他 opaque resource 一律 `unavailable`（`apps/sage-shell/src/main/app-service.ts:624-659`）。因此 provider 是否已经 wire 不重要，read callback 到不了。
+
+| Route | 当前根因 | 补齐需要什么 | 关键文件 | 红线 / 外部依赖 | 试用模式内可补？ |
+|---|---|---|---|---|---|
+| `/.sage/search` | `collection:'search'` 没有 collection resolver；matcher 只允许 state。 | 定义 main-owned search collection authorization/resolver，限定 matter visibility 与 query scope；不能把一个 active matter grant 扩成全局 search。 | `main/app-service.ts:624-659`; `route-skeleton.ts:584-600`; `main/index.ts:630-652` | 触及 read-authorization 分权和跨 matter 可见性。 | **部分**。本地 matter search 可试用；Host session search 需 provider。 |
+| `/.sage/artifacts/open` | opaque `artifact` 无 resolver，provider `artifactPreview.open` 永不到达。 | main-owned artifact record resolver：校验 artifact 属于 fresh matter/workspace scope，再将 exact record 交给 preview。 | `main/app-service.ts:648-659`; `route-skeleton.ts:625-633`; `main/index.ts:770-783` | 触及 matter→artifact ownership、路径/版本隔离、preview window privilege boundary。 | **部分**。本地 artifact card 可试用；内容读取仍需 Host file provider。 |
+| `/.sage/artifacts/retry` | opaque `current-artifact` 无 resolver，且必须有一次失败的 open 才有 `lastFailed`。 | **独立的 current-artifact resolver**：不能只复用 open 的 `artifact` resolver；从 preview 私有 `lastFailed` 解析同一版本，再 retry。 | `main/app-service.ts:648-659`; `route-skeleton.ts:642-648`; `main/artifact-preview.ts:171-174,289-293` | 依赖 #47，但不是 #47 自动释放；必须维持 no-version-advance。 | **部分**，先补 #47，再补此 resolver。 |
+| `/.sage/edit-drafts/diff` | opaque `edit-draft` 无 resolver，虽有 local draft store 但不可被 read admission 绑定。 | main-owned edit-draft resolver：确认 draftId 属于 fresh matter/root scope；然后运行 diff。 | `main/app-service.ts:648-659`; `route-skeleton.ts:691-699`; `main/edit-drafts.ts:282-308` | 触及 file reference / edit-draft scope ownership。 | **是**，依赖已有 local store + Host stat/read。 |
+
+### C · artifact 预览依赖级联（2）
+
+| Route | 当前根因 | 补齐需要什么 | 关键文件 | 红线 / 外部依赖 | 试用模式内可补？ |
+|---|---|---|---|---|---|
+| `/.sage/artifacts/fullscreen` | `setExpanded` 只有 preview `ready` 才返回 ok；ready 唯一生产者是被 #47 阻断的 open。 | 先补 artifact resolver/open；不需要单独 provider。 | `main/artifact-preview.ts:294-299`; `main/index.ts:773-783` | 依赖 #47；不可绕过 preview state 直接设 expanded。 | **是，随 #47。** |
+| `/.sage/artifacts/window` | open/close 都要求 ready preview；ready 来源同 #47。 | 先补 artifact resolver/open；保留 window 只能加载 exact prepared document 的规则。 | `main/artifact-preview.ts:301-341`; `main/index.ts:734-740,781-782` | 依赖 #47；触及独立非 privileged Electron window boundary。 | **是，随 #47。** |
+
+### D · production executor / sink 未接线（2）
+
+| Route | 当前根因 | 补齐需要什么 | 关键文件 | 红线 / 外部依赖 | 试用模式内可补？ |
+|---|---|---|---|---|---|
+| `/.sage/feedback` | `createFeedback` 不接 `sink`，submit 直接 `feedback-sink-unavailable`。 | 产品拥有的 feedback destination adapter、receipt/verify contract、retention 和隐私审查。 | `main/index.ts:623-630`; `main/feedback.ts:35-45,77-80` | 强外部 sink、PII / retention / export 风险。 | **否，应等正式 destination governance。** |
+| `/.sage/edit-drafts/writeback` | `createEditDrafts` 未给 `executeWriteback`；模块明确 production 无 base write verb。 | 受控 writeback executor，带 file version CAS、confirmation consume、receipt/unknown 和 sandbox/Host write protocol。 | `main/index.ts:1022-1039`; `main/edit-drafts.ts:68-71,378-418` | 强 file I/O 红线；当前 Host 无 write verb。 | **否，应等 Host/provider 能力与单独批准。** |
+
+### 最该先补的三条
+
+1. **Artifact `artifact` candidate resolver + `/.sage/artifacts/open`**。这会释放 open，以及以 ready preview 为唯一前置的 fullscreen/window 三条；retry 仍需独立 `current-artifact` resolver 和真实 failed preview，不能把它算成自动收益。先实现 record ownership/version resolver，不得绕过 preview state。
+2. **`/.sage/session/queue` 的 `scopedMatterRef()` 错位**。这是已注册/已发布 operation 的 main context 接线缺陷。把 context.matterRef 传入 handler 可消除被捕获的 throw / `protected-effect-outcome-unknown`；但 trial policy 的 queue external-write grant 被治理锁禁止，修复不能用临时 grant 冒充真回执。
+3. **`/.sage/edit-drafts/diff` 的 opaque resolver**。provider 与 local edit-draft store 已在场，缺 main-owned fresh matter/root binding；补齐后可闭合 create → update → diff 审阅链，风险和外部依赖低于 writeback。
+
+### 不应优先“补绿”的项
+
+- feedback 和 writeback 不是“加一个 callback”就可以补：前者没有经过治理的外部 destination，后者没有 Host write verb。先接线会违反 fail-closed / file-I/O 红线。
+- clarification/session edits/plan-mode/corrections/attachments 不是只加 table entry：都还需要 publication 三件套、dispatch seam、receipt detail 和对应 trial grant；其中三条 workspaceRoot 直传必须先收敛 trusted root。
+- approval answer/withdraw **不在恒不可用 15 条**：它们已有 table、publication、dispatch detail 与 handler；当前只是 trial policy 缺 grant 且没有真实 wait requestId，属于“需要前置”。
 
