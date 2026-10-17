@@ -202,7 +202,7 @@ reply 长 2、attempt `succeeded`，而 `POST /.sage/session/history {action:'li
   | 腿 | 原因 |
   |---|---|
   | B1-T2 | 撤销授权动作（signout）在 auto mode 下被 `[Account & Standing-Rule Changes]` 拦下；本轮 transcript 无点名 sign-out 的授权 |
-  | P0-5-T4 | 需一个新的裸 fresh root 供给序列，未开始 |
+  | P0-5-T4 | **BLOCKED**：裸 fresh root 首启失败（新发现缺陷 RD-6，`.DS_Store` 与 artifact 树不变扫描的竞态），未供给相位一个入口都到不了 |
   | P7-E1 | 登录收敛四条判据（收敛耗时 / 无「未能送达」文案 / token 不入日志 / 重启 signed-out）需一次登出+重登；未执行 |
 
   closure 必须按 plan:203 的末句处理：**按事实 blocked/skipped 并写明 code**，
@@ -217,7 +217,7 @@ reply 长 2、attempt `succeeded`，而 `POST /.sage/session/history {action:'li
 
 - **待补（三条腿，closure 前必结）**：
   - `B1-T2` 在 dmg-08 上重跑 —— 需用户逐步授权 sign-out。
-  - `P0-5-T4` 在 dmg-08 上重跑 —— 需新建裸 fresh root 并走供给序列。
+  - `P0-5-T4` 在 dmg-08 上重跑 —— **先解 RD-6**（裸 fresh root 首启条件性失败），再走供给序列。
   - `P7-E1` 在 dmg-08 上重跑 —— 需一次登出+重登，取四条判据（收敛耗时、无「未能送达」
     文案、token 不入日志、重启 signed-out）。
 

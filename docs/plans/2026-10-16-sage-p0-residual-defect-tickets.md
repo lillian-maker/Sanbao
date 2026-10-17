@@ -1,16 +1,16 @@
 ---
-title: Sage P0 遗留缺陷票（五条，2026-10-15 / 2026-10-17 取证登记）
+title: Sage P0 遗留缺陷票（六条，2026-10-15 / 2026-10-17 取证登记）
 doc_type: workflow
 module: sage-shell
 topic: p0-residual-defect-tickets
 status: draft
 created: 2026-10-16
-updated: 2026-10-16
+updated: 2026-10-17
 owner: self
 source: human+ai
 ---
 
-# Sage P0 遗留缺陷票（五条）
+# Sage P0 遗留缺陷票（六条）
 
 - 来源：RD-1..RD-4 来自 2026-10-15 的 P0 Phase 1 续作取证；RD-5 来自 2026-10-17 的 dmg-08 真机回合。都在取证中被第一手核实，但**都不在该会话的裁定射程内**，当时只登记未修（`tmp/outputs/tmp-p0-baseline-20261015/PHASE1-PROGRESS.md` 的「未收口的相邻缺陷」）。
 - 用户裁定（2026-10-16）：**单开票**。
@@ -31,38 +31,47 @@ source: human+ai
 
 **状态（2026-10-16）**：**已落地**。ADR-0352 正文、机器可读块、README 索引、decisions.json 四者已改为「39 条 = 29 表内 + 10 表外惰性」，D2 标题改为「样例是授权表的超集」。以下 Red 保留为**历史读数**。
 
-**Red**（2026-10-15 第一手核实）：
+**Red（2026-10-15 第一手，2026-10-17 修订）**：
 
-- `docs/adr/ADR-0352.md:35` 写「当前共 40 条 operation，分为 13 个家族」，但同文件 `:36-48` 的 13 个家族分项相加 = **39**（1+10+8+6+1+4+2+1+2+1+1+1+1）。
-- `apps/sage-shell/src/main/action-authority-table.ts` 顶层键 = **29**（`grep -cE "^  '[^']+': Object\.freeze\(\{"`）。
-- P0-5-T3 Note 的 JSON `grants` 块 = **39** 条，其中 10 条是表外 operation（`attachment.cancel`、`attachment.upload`、`session.clarification.answer`、`session.clarification.withdraw`、`session.correction`、`session.resume`、`session.stop`、`session.plan-mode.enter`、`actions.prepare`、`generic-action`）。
-- 因此 ADR-0352 D2 的「与 `ACTION_AUTHORITY_TABLE` 四维**全等**」表述需要重新校准：样例是表的**超集**，不是等集。
-- 同一「40」还派生到 `docs/adr/README.md:359`（索引行）、`docs/adr/decisions.json`（机器可读 D2/D4）、P0-5-T3 Note `:22` 与 `:35`。
+**原 Red 已漂移，不能照抄。** 2026-10-15 记录的是「spec `:5` 的 import 指向
+`../src/main/draft-custody-dispatch.js`，**不是** `lib/`」。现行 HEAD 已不同：
 
-**Green**：ADR-0352 的计数与其自身分项、`ACTION_AUTHORITY_TABLE` 实测键数、Note 的 grant 条数四者一致；「全等」改为准确的集合关系表述（超集 + 表外条目点名）；索引与账本随 ADR 正文重生成。
+- `draft-custody-dispatch.spec.ts:8` **已静态 import** `../lib/main/draft-custody-dispatch.js`；
+- `:200-253` 的用例 `runs no-stale-mutation against the compiled lib for settled and failed custodian answers`
+  确实对 settled / failed 两类答案执行 compiled lib；
+- `git log -S` 指向 `07f75fec`（P0 收口主链）加入该 import；
+- 现成输出 `tmp/outputs/p0-5-t2-20261015/rd-2-compiled-lib-no-stale-mutation-20261016.txt`
+  记录了该用例通过与其时的 lib hash。
 
-**验收**：给出 `python3` 解析 `ACTION_AUTHORITY_TABLE` 键数与 Note `grants` 数组长度的命令输出；`pnpm run gate` 的 `adr-index` / `adr-note-links` / `adr-agent-records` 三项绿。
+**剩余的真实缺口（三条，均第一手核实）**：
 
-**停止条件**：靠改数字让四者表面一致，而不先确定「哪些 operation 是实例级权威的一部分」这一语义问题。
+1. **`lib/` 整体被 gitignore**：`git check-ignore -v apps/sage-shell/lib/main/draft-custody-dispatch.js`
+   → `.gitignore:59:apps/sage-shell/lib/`。故「用例通过」不绑定任何被提交的字节。
+2. **test runner 不 build**：`pnpm --dir apps/sage-shell test` 不跑 `tsc`。
+   用例跑的是**上一次 `build` 留下的** `lib/`，与当前 `src/` 可能不同代。
+3. **ESM 静态 import 在 test body 之前求值**：即使用例体内调用 `buildProductionLibrary()`，
+   模块早已按旧字节装载。**在 test body 里 build 不能修好这一条**。
 
----
+三者叠加后，「跑了 compiled lib」只证明「跑过某个 lib」，不证明「跑过由当前 HEAD 构建的 lib」。
+这就是「证据链缺一环」的准确形态。
 
-## RD-2 · B1-T4 的「固定版 lib」证据链缺一环
+**Green**（三条同时成立才算）：
 
-**Owner**：draft custody writer。**依赖**：无。**Allowed files**：`apps/sage-shell/test/draft-custody-dispatch.spec.ts`、`tmp/outputs/` 新证据目录。
+- 先执行 `buildProductionLibrary()`，**再**以带新 cache identity 的 dynamic import 装载
+  compiled module（或由独立新进程在 build 之后加载）。
+- 输出绑定三元组：`HEAD` commit、`src/main/draft-custody-dispatch.ts` 的 sha256、
+  构建后 `lib/main/draft-custody-dispatch.js` 的 sha256。
+- 记录该命令的退出码，且该退出码来自构建之后的实际执行。
 
-**Red**（2026-10-15 第一手核实）：
+**验收**：给出完整命令与输出；输出里的 lib hash 与构建后
+`shasum -a 256 apps/sage-shell/lib/main/draft-custody-dispatch.js` 逐字一致；
+且能从输出证明该 hash 是**本次构建产物**而非上一次残留（例如构建先删 `lib/`，或记录构建时刻）。
 
-- B1-T4 票面要求「对**固定版 lib** 产出 no-stale-mutation 证据（记录 src+lib hash）」。
-- `apps/sage-shell/test/draft-custody-dispatch.spec.ts:5` 的 import 指向 `../src/main/draft-custody-dispatch.js`，**不是** `lib/`。
-- 三个 SHA-256 重算一致（`src 08176b47…`、`lib cd28125…`、`d.ts f65f369…`，见 spec `:161-163`），但**一致只证明字节相同，不证明探针跑过 lib**。
-- 旧竞态产物 `tmp/outputs/tmp-draft-custody-races-20261014-P92o0L/race-evidence.json` 绑定的 lib 摘要是 `5c71444b…`，与当前 `cd281256…` 不同。该产物是历史对照，不是当前 lib 的证据。
+**停止条件**：
 
-**Green**：存在一个**实际 import `lib/`** 的探针运行，其输出记录当次 lib 的 SHA-256，并与 `lib/main/draft-custody-dispatch.js` 的实时重算一致；或明确裁定「本票以 src 为被测对象」，并把票面与 ADR 的表述同步改为 src（删去「固定版 lib」这一前提）。
-
-**验收**：给出探针命令与其输出；输出的 hash 与 `shasum -a 256 apps/sage-shell/lib/main/draft-custody-dispatch.js` 逐字一致。
-
-**停止条件**：以「摘要一致」充当「跑过 lib」。
+- 以「摘要一致」充当「跑过 lib」。
+- 在 test body 内调用 build 后继续使用顶层静态 import 的模块。
+- 以 gitignored 的 `lib/` 存在为准，而不核它是否由当前 HEAD 构建。
 
 ---
 
@@ -115,9 +124,12 @@ source: human+ai
 
 ## 依赖与排序
 
-五条**互不依赖**，可并行。建议顺序：**RD-4 → RD-1 → RD-2 → RD-3 → RD-5**（RD-5 与 C1 会话历史 UI 强相关，应在其前落地）。
+六条**互不依赖**，可并行。建议顺序：**RD-6 → RD-4 → RD-1 → RD-2 → RD-3 → RD-5**（RD-5 与 C1 会话历史 UI 强相关，应在其前落地）。
 
-- RD-4 优先：它影响**所有**后续判红的可读性；负载敏感是本机（16GB）的既有环境特征。
+- RD-6 最优先：它是本清单里唯一阻断发行路径的缺陷——**条件性竞态**，外部 `.DS_Store`
+  写入落在 artifact 树不变扫描窗口内时，新装用户首启失败。同一 dmg-08 在仓内路径的
+  fresh root 上首启成功（`accept-dmg passed=true`），故不是必然失败。
+- RD-4 次之：它影响**所有**后续判红的可读性；负载敏感是本机（16GB）的既有环境特征。
 - RD-1 次之：它是纯文档一致性问题，改动面清楚。
 - RD-2 需要先裁「被测对象是 src 还是 lib」这一语义决定。
 - RD-3 最小，可随时插入。
@@ -225,9 +237,77 @@ Sage 侧无条件传 `-1` 才是错——它把一个同步游标常量成了「
 - 只改断言文本使其通过，而不改调用方。
 - 只修 `throughSeq` 而不改 `detail`/`locate` 的分页方向。
 
+---
+
+## RD-6 · 裸 fresh root 首启的条件性失败：`.DS_Store` 写入落在 artifact 树不变扫描窗口内
+
+**Owner**：profile / runtime-artifact-attestation writer。**依赖**：无。**Allowed files**：`apps/sage-shell/src/profile/runtime-artifact-attestation.ts`、`bundled-profile.ts`、对应 spec。
+
+**状态（2026-10-17）**：**未修**。dmg-08（`source.commit = 0f888b92`，clean）在本机两次首启均失败。**出货包 dmg-08 含此缺陷**。
+
+### Red（第一手核实：真机两次 + 受控复现）
+
+**真机读数**（新根 `~/sage-p0-freshroot-20261017`，`mkdir -m 700`，首启前 `ls -A` 计数 = 0，路径无 symlink）：
+
+| 次数 | port | 错误 | 阶段 |
+|---|---|---|---|
+| 1 | 59210 | `RuntimeArtifactAttestationError: installed runtime artifact set no longer matches its attestation`（`artifact-set-digest-mismatch`） | `runtime-artifact-attestation.js:695` ← `bundled-profile.js:224` |
+| 2 | 59211 | `ENOTEMPTY: directory not empty, rmdir '.../bundled-568c77fa-.../node_modules/@mixmark-io'` | `stageTemplateGeneration` 的 `finally` 清理块 |
+
+两次均未出主窗，`GET /json/list` 返回 `[]`，`.sage-generations` 始终为空。
+
+**根因定位（三步，唯一自变量）**：
+
+1. **模板源本身合法**：用应用自身 `inspectInstalledArtifactSet` 直扫
+   `Contents/Resources/sage-profile-template/profile`，得
+   `artifactSetDigest = sha256:09c1ae99…`、`installerMetadataDigest = sha256:30c8d278…`，
+   与 `runtime-artifact-attestation.json` 声明**逐位相等**。失败不在源。
+
+2. **复制后副本不合法**：用与 `bundled-profile.js:224` 完全相同的
+   `cp(source, stage, {recursive:true, errorOnExist:true, verbatimSymlinks:true})` 复制，
+   源模板 `.DS_Store` 计数 **0**，副本 **4**。删除后 6 秒内又生成 2 个
+   （`birth 17:34:18`）。含这 4 个文件时 `artifactSetDigest = sha256:6a458299…`，与声明不符。
+
+3. **它是竞态，不是脏文件**：`scanPaths` 在 `visit()` 里对每个目录取
+   `before`/`after` 两次 `lstat` 并比对 `readdir` 结果；`inspectInstalledArtifactSetInternal`
+   再跑两次 `scanOnce` 比对。macOS 在新建目录里写 `.DS_Store`
+   （目录 `birth 17:30:04` → `.DS_Store` `birth 17:30:04~17:30:16`）落在这些窗口内，
+   触发 `artifact-tree-changed`；若写完则触发 digest 不符。第 2 次的 `ENOTEMPTY` 是同一写入
+   者在 `rm -r` 期间重新落文件。
+
+**为什么既有根没事**：`~/sage-p0-turn2-20261016` 的 generation 内也有 2 个 `.DS_Store`，
+但那份 profile 是更早激活的，attestation 覆盖的是写入后的稳定树。新根每次激活都重跑同一竞态。
+
+### Green
+
+- 在新裸根上（`mkdir -m 700`、pristine、无 symlink）首启出主窗，`.sage-generations` 出现
+  `sage-0-1-0-build-1-arm64`，`profile reconcile` 报 `installed` 或 `existing`。
+- 同一前提下连续两次首启均成功（证明不是偶发）。
+- **positive control**：先在旧版（当前 HEAD）上复现失败，再在同一 root 上验成功；
+  不得只凭「新版起来了」宣称修好。
+
+### 停止条件
+
+- 用「先手删 `.DS_Store`」或「关掉 Spotlight/Finder 写入」当作修复 —— 那是掩盖，不是修复；
+  下一次写入者仍会撞上。
+- 把 `.DS_Store` 加进忽略名单后仍保留「两次扫描必须完全相同」的强断言而不处理写入竞态 ——
+  只治了症状的一种形态。
+- 用 `chmod`/`chflags` 改用户根目录权限来阻止写入。
+- 修改 `vendor/` 或 pin 来绕过。
+
+### 与 P0 主线的关系
+
+**这是本清单唯一的发行阻塞项**。它阻断 `P0-5-T4`（需裸根）以及任何需要新根的真机腿。
+
+**但它是条件性的，不是必然失败**：同一份 dmg-08 在 `accept-dmg` 的 fresh root 首启上
+`passed = true`（`freshBeforeFirstLaunch = true`，2026-10-17 07:21–07:22 CST），
+那个 root 里现在有 6 个 `.DS_Store` 且激活成功 —— 它们落在**已激活的 generation 内**，
+是激活之后才被写入的。失败根里的 7 个落在 `.sage-staging/bundled-<uuid>/` 内，
+是**事务进行中**写入的。差别在写入落在哪个时间窗，不在 `.DS_Store` 是否存在。
+
 ## 与 P0 主线的关系
 
-五条都**不是** P0 的阻塞项（P0 阻塞项是 [P0-5-T2a/T2b](2026-10-15-sage-p0-closure-execution-plan.md) 与 [P7-O2/O3/O4](../adr/ADR-0354.md)）。它们的共同性质是「**已声明的机制/事实与实测不符**」——按 `pitfalls-playbook` 的分类，这类不做就会成为下一个人踩的坑。
+RD-1 至 RD-5 都**不是** P0 的阻塞项（P0 阻塞项是 [P0-5-T2a/T2b](2026-10-15-sage-p0-closure-execution-plan.md) 与 [P7-O2/O3/O4](../adr/ADR-0354.md)）；**RD-6 是**。它们的共同性质是「**已声明的机制/事实与实测不符**」——按 `pitfalls-playbook` 的分类，这类不做就会成为下一个人踩的坑。
 
 ## References
 
