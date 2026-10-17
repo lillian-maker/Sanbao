@@ -12,18 +12,28 @@
  * - Hooks inside nested functions are ignored (the rule is about the component's own render).
  * - A top-level `if (...) return ...` / `if (...) { return ... }` counts as the first return.
  *
- * Not wired into the gate; run it after touching hooks:
- *   node scripts/check-hook-order.mjs
+ * Wired into the gate as `sage-hook-order` (P1-T39): gate runs it from the shell root where
+ * `typescript` resolves; a direct run must do the same. An optional argv[2] scans one
+ * directory instead of `src/product` — the gate selftest uses that to prove red/green on a
+ * synthetic violation without touching tracked sources.
+ *
+ * Run: node scripts/check-hook-order.mjs [scanDir]
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import { join, relative } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { createRequire } from 'node:module'
 import ts from 'typescript'
 
 const shellRoot = fileURLToPath(new URL('..', import.meta.url))
-const scanRoot = join(shellRoot, 'src', 'product')
+const scanRoot = process.argv[2] === undefined ? join(shellRoot, 'src', 'product') : fileURLToPath(new URL(process.argv[2], import.meta.url))
 const HOOK_NAME = /^use[A-Z0-9]/u
 const COMPONENT_NAME = /^[A-Z]/u
+
+// The shell's own typescript is not hoisted to the repo root; resolve from this script's
+// location so both `pnpm run gate` (repo root) and a direct run get the same module.
+const require = createRequire(import.meta.url)
+if (require.resolve === undefined) throw new Error('check-hook-order: createRequire unavailable')
 
 function collectFiles(dir) {
   const files = []

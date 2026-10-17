@@ -44,6 +44,7 @@ import { checkSageShellPin } from './gates/sage-shell-pin.mjs'
 import { checkSageProductBoundary, collectSageProductBoundaryFiles } from './gates/sage-product-boundary.mjs'
 import { checkSageAppServiceImportFirewall, collectSageAppServiceFiles } from './gates/sage-appservice-import-firewall.mjs'
 import { checkSageRouteAuthority } from './gates/sage-route-authority.mjs'
+import { checkSageHookOrder } from './gates/sage-hook-order.mjs'
 import { MATRIX_REL_PATH as SAGE_SANBAO_MATRIX_PATH, checkMatrixFile as checkSageSanbaoStateMatrix } from './gates/sage-sanbao-state-matrix.mjs'
 import {
   SAGE_PACKAGING_PURE_TEST_COUNT,
@@ -759,6 +760,25 @@ const CHECKS = [
         'scripts/gates/sage-route-authority.test.mjs',
         'Sage route authority truth matrix 判据的反向自测失败',
       )
+    },
+  },
+  {
+    name: 'sage-hook-order',
+    remediation:
+      '组件内第一个顶层 return 之后出现 hook 调用 = React #300/#310，树被卸载（P1-T22/P1-T39）。'
+      + '跑 node apps/sage-shell/scripts/check-hook-order.mjs 看命中的组件与行号，把 hook 移到 early return 之前或收敛 return 形态；'
+      + '不得用改扫描判据、删扫描目录或改输出格式的方式变绿。',
+    run() {
+      return checkSageHookOrder({ repoRoot })
+    },
+  },
+  {
+    name: 'sage-hook-order-selftest',
+    remediation:
+      '跑 node --test scripts/gates/sage-hook-order.test.mjs；注入违规组件必须红（脚本退出 1 并点名 hook 行）、'
+      + '同一 fixture 去掉违规必须绿、退出码与总结行矛盾 / 射程为空 / 总结行格式漂移都必须判红（P-02）。',
+    run() {
+      return runNodeTestFile('scripts/gates/sage-hook-order.test.mjs', 'hooks 顺序判据的反向自测失败')
     },
   },
   {
@@ -2658,6 +2678,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-appservice-import-firewall-selftest',
   'sage-route-authority',
   'sage-route-authority-selftest',
+  'sage-hook-order',
+  'sage-hook-order-selftest',
   'sage-sanbao-state-matrix',
   'sage-sanbao-state-matrix-selftest',
   'sage-packaging-contract-manifest',

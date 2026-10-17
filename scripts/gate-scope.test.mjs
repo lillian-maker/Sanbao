@@ -36,6 +36,8 @@ const REQUIRED_SAGE_CHECKS = [
   'sage-appservice-import-firewall-selftest',
   'sage-route-authority',
   'sage-route-authority-selftest',
+  'sage-hook-order',
+  'sage-hook-order-selftest',
   'sage-sanbao-state-matrix',
   'sage-sanbao-state-matrix-selftest',
   'sage-packaging-contract-manifest',
