@@ -456,6 +456,10 @@ async function run() {
     stopAt('state-after-bind', `context-not-active:${String(after?.activeContext?.state ?? 'unavailable')}`, evidence.steps.autoBind)
     return
   }
+  // P1-T25 verification: the startup inventory composition is asynchronous. A probe run may
+  // wait for it explicitly before sending; zero keeps the default first-run timing.
+  const sendDelayMs = Number(process.env.SAGE_FIRST_RUN_SEND_DELAY_MS ?? '0')
+  if (Number.isFinite(sendDelayMs) && sendDelayMs > 0) await delay(sendDelayMs)
   await send()
 }
 

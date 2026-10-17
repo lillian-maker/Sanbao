@@ -1,5 +1,5 @@
 ---
-title: 首运 send 的 compatibility unavailable 收窄到 inputs 分支——启动 inventory 竞态
+title: 首运 send 的两层 compatibility 阻断——inventory 未结算与 matrix pair 不匹配
 doc_type: analysis
 module: sage-shell
 topic: compatibility-inputs-race
@@ -10,38 +10,26 @@ owner: self
 source: ai
 ---
 
-# 首运 send 的 compatibility unavailable 收窄到 inputs 分支
+# 首运 send 的两层 compatibility 阻断
 
 ## 结论
 
-`/.sage/session/send` 的 `protected-effect-unavailable` 在 compatibility 阶段来自
-`src/main/session-prompt-compatibility.ts:77` 的 `inputs` 分支，触发条件是
-`options.runtimeObservation()` 返回 `undefined`。
+全新试用根上的 `/.sage/session/send` 被 **两层** compatibility 阻断；修一层不够。
 
-不是 publication 内容不匹配，也不是 digest 对不上：
+1. **第一层（时序）**：`session-prompt-compatibility.ts:77` 的 `inputs` 分支，`runtimeObservation() === undefined`。启动的 `runtimeInventory.read()` 尚未结算。
+2. **第二层（发布数据）**：inventory 结算后，同一 port 的 `:106` matrix 分支返回 `matrix-pair-not-found`。当前装配的 `runtimeDescriptorDigest` 不在 matrix publication 钉死的 pair 里。
+
+## 第一层证据
+
+首运默认时序（boot → adopt → draft → convert → link → select → send 约 2–4 秒）：
 
 ```
-COMPATIBILITY-PROBE {"branch":"enter","operation":"session.send","matterRef":"matter:b68f5e58-...","revisionRef":"revision:sage.b5bc9904-..."}
+COMPATIBILITY-PROBE {"branch":"enter",...}
 COMPATIBILITY-PROBE {"branch":"inputs","bundleOk":true,"publicationOk":true,"bundleNow":true,"publicationNow":true,"observed":false}
-ADMISSION-PROBE {"state":"unavailable","code":"protected-effect-unavailable","stage":"compatibility","retryable":true,"correlation":"1dec938c-..."}
+ADMISSION-PROBE {"state":"unavailable","code":"protected-effect-unavailable","stage":"compatibility",...}
 ```
 
-## 静态链条
-
-1. `session-prompt-compatibility.ts:72-73` 在构造时绑定 `bundleOk`、`publicationOk`。
-2. 请求时先取 `options.runtimeObservation()`。
-3. `:77` 的条件是 `!bundleOk || !publicationOk || !bundle.ok || !publication.ok || observation === undefined`。
-4. 探针显示前四项全为 true，只有 `observed:false`（即 `observation === undefined`）。
-5. 因此后面的分支都未执行：`:80` authority entry、`:84` requirement declaration、`:89` revision digest、`:92` policy、`:106` matrix、`:176` evaluation evidence、`:193` resolution fallback。
-6. 也排除「port 未接线」：`sessionCorePorts` 在 `app-service.ts:1103-1118` 需要全部输入才接线；port 已执行并输出了 `enter` 行。
-
-## 为什么 observation 是 undefined
-
-`src/main/index.ts:300-305` 异步执行 `runtimeInventory.read()`，在其 `.then` 里才给
-`runtimeInventoryResult` 赋值并打印一行 stdout（available 或 unavailable(code)）。
-`runtimeInventoryObservation`（`:1300-1304`）在 result 未就绪时返回 `undefined`。
-
-首运探针的启动 stdout 只有三行：
+启动 stdout 只有：
 
 ```
 sage shell: host ready, dsh 0.2.0-rc.2
@@ -49,27 +37,49 @@ sage shell: trial mode active (unpackaged)
 sage shell: trial banner injected
 ```
 
-没有 `runtime inventory available`，也没有 `runtime inventory unavailable (...)`。
-这说明异步读取在 send 发生前**尚未结算**，而不是结算为失败并给出具名 code。
-真机时间线：boot → adopt → draft → convert → link → select → send 约 2–4 秒；
-inventory 组合读取比这条链慢。
+没有 `runtime inventory available`，也没有 `runtime inventory unavailable (...)`：异步读取未结算，不是失败。
 
-结论：**启动竞态**。不是数据问题，不是 digest 不匹配。
+## 第二层证据
 
-## 修它需要改什么（本票不改）
+同一探针在 send 前等待 25 秒（`SAGE_FIRST_RUN_SEND_DELAY_MS=25000`）：
 
-1. **产品级等待/就绪门**：在 session family 可用前等待 `runtimeInventory.read()` 结算（有界），
-   或把 readiness 投影给 renderer，让 composer 在 inventory 未就绪时禁用发送。
-   - 文件：`src/main/index.ts`（暴露就绪状态或 await）、`src/main/app-service.ts`（把就绪事实传入端口）、
-     可能 `src/appservice/composition.ts`（send 的具名未就绪 code）、renderer 投影与页面。
-   - 性质：改变 send 的时序/可操作性，触及 protected-effect 链与 UI 可用性，需要单独决策与红线复核。
-2. **保持 fail-closed，不做等待**：把「boot 后首次 send 可能因 inventory 未就绪被拒绝」记录为已知行为，
-   由用户重试。拒绝发生在任何外部效果之前，是有界且可重试的。
-3. **缩短 inventory 读取**：属于性能/启动顺序优化，仍需保证 trusted observation 的完整性。
+```
+sage shell: runtime inventory available
 
-不改 `publications/**`；本次没有可命名的 digest 对不上。
+COMPATIBILITY-PROBE {"branch":"matrix","code":"matrix-pair-not-found","reason":"The requested matrix does not declare the requested stable digest pair.","matrixId":"urn:sage:compatibility-matrix:sha256:acae2ffe...","targetSemanticDigest":"urn:sage:target-semantic:sha256:ad953721...","runtimeDescriptorDigest":"urn:sage:runtime-descriptor:sha256:e2244f57...","evaluatedAt":"..."}
+ADMISSION-PROBE {"state":"unavailable","code":"protected-effect-unavailable","stage":"compatibility",...}
+```
+
+publication 的 4 条 rule（`session-prompt.compatibility-matrix-bundle.json`）全部钉死同一个 runtime half：
+
+| rule | targetSemanticDigest | runtimeDescriptorDigest |
+| --- | --- | --- |
+| session-prompt-v1 | `ad953721...`（与本次 target **相同**） | `b046e0f0...` |
+| session-approval-v1 / pending-v1 / queue-v1 | 各自不同 | `b046e0f0...` |
+
+本次运行的 runtime half 是 `e2244f57...`。target half 匹配 `session-prompt-v1`，runtime half 不匹配；因此 provider 报 `matrix-pair-not-found`。
+
+结论：matrix publication 对当前装配已过期。运行时 digest 变化的来源是 materialize 的 `artifactSetDigest`（`runtime-inventory-provider.ts:431/438` 把它写入 descriptor 的 host/harness artifactDigest）。
+
+## 修它需要什么（本票未改）
+
+### 第一层：inventory 未结算
+
+1. 在 session family 可用前等待 `runtimeInventory.read()` 结算（有界）；或把 readiness 投影给 renderer，让 composer 在未就绪时禁用发送。
+2. 文件：`src/main/index.ts`、`src/main/app-service.ts`，可能 `src/appservice/composition.ts` 与 renderer 投影/页面。
+3. 性质：改变 send 时序与 UI 可用性，触及 protected-effect 链。
+
+### 第二层：matrix pair 不匹配（需用户决策）
+
+1. **重新发布 matrix**：用当前装配的 `runtimeDescriptorDigest`（本次为 `e2244f57...`）与既有 target half 重新发布 publication。属于数据发布流程，不改代码；但需要发布权限与审批。
+2. **改变 compatibility 匹配策略**：例如忽略 runtime half 或按兼容范围匹配。触及 ADR-0261 与 Compatibility Authority 红线，不应由装配票决定。
+3. **试用模式专用 trial matrix**：同样触及 Compatibility Authority 红线。
+4. 不改 `publications/**` 以「让它过」；那会把数据问题伪装成代码通过。
 
 ## 诊断开关
 
-本次新增的 `COMPATIBILITY-PROBE` 复用既有 `SAGE_DISPATCH_PROBE=1`，只在 unavailable 分支前
-输出一行 `console.error`，不改变返回结果；关闭开关时无任何输出。
+`COMPATIBILITY-PROBE` 复用既有 `SAGE_DISPATCH_PROBE=1`，只在 unavailable 分支前输出一行
+`console.error`，返回结果不变；关闭开关时零输出。
+
+探针新增 `SAGE_FIRST_RUN_SEND_DELAY_MS`（测试侧）用于在 send 前等待 inventory 结算；
+默认 0，保持首运原始时序。
