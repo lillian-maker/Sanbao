@@ -518,8 +518,10 @@ describe('T05 first cut: the session family evaluates the real identity step (AD
       state: 'resumed', paused: false, drained: [], consumed: [], dispatched: [], code: null,
     })
     expect(harness.sessionResume).toHaveBeenCalledTimes(1)
+    // The renderer-submitted root above is only a transport hint; the port receives the
+    // main-owned default link's path (ADR-0250 / ADR-0370).
     expect(harness.sessionResume).toHaveBeenCalledWith({
-      matterRef: 'matter:active', workspaceRoot: '/renderer/path',
+      matterRef: 'matter:active', workspaceRoot: '/trusted/workspace',
     })
     expectRawEffectsUntouched(harness.rawEffects)
   })

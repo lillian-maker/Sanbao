@@ -12987,10 +12987,11 @@
         },
         {
           "id": "D2",
-          "text": "stop/resume 以 admitSessionCorePrecheck 为闸门，allowed 后调用 main 注入的 Host 控制端口。",
+          "text": "stop/resume 以 admitSessionCorePrecheck 为闸门，allowed 后调用 main 注入的 Host 控制端口；resume 只传 main-owned 默认 link 的 workspacePath。",
           "constraints": [
             "不声称 dispatched",
-            "不新增第二效果 owner"
+            "不新增第二效果 owner",
+            "renderer workspaceRoot 不作 authority"
           ]
         },
         {

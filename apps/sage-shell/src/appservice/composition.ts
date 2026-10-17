@@ -1043,12 +1043,25 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async resumeSession(request: { readonly matterRef: string, readonly workspaceRoot: string }): Promise<Response> {
       const resume = options.sessionResume
+      // ADR-0250 / ADR-0370: the renderer-submitted root is a transport hint, never authority.
+      // The Host uses this value as the cwd when it must create the matter's session, so it must
+      // be the main-owned default link's path — the same one the authority front just verified.
+      const links = options.matterLinks?.()
+      const defaults = links?.state === 'read'
+        ? links.links.filter((link) => link.matterRef === request.matterRef && link.isDefault)
+        : []
+      const workspaceRoot = defaults.length === 1 ? defaults[0]?.workspacePath : undefined
       const outcome = await runSessionControl(
         options,
         'session.resume',
         request.matterRef,
-        resume === undefined ? undefined : () => resume({ matterRef: request.matterRef, workspaceRoot: request.workspaceRoot }),
-        { unavailable: 'session-resume-unavailable', failed: 'session-resume-failed' },
+        resume === undefined || workspaceRoot === undefined
+          ? undefined
+          : () => resume({ matterRef: request.matterRef, workspaceRoot }),
+        {
+          unavailable: resume === undefined ? 'session-resume-unavailable' : 'session-workspace-unavailable',
+          failed: 'session-resume-failed',
+        },
       )
       return serviceJson(outcome, 200)
     },
