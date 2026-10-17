@@ -557,7 +557,7 @@ describe('T05 first cut: the session family evaluates the real identity step (AD
       matterRef: 'matter:active',
     })).json()).toEqual({
       state: 'refused',
-      code: 'session-stop-outcome-unknown',
+      code: 'protected-effect-outcome-unknown',
       paused: true,
       drained: [],
       consumed: [],

@@ -155,6 +155,47 @@ test('current 64-route registry matches source without claiming product availabi
   assert.match(result.note, /evaluates the real Identity \/ Policy step for the registered session\.send/)
   assert.match(result.note, /carries the Capability Registry at its kernel-sealed published face \(C2D\.2A; first-party publication, ADR-0285\)/)
   assert.match(result.note, /The first session-prompt target publication \(T05 mid\)/)
+  assert.match(result.note, /stop\/resume ride the session-family front authority chain/)
+})
+
+// P1-T4 (ADR-0370): stop/resume admitted through the front authority chain and the injected
+// channel port. Each mutation below must turn the gate red.
+test('stop/resume front-authority admission is pinned by its exact source facts', () => {
+  const dropPrecheck = baseline.compositionText.replace(
+    'const precheck = await admitSessionCorePrecheck({',
+    'const precheck = await admitSessionCorePrecheckDisabled({',
+  )
+  expectNamedFailure(check({ compositionText: dropPrecheck }), 'runSessionControl must call admitSessionCorePrecheck')
+
+  const dropHelper = baseline.compositionText.replace(
+    `const outcome = await runSessionControl(
+        options,
+        'session.stop',`,
+    `const outcome = await runSessionControlSkipped(
+        options,
+        'session.stop',`,
+  )
+  expectNamedFailure(check({ compositionText: dropHelper }), 'stopSession must call runSessionControl')
+
+  const rootLeak = baseline.compositionText.replace(
+    '() => resume({ matterRef: request.matterRef, workspaceRoot })',
+    '() => resume({ matterRef: request.matterRef, workspaceRoot: request.workspaceRoot })',
+  )
+  expectNamedFailure(check({ compositionText: rootLeak }), 'resumeSession must not pass renderer workspaceRoot as cwd')
+
+  const wrongCode = baseline.compositionText.replaceAll(
+    "unknown: 'protected-effect-outcome-unknown'",
+    "unknown: 'session-control-outcome-unknown'",
+  )
+  expectNamedFailure(check({ compositionText: wrongCode }), 'unsettled outcome must use protected-effect-outcome-unknown')
+
+  const matrix = JSON.parse(baseline.matrixText)
+  matrix.routes.find((route) => route.path === '/.sage/session/stop').currentAuthority = {
+    status: 'compliant',
+    mode: 'protected-effect-admission-unavailable-first',
+  }
+  expectNamedFailure(check({ matrixText: JSON.stringify(matrix) }),
+    'currentAuthority must be compliant/session-control-front-authority-admission')
 })
 
 test('malformed or missing matrix fails closed', () => {

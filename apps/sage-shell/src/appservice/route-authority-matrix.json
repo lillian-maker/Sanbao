@@ -662,7 +662,7 @@
       "unsupportedOperations": [],
       "currentAuthority": {
         "status": "compliant",
-        "mode": "protected-effect-admission-unavailable-first"
+        "mode": "session-control-front-authority-admission"
       }
     },
     {
@@ -692,7 +692,7 @@
       "unsupportedOperations": [],
       "currentAuthority": {
         "status": "compliant",
-        "mode": "protected-effect-admission-unavailable-first"
+        "mode": "session-control-front-authority-admission"
       }
     },
     {

@@ -1045,7 +1045,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         'session.stop',
         request.matterRef,
         stop === undefined ? undefined : () => stop({ matterRef: request.matterRef }),
-        { unavailable: 'session-stop-unavailable', unknown: 'session-stop-outcome-unknown' },
+        { unavailable: 'session-stop-unavailable', unknown: 'protected-effect-outcome-unknown' },
       )
       return serviceJson(outcome, 200)
     },
@@ -1068,7 +1068,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           : () => resume({ matterRef: request.matterRef, workspaceRoot }),
         {
           unavailable: resume === undefined ? 'session-resume-unavailable' : 'session-workspace-unavailable',
-          unknown: 'session-resume-outcome-unknown',
+          unknown: 'protected-effect-outcome-unknown',
         },
       )
       return serviceJson(outcome, 200)
