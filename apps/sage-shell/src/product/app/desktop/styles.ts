@@ -142,6 +142,16 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .workspace-create-dir-row small { min-width: 0; font-size: 11px; color: var(--sage-faint); overflow-wrap: anywhere; }
 .sage-desktop .workspace-create > .text-button[aria-label="创建工作区"] { align-self: flex-start; min-height: var(--sage-density-control-min-height); border: 1px solid var(--sage-border); }
 .sage-desktop .workspace-create-note { margin: 0; font-size: 12px; color: var(--sage-muted); overflow-wrap: anywhere; }
+/* P1-T2: first-matter creation panel. Geometry only; palette/density come from the closed tokens. */
+.sage-desktop .new-matter { display: flex; flex-direction: column; gap: 8px; margin-top: 10px; padding: 12px 14px; border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); min-width: 0; }
+.sage-desktop .new-matter h2 { margin: 0; font-size: 13px; font-weight: 500; color: var(--sage-ink); }
+.sage-desktop .new-matter-field { display: flex; flex-direction: column; gap: 4px; min-width: 0; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .new-matter-field textarea, .sage-desktop .new-matter-field input { width: 100%; min-width: 0; padding: 6px 9px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; resize: vertical; }
+.sage-desktop .new-matter-field textarea:focus-visible, .sage-desktop .new-matter-field input:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 1px; }
+.sage-desktop .new-matter-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sage-desktop .new-matter-card { display: flex; flex-direction: column; gap: 4px; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; font-size: 12px; color: var(--sage-muted); min-width: 0; }
+.sage-desktop .new-matter-card p { margin: 0; overflow-wrap: anywhere; }
+.sage-desktop .new-matter-note { margin: 0; font-size: 12px; color: var(--sage-muted); overflow-wrap: anywhere; }
 /* T03-D search page: geometry only, palette from product/theme-tokens.ts. Every block is
    min-width:0 with overflow-wrap:anywhere so an opaque ref or snippet reflows at 320px instead of
    widening the page. */

@@ -16,6 +16,7 @@ import { createDesktopMatterGroup, removeDesktopMatterGroup, renameDesktopMatter
 import { describeControlRefusal } from './session-controls.js'
 import { DesktopSettingsView } from './settings-view.js'
 import { useDesktopSession, type DesktopReadState } from './session-controller.js'
+import { NewMatterPanel } from './new-matter.js'
 import type { DesktopClarificationAnswer, DesktopPlans, DesktopSession } from './session.js'
 import type { DesktopArtifacts } from './client.js'
 import { listDesktopFileCandidates, type DesktopFileCandidate } from './files.js'
@@ -153,6 +154,7 @@ function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }:
   const [linkBusy, setLinkBusy] = useState(false)
   const [linkNote, setLinkNote] = useState('')
   const [newGroupName, setNewGroupName] = useState('')
+  const [newMatterOpen, setNewMatterOpen] = useState(false)
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   useEffect(() => {
@@ -220,7 +222,11 @@ function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }:
       : <div className="matter-roster" aria-label="事项名册">
         <p className="control-note" role="status">{`待我处理 ${String(matterList.counts.action)} · 进行中 ${String(matterList.counts.inProgress)} · 验收 ${String(matterList.counts.acceptance)}`}</p>
         {matterList.items.length === 0
-          ? <p className="workspace-note" role="status">当前没有事项。</p>
+          ? <div className="workspace-note" role="status">
+            <span>当前没有事项。</span>
+            <button type="button" className="text-button" aria-label="新建事项"
+              disabled={refresh === undefined} onClick={() => setNewMatterOpen(true)}>＋ 新建事项</button>
+          </div>
           : <ul className="workspace-list" aria-label="事项列表">{matterList.items.map(item => <li key={item.itemId} className="matter-row" data-matter-partition={item.partition}>
             <strong>{item.title}</strong>
             <span className="control-item-badge">{item.partition === 'action' ? '待我处理' : item.partition === 'in-progress' ? '进行中' : '验收'}</span>
@@ -266,6 +272,11 @@ function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }:
           {linkNote !== '' ? <p className="workspace-note" role="status">{linkNote}</p> : null}
         </div> : null}
       </div>)}
+    {newMatterOpen
+      ? <NewMatterPanel
+        onCreated={() => { setNewMatterOpen(false); refresh?.() }}
+        onCancel={() => setNewMatterOpen(false)} />
+      : null}
     {matterAdmin !== undefined && (matterAdmin.state !== 'read'
       ? <p className="workspace-note" role="status">事项管理读取不可用；不据此断言无归档记录。</p>
       : <details className="matter-drawer matter-admin-drawer">

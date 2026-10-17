@@ -1,0 +1,245 @@
+/** P1-T2: the first-matter creation flow.
+ *
+ * The draft chain already exists in main (`/.sage/draft/create → update → prepare-confirm →
+ * convert`); the default desktop never consumed it. This panel is the only place that walks the
+ * chain, in order, with the user's own three required fields. Every refusal is named and carries
+ * the next step; nothing is optimistically shown as created.
+ */
+import { useState, type ReactNode } from 'react'
+import type { ActionConfirmationCard } from '../../../appservice/action-confirmations.js'
+import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+
+const PATHS = {
+  create: '/.sage/draft/create',
+  update: '/.sage/draft/update',
+  prepare: '/.sage/draft/prepare-confirm',
+  convert: '/.sage/draft/convert',
+  reconcile: '/.sage/draft/reconcile',
+} as const
+
+interface Fields {
+  readonly goal: string
+  readonly deliverable: string
+  readonly responsibility: string
+  readonly projectRef: string
+}
+
+const EMPTY_FIELDS: Fields = { goal: '', deliverable: '', responsibility: '', projectRef: '' }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+async function post(path: string, body: Record<string, unknown>): Promise<unknown> {
+  try {
+    const response = await fetch(path, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const parsed: unknown = await response.json().catch(() => undefined)
+    return parsed
+  } catch {
+    return undefined
+  }
+}
+
+/** The closed draft-status shape: a malformed body never becomes a draft id. */
+function draftIdOf(value: unknown): string | null {
+  if (!isRecord(value) || value.state !== 'unlocked' || !Array.isArray(value.drafts)) return null
+  const first = value.drafts[0]
+  return isRecord(first) && typeof first.draftId === 'string' && first.draftId !== '' ? first.draftId : null
+}
+
+function failureOf(value: unknown, fallback: string): { readonly code: string, readonly stage: string | null, readonly retryable: boolean | null } {
+  if (!isRecord(value)) return { code: fallback, stage: null, retryable: null }
+  const code = typeof value.code === 'string' && value.code !== '' ? value.code : fallback
+  return {
+    code,
+    stage: typeof value.stage === 'string' ? value.stage : null,
+    retryable: typeof value.retryable === 'boolean' ? value.retryable : null,
+  }
+}
+
+/** The named next step for the refusals this flow can actually produce. */
+function nextStepOf(code: string): string {
+  switch (code) {
+    case 'locked': return '当前未登录；请先在账号菜单登录后重试。'
+    case 'protected-effect-unavailable': return '创建暂不可用；可稍后重试。'
+    case 'protected-effect-denied': return '当前身份没有创建事项的授权。'
+    case 'confirmation-required':
+    case 'confirmation-stale': return '确认卡已失效；请重新生成确认卡。'
+    case 'confirmation-consumed': return '这张确认卡已使用过；请重新生成确认卡。'
+    case 'outcome-unknown':
+    case 'unknown': return '结果未知：只能核对同一操作，不要重复提交。'
+    default: return '本次未创建；请按原因码处理或稍后重试。'
+  }
+}
+
+type Step =
+  | { readonly kind: 'form' }
+  | { readonly kind: 'confirm', readonly draftId: string, readonly card: ActionConfirmationCard }
+  | { readonly kind: 'unknown', readonly draftId: string, readonly correlation: string }
+  | { readonly kind: 'done', readonly matterRef: string }
+
+export interface NewMatterPanelProps {
+  readonly onCreated: (matterRef: string) => void
+  readonly onCancel: () => void
+}
+
+export function NewMatterPanel({ onCreated, onCancel }: NewMatterPanelProps): ReactNode {
+  const [fields, setFields] = useState<Fields>(EMPTY_FIELDS)
+  const [step, setStep] = useState<Step>({ kind: 'form' })
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+
+  const patch = (key: keyof Fields, value: string): void => {
+    setFields((current) => ({ ...current, [key]: value }))
+  }
+  const incomplete = fields.goal.trim() === '' || fields.deliverable.trim() === '' || fields.responsibility.trim() === ''
+
+  const fail = (code: string, stage?: string | null): void => {
+    setNote(`未完成（${code}${stage === null || stage === undefined ? '' : ` · ${stage}`}）：${nextStepOf(code)}`)
+  }
+
+  const submit = async (): Promise<void> => {
+    if (busy || incomplete) return
+    setBusy(true)
+    setNote('')
+    try {
+      const created = await post(PATHS.create, { rawInput: fields.goal })
+      if (isRecord(created) && created.state === 'locked') {
+        fail('locked')
+        return
+      }
+      const draftId = draftIdOf(created)
+      if (draftId === null) {
+        const failure = failureOf(created, 'draft-create-unavailable')
+        fail(failure.code, failure.stage)
+        return
+      }
+      const updated = await post(PATHS.update, {
+        draftId,
+        fields: {
+          goal: fields.goal,
+          deliverable: fields.deliverable,
+          responsibility: fields.responsibility,
+          ...(fields.projectRef.trim() === '' ? {} : { projectRef: fields.projectRef }),
+        },
+      })
+      if (draftIdOf(updated) !== draftId) {
+        const failure = failureOf(updated, 'draft-update-unavailable')
+        fail(failure.code, failure.stage)
+        return
+      }
+      const prepared = await post(PATHS.prepare, { draftId })
+      if (!isRecord(prepared) || prepared.state !== 'prepared' || !isRecord(prepared.card)
+        || typeof prepared.card.confirmationId !== 'string' || prepared.card.confirmationId === '') {
+        const failure = failureOf(prepared, 'confirmation-unavailable')
+        fail(failure.code, failure.stage)
+        return
+      }
+      setStep({ kind: 'confirm', draftId, card: prepared.card as unknown as ActionConfirmationCard })
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const confirm = async (draftId: string, confirmationId: string): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    setNote('')
+    try {
+      const outcome = await post(PATHS.convert, { draftId, confirmationId })
+      if (isRecord(outcome) && outcome.state === 'converted'
+        && typeof outcome.matterRef === 'string' && outcome.matterRef !== '') {
+        setStep({ kind: 'done', matterRef: outcome.matterRef })
+        onCreated(outcome.matterRef)
+        return
+      }
+      if (isRecord(outcome) && outcome.state === 'unknown' && typeof outcome.correlation === 'string') {
+        setStep({ kind: 'unknown', draftId, correlation: outcome.correlation })
+        setNote('结果未知：创建可能已生效。只能核对同一操作，严禁重复提交。')
+        return
+      }
+      const failure = failureOf(outcome, 'draft-convert-unavailable')
+      fail(failure.code, failure.stage)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const reconcile = async (draftId: string): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    try {
+      const outcome = await post(PATHS.reconcile, { draftId })
+      if (isRecord(outcome) && outcome.state === 'settled'
+        && typeof outcome.matterRef === 'string' && outcome.matterRef !== '') {
+        setStep({ kind: 'done', matterRef: outcome.matterRef })
+        onCreated(outcome.matterRef)
+        return
+      }
+      if (isRecord(outcome) && outcome.state === 'failed') {
+        setNote(`核对结论：未创建（${typeof outcome.code === 'string' ? outcome.code : 'failed'}）。可返回修改后重新提交。`)
+        setStep({ kind: 'form' })
+        return
+      }
+      setNote('核对仍未确认：保持只读，稍后再核对；不要重复提交。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <section className="new-matter" aria-label="新建事项">
+    <h2>新建事项</h2>
+    {step.kind === 'form' ? <>
+      <label className="new-matter-field">目标（必填）
+        <textarea rows={3} value={fields.goal} onChange={(event) => patch('goal', event.target.value)} />
+      </label>
+      <label className="new-matter-field">交付物（必填）
+        <textarea rows={2} value={fields.deliverable} onChange={(event) => patch('deliverable', event.target.value)} />
+      </label>
+      <label className="new-matter-field">责任人（必填）
+        <input type="text" value={fields.responsibility} onChange={(event) => patch('responsibility', event.target.value)} />
+      </label>
+      <label className="new-matter-field">项目（可选）
+        <input type="text" value={fields.projectRef} onChange={(event) => patch('projectRef', event.target.value)} />
+      </label>
+      <div className="new-matter-actions">
+        <button type="button" className="primary-button" aria-label="生成确认卡" disabled={busy || incomplete} onClick={() => { void submit() }}>生成确认卡</button>
+        <button type="button" className="text-button" aria-label="取消新建事项" disabled={busy} onClick={onCancel}>取消</button>
+      </div>
+    </> : null}
+    {step.kind === 'confirm' ? <>
+      <div className="new-matter-card" aria-label="创建确认卡">
+        <p>对象：{step.card.target.matterRef}</p>
+        <p>动作：{step.card.action.type}（{step.card.action.scope === 'matter' ? '整个事项' : '当前修订'}）</p>
+        <p>前提：{step.card.prerequisites.map((entry) => `${entry.name}=${entry.state}`).join('；')}</p>
+        <p>费用：不可预估</p>
+        <p>确认只表示允许本次派发，不代表外部效果已发生。</p>
+      </div>
+      <div className="new-matter-actions">
+        <button type="button" className="primary-button" aria-label="确认创建事项" disabled={busy}
+          onClick={() => { void confirm(step.draftId, step.card.confirmationId) }}>确认创建</button>
+        <button type="button" className="text-button" aria-label="返回修改" disabled={busy} onClick={() => setStep({ kind: 'form' })}>返回修改</button>
+      </div>
+    </> : null}
+    {step.kind === 'unknown' ? <>
+      <p className="new-matter-note" role="status">结果未知：创建可能已生效。只能核对同一操作，严禁重复提交。</p>
+      <div className="new-matter-actions">
+        <button type="button" className="text-button" aria-label="核对创建结果" disabled={busy}
+          onClick={() => { void reconcile(step.draftId) }}>核对创建结果</button>
+      </div>
+    </> : null}
+    {step.kind === 'done' ? <>
+      <p className="new-matter-note" role="status">事项已创建：{step.matterRef}</p>
+      <div className="new-matter-actions">
+        <button type="button" className="text-button" aria-label="完成新建事项" onClick={onCancel}>完成</button>
+      </div>
+    </> : null}
+    {note !== '' ? <p className="new-matter-note" role="status">{note}</p> : null}
+  </section>
+}

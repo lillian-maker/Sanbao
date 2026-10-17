@@ -12904,6 +12904,39 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0368",
+      "title": "ADR-0368 · 桌面首个事项创建——复用 draft 四步链，不新造接口",
+      "status": "proposed（实现已落地；ADR 状态待用户复核）",
+      "date": "2026-10-18",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "首个事项创建由独立 new-matter.tsx 承载，page.tsx 只接入口与刷新回调。",
+          "constraints": [
+            "不扩大 page.tsx",
+            "面板关闭即丢弃未提交输入"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "严格复用 draft create/update/prepare-confirm/convert 四步链，不新增接口。",
+          "constraints": [
+            "三字段必填 + 可选 projectRef",
+            "确认卡后才 convert"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "仅 converted 且 matterRef 非空算成功；unknown 只允许 reconcile。",
+          "constraints": [
+            "禁止 unknown 重试",
+            "locked 提示登录",
+            "其他拒绝具名 code/stage"
+          ]
+        }
+      ]
     }
   ]
 }
