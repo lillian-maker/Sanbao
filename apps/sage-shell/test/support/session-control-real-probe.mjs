@@ -1,0 +1,228 @@
+/**
+ * P1-T12 real-machine session-control probe.
+ *
+ * This boots the REAL Electron main process (lib/main/index.js), the real Host and the real
+ * `/.sage/*` routes in a fresh SAGE_ROOT. It does not serve a fixture document and does not
+ * inject a fake bridge. Every case either reports a real reading or a named blocker. It never
+ * turns a missing prerequisite into a pass.
+ *
+ * Blockers are honest facts, not skips: identity-signed-out, no-active-matter, no-executing-turn,
+ * no-pending-input, send-refused, resume-refused, unknown-not-injectable.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+import { app, BrowserWindow } from 'electron'
+
+const root = process.env.SAGE_SESSION_CONTROL_PROBE_ROOT
+if (root === undefined || root.length === 0) throw new Error('SAGE_SESSION_CONTROL_PROBE_ROOT is required')
+process.env.SAGE_ROOT = root
+
+const { ensureSageDirectoriesSync, resolveSagePaths } = await import('../../lib/profile/paths.js')
+const paths = resolveSagePaths({ home: homedir(), platform: process.platform, root })
+ensureSageDirectoriesSync(paths)
+app.setPath('userData', paths.electronUserDataDir)
+app.setPath('sessionData', paths.sessionDataDir)
+app.setPath('crashDumps', paths.crashDumpsDir)
+app.setAppLogsPath(paths.logsDir)
+app.disableHardwareAcceleration()
+app.on('window-all-closed', () => {})
+
+const RESULT_PREFIX = 'SAGE_SESSION_CONTROL_RESULT '
+const WATCHDOG_MS = 90_000
+const evidence = {
+  booted: false,
+  bootstrap: null,
+  state: null,
+  cases: [],
+  cleanup: { hostExitRequested: false, forceExitUsed: false },
+  fatal: null,
+}
+let window
+let finished = false
+let forceExit
+const watchdog = setTimeout(() => finish(new Error('session-control probe exceeded 90 seconds')), WATCHDOG_MS)
+
+const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
+const evaluate = (source) => window.webContents.executeJavaScript(source)
+
+async function route(path, init) {
+  const answer = await evaluate(`fetch(${JSON.stringify(path)}, ${JSON.stringify(init ?? {})}).then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }))`)
+  return answer
+}
+
+async function readState() {
+  const answer = await route('/.sage/state')
+  return answer.status === 200 && answer.body !== null && typeof answer.body === 'object' ? answer.body : null
+}
+
+async function waitForWindow(deadlineMs) {
+  const start = Date.now()
+  while (Date.now() - start < deadlineMs) {
+    const candidate = BrowserWindow.getAllWindows()[0]
+    if (candidate !== undefined && !candidate.isDestroyed()) return candidate
+    await delay(100)
+  }
+  return undefined
+}
+
+async function waitForLoaded(target) {
+  if (!target.webContents.isLoading()) return
+  await new Promise((resolve) => target.webContents.once('did-finish-load', resolve))
+}
+
+function blocked(id, reason, detail) {
+  evidence.cases.push({ id, status: 'blocked', reason, evidence: detail ?? null })
+}
+
+function passed(id, readings) {
+  evidence.cases.push({ id, status: 'passed', readings })
+}
+
+async function pollPaused(deadlineMs) {
+  const start = Date.now()
+  while (Date.now() - start <= deadlineMs) {
+    const state = await readState()
+    if (state?.sessionChannel?.paused === true) return Date.now() - start
+    await delay(100)
+  }
+  return null
+}
+
+async function runCases(state) {
+  const active = state?.activeContext
+  if (active?.state !== 'active') {
+    blocked('stop-paused', 'no-active-matter', { activeContext: active?.state ?? null })
+    blocked('resume-dispatch', 'no-active-matter')
+    blocked('unknown-reconcile', 'unknown-not-injectable')
+    return
+  }
+  const matterRef = active.matterId
+  const workspace = Array.isArray(state.workspaces?.entries)
+    ? state.workspaces.entries.find((entry) => entry?.workspaceId === active.workspaceRef)
+    : undefined
+  const workspaceRoot = typeof workspace?.path === 'string' ? workspace.path : undefined
+  evidence.state = {
+    activeContext: { state: active.state, matterId: matterRef, workspaceRef: active.workspaceRef },
+    workspacePathKnown: workspaceRoot !== undefined,
+    session: state.sessionChannel === null || state.sessionChannel === undefined
+      ? null
+      : {
+          execution: state.sessionChannel.execution ?? null,
+          paused: state.sessionChannel.paused === true,
+          pending: Array.isArray(state.sessionChannel.pending) ? state.sessionChannel.pending.length : null,
+        },
+  }
+
+  // Case 1: a running turn stops within 2 seconds.
+  if (state.sessionChannel?.execution !== 'executing') {
+    blocked('stop-paused', 'no-executing-turn', { execution: state.sessionChannel?.execution ?? null })
+  } else {
+    const startedAt = Date.now()
+    const stop = await route('/.sage/session/stop', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ matterRef }),
+    })
+    const elapsed = await pollPaused(2_000)
+    if (elapsed === null) {
+      evidence.cases.push({ id: 'stop-paused', status: 'failed', reason: 'paused-not-observed', readings: { elapsedMs: Date.now() - startedAt, stop: stop.body } })
+    } else {
+      passed('stop-paused', { elapsedMs: elapsed, stop: stop.body })
+    }
+  }
+
+  // Case 2: resume after stop dispatches at least one pending input.
+  if (workspaceRoot === undefined) {
+    blocked('resume-dispatch', 'no-trusted-workspace')
+  } else {
+    let current = await readState()
+    if (current?.sessionChannel?.paused !== true) {
+      await route('/.sage/session/stop', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ matterRef }),
+      })
+      current = await readState()
+    }
+    let pending = Array.isArray(current?.sessionChannel?.pending) ? current.sessionChannel.pending.length : 0
+    let enqueue = null
+    if (pending === 0) {
+      // A paused send is a deferred local record: it creates the pending item without a model turn.
+      const sent = await route('/.sage/session/send', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ matterRef, workspaceRoot, text: 'P1-T12 real probe pending input', mode: 'queue' }),
+      })
+      enqueue = sent.body
+      if (sent.body?.state !== 'deferred') {
+        blocked('resume-dispatch', 'send-refused', sent.body)
+        blocked('unknown-reconcile', 'unknown-not-injectable')
+        return
+      }
+      pending = 1
+    }
+    const resumed = await route('/.sage/session/resume', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ matterRef, workspaceRoot }),
+    })
+    const body = resumed.body
+    const dispatched = Array.isArray(body?.dispatched) ? body.dispatched.length : 0
+    if ((body?.state === 'resumed' || body?.state === 'interrupted') && dispatched > 0) {
+      passed('resume-dispatch', { pendingBefore: pending, enqueue, resume: body })
+    } else {
+      blocked('resume-dispatch', 'resume-refused', body)
+    }
+  }
+
+  // Case 3: a thrown prompt is not injectable through the real route without fault injection.
+  blocked('unknown-reconcile', 'unknown-not-injectable', {
+    note: 'The unknown path requires a real bridge throw; this probe does not inject faults. Unit specs cover the reconcile gate.',
+  })
+}
+
+async function run() {
+  await import('../../lib/main/index.js')
+  await app.whenReady()
+  const target = await waitForWindow(60_000)
+  if (target === undefined) throw new Error('the Sage window did not appear')
+  window = target
+  await waitForLoaded(target)
+  evidence.booted = true
+
+  const bootstrap = await route('/.sage/bootstrap')
+  evidence.bootstrap = bootstrap.body
+  if (bootstrap.status !== 200 || bootstrap.body?.auth?.status !== 'signed-in') {
+    blocked('stop-paused', 'identity-signed-out', { bootstrap: bootstrap.body })
+    blocked('resume-dispatch', 'identity-signed-out')
+    blocked('unknown-reconcile', 'unknown-not-injectable')
+    return
+  }
+  const state = await readState()
+  if (state === null) {
+    blocked('stop-paused', 'state-unavailable')
+    blocked('resume-dispatch', 'state-unavailable')
+    blocked('unknown-reconcile', 'unknown-not-injectable')
+    return
+  }
+  await runCases(state)
+}
+
+function finish(error) {
+  if (finished) return
+  finished = true
+  clearTimeout(watchdog)
+  if (error) evidence.fatal = `${error?.name ?? 'Error'}: ${String(error?.message ?? error).slice(0, 300)}`
+  evidence.cleanup.hostExitRequested = true
+  writeFileSync(1, `${RESULT_PREFIX}${JSON.stringify(evidence)}\n`)
+  if (window !== undefined && !window.isDestroyed()) window.destroy()
+  app.quit()
+  forceExit = setTimeout(() => {
+    evidence.cleanup.forceExitUsed = true
+    app.exit(2)
+  }, 10_000)
+  forceExit.unref?.()
+}
+
+run().then(() => finish(), finish)

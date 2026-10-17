@@ -60,3 +60,11 @@ source: human+ai
 - `pnpm exec tsc --noEmit` → 退出码 0。
 - 覆盖：unknown 项保持 `dispatching`；第二次 resume 无 queue 迹时复用同一 requestId 重派；queue 有迹时标 `submitted` 且不再派发；快照不可用答 `session-resume-reconcile-unavailable` 且零派发；React 路径把 unknown 映射为 uncertain；legacy 路径对两个 code 显示「未再次派发」的核对句。
 - 未证明：真实 bridge 断连/超时场景未跑，只注入了等价 throw。真实基座的 rpcId 去重只由 ADR-0236 的既有证据支持，未在本轮重跑。P1-T11 之前遗留的无 `dispatchRequestId` 的 `dispatching` 项无法对账，会持续答 `session-resume-reconcile-unavailable`。
+
+## P1-T12 真机探针读数
+
+- 探针：`apps/sage-shell/test/support/session-control-real-probe.mjs`，由 `test/session-control-real.spec.ts` 启动。
+- 真实 Electron main + Host 在全新 0700 root 启动：`booted=true`，`bootstrap.runtime.status=ready`，`auth.status=signed-out`，`identityFailure=null`。
+- 三条 case 均按名 blocked：`stop-paused=identity-signed-out`、`resume-dispatch=identity-signed-out`、`unknown-reconcile=unknown-not-injectable`。**需要真实登录与模型凭据，未运行。**
+- 清理：`hostExitRequested=true`、`forceExitUsed=false`、`fatal=null`；探针退出后按临时 root 扫描 `ps`，无孤儿进程。
+- 未证明：真实长任务 2 秒内 paused、stop 后 resume 的非空 dispatched、unknown 后的真实对账；三者均需要真实身份、事项/工作区与模型凭据。探针不使用 fake bridge。
