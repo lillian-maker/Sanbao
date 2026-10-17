@@ -70,26 +70,52 @@ export function createSessionPromptCompatibilityPort(
   // the wiring probe in tests can observe it) instead of only per request.
   const bundleOk = options.requirementBundle.ok
   const publicationOk = options.matrixPublication.ok
+  // P1-T25: branch-level diagnosis behind the existing SAGE_DISPATCH_PROBE switch. It prints one
+  // line per unavailable branch and never changes the returned admission result.
+  const probe = process.env.SAGE_DISPATCH_PROBE === '1'
+  const probeBranch = (branch: string, detail: Readonly<Record<string, unknown>> = {}): void => {
+    if (probe) console.error('COMPATIBILITY-PROBE', JSON.stringify({ branch, ...detail }))
+  }
   return async ({ intent, context, identityPolicy }) => {
     const bundle = options.requirementBundle
     const publication = options.matrixPublication
     const observation = options.runtimeObservation()
-    if (!bundleOk || !publicationOk || !bundle.ok || !publication.ok || observation === undefined) return { state: 'unavailable' }
+    probeBranch('enter', { operation: intent.operation, matterRef: context.matterRef, revisionRef: context.revisionRef })
+    if (!bundleOk || !publicationOk || !bundle.ok || !publication.ok || observation === undefined) {
+      probeBranch('inputs', {
+        bundleOk, publicationOk,
+        bundleNow: bundle.ok, publicationNow: publication.ok,
+        observed: observation !== undefined,
+      })
+      return { state: 'unavailable' }
+    }
 
     const entry = ACTION_AUTHORITY_TABLE[intent.operation]
-    if (entry === undefined) return { state: 'unavailable' }
+    if (entry === undefined) {
+      probeBranch('authority-entry', { operation: intent.operation })
+      return { state: 'unavailable' }
+    }
     const declaring = bundle.snapshot.entries.filter(candidate => candidate.actionRequirements
       .some(action => action.actionScope === entry.actionScope))
     const requirement = declaring.length === 1 ? declaring[0] : undefined
-    if (requirement === undefined) return { state: 'unavailable' }
+    if (requirement === undefined) {
+      probeBranch('requirement-declaration', { actionScope: entry.actionScope, declaring: declaring.length })
+      return { state: 'unavailable' }
+    }
 
     const targetSemantic = computeTargetSemanticFromRequirement(requirement, observation.descriptor)
 
     const revisionDigest = options.revisionDigest(context.matterRef, context.revisionRef)
-    if (revisionDigest === undefined) return { state: 'unavailable' }
+    if (revisionDigest === undefined) {
+      probeBranch('revision-digest', { matterRef: context.matterRef, revisionRef: context.revisionRef })
+      return { state: 'unavailable' }
+    }
 
     const policy = loadOrganizationPolicy({ policyPath: options.authority.policyPath, readFileBytes: options.authority.readFileBytes })
-    if (policy.kind !== 'loaded') return { state: 'unavailable' }
+    if (policy.kind !== 'loaded') {
+      probeBranch('policy', { kind: policy.kind })
+      return { state: 'unavailable' }
+    }
 
     // Evaluation instant = the evidence's own observedAt (see the module header). The evidence is
     // observation-stamped, so the kernel window check stays meaningful and never tautological
@@ -103,7 +129,17 @@ export function createSessionPromptCompatibilityPort(
       evaluatedAt,
       matrixId: publication.matrixId,
     })
-    if (matrix.kind !== 'available') return { state: 'unavailable' }
+    if (matrix.kind !== 'available') {
+      probeBranch('matrix', {
+        code: matrix.kind === 'unavailable' ? matrix.code : null,
+        reason: matrix.kind === 'unavailable' ? matrix.reason : null,
+        matrixId: publication.matrixId,
+        targetSemanticDigest: targetSemantic.targetSemanticDigest,
+        runtimeDescriptorDigest: observation.descriptor.runtimeDescriptorDigest,
+        evaluatedAt,
+      })
+      return { state: 'unavailable' }
+    }
 
     const issuedAt = options.now()
     const actionIntent = evidenceDigest('urn:sage:action-intent:v1:', [
@@ -173,7 +209,10 @@ export function createSessionPromptCompatibilityPort(
         evaluatedAt,
         revocationSource: publication.revocationSource,
       })
-      if (!built.ok) return { state: 'unavailable' }
+      if (!built.ok) {
+        probeBranch('evaluation-evidence', { reason: built.reason })
+        return { state: 'unavailable' }
+      }
       return {
         state: 'allowed',
         value: {
@@ -190,6 +229,7 @@ export function createSessionPromptCompatibilityPort(
       }
     }
     if (resolved.outcome === 'requires-new-revision') return { state: 'denied' }
+    probeBranch('resolution', { outcome: resolved.outcome })
     return { state: 'unavailable' }
   }
 }

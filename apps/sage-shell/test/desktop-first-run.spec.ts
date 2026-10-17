@@ -61,7 +61,7 @@ function materialize(root: string): void {
   }
 }
 
-async function runProbe(root: string, workspaceDir: string): Promise<{ code: number | null, signal: NodeJS.Signals | null, result: ProbeResult, stderr: string }> {
+async function runProbe(root: string, workspaceDir: string): Promise<{ code: number | null, signal: NodeJS.Signals | null, result: ProbeResult, stderr: string, stdout: string }> {
   return new Promise((resolve, reject) => {
     const env = {
       ...process.env,
@@ -91,7 +91,7 @@ async function runProbe(root: string, workspaceDir: string): Promise<{ code: num
         return
       }
       try {
-        resolve({ code, signal, result: JSON.parse(lines[0]!.slice(prefix.length)) as ProbeResult, stderr })
+        resolve({ code, signal, result: JSON.parse(lines[0]!.slice(prefix.length)) as ProbeResult, stderr, stdout })
       } catch (error) { reject(error) }
     })
   })
@@ -116,11 +116,17 @@ describe('P1-T19 real first-run product loop probe', () => {
       expect(realpathSync(workspaceDir)).toBe(workspaceDir)
 
       materialize(root)
-      const { code, signal, result, stderr } = await runProbe(root, workspaceDir)
+      const { code, signal, result, stderr, stdout } = await runProbe(root, workspaceDir)
       // Vitest suppresses stdout for passing tests; an explicit evidence path keeps the raw
       // readings available without changing what the probe asserts.
       if (process.env.SAGE_FIRST_RUN_EVIDENCE !== undefined) {
         writeFileSync(process.env.SAGE_FIRST_RUN_EVIDENCE, `${JSON.stringify(result, null, 2)}\n`)
+      }
+      if (process.env.SAGE_FIRST_RUN_STDERR !== undefined) {
+        writeFileSync(process.env.SAGE_FIRST_RUN_STDERR, stderr)
+      }
+      if (process.env.SAGE_FIRST_RUN_STDOUT !== undefined) {
+        writeFileSync(process.env.SAGE_FIRST_RUN_STDOUT, stdout)
       }
       console.log('P1-T19 probe result:', JSON.stringify(result))
       const diagnostics = `\nprobe stderr:\n${stderr}`
