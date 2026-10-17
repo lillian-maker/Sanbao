@@ -20,6 +20,8 @@ import { readFileSync } from 'node:fs'
 
 import type { ModelQueueRetryView, ModelQueueStatus } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
+import { readSessionPages, type SessionPageChainEvent } from './session-page-chain.js'
+import { runWindows } from './session-run-window.js'
 
 const PAGE_MESSAGES = 200
 const MAX_RETRIES = 8
@@ -62,28 +64,22 @@ interface RetryFact {
   started: boolean
 }
 
-/** Fold the window's durable records into retry facts + the open-turn boundary. */
-function foldWindow(records: readonly unknown[]): { retries: RetryFact[]; turnOpen: boolean; recovered: boolean } {
+/** Fold the window's durable records into retry facts + the open-turn boundary.
+ *
+ *  A1b: recovery is evidence from the retry's OWN run `[turn/start, next turn/start)`. A message
+ *  in a later run proves nothing about an earlier retry, and `data.turn`, when both sides carry
+ *  it, must agree. */
+function foldWindow(records: readonly SessionPageChainEvent[]): { retries: RetryFact[]; turnOpen: boolean; recovered: boolean } {
   const byId = new Map<string, RetryFact>()
   const order: string[] = []
-  let turnSeen = false
-  let turnEnded = false
-  let lastRetryIndex = -1
-  let lastMessageIndex = -1
-  let index = 0
-  for (const raw of records) {
-    const event = isRecord(raw) && isRecord(raw.event) ? raw.event : isRecord(raw) ? raw : null
-    if (event === null) { index += 1; continue }
-    const type = typeof event.type === 'string' ? event.type : ''
-    const data = isRecord(event.data) ? event.data : null
-    if (type === 'turn/start') {
-      turnSeen = true
-      turnEnded = false
-    } else if (type === 'turn/end') {
-      turnEnded = true
-    } else if (type === 'assistant/message') {
-      lastMessageIndex = index
-    } else if (type === 'llm/retry' && data !== null) {
+  const windows = runWindows(records)
+  let lastRetrySeq = -1
+  let lastRetryTurn: number | null = null
+  for (const window of windows) {
+    for (const event of window.events) {
+      if (event.type !== 'llm/retry') continue
+      const data = isRecord(event.data) ? event.data : null
+      if (data === null) continue
       const retryId = bounded(data.retryId, MAX_ID)
       const turn = intOf(data.turn)
       const attempt = intOf(data.retry)
@@ -99,22 +95,31 @@ function foldWindow(records: readonly unknown[]): { retries: RetryFact[]; turnOp
           delayMs, provider, failureCode,
           started: false,
         })
-        lastRetryIndex = index
+        lastRetrySeq = event.seq
+        lastRetryTurn = turn
       }
-    } else if (type === 'llm/retry-started' && data !== null) {
-      const retryId = bounded(data.retryId, MAX_ID)
+    }
+    for (const event of window.events) {
+      if (event.type !== 'llm/retry-started') continue
+      const data = isRecord(event.data) ? event.data : null
+      const retryId = data === null ? null : bounded(data.retryId, MAX_ID)
       const existing = retryId === null ? undefined : byId.get(retryId)
       if (existing !== undefined) existing.started = true
     }
-    index += 1
   }
   const retries = order.slice(-MAX_RETRIES).map((id) => byId.get(id)!)
-  return {
-    retries,
-    turnOpen: turnSeen && !turnEnded,
-    // A message after the last retry record means the stream recovered → ready (the service fact).
-    recovered: lastRetryIndex >= 0 && lastMessageIndex > lastRetryIndex,
-  }
+  const own = windows.find((window) => lastRetrySeq >= window.runSeq
+    && window.events.some((event) => event.seq === lastRetrySeq))
+  if (own === undefined) return { retries, turnOpen: false, recovered: false }
+  const startSeq = own.events.find((event) => event.type === 'turn/start')?.seq ?? own.runSeq
+  const turnOpen = !own.events.some((event) => event.type === 'turn/end' && event.seq > startSeq)
+  const recovered = own.events.some((event) => {
+    if (event.type !== 'assistant/message' || event.seq <= lastRetrySeq) return false
+    const data = isRecord(event.data) ? event.data : null
+    const turn = data === null ? null : intOf(data.turn)
+    return turn === null || lastRetryTurn === null || turn === lastRetryTurn
+  })
+  return { retries, turnOpen, recovered }
 }
 
 export function createModelQueue(deps: ModelQueueDeps): ModelQueueStore {
@@ -135,23 +140,15 @@ export function createModelQueue(deps: ModelQueueDeps): ModelQueueStore {
       const sessionId = readBindings()[input.matterRef]
       const idle = (): ModelQueueStatus => ({ state: 'read', verdict: 'idle', retries: [], verifyOnly: false, reason: null, at: null })
       if (sessionId === undefined) return { state: 'no-session', verdict: 'idle', retries: [], verifyOnly: false, reason: null, at: null }
-      let answer: unknown
-      try {
-        // A1a: latest cut comes from the Sage-owned observation (omitted throughSeq).
-        answer = await deps.callBridge('session/page', [{ sessionId, maxMessages: PAGE_MESSAGES }])
-      } catch (error) {
-        const code = isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready'
-        return { state: 'unavailable', verdict: 'idle', retries: [], verifyOnly: false, reason: code, at: null }
+      // A1b: one fixed-source walk; a partial or drifting read never yields a verdict.
+      const chain = await readSessionPages({ callBridge: deps.callBridge }, {
+        sessionId, maxMessages: PAGE_MESSAGES,
+      })
+      if (!chain.ok) {
+        const reason = chain.code === 'session-page-chain-unrecognised' ? 'model-queue-unrecognised' : chain.code
+        return { state: 'unavailable', verdict: 'idle', retries: [], verifyOnly: false, reason, at: null }
       }
-      const record = isRecord(answer) ? answer : null
-      if (record === null || record.ok !== true) {
-        const code = record !== null && record.ok === false && typeof record.code === 'string' ? record.code : 'model-queue-unrecognised'
-        return { state: 'unavailable', verdict: 'idle', retries: [], verifyOnly: false, reason: code, at: null }
-      }
-      const result = record.result
-      const records = isRecord(result) && Array.isArray(result.records) ? result.records : null
-      if (records === null) return { state: 'unavailable', verdict: 'idle', retries: [], verifyOnly: false, reason: 'model-queue-unrecognised', at: null }
-      const folded = foldWindow(records)
+      const folded = foldWindow(chain.events)
       const retries: ModelQueueRetryView[] = folded.retries.map((retry) => ({
         retryId: retry.retryId,
         turn: retry.turn,

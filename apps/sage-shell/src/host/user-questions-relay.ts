@@ -48,10 +48,14 @@ export interface RelayQuestionItem {
   readonly intent?: RelayQuestionIntent
 }
 
-/** The pending request handed to the waterfall listener. */
+/** The pending request handed to the waterfall listener.
+ *
+ *  `wait.callId` is the pinned request event's own tool-call identity: it is the only durable
+ *  identity a later page can pair with `tool/result.message.callId` (A1b). */
 export interface RelayQuestionRequest {
   readonly questions: readonly RelayQuestionItem[]
   readonly agent?: { readonly id?: unknown }
+  readonly wait?: { readonly callId?: unknown, readonly timed?: unknown }
   readonly signal?: AbortSignal
 }
 
@@ -73,6 +77,8 @@ export interface RelayPendingRecord {
   readonly sessionId: string
   readonly questions: readonly RelayQuestionItem[]
   readonly raisedAt: string
+  /** The pinned wait's tool-call id when the asker supplied one; never invented. */
+  readonly durableCallId: string | null
 }
 
 export type RelayAnswerOutcome = { readonly ok: true } | { readonly ok: false, readonly code: string }
@@ -194,6 +200,7 @@ export function createUserQuestionsRelay(deps: UserQuestionsRelayDeps): UserQues
     readonly sessionId: string
     readonly questions: readonly RelayQuestionItem[]
     readonly raisedAt: string
+    readonly durableCallId: string | null
     readonly resolve: (payload: RelayAnswerPayload) => void
     readonly reject: (error: Error) => void
     readonly signal?: AbortSignal
@@ -225,6 +232,7 @@ export function createUserQuestionsRelay(deps: UserQuestionsRelayDeps): UserQues
         sessionId: agentId,
         questions,
         raisedAt: deps.now(),
+        durableCallId: isRecord(request.wait) ? boundedText(request.wait.callId, MAX_ID_CHARS) ?? null : null,
         resolve,
         reject,
         ...(request.signal === undefined ? {} : { signal: request.signal }),
@@ -250,7 +258,7 @@ export function createUserQuestionsRelay(deps: UserQuestionsRelayDeps): UserQues
       const pending: RelayPendingRecord[] = []
       for (const entry of entries.values()) {
         if (entry.sessionId !== sessionId) continue
-        pending.push({ requestId: entry.requestId, sessionId: entry.sessionId, questions: entry.questions, raisedAt: entry.raisedAt })
+        pending.push({ requestId: entry.requestId, sessionId: entry.sessionId, questions: entry.questions, raisedAt: entry.raisedAt, durableCallId: entry.durableCallId })
       }
       return { pending }
     },

@@ -26,7 +26,12 @@ afterEach(async () => {
   }
 })
 
-const event = (seq: number, type: string, data?: unknown) => ({ type: 'event', event: { seq, type, ...(data === undefined ? {} : { data }) } })
+const REF = 'F'.repeat(43)
+const event = (seq: number, type: string, data: unknown = {}) => ({ type: 'event', event: { seq, type, data } })
+const page = (records: readonly unknown[]) => {
+  const seqs = records.map((record) => (record as { event?: { seq?: number } }).event?.seq ?? -1)
+  return { ok: true, result: { records, hasMore: false, resolvedThroughSeq: Math.max(-1, ...seqs), sourceRef: REF } }
+}
 
 const question = (overrides: Record<string, unknown> = {}) => ({
   id: 'q1',
@@ -56,7 +61,7 @@ async function harness(options: { readonly session?: boolean, readonly paused?: 
     callBridge: async (endpoint, payload = []) => {
       calls.push({ endpoint, payload })
       if (endpoint === 'session/questions') return questionsResponses.shift() ?? { ok: true, result: { pending: [] } }
-      if (endpoint === 'session/page') return pageResponses.shift() ?? { ok: true, result: { records: [], hasMore: false } }
+      if (endpoint === 'session/page') return pageResponses.shift() ?? page([])
       if (endpoint === 'session/answer') return answerResponses.shift() ?? { ok: true, result: { accepted: true } }
       throw new Error(`unexpected endpoint ${endpoint}`)
     },
@@ -67,13 +72,16 @@ async function harness(options: { readonly session?: boolean, readonly paused?: 
   return { store, calls, questionsResponses, pageResponses, answerResponses, paused }
 }
 
-const pendingAnswer = (requestId: string, questions: readonly unknown[]) => ({ ok: true, result: { pending: [{ requestId, sessionId: 'session-1', raisedAt: '2026-10-03T11:59:00.000Z', questions }] } })
+const pendingAnswer = (requestId: string, questions: readonly unknown[], durableCallId: string | null = null) => ({
+  ok: true,
+  result: { pending: [{ requestId, sessionId: 'session-1', raisedAt: '2026-10-03T11:59:00.000Z', questions, durableCallId }] },
+})
 
 describe('the clarifications store (ticket 034)', () => {
   it('reads the live pending cards with their run binding — questions plus one bounded page, nothing else', async () => {
     const h = await harness()
     h.questionsResponses.push(pendingAnswer('req-1', [question(), question({ id: 'q2', question: '多选？', multiSelect: true })]))
-    h.pageResponses.push({ ok: true, result: { records: [event(10, 'turn/start', { turn: 2 }), event(11, 'request/header', { header: { config: { provider: 'deepseek', model: 'deepseek-chat' } } })], hasMore: false } })
+    h.pageResponses.push(page([event(10, 'turn/start', { turn: 2 }), event(11, 'request/header', { header: { config: { provider: 'deepseek', model: 'deepseek-chat' } } })]))
     const outcome = await h.store.read({ matterRef: 'matter:1' })
     expect(outcome.state).toBe('read')
     expect(outcome.pending).toHaveLength(1)
@@ -110,7 +118,7 @@ describe('the clarifications store (ticket 034)', () => {
   it('answers with one named write and freezes the receipt: a repeat click or a refresh dispatches nothing', async () => {
     const h = await harness()
     h.questionsResponses.push(pendingAnswer('req-1', [question()]))
-    h.pageResponses.push({ ok: true, result: { records: [], hasMore: false } })
+    h.pageResponses.push(page([]))
     await h.store.read({ matterRef: 'matter:1' })
 
     const first = await h.store.answer({ matterRef: 'matter:1', requestId: 'req-1', answers: [{ questionId: 'q1', selected: ['保持当前范围'] }] })
@@ -125,7 +133,7 @@ describe('the clarifications store (ticket 034)', () => {
     expect(h.calls.filter((call) => call.endpoint === 'session/answer')).toHaveLength(1)
 
     h.questionsResponses.push(pendingAnswer('req-1', [question()]))
-    h.pageResponses.push({ ok: true, result: { records: [], hasMore: false } })
+    h.pageResponses.push(page([]))
     const afterRefresh = await h.store.read({ matterRef: 'matter:1' })
     // The card no longer renders live (the receipt owns it) and no write was dispatched by the read.
     expect(afterRefresh.pending).toEqual([])
@@ -136,46 +144,89 @@ describe('the clarifications store (ticket 034)', () => {
   it('settles accepted → effective only on the durable tool result, and accepted → aborted on stop', async () => {
     const h = await harness()
     h.questionsResponses.push(pendingAnswer('req-1', [question()]))
-    h.pageResponses.push({ ok: true, result: { records: [], hasMore: false } })
+    h.pageResponses.push(page([]))
     await h.store.read({ matterRef: 'matter:1' })
     await h.store.answer({ matterRef: 'matter:1', requestId: 'req-1', answers: [{ questionId: 'q1', selected: ['保持当前范围'] }] })
 
     // Still pending at the relay: the receipt stays accepted (never a guessed "answered").
     h.questionsResponses.push(pendingAnswer('req-1', [question()]))
-    h.pageResponses.push({ ok: true, result: { records: [event(10, 'turn/start', { turn: 2 }), event(12, 'tool/call', { turn: 2, step: 1, callId: 'call-9', name: 'ask_user_question', arguments: { questions: [question()] } })], hasMore: false } })
+    h.pageResponses.push(page([event(10, 'turn/start', { turn: 2 }), event(12, 'tool/call', { turn: 2, step: 1, callId: 'call-9', name: 'ask_user_question', arguments: { questions: [question()] } })]))
     const waiting = await h.store.read({ matterRef: 'matter:1' })
     expect(waiting.receipts).toMatchObject([{ requestId: 'req-1', state: 'accepted' }])
 
     // The question is gone and the tool result is in the durable log: effective.
     h.questionsResponses.push({ ok: true, result: { pending: [] } })
-    h.pageResponses.push({ ok: true, result: { records: [event(10, 'turn/start', { turn: 2 }), event(12, 'tool/call', { turn: 2, step: 1, callId: 'call-9', name: 'ask_user_question', arguments: { questions: [question()] } }), event(13, 'tool/result', { turn: 2, step: 1, message: { callId: 'call-9', content: [{ type: 'text', text: '{"answers":[]}' }], isError: false } })], hasMore: false } })
+    h.pageResponses.push(page([event(10, 'turn/start', { turn: 2 }), event(12, 'tool/call', { turn: 2, step: 1, callId: 'call-9', name: 'ask_user_question', arguments: { questions: [question()] } }), event(13, 'tool/result', { turn: 2, step: 1, message: { callId: 'call-9', content: [{ type: 'text', text: '{"answers":[]}' }], isError: false } })]))
     const settled = await h.store.read({ matterRef: 'matter:1' })
     expect(settled.receipts).toMatchObject([{ requestId: 'req-1', state: 'effective', verifyOnly: false }])
     expect(settled.deferred).toEqual([])
 
     // A second matter answers, then stops: gone + paused with no result → aborted (not failed, not retried).
     h.questionsResponses.push(pendingAnswer('req-2', [question()]))
-    h.pageResponses.push({ ok: true, result: { records: [], hasMore: false } })
+    h.pageResponses.push(page([]))
     await h.store.read({ matterRef: 'matter:2' })
     await h.store.answer({ matterRef: 'matter:2', requestId: 'req-2', answers: [{ questionId: 'q1', selected: [], custom: '都不是' }] })
     h.paused.value = true
     h.questionsResponses.push({ ok: true, result: { pending: [] } })
-    h.pageResponses.push({ ok: true, result: { records: [], hasMore: false } })
+    h.pageResponses.push(page([]))
     const aborted = await h.store.read({ matterRef: 'matter:2' })
     expect(aborted.receipts).toMatchObject([{ requestId: 'req-2', state: 'aborted', verifyOnly: true }])
+  })
+
+  it('never settles a new call from an older run that reused the same question id (A1b)', async () => {
+    const h = await harness()
+    // The live wait carries the pinned wait.callId; run 1 asked q1 too and already ended.
+    h.questionsResponses.push(pendingAnswer('req-new', [question()], 'call-new'))
+    h.pageResponses.push(page([
+      event(0, 'turn/start', { turn: 1 }),
+      event(1, 'tool/call', { turn: 1, step: 1, callId: 'call-old', name: 'ask_user_question', arguments: { questions: [question()] } }),
+      event(2, 'tool/result', { turn: 1, step: 1, message: { callId: 'call-old', content: [{ type: 'text', text: '{"answers":[]}' }], isError: false } }),
+      event(3, 'turn/end', { turn: 1, reason: 'completed' }),
+      event(10, 'turn/start', { turn: 2 }),
+      event(11, 'tool/call', { turn: 2, step: 1, callId: 'call-new', name: 'ask_user_question', arguments: { questions: [question()] } }),
+    ]))
+    await h.store.read({ matterRef: 'matter:1' })
+    await h.store.answer({ matterRef: 'matter:1', requestId: 'req-new', answers: [{ questionId: 'q1', selected: ['保持当前范围'] }] })
+
+    // The wait left the relay; only the older run's result exists. q1 is not an identity.
+    h.questionsResponses.push({ ok: true, result: { pending: [] } })
+    h.pageResponses.push(page([
+      event(0, 'turn/start', { turn: 1 }),
+      event(1, 'tool/call', { turn: 1, step: 1, callId: 'call-old', name: 'ask_user_question', arguments: { questions: [question()] } }),
+      event(2, 'tool/result', { turn: 1, step: 1, message: { callId: 'call-old', content: [{ type: 'text', text: '{"answers":[]}' }], isError: false } }),
+      event(3, 'turn/end', { turn: 1, reason: 'completed' }),
+      event(10, 'turn/start', { turn: 2 }),
+      event(11, 'tool/call', { turn: 2, step: 1, callId: 'call-new', name: 'ask_user_question', arguments: { questions: [question()] } }),
+    ]))
+    const held = await h.store.read({ matterRef: 'matter:1' })
+    expect(held.receipts).toMatchObject([{ requestId: 'req-new', state: 'accepted' }])
+
+    // Its own result appears: the same receipt now settles effective.
+    h.questionsResponses.push({ ok: true, result: { pending: [] } })
+    h.pageResponses.push(page([
+      event(0, 'turn/start', { turn: 1 }),
+      event(1, 'tool/call', { turn: 1, step: 1, callId: 'call-old', name: 'ask_user_question', arguments: { questions: [question()] } }),
+      event(2, 'tool/result', { turn: 1, step: 1, message: { callId: 'call-old', content: [{ type: 'text', text: '{"answers":[]}' }], isError: false } }),
+      event(3, 'turn/end', { turn: 1, reason: 'completed' }),
+      event(10, 'turn/start', { turn: 2 }),
+      event(11, 'tool/call', { turn: 2, step: 1, callId: 'call-new', name: 'ask_user_question', arguments: { questions: [question()] } }),
+      event(12, 'tool/result', { turn: 2, step: 1, message: { callId: 'call-new', content: [{ type: 'text', text: '{"answers":[]}' }], isError: false } }),
+    ]))
+    const settled = await h.store.read({ matterRef: 'matter:1' })
+    expect(settled.receipts).toMatchObject([{ requestId: 'req-new', state: 'effective' }])
   })
 
   it('keeps accepted until the durable result actually appears: an ask without a result never flips to effective', async () => {
     const h = await harness()
     h.questionsResponses.push(pendingAnswer('req-1', [question()]))
-    h.pageResponses.push({ ok: true, result: { records: [], hasMore: false } })
+    h.pageResponses.push(page([]))
     await h.store.read({ matterRef: 'matter:1' })
     await h.store.answer({ matterRef: 'matter:1', requestId: 'req-1', answers: [{ questionId: 'q1', selected: ['保持当前范围'] }] })
 
     // The question left the wait, the log shows the ask, but no tool/result yet: the receipt
     // must stay accepted — a call alone is not proof the run took the answer (US-178).
     h.questionsResponses.push({ ok: true, result: { pending: [] } })
-    h.pageResponses.push({ ok: true, result: { records: [event(10, 'turn/start', { turn: 2 }), event(12, 'tool/call', { turn: 2, step: 1, callId: 'call-9', name: 'ask_user_question', arguments: { questions: [question()] } })], hasMore: false } })
+    h.pageResponses.push(page([event(10, 'turn/start', { turn: 2 }), event(12, 'tool/call', { turn: 2, step: 1, callId: 'call-9', name: 'ask_user_question', arguments: { questions: [question()] } })]))
     const waiting = await h.store.read({ matterRef: 'matter:1' })
     expect(waiting.receipts).toMatchObject([{ requestId: 'req-1', state: 'accepted', verifyOnly: false }])
     expect(waiting.deferred).toEqual([])
@@ -184,7 +235,7 @@ describe('the clarifications store (ticket 034)', () => {
   it('keeps a failed submission as an unknown receipt: verify-only, and the repeat click never replays it', async () => {
     const h = await harness()
     h.questionsResponses.push(pendingAnswer('req-1', [question()]))
-    h.pageResponses.push({ ok: true, result: { records: [], hasMore: false } })
+    h.pageResponses.push(page([]))
     await h.store.read({ matterRef: 'matter:1' })
     h.answerResponses.push({ ok: false, code: 'bridge-host-not-ready' })
     const outcome = await h.store.answer({ matterRef: 'matter:1', requestId: 'req-1', answers: [{ questionId: 'q1', selected: ['保持当前范围'] }] })
@@ -196,7 +247,7 @@ describe('the clarifications store (ticket 034)', () => {
     // The relay refusing `question-not-found` is the honest "no longer waiting" — aborted, no retry.
     const h2 = await harness()
     h2.questionsResponses.push(pendingAnswer('req-1', [question()]))
-    h2.pageResponses.push({ ok: true, result: { records: [], hasMore: false } })
+    h2.pageResponses.push(page([]))
     await h2.store.read({ matterRef: 'matter:1' })
     h2.answerResponses.push({ ok: false, code: 'question-not-found' })
     expect(await h2.store.answer({ matterRef: 'matter:1', requestId: 'req-1', answers: [{ questionId: 'q1', selected: ['保持当前范围'] }] }))
@@ -206,14 +257,14 @@ describe('the clarifications store (ticket 034)', () => {
   it('stop mid-wait turns the card into 待继续 and never auto-continues; an answer while paused dispatches nothing', async () => {
     const h = await harness()
     h.questionsResponses.push(pendingAnswer('req-1', [question()]))
-    h.pageResponses.push({ ok: true, result: { records: [event(10, 'turn/start', { turn: 2 })], hasMore: false } })
+    h.pageResponses.push(page([event(10, 'turn/start', { turn: 2 })]))
     const live = await h.store.read({ matterRef: 'matter:1' })
     expect(live.pending).toHaveLength(1)
 
     // The stop ran: cancel aborted the wait at the runtime, the relay has nothing pending, pause holds.
     h.paused.value = true
     h.questionsResponses.push({ ok: true, result: { pending: [] } })
-    h.pageResponses.push({ ok: true, result: { records: [event(10, 'turn/start', { turn: 2 }), event(14, 'turn/end', { reason: 'cancelled' })], hasMore: false } })
+    h.pageResponses.push(page([event(10, 'turn/start', { turn: 2 }), event(14, 'turn/end', { reason: 'cancelled' })]))
     const stopped = await h.store.read({ matterRef: 'matter:1' })
     expect(stopped.pending).toEqual([])
     expect(stopped.deferred).toMatchObject([{ requestId: 'req-1', reason: 'stopped', questions: [{ questionId: 'q1' }] }])
@@ -229,7 +280,7 @@ describe('the clarifications store (ticket 034)', () => {
   it('a question that vanishes without a pause is deferred as gone, not dropped', async () => {
     const h = await harness()
     h.questionsResponses.push(pendingAnswer('req-1', [question()]))
-    h.pageResponses.push({ ok: true, result: { records: [], hasMore: false } })
+    h.pageResponses.push(page([]))
     await h.store.read({ matterRef: 'matter:1' })
     h.questionsResponses.push({ ok: true, result: { pending: [] } })
     const outcome = await h.store.read({ matterRef: 'matter:1' })
@@ -239,7 +290,7 @@ describe('the clarifications store (ticket 034)', () => {
   it('refuses bad answers before any bridge call: unknown request, drifted coverage, undeclared labels, empty signals', async () => {
     const h = await harness()
     h.questionsResponses.push(pendingAnswer('req-1', [question()]))
-    h.pageResponses.push({ ok: true, result: { records: [], hasMore: false } })
+    h.pageResponses.push(page([]))
     await h.store.read({ matterRef: 'matter:1' })
 
     const bad = [
@@ -260,7 +311,7 @@ describe('the clarifications store (ticket 034)', () => {
   it('US-179: the answer write is the only call — custom text rides with the same authority and no matter field is touched', async () => {
     const h = await harness()
     h.questionsResponses.push(pendingAnswer('req-1', [question()]))
-    h.pageResponses.push({ ok: true, result: { records: [], hasMore: false } })
+    h.pageResponses.push(page([]))
     await h.store.read({ matterRef: 'matter:1' })
     const outcome = await h.store.answer({ matterRef: 'matter:1', requestId: 'req-1', answers: [{ questionId: 'q1', selected: [], custom: '都不是，按第三种理解' }] })
     expect(outcome).toMatchObject({ state: 'recorded', receipt: { state: 'accepted' } })

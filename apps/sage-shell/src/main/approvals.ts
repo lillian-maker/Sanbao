@@ -32,6 +32,8 @@ import type {
   ApprovalWithdrawOutcome,
 } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
+import { readSessionPages, type SessionPageChainEvent } from './session-page-chain.js'
+import { runWindows } from './session-run-window.js'
 
 const PAGE_MESSAGES = 200
 const MAX_CARDS = 8
@@ -58,16 +60,27 @@ export interface ApprovalsStore {
 
 interface ReceiptRecord {
   readonly requestId: string
+  /** The wait's own scope, kept to re-find the durable `approval/asked` inside its run. */
+  readonly toolName: string
+  readonly callId: string | null
+  readonly reason: string | null
+  /** The run window the ask was bound to at read time; correlation never crosses it. */
+  readonly runSeq: number | null
   outcome: 'allowed-once' | 'rejected' | 'withdrawn'
   state: ApprovalReceiptState
   readonly submittedAt: string
   code: string | null
 }
 
+/** A live card plus its main-private run binding (never part of the public DTO). */
+interface CardRecord extends ApprovalCardView {
+  readonly runSeq: number | null
+}
+
 interface MatterState {
   readonly receipts: ReceiptRecord[]
   readonly lapsed: ApprovalLapsedView[]
-  lastPending: readonly ApprovalCardView[]
+  lastPending: readonly CardRecord[]
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -82,17 +95,62 @@ function bounded(value: unknown, max: number): string | null {
 
 const DECIDED_OUTCOMES = ['allowed-once', 'rejected', 'cancelled', 'unavailable'] as const
 
-/** One durable decision found in the page's records for our request id, if any. */
-function decidedOf(records: readonly unknown[], requestId: string): (typeof DECIDED_OUTCOMES)[number] | null {
-  for (const raw of records) {
-    if (!isRecord(raw)) continue
-    const event = isRecord(raw.event) ? raw.event : isRecord(raw) ? raw : null
-    const type = event !== null && typeof event.type === 'string' ? event.type : null
-    const data = event !== null && isRecord(event.data) ? event.data : null
-    if (type !== 'approval/decided' || data === null || data.id !== requestId) continue
-    return DECIDED_OUTCOMES.find((candidate) => candidate === data.outcome) ?? null
+interface ApprovalEvidence {
+  /** Durable asked id → its run window and requested scope. */
+  readonly asks: readonly {
+    readonly id: string
+    readonly toolName: string
+    readonly callId: string | null
+    readonly reason: string | null
+    readonly runSeq: number
+  }[]
+  /** Durable decided id → its run window and outcome. */
+  readonly decisions: ReadonlyMap<string, { readonly outcome: (typeof DECIDED_OUTCOMES)[number], readonly runSeq: number }>
+  /** The newest run window without a turn end — the only run a live wait can belong to. */
+  readonly openRunSeq: number | null
+}
+
+/** Correlate by the durable id inside the receipt's own run window.
+ *
+ *  `ApprovalService` mints its own id for `approval/asked` and never exposes it to the answerer;
+ *  the Sage relay's request id is a different domain. Only the run-bound asked→decided pair is
+ *  evidence. Zero or multiple matching asks prove nothing, so the receipt stays accepted. */
+function evidenceOf(events: readonly SessionPageChainEvent[]): ApprovalEvidence {
+  const asks: Array<{
+    readonly id: string
+    readonly toolName: string
+    readonly callId: string | null
+    readonly reason: string | null
+    readonly runSeq: number
+  }> = []
+  const decisions = new Map<string, { outcome: (typeof DECIDED_OUTCOMES)[number], runSeq: number }>()
+  const windows = runWindows(events)
+  const last = windows[windows.length - 1]
+  const openRunSeq = last !== undefined && !last.events.some((event) => event.type === 'turn/end') ? last.runSeq : null
+  for (const window of windows) {
+    for (const event of window.events) {
+      const data = isRecord(event.data) ? event.data : null
+      if (data === null) continue
+      if (event.type === 'approval/asked') {
+        const id = bounded(data.id, MAX_ID_CHARS)
+        const toolName = bounded(data.toolName, MAX_TOOL_CHARS)
+        if (id === null || toolName === null) continue
+        asks.push({
+          id,
+          toolName,
+          callId: data.callId === undefined || data.callId === null ? null : bounded(data.callId, MAX_ID_CHARS),
+          reason: data.reason === undefined || data.reason === null ? null : bounded(data.reason, MAX_REASON_CHARS),
+          runSeq: window.runSeq,
+        })
+      }
+      if (event.type === 'approval/decided') {
+        const id = bounded(data.id, MAX_ID_CHARS)
+        const outcome = DECIDED_OUTCOMES.find((candidate) => candidate === data.outcome)
+        if (id !== null && outcome !== undefined) decisions.set(id, { outcome, runSeq: window.runSeq })
+      }
+    }
   }
-  return null
+  return { asks, decisions, openRunSeq }
 }
 
 export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
@@ -158,17 +216,12 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
     return { requestId, toolName, callId, reason, withdrawable: value.withdrawable === true, raisedAt }
   }
 
-  const readPage = async (sessionId: string): Promise<readonly unknown[] | null> => {
-    try {
-      // A1a: latest cut via the Sage-owned observation (omitted throughSeq).
-      const answer = await deps.callBridge('session/page', [{ sessionId, maxMessages: PAGE_MESSAGES }])
-      const record = isRecord(answer) ? answer : null
-      if (record === null || record.ok !== true) return null
-      const result = record.result
-      return isRecord(result) && Array.isArray(result.records) ? result.records : null
-    } catch {
-      return null
-    }
+  const readEvidence = async (sessionId: string): Promise<ApprovalEvidence | null> => {
+    // A1b: a partial walk yields no evidence, so every receipt keeps its current state.
+    const chain = await readSessionPages({ callBridge: deps.callBridge }, {
+      sessionId, maxMessages: PAGE_MESSAGES,
+    })
+    return chain.ok ? evidenceOf(chain.events) : null
   }
 
   return {
@@ -197,6 +250,10 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
         .filter((card): card is ApprovalCardView => card !== null)
       const pendingIds = new Set(cards.map((card) => card.requestId))
       const paused = deps.pending?.isPaused(input.matterRef) === true
+      const needsEvidence = state.receipts.some((receipt) => (receipt.state === 'accepted' || receipt.state === 'unknown') && !pendingIds.has(receipt.requestId))
+      // One walk serves both the live cards' run binding and receipt settlement.
+      const evidence = cards.length > 0 || needsEvidence ? await readEvidence(sessionId) : null
+      const boundCards: CardRecord[] = cards.map((card) => ({ ...card, runSeq: evidence?.openRunSeq ?? null }))
 
       // US-199: a wait that left the pending list without our decision is preserved as 失效 —
       // never dropped silently, never converted into a grant.
@@ -206,22 +263,32 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       ])
       for (const card of state.lastPending) {
         if (pendingIds.has(card.requestId) || known.has(card.requestId)) continue
-        state.lapsed.push({ ...card, lapse: paused ? 'stopped' : 'gone' })
+        // Lapsed views are the public card plus a reason; the run binding stays main-private.
+        const { runSeq: _runSeq, ...publicCard } = card
+        state.lapsed.push({ ...publicCard, lapse: paused ? 'stopped' : 'gone' })
         known.add(card.requestId)
       }
       while (state.lapsed.length > MAX_LAPSED) state.lapsed.shift()
-      state.lastPending = cards
+      state.lastPending = boundCards
 
-      // Receipt settlement: evidence-first. `accepted` becomes `effective`/`lapsed` only on the
-      // durable `approval/decided` record; a wait that vanished under the pause is `lapsed`; with
-      // no durable evidence yet it stays `accepted` (never a guessed decision). `unknown` (the
-      // bridge never confirmed) stays verify-only and can also settle on later evidence.
-      const needsEvidence = state.receipts.some((receipt) => (receipt.state === 'accepted' || receipt.state === 'unknown') && !pendingIds.has(receipt.requestId))
-      const records = needsEvidence ? await readPage(sessionId) : null
+      // Receipt settlement: evidence-first. The durable id pairing is only meaningful inside the
+      // receipt's own run window — the relay id is a different domain from `approval/asked.id`.
       for (const receipt of state.receipts) {
         if (receipt.state !== 'accepted' && receipt.state !== 'unknown') continue
         if (pendingIds.has(receipt.requestId)) continue
-        const decided = records === null ? null : decidedOf(records, receipt.requestId)
+        let decided: (typeof DECIDED_OUTCOMES)[number] | null = null
+        if (evidence !== null) {
+          const candidates = evidence.asks.filter((ask) => {
+            if (receipt.runSeq !== null && ask.runSeq !== receipt.runSeq) return false
+            if (receipt.callId !== null) return ask.callId === receipt.callId
+            return ask.toolName === receipt.toolName && ask.reason === receipt.reason
+          })
+          // Zero or several candidates prove nothing: the receipt keeps waiting for evidence.
+          if (candidates.length === 1) {
+            const decision = evidence.decisions.get(candidates[0]!.id)
+            if (decision !== undefined && decision.runSeq === candidates[0]!.runSeq) decided = decision.outcome
+          }
+        }
         if (decided === 'allowed-once' || decided === 'rejected') {
           receipt.state = 'effective'
           receipt.outcome = decided
@@ -239,7 +306,7 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
 
       return {
         state: 'read',
-        pending: cards,
+        pending: boundCards.map(({ runSeq: _runSeq, ...card }) => card),
         lapsed: [...state.lapsed],
         receipts: state.receipts.map(receiptViewOf),
         code: null,
@@ -277,6 +344,10 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
       // An unconfirmed submit is `unknown` — verify only, and it can never read as approved.
       const record2: ReceiptRecord = {
         requestId: input.requestId,
+        toolName: card.toolName,
+        callId: card.callId,
+        reason: card.reason,
+        runSeq: card.runSeq,
         outcome: input.outcome,
         state: accepted ? 'accepted' : 'unknown',
         submittedAt: deps.now(),
@@ -312,6 +383,10 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
 
       const record3: ReceiptRecord = {
         requestId: input.requestId,
+        toolName: card.toolName,
+        callId: card.callId,
+        reason: card.reason,
+        runSeq: card.runSeq,
         outcome: 'withdrawn',
         state: accepted ? 'accepted' : 'unknown',
         submittedAt: deps.now(),

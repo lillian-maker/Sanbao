@@ -56,13 +56,18 @@ async function harness(options: { readonly bindings?: boolean } = {}) {
     },
     callBridge: async (endpoint, payload = []) => {
       bridgeCalls.push({ endpoint, payload })
-      return pageResponses.shift() ?? { ok: true, result: { records: [], hasMore: false } }
+      return pageResponses.shift() ?? page([], false, -1)
     },
     bindingsFile,
   })
   return { store, sends, sendResponses, bridgeCalls, pageResponses, transcript }
 }
 
+const REF = 'D'.repeat(43)
+const page = (records: readonly unknown[], hasMore: boolean, cut: number, ref = REF) => ({
+  ok: true,
+  result: { records, hasMore, resolvedThroughSeq: cut, sourceRef: ref },
+})
 const userMessage = (rpcId: string) => ({ type: 'event', event: { seq: 5, type: 'user/message', data: { source: { kind: 'user', rpcId }, message: { content: [{ type: 'text', text: 'x' }] } } } })
 
 describe('the sent-message edit store (ticket 036)', () => {
@@ -165,19 +170,35 @@ describe('the sent-message edit store (ticket 036)', () => {
     const h = await harness()
     h.store.save({ matterRef: 'matter:1', messageRef: 'req-original-1', text: 'v1' })
     await h.store.resend({ matterRef: 'matter:1', editId: 'edit-id-1', workspaceRoot: '/w' })
-    h.pageResponses.push({ ok: true, result: { records: [userMessage('edit-id-1-v1')], hasMore: false } })
+    h.pageResponses.push(page([userMessage('edit-id-1-v1')], false, 5))
     const landed = await h.store.verify({ matterRef: 'matter:1', editId: 'edit-id-1' })
     expect(landed).toMatchObject({ state: 'checked', version: { submission: 'effective' }, code: null })
 
     const h2 = await harness()
     h2.store.save({ matterRef: 'matter:1', messageRef: 'req-original-1', text: 'v1' })
     await h2.store.resend({ matterRef: 'matter:1', editId: 'edit-id-1', workspaceRoot: '/w' })
-    h2.pageResponses.push({ ok: true, result: { records: [], hasMore: false } })
+    h2.pageResponses.push(page([], false, -1))
     const waiting = await h2.store.verify({ matterRef: 'matter:1', editId: 'edit-id-1' })
     expect(waiting).toMatchObject({ state: 'checked', version: { submission: 'accepted' }, code: 'edit-version-not-visible' })
 
     // 不存在的记录没有可核对的东西。
     await expect(h2.store.verify({ matterRef: 'matter:1', editId: 'edit-nope' })).resolves.toEqual({ state: 'refused', code: 'edit-not-found' })
+  })
+
+  it('keeps an unknown submission unknown when the fixed-source walk cannot complete', async () => {
+    const h = await harness()
+    h.store.save({ matterRef: 'matter:1', messageRef: 'req-original-1', text: 'v1' })
+    h.sendResponses.push({ state: 'refused', code: 'bridge-host-not-ready' })
+    await h.store.resend({ matterRef: 'matter:1', editId: 'edit-id-1', workspaceRoot: '/w' })
+    // Eight pages that keep claiming more: the walk exhausts its budget with no identity found.
+    for (let index = 0; index < 8; index += 1) {
+      h.pageResponses.push(page([{ type: 'event', event: { seq: 100 - index, type: 'turn/start', data: { turn: 1 } } }], true, 200))
+    }
+    const checked = await h.store.verify({ matterRef: 'matter:1', editId: 'edit-id-1' })
+    expect(checked).toMatchObject({ state: 'checked', version: { submission: 'unknown' }, code: 'edit-verify-incomplete' })
+    // The version is still not resendable: an incomplete walk proves nothing.
+    expect(await h.store.resend({ matterRef: 'matter:1', editId: 'edit-id-1', workspaceRoot: '/w' }))
+      .toEqual({ state: 'refused', code: 'edit-verify-required' })
   })
 
   it('a paused resend is refused outright so no half-kept identity is parked (FW-002 boundary)', async () => {

@@ -27,7 +27,12 @@ afterEach(async () => {
   }
 })
 
-const event = (seq: number, type: string, data?: unknown) => ({ type: 'event', event: { seq, type, ...(data === undefined ? {} : { data }) } })
+const REF = 'H'.repeat(43)
+const event = (seq: number, type: string, data: unknown = {}) => ({ type: 'event', event: { seq, type, data } })
+const page = (records: readonly unknown[], hasMore = false, cut?: number) => {
+  const seqs = records.map((record) => (record as { event?: { seq?: number } }).event?.seq ?? -1)
+  return { ok: true, result: { records, hasMore, resolvedThroughSeq: cut ?? Math.max(-1, ...seqs), sourceRef: REF } }
+}
 
 async function harness(options: { readonly session?: boolean, readonly pages?: Record<string, unknown>, readonly failPage?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-history-'))
@@ -48,7 +53,7 @@ async function harness(options: { readonly session?: boolean, readonly pages?: R
       if (options.failPage === true) return { ok: false, code: 'bridge-page-failed' }
       const pages = options.pages?.[String(pageIndex)] ?? options.pages?.default
       pageIndex += 1
-      return pages ?? { ok: true, result: { records: [], hasMore: false } }
+      return pages ?? page([])
     },
     bindingsFile,
     now: () => '2026-10-03T12:00:00.000Z',
@@ -60,10 +65,7 @@ describe('the cold-history module (ticket 009)', () => {
   it('lists newest first from the durable log only — the call table carries just session/page', async () => {
     const h = await harness({
       pages: {
-        default: {
-          ok: true,
-          result: {
-            records: [
+        default: page([
               event(0, 'turn/start', { turn: 1 }),
               event(1, 'request/header', { header: { config: { provider: 'zhipu', model: 'glm-4.6' } } }),
               event(2, 'user/message', { message: { content: [{ type: 'text', text: '第一轮的要求' }] } }),
@@ -72,10 +74,7 @@ describe('the cold-history module (ticket 009)', () => {
               event(10, 'turn/start', { turn: 2 }),
               event(11, 'request/header', { header: { config: { provider: 'deepseek', model: 'deepseek-chat' } } }),
               event(12, 'assistant/message', { message: { content: [{ type: 'text', text: '第二轮进行中的输出' }] } }),
-            ],
-            hasMore: false,
-          },
-        },
+            ], false),
       },
     })
     const outcome = await h.store.list({ matterRef: 'matter:1' })
@@ -90,30 +89,26 @@ describe('the cold-history module (ticket 009)', () => {
   })
 
   it('keeps the model null when the run recorded no request header, and carries the paging cursor back', async () => {
+    const runs: unknown[] = []
+    for (let index = 0; index < 51; index += 1) {
+      runs.push(event(index * 4, 'turn/start', { turn: index + 1 }), event(index * 4 + 2, 'turn/end', { reason: 'cancelled' }))
+    }
     const h = await harness({
       pages: {
-        0: {
-          ok: true,
-          result: {
-            records: [
-              event(20, 'turn/start', { turn: 3 }),
-              event(22, 'turn/end', { reason: 'cancelled' }),
-            ],
-            hasMore: true,
-          },
-        },
-        1: { ok: true, result: { records: [event(5, 'turn/start', { turn: 2 }), event(7, 'turn/end', { reason: 'completed' })], hasMore: false } },
+        0: page(runs, true),
+        1: page([event(0, 'turn/start', { turn: 1 }), event(2, 'turn/end', { reason: 'cancelled' })], false, 202),
       },
     })
     const first = await h.store.list({ matterRef: 'matter:1' })
-    expect(first).toMatchObject({ state: 'read', hasMore: true, nextBeforeSeq: 20 })
+    expect(first).toMatchObject({ state: 'read', hasMore: true, nextBeforeSeq: 4 })
     if (first.state !== 'read') return
-    expect(first.runs[0]).toMatchObject({ runSeq: 20, model: null, endReason: 'cancelled' })
-    const second = await h.store.list({ matterRef: 'matter:1', beforeSeq: 20 })
+    expect(first.runs).toHaveLength(50)
+    expect(first.runs[0]).toMatchObject({ runSeq: 200, model: null, endReason: 'cancelled' })
+    const second = await h.store.list({ matterRef: 'matter:1', beforeSeq: 4 })
     expect(second).toMatchObject({ state: 'read', hasMore: false })
     if (second.state !== 'read') return
-    expect(second.runs.map((run) => run.runSeq)).toEqual([5])
-    expect(h.calls[1]?.payload).toEqual([{ sessionId: 'session-1', maxMessages: 400, beforeSeq: 20 }])
+    expect(second.runs.map((run) => run.runSeq)).toEqual([0])
+    expect(h.calls[1]?.payload).toEqual([{ sessionId: 'session-1', throughSeq: 202, expectedSourceRef: REF, beforeSeq: 4, maxMessages: 400 }])
   })
 
   it('no session means no-session without creating one; a page failure refuses with its code', async () => {
@@ -123,16 +118,19 @@ describe('the cold-history module (ticket 009)', () => {
 
     const failing = await harness({ failPage: true })
     expect(await failing.store.list({ matterRef: 'matter:1' })).toEqual({ state: 'refused', code: 'bridge-page-failed' })
-    expect(await failing.store.detail({ matterRef: 'matter:1', runSeq: 20 })).toMatchObject({ state: 'missing', code: 'bridge-page-failed' })
+    // Detail targets only a run this store displayed; without a list there is nothing to target.
+    expect(await failing.store.detail({ matterRef: 'matter:1', runSeq: 20 })).toMatchObject({ state: 'missing', code: 'history-run-not-in-page' })
+
+    // A displayed run whose target walk fails stays missing with that code, never a blank success.
+    const listed = await harness({ pages: { 0: page([event(10, 'turn/start', { turn: 1 }), event(14, 'turn/end', { reason: 'completed' })], false), 1: { ok: false, code: 'bridge-page-failed' } } })
+    await listed.store.list({ matterRef: 'matter:1' })
+    expect(await listed.store.detail({ matterRef: 'matter:1', runSeq: 10 })).toMatchObject({ state: 'missing', code: 'bridge-page-failed' })
   })
 
   it('reads one run\'s detail on demand, window-filtered, and keeps failures missing (US-098/100)', async () => {
     const h = await harness({
       pages: {
-        default: {
-          ok: true,
-          result: {
-            records: [
+        default: page([
               event(0, 'turn/start', { turn: 1 }),
               event(4, 'turn/end', { reason: 'completed' }),
               event(10, 'turn/start', { turn: 2 }),
@@ -140,12 +138,10 @@ describe('the cold-history module (ticket 009)', () => {
               event(12, 'user/message', { message: { content: [{ type: 'text', text: '第二轮的要求' }] } }),
               event(13, 'assistant/message', { message: { content: [{ type: 'text', text: '第二轮输出'.repeat(500) }] } }),
               event(14, 'turn/end', { reason: 'completed' }),
-            ],
-            hasMore: false,
-          },
-        },
+            ], false),
       },
     })
+    await h.store.list({ matterRef: 'matter:1' })
     const detail = await h.store.detail({ matterRef: 'matter:1', runSeq: 10 })
     expect(detail.state).toBe('read')
     if (detail.state !== 'read') return
@@ -154,7 +150,7 @@ describe('the cold-history module (ticket 009)', () => {
     expect(detail.userTexts).toEqual(['第二轮的要求'])
     expect(detail.outputPreview).toHaveLength(2000)
     expect(detail.outputTruncated).toBe(true)
-    expect(h.calls[0]?.payload).toEqual([{ sessionId: 'session-1', throughSeq: -1, beforeSeq: 10, maxMessages: 400 }])
+    expect(h.calls[1]?.payload).toEqual([{ sessionId: 'session-1', throughSeq: 14, expectedSourceRef: REF, beforeSeq: 15, maxMessages: 400 }])
 
     const absent = await h.store.detail({ matterRef: 'matter:1', runSeq: 99 })
     expect(absent).toMatchObject({ state: 'missing', code: 'history-run-not-in-page' })
@@ -163,21 +159,16 @@ describe('the cold-history module (ticket 009)', () => {
   it('walks a run\'s clarifications read-only: answered asks carry the recorded answer, an unsettled ask stays unanswered (US-180)', async () => {
     const h = await harness({
       pages: {
-        default: {
-          ok: true,
-          result: {
-            records: [
+        default: page([
               event(10, 'turn/start', { turn: 2 }),
               event(12, 'tool/call', { turn: 2, step: 1, callId: 'call-1', name: 'ask_user_question', arguments: { questions: [{ id: 'q1', question: '先收口哪部分？' }, { id: 'q2', question: '截止何时？' }] } }),
               event(13, 'tool/result', { turn: 2, step: 1, message: { callId: 'call-1', content: [{ type: 'text', text: JSON.stringify({ answers: [{ id: 'q1', selected: ['保持当前范围'], custom: '补充说明' }, { id: 'q2', selected: [], custom: '周五前' }] }) }], isError: false } }),
               event(14, 'tool/call', { turn: 2, step: 2, callId: 'call-2', name: 'ask_user_question', arguments: { questions: [{ id: 'q3', question: '预算上限？' }] } }),
               event(15, 'turn/end', { reason: 'completed' }),
-            ],
-            hasMore: false,
-          },
-        },
+            ], false),
       },
     })
+    await h.store.list({ matterRef: 'matter:1' })
     const detail = await h.store.detail({ matterRef: 'matter:1', runSeq: 10 })
     expect(detail.state).toBe('read')
     if (detail.state !== 'read') return

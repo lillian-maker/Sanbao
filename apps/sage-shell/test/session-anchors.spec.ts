@@ -26,7 +26,12 @@ afterEach(async () => {
   }
 })
 
-const event = (seq: number, type: string, data?: unknown) => ({ type: 'event', event: { seq, type, ...(data === undefined ? {} : { data }) } })
+const REF = 'I'.repeat(43)
+const event = (seq: number, type: string, data: unknown = {}) => ({ type: 'event', event: { seq, type, data } })
+const page = (records: readonly unknown[], hasMore = false, cut?: number) => {
+  const seqs = records.map((record) => (record as { event?: { seq?: number } }).event?.seq ?? -1)
+  return { ok: true, result: { records, hasMore, resolvedThroughSeq: cut ?? Math.max(-1, ...seqs), sourceRef: REF } }
+}
 
 async function harness(options: { readonly session?: boolean, readonly pages?: Record<string, unknown> } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-anchors-'))
@@ -46,7 +51,7 @@ async function harness(options: { readonly session?: boolean, readonly pages?: R
       calls.push({ endpoint, payload })
       const pages = options.pages?.[String(pageIndex)] ?? options.pages?.default
       pageIndex += 1
-      return pages ?? { ok: true, result: { records: [], hasMore: false } }
+      return pages ?? page([])
     },
     bindingsFile,
     now: () => '2026-10-03T12:00:00.000Z',
@@ -58,20 +63,14 @@ describe('the message anchors store (ticket 035)', () => {
   it('reads anchors newest-first with bounded previews and calls nothing but session/page', async () => {
     const h = await harness({
       pages: {
-        default: {
-          ok: true,
-          result: {
-            records: [
+        default: page([
               event(0, 'turn/start', { turn: 1 }),
               event(1, 'user/message', { message: { content: [{ type: 'text', text: '第一轮的要求' }] } }),
               event(2, 'assistant/message', { message: { content: [{ type: 'text', text: '输出' }] } }),
               event(4, 'turn/end', { reason: 'completed' }),
               event(10, 'turn/start', { turn: 2 }),
               event(11, 'user/message', { message: { content: [{ type: 'text', text: '把《增长复盘》按渠道拆分再讲一遍'.repeat(10) }] } }),
-            ],
-            hasMore: false,
-          },
-        },
+            ], false),
       },
     })
     const outcome = await h.store.read({ matterRef: 'matter:1' })
@@ -95,23 +94,22 @@ describe('the message anchors store (ticket 035)', () => {
 
     const failing = await harness({ pages: { default: { ok: false, code: 'bridge-page-failed' } } })
     expect(await failing.store.read({ matterRef: 'matter:1' })).toEqual({ state: 'unavailable', code: 'bridge-page-failed' })
-    expect(await failing.store.locate({ matterRef: 'matter:1', runSeq: 10 })).toEqual({ state: 'missing', runSeq: 10, code: 'bridge-page-failed' })
+    // Locate targets only a displayed anchor; without a successful read there is nothing to target.
+    expect(await failing.store.locate({ matterRef: 'matter:1', runSeq: 10 })).toEqual({ state: 'missing', runSeq: 10, code: 'history-run-not-in-page' })
+    // A displayed anchor whose target walk fails keeps that named cause.
+    const listed = await harness({ pages: { 0: page([event(10, 'turn/start', { turn: 2 }), event(11, 'user/message', { message: { content: [{ type: 'text', text: '要求' }] } })], false), 1: { ok: false, code: 'bridge-page-failed' } } })
+    await listed.store.read({ matterRef: 'matter:1' })
+    expect(await listed.store.locate({ matterRef: 'matter:1', runSeq: 10 })).toEqual({ state: 'missing', runSeq: 10, code: 'bridge-page-failed' })
   })
 
   it('locates one target through one bounded windowed read and answers its short preview (US-183)', async () => {
     const h = await harness({
       pages: {
-        default: {
-          ok: true,
-          result: {
-            records: [
+        default: page([
               event(10, 'turn/start', { turn: 2 }),
               event(11, 'user/message', { message: { content: [{ type: 'text', text: '第二轮的要求' }] } }),
               event(14, 'turn/end', { reason: 'completed' }),
-            ],
-            hasMore: false,
-          },
-        },
+            ], false),
       },
     })
     // 定位发生在读完锚点之后（现场已有）——先读一次，再定位同一目标。
@@ -119,15 +117,15 @@ describe('the message anchors store (ticket 035)', () => {
     const outcome = await h.store.locate({ matterRef: 'matter:1', runSeq: 10 })
     expect(outcome).toEqual({ state: 'located', runSeq: 10, turn: 2, promptPreview: '第二轮的要求' })
     expect(h.calls.map((call) => call.endpoint)).toEqual(['session/page', 'session/page'])
-    expect(h.calls[1]?.payload).toEqual([{ sessionId: 'session-1', throughSeq: -1, maxMessages: 400, beforeSeq: 10 }])
+    expect(h.calls[1]?.payload).toEqual([{ sessionId: 'session-1', throughSeq: 14, expectedSourceRef: REF, beforeSeq: 15, maxMessages: 400 }])
     expect(h.store.status('matter:1').located).toEqual({ runSeq: 10, promptPreview: '第二轮的要求' })
   })
 
   it('keeps an unreadable target missing with its reason and the rail scene intact (US-184)', async () => {
     const h = await harness({
       pages: {
-        0: { ok: true, result: { records: [event(10, 'turn/start', { turn: 2 }), event(11, 'user/message', { message: { content: [{ type: 'text', text: '第二轮的要求' }] } })] } },
-        1: { ok: true, result: { records: [event(10, 'turn/start', { turn: 2 }), event(11, 'user/message', { message: { content: [{ type: 'text', text: '第二轮的要求' }] } })] } },
+        0: page([event(10, 'turn/start', { turn: 2 }), event(11, 'user/message', { message: { content: [{ type: 'text', text: '第二轮的要求' }] } })]),
+        1: page([event(10, 'turn/start', { turn: 2 }), event(11, 'user/message', { message: { content: [{ type: 'text', text: '第二轮的要求' }] } })]),
       },
     })
     await h.store.read({ matterRef: 'matter:1' })

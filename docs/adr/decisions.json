@@ -12816,6 +12816,58 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0366",
+      "title": "ADR-0366 · 固定源分页与运行窗口——跨 run 证据必须可比较",
+      "status": "accepted",
+      "date": "2026-10-17",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "session/page 的跨页读取统一走固定源、有界、fail-closed 的 page chain。",
+          "constraints": [
+            "最多 8 页",
+            "无部分结果",
+            "漂移/无进展/预算耗尽具名拒绝"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "run 边界为 turn/start 到下一 turn/start；游标取最老已展示 run 的 start。",
+          "constraints": [
+            "turn/end 不是边界",
+            "前导不完整 run 丢弃",
+            "显示 newest 50"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "target window 从缓存 upper bound 回溯并精确 slice [target, upper)。",
+          "constraints": [
+            "target 必须在缓存 rows",
+            "歧义保持 missing",
+            "不清空现场"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "edits/model-queue 的 negative 与 recovery 只在完整链或所属 run 内成立。",
+          "constraints": [
+            "不完整链保持 unknown",
+            "data.turn 一致时校验"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "clarification/approval 结算使用 durable call/asked 身份与 run 绑定；文本仅在唯一 fallback 时使用。",
+          "constraints": [
+            "relay requestId 不是 durable id",
+            "零或多候选保持 accepted/unknown",
+            "renderer DTO 不变"
+          ]
+        }
+      ]
     }
   ]
 }

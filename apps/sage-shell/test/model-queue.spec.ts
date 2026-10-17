@@ -39,7 +39,7 @@ async function harness(options: { readonly sessions?: Record<string, string> } =
   const store = createModelQueue({
     callBridge: async (endpoint, payload = []) => {
       calls.push({ endpoint, payload })
-      if (endpoint === 'session/page') return pageResponses.shift() ?? { ok: true, result: { records: [], hasMore: false } }
+      if (endpoint === 'session/page') return pageResponses.shift() ?? page()
       throw new Error(`unexpected endpoint ${endpoint}`)
     },
     bindingsFile,
@@ -48,13 +48,17 @@ async function harness(options: { readonly sessions?: Record<string, string> } =
   return { store, calls, pageResponses }
 }
 
-const event = (seq: number, type: string, data?: unknown) => ({ type: 'event', event: { seq, type, ...(data === undefined ? {} : { data }) } })
+const REF = 'E'.repeat(43)
+const event = (seq: number, type: string, data: unknown = {}) => ({ type: 'event', event: { seq, type, data } })
 const retry = (overrides: Record<string, unknown> = {}) => ({
   retryId: 'r-1', turn: 2, step: 1, provider: 'deepseek', mode: 'normal', policyKey: 'p',
   retry: 1, maxRetries: 3, delayMs: 2000, failure: { code: 'rate_limited', message: '429' },
   ...overrides,
 })
-const page = (...records: readonly unknown[]) => ({ ok: true, result: { records, hasMore: false } })
+const page = (...records: readonly unknown[]) => {
+  const seqs = records.map((record) => (record as { event?: { seq?: number } }).event?.seq ?? -1)
+  return { ok: true, result: { records, hasMore: false, resolvedThroughSeq: Math.max(-1, ...seqs), sourceRef: REF } }
+}
 
 describe('the model-queue store (ticket 042)', () => {
   it('folds waiting / retrying / ready from the durable retry records — never from a timer', async () => {
@@ -101,6 +105,23 @@ describe('the model-queue store (ticket 042)', () => {
     expect(h.calls[0]?.payload).toEqual([{ sessionId: 'session-1', maxMessages: 200 }])
 
     expect(await h.store.read({ matterRef: 'matter:never-sent' })).toMatchObject({ state: 'no-session' })
+  })
+
+  it('never lets a later run recover an earlier retry (A1b run-bounded evidence)', async () => {
+    const h = await harness()
+    h.pageResponses.push(page(
+      event(1, 'turn/start', { turn: 1 }),
+      event(2, 'llm/retry', retry({ retryId: 'r-early', turn: 1 })),
+      event(3, 'llm/retry-started', { retryId: 'r-early', turn: 1, step: 1, retry: 1 }),
+      event(4, 'turn/end', { turn: 1, reason: { kind: 'error' } }),
+      event(5, 'turn/start', { turn: 2 }),
+      event(6, 'assistant/message', { turn: 2, message: { content: [{ type: 'text', text: 'later run' }] } }),
+    ))
+    const read = await h.store.read({ matterRef: 'matter:1' })
+    expect(read.verdict).toBe('unknown')
+    expect(read.verifyOnly).toBe(true)
+    // The retry row itself is still reported with its own run's attempt facts.
+    expect(read.retries[0]).toMatchObject({ retryId: 'r-early', turn: 1, started: true })
   })
 
   it('skips malformed retry rows and keeps a refusal a named unavailable', async () => {

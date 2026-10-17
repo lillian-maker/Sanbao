@@ -57,13 +57,20 @@ describe('turn/end reason normalization (ticket 037)', () => {
     const bindingsFile = join(dir, 'bindings.json')
     await writeFile(bindingsFile, JSON.stringify({ 'matter:1': 's-1' }), { mode: 0o600 })
     const history = createSessionHistory({
-      callBridge: async () => ({ ok: true, result: { records: [
-        event(0, 'turn/start', { turn: 1 }),
-        event(4, 'turn/end', { turn: 1, reason: { kind: 'error' } }),
-      ], hasMore: false } }),
+      callBridge: async () => ({ ok: true, result: {
+        records: [
+          event(0, 'turn/start', { turn: 1 }),
+          event(4, 'turn/end', { turn: 1, reason: { kind: 'error' } }),
+        ],
+        hasMore: false,
+        resolvedThroughSeq: 4,
+        sourceRef: 'J'.repeat(43),
+      } }),
       bindingsFile,
       now: () => '2026-10-03T12:00:00.000Z',
     })
+    // Detail targets a displayed run: the list opens the fixed-source chain first.
+    await history.list({ matterRef: 'matter:1' })
     const detail = await history.detail({ matterRef: 'matter:1', runSeq: 0 })
     expect(detail).toMatchObject({ state: 'read', endReason: 'error' })
   })

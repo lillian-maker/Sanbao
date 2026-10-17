@@ -20,6 +20,7 @@ import type {
 } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 import { runsOfRecords } from './session-history.js'
+import { readRunList, readTargetRun, type RunWindow } from './session-run-window.js'
 
 const PAGE_MESSAGES = 400
 const MAX_ANCHORS = 50
@@ -43,12 +44,15 @@ function previewOf(text: string | null, max: number): string | null {
   return trimmed.length > max ? trimmed.slice(0, max) : trimmed
 }
 
-function viewsOf(records: readonly unknown[]): SessionAnchorView[] {
-  const { runs } = runsOfRecords(records)
-  return [...runs]
-    .reverse()
-    .slice(0, MAX_ANCHORS)
-    .map((run) => ({ runSeq: run.runSeq, turn: run.turn, promptPreview: previewOf(run.firstUserText, MAX_PREVIEW_CHARS) }))
+function viewsOf(windows: readonly RunWindow[]): SessionAnchorView[] {
+  return windows.map((window) => {
+    const run = runsOfRecords(window.events.map((event) => ({ type: 'event', event }))).runs[0]
+    return {
+      runSeq: window.runSeq,
+      turn: run?.turn ?? null,
+      promptPreview: previewOf(run?.firstUserText ?? null, MAX_PREVIEW_CHARS),
+    }
+  })
 }
 
 export interface SessionAnchorsStore {
@@ -70,41 +74,32 @@ export function createSessionAnchors(deps: SessionAnchorsDeps): SessionAnchorsSt
     }
   }
 
-  let state: { matterRef: string, anchors: readonly SessionAnchorView[], located: SessionAnchorsStatus['located'], at: string } | null = null
-
-  // A1a: the latest read omits the cut (Sage-owned observation); the target-run read stays on the
-  // explicit-cut controller until A1b replaces it with a multi-page target window.
-  const readPage = async (sessionId: string, beforeSeq?: number, explicitCut = false): Promise<{ ok: true, records: readonly unknown[] } | { ok: false, code: string }> => {
-    const payload: Record<string, unknown> = explicitCut
-      ? { sessionId, throughSeq: -1, maxMessages: PAGE_MESSAGES }
-      : { sessionId, maxMessages: PAGE_MESSAGES }
-    if (beforeSeq !== undefined) payload.beforeSeq = beforeSeq
-    let answer: unknown
-    try {
-      answer = await deps.callBridge('session/page', [payload])
-    } catch (error) {
-      return { ok: false, code: isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready' }
-    }
-    if (!isRecord(answer) || answer.ok !== true) {
-      return { ok: false, code: isRecord(answer) && answer.ok === false && typeof answer.code === 'string' ? answer.code : 'history-answer-unrecognised' }
-    }
-    const result = answer.result
-    const records = isRecord(result) && Array.isArray(result.records) ? result.records : null
-    if (records === null) return { ok: false, code: 'history-answer-unrecognised' }
-    return { ok: true, records }
-  }
+  let state: {
+    matterRef: string
+    sessionId: string
+    anchors: readonly SessionAnchorView[]
+    resolvedThroughSeq: number
+    sourceRef: string
+    located: SessionAnchorsStatus['located']
+    at: string
+  } | null = null
 
   return {
     async read(input) {
       const sessionId = readBindings()[input.matterRef]
       if (sessionId === undefined) return { state: 'no-session' }
       // 纯历史接点：只有 session/page（读锚点不激活执行、不整段载入正文）。
-      const page = await readPage(sessionId)
-      if (!page.ok) return { state: 'unavailable', code: page.code }
-      const anchors = viewsOf(page.records)
+      const listed = await readRunList({ callBridge: deps.callBridge }, {
+        sessionId, maxMessages: PAGE_MESSAGES, maxRuns: MAX_ANCHORS,
+      })
+      if (!listed.ok) return { state: 'unavailable', code: listed.code }
+      const anchors = viewsOf(listed.windows)
       state = {
         matterRef: input.matterRef,
+        sessionId,
         anchors,
+        resolvedThroughSeq: listed.resolvedThroughSeq,
+        sourceRef: listed.sourceRef,
         located: state !== null && state.matterRef === input.matterRef ? state.located : null,
         at: deps.now(),
       }
@@ -115,13 +110,24 @@ export function createSessionAnchors(deps: SessionAnchorsDeps): SessionAnchorsSt
       const sessionId = readBindings()[input.matterRef]
       if (sessionId === undefined) return { state: 'no-session' }
       // 定位=对目标运行一次有界窗口读（US-184：不可读=missing+原因，保现场不空白）。
-      const page = await readPage(sessionId, input.runSeq, true)
-      if (!page.ok) return { state: 'missing', runSeq: input.runSeq, code: page.code }
-      const { runs } = runsOfRecords(page.records)
-      const run = runs.find((entry) => entry.runSeq === input.runSeq)
+      if (state === null || state.matterRef !== input.matterRef || state.sessionId !== sessionId) {
+        return { state: 'missing', runSeq: input.runSeq, code: 'history-run-not-in-page' }
+      }
+      const index = state.anchors.findIndex((anchor) => anchor.runSeq === input.runSeq)
+      if (index < 0) return { state: 'missing', runSeq: input.runSeq, code: 'history-run-not-in-page' }
+      const upperBound = index > 0 ? state.anchors[index - 1]!.runSeq : state.resolvedThroughSeq + 1
+      const target = await readTargetRun({ callBridge: deps.callBridge }, {
+        sessionId,
+        maxMessages: PAGE_MESSAGES,
+        targetRunSeq: input.runSeq,
+        upperBound,
+        source: { throughSeq: state.resolvedThroughSeq, sourceRef: state.sourceRef },
+      })
+      if (!target.ok) return { state: 'missing', runSeq: input.runSeq, code: target.code }
+      const run = runsOfRecords(target.events.map((event) => ({ type: 'event', event }))).runs[0]
       if (run === undefined) return { state: 'missing', runSeq: input.runSeq, code: 'history-run-not-in-page' }
       const promptPreview = previewOf(run.firstUserText, MAX_LOCATE_PREVIEW_CHARS)
-      if (state !== null && state.matterRef === input.matterRef) state = { ...state, located: { runSeq: input.runSeq, promptPreview } }
+      state = { ...state, located: { runSeq: input.runSeq, promptPreview } }
       return { state: 'located', runSeq: run.runSeq, turn: run.turn, promptPreview }
     },
 

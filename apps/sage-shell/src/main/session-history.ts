@@ -18,6 +18,7 @@
 import type { RunClarificationView, SessionHistoryRunView, SessionHistoryStatus, SessionRunDetailOutcome, SessionRunListOutcome } from '../appservice/contracts.js'
 import { turnEndKind } from './session-channel.js'
 import type { BridgeCaller } from './workspace-adoption.js'
+import { readRunList, readTargetRun } from './session-run-window.js'
 import { readFileSync } from 'node:fs'
 
 const PAGE_MESSAGES = 400
@@ -133,12 +134,6 @@ function clarificationsOf(records: readonly unknown[]): RunClarificationView[] {
   return views
 }
 
-function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {
-  if (isRecord(value) && value.ok === true) return { ok: true, result: value.result }
-  if (isRecord(value) && value.ok === false && typeof value.code === 'string') return { ok: false, code: value.code }
-  return { ok: false, code: 'bridge-answer-unrecognised' }
-}
-
 /** Fold one bounded page of durable events into run rows (chronological in, rows are reversed by callers). */
 export function runsOfRecords(records: readonly unknown[]): { readonly runs: RunAccumulator[], readonly earliestSeq: number | null } {
   const runs: RunAccumulator[] = []
@@ -213,7 +208,19 @@ export function createSessionHistory(deps: SessionHistoryDeps): SessionHistorySt
     }
   }
 
-  let state: { matterRef: string, runs: readonly SessionHistoryRunView[], hasMore: boolean, nextBeforeSeq: number | null, detail: SessionRunDetailOutcome | null, at: string } | null = null
+  // Private chain state (A1b): the cut/ref are never rendered, and a continuation may only use the
+  // exact cursor this store handed out last.
+  let state: {
+    matterRef: string
+    sessionId: string
+    runs: readonly SessionHistoryRunView[]
+    hasMore: boolean
+    nextBeforeSeq: number | null
+    resolvedThroughSeq: number
+    sourceRef: string
+    detail: SessionRunDetailOutcome | null
+    at: string
+  } | null = null
 
   const viewOf = (run: RunAccumulator): SessionHistoryRunView => ({
     runSeq: run.runSeq,
@@ -230,76 +237,69 @@ export function createSessionHistory(deps: SessionHistoryDeps): SessionHistorySt
       const sessionId = readBindings()[input.matterRef]
       if (sessionId === undefined) return { state: 'no-session' }
       // 纯历史接点：只有 session/page；绝不 follow/prompt/attachment（读历史不激活执行）。
-      // A1a: 省略 throughSeq = Sage-owned latest cut；显式 -1 在非空日志上按 pin 语义返回空页。
-      const payload: Record<string, unknown> = { sessionId, maxMessages: PAGE_MESSAGES }
-      if (input.beforeSeq !== undefined) payload.beforeSeq = input.beforeSeq
-      let answer: ReturnType<typeof asAnswer>
-      try {
-        answer = asAnswer(await deps.callBridge('session/page', [payload]))
-      } catch (error) {
-        const code = isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready'
-        return { state: 'refused', code }
+      // A1b: a cursor is only honored when it is exactly the one this store handed out for the
+      // same matter/session; anything else would silently skip runs.
+      let source: { throughSeq: number, sourceRef: string } | undefined
+      if (input.beforeSeq !== undefined) {
+        if (state === null || state.matterRef !== input.matterRef || state.sessionId !== sessionId
+          || state.nextBeforeSeq !== input.beforeSeq) {
+          return { state: 'refused', code: 'history-cursor-stale' }
+        }
+        source = { throughSeq: state.resolvedThroughSeq, sourceRef: state.sourceRef }
       }
-      if (!answer.ok) return { state: 'refused', code: answer.code }
-      const result = answer.result
-      const records = isRecord(result) && Array.isArray(result.records) ? result.records : null
-      if (records === null) return { state: 'refused', code: 'history-answer-unrecognised' }
-      const hasMore = isRecord(result) && result.hasMore === true
-      const { runs, earliestSeq } = runsOfRecords(records)
-      const capped = runs.length > MAX_RUNS
-      const newestFirst = [...runs].reverse().slice(0, MAX_RUNS).map(viewOf)
+      const listed = await readRunList({ callBridge: deps.callBridge }, {
+        sessionId,
+        maxMessages: PAGE_MESSAGES,
+        ...(source === undefined ? {} : { source }),
+        ...(input.beforeSeq === undefined ? {} : { beforeSeq: input.beforeSeq }),
+      })
+      if (!listed.ok) return { state: 'refused', code: listed.code }
+      const newestFirst: SessionHistoryRunView[] = []
+      for (const window of listed.windows) {
+        const run = runsOfRecords(window.events.map((event) => ({ type: 'event', event }))).runs[0]
+        if (run !== undefined) newestFirst.push(viewOf(run))
+      }
       state = {
         matterRef: input.matterRef,
+        sessionId,
         runs: newestFirst,
-        hasMore: hasMore || capped,
-        nextBeforeSeq: earliestSeq,
+        hasMore: listed.hasMore,
+        nextBeforeSeq: listed.nextBeforeSeq,
+        resolvedThroughSeq: listed.resolvedThroughSeq,
+        sourceRef: listed.sourceRef,
         detail: state !== null && state.matterRef === input.matterRef ? state.detail : null,
         at: deps.now(),
       }
-      return { state: 'read', runs: newestFirst, hasMore: state.hasMore, nextBeforeSeq: earliestSeq }
+      return { state: 'read', runs: newestFirst, hasMore: state.hasMore, nextBeforeSeq: state.nextBeforeSeq }
     },
 
     async detail(input) {
       const sessionId = readBindings()[input.matterRef]
       if (sessionId === undefined) return { state: 'no-session' }
-      // 旧运行才读详情（US-098）：一次有界页，且在本地再按 run 窗口过滤。
-      let answer: ReturnType<typeof asAnswer>
-      try {
-        answer = asAnswer(await deps.callBridge('session/page', [{ sessionId, throughSeq: -1, beforeSeq: input.runSeq, maxMessages: PAGE_MESSAGES }]))
-      } catch (error) {
-        const code = isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready'
+      const missingOf = (code: string): SessionRunDetailOutcome => {
         const missing: SessionRunDetailOutcome = { state: 'missing', runSeq: input.runSeq, code }
         if (state !== null && state.matterRef === input.matterRef) state = { ...state, detail: missing }
         return missing
       }
-      if (!answer.ok) {
-        // 不可读=保持缺失，不显示空白成功（US-100）。
-        const missing: SessionRunDetailOutcome = { state: 'missing', runSeq: input.runSeq, code: answer.code }
-        if (state !== null && state.matterRef === input.matterRef) state = { ...state, detail: missing }
-        return missing
+      if (state === null || state.matterRef !== input.matterRef || state.sessionId !== sessionId) {
+        return missingOf('history-run-not-in-page')
       }
-      const result = answer.result
-      const records = isRecord(result) && Array.isArray(result.records) ? result.records : null
-      if (records === null) {
-        const missing: SessionRunDetailOutcome = { state: 'missing', runSeq: input.runSeq, code: 'history-answer-unrecognised' }
-        if (state !== null && state.matterRef === input.matterRef) state = { ...state, detail: missing }
-        return missing
-      }
-      // Window filter: events with seq >= runSeq (the page's lower bound is our run start).
-      const inWindow: unknown[] = []
-      for (const record of records) {
-        const event = eventOf(record)
-        if (event === undefined) continue
-        const seq = typeof event.seq === 'number' && Number.isSafeInteger(event.seq) ? event.seq : -1
-        if (seq >= input.runSeq) inWindow.push(record)
-      }
+      const index = state.runs.findIndex((run) => run.runSeq === input.runSeq)
+      if (index < 0) return missingOf('history-run-not-in-page')
+      // The next newer displayed run is the exclusive upper bound; the newest run ends at the cut+1.
+      const upperBound = index > 0 ? state.runs[index - 1]!.runSeq : state.resolvedThroughSeq + 1
+      const target = await readTargetRun({ callBridge: deps.callBridge }, {
+        sessionId,
+        maxMessages: PAGE_MESSAGES,
+        targetRunSeq: input.runSeq,
+        upperBound,
+        source: { throughSeq: state.resolvedThroughSeq, sourceRef: state.sourceRef },
+      })
+      if (!target.ok) return missingOf(target.code)
+      const inWindow = target.events.map((event) => ({ type: 'event', event }))
       const { runs } = runsOfRecords(inWindow)
       const run = runs.find((entry) => entry.runSeq === input.runSeq)
-      if (run === undefined) {
-        const missing: SessionRunDetailOutcome = { state: 'missing', runSeq: input.runSeq, code: 'history-run-not-in-page' }
-        if (state !== null && state.matterRef === input.matterRef) state = { ...state, detail: missing }
-        return missing
-      }
+      if (run === undefined) return missingOf('history-run-not-in-page')
       let output: string | null = null
       const userTexts: string[] = []
       for (const record of inWindow) {

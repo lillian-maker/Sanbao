@@ -44,6 +44,16 @@ describe('the user-questions relay (ticket 034)', () => {
     expect(relay.answer('req-1', [{ id: 'q1', selected: ['B'] }])).toEqual({ ok: false, code: 'question-not-found' })
   })
 
+  it('keeps the pinned wait call id so a later answer can be bound to its own tool call', async () => {
+    const relay = makeRelay()
+    relay.claim(request({ wait: { callId: 'call-new' } }))
+    expect(relay.list('session-1').pending[0]).toMatchObject({ durableCallId: 'call-new' })
+    // A malformed wait is dropped, not echoed: the card simply has no durable binding.
+    const second = makeRelay()
+    second.claim(request({ wait: { callId: 42 } as never }))
+    expect(second.list('session-1').pending[0]?.durableCallId ?? null).toBeNull()
+  })
+
   it('delegates requests it cannot own: no agent id, or no usable question', () => {
     const relay = makeRelay()
     expect(relay.claim(request({ agent: undefined }))).toBeUndefined()

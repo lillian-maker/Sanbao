@@ -30,6 +30,7 @@ import type {
   SessionEditsStatus,
 } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
+import { readSessionPages } from './session-page-chain.js'
 
 const MAX_EDIT_TEXT = 16_384
 const MAX_TEXT_CHARS = 16_384
@@ -238,26 +239,16 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
       }
       const sessionId = readBindings()[input.matterRef]
       if (sessionId === undefined) return { state: 'refused', code: 'edit-no-session' }
-      let page: unknown
-      try {
-        // A1a: latest cut via the Sage-owned observation (omitted throughSeq).
-        page = await deps.callBridge('session/page', [{ sessionId, maxMessages: PAGE_MESSAGES }])
-      } catch (error) {
-        const code = isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready'
-        version.code = code
-        return { state: 'checked', version: versionViewOf(version), code }
-      }
-      const pageRecord = isRecord(page) ? page : null
-      const records = pageRecord !== null && pageRecord.ok === true && isRecord(pageRecord.result) && Array.isArray(pageRecord.result.records)
-        ? pageRecord.result.records
-        : null
-      if (records === null) {
-        version.code = 'history-answer-unrecognised'
+      // A1b: the negative conclusion needs a complete fixed-source walk. A budget, drift or
+      // malformed-page refusal leaves the version exactly as it was — never `not-delivered`.
+      const chain = await readSessionPages({ callBridge: deps.callBridge }, {
+        sessionId, maxMessages: PAGE_MESSAGES,
+      })
+      if (!chain.ok) {
+        version.code = chain.code.startsWith('bridge-') ? chain.code : 'edit-verify-incomplete'
         return { state: 'checked', version: versionViewOf(version), code: version.code }
       }
-      const landed = records.some((candidate) => {
-        if (!isRecord(candidate) || candidate.type !== 'event' || !isRecord(candidate.event)) return false
-        const event = candidate.event
+      const landed = chain.events.some((event) => {
         if (event.type !== 'user/message' || !isRecord(event.data) || !isRecord(event.data.source)) return false
         return event.data.source.rpcId === version.requestId
       })

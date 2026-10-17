@@ -46,7 +46,7 @@ async function harness(options: { readonly sessions?: Record<string, string>, re
     callBridge: async (endpoint, payload = []) => {
       calls.push({ endpoint, payload })
       if (endpoint === 'session/approvals') return approvalsResponses.shift() ?? { ok: true, result: { pending: [] } }
-      if (endpoint === 'session/page') return pageResponses.shift() ?? { ok: true, result: { records: [], hasMore: false } }
+      if (endpoint === 'session/page') return pageResponses.shift() ?? page([])
       if (endpoint === 'session/approve') return approveResponses.shift() ?? { ok: true, result: { accepted: true } }
       if (endpoint === 'session/approval-withdraw') return withdrawResponses.shift() ?? { ok: true, result: { withdrawn: true } }
       throw new Error(`unexpected endpoint ${endpoint}`)
@@ -70,6 +70,15 @@ const card = (overrides: Record<string, unknown> = {}) => ({
 })
 
 const pending = (...cards: readonly Record<string, unknown>[]) => ({ ok: true, result: { pending: cards } })
+const REF = 'G'.repeat(43)
+const page = (records: readonly unknown[]) => {
+  const seqs = records.map((record) => (record as { event?: { seq?: number } }).event?.seq ?? -1)
+  return { ok: true, result: { records, hasMore: false, resolvedThroughSeq: Math.max(-1, ...seqs), sourceRef: REF } }
+}
+const asked = (id: string, seq = 8, overrides: Record<string, unknown> = {}) => ({
+  type: 'event',
+  event: { seq, type: 'approval/asked', data: { id, toolName: 'mcp__shell__run', callId: 'call-1', reason: '该工具将执行受控命令', ...overrides } },
+})
 const decided = (id: string, outcome: string) => ({ type: 'event', event: { seq: 9, type: 'approval/decided', data: { id, outcome } } })
 
 describe('the approvals store (ticket 041)', () => {
@@ -87,7 +96,7 @@ describe('the approvals store (ticket 041)', () => {
       requestId: 'appr-1', toolName: 'mcp__shell__run', callId: 'call-1',
       reason: '该工具将执行受控命令', withdrawable: true, raisedAt: '2026-10-03T11:59:00.000Z',
     }])
-    expect(h.calls).toEqual([{ endpoint: 'session/approvals', payload: [{ sessionId: 'session-1' }] }])
+    expect(h.calls).toEqual([{ endpoint: 'session/approvals', payload: [{ sessionId: 'session-1' }] }, { endpoint: 'session/page', payload: [{ sessionId: 'session-1', maxMessages: 200 }] }])
 
     h.approvalsResponses.push({ ok: false, code: 'approval-relay-unavailable' })
     expect((await h.store.read({ matterRef: 'matter:1' })).state).toBe('unavailable')
@@ -100,13 +109,14 @@ describe('the approvals store (ticket 041)', () => {
 
     const recorded = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-1', outcome: 'allowed-once' })
     expect(recorded).toMatchObject({ state: 'recorded', receipt: { requestId: 'appr-1', state: 'accepted', outcome: 'allowed-once', verifyOnly: true } })
-    expect(h.calls.map((call) => call.endpoint)).toEqual(['session/approvals', 'session/approve'])
+    expect(h.calls.map((call) => call.endpoint)).toEqual(['session/approvals', 'session/page', 'session/approve'])
     expect(h.calls.at(-1)?.payload).toEqual([{ requestId: 'appr-1', outcome: 'allowed-once' }])
 
     // One submission per wait, ever — a repeat returns the same receipt and dispatches nothing.
     const again = await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-1', outcome: 'rejected' })
     expect(again).toEqual(recorded)
-    expect(h.calls).toHaveLength(2)
+    // relay read + run-binding walk + the one approve; the repeat dispatches nothing.
+    expect(h.calls).toHaveLength(3)
 
     // A wait that was never pending cannot be answered, and no session refuses by name.
     expect(await h.store.answer({ matterRef: 'matter:1', requestId: 'nope', outcome: 'rejected' })).toEqual({ state: 'refused', code: 'approval-not-pending' })
@@ -132,9 +142,10 @@ describe('the approvals store (ticket 041)', () => {
     await h.store.read({ matterRef: 'matter:1' })
     await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-1', outcome: 'allowed-once' })
 
-    // The wait left the list: one bounded page supplies the decision evidence.
+    // The wait left the list. The durable pair carries the BASE's approval id — a different
+    // domain from the relay's request id — so only the run-bound asked→decided pair can settle it.
     h.approvalsResponses.push(pending())
-    h.pageResponses.push({ ok: true, result: { records: [decided('appr-1', 'allowed-once')], hasMore: false } })
+    h.pageResponses.push(page([{ type: 'event', event: { seq: 0, type: 'turn/start', data: { turn: 1 } } }, asked('base-approval-id'), decided('base-approval-id', 'allowed-once')]))
     let read = await h.store.read({ matterRef: 'matter:1' })
     expect(read.receipts[0]).toMatchObject({ state: 'effective', outcome: 'allowed-once', verifyOnly: false })
     // A1a: the settlement page reads the latest cut through the Sage-owned observation.
@@ -147,7 +158,7 @@ describe('the approvals store (ticket 041)', () => {
     await h2.store.read({ matterRef: 'matter:1' })
     await h2.store.answer({ matterRef: 'matter:1', requestId: 'appr-1', outcome: 'allowed-once' })
     h2.approvalsResponses.push(pending())
-    h2.pageResponses.push({ ok: true, result: { records: [decided('appr-1', 'cancelled')], hasMore: false } })
+    h2.pageResponses.push(page([{ type: 'event', event: { seq: 0, type: 'turn/start', data: { turn: 1 } } }, asked('base-approval-id'), decided('base-approval-id', 'cancelled')]))
     read = await h2.store.read({ matterRef: 'matter:1' })
     expect(read.receipts[0]).toMatchObject({ state: 'lapsed', code: 'approval-wait-cancelled' })
     expect(read.receipts[0]?.outcome).not.toBe('allowed-once')
@@ -161,6 +172,21 @@ describe('the approvals store (ticket 041)', () => {
     h3.approvalsResponses.push(pending())
     read = await h3.store.read({ matterRef: 'matter:1' })
     expect(read.receipts[0]).toMatchObject({ state: 'lapsed', code: 'approval-session-paused' })
+  })
+
+  it('keeps accepted when the durable ask is ambiguous or absent — never a guessed decision', async () => {
+    const h = await harness()
+    h.approvalsResponses.push(pending(card()))
+    await h.store.read({ matterRef: 'matter:1' })
+    await h.store.answer({ matterRef: 'matter:1', requestId: 'appr-1', outcome: 'allowed-once' })
+    h.approvalsResponses.push(pending())
+    // Two asks share the call id (a replayed ask) in one run: neither may claim the decision.
+    h.pageResponses.push(page([
+      { type: 'event', event: { seq: 0, type: 'turn/start', data: { turn: 1 } } },
+      asked('base-a', 1), asked('base-b', 2), decided('base-a', 'allowed-once'),
+    ]))
+    const read = await h.store.read({ matterRef: 'matter:1' })
+    expect(read.receipts[0]).toMatchObject({ state: 'accepted' })
   })
 
   it('preserves a vanished wait as 失效 instead of dropping it, and refuses answers while paused', async () => {
@@ -178,7 +204,7 @@ describe('the approvals store (ticket 041)', () => {
     h2.approvalsResponses.push(pending(card()))
     await h2.store.read({ matterRef: 'matter:1' })
     expect(await h2.store.answer({ matterRef: 'matter:1', requestId: 'appr-1', outcome: 'allowed-once' })).toEqual({ state: 'refused', code: 'approval-paused' })
-    expect(h2.calls.map((call) => call.endpoint)).toEqual(['session/approvals'])
+    expect(h2.calls.map((call) => call.endpoint)).toEqual(['session/approvals', 'session/page'])
   })
 
   it('withdraws by one named request with a receipt; a non-withdrawable wait is refused by name', async () => {

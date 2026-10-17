@@ -33,7 +33,8 @@ import type {
   ClarificationStatus,
 } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
-import { runsOfRecords } from './session-history.js'
+import { readSessionPages } from './session-page-chain.js'
+import { runWindows } from './session-run-window.js'
 
 const PAGE_MESSAGES = 200
 const MAX_CARDS = 8
@@ -74,15 +75,24 @@ export interface ClarificationsStore {
 interface ReceiptRecord {
   readonly requestId: string
   readonly questionIds: readonly string[]
+  /** The pinned wait's tool-call id when the asker supplied one; the durable identity. */
+  readonly durableCallId: string | null
+  /** The run the wait was bound to at read time; settlement never crosses it. */
+  readonly runSeq: number | null
   state: ClarificationReceiptState
   readonly submittedAt: string
   readonly code: string | null
 }
 
+/** A live card plus its main-private durable binding (never part of the public DTO). */
+interface CardRecord extends ClarificationCardView {
+  readonly durableCallId: string | null
+}
+
 interface MatterState {
   readonly deferred: ClarificationDeferredView[]
   readonly receipts: ReceiptRecord[]
-  lastPending: readonly ClarificationCardView[]
+  lastPending: readonly CardRecord[]
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -124,32 +134,61 @@ function viewOfQuestion(value: unknown): ClarificationQuestionView | null {
   }
 }
 
-function viewOfCard(value: unknown): ClarificationCardView | null {
+function viewOfCard(value: unknown): CardRecord | null {
   if (!isRecord(value)) return null
   const requestId = boundedText(value.requestId, MAX_ID_CHARS)
   if (requestId === null || !Array.isArray(value.questions)) return null
   const questions = value.questions.slice(0, MAX_QUESTIONS).map(viewOfQuestion)
     .filter((question): question is ClarificationQuestionView => question !== null)
   if (questions.length === 0) return null
-  return { requestId, questions, run: null, raisedAt: boundedText(value.raisedAt, 64) ?? '' }
+  return {
+    requestId,
+    questions,
+    run: null,
+    raisedAt: boundedText(value.raisedAt, 64) ?? '',
+    durableCallId: boundedText(value.durableCallId, MAX_ID_CHARS),
+  }
 }
 
 interface PageFacts {
   readonly run: ClarificationRunRef | null
-  readonly askCalls: readonly { readonly callId: string, readonly questionIds: readonly string[] }[]
-  readonly resultCallIds: ReadonlySet<string>
+  readonly askCalls: readonly { readonly callId: string, readonly questionIds: readonly string[], readonly runSeq: number }[]
+  /** tool/result call id → the run whose window contained it. */
+  readonly resultRunByCallId: ReadonlyMap<string, number>
 }
 
+/** One call's identity only means something inside its own run window: the same `questionId` in
+ *  an older run is a different question (A1b). */
 function pageFactsOf(records: readonly unknown[]): PageFacts {
-  const { runs } = runsOfRecords(records)
-  const open = [...runs].reverse().find((run) => run.endSeq === null) ?? null
-  const run = open === null ? null : { runSeq: open.runSeq, turn: open.turn }
-  const askCalls: Array<{ callId: string, questionIds: string[] }> = []
-  const resultCallIds = new Set<string>()
-  for (const record of records) {
-    if (!isRecord(record) || record.type !== 'event' || !isRecord(record.event)) continue
-    const event = record.event
+  const events = records
+    .map((record) => (isRecord(record) && record.type === 'event' && isRecord(record.event) ? record.event : null))
+    .filter((event): event is Record<string, unknown> => event !== null)
+  const windows = runWindows(events.map((event, index) => ({
+    ...event,
+    seq: typeof event.seq === 'number' ? event.seq : index,
+    type: typeof event.type === 'string' ? event.type : '',
+  })))
+  const runOf = (seq: number): number | null => {
+    let found: number | null = null
+    for (const window of windows) {
+      if (window.runSeq > seq) break
+      found = window.runSeq
+    }
+    return found
+  }
+  const last = windows[windows.length - 1]
+  const open = last !== undefined && !last.events.some((event) => event.type === 'turn/end') ? last : null
+  const openTurn = open?.events.find((event) => event.type === 'turn/start')
+  const turnValue = openTurn !== undefined && isRecord(openTurn.data) && typeof openTurn.data.turn === 'number'
+    ? openTurn.data.turn : null
+  const run = open === null ? null : { runSeq: open.runSeq, turn: turnValue }
+  const askCalls: Array<{ callId: string, questionIds: string[], runSeq: number }> = []
+  const resultRunByCallId = new Map<string, number>()
+  for (const event of events) {
     const data = isRecord(event.data) ? event.data : null
+    const seq = typeof event.seq === 'number' ? event.seq : -1
+    const runSeq = runOf(seq)
+    if (runSeq === null) continue
     if (event.type === 'tool/call' && data !== null && data.name === 'ask_user_question') {
       const callId = boundedText(data.callId, MAX_ID_CHARS)
       const args = isRecord(data.arguments) ? data.arguments : null
@@ -157,14 +196,14 @@ function pageFactsOf(records: readonly unknown[]): PageFacts {
       const questionIds = questions
         .map((question) => (isRecord(question) ? boundedText(question.id, MAX_ID_CHARS) : null))
         .filter((id): id is string => id !== null)
-      if (callId !== null && questionIds.length > 0) askCalls.push({ callId, questionIds })
+      if (callId !== null && questionIds.length > 0) askCalls.push({ callId, questionIds, runSeq })
     }
     if (event.type === 'tool/result' && data !== null && isRecord(data.message)) {
       const callId = boundedText(data.message.callId, MAX_ID_CHARS)
-      if (callId !== null) resultCallIds.add(callId)
+      if (callId !== null) resultRunByCallId.set(callId, runSeq)
     }
   }
-  return { run, askCalls, resultCallIds }
+  return { run, askCalls, resultRunByCallId }
 }
 
 /** The submission frozen by the bridge attempt; validated here so a refusal costs no call. */
@@ -262,17 +301,12 @@ export function createClarifications(deps: ClarificationsDeps): ClarificationsSt
   }
 
   const readPageFacts = async (sessionId: string): Promise<PageFacts | null> => {
-    try {
-      // A1a: latest cut via the Sage-owned observation (omitted throughSeq).
-      const answer = await deps.callBridge('session/page', [{ sessionId, maxMessages: PAGE_MESSAGES }])
-      const record = isRecord(answer) ? answer : null
-      if (record === null || record.ok !== true) return null
-      const result = record.result
-      const records = isRecord(result) && Array.isArray(result.records) ? result.records : null
-      return records === null ? null : pageFactsOf(records)
-    } catch {
-      return null
-    }
+    // A1b: one fixed-source walk; a partial walk yields no facts, so settlement stays accepted.
+    const chain = await readSessionPages({ callBridge: deps.callBridge }, {
+      sessionId, maxMessages: PAGE_MESSAGES,
+    })
+    if (!chain.ok) return null
+    return pageFactsOf(chain.events.map((event) => ({ type: 'event', event })))
   }
 
   return {
@@ -298,14 +332,14 @@ export function createClarifications(deps: ClarificationsDeps): ClarificationsSt
       if (pendingRaw === null) return emptyStatus('unavailable', 'clarification-answer-unrecognised', input.matterRef)
 
       const cards = pendingRaw.slice(0, MAX_CARDS).map(viewOfCard)
-        .filter((card): card is ClarificationCardView => card !== null)
+        .filter((card): card is CardRecord => card !== null)
       const pendingIds = new Set(cards.map((card) => card.requestId))
 
       const paused = deps.pending?.isPaused(input.matterRef) === true
       const awaitingEvidence = state.receipts.some((receipt) => receipt.state === 'accepted')
       let facts: PageFacts | null = null
       if (cards.length > 0 || awaitingEvidence) facts = await readPageFacts(sessionId)
-      const boundCards = facts === null || facts.run === null
+      const boundCards: CardRecord[] = facts === null || facts.run === null
         ? cards
         : cards.map((card) => ({ ...card, run: facts.run }))
 
@@ -317,7 +351,9 @@ export function createClarifications(deps: ClarificationsDeps): ClarificationsSt
       ])
       for (const card of state.lastPending) {
         if (pendingIds.has(card.requestId) || known.has(card.requestId)) continue
-        state.deferred.push({ ...card, reason: paused ? 'stopped' : 'gone' })
+        // The durable binding stays main-private: a deferred view is the public card plus a reason.
+        const { durableCallId: _durableCallId, ...publicCard } = card
+        state.deferred.push({ ...publicCard, reason: paused ? 'stopped' : 'gone' })
         known.add(card.requestId)
       }
       while (state.deferred.length > MAX_DEFERRED) state.deferred.shift()
@@ -329,10 +365,21 @@ export function createClarifications(deps: ClarificationsDeps): ClarificationsSt
         if (receipt.state !== 'accepted') continue
         if (pendingIds.has(receipt.requestId)) continue
         if (facts !== null) {
-          const askCall = facts.askCalls.find((call) => call.questionIds.some((id) => receipt.questionIds.includes(id)))
-          if (askCall !== undefined && facts.resultCallIds.has(askCall.callId)) {
-            receipt.state = 'effective'
-            continue
+          // Identity outranks question text: the durable call id (when the asker supplied one)
+          // inside the receipt's own run. Without one, the exact normalized batch is only used
+          // when it names exactly one ask in that run — ambiguity stays accepted.
+          const candidates = facts.askCalls.filter((call) => {
+            if (receipt.runSeq !== null && call.runSeq !== receipt.runSeq) return false
+            if (receipt.durableCallId !== null) return call.callId === receipt.durableCallId
+            return call.questionIds.length === receipt.questionIds.length
+              && call.questionIds.every((id) => receipt.questionIds.includes(id))
+          })
+          if (candidates.length === 1) {
+            const candidate = candidates[0]!
+            if (facts.resultRunByCallId.get(candidate.callId) === candidate.runSeq) {
+              receipt.state = 'effective'
+              continue
+            }
           }
         }
         if (paused) receipt.state = 'aborted'
@@ -388,6 +435,8 @@ export function createClarifications(deps: ClarificationsDeps): ClarificationsSt
       const record2: ReceiptRecord = {
         requestId: input.requestId,
         questionIds: card.questions.map((question) => question.questionId),
+        durableCallId: card.durableCallId,
+        runSeq: card.run?.runSeq ?? null,
         state: receiptState,
         submittedAt: deps.now(),
         code,
