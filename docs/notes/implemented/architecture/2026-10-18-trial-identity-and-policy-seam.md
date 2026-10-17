@@ -97,7 +97,17 @@ bootstrap DTO 又是 exact-key 校验（多一个键就 invalid）。main 侧注
 
 负面 / 显式记账：
 
-- **30 天内 trial 会话等价于永不过期登录**。窗口被执行，但实际不会过期。
+- **（P1-T18 修订）构建身份改为产物标记。** 原实现在打包态只看
+  `env[SAGE_TRIAL_BUILD] === '1'`。环境变量不是二进制的属性：任何生产 `.app` 带两个变量
+  启动就会变成 trial 实例，这个 seam 因此在启动时可被任意移除。现在打包态要求
+  `sage-build.json` 的 `product.trialBuild === true` **且** 环境设了 `SAGE_TRIAL_BUILD=1`；
+  元数据读不到时 `refused / artifact-not-a-trial-build`（fail closed）。
+  **但打包链还没有写这个字段的步骤**，所以今天没有任何包会被判为 trial build ——
+  这是有意的 fail-closed 默认，`SAGE_TRIAL_BUILD` 包真正可用前必须先补写入与门禁。
+- **（P1-T18 修订）30 天窗口不再跨重启续期。** 原实现每次启动都以新的 `now` 重写
+  `validFrom`/`expiresAt`，等于每次重启买新的 30 天。现在按三种情形处理：
+  非本 seam 所写 → `foreign-policy-present`；本 seam 所写且仍在窗口内 → 重写；
+  **本 seam 所写但已过期 → `trial-policy-expired`，不续期**。重开试用必须清空该根。
 - **trial policy 给 `role:owner` 2 条 external-write**（`create-matter`、`session.send`）。
   它不改变代码里的保护，但改变了运行时可走的路径。
 - **`SAGE_TRIAL_BUILD=1` 的包若被误发**，设了 `SAGE_TRIAL_MODE=1` 仍会进试用模式。
@@ -119,10 +129,17 @@ bootstrap DTO 又是 exact-key 校验（多一个键就 invalid）。main 侧注
 已运行：
 
 - `npx tsc --noEmit` → 对 `src/` 零错误。
-- `pnpm --dir apps/sage-shell test test/trial-mode.spec.ts` → **13 passed**。
-  覆盖：构建身份四态（off / unpackaged / trial-build / refused）、非 `1` 的值不算开启、
-  session facts 的有限窗口、policy 的 `validFrom` 与 30 天窗口、0600 落盘、
-  模板无自带时间窗、external-write 恰为两条、未授予项的负向断言、无重复三元组、横幅文案。
+- `node scripts/test.mjs run test/trial-mode.spec.ts` → **26 passed**（P1-T18 后）。
+  覆盖：构建身份（off / unpackaged / trial-build / 两种 refused）、非 `1` 的值不算开启、
+  产物标记三态（true / 非布尔 / 元数据缺失）、session facts 的有限窗口、policy 的窗口与
+  0600 落盘、外来 policy 拒绝（含不可解析）、**过期 policy 拒绝续期**、
+  **产物标记缺失时 fail closed**、模板无自带时间窗、external-write 恰为两条、
+  未授予项的负向断言、无重复三元组、模板路径两态与存在性、横幅文案。
+- 反证：把 `da8539b5` 的旧 `resolveTrialScope` 逐字复刻后跑新断言，两条均判红
+  （旧版把「生产产物 + 两个 env」判为 `active`，新版本要求 `refused`）；
+  旧版 `provisionTrialPolicy` 中 `trial-policy-expired` 计数为 0，过期续期用例在旧版上必红。
+- 测试口径：一律 `node scripts/test.mjs run`（官方 runner，Electron 43.3.0）。
+  plain `vitest run` 对引用 `ELECTRON_RUN_AS_NODE` 的 spec 会假红。
 
 ## References
 

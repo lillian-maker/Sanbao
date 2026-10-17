@@ -25,19 +25,59 @@ export const TRIAL_POLICY_DAYS = 30
 export interface TrialScopeInput {
   readonly isPackaged: boolean
   readonly env: Readonly<Record<string, string | undefined>>
+  /**
+   * The artifact's own declaration, read from the packaged build metadata. `undefined` means the
+   * metadata could not be read; a packaged build that cannot prove it is a trial artifact must
+   * not enter trial mode on the strength of an environment variable alone.
+   */
+  readonly artifactTrialBuild?: boolean
 }
 
 export type TrialScope =
   | { readonly mode: 'off' }
   | { readonly mode: 'active', readonly reason: 'unpackaged' | 'trial-build' }
-  | { readonly mode: 'refused', readonly reason: 'production-build-with-trial-mode' }
+  | {
+    readonly mode: 'refused'
+    readonly reason: 'production-build-with-trial-mode' | 'artifact-not-a-trial-build'
+  }
 
-/** Decides the trial scope before any window or disk write exists. */
+/**
+ * Decides the trial scope before any window or disk write exists.
+ *
+ * Unpackaged builds are trusted on the environment variable: there is no artifact to read, and a
+ * developer running `pnpm run preview` is already the operator.
+ *
+ * Packaged builds are NOT trusted on the environment alone. Two independent facts must agree:
+ * the artifact declares itself a trial build (`artifactTrialBuild`), and the launching
+ * environment asks for trial mode. An environment variable is not a property of the binary — a
+ * production `.app` started with two extra variables would otherwise become a trial instance,
+ * which would make the whole seam removable at launch time. If the metadata is unreadable the
+ * answer is `artifact-not-a-trial-build`: fail closed.
+ */
 export function resolveTrialScope(input: TrialScopeInput): TrialScope {
   if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
   if (!input.isPackaged) return { mode: 'active', reason: 'unpackaged' }
+  if (input.artifactTrialBuild !== true) return { mode: 'refused', reason: 'artifact-not-a-trial-build' }
   if (input.env[TRIAL_BUILD_ENV] === '1') return { mode: 'active', reason: 'trial-build' }
   return { mode: 'refused', reason: 'production-build-with-trial-mode' }
+}
+
+/**
+ * Reads the artifact's trial declaration from the packaged build metadata.
+ *
+ * The marker lives in `sage-build.json` under `product.trialBuild`, so it is covered by the same
+ * file the packaging chain already writes, signs and verifies. Unpackaged runs have no such file.
+ */
+export function readArtifactTrialBuild(metadataPath: string): boolean {
+  try {
+    const raw = JSON.parse(readFileSync(metadataPath, 'utf8')) as {
+      readonly product?: { readonly trialBuild?: unknown }
+    }
+    return raw?.product?.trialBuild === true
+  } catch {
+    // Unreadable metadata is not evidence of a trial build.
+    return false
+  }
 }
 
 /** The five non-secret fields the vault exposes; tokens stay empty and never persist (D4). */
@@ -107,16 +147,20 @@ export function readTrialPolicyTemplate(path: string): TrialPolicyTemplate {
 
 export type TrialProvisionOutcome =
   | { readonly state: 'written' }
-  | { readonly state: 'refused', readonly reason: 'foreign-policy-present' }
+  | { readonly state: 'refused', readonly reason: 'foreign-policy-present' | 'trial-policy-expired' }
 
 /**
  * Provisions the trial policy into the data root.
  *
- * A file already present is only replaced when it is provably one this seam wrote — otherwise a
- * trial launch against the default root (`~/Library/Application Support/Sage`, the same root
- * production uses) would silently overwrite a hand-written organization policy. The caller must
- * treat `refused` as a startup failure, not a warning: continuing would leave the run governed by
- * a policy nobody authored.
+ * Three cases for an existing file:
+ * - not ours (different `policy.identity`, or unparseable) -> refuse; the default root is the
+ *   same one production uses, so silently replacing a hand-written policy would leave the run
+ *   governed by a file nobody authored.
+ * - ours and still inside its window -> rewrite. The window is refreshed on every launch of a
+ *   live trial root, which is what keeps a long-running development root usable.
+ * - ours and already expired -> refuse. Refreshing here would make the "finite window" a
+ *   fiction: every restart would buy another 30 days, so the seam would never expire at all.
+ *   The operator restarts the trial by clearing the root, which is a deliberate act.
  */
 export function provisionTrialPolicy(input: {
   readonly paths: SagePaths
@@ -130,10 +174,16 @@ export function provisionTrialPolicy(input: {
     } catch {
       return { state: 'refused', reason: 'foreign-policy-present' }
     }
-    const identity = (existing as { readonly policy?: { readonly identity?: unknown } } | null)
-      ?.policy?.identity
-    if (identity !== input.template.policy.identity) {
+    const record = existing as {
+      readonly policy?: { readonly identity?: unknown }
+      readonly expiresAt?: unknown
+    } | null
+    if (record?.policy?.identity !== input.template.policy.identity) {
       return { state: 'refused', reason: 'foreign-policy-present' }
+    }
+    const expiresAt = typeof record.expiresAt === 'string' ? Date.parse(record.expiresAt) : Number.NaN
+    if (!Number.isFinite(expiresAt) || input.now.getTime() >= expiresAt) {
+      return { state: 'refused', reason: 'trial-policy-expired' }
     }
   }
   const policy = buildTrialPolicy(input.template, input.now)

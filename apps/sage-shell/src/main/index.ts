@@ -98,6 +98,7 @@ import {
   TRIAL_MODE_ENV,
   provisionTrialPolicy,
   readTrialPolicyTemplate,
+  readArtifactTrialBuild,
   resolveTrialScope,
   trialPolicyTemplatePath,
   trialSessionFacts,
@@ -1608,7 +1609,14 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
 async function bootstrap(): Promise<void> {
   // ADR-0371 D1: a production build must refuse to start when SAGE_TRIAL_MODE is set. This runs
   // before any path resolution or disk write so the refusal leaves the data root untouched.
-  const trialScope = resolveTrialScope({ isPackaged: app.isPackaged, env: process.env })
+  // A packaged build must prove it is a trial artifact before an environment variable may put it
+  // into trial mode; unpackaged runs have no metadata and read as false.
+  const buildMetadataPath = join(process.resourcesPath, 'sage-build.json')
+  const trialScope = resolveTrialScope({
+    isPackaged: app.isPackaged,
+    env: process.env,
+    artifactTrialBuild: readArtifactTrialBuild(buildMetadataPath),
+  })
   if (trialScope.mode === 'refused') {
     process.stderr.write(
       `sage shell: refusing to start — ${TRIAL_MODE_ENV}=1 is not accepted by a production build\n`,

@@ -18,6 +18,7 @@ import {
   buildTrialPolicy,
   provisionTrialPolicy,
   resolveTrialScope,
+  readArtifactTrialBuild,
   trialPolicyTemplatePath,
   trialSessionFacts,
   type TrialPolicyTemplate,
@@ -64,13 +65,36 @@ describe('trial scope is decided by build identity, not by the environment alone
   })
 
   it('activates for a package that declares itself a trial build', () => {
-    expect(resolveTrialScope({ isPackaged: true, env: { SAGE_TRIAL_MODE: '1', SAGE_TRIAL_BUILD: '1' } }))
-      .toEqual({ mode: 'active', reason: 'trial-build' })
+    expect(resolveTrialScope({
+      isPackaged: true,
+      env: { SAGE_TRIAL_MODE: '1', SAGE_TRIAL_BUILD: '1' },
+      artifactTrialBuild: true,
+    })).toEqual({ mode: 'active', reason: 'trial-build' })
+  })
+
+  it('refuses a production artifact even when both environment variables are set', () => {
+    // An environment variable is not a property of the binary. Without this check, any shipped
+    // .app started with two extra variables would become a trial instance.
+    expect(resolveTrialScope({
+      isPackaged: true,
+      env: { SAGE_TRIAL_MODE: '1', SAGE_TRIAL_BUILD: '1' },
+      artifactTrialBuild: false,
+    })).toEqual({ mode: 'refused', reason: 'artifact-not-a-trial-build' })
+  })
+
+  it('fails closed when the artifact metadata cannot be read at all', () => {
+    expect(resolveTrialScope({
+      isPackaged: true,
+      env: { SAGE_TRIAL_MODE: '1', SAGE_TRIAL_BUILD: '1' },
+    })).toEqual({ mode: 'refused', reason: 'artifact-not-a-trial-build' })
   })
 
   it('refuses a production build — the packaged case without SAGE_TRIAL_BUILD', () => {
-    expect(resolveTrialScope({ isPackaged: true, env: { SAGE_TRIAL_MODE: '1' } }))
-      .toEqual({ mode: 'refused', reason: 'production-build-with-trial-mode' })
+    expect(resolveTrialScope({
+      isPackaged: true,
+      env: { SAGE_TRIAL_MODE: '1' },
+      artifactTrialBuild: true,
+    })).toEqual({ mode: 'refused', reason: 'production-build-with-trial-mode' })
   })
 
   it('does not accept a truthy-but-not-1 value', () => {
@@ -151,16 +175,71 @@ describe('the generated policy is a real policy, not a bypass', () => {
     expect(readFileSync(policyPath, 'utf8')).toBe('not json at all')
   })
 
+  it('refuses to renew an expired trial policy on the next launch', () => {
+    // Without this guard every restart buys another 30 days, so the "finite window" is fiction.
+    const root = temporaryRoot()
+    const policyPath = join(root, 'organization-policy.json')
+    const paths = { organizationPolicyFile: policyPath } as never
+    const start = new Date('2026-10-18T00:00:00.000Z')
+    expect(provisionTrialPolicy({ paths, template: template(), now: start })).toEqual({ state: 'written' })
+    const expiredAt = new Date(start.getTime() + (TRIAL_POLICY_DAYS + 1) * 24 * 60 * 60 * 1000)
+    expect(provisionTrialPolicy({ paths, template: template(), now: expiredAt }))
+      .toEqual({ state: 'refused', reason: 'trial-policy-expired' })
+    // The expired window must survive: nothing is rewritten.
+    expect(JSON.parse(readFileSync(policyPath, 'utf8')).validFrom).toBe(start.toISOString())
+  })
+
+  it('refuses when an ours-looking policy has an unparseable window', () => {
+    const root = temporaryRoot()
+    const policyPath = join(root, 'organization-policy.json')
+    writeFileSync(policyPath, JSON.stringify({
+      ...template(),
+      validFrom: '2026-10-18T00:00:00.000Z',
+      expiresAt: 'not-a-date',
+    }))
+    const outcome = provisionTrialPolicy({
+      paths: { organizationPolicyFile: policyPath } as never,
+      template: template(),
+      now: new Date('2026-10-18T00:00:00.000Z'),
+    })
+    expect(outcome).toEqual({ state: 'refused', reason: 'trial-policy-expired' })
+  })
+
   it('replaces a policy this seam wrote on a previous launch', () => {
     const root = temporaryRoot()
     const policyPath = join(root, 'organization-policy.json')
     const paths = { organizationPolicyFile: policyPath } as never
     provisionTrialPolicy({ paths, template: template(), now: new Date('2026-10-18T00:00:00.000Z') })
+    // Inside the window: a live trial root keeps working across restarts.
     const second = provisionTrialPolicy({
-      paths, template: template(), now: new Date('2026-11-18T00:00:00.000Z'),
+      paths, template: template(), now: new Date('2026-11-01T00:00:00.000Z'),
     })
     expect(second).toEqual({ state: 'written' })
-    expect(JSON.parse(readFileSync(policyPath, 'utf8')).validFrom).toBe('2026-11-18T00:00:00.000Z')
+    expect(JSON.parse(readFileSync(policyPath, 'utf8')).validFrom).toBe('2026-11-01T00:00:00.000Z')
+  })
+})
+
+describe('the artifact trial marker is read from packaged metadata', () => {
+  it('reads true only from an explicit boolean field', () => {
+    const root = temporaryRoot()
+    const metaPath = join(root, 'sage-build.json')
+    writeFileSync(metaPath, JSON.stringify({ product: { trialBuild: true } }))
+    expect(readArtifactTrialBuild(metaPath)).toBe(true)
+  })
+
+  it('treats a truthy non-boolean as absent', () => {
+    const root = temporaryRoot()
+    const metaPath = join(root, 'sage-build.json')
+    writeFileSync(metaPath, JSON.stringify({ product: { trialBuild: 'true' } }))
+    expect(readArtifactTrialBuild(metaPath)).toBe(false)
+  })
+
+  it('fails closed when the metadata is missing or unreadable', () => {
+    const root = temporaryRoot()
+    expect(readArtifactTrialBuild(join(root, 'absent.json'))).toBe(false)
+    const broken = join(root, 'broken.json')
+    writeFileSync(broken, 'not json')
+    expect(readArtifactTrialBuild(broken)).toBe(false)
   })
 })
 
