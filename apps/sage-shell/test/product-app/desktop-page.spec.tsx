@@ -11,7 +11,8 @@ vi.mock('react-dom/client', async importOriginal => {
 
 import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead, type DesktopWorkspaceList } from '../../src/product/app/desktop/client.js'
 import { createDevicePreferencesController, type DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import { DesktopPage } from '../../src/product/app/desktop/page.js'
+import { DesktopPage, MatterSection } from '../../src/product/app/desktop/page.js'
+import type { DesktopReadState } from '../../src/product/app/desktop/session-controller.js'
 import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
@@ -1045,5 +1046,30 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
     await settle()
     await createThroughUi(container)
     expect(calls.some(call => call.url === '/.sage/matter/link' || call.url === '/.sage/context/select')).toBe(false)
+  })
+})
+
+describe('P1-T21 MatterSection keeps a stable hook order across read-state changes', () => {
+  it('renders from non-read to read on the same instance without throwing or unmounting', () => {
+    const loadingState: DesktopReadState = { kind: 'loading' }
+    const readState = {
+      kind: 'read',
+      runtime: { status: 'ready', message: '运行时已连接', retryable: false },
+      matterList: { state: 'read', code: null, items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
+      workspaces: {
+        source: 'workspace-follow', state: 'read', reason: null,
+        entries: [], order: [], archivedSessions: 0, frames: 1, unapplied: 0,
+      },
+      activeContext: { state: 'inactive', contextGeneration: 0 },
+    } as unknown as DesktopReadState
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    cleanups.push(() => { act(() => root.unmount()); container.remove() })
+
+    act(() => { root.render(createElement(MatterSection, { state: loadingState })) })
+    expect(container.querySelector('.matter-section')).toBeNull()
+    act(() => { root.render(createElement(MatterSection, { state: readState })) })
+    expect(container.querySelector('.matter-section')).not.toBeNull()
   })
 })

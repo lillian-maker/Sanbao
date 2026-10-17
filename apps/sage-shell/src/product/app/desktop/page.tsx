@@ -137,7 +137,7 @@ function MatterAdminActions({ matterRef, archived, refresh }: {
   </div>
 }
 
-function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }: {
+export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }: {
   readonly state: DesktopReadState
   readonly currentMatterRef?: string
   readonly refresh?: () => void
@@ -162,8 +162,38 @@ function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }:
   useEffect(() => {
     if (prefillWorkspaceId !== undefined) setLinkWorkspaceRef(prefillWorkspaceId)
   }, [prefillWorkspaceId])
-  if (state.kind !== 'read') return null
-  const { matterList, matterAdmin, matterGroups, matterLinks, workspaces, activeContext } = state
+  // P1-T21: every hook in this component must run on every render. The read-state fields are
+  // therefore read before the early returns, so the auto-bind effect below stays unconditional.
+  const read = state.kind === 'read' ? state : undefined
+  const { matterList, matterAdmin, matterGroups, matterLinks, workspaces, activeContext } = read ?? {}
+  // P1-T3: immediately after creation, bind the one available workspace automatically. With zero
+  // or several workspaces the choice is the user's; the row is prefilled and the note says why.
+  useEffect(() => {
+    const created = createdMatterRef
+    if (created === null || autoSetup.current.has(created)) return
+    if (activeContext?.state === 'active') {
+      autoSetup.current.add(created)
+      if (activeContext.matterId === created) {
+        setCreatedMatterRef(null)
+        setLinkNote('执行环境已就绪：默认工作区已绑定，事项已选为当前上下文。')
+      }
+      return
+    }
+    if (workspaces?.state !== 'read' || activeContext?.state !== 'inactive') return
+    if (workspaces.entries.length !== 1) {
+      setLinkMatterRef(created)
+      setLinkNote(workspaces.entries.length === 0
+        ? '事项已创建：当前没有可用工作区。先到「工作区」页接入一个工作区，再回到这里完成关联。'
+        : '事项已创建：选择一个工作区，然后点击“关联、设为默认并选择事项”。')
+      return
+    }
+    autoSetup.current.add(created)
+    const workspaceRef = workspaces.entries[0]!.workspaceId
+    setLinkMatterRef(created)
+    setLinkWorkspaceRef(workspaceRef)
+    void linkAndSelect(created, workspaceRef).then((ok) => { if (ok) setCreatedMatterRef(null) })
+  }, [createdMatterRef, workspaces, activeContext, linkBusy])
+  if (read === undefined) return null
   if (matterList === undefined && matterAdmin === undefined && matterGroups === undefined) return null
   const linkCandidates = matterList?.state === 'read'
     ? matterList.items.filter((item) => item.lifecycle === 'active' && item.matterRef !== null
@@ -221,33 +251,6 @@ function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }:
     if (!canLink) return
     void linkAndSelect(linkMatterRef, linkWorkspaceRef)
   }
-  // P1-T3: immediately after creation, bind the one available workspace automatically. With zero
-  // or several workspaces the choice is the user's; the row is prefilled and the note says why.
-  useEffect(() => {
-    const created = createdMatterRef
-    if (created === null || autoSetup.current.has(created)) return
-    if (activeContext?.state === 'active') {
-      autoSetup.current.add(created)
-      if (activeContext.matterId === created) {
-        setCreatedMatterRef(null)
-        setLinkNote('执行环境已就绪：默认工作区已绑定，事项已选为当前上下文。')
-      }
-      return
-    }
-    if (workspaces?.state !== 'read' || activeContext?.state !== 'inactive') return
-    if (workspaces.entries.length !== 1) {
-      setLinkMatterRef(created)
-      setLinkNote(workspaces.entries.length === 0
-        ? '事项已创建：当前没有可用工作区。先到「工作区」页接入一个工作区，再回到这里完成关联。'
-        : '事项已创建：选择一个工作区，然后点击“关联、设为默认并选择事项”。')
-      return
-    }
-    autoSetup.current.add(created)
-    const workspaceRef = workspaces.entries[0]!.workspaceId
-    setLinkMatterRef(created)
-    setLinkWorkspaceRef(workspaceRef)
-    void linkAndSelect(created, workspaceRef).then((ok) => { if (ok) setCreatedMatterRef(null) })
-  }, [createdMatterRef, workspaces, activeContext, linkBusy])
   return <section className="matter-section" aria-label="事项">
     <h2>事项</h2>
     {matterList !== undefined && (matterList.state !== 'read'
@@ -269,16 +272,16 @@ function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }:
               : null}
             {item.lifecycle === 'active' && item.matterRef !== null && item.matterRef.trim() === item.matterRef && item.matterRef !== ''
               ? <button type="button" className="text-button"
-                aria-label={`${state.activeContext?.state === 'active' && state.activeContext.matterId === item.matterRef ? '当前事项' : '选择事项'} ${item.title}`}
-                disabled={state.activeContext === undefined || state.activeContext.state === 'unavailable'
-                  || (state.activeContext.state === 'active' && state.activeContext.matterId === item.matterRef)
-                  || (state.activeContext.state === 'inactive' && (state.matterLinks?.state !== 'read'
-                    || !state.matterLinks.links.some((link) => link.matterRef === item.matterRef && link.isDefault)))
+                aria-label={`${activeContext?.state === 'active' && activeContext.matterId === item.matterRef ? '当前事项' : '选择事项'} ${item.title}`}
+                disabled={activeContext === undefined || activeContext.state === 'unavailable'
+                  || (activeContext.state === 'active' && activeContext.matterId === item.matterRef)
+                  || (activeContext.state === 'inactive' && (matterLinks?.state !== 'read'
+                    || !matterLinks.links.some((link) => link.matterRef === item.matterRef && link.isDefault)))
                   || selectingMatter !== null || linkBusy}
                 onClick={() => {
-                  const generation = state.activeContext?.contextGeneration
+                  const generation = activeContext?.contextGeneration
                   if (generation !== null && generation !== undefined) selectMatter(item.matterRef!, generation)
-                }}>{state.activeContext?.state === 'active' && state.activeContext.matterId === item.matterRef ? '当前事项' : '选择事项'}</button>
+                }}>{activeContext?.state === 'active' && activeContext.matterId === item.matterRef ? '当前事项' : '选择事项'}</button>
               : null}
           </li>)}</ul>}
         {selectionNote !== '' ? <p className="workspace-note" role="status">{selectionNote}</p> : null}
