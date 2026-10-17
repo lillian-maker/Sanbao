@@ -79,7 +79,7 @@ pnpm install --dir <stage> --prod --offline --frozen-lockfile --ignore-scripts -
 3. 不匹配：硬失败，打印两个 digest 与「执行 ADR-0326 D3」的指引。
 4. 增量成本：0 次额外 install；只读两个值。
 5. 覆盖：每次真正出货前都会触发；能拦住「装配变更但未重发」的出货。
-6. 不覆盖：CI 合并前；以及 Host 契约/行为配置变化而 profile 字节不变的情形（artifact digest 不变）。
+6. 不覆盖：CI 合并前；以及 Host 契约/行为配置变化而 profile 字节不变的情形（artifact digest 不变）。（**订正**：`sage-host/**` 是 profile 字节但不在 artifactSetDigest；见文末 P1-T43。）
 
 ### 方案 B（可选）：pre-push gate 的独立物化
 
@@ -96,7 +96,7 @@ pnpm install --dir <stage> --prod --offline --frozen-lockfile --ignore-scripts -
 
 ### 排序
 
-1. **先做方案 A**：零增量成本、可信、覆盖出货主因。
+1. **先做方案 A**：零增量成本、可信、覆盖出货主因。（**订正**：这里的「先做」指 A/B/C 取舍；上线前必须先完成 ADR-0326 D3 重发布，见文末 P1-T43。）
 2. **按需做方案 B**：只有当需要「合并前」而非「打包前」发现时才加。
 3. **不做方案 C**：不可信或无判据。
 
@@ -109,3 +109,10 @@ pnpm install --dir <stage> --prod --offline --frozen-lockfile --ignore-scripts -
 5. 热 store 实测：本次会话 materialize 日志 `Done in 2.1s–4.5s`（`Packages: +602/603`）。
 6. fixture：`apps/sage-shell/test/support/reobs-runtime-inventory.json`（`host/harness.artifactDigest = 09c1ae99...`，`observedAt 2026-10-13`）。
 7. CI 面：`.github/workflows/gate.yml`；produce-inputs 不在其中。
+
+## 订正（2026-10-18 · P1-T43）
+
+1. **覆盖边界**：原文第 4 节方案 A 的第 6 条说「Host 契约/行为配置变化而 profile 字节不变的情形」不覆盖。该表述把边界画在「profile 字节」，过宽。`artifactSetDigest` 实际只覆盖 **installed artifact set**：`profileDir/node_modules` 递归条目 + 根 `package.json` 哈希 + `pnpm-lock.yaml` 哈希（`src/profile/runtime-artifact-attestation.ts:631-665`；条目路径必须 `node_modules/` 前缀，`:215-239`）。`sage-host/**`（`app-bundle.js`、host JS、`protocol.js`、`shell.cordis.patch.yml` overlay）是 profile 字节，但不在其中。
+   - Host JS / UI 的变化不在 digest 内，但也不改变 descriptor（P1-T35），所以对 pair 无影响。
+   - overlay 的变化不在 digest 内，但会改变 `overlayPolicyDigest`；由 P1-T36 的增量覆盖，不属于方案 A。
+2. **上线顺序**：原文第 4 节排序的「先做方案 A」只指 A/B/C 取舍。上线顺序必须是：先按 ADR-0326 D3 用当前装配重发布，再落门禁；否则门禁上线即红，把已知断链变成打包阻塞（与 implementation Note 一致）。

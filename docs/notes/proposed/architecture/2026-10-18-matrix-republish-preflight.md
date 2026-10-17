@@ -18,7 +18,7 @@ source: ai
 ## 结论
 
 1. 两个工具都存在且参数齐全；重发布在本机**具备跑通条件**，但需要一个**全新物化的根**。
-2. 本机现有两个带 active pointer 的已物化根，但它们的 `artifactSetDigest = 3520888f...`，不等于当前装配的 `e2244f57...`，不能用于当前装配的重发布。
+2. 本机现有两个带 active pointer 的已物化根，但它们的 `artifactSetDigest = 3520888f...`，不等于当前装配的 `e2244f57...`，不能用于当前装配的重发布。（**订正**：该比较跨类型；`e2244f57` 是 runtimeDescriptorDigest。结论改用「旧根与 fixture 记录不符 + 必须录制当前物化根」论证，见文末 P1-T43。）
 3. v1 基座可从 `3d074f09^` 恢复：三件 sealed 发布物 + revocation source。
 4. 完整命令序列见第 5 节；每一步给出预期产出与失败症状。
 
@@ -63,8 +63,8 @@ source: ai
    - `/private/tmp/sage-t17-probe-bmpOLI`（generation `6525d8e6-...`）
    - `/Users/pray/sage-t17-root-VBNAcr`（generation `a9f52495-...`）
    两者的 `runtime-artifact-attestation.json` 均为 `artifactSetDigest = sha256:3520888f...`。
-2. 当前装配的值是 `sha256:e2244f57...`（P1-T25，单包 `@etony668/dsh-task-board`）。
-3. 因此现有根**不能**用于当前装配的重发布：用它们录制会把矩阵配到旧装配（3520888f），而不是当前装配。
+2. 当前装配的值是 `sha256:e2244f57...`（P1-T25，单包 `@etony668/dsh-task-board`）。（**订正**：这是 `runtimeDescriptorDigest`，不是 `artifactSetDigest`；当前装配的 `artifactSetDigest` 尚未直接测量，见文末 P1-T43。）
+3. 因此现有根**不能**用于当前装配的重发布：用它们录制会把矩阵配到旧装配（3520888f），而不是当前装配。（**订正**：论证改为「T17 根早于当前装配，且其 3520888f ≠ fixture 记录的 09c1ae99；必须录制当前物化根」，见文末 P1-T43。）
 4. 需要全新物化：`SAGE_ROOT=$(mktemp -d) node scripts/materialize.mjs`。
 5. `tmp/verify-*` 下的 `.sage-generations` 没有 active pointer，不能直接用。
 
@@ -189,3 +189,12 @@ ELECTRON_RUN_AS_NODE=1 ./node_modules/.bin/electron scripts/publish-session-cont
 1. 本次**没有执行**任何命令；等价证明是否 IDENTICAL 未验证。
 2. 现有 T17 根不能代表当前装配；必须以第 4 步的新根为准。
 3. 重锚涉及的具体 spec 文件与常量未在本票展开，执行时按第二次重发记录与 shipped bundle 现值逐条处理。
+
+## 订正（2026-10-18 · P1-T43）
+
+1. **digest 类型**：`e2244f57` 是 **`runtimeDescriptorDigest`**（`urn:sage:runtime-descriptor:sha256:e2244f57...`），来自 compatibility probe（`src/main/session-prompt-compatibility.ts:128`、`:138`），不是 `artifactSetDigest`。`3520888f` 是 T17 根的 `artifactSetDigest`（来自其 `runtime-artifact-attestation.json`）。原文第 2 节与第 4 节把两者直接比较，属跨类型比较，该比较作废。
+2. **重新论证「现有根不能用于当前装配」**：
+   - T17 根来自更早的装配（t17），其 `artifactSetDigest = 3520888f`，与 fixture 记录的 `descriptor.host.artifactDigest = 09c1ae99` 不同；用它们录制不能复现 fixture 的观测。
+   - 当前装配的 `artifactSetDigest` 尚未直接测量；已知当前 `runtimeDescriptorDigest = e2244f57`（probe），与 publication 的 pin `b046e0f0` 不同。
+   - 结论不变：必须以当前树全新物化的根录制（第 5 节第 4 步）；但依据是「录制必须对应当前装配」，不是 `3520888f` 与 `e2244f57` 的不等。
+3. **artifactSetDigest 的覆盖边界**：它只覆盖 `node_modules` 递归条目 + 根 `package.json` + `pnpm-lock.yaml`（`runtime-artifact-attestation.ts:631-665`；条目路径必须 `node_modules/` 前缀，`:215-239`）。`sage-host/**` 是 profile 字节但不在其中。本 Note 的预演步骤不受影响（它们比较的是 materialized.artifactSetDigest 与 fixture 的 host.artifactDigest，同一类型）。

@@ -20,7 +20,7 @@ source: ai
 2. 比较：`materialized.artifactSetDigest` 与 fixture `descriptor.host.artifactDigest`。
 3. 失败：抛出带两个 digest 与 ADR-0326 D3 指引的错误；脚本已有 catch 打 stderr 并 `process.exit(1)`（`:577-582`）。
 4. 误报：装配字节变化导致的红是**正确行为**，不设豁免；唯一实际边界是跨架构。
-5. **首次上线会立即失败**（fixture `09c1ae99`，当前单包 `e2244f57`）。首要前置：先按 ADR-0326 D3 重发布，再落门禁。红本身证明门禁有效，但顺序必须先重发布。
+5. **首次上线会立即失败**（fixture `09c1ae99`，当前单包 `e2244f57`）。首要前置：先按 ADR-0326 D3 重发布，再落门禁。红本身证明门禁有效，但顺序必须先重发布。（**订正**：`e2244f57` 是 runtimeDescriptorDigest；红的论证改用 COMPOSED_PACKAGES 变更，见文末 P1-T43。）
 
 ## 1. 具体插入点
 
@@ -94,7 +94,7 @@ source: ai
 **是。**
 
 1. fixture 记录：`descriptor.host.artifactDigest = sha256:09c1ae99...`（`observedAt 2026-10-13`）。
-2. 当前单包装配（`88e43b03` 之后）：`artifactSetDigest = e2244f57...`。
+2. 当前单包装配（`88e43b03` 之后）：`artifactSetDigest = e2244f57...`。（**订正**：这是 runtimeDescriptorDigest；当前装配的 artifactSetDigest 未直接测量，见文末 P1-T43。）
 3. 双包装配（`15578461` 时期）：`a1a07a7e...`；也已不等于 fixture。
 4. 因此门禁在第一次 `produce-inputs` 就会 exit 1。
 
@@ -102,13 +102,13 @@ source: ai
 
 1. **证明有效性**：红直接证明门禁能拦住已知的过期装配；没有它，出货会带着必坏的 send。
 2. **但不能先落门禁**：先把已知的断链从「产品运行时」搬成「打包阻塞」，不会修复任何东西。正确顺序：
-   - 第一步：按 ADR-0326 D3 重发布（当前装配 `e2244f57...`），得到与当前装配匹配的 matrix 与 fixture。
+   - 第一步：按 ADR-0326 D3 重发布（当前装配 `e2244f57...`），得到与当前装配匹配的 matrix 与 fixture。（**订正**：`e2244f57` 是 runtimeDescriptorDigest；重发布以当前物化根的观测为准，见文末 P1-T43。）
    - 第二步：落门禁；第一次运行应为绿。
 3. 若因排期必须先落门禁：接受打包被阻塞，并把「重发布」列为发布前置；不得加临时豁免或环境变量绕过。阻塞打包比出货一个 send 必坏的 DMG 更安全。
 
 ## 6. 边界与后续
 
-1. 该门禁只比较装配字节（`artifactSetDigest`）；Host 契约/行为配置变化而 profile 字节不变时不报。
+1. 该门禁只比较装配字节（`artifactSetDigest`）；Host 契约/行为配置变化而 profile 字节不变时不报。（**订正**：artifactSetDigest 只含 node_modules 与根 package.json/lock；`sage-host/**` 是 profile 字节但不在其中，见文末 P1-T43。）
 2. 跨架构需要 per-arch 基线或限制记录架构。
 3. 门禁在 `produce-inputs`，不在 CI gate；合并前的早期告警仍是可选的方案 B（独立物化），代价是每次 gate 多一次 install。
 
@@ -121,3 +121,10 @@ source: ai
 5. fixture：`apps/sage-shell/test/support/reobs-runtime-inventory.json`。
 6. 架构投影：`produce-inputs.mjs:488`；installer 清理：`:489`。
 7. ADR-0326 D3：`docs/adr/ADR-0326.md:19`。
+
+## 订正（2026-10-18 · P1-T43）
+
+1. **digest 类型**：`e2244f57` 是 **`runtimeDescriptorDigest`**（`urn:sage:runtime-descriptor:sha256:e2244f57...`），来自 compatibility probe（`src/main/session-prompt-compatibility.ts:128`、`:138`），不是 `artifactSetDigest`。原文结论 #5、第 5 节第 2 条与第 5 节判断第 2 步的用法均需按此理解。
+   - 「首次上线会红」的论证改为：fixture 记录于 2026-10-13（`artifactDigest 09c1ae99`）；此后 `COMPOSED_PACKAGES` 变化（`15578461`、`88e43b03`），安装后的 `node_modules` 条目集改变，因此当前 `artifactSetDigest` 不可能等于 `09c1ae99`。当前装配的 `artifactSetDigest` 尚未直接测量；`e2244f57` 只是当前 `runtimeDescriptorDigest`，用于确认 pair 失配。
+   - 重发布仍以当前物化根的真实观测为准（第 5 节步骤不变）。
+2. **覆盖边界**：`artifactSetDigest` 只覆盖 `node_modules` 递归条目 + 根 `package.json` + `pnpm-lock.yaml`（`runtime-artifact-attestation.ts:631-665`；条目路径必须 `node_modules/` 前缀，`:215-239`）。`sage-host/**`（含 `app-bundle.js`、host JS、`protocol.js`、overlay）是 profile 字节，但不在 digest 内。overlay 的变化由 `overlayPolicyDigest`（P1-T36 增量）覆盖；UI/host JS 的变化不改变 descriptor（P1-T35）。
