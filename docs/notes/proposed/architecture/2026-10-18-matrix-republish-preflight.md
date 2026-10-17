@@ -59,6 +59,8 @@ source: ai
 
 ## 3. 本机是否有可用的已物化根
 
+复用判据见 [已物化根的复用判据](2026-10-18-materialized-root-reuse-criteria.md)（C1-C4）；本节只保留实测读数与结论，不重复判据。是否可复用以该 Note 为准。
+
 1. 有 active pointer 的根：
    - `/private/tmp/sage-t17-probe-bmpOLI`（generation `6525d8e6-...`）
    - `/Users/pray/sage-t17-root-VBNAcr`（generation `a9f52495-...`）
@@ -136,6 +138,8 @@ done
 - `cmp` 非零：组合不保真，禁止继续。
 
 ### 第 4 步：全新根 + 重录制
+
+若已有根满足 [复用判据](2026-10-18-materialized-root-reuse-criteria.md) 的 C1-C4，可直接使用该根，无需新建；否则执行下面的命令。
 
 ```bash
 cd apps/sage-shell
