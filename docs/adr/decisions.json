@@ -12686,6 +12686,51 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0364",
+      "title": "ADR-0364 · `/Applications/Sage.app` 只读边界——覆盖事件登记与打包链写入范围钉死",
+      "status": "accepted",
+      "date": "2026-10-17",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "/Applications/Sage.app 被 dmg-07（2af26c11，dirty）覆盖，登记为已发生边界违规；不回滚、不重装、不替换为 dmg-08。",
+          "constraints": [
+            "no rollback without separate authorization",
+            "current copy harmless"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "证据只认 staging 隔离副本：source.commit 已知 + relevantTrackedWorktreeClean=true + 路径在 packaging-sage/staging/ 三者同时成立。",
+          "constraints": [
+            "/Applications copy is not dmg-08 evidence"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "packaging-sage 产物只落 release/ 与 staging/；任何装入 /Applications 的动作须用户显式发起，不走打包脚本。",
+          "constraints": [
+            "internal self-signed artifacts must not become resident apps"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "tmp/outputs/dmg07-install-20261017/backup-v13-Sage.app 是唯一回滚材料，不受 tmp/ 清理规则约束。",
+          "constraints": [
+            "tree digest equals dmg06-v13 installedTreeSha256 6910965…45"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "无门禁阻止打包脚本写 /Applications；该机制缺口实登记且未修，closure 不得隐去。",
+          "constraints": [
+            "discipline-only enforcement",
+            "not closed"
+          ]
+        }
+      ]
     }
   ]
 }
