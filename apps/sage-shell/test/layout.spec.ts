@@ -85,7 +85,10 @@ describe('layout', () => {
       // The materializer requires every declared `files` entry to exist and be
       // covered by the copy plan; assert it here so a package that cannot
       // materialize cannot enter this list unnoticed.
-      const manifest = JSON.parse(readFileSync(join(from, 'package.json'), 'utf8')) as { files?: readonly string[] }
+      const manifest = JSON.parse(readFileSync(join(from, 'package.json'), 'utf8')) as {
+        files?: readonly string[]
+        main?: string
+      }
       expect(manifest.files?.length ?? 0).toBeGreaterThan(0)
       for (const file of manifest.files ?? []) {
         const artifact = join(from, file)
@@ -93,6 +96,13 @@ describe('layout', () => {
         expect(plan.entries.some(entry => entry.kind === 'composed-package'
           && (entry.from === artifact || (entry.recursive === true && artifact.startsWith(`${entry.from}${sep}`)))), file).toBe(true)
       }
+      // Data-root ownership is a separate admission criterion from the artifact
+      // contract: Sage runs on an independent root, so the host half must take
+      // its data root from DSH_HOME rather than the legacy `~/.dsh`.
+      expect(manifest.main, `${pkg.name} main`).toBeTruthy()
+      const hostEntry = join(from, manifest.main ?? '')
+      expect(existsSync(hostEntry), `${pkg.name} main`).toBe(true)
+      expect(readFileSync(hostEntry, 'utf8'), `${pkg.name} data root`).toContain('DSH_HOME')
     }
     const composed = composeProfileManifest({ dependencies: {}, dsh: { profile: { bundles: [] } } })
     for (const pkg of COMPOSED_PACKAGES) {
@@ -110,7 +120,7 @@ describe('layout', () => {
 
   it('derives the composed lock entries from the seed lock and stays idempotent', () => {
     const seedLock = readFileSync(join(realShellRoot(), 'seed', 'pnpm-lock.yaml'), 'utf8')
-    expect(COMPOSED_PACKAGES.length).toBeGreaterThanOrEqual(2)
+    expect(COMPOSED_PACKAGES.length).toBeGreaterThanOrEqual(1)
     for (const pkg of COMPOSED_PACKAGES) {
       // The seed must stay installable on its own: its lock cannot name a
       // `.composed` directory that only exists after materialization.

@@ -56,11 +56,13 @@ interface ComposedPackage {
  * and the browser half of a package into the running app.
  */
 export const COMPOSED_PACKAGES: readonly ComposedPackage[] = [
-  // Selection is bounded by the materializer's artifact contract: a composed
-  // package needs a non-empty `files` list, every entry must be covered by the
-  // copy plan (`lib/` or `cordis.patch.yml`), and `main`/`exports` must resolve
-  // inside `lib/`. Both surfaces below meet it without runtime dependencies.
-  { name: 'dsh-my-quotes', dir: 'packages/surfaces/dsh-my-quotes' },
+  // Admission needs BOTH criteria:
+  // 1. Artifact contract: non-empty `files`, every entry covered by the copy
+  //    plan (`lib/` or `cordis.patch.yml`), `main`/`exports` inside `lib/`, and
+  //    no runtime dependencies.
+  // 2. Data-root ownership: the host half must resolve its data root from
+  //    `DSH_HOME` (the Host points it at the Sage root), never from the legacy
+  //    `~/.dsh` — Sage runs on an independent data root.
   { name: '@etony668/dsh-task-board', dir: 'packages/surfaces/dsh-task-board-local' },
 ]
 
