@@ -155,6 +155,8 @@ function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }:
   const [linkNote, setLinkNote] = useState('')
   const [newGroupName, setNewGroupName] = useState('')
   const [newMatterOpen, setNewMatterOpen] = useState(false)
+  const [createdMatterRef, setCreatedMatterRef] = useState<string | null>(null)
+  const autoSetup = useRef(new Set<string>())
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   useEffect(() => {
@@ -194,27 +196,58 @@ function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }:
       else setSelectionNote(`事项选择未完成（${result.code}）。`)
     })
   }
-  const linkAndSelectMatter = (): void => {
-    if (linkBusy || !canLink || activeContext?.state !== 'inactive') return
-    const matterRef = linkMatterRef
-    const workspaceRef = linkWorkspaceRef
+  // P1-T3: one action binds the matter to a workspace, marks that link default and selects the
+  // matter as the active context. Automatic handoff after creation reuses exactly this path.
+  const linkAndSelect = async (matterRef: string, workspaceRef: string): Promise<boolean> => {
+    if (linkBusy || activeContext?.state !== 'inactive') return false
     const expectedContextGeneration = activeContext.contextGeneration
     setLinkBusy(true)
     setLinkNote('')
-    void (async () => {
-      try {
-        const linked = await postDesktopMatterLink('link', matterRef, workspaceRef)
-        if (!linked.ok) { setLinkNote(`事项关联未完成（${linked.code}）。`); return }
-        const defaulted = await postDesktopMatterLink('set-default', matterRef, workspaceRef)
-        if (!defaulted.ok) { setLinkNote(`默认工作区未设置（${defaulted.code}）。`); return }
-        const selected = await selectDesktopMatter(matterRef, expectedContextGeneration)
-        if (selected.state !== 'selected') { setLinkNote(`事项选择未完成（${selected.code}）。`); return }
-        refresh?.()
-      } finally {
-        setLinkBusy(false)
-      }
-    })()
+    try {
+      const linked = await postDesktopMatterLink('link', matterRef, workspaceRef)
+      if (!linked.ok) { setLinkNote(`事项关联未完成（${linked.code}）；可重试。`); return false }
+      const defaulted = await postDesktopMatterLink('set-default', matterRef, workspaceRef)
+      if (!defaulted.ok) { setLinkNote(`默认工作区未设置（${defaulted.code}）；可重试。`); return false }
+      const selected = await selectDesktopMatter(matterRef, expectedContextGeneration)
+      if (selected.state !== 'selected') { setLinkNote(`事项选择未完成（${selected.code}）；可重试。`); return false }
+      setLinkNote('执行环境已就绪：默认工作区已绑定，事项已选为当前上下文。')
+      refresh?.()
+      return true
+    } finally {
+      setLinkBusy(false)
+    }
   }
+  const linkAndSelectMatter = (): void => {
+    if (!canLink) return
+    void linkAndSelect(linkMatterRef, linkWorkspaceRef)
+  }
+  // P1-T3: immediately after creation, bind the one available workspace automatically. With zero
+  // or several workspaces the choice is the user's; the row is prefilled and the note says why.
+  useEffect(() => {
+    const created = createdMatterRef
+    if (created === null || autoSetup.current.has(created)) return
+    if (activeContext?.state === 'active') {
+      autoSetup.current.add(created)
+      if (activeContext.matterId === created) {
+        setCreatedMatterRef(null)
+        setLinkNote('执行环境已就绪：默认工作区已绑定，事项已选为当前上下文。')
+      }
+      return
+    }
+    if (workspaces?.state !== 'read' || activeContext?.state !== 'inactive') return
+    if (workspaces.entries.length !== 1) {
+      setLinkMatterRef(created)
+      setLinkNote(workspaces.entries.length === 0
+        ? '事项已创建：当前没有可用工作区。先到「工作区」页接入一个工作区，再回到这里完成关联。'
+        : '事项已创建：选择一个工作区，然后点击“关联、设为默认并选择事项”。')
+      return
+    }
+    autoSetup.current.add(created)
+    const workspaceRef = workspaces.entries[0]!.workspaceId
+    setLinkMatterRef(created)
+    setLinkWorkspaceRef(workspaceRef)
+    void linkAndSelect(created, workspaceRef).then((ok) => { if (ok) setCreatedMatterRef(null) })
+  }, [createdMatterRef, workspaces, activeContext, linkBusy])
   return <section className="matter-section" aria-label="事项">
     <h2>事项</h2>
     {matterList !== undefined && (matterList.state !== 'read'
@@ -274,7 +307,7 @@ function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }:
       </div>)}
     {newMatterOpen
       ? <NewMatterPanel
-        onCreated={() => { setNewMatterOpen(false); refresh?.() }}
+        onCreated={(matterRef) => { setNewMatterOpen(false); setCreatedMatterRef(matterRef); refresh?.() }}
         onCancel={() => setNewMatterOpen(false)} />
       : null}
     {matterAdmin !== undefined && (matterAdmin.state !== 'read'
