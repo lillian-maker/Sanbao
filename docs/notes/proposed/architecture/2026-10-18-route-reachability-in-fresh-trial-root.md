@@ -218,15 +218,17 @@ rg -nF '/.sage/actions/prepare' apps/sage-shell/src/product
 
 ### 红线风险 · renderer 的 `workspaceRoot` 不能升级为 trusted root
 
-以下三条 route 当前解析 renderer/body 给出的 `workspaceRoot`，随后把它传到会建立 session 或会读取/发送的 provider。它不是可通过“加 table / 加 grant”解决的普通缺口；补齐时必须像 `CP:1057-1061` 的 resume 先例一样，从 main-owned `matterLinks` 的唯一 default link 推导 trusted workspace path，再拒绝缺失/歧义链。
+以下三条 route 的 **request 解析层**接受 renderer/body 给出的 `workspaceRoot`，且其下游 provider 存在把该值当 session create cwd / send cwd 的代码路径。它不是可通过“加 table / 加 grant”解决的普通缺口；补齐时必须像 resume 先例一样，从 main-owned `matterLinks` 的唯一 default link 推导 trusted workspace path，再拒绝缺失/歧义链。
 
-| Route | 当前直传链 | 风险 | 修复方向 |
+**订正（2026-10-18，P1-T44）**：这三条 route **当前是 admission-only 且恒 refused**——`composition.ts:1293`（upload）的 admission 不过就 `:1300` 返回 refused，edits（`:1226-1238`）与 corrections（`:1483-1489`）同形，三个 composition 函数体都不读 `request.workspaceRoot`。危险的 body→cwd 代码在 `attachments.ts:209`、`session-edits.ts:197-201`、`action-items.ts:212`，但那些 provider **当前不被调用**。因此这是 **latent path，不是 live**：今天没有 renderer 可影响 cwd 的实际通道；一旦对应 route 按 A 类补齐接线，latent 路径立即变 live。latent 不会自己变安全——它只是把风险推迟到接线那天，且接线者往往不知道这段代码在等他。本节不因此降级；恰因恒 refused 时无人审视，接线时的回归风险更高。
+
+| Route | 潜伏直传链（接线后生效） | 风险（接线后） | 修复方向 |
 |---|---|---|---|
-| `/.sage/attachments/upload` | `RS:1465-1468` 接受 body `workspaceRoot` → `attachments.upload`；`main/attachments.ts:209` 用 `ensureSession(input.matterRef, input.workspaceRoot)`。 | renderer 可影响 session create cwd。 | main 从 active matter/default link 取 root；route body 不再作为 authority。 |
-| `/.sage/session/edits` 的 resend | `RS:1185-1190` 接受可选 `workspaceRoot` → `main/session-edits.ts:197-201` 直传给 `deps.send`。 | renderer 可影响 resend session cwd。 | 从 edit 所属 matter 的 default link 推导；保留 body 仅作非 authority hint 或删除该键。 |
-| `/.sage/corrections` | `RS:1695-1715` 接受 body `workspaceRoot` → `main/action-items.ts:205-212` 直传 `deps.send`。 | renderer 可影响 correction send cwd。 | admission context / default link 生成 trusted root；拒绝无唯一 default link。 |
+| `/.sage/attachments/upload` | `RS:1465-1468` 接受 body `workspaceRoot` → provider `attachments.upload`；`main/attachments.ts:209` 用 `ensureSession(input.matterRef, input.workspaceRoot)`。 | 接线后 renderer 可影响 session create cwd。 | main 从 active matter/default link 取 root；route body 不作为 authority。 |
+| `/.sage/session/edits` 的 resend | `RS:1185-1190` 接受可选 `workspaceRoot` → provider `main/session-edits.ts:197-201` 直传 `deps.send`。 | 接线后 renderer 可影响 resend session cwd。 | 从 edit 所属 matter 的 default link 推导；body 仅作非 authority hint或删除该键。 |
+| `/.sage/corrections` | `RS:1695-1715` 接受 body `workspaceRoot` → provider `main/action-items.ts:205-212` 直传 `deps.send`。 | 接线后 renderer 可影响 correction send cwd。 | admission context / default link 生成 trusted root；拒绝无唯一 default link。 |
 
-这三项触及 Application Service 与 Host/file-I/O 红线。没有完成 trusted-root 收敛前，禁止把对应 route 视作可用或仅靠 grant 放行。
+这三项触及 Application Service 与 Host/file-I/O 红线。trusted-root 收敛必须作为接线工作的一部分先行落地；收敛前接线即违反红线。
 
 ### 治理锁 · queue grant 不能为了探针临时加入 trial policy
 

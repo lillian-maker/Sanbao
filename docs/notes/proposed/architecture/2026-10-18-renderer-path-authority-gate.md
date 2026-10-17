@@ -14,11 +14,13 @@ source: human+ai
 
 ## Problem
 
-P1-T23 的红线风险节登记了三条 route 把 renderer 提交的 `workspaceRoot` 直接当 trusted root / create cwd 用：
+P1-T23 的红线风险节登记了三条 route 的 request 解析层接受 renderer 提交的 `workspaceRoot`，且下游 provider 存在把它当 trusted root / create cwd 的代码路径：
 
 1. `/.sage/attachments/upload`：`route-skeleton.ts:1465-1468` 解析 body `workspaceRoot` → `main/attachments.ts:209` `ensureSession(input.matterRef, input.workspaceRoot)`。
 2. `/.sage/session/edits` 的 resend：`route-skeleton.ts:1185-1190` 解析可选 `workspaceRoot` → `main/session-edits.ts:197-201` 直传 `deps.send`。
 3. `/.sage/corrections`：`route-skeleton.ts:1695-1715` 解析 body `workspaceRoot` → `main/action-items.ts:212` 直传 `deps.send`。
+
+**订正（2026-10-18，P1-T44）**：三条 route **当前是 admission-only 且恒 refused**（`composition.ts:1293→1300` upload、`:1226-1238` edits、`:1483-1489` corrections，三个函数体均不读 `request.workspaceRoot`），上述 provider 当前不被调用。危险的 body→cwd 代码是 **latent path**：今天没有 renderer 影响 cwd 的实际通道；route 一旦按 A 类补齐接线，latent 即变 live。本票的机制必须在接线之前立好——latent 路径不会自己变安全。
 
 唯一已有的 trusted-root 守卫是 resume 一条：`scripts/gates/sage-route-authority.mjs:326-329` 断言 `resumeSession` 的 root 必须来自 `options.matterLinks`、不得出现 `workspaceRoot: request.workspaceRoot`。本票把同样约束变成对三条红线的机制。
 
@@ -75,11 +77,14 @@ P1-T23 的红线风险节登记了三条 route 把 renderer 提交的 `workspace
 
 **第二层（cwd 来源证明，静态文本断言，先例同形）**
 
-对 disposition 为 `cwd-provider` 的每个 route，要求其 composition 方法块满足：
+**订正（2026-10-18，P1-T44）**：初版要求每个 `cwd-provider` route 的 **composition 方法块**出现 `options.matterLinks?.()`、唯一 default link 推导与具名拒绝——落点错层。这三条 composition 是 admission-only 且恒 refused（见 Problem 订正），cwd 由 **dispatch seam** 推导：`session-prompt-dispatch.ts:283-284` 用 `options.readWorkspaceRoot(context.matterRef)` 取 root、缺失时答 `session-workspace-unavailable`，而该 closure 在 `app-service.ts:1175-1180` 从 `options.matterLinks?.()` 的唯一 default link 推导。按初版写法会**误红正确实现**，或诱导写一段不被消费的 `matterLinks` 文本骗绿。
 
-- 块内出现 `options.matterLinks?.()` 与唯一 default link 过滤（如 `link.matterRef === … && link.isDefault`），且
-- 块内不出现把 body/`request.workspaceRoot` 传入 provider cwd 的模式（`workspaceRoot: request.workspaceRoot`、`workspaceRoot: parsed.workspaceRoot` 等，正则与 `:328-329` 同形），并
-- 缺链/多链时回答具名拒绝（文本上出现 `session-workspace-unavailable` 或等价 named code），参照 `composition.ts:1057-1074` 的 resume 先例。
+修正后的断言落点（保留第一层 8 函数清单不变）：
+
+1. **composition 侧（每条 `cwd-provider` route 的方法块，负向断言）**：块内不得出现把 body/`request.workspaceRoot` 传入 provider cwd 的模式（`workspaceRoot: request.workspaceRoot`、`workspaceRoot: parsed.workspaceRoot` 等，正则与 `:328-329` 同形）。admission-only 的今天它们天然满足；接线后由门禁钉住不回退。
+2. **dispatch / handler 侧（正向断言，cwd 来源必须是 main-owned）**：对承载这些操作的 dispatch 路径，断言 root 来自 main-owned 推导——文本上存在 `readWorkspaceRoot` 经 `options.matterLinks?.()` 唯一 default link 取 `workspacePath`（锚定 `app-service.ts:1175-1180` 的现有 closure），且缺失链时答具名 `session-workspace-unavailable`（锚定 `session-prompt-dispatch.ts:283-284`）。每接一个新 operation，其 handler 必须登记进该断言的覆盖清单（清单冻结，缺登记判红）。
+3. **resume 先例为何不能直接移植**：`composition.ts:1052-1068` 的 `resumeSession` 走的是 front-authority 闸门 + main 注入端口，composition **自己**从 `matterLinks` 推导 root 再传给端口——所以在 composition 块内断言 `options.matterLinks?.()` 成立。三条红线的 composition 是 admission-only、自身不推导 root，推导发生在 dispatch seam 的 `readWorkspaceRoot` closure；把 resume 的断言原样搬到这三个块里，断言的是一段不存在的文本。落点必须跟着真实的推导位置走：composition 断「不透传」，dispatch 断「来源 main-owned」。
+4. 可选的第三层（运行时反证）保持原设计：provider 注入的 `ensureSession`/`send` 记录到的 root 必须等于注入的 main-owned 值而非 body 值；三条 store 层 spec 的透传断言反转为污染断言。
 
 **为什么不需要 AST / 运行时**：被检对象是固定命名的方法块与固定形参名，两个既有 gate 已用文本切片把同类判定做到可变异测试（`sage-route-authority.test.mjs:184` 的 rootLeak 变异判红先例）。AST 只在形参名可变时才必要，本仓契约是 exact-key body + exact-shape provider，正则足够；若未来引入动态分发，再升级 AST，不预先做。
 
