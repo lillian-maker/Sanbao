@@ -118,3 +118,13 @@ source: ai
 5. 预设清单：`runtime-inventory-provider.ts:286-296`。
 6. target semantic：`src/main/target-requirement-candidate.ts:185`。
 7. 插入点：`packaging-sage/scripts/produce-inputs.mjs:497` 之后。
+
+## 订正（2026-10-18）
+
+本 Note 原计划把离线覆盖推进到 36/37。该数字错误。
+
+- 实际上限是 **34/37**；必须运行时的是 **3** 个：`harness.version`、`agent.behaviorConfigurationDigest`、`preset.behaviorConfigurationDigest`。
+- 阶段二实际覆盖 **15** 个 PMAP 静态字段（provider 5 + model 5 + agent 4 + preset.artifactDigest 1），不是 17；阶段三 2 个预设清单字段；累计 6 + 11 + 15 + 2 = 34。
+- 原因：`defaultPresetId` 来自 Host live runtime-effective 观测（`runtime-inventory-provider.ts:637-667`），不是静态值；两个 `behaviorConfigurationDigest` 依赖它。
+- 发现来源：P1-T40 的提取规格（`2026-10-18-compute-descriptor-body-extraction.md`）。
+- 原文保留，便于读者看到订正前后的差异。第一交付的判据不变（阶段一+二仍有实际拦截价值），只是目标数字改为 32/37，最终 34/37。
