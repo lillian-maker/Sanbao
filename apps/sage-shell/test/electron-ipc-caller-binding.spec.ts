@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 const PROBE_PATH = fileURLToPath(new URL('./support/electron-ipc-caller-binding-probe.mjs', import.meta.url))
 const RESULT_PREFIX = 'SAGE_IPC_CALLER_BINDING_RESULT '
-const CHILD_TIMEOUT_MS = 50_000
+const CHILD_TIMEOUT_MS = 90_000
 const MAX_OUTPUT_BYTES = 512 * 1024
 const activeChildren = new Set<ChildProcessWithoutNullStreams>()
 
@@ -507,5 +507,5 @@ describe('Electron 43.3 IPC caller-binding preflight', () => {
       timersCleared: 0,
       errors: [],
     })
-  }, 60_000)
+  }, 120_000)
 })

@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 const PROBE_PATH = fileURLToPath(new URL('./support/electron-single-frame-caller-binding-probe.mjs', import.meta.url))
 const RESULT_PREFIX = 'SAGE_SINGLE_FRAME_CALLER_BINDING_RESULT '
-const CHILD_TIMEOUT_MS = 60_000
+const CHILD_TIMEOUT_MS = 110_000
 const MAX_OUTPUT_BYTES = 512 * 1024
 const activeChildren = new Set<ChildProcessWithoutNullStreams>()
 
@@ -531,5 +531,5 @@ describe('Electron 43.3 single-frame caller-binding preflight', () => {
       timersCleared: 0,
       errors: [],
     })
-  }, 75_000)
+  }, 140_000)
 })

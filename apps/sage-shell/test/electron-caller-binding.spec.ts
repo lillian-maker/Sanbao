@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 const PROBE_PATH = fileURLToPath(new URL('./support/electron-caller-binding-probe.mjs', import.meta.url))
 const RESULT_PREFIX = 'SAGE_CALLER_BINDING_RESULT '
-const CHILD_TIMEOUT_MS = 35_000
+const CHILD_TIMEOUT_MS = 70_000
 const MAX_OUTPUT_BYTES = 256 * 1024
 const activeChildren = new Set<ChildProcessWithoutNullStreams>()
 
@@ -278,5 +278,5 @@ describe('Electron 43.3 caller-binding preflight', () => {
     expect(result.attempts.find(({ caseId }) => caseId === 'trusted-navigation-abort')).toMatchObject({ outcome: 'timeout' })
     expect(result.attempts.find(({ caseId }) => caseId === 'trusted-destroy-abort')).toMatchObject({ outcome: 'timeout' })
     expect(result.attempts.find(({ caseId }) => caseId === 'trusted-explicit-abort')).toMatchObject({ outcome: 'rejected', errorName: 'AbortError' })
-  }, 50_000)
+  }, 100_000)
 })

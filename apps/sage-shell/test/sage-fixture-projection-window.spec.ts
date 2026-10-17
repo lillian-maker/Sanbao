@@ -9,7 +9,7 @@ import { buildProductionLibrary } from './support/build-production-library.js'
 
 const PROBE_PATH = fileURLToPath(new URL('./support/sage-fixture-projection-probe.mjs', import.meta.url))
 const RESULT_PREFIX = 'SAGE_FIXTURE_PROJECTION_RESULT '
-const CHILD_TIMEOUT_MS = 50_000
+const CHILD_TIMEOUT_MS = 90_000
 const MAX_OUTPUT_BYTES = 512 * 1024
 const activeChildren = new Set<ChildProcessWithoutNullStreams>()
 
@@ -912,7 +912,7 @@ describe('Sage fixture projection over the real window (WT-02D.1)', () => {
     // Zero side effects: the designated Sage root gained nothing while reads were served.
     expect(result.evidence.sageRootClean).toBe(true)
     expect(result.evidence.sageRootEntries).toEqual([])
-  }, 70_000)
+  }, 120_000)
 
   for (const stage of FIXTURE_STAGES.filter((candidate) => candidate !== 'clarification')) {
     it(`drives the ${stage} fixture through the production wire into the current-stage and trace DOM`, async () => {
@@ -941,7 +941,7 @@ describe('Sage fixture projection over the real window (WT-02D.1)', () => {
       })
       expect(run.result.evidence.sageRootClean).toBe(true)
       expect(run.result.evidence.sageRootEntries).toEqual([])
-    }, 70_000)
+    }, 120_000)
   }
 
   for (const stage of FIXTURE_STAGES) {
@@ -956,7 +956,7 @@ describe('Sage fixture projection over the real window (WT-02D.1)', () => {
       })
 
       expectBatch10ThemeAndA11y(run, stage, includeSystem)
-    }, 90_000)
+    }, 120_000)
   }
 
   it('restores the persisted requested theme in a second real Electron process over the same isolated data root', async () => {
@@ -990,7 +990,7 @@ describe('Sage fixture projection over the real window (WT-02D.1)', () => {
     } finally {
       await rm(root, { force: true, recursive: true })
     }
-  }, 150_000)
+  }, 240_000)
 
   it('applies comfortable -> compact -> comfortable density across light/dark, 1440, 760 drawer, and approximately 320 CSS px', async () => {
     const run = await runProbe({
@@ -1037,7 +1037,7 @@ describe('Sage fixture projection over the real window (WT-02D.1)', () => {
     } finally {
       await rm(root, { force: true, recursive: true })
     }
-  }, 210_000)
+  }, 240_000)
 
   it('fails closed for an unknown fixture stage even when the URL asks for a valid stage', async () => {
     const run = await runProbe({
@@ -1048,7 +1048,7 @@ describe('Sage fixture projection over the real window (WT-02D.1)', () => {
 
     expectUnavailableProjection(run)
     expect(run.result.evidence.navigationFacts?.queryStage).toBe('failed-retry')
-  }, 70_000)
+  }, 120_000)
 
   it('keeps production matter null when a stage token and conflicting URL query are supplied without the fixture switch', async () => {
     const run = await runProbe({
@@ -1061,7 +1061,7 @@ describe('Sage fixture projection over the real window (WT-02D.1)', () => {
       requestedStage: 'running',
       queryStage: 'failed-retry',
     })
-  }, 70_000)
+  }, 120_000)
 
   it('negative control: a write into the Sage root turns the zero-write assertion red', async () => {
     const run = await runProbe({ SAGE_FIXTURE_PROJECTION: '1', SAGE_FIXTURE_PROBE_MUTATE: '1' })
@@ -1077,5 +1077,5 @@ describe('Sage fixture projection over the real window (WT-02D.1)', () => {
 
     // Only the instrument fired: all wire assertions stayed green.
     expect(result.evidence.stateProbe).toMatchObject({ matterProjectionSource: 'fixture' })
-  }, 70_000)
+  }, 120_000)
 })

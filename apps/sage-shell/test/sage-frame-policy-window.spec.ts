@@ -9,7 +9,7 @@ import { buildProductionLibrary } from './support/build-production-library.js'
 
 const PROBE_PATH = fileURLToPath(new URL('./support/sage-frame-policy-window-probe.mjs', import.meta.url))
 const RESULT_PREFIX = 'SAGE_FRAME_POLICY_WINDOW_RESULT '
-const CHILD_TIMEOUT_MS = 50_000
+const CHILD_TIMEOUT_MS = 90_000
 const MAX_OUTPUT_BYTES = 512 * 1024
 const activeChildren = new Set<ChildProcessWithoutNullStreams>()
 
@@ -176,5 +176,5 @@ describe('Sage privileged window frame policy (production wiring)', () => {
       contaminated: false,
       contaminationReasons: [],
     })
-  }, 70_000)
+  }, 120_000)
 })

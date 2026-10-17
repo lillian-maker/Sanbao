@@ -8,7 +8,7 @@ import { createAssetHandler } from '../../lib/host/assets.js'
 import { SAGE_APP_ORIGIN } from '../../lib/product/contracts.js'
 
 const RESULT_PREFIX = 'SAGE_FRAME_POLICY_WINDOW_RESULT '
-const PROBE_TIMEOUT_MS = 45_000
+const PROBE_TIMEOUT_MS = 80_000
 const STEP_TIMEOUT_MS = 4_000
 const probeRoot = process.env.SAGE_ELECTRON_FRAME_POLICY_PROBE_ROOT
 

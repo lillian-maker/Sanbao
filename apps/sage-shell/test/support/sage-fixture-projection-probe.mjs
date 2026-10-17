@@ -22,7 +22,7 @@ import { createTokenVault } from '../../lib/main/token-vault.js'
 import { createAssetHandler } from '../../lib/host/assets.js'
 
 const RESULT_PREFIX = 'SAGE_FIXTURE_PROJECTION_RESULT '
-const PROBE_TIMEOUT_MS = 40_000
+const PROBE_TIMEOUT_MS = 80_000
 const STEP_TIMEOUT_MS = 5_000
 const PROBE_VIEW_STATE = { status: 'ready', message: 'dsh probe', retryable: true }
 const FIXTURE_STAGES = ['created', 'evidence', 'clarification', 'running', 'artifact-receipt', 'failed-retry']

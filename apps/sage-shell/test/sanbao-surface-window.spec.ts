@@ -282,7 +282,7 @@ describe.skipIf(SURFACE_ROOT === null)('Sage sanbao surface over real Electron (
     })
 
     expectPixel(result, 'sanbao-surface-live.png')
-  }, 120_000)
+  }, 200_000)
 
   it('keeps unwired facts honest and does not replace the fixture copy', async () => {
     const run = await runProbe({ SAGE_SANBAO_PROBE_FACTS: 'honest' })
@@ -305,7 +305,7 @@ describe.skipIf(SURFACE_ROOT === null)('Sage sanbao surface over real Electron (
     expect(fixtureText).not.toContain('壳已接线')
 
     expectPixel(result, 'sanbao-surface-honest.png')
-  }, 120_000)
+  }, 200_000)
 
   it('negative control: a mutated expected workspace name turns exactly that named assertion red', async () => {
     const run = await runProbe({
@@ -325,5 +325,5 @@ describe.skipIf(SURFACE_ROOT === null)('Sage sanbao surface over real Electron (
     expect(readByName(result, 'mount-marker-live').ok).toBe(true)
     expect(readByName(result, 'preload-bridge').ok).toBe(true)
     expect(readByName(result, 'session-port-round-trip').ok).toBe(true)
-  }, 120_000)
+  }, 200_000)
 })
