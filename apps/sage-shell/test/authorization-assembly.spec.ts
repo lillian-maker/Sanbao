@@ -55,15 +55,15 @@ describe('action authority table (WT-02D.2A)', () => {
     expect(ACTION_AUTHORITY_TABLE['session.stop']).toEqual({
       requiredRoleRef: 'role:owner',
       operation: 'session.stop',
-      actionScope: 'session.control',
+      actionScope: 'session.stop',
       effectClass: 'external-write',
       requiresDecision: false,
     })
     expect(ACTION_AUTHORITY_TABLE['session.resume']).toEqual({
       requiredRoleRef: 'role:owner',
       operation: 'session.resume',
-      actionScope: 'session.control',
-      effectClass: 'external-write',
+      actionScope: 'session.resume',
+      effectClass: 'local-write',
       requiresDecision: false,
     })
     expect(ACTION_AUTHORITY_TABLE['session.prepare']).toEqual({

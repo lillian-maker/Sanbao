@@ -45,25 +45,24 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'external-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
-  // P1-T4 (ADR-0370): stop/resume are control acts over the same governed session family. Their
-  // compatibility target / registry publication is still the open P0-5 ticket (effectClass,
-  // requiresDecision and publication text undecided), so this table entry is what lets the
-  // identity step evaluate them; it is not a runtime grant. Both change the model run (stop
-  // cancels it, resume replays already-admitted pending inputs), so they declare external-write.
-  // Neither asks for a per-action decision: stop is a withdrawal, and every input resume replays
-  // passed its own admission before it was queued.
+  // P1-T4 (ADR-0370): stop/resume are control acts over the same governed session family. The
+  // four dimensions are not free choices: the fresh-root provisioning sample (ADR-0352 D2,
+  // 2026-10-15 Note) already ships the exact grants, so these entries must match it field for
+  // field or every real-policy stop/resume answers denied. The sample classifies stop as
+  // external-write (it cancels the model run) and resume as local-write (it only replays inputs
+  // that already passed their own send admission); neither asks for a per-action decision.
   'session.stop': Object.freeze({
     requiredRoleRef: 'role:owner',
     operation: 'session.stop',
-    actionScope: 'session.control',
+    actionScope: 'session.stop',
     effectClass: 'external-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
   'session.resume': Object.freeze({
     requiredRoleRef: 'role:owner',
     operation: 'session.resume',
-    actionScope: 'session.control',
-    effectClass: 'external-write',
+    actionScope: 'session.resume',
+    effectClass: 'local-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
   // T05 prepare (ADR-0290): entering the first working revision is a local audit write. It

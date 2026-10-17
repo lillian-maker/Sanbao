@@ -400,7 +400,7 @@ async function runSessionControl(
   operation: 'session.stop' | 'session.resume',
   matterRef: string,
   run: (() => Promise<SessionControlOutcome>) | undefined,
-  codes: { readonly unavailable: string, readonly failed: string },
+  codes: { readonly unavailable: string, readonly unknown: string },
 ): Promise<SessionControlOutcome> {
   const precheck = await admitSessionCorePrecheck({
     intent: {
@@ -429,9 +429,17 @@ async function runSessionControl(
   try {
     return await run()
   } catch {
-    // The effect may have landed before the throw (stop pauses before it cancels). Name the
-    // unsettled outcome instead of inventing a settled one; the next project read is authoritative.
-    return { state: 'refused', code: codes.failed, paused: false, drained: [], consumed: [], dispatched: [] }
+    // The effect may have landed before the transport failed: stop persists the pause before it
+    // cancels, and resume may already have dispatched earlier items. Name the unsettled outcome
+    // and read the live pause projection instead of inventing a settled one. The three item
+    // arrays stay empty because this layer has no authority to reconstruct them.
+    let paused = false
+    try {
+      paused = (await options.sessionChannel?.())?.paused ?? false
+    } catch {
+      // The projection read can fail for the same transport reason; the named code still stands.
+    }
+    return { state: 'refused', code: codes.unknown, paused, drained: [], consumed: [], dispatched: [] }
   }
 }
 
@@ -1037,7 +1045,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         'session.stop',
         request.matterRef,
         stop === undefined ? undefined : () => stop({ matterRef: request.matterRef }),
-        { unavailable: 'session-stop-unavailable', failed: 'session-stop-failed' },
+        { unavailable: 'session-stop-unavailable', unknown: 'session-stop-outcome-unknown' },
       )
       return serviceJson(outcome, 200)
     },
@@ -1060,7 +1068,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           : () => resume({ matterRef: request.matterRef, workspaceRoot }),
         {
           unavailable: resume === undefined ? 'session-resume-unavailable' : 'session-workspace-unavailable',
-          failed: 'session-resume-failed',
+          unknown: 'session-resume-outcome-unknown',
         },
       )
       return serviceJson(outcome, 200)

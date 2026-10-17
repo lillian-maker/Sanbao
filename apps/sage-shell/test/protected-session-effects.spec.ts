@@ -64,20 +64,20 @@ const SESSION_SEND_GRANT = {
   requiresDecision: false,
 } as const
 
-/** P1-T4: stop/resume register their own operation grants; the scope is shared. */
+/** P1-T4: the exact tuples shipped by the fresh-root provisioning sample (ADR-0352 D2). */
 const SESSION_CONTROL_GRANTS = [
   {
     roleRef: 'role:owner',
     operation: 'session.stop',
-    actionScope: 'session.control',
+    actionScope: 'session.stop',
     effectClass: 'external-write',
     requiresDecision: false,
   },
   {
     roleRef: 'role:owner',
     operation: 'session.resume',
-    actionScope: 'session.control',
-    effectClass: 'external-write',
+    actionScope: 'session.resume',
+    effectClass: 'local-write',
     requiresDecision: false,
   },
 ] as const
@@ -524,6 +524,45 @@ describe('T05 first cut: the session family evaluates the real identity step (AD
       matterRef: 'matter:active', workspaceRoot: '/trusted/workspace',
     })
     expectRawEffectsUntouched(harness.rawEffects)
+  })
+
+  it('names an unsettled control outcome and reads the live pause projection when the port throws', async () => {
+    const providers = createUnavailableFirstService(null, {
+      protectedEffectCorrelation: () => 'correlation:recorded',
+      protectedEffectPorts: {
+        verifyCaller: async () => ({ state: 'allowed', value: { bindingRef: callerBinding.correlation } }),
+        resolveActiveContext: async () => ({
+          state: 'allowed',
+          value: {
+            scope: 'request',
+            callerBindingRef: callerBinding.correlation,
+            sessionRef: 'session:active',
+            matterRef: 'matter:active',
+            revisionRef: 'revision:active.1',
+            generation: '1',
+          },
+        }),
+        matchCandidate: async () => ({ state: 'allowed', value: { candidateRef: 'candidate:active' } }),
+        resolveIdentityPolicy: async () => ({
+          state: 'allowed',
+          value: { decisionRef: 'decision:recorded', actorScopeRef: 'actor:recorded' },
+        }),
+      },
+      sessionStop: async () => { throw new Error('transport') },
+      // stop pauses before it cancels; a transport failure afterwards leaves paused=true durable.
+      sessionChannel: async () => ({ paused: true } as never),
+    })
+
+    expect(await (await post(providers, '/.sage/session/stop', {
+      matterRef: 'matter:active',
+    })).json()).toEqual({
+      state: 'refused',
+      code: 'session-stop-outcome-unknown',
+      paused: true,
+      drained: [],
+      consumed: [],
+      dispatched: [],
+    })
   })
 })
 
