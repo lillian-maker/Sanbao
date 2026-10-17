@@ -12,6 +12,8 @@ source: human+ai
 
 # stop/resume 真实 dispatch
 
+- 对应决策：[ADR-0370](../../../adr/ADR-0370.md)（proposed）
+
 ## Problem
 
 `composition.ts` 的 `stopSession` / `resumeSession` 在 HEAD `910847bc` 上无条件返回 `refused`，不调用已注入的 `sessionStop` / `sessionResume`。`ACTION_AUTHORITY_TABLE` 也没有 `session.stop` / `session.resume`，identity 步骤在 policy 读取前答 `unavailable`。
@@ -22,7 +24,7 @@ source: human+ai
 
 1. 在 `action-authority-table.ts` 注册两条 authority 条目：stop 为 `session.stop` / `external-write`，resume 为 `session.resume` / `local-write`，均为 `role:owner`、`requiresDecision: false`。四维取自 fresh-root provisioning 样例（ADR-0352 D2，`2026-10-15-fresh-root-provisioning-p0-5-t3.md:119/145`），不得偏离。
 2. `composition.ts` 的两个路由改为 `admitSessionCorePrecheck`（caller → context → candidate → identity/policy）闸门；`allowed` 后调用 main 注入的 `sessionStop` / `sessionResume`。端口是唯一效果 owner，返回的 `SessionControlOutcome` 原样进入响应。resume 的 `workspaceRoot` 取 `matterLinks()` 中该事项唯一的默认 link 的 `workspacePath`；renderer 提交值只作传输提示，不用作 create cwd。
-3. 端口缺席返回 `session-stop-unavailable` / `session-resume-unavailable`；端口抛错返回 `session-stop-outcome-unknown` / `session-resume-outcome-unknown`，`paused` 读取实时通道投影；admission 拒绝保留其具名 code。
+3. 端口缺席返回 `session-stop-unavailable` / `session-resume-unavailable`；端口抛错返回既有的 `protected-effect-outcome-unknown`（客户端已按未定结果处理），`paused` 读取实时通道投影；admission 拒绝保留其具名 code。
 
 `dispatched` 在无 dispatch 步骤时不可达；本实现不构造伪 receipt，也不在 composition 之外二次调用端口。
 
@@ -47,6 +49,6 @@ source: human+ai
 - `node scripts/test.mjs run test/protected-session-effects.spec.ts test/session-core-identity.spec.ts test/authorization-assembly.spec.ts test/session-routes.spec.ts test/pending-inputs.spec.ts`：`Test Files 5 passed (5)`、`Tests 48 passed (48)`。
 - 验收 1（长任务 2 秒内 paused=true）：未运行。无真实长任务与安装副本回合。
 - 验收 2（resume 按序 dispatch）：Host 实现与 `pending-inputs.spec.ts` 的既有断言通过；路由到端口的派发由新增 spec 覆盖。真实模型回合未运行。
-- 验收 3（不再无条件 `protected-effect-unavailable`）：新增 spec 证明授权通过后端口被调用一次且响应等于端口 outcome；resume 端口收到 main-owned `/trusted/workspace`，不接收 renderer 的 `/renderer/path`；端口抛错时答 `session-stop-outcome-unknown` 且 `paused` 取实时投影；未授权路径仍按名拒绝。
+- 验收 3（不再无条件 `protected-effect-unavailable`）：新增 spec 证明授权通过后端口被调用一次且响应等于端口 outcome；resume 端口收到 main-owned `/trusted/workspace`，不接收 renderer 的 `/renderer/path`；端口抛错时答 `protected-effect-outcome-unknown` 且 `paused` 取实时投影；未授权路径仍按名拒绝。
 - 验收 4（重启后 paused 读回）：`pending-inputs.spec.ts` 的重启用例只复用同一内存 store，未证明磁盘读回；该条待新机 / 安装副本验证。
 - 观察（未复现结论）：一次误触发的全量 suite（257 files / 2480 tests）在修复前有 3 个失败，其中 `session-core-identity.spec.ts` 与 `authorization-assembly.spec.ts` 是本次注册条目的精确 pin，已更新并通过定向复跑；`desktop-experts-window.spec.ts` 的 fatal 失败与本改动无已知关系，未继续调查。
