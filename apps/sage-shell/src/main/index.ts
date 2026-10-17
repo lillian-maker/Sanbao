@@ -90,6 +90,7 @@ import { createSageWindow, loadTrustedUrl } from './window.js'
 import { randomBytes, randomUUID } from 'node:crypto'
 import { createProductionAdapter } from './oidc-runtime.js'
 import { createTokenVault } from './token-vault.js'
+import { createIdentitySessionManager } from './identity-session-manager.js'
 import { createIdentityRegistry } from './identity-registry.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from './app-service.js'
 import { createCredentials } from './instance-credential.js'
@@ -1148,6 +1149,15 @@ async function main(paths: SagePaths): Promise<void> {
     openExternal: (url) => shell.openExternal(url),
     resolveIdentity: (input) => identityRegistry.resolve(input),
   })
+  // A3: one main-owned freshness owner. A successful refresh mints a new sessionRef and revokes
+  // the active matter context; the read-policy ledger keys by sessionRef, so old entries become
+  // unreachable (they are also pruned on the next check).
+  const identitySessions = createIdentitySessionManager({
+    vault,
+    refresh: (material) => adapter.refreshSession(material),
+    now: () => Math.floor(Date.now() / 1000),
+    invalidate: invalidateActiveMatterContext,
+  })
 
   protocol.handle(SCHEME, (request) => {
     const url = new URL(request.url)
@@ -1160,6 +1170,7 @@ async function main(paths: SagePaths): Promise<void> {
         viewState,
         vault,
         adapter,
+        identityFreshness: () => identitySessions.ensureFresh(),
         callerBinding,
         activeMatterContext,
         framePolicySnapshot: () => framePolicy.snapshot(),

@@ -194,6 +194,10 @@ const READ_DENIALS = new Set([
   'projection-read-unavailable',
   'projection-read-denied',
   'projection-read-stale',
+  // A3: an expired session that could not be renewed is a named, non-retryable refusal.
+  'identity-refresh-unavailable',
+  'identity-refresh-rejected',
+  'identity-refresh-superseded',
 ])
 
 const RUNTIME_MESSAGES = {

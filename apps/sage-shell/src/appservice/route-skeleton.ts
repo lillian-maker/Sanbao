@@ -129,9 +129,13 @@ function transportDenial(status: number, headers: Record<string, string> = {}): 
  * rides the wire unchanged. The generic blocked() envelope used to rewrite every failure's stage
  * to 'read-policy', which hid the real failing step from the operator. Only an absent runner, a
  * malformed result or a thrown provider still collapses to the route's own envelope. */
+const IDENTITY_FAILURE_CODES = new Set([
+  'identity-refresh-unavailable', 'identity-refresh-rejected', 'identity-refresh-superseded',
+])
+
 function isProjectionReadTypedFailure(value: unknown): value is {
   readonly state: 'unavailable' | 'denied' | 'stale'
-  readonly code: 'projection-read-unavailable' | 'projection-read-denied' | 'projection-read-stale'
+  readonly code: string
   readonly stage: string
   readonly retryable: boolean
   readonly correlation: string
@@ -145,8 +149,10 @@ function isProjectionReadTypedFailure(value: unknown): value is {
       : record.state === 'stale'
         ? 'projection-read-stale'
         : null
-  return expectedCode !== null
-    && record.code === expectedCode
+  // A3: the identity stage carries its own named, non-retryable refusal.
+  const identity = record.state === 'unavailable' && record.stage === 'identity'
+    && record.retryable === false && typeof record.code === 'string' && IDENTITY_FAILURE_CODES.has(record.code)
+  return (identity || (expectedCode !== null && record.code === expectedCode))
     && typeof record.stage === 'string' && record.stage.length > 0
     && typeof record.retryable === 'boolean'
     && typeof record.correlation === 'string' && record.correlation.length > 0

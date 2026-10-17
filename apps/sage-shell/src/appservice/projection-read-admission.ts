@@ -151,6 +151,7 @@ export interface ProjectionReadAdmissionPorts<TCandidate, TValue> {
 }
 
 export type ProjectionReadAdmissionStage =
+  | 'identity'
   | 'caller'
   | 'initial-context'
   | 'read-policy'
@@ -160,7 +161,19 @@ export type ProjectionReadAdmissionStage =
   | 'read'
   | 'post-read-freshness'
 
+/** A3: identity freshness is its own admission stage. These codes are named, non-retryable and
+ *  produced only by the main-owned freshness gate (an expired session could not be renewed). */
+export type ProjectionReadIdentityFailureCode =
+  | 'identity-refresh-unavailable' | 'identity-refresh-rejected' | 'identity-refresh-superseded'
+
 export type ProjectionReadAdmissionFailure =
+  | {
+      readonly state: 'unavailable'
+      readonly code: ProjectionReadIdentityFailureCode
+      readonly stage: 'identity'
+      readonly retryable: false
+      readonly correlation: string
+    }
   | {
       readonly state: 'unavailable'
       readonly code: 'projection-read-unavailable'

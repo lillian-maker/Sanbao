@@ -109,6 +109,8 @@ export interface SageAppServiceOptions {
       | undefined
     >
   readonly fixtureProjection?: () => SageMatterViewState
+  /** A3: the main-owned identity freshness gate. Absent keeps the pre-A3 behavior exactly. */
+  readonly identityFreshness?: () => Promise<{ readonly state: 'fresh' } | { readonly state: 'signed-out', readonly code: string | null }>
   /** WT-02C.2E.2: main-owned runtime inventory provider; the seam exists ahead of its
    * C2E.2 resolver consumer and carries no behavior change for current routes. */
   readonly runtimeInventory?: Pick<RuntimeInventoryProvider, 'read'>
@@ -458,6 +460,22 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
     // matter roster and the CAS generation. It is session-scoped and carries no matter fact; an
     // absent caller, a signed-out vault or a not-ready frame still fails closed, and every
     // other operation (and every active-context read) keeps the full chain below, unchanged.
+    // A3: identity freshness precedes every read admission (including the inactive device
+    // aggregation): an expired session is refreshed once by the manager, and an unrecoverable one
+    // refuses with its own named stage instead of reaching a context/policy/provider read.
+    if (options.identityFreshness !== undefined) {
+      const fresh = await options.identityFreshness()
+      if (fresh.state !== 'fresh') {
+        return {
+          state: 'unavailable' as const,
+          code: (fresh.code ?? 'identity-refresh-unavailable') as 'identity-refresh-unavailable',
+          stage: 'identity' as const,
+          retryable: false as const,
+          correlation,
+        }
+      }
+    }
+
     if (intent.operation === 'state.read' && options.activeMatterContext?.snapshot() === null) {
       const binding = options.callerBinding
       return admitDeviceAggregateRead<Response>({
