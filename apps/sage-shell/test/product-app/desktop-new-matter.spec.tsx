@@ -1,0 +1,144 @@
+/** @vitest-environment jsdom */
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+
+import { NewMatterPanel } from '../../src/product/app/desktop/new-matter.js'
+
+const CARD = {
+  confirmationId: 'confirmation-1',
+  preparedAt: '2026-10-18T00:00:00.000Z',
+  target: { matterRef: 'matter-9', revisionRef: 'revision-1' },
+  action: { type: 'matter.create', scope: 'matter' },
+  resources: [],
+  prerequisites: [{ name: 'execution-environment', state: 'met', note: 'environment-chosen' }],
+  costEstimate: { state: 'unavailable', note: 'estimate-unavailable' },
+  effect: 'not-yet-happened',
+} as const
+
+const cleanups: Array<() => void> = []
+beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
+afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals(); vi.useRealTimers() })
+
+function renderPanel(onCreated = vi.fn()) {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  act(() => { root.render(createElement(NewMatterPanel, { onCreated, onCancel: vi.fn() })) })
+  cleanups.push(() => { act(() => root.unmount()); container.remove() })
+  return { container, onCreated }
+}
+
+const field = (container: HTMLElement, label: string): HTMLTextAreaElement | HTMLInputElement => {
+  const found = Array.from(container.querySelectorAll('label')).find(node => node.textContent?.includes(label))
+  const input = found?.querySelector('textarea, input')
+  expect(input, label).not.toBeNull()
+  return input as HTMLTextAreaElement | HTMLInputElement
+}
+const write = (container: HTMLElement, label: string, text: string): void => {
+  const input = field(container, label)
+  const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(input, text)
+  act(() => { input.dispatchEvent(new Event('input', { bubbles: true })) })
+}
+const control = (container: HTMLElement, label: string): HTMLButtonElement => {
+  const found = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+  expect(found, label).not.toBeNull()
+  return found!
+}
+const click = async (node: HTMLElement) => { await act(async () => { node.click() }) }
+
+function chain(overrides: Partial<Record<string, unknown>> = {}) {
+  const calls: Array<{ readonly url: string, readonly body: unknown }> = []
+  const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+    calls.push({ url, body: init?.body === undefined ? undefined : JSON.parse(String(init.body)) })
+    const override = overrides[url]
+    if (override !== undefined) return typeof override === 'function' ? (override as () => Response)() : Response.json(override)
+    if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'draft-1' }] })
+    if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'draft-1' }] })
+    if (url === '/.sage/draft/prepare-confirm') return Response.json({ state: 'prepared', draftId: 'draft-1', card: CARD })
+    if (url === '/.sage/draft/convert') return Response.json({ state: 'converted', draftId: 'draft-1', matterRef: 'matter-9' })
+    return Response.json({ code: 'unexpected-request' }, { status: 404 })
+  })
+  vi.stubGlobal('fetch', fetcher)
+  return { calls }
+}
+
+const fillRequired = (container: HTMLElement): void => {
+  write(container, '目标', '把季度复盘整理成结论')
+  write(container, '交付物', '一页结论卡')
+  write(container, '责任', '张三')
+}
+
+describe('the first-matter creation panel (P1-T2)', () => {
+  it('keeps submit disabled until all three required fields are non-empty', async () => {
+    const { container } = renderPanel()
+    const submit = control(container, '生成确认卡')
+    expect(submit.disabled).toBe(true)
+    write(container, '目标', '目标')
+    write(container, '交付物', '交付物')
+    expect(submit.disabled).toBe(true)
+    write(container, '责任', '   ')
+    expect(submit.disabled).toBe(true)
+    write(container, '责任', '责任人')
+    expect(submit.disabled).toBe(false)
+  })
+
+  it('walks create → update → prepare-confirm in order and converts only after the card is confirmed', async () => {
+    const { calls } = chain()
+    const { container, onCreated } = renderPanel()
+    fillRequired(container)
+    await click(control(container, '生成确认卡'))
+    expect(calls.map(call => call.url)).toEqual([
+      '/.sage/draft/create', '/.sage/draft/update', '/.sage/draft/prepare-confirm',
+    ])
+    expect(calls[0]?.body).toEqual({ rawInput: '把季度复盘整理成结论' })
+    expect(calls[1]?.body).toEqual({
+      draftId: 'draft-1',
+      fields: { goal: '把季度复盘整理成结论', deliverable: '一页结论卡', responsibility: '张三' },
+    })
+    // The confirmation card is shown before any convert request exists.
+    expect(container.querySelector('[aria-label="创建确认卡"]')?.textContent).toContain('matter-9')
+    expect(calls.some(call => call.url === '/.sage/draft/convert')).toBe(false)
+    await click(control(container, '确认创建事项'))
+    expect(calls.map(call => call.url)).toEqual([
+      '/.sage/draft/create', '/.sage/draft/update', '/.sage/draft/prepare-confirm', '/.sage/draft/convert',
+    ])
+    expect(calls[3]?.body).toEqual({ draftId: 'draft-1', confirmationId: 'confirmation-1' })
+    expect(onCreated).toHaveBeenCalledWith('matter-9')
+    expect(container.textContent).toContain('事项已创建：matter-9')
+  })
+
+  it('names the failed step and preserves every typed field', async () => {
+    chain({ '/.sage/draft/update': { state: 'unavailable', drafts: [], code: 'protected-effect-unavailable' } })
+    const { container } = renderPanel()
+    fillRequired(container)
+    await click(control(container, '生成确认卡'))
+    expect(container.textContent).toContain('protected-effect-unavailable')
+    expect(container.textContent).toContain('可稍后重试')
+    expect(field(container, '目标').value).toBe('把季度复盘整理成结论')
+    expect(field(container, '交付物').value).toBe('一页结论卡')
+    expect(field(container, '责任').value).toBe('张三')
+  })
+
+  it('reports a locked device instead of inventing a draft id', async () => {
+    chain({ '/.sage/draft/create': { state: 'locked', drafts: [] } })
+    const { container } = renderPanel()
+    fillRequired(container)
+    await click(control(container, '生成确认卡'))
+    expect(container.textContent).toContain('locked')
+    expect(container.textContent).toContain('请先在账号菜单登录')
+    expect(container.querySelector('[aria-label="创建确认卡"]')).toBeNull()
+  })
+
+  it('treats an unknown convert as verify-only — no retry, only reconciliation', async () => {
+    chain({ '/.sage/draft/convert': { state: 'unknown', draftId: 'draft-1', correlation: 'corr-1' } })
+    const { container } = renderPanel()
+    fillRequired(container)
+    await click(control(container, '生成确认卡'))
+    await click(control(container, '确认创建事项'))
+    expect(container.textContent).toContain('结果未知')
+    expect(control(container, '核对创建结果')).toBeDefined()
+    expect(container.querySelector('[aria-label="确认创建事项"]')).toBeNull()
+  })
+})

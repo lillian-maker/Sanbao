@@ -9,10 +9,11 @@ vi.mock('react-dom/client', async importOriginal => {
   return { ...actual, createRoot: vi.fn(actual.createRoot) }
 })
 
-import type { DesktopBootstrapRead, DesktopRead, DesktopWorkspaceList } from '../../src/product/app/desktop/client.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead, type DesktopWorkspaceList } from '../../src/product/app/desktop/client.js'
 import { createDevicePreferencesController, type DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
+import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -923,5 +924,126 @@ describe('P7-O2 composer send readiness', () => {
     expect(node(container, '.mobile-page h1').textContent).toBe('移动端')
     expect(node(container, '.mobile-page').textContent).toContain('启用远程控制 · 尚未接通')
     expect(container.querySelector('.home-composer')).toBeNull()
+  })
+})
+describe('first-matter execution-environment handoff (P1-T3)', () => {
+  const CARD = {
+    confirmationId: 'confirmation-1',
+    preparedAt: '2026-10-18T00:00:00.000Z',
+    target: { matterRef: 'matter-9', revisionRef: 'revision-9' },
+    action: { type: 'matter.create', scope: 'matter' },
+    resources: [],
+    prerequisites: [{ name: 'execution-environment', state: 'met', note: 'environment-chosen' }],
+    costEstimate: { state: 'unavailable', note: 'estimate-unavailable' },
+    effect: 'not-yet-happened',
+  } as const
+
+  const links = (matterRef: string, workspaceRef: string) => ({
+    state: 'read',
+    links: [{ matterRef, workspaceRef, workspacePath: `/controlled/${workspaceRef}`, linkedAt: '2026-10-18T00:00:00.000Z', isDefault: true }],
+    trail: [],
+  })
+
+  function workspacePayload(workspaceIds: readonly string[], context: 'inactive' | 'active' = 'inactive') {
+    const base = desktopSessionPayload()
+    return {
+      ...base,
+      matter: null,
+      matterList: { state: 'read', code: null, items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
+      activeContext: context === 'inactive'
+        ? { state: 'inactive', contextGeneration: 3 }
+        : { state: 'active', contextGeneration: 3, matterId: 'matter:one', revisionId: 'revision:one', workspaceRef: 'workspace:one', frameGeneration: 5 },
+      workspaces: {
+        source: 'workspace-follow', state: 'read', reason: null,
+        entries: workspaceIds.map((workspaceId, index) => ({
+          workspaceId, path: `/controlled/${workspaceId}`, title: `工作区${String(index + 1)}`,
+          sessionCount: 0, createdAt: '2026-10-05T00:00:00Z', updatedAt: '2026-10-05T00:00:00Z',
+        })),
+        order: [...workspaceIds], archivedSessions: 0, frames: 1, unapplied: 0,
+      },
+      matterLinks: { state: 'read', links: [], trail: [] },
+    }
+  }
+
+  function chainFetch(workspaceRef: string) {
+    const calls: Array<{ readonly url: string, readonly body: unknown }> = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      calls.push({ url, body })
+      if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'draft-1' }] })
+      if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'draft-1' }] })
+      if (url === '/.sage/draft/prepare-confirm') return Response.json({ state: 'prepared', draftId: 'draft-1', card: CARD })
+      if (url === '/.sage/draft/convert') return Response.json({ state: 'converted', draftId: 'draft-1', matterRef: 'matter-9' })
+      if (url === '/.sage/matter/link') return Response.json(links('matter-9', workspaceRef))
+      if (url === '/.sage/context/select') {
+        return Response.json({ state: 'selected', context: { state: 'active', matterId: 'matter-9', contextGeneration: 6 } })
+      }
+      return Response.json({ code: 'unexpected-request' }, { status: 404 })
+    }))
+    return calls
+  }
+
+  async function createThroughUi(container: HTMLElement): Promise<void> {
+    await act(async () => { button(container, '工作区').click() })
+    await settle()
+    await act(async () => { button(container, '新建事项').click() })
+    const set = (label: string, text: string) => {
+      const input = Array.from(container.querySelectorAll('label')).find(entry => entry.textContent?.includes(label))
+        ?.querySelector('textarea, input') as HTMLTextAreaElement | HTMLInputElement | null
+      expect(input, label).not.toBeNull()
+      const proto = input instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+      Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(input, text)
+      act(() => { input!.dispatchEvent(new Event('input', { bubbles: true })) })
+    }
+    set('目标', '把季度复盘整理成结论')
+    set('交付物', '一页结论卡')
+    set('责任', '张三')
+    await act(async () => { button(container, '生成确认卡').click() })
+    await settle()
+    await act(async () => { button(container, '确认创建事项').click() })
+    await settle()
+    await settle()
+  }
+
+  it('binds the single available workspace automatically after creation', async () => {
+    const calls = chainFetch('workspace:one')
+    const { container } = mount(async () => classifyDesktopState(workspacePayload(['workspace:one'])))
+    await settle()
+    await createThroughUi(container)
+    const urls = calls.map(call => call.url)
+    expect(urls).toEqual([
+      '/.sage/draft/create', '/.sage/draft/update', '/.sage/draft/prepare-confirm', '/.sage/draft/convert',
+      '/.sage/matter/link', '/.sage/matter/link', '/.sage/context/select',
+    ])
+    expect(calls[4]?.body).toEqual({ action: 'link', matterRef: 'matter-9', workspaceRef: 'workspace:one' })
+    expect(calls[5]?.body).toEqual({ action: 'set-default', matterRef: 'matter-9', workspaceRef: 'workspace:one' })
+    expect(calls[6]?.body).toEqual({ matterId: 'matter-9', expectedContextGeneration: 3 })
+    expect(container.textContent).toContain('执行环境已就绪')
+  })
+
+  it('does not bind when no workspace exists and says what to do next', async () => {
+    const calls = chainFetch('workspace:one')
+    const { container } = mount(async () => classifyDesktopState(workspacePayload([])))
+    await settle()
+    await createThroughUi(container)
+    expect(calls.some(call => call.url === '/.sage/matter/link' || call.url === '/.sage/context/select')).toBe(false)
+    expect(container.textContent).toContain('当前没有可用工作区')
+  })
+
+  it('leaves the workspace choice to the user when several exist', async () => {
+    const calls = chainFetch('workspace:one')
+    const { container } = mount(async () => classifyDesktopState(workspacePayload(['workspace:one', 'workspace:two'])))
+    await settle()
+    await createThroughUi(container)
+    expect(calls.some(call => call.url === '/.sage/matter/link' || call.url === '/.sage/context/select')).toBe(false)
+    expect(container.textContent).toContain('选择一个工作区')
+  })
+
+  it('never replaces an already active context after creation', async () => {
+    const calls = chainFetch('workspace:one')
+    const { container } = mount(async () => classifyDesktopState(workspacePayload(['workspace:one'], 'active')))
+    await settle()
+    await createThroughUi(container)
+    expect(calls.some(call => call.url === '/.sage/matter/link' || call.url === '/.sage/context/select')).toBe(false)
   })
 })
