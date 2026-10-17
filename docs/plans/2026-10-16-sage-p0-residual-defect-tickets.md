@@ -1,5 +1,5 @@
 ---
-title: Sage P0 遗留缺陷票（四条，2026-10-15 取证登记）
+title: Sage P0 遗留缺陷票（五条，2026-10-15 / 2026-10-17 取证登记）
 doc_type: workflow
 module: sage-shell
 topic: p0-residual-defect-tickets
@@ -10,9 +10,9 @@ owner: self
 source: human+ai
 ---
 
-# Sage P0 遗留缺陷票（四条）
+# Sage P0 遗留缺陷票（五条）
 
-- 来源：2026-10-15 的 P0 Phase 1 续作取证。四条都在那次取证中被第一手核实，但**都不在该会话的裁定射程内**，当时只登记未修（`tmp/outputs/tmp-p0-baseline-20261015/PHASE1-PROGRESS.md` 的「未收口的相邻缺陷」）。
+- 来源：RD-1..RD-4 来自 2026-10-15 的 P0 Phase 1 续作取证；RD-5 来自 2026-10-17 的 dmg-08 真机回合。都在取证中被第一手核实，但**都不在该会话的裁定射程内**，当时只登记未修（`tmp/outputs/tmp-p0-baseline-20261015/PHASE1-PROGRESS.md` 的「未收口的相邻缺陷」）。
 - 用户裁定（2026-10-16）：**单开票**。
 - 票面状态由本文件承载；执行进度以各票的验证命令输出为准，不以本文文字为准（[ADR-0009](../adr/ADR-0009.md)）。
 
@@ -115,16 +115,119 @@ source: human+ai
 
 ## 依赖与排序
 
-四条**互不依赖**，可并行。建议顺序：**RD-4 → RD-1 → RD-2 → RD-3**。
+五条**互不依赖**，可并行。建议顺序：**RD-4 → RD-1 → RD-2 → RD-3 → RD-5**（RD-5 与 C1 会话历史 UI 强相关，应在其前落地）。
 
 - RD-4 优先：它影响**所有**后续判红的可读性；负载敏感是本机（16GB）的既有环境特征。
 - RD-1 次之：它是纯文档一致性问题，改动面清楚。
 - RD-2 需要先裁「被测对象是 src 还是 lib」这一语义决定。
 - RD-3 最小，可随时插入。
 
+---
+
+## RD-5 · `session/page` 的 `throughSeq: -1` 使分页恒空，且掩盖 `beforeSeq` 反向 bug
+
+**Owner**：session / history reader writer。**依赖**：无（但与 C1 会话历史 UI 强相关）。**Allowed files**：`apps/sage-shell/src/main/session-history.ts`、`session-anchors.ts`、`session-edits.ts`、`approvals.ts`、`clarifications.ts`、`model-queue.ts`、`apps/sage-shell/src/host/bridge-endpoints.ts`、对应 spec。
+
+**状态（2026-10-17）**：**未修**。修复预研在 `drafts/analysis/analysis-task-a-and-c1-patches-draft-20261017.json`（sage-3f）。**出货包 dmg-08 含此缺陷**（[ADR-0363](../adr/ADR-0363.md) D4）。
+
+### Red（第一手核实：源码 + 活体 + 结构性推导）
+
+**根因 1：`throughSeq: -1` 使 `end = 0`，分页恒空。**
+
+vendored 实现（`@deepseek-ai/dsh-api-session-controller/lib/index.js:1652-1653`）：
+
+```js
+function paginate(events, beforeSeq, maxMessages, throughSeq, turnWindow) {
+  const end = SessionLogOffset(Math.min(throughSeq + 1, beforeSeq ?? throughSeq + 1));
+  …
+  return { events: events.slice(cut, end), hasMore: cut > 0 };
+}
+```
+
+`throughSeq = -1` → `end = Math.min(0, …) = 0` → `slice(cut, 0)` 恒空。
+
+**七处活跃调用点**（`grep -rn "throughSeq: -1" apps/sage-shell/src/`）：
+
+| # | 位置 | 用途 |
+|---|---|---|
+| 1 | `main/session-history.ts:233` | history `list` |
+| 2 | `main/session-history.ts:267` | history `detail`（另带 `beforeSeq`） |
+| 3 | `main/session-anchors.ts:76` | anchors `list` + `locate`（共用 `readPage`） |
+| 4 | `main/session-edits.ts:243` | 编辑记录 |
+| 5 | `main/approvals.ts:163` | 审批记录 |
+| 6 | `main/clarifications.ts:266` | 澄清记录 |
+| 7 | `main/model-queue.ts:140` | 模型队列 |
+
+**根因 2：`beforeSeq` 是排他上界，与本地 `seq >= runSeq` 过滤互斥（被 `-1` 掩盖）。**
+
+`paginate` 的 `beforeSeq` 语义是「只返回 `seq < beforeSeq` 的记录」。而调用方随后在本地按
+`seq >= input.runSeq` 过滤——见 `session-history.ts:293`
+（`if (seq >= input.runSeq) inWindow.push(record)`），`session-anchors.ts` 的 `locate`
+（`:111-118`，`readPage(sessionId, input.runSeq)` 后 `runs.find(entry => entry.runSeq === input.runSeq)`）
+同模式。两个条件互斥：
+
+```
+throughSeq=-1, beforeSeq=24 → end=0  → 返回 seq<0  → 本地要 seq>=24 → 必然空
+throughSeq=28, beforeSeq=24 → end=24 → 返回 seq<24 → 本地要 seq>=24 → 必然空
+```
+
+**含义：只把 `throughSeq` 改成真实值，`detail` 与 `locate` 仍然恒空。**
+
+**活体确认（dmg-08，2026-10-17）**：同一时刻 `GET /.sage/state` 报
+`lastTurnEndEdge = "28:completed"`、`sessionChannel.reply.text` 长 2、attempt `succeeded`，
+而 `POST /.sage/session/history {"action":"list"}` 返
+`{state:'read', runs:[], hasMore:false, nextBeforeSeq:null}`。run 明明存在。
+
+### 约束：`-1` 在 pinned 语义里是合法值，不得改 vendor
+
+vendor Note `2026-08-18-session-history-and-event-transport.md:176` 明文：
+
+> Every request must carry an explicit `throughSeq`; this value comes from the corresponding
+> `session.follow` generation's opening cursor and fixes the read at the same log cut.
+> A tail page without `beforeSeq` must end exactly at `throughSeq`, **where `-1` denotes an empty log**.
+> `beforeSeq` only selects an older page before that cut and cannot replace the synchronization cursor.
+
+即：**`throughSeq: -1` 是「空日志」的合法表示，不是 vendor 的 bug。**
+Sage 侧无条件传 `-1` 才是错——它把一个同步游标常量成了「空」。
+
+**因此修复必须落在 Sage bridge 与调用方**：
+`host/bridge-endpoints.ts` 把 `throughSeq` 改为可选，省略时用
+`ctx.get('sessionQuery').observeSession(sessionId, { projectionMode: 'none' }).cursor`
+解析（`finally` 中 `dispose`），不触发 `follow` 的 cold promote。
+**不得修改 pinned vendor。**
+
+### 六处测试把 `-1` 锁死
+
+改调用方会让这些断言红——它们锁的是错误行为：
+
+| 文件 | 行 | 锁定的 payload |
+|---|---|---|
+| `test/session-history.spec.ts` | 89 | `{ sessionId, throughSeq: -1, maxMessages: 400 }` |
+| `test/session-history.spec.ts` | 116 | `{ …, throughSeq: -1, maxMessages: 400, beforeSeq: 20 }` |
+| `test/session-history.spec.ts` | 157 | `{ …, throughSeq: -1, beforeSeq: 10, maxMessages: 400 }` |
+| `test/session-anchors.spec.ts` | 88 | `{ sessionId, throughSeq: -1, maxMessages: 400 }` |
+| `test/session-anchors.spec.ts` | 122 | `{ …, throughSeq: -1, maxMessages: 400, beforeSeq: 10 }` |
+| `test/model-queue.spec.ts` | 101 | `{ sessionId, throughSeq: -1, maxMessages: 200 }` |
+
+**Green**：这六处断言改为锁「解析出的真实 cursor」而非字面 `-1`；`detail` 与 `locate`
+在真实 session 上返回非空；`list` 返回实际 runs。
+
+**验收**：
+- 在真实 root 上 `POST /.sage/session/history {action:'list'}` 返回 `runs.length > 0`（当前恒 0）。
+- `detail` 返回目标 run 的内容而非 `history-run-not-in-page`。
+- 六处 spec 更新后 `pnpm --dir apps/sage-shell test` 全绿。
+- **positive control**：先证明仪器能看见非空页（例如对一条已知有内容的 session 断言 `runs.length > 0` 失败 → 修后通过），否则「改绿」可能只是断言放宽。
+
+**停止条件**：
+- 用 `throughSeq: 0` 或 `Number.MAX_SAFE_INTEGER` 之类的常量替换 `-1` —— 那只是换一个错常量，
+  没有解析真实 cursor。
+- 修改 `vendor/` 或 `vendor/dsh-desktop.pin` 来让 paginate 容忍 `-1`。
+- 只改断言文本使其通过，而不改调用方。
+- 只修 `throughSeq` 而不改 `detail`/`locate` 的分页方向。
+
 ## 与 P0 主线的关系
 
-四条都**不是** P0 的阻塞项（P0 阻塞项是 [P0-5-T2a/T2b](2026-10-15-sage-p0-closure-execution-plan.md) 与 [P7-O2/O3/O4](../adr/ADR-0354.md)）。它们的共同性质是「**已声明的机制/事实与实测不符**」——按 `pitfalls-playbook` 的分类，这类不做就会成为下一个人踩的坑。
+五条都**不是** P0 的阻塞项（P0 阻塞项是 [P0-5-T2a/T2b](2026-10-15-sage-p0-closure-execution-plan.md) 与 [P7-O2/O3/O4](../adr/ADR-0354.md)）。它们的共同性质是「**已声明的机制/事实与实测不符**」——按 `pitfalls-playbook` 的分类，这类不做就会成为下一个人踩的坑。
 
 ## References
 
