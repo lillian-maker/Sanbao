@@ -593,7 +593,7 @@ function ToolResultsSection({ toolResults, onArtifactOpen }: {
 
 /** ADR-0314 (M03): the read-only terminal roster and bounded output pages (the Ticket 043 route).
  *  Opening/closing the output never touches the run, and nothing here writes. */
-function TerminalSection({ terminal, onRead }: {
+export function TerminalSection({ terminal, onRead }: {
   readonly terminal: DesktopTerminal
   readonly onRead?: (terminalId: string) => Promise<DesktopTerminalRead>
 }): ReactNode {
@@ -601,6 +601,11 @@ function TerminalSection({ terminal, onRead }: {
   // Review fix: the page carries the terminal it belongs to — a late response for terminal A can
   // never render under terminal B's open state.
   const [page, setPage] = useState<{ readonly terminalId: string, readonly read: DesktopTerminalRead } | null>(null)
+  // P1-T22: every hook runs on every render. Moving this ref below the early return changed the
+  // hook count when the terminal projection switched between read and no-session/unavailable.
+  // Request-sequence token (review fix): a late response for a previous terminal is dropped —
+  // it neither renders under another row nor overwrites the current row's page.
+  const requestSeq = useRef(0)
   if (terminal.state !== 'read') {
     return <section className="terminal-section" aria-label="集成终端">
       <strong>集成终端（只读运行观察）</strong>
@@ -609,9 +614,6 @@ function TerminalSection({ terminal, onRead }: {
         : `终端不可用（${terminal.reason ?? 'terminal-unavailable'}）。`}</p>
     </section>
   }
-  // Request-sequence token (review fix): a late response for a previous terminal is dropped —
-  // it neither renders under another row nor overwrites the current row's page.
-  const requestSeq = useRef(0)
   const toggle = (terminalId: string) => {
     if (openedId === terminalId) { requestSeq.current += 1; setOpenedId(null); setPage(null); return }
     if (onRead === undefined) return

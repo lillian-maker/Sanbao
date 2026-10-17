@@ -2,7 +2,8 @@
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { DesktopSessionView, type DesktopSessionViewProps } from '../../src/product/app/desktop/session-view.js'
+import { DesktopSessionView, TerminalSection, type DesktopSessionViewProps } from '../../src/product/app/desktop/session-view.js'
+import type { DesktopTerminal } from '../../src/product/app/desktop/session.js'
 import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
 
 const mounted: Array<() => void> = []
@@ -218,5 +219,29 @@ describe('desktop session reads source projections instead of prototype observat
     const otherButtons = [...node.querySelectorAll('button')]
       .filter((button) => button.getAttribute('aria-label') !== '侧面板')
     expect(otherButtons).toHaveLength(0)
+  })
+})
+
+describe('P1-T22 TerminalSection keeps a stable hook order across terminal-state changes', () => {
+  const noSession: DesktopTerminal = { state: 'no-session', reason: null, terminals: [] }
+  const read: DesktopTerminal = { state: 'read', reason: null, terminals: [] }
+
+  function renderTerminal(first: DesktopTerminal, second: DesktopTerminal): void {
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    mounted.push(() => { act(() => root.unmount()); container.remove() })
+    act(() => { root.render(createElement(TerminalSection, { terminal: first })) })
+    act(() => { root.render(createElement(TerminalSection, { terminal: second })) })
+    expect(container.querySelector('[aria-label="集成终端"]')).not.toBeNull()
+  }
+
+  it('renders no-session → read on the same instance without throwing', () => {
+    renderTerminal(noSession, read)
+  })
+
+  it('renders read → no-session on the same instance without throwing', () => {
+    renderTerminal(read, noSession)
   })
 })
