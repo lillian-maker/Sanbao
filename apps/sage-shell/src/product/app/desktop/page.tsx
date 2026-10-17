@@ -1135,6 +1135,10 @@ function AccountEntry({ account, navigate, preferences }: { readonly account: De
     </button>
     {open && <div className="small-menu account-menu" id="sage-account-menu" ref={menu} role="menu" aria-label="账号菜单">
       <p className="account-menu-status">身份：{identity}{runtime === null ? '' : ` · 运行时：${runtime}`}</p>
+      {account.read.kind === 'read' && (account.read.state.identityFailure === 'identity-refresh-unavailable'
+        || account.read.state.identityFailure === 'identity-refresh-rejected')
+        ? <p className="account-menu-status" role="status">会话自动续期失败，请重新登录。</p>
+        : null}
       {account.read.kind === 'read' && account.read.state.auth === 'signed-out' && <button type="button" role="menuitem" aria-label="登录"
         disabled={account.busy} onClick={() => { void account.onAction('login') }}>登录</button>}
       {account.read.kind === 'read' && account.read.state.auth === 'signed-in' && <button type="button" role="menuitem" aria-label="退出登录"

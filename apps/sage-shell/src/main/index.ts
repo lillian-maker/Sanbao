@@ -1172,6 +1172,7 @@ async function main(paths: SagePaths): Promise<void> {
         vault,
         adapter,
         identityFreshness: () => identitySessions.ensureFresh(),
+        identityFailure: () => identitySessions.lastFailure(''),
         callerBinding,
         activeMatterContext,
         framePolicySnapshot: () => framePolicy.snapshot(),

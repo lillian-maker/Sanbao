@@ -606,6 +606,8 @@ export type DesktopBootstrapRead =
         readonly auth: 'signed-in' | 'signed-out' | 'pending'
         readonly theme: 'light' | 'dark' | 'system'
         readonly density: 'comfortable' | 'compact'
+        /** A3: a failed auto-refresh the account surface must explain before re-login. */
+        readonly identityFailure: 'identity-refresh-unavailable' | 'identity-refresh-rejected' | null
       }
     }
   | { readonly kind: 'unavailable'; readonly code: string | null }
@@ -618,7 +620,7 @@ function exactKeys(value: Record<string, unknown>, expected: readonly string[]):
 export function classifyBootstrapState(input: unknown): DesktopBootstrapRead {
   if (!isRecord(input)) return { kind: 'unavailable', code: null }
   if (typeof input.code === 'string') return { kind: 'unavailable', code: input.code }
-  if (!exactKeys(input, ['auth', 'display', 'runtime'])) return { kind: 'unavailable', code: null }
+  if (!exactKeys(input, ['auth', 'display', 'identityFailure', 'runtime'])) return { kind: 'unavailable', code: null }
   const { runtime, auth, display } = input
   if (!isRecord(runtime) || !exactKeys(runtime, ['status'])) return { kind: 'unavailable', code: null }
   if (!isRecord(auth) || !exactKeys(auth, ['status'])) return { kind: 'unavailable', code: null }
@@ -627,9 +629,15 @@ export function classifyBootstrapState(input: unknown): DesktopBootstrapRead {
   if (auth.status !== 'signed-in' && auth.status !== 'signed-out' && auth.status !== 'pending') return { kind: 'unavailable', code: null }
   if (display.theme !== 'light' && display.theme !== 'dark' && display.theme !== 'system') return { kind: 'unavailable', code: null }
   if (display.density !== 'comfortable' && display.density !== 'compact') return { kind: 'unavailable', code: null }
+  if (input.identityFailure !== null
+    && input.identityFailure !== 'identity-refresh-unavailable'
+    && input.identityFailure !== 'identity-refresh-rejected') return { kind: 'unavailable', code: null }
   return {
     kind: 'read',
-    state: { runtime: runtime.status, auth: auth.status, theme: display.theme, density: display.density },
+    state: {
+      runtime: runtime.status, auth: auth.status, theme: display.theme, density: display.density,
+      identityFailure: input.identityFailure,
+    },
   }
 }
 

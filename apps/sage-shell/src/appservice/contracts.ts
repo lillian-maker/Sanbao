@@ -859,6 +859,8 @@ export interface LocalSystemBootstrapState {
   readonly runtime: { readonly status: 'ready' | 'unavailable' | 'recovering' }
   readonly auth: { readonly status: 'signed-in' | 'signed-out' | 'pending' }
   readonly display: { readonly theme: 'light' | 'dark' | 'system', readonly density: 'comfortable' | 'compact' }
+  /** A3: the last failed auto-refresh, non-secret. Signed-out plus this notice asks for a re-login. */
+  readonly identityFailure: 'identity-refresh-unavailable' | 'identity-refresh-rejected' | null
 }
 
 /** Ticket 005 (US-012/013): one transcript entry. `echo` rows are this device's own accepted

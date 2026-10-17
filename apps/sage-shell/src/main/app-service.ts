@@ -111,6 +111,8 @@ export interface SageAppServiceOptions {
   readonly fixtureProjection?: () => SageMatterViewState
   /** A3: the main-owned identity freshness gate. Absent keeps the pre-A3 behavior exactly. */
   readonly identityFreshness?: () => Promise<{ readonly state: 'fresh' } | { readonly state: 'signed-out', readonly code: string | null }>
+  /** A3: the sticky non-secret failure notice exposed by the local bootstrap projection. */
+  readonly identityFailure?: () => 'identity-refresh-unavailable' | 'identity-refresh-rejected' | null
   /** WT-02C.2E.2: main-owned runtime inventory provider; the seam exists ahead of its
    * C2E.2 resolver consumer and carries no behavior change for current routes. */
   readonly runtimeInventory?: Pick<RuntimeInventoryProvider, 'read'>
@@ -729,6 +731,7 @@ function createLocalSystemBootstrapRunner(options: SageAppServiceOptions): () =>
               runtime: { status: options.viewState?.status ?? 'unavailable' },
               auth: { status: beforeStatus },
               display: { theme: preferences.requested.theme, density: preferences.requested.density },
+              identityFailure: options.identityFailure?.() ?? null,
             },
           }
         },
@@ -815,7 +818,7 @@ function isCanonicalIsoTimestamp(value: unknown): value is string {
 function isLocalSystemBootstrapState(value: unknown): value is LocalSystemBootstrapState {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  if (!hasExactKeys(record, ['auth', 'display', 'runtime'])) return false
+  if (!hasExactKeys(record, ['auth', 'display', 'identityFailure', 'runtime'])) return false
   const runtime = record.runtime as { readonly status?: unknown } | null | undefined
   const auth = record.auth as { readonly status?: unknown } | null | undefined
   const display = record.display as { readonly theme?: unknown, readonly density?: unknown } | null | undefined
@@ -829,6 +832,9 @@ function isLocalSystemBootstrapState(value: unknown): value is LocalSystemBootst
     && hasExactKeys(display as Record<string, unknown>, ['density', 'theme'])
     && (display.theme === 'light' || display.theme === 'dark' || display.theme === 'system')
     && (display.density === 'comfortable' || display.density === 'compact')
+    && (record.identityFailure === null
+      || record.identityFailure === 'identity-refresh-unavailable'
+      || record.identityFailure === 'identity-refresh-rejected')
 }
 
 function isDevicePreferencesState(value: unknown): value is DevicePreferencesState {

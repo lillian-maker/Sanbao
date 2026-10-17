@@ -57,6 +57,13 @@ OIDC 授权窗口过期后，Sage 没有自动恢复路径：`TokenVault` 只保
 - 覆盖范围：所有 `/.sage/*` 产品命令与读路由（含 protected-effect 家族、SSE）。
 - 仍未接线：`/.sage/bootstrap` 的 `lastIdentityFailure` 字段与 renderer 的“重新登录”提示文案；失败时产品目前显示 blocked 原因码。
 
+## 接线第三批（2026-10-17）
+
+- `LocalSystemBootstrapState` 增加 `identityFailure: 'identity-refresh-unavailable' | 'identity-refresh-rejected' | null`；validator 使用 exact keys，值域闭集。
+- bootstrap 只读 manager 的本地 sticky failure，**不发网络**；login/logout/bootstrap/device-preferences 仍豁免 freshness gate。
+- renderer：`classifyBootstrapState` 解析该字段（未知值整份置为 unavailable）；账号菜单在 signed-out 且 failure 非空时显示“会话自动续期失败，请重新登录。”，登录按钮沿用既有入口。
+- 剩余边界：`desktop-experts-window.spec.ts` 与两个 Electron caller-binding 探针在高并发全量下会超过 5s 默认超时；单跑通过，属仪器临界超时，非本批文件。
+
 ## Verification
 
 - `pnpm --dir apps/sage-shell typecheck`：exit 0。
@@ -66,5 +73,7 @@ OIDC 授权窗口过期后，Sage 没有自动恢复路径：`TokenVault` 只保
 - `test/identity-freshness-gate.spec.ts`：4 passed（拒绝具名码/空 code 回落、fresh 放行、无 freshness 时行为不变）。
 - 读路径回归：`read-policy-allowed-path`、`projection-read-production`、`appservice-route-fixture`、desktop session/page：143 passed。
 - `test/identity-route-gate.spec.ts`：3 passed（命令/读路由全部 gated；四个豁免；前缀外不误判）。
+- `bootstrap-routes` / `desktop-client`：41 passed（closed DTO 含 `identityFailure: null`；未知值→unavailable）。
+- 全量（接线第三批后）：`257 files / 2478 passed / 1 skipped`。
 - 全量：`2470 passed | 1 failed | 1 skipped`；唯一失败 `desktop-experts-window.spec.ts`（单跑 5580ms 通过，5s 默认超时，高负载 flake，非本批文件）。
 - 未运行：真实 Logto 登录与刷新；Electron 产品路径；打包版重启 signed-out。
