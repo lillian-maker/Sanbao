@@ -25,6 +25,7 @@ import { types as utilTypes } from 'node:util'
 
 import { BRIDGE_ENDPOINTS, BRIDGE_STREAM_QUIET_MS, MAX_ATTACHMENT_CHUNK_BYTES, MAX_BRIDGE_STREAM_FRAMES } from '../protocol.js'
 import type { AttachmentUploads } from './attachment-uploads.js'
+import type { SessionPageSource, SessionQueryProviderLike } from './session-page.js'
 import type { UserQuestionsRelay } from './user-questions-relay.js'
 import type { ApprovalRelay } from './approval-relay.js'
 
@@ -143,9 +144,11 @@ interface FileUploadsProvider {
   }): unknown
 }
 
-/** Per-boot dependencies the plain-function endpoints cannot own: open upload sessions and their queue. */
+/** Per-boot dependencies the plain-function endpoints cannot own: open upload sessions and their
+ *  queue, and the session-page source that owns the per-boot opaque source key (A1a). */
 export interface BridgeCallDeps {
   readonly uploads?: AttachmentUploads
+  readonly pageSource?: SessionPageSource
 }
 
 /** One canonical base64 chunk: strict decoding only, so a lenient encode cannot smuggle bytes. */
@@ -1270,11 +1273,15 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
   }
 
   if (endpoint === 'session/page') {
-    const record = readRequestWithOptional(payload, ['sessionId', 'throughSeq'], ['beforeSeq', 'maxMessages'])
+    // A1a: `throughSeq` is optional. Omitted means "latest cut"; explicit means a fixed cut.
+    // An explicit cut without a source ref keeps the pinned controller contract; the latest and
+    // continuation forms ride the immutable observation seam in host/session-page.ts.
+    const record = readRequestWithOptional(payload, ['sessionId'], ['throughSeq', 'beforeSeq', 'maxMessages', 'expectedSourceRef'])
     if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
     if (!isWorkspaceRef(record.sessionId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }
-    if (typeof record.throughSeq !== 'number' || !Number.isSafeInteger(record.throughSeq)
-      || record.throughSeq < -1 || Object.is(record.throughSeq, -0)) {
+    const explicitThrough = record.throughSeq
+    if (explicitThrough !== undefined && (typeof explicitThrough !== 'number' || !Number.isSafeInteger(explicitThrough)
+      || explicitThrough < -1 || Object.is(explicitThrough, -0))) {
       return { ok: false, code: 'bridge-payload-invalid' }
     }
     if (record.beforeSeq !== undefined && (typeof record.beforeSeq !== 'number'
@@ -1285,19 +1292,48 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
       && (typeof record.maxMessages !== 'number' || !Number.isSafeInteger(record.maxMessages) || record.maxMessages < 1 || record.maxMessages > 500)) {
       return { ok: false, code: 'bridge-payload-invalid' }
     }
-    const sessions = ctx.get('sessionController') as Partial<SessionControllerProvider> | undefined
-    if (typeof sessions?.page !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+    const expectedSourceRef = record.expectedSourceRef
+    if (expectedSourceRef !== undefined) {
+      // A source ref only identifies a fixed cut; without one it is meaningless.
+      if (explicitThrough === undefined || typeof expectedSourceRef !== 'string'
+        || !/^[A-Za-z0-9_-]{43}$/u.test(expectedSourceRef)) {
+        return { ok: false, code: 'bridge-payload-invalid' }
+      }
+    }
+    if (explicitThrough !== undefined && expectedSourceRef === undefined) {
+      const sessions = ctx.get('sessionController') as Partial<SessionControllerProvider> | undefined
+      if (typeof sessions?.page !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
+      const cancellation = new AbortController()
+      try {
+        const page = await sessions.page({
+          address: { kind: 'session', sessionId: record.sessionId as string },
+          throughSeq: explicitThrough,
+          ...(record.beforeSeq === undefined ? {} : { beforeSeq: record.beforeSeq }),
+          ...(record.maxMessages === undefined ? {} : { maxMessages: record.maxMessages }),
+        }, cancellation.signal)
+        return crossable(page)
+      } catch (error) {
+        return { ok: false, code: classifyProviderFailure(error) }
+      } finally {
+        cancellation.abort()
+      }
+    }
+    const pageSource = deps.pageSource
+    if (pageSource === undefined) return { ok: false, code: 'bridge-provider-unavailable' }
+    const query = ctx.get('sessionQuery') as Partial<SessionQueryProviderLike> | undefined
+    if (typeof query?.observeSession !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
     const cancellation = new AbortController()
     try {
-      const page = await sessions.page({
-        address: { kind: 'session', sessionId: record.sessionId as string },
-        throughSeq: record.throughSeq,
-        ...(record.beforeSeq === undefined ? {} : { beforeSeq: record.beforeSeq }),
-        ...(record.maxMessages === undefined ? {} : { maxMessages: record.maxMessages }),
+      const outcome = await pageSource.read(query as SessionQueryProviderLike, {
+        sessionId: record.sessionId as string,
+        ...(explicitThrough === undefined ? {} : { throughSeq: explicitThrough }),
+        ...(record.beforeSeq === undefined ? {} : { beforeSeq: record.beforeSeq as number }),
+        ...(record.maxMessages === undefined ? {} : { maxMessages: record.maxMessages as number }),
+        ...(expectedSourceRef === undefined ? {} : { expectedSourceRef: expectedSourceRef as string }),
       }, cancellation.signal)
-      return crossable(page)
-    } catch (error) {
-      return { ok: false, code: classifyProviderFailure(error) }
+      return outcome.ok ? crossable(outcome.result) : outcome
+    } catch {
+      return { ok: false, code: 'bridge-provider-failed' }
     } finally {
       cancellation.abort()
     }

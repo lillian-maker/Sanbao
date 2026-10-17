@@ -1,7 +1,7 @@
 /** Plain-Node child process: boots the profile and carries API plus SPA assets over framed pipes. */
 
 import { createReadStream, createWriteStream, readFileSync, realpathSync, writeFileSync } from 'node:fs'
-import { randomUUID } from 'node:crypto'
+import { randomBytes, randomUUID } from 'node:crypto'
 import { once } from 'node:events'
 import { homedir } from 'node:os'
 import { join, sep } from 'node:path'
@@ -30,6 +30,7 @@ import {
 } from '../protocol.js'
 import { resolveBridgeCall, resolveBridgeStreamCall, type BridgeOutcome, type BridgeStreamEmitter } from './bridge-endpoints.js'
 import { createAttachmentUploads } from './attachment-uploads.js'
+import { createSessionPageSource } from './session-page.js'
 import { createUserQuestionsRelay, installUserQuestionsRelay } from './user-questions-relay.js'
 import { createApprovalRelay, installApprovalRelay } from './approval-relay.js'
 import { LOCAL_PATCH_FILE, SETTINGS_PATCH_FILE, assertActiveProfile, resolveSagePaths } from '../profile/paths.js'
@@ -185,6 +186,9 @@ export async function runShellHost(input: {
   // Ticket 014: one registry of open upload sessions per boot. Nothing here is durable; closing it
   // fails every waiter so an in-flight commit settles before the fiber is torn down.
   const attachmentUploads = createAttachmentUploads(() => randomUUID())
+  // A1a: the per-boot opaque source key. It never persists, so an old sourceRef can never be
+  // replayed against a later boot; the reference is dropped with this controller on dispose.
+  const sessionPageSource = createSessionPageSource(randomBytes(32))
   // Ticket 034: the shell's clarification answerer — questions raised inside this runtime are
   // claimed here and relayed to Electron main over the bridge (`session/questions` /
   // `session/answer`); disposed with the boot so no waterfall outlives its host.
@@ -261,7 +265,10 @@ export async function runShellHost(input: {
     },
     // The payload is part of the call: dropping it here made every parameterised endpoint answer
     // bridge-payload-invalid no matter what main sent.
-    bridgeCall: (endpoint, payload = []) => resolveBridgeCall(ctx, endpoint, payload, { uploads: attachmentUploads }),
+    bridgeCall: (endpoint, payload = []) => resolveBridgeCall(ctx, endpoint, payload, {
+      uploads: attachmentUploads,
+      pageSource: sessionPageSource,
+    }),
     bridgeStream: (endpoint, payload, emit) => resolveBridgeStreamCall(ctx, endpoint, payload, emit),
     dispose,
   }

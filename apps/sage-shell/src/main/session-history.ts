@@ -230,7 +230,8 @@ export function createSessionHistory(deps: SessionHistoryDeps): SessionHistorySt
       const sessionId = readBindings()[input.matterRef]
       if (sessionId === undefined) return { state: 'no-session' }
       // 纯历史接点：只有 session/page；绝不 follow/prompt/attachment（读历史不激活执行）。
-      const payload: Record<string, unknown> = { sessionId, throughSeq: -1, maxMessages: PAGE_MESSAGES }
+      // A1a: 省略 throughSeq = Sage-owned latest cut；显式 -1 在非空日志上按 pin 语义返回空页。
+      const payload: Record<string, unknown> = { sessionId, maxMessages: PAGE_MESSAGES }
       if (input.beforeSeq !== undefined) payload.beforeSeq = input.beforeSeq
       let answer: ReturnType<typeof asAnswer>
       try {

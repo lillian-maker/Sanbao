@@ -84,6 +84,33 @@ describe('side chats fork the main session and stay separate (US-102~104)', () =
     }
   })
 
+  it('reconciles a broken empty fold through the latest cut and a known fold through its own cut (A1a)', async () => {
+    const pages: unknown[] = []
+    const bridge = async (endpoint: string, payload?: readonly unknown[]) => {
+      if (endpoint === 'session/page') { pages.push(payload); return { ok: true, result: { records: [], hasMore: false } } }
+      return forkOk(endpoint)
+    }
+    // No frames at all (stream broke before delivering): the fold cursor is -1, so the read asks
+    // for the latest cut; a `0` cut would silently return the empty prefix.
+    const broken = await tempStore(bridge, { streamCall: async () => ({ ok: false, code: 'bridge-stream-broken' }) })
+    await broken.instance.create('receipt:1')
+    const brokenId = broken.instance.list('receipt:1').items[0]!.sideChatId
+    await broken.instance.read({ sideChatId: brokenId })
+    expect(pages[0]).toEqual([{ sessionId: 'session-child-1', maxMessages: 200 }])
+
+    // A known cursor keeps its explicit cut — it is a fact this fold already observed.
+    const known = await tempStore(bridge, {
+      streamCall: async (_endpoint, _payload, onFrame) => {
+        onFrame({ type: 'event', event: { type: 'turn/start', seq: 5, time: 1, data: { turn: 1 } } })
+        return { ok: true, result: { frames: 1 } }
+      },
+    })
+    await known.instance.create('receipt:1')
+    const knownId = known.instance.list('receipt:1').items[0]!.sideChatId
+    await known.instance.read({ sideChatId: knownId })
+    expect(pages[1]).toEqual([{ sessionId: 'session-child-1', throughSeq: 5, maxMessages: 200 }])
+  })
+
   it('refuses a paused matter before any call, and propagates the fork refusal honestly', async () => {
     const paused = await tempStore(forkOk, { isPaused: () => true })
     await paused.instance.create('receipt:1')

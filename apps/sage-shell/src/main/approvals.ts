@@ -160,7 +160,8 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
 
   const readPage = async (sessionId: string): Promise<readonly unknown[] | null> => {
     try {
-      const answer = await deps.callBridge('session/page', [{ sessionId, throughSeq: -1, maxMessages: PAGE_MESSAGES }])
+      // A1a: latest cut via the Sage-owned observation (omitted throughSeq).
+      const answer = await deps.callBridge('session/page', [{ sessionId, maxMessages: PAGE_MESSAGES }])
       const record = isRecord(answer) ? answer : null
       if (record === null || record.ok !== true) return null
       const result = record.result

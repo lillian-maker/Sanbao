@@ -137,6 +137,9 @@ describe('the approvals store (ticket 041)', () => {
     h.pageResponses.push({ ok: true, result: { records: [decided('appr-1', 'allowed-once')], hasMore: false } })
     let read = await h.store.read({ matterRef: 'matter:1' })
     expect(read.receipts[0]).toMatchObject({ state: 'effective', outcome: 'allowed-once', verifyOnly: false })
+    // A1a: the settlement page reads the latest cut through the Sage-owned observation.
+    expect(h.calls.filter((call) => call.endpoint === 'session/page')[0]?.payload)
+      .toEqual([{ sessionId: 'session-1', maxMessages: 200 }])
 
     // A cancelled decision in the log is 失效 — need a fresh request; it is NOT an approval.
     const h2 = await harness()

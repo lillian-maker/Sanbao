@@ -98,7 +98,7 @@ describe('the model-queue store (ticket 042)', () => {
     expect(await h.store.read({ matterRef: 'matter:1' })).toMatchObject({ state: 'read', verdict: 'idle', retries: [] })
     // The whole lifecycle touched exactly one read endpoint — nothing was submitted, retried or written.
     expect(h.calls.map((call) => call.endpoint)).toEqual(['session/page'])
-    expect(h.calls[0]?.payload).toEqual([{ sessionId: 'session-1', throughSeq: -1, maxMessages: 200 }])
+    expect(h.calls[0]?.payload).toEqual([{ sessionId: 'session-1', maxMessages: 200 }])
 
     expect(await h.store.read({ matterRef: 'matter:never-sent' })).toMatchObject({ state: 'no-session' })
   })

@@ -240,7 +240,8 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
       if (sessionId === undefined) return { state: 'refused', code: 'edit-no-session' }
       let page: unknown
       try {
-        page = await deps.callBridge('session/page', [{ sessionId, throughSeq: -1, maxMessages: PAGE_MESSAGES }])
+        // A1a: latest cut via the Sage-owned observation (omitted throughSeq).
+        page = await deps.callBridge('session/page', [{ sessionId, maxMessages: PAGE_MESSAGES }])
       } catch (error) {
         const code = isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready'
         version.code = code

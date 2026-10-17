@@ -151,6 +151,8 @@ describe('the sent-message edit store (ticket 036)', () => {
     const checked = await h.store.verify({ matterRef: 'matter:1', editId: 'edit-id-1' })
     expect(checked).toMatchObject({ state: 'checked', version: { submission: 'not-delivered' } })
     expect(h.bridgeCalls.map((call) => call.endpoint)).toEqual(['session/page'])
+    // A1a: verification reads the latest cut through the Sage-owned observation.
+    expect(h.bridgeCalls[0]?.payload).toEqual([{ sessionId: 'session-1', maxMessages: 200 }])
     h.sendResponses.push({ state: 'accepted' })
     const again = await h.store.resend({ matterRef: 'matter:1', editId: 'edit-id-1', workspaceRoot: '/w' })
     expect(again).toMatchObject({ state: 'recorded', version: { submission: 'accepted' } })

@@ -18,6 +18,7 @@ export const HOST_LIB_FILES = [
   'protocol.js',
   'host/index.js',
   'host/bridge-endpoints.js',
+  'host/session-page.js',
   'host/attachment-uploads.js',
   'host/user-questions-relay.js',
   'host/approval-relay.js',

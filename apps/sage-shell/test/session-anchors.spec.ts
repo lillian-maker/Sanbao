@@ -85,7 +85,7 @@ describe('the message anchors store (ticket 035)', () => {
     expect(outcome.anchors[1]).toMatchObject({ turn: 1, promptPreview: '第一轮的要求' })
     // US-183：定位与预览只走纯历史读取——调用表恰一种，无 prompt/follow/其它。
     expect(h.calls.map((call) => call.endpoint)).toEqual(['session/page'])
-    expect(h.calls[0]?.payload).toEqual([{ sessionId: 'session-1', throughSeq: -1, maxMessages: 400 }])
+    expect(h.calls[0]?.payload).toEqual([{ sessionId: 'session-1', maxMessages: 400 }])
   })
 
   it('no session means no-session without creating one; a page failure stays named', async () => {

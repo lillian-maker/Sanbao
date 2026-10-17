@@ -72,8 +72,12 @@ export function createSessionAnchors(deps: SessionAnchorsDeps): SessionAnchorsSt
 
   let state: { matterRef: string, anchors: readonly SessionAnchorView[], located: SessionAnchorsStatus['located'], at: string } | null = null
 
-  const readPage = async (sessionId: string, beforeSeq?: number): Promise<{ ok: true, records: readonly unknown[] } | { ok: false, code: string }> => {
-    const payload: Record<string, unknown> = { sessionId, throughSeq: -1, maxMessages: PAGE_MESSAGES }
+  // A1a: the latest read omits the cut (Sage-owned observation); the target-run read stays on the
+  // explicit-cut controller until A1b replaces it with a multi-page target window.
+  const readPage = async (sessionId: string, beforeSeq?: number, explicitCut = false): Promise<{ ok: true, records: readonly unknown[] } | { ok: false, code: string }> => {
+    const payload: Record<string, unknown> = explicitCut
+      ? { sessionId, throughSeq: -1, maxMessages: PAGE_MESSAGES }
+      : { sessionId, maxMessages: PAGE_MESSAGES }
     if (beforeSeq !== undefined) payload.beforeSeq = beforeSeq
     let answer: unknown
     try {
@@ -111,7 +115,7 @@ export function createSessionAnchors(deps: SessionAnchorsDeps): SessionAnchorsSt
       const sessionId = readBindings()[input.matterRef]
       if (sessionId === undefined) return { state: 'no-session' }
       // 定位=对目标运行一次有界窗口读（US-184：不可读=missing+原因，保现场不空白）。
-      const page = await readPage(sessionId, input.runSeq)
+      const page = await readPage(sessionId, input.runSeq, true)
       if (!page.ok) return { state: 'missing', runSeq: input.runSeq, code: page.code }
       const { runs } = runsOfRecords(page.records)
       const run = runs.find((entry) => entry.runSeq === input.runSeq)

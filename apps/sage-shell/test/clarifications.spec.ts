@@ -87,7 +87,7 @@ describe('the clarifications store (ticket 034)', () => {
     })
     expect(h.calls.map((call) => call.endpoint)).toEqual(['session/questions', 'session/page'])
     expect(h.calls[0]?.payload).toEqual([{ sessionId: 'session-1' }])
-    expect(h.calls[1]?.payload).toEqual([{ sessionId: 'session-1', throughSeq: -1, maxMessages: 200 }])
+    expect(h.calls[1]?.payload).toEqual([{ sessionId: 'session-1', maxMessages: 200 }])
     // US-179: the card carries no options → the selection surface stays empty, never invented.
     expect(outcome.deferred).toEqual([])
     expect(outcome.receipts).toEqual([])

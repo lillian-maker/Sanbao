@@ -12747,6 +12747,57 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0365",
+      "title": "ADR-0365 · Session latest cut 由 Host-owned observation seam 提供",
+      "status": "accepted",
+      "date": "2026-10-17",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "显式 throughSeq 继续由 pinned SessionController.page 处理；省略 throughSeq 由 Host 调用公开 sessionQuery.observeSession 取 latest cut。",
+          "constraints": [
+            "不改 pinned 包",
+            "不新增直接依赖",
+            "显式 -1 保持 controller 语义"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新 seam 返回 resolvedThroughSeq 与 per-boot HMAC sourceRef；二者只由 Main 私有消费。",
+          "constraints": [
+            "raw revision 不跨桥",
+            "cwd/source/key 不跨桥",
+            "renderer DTO 不变"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "续页必须同时提交显式 cut 与 expectedSourceRef，且只在同一 Host boot 内有效。",
+          "constraints": [
+            "不匹配即拒绝",
+            "不支持跨 boot 恢复游标",
+            "依赖 pinned append-only 合同"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "本批只迁移六个 latest caller 与 side-chats 负 cursor；history detail 与 anchors locate 的 target window 另行实施。",
+          "constraints": [
+            "不得用字符串替换冒充 target window",
+            "已知残留必须具名"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "新增 host/session-page.js 必须登记进 HOST_LIB_FILES。",
+          "constraints": [
+            "layout.spec 双向核对",
+            "materialization 不得漏文件"
+          ]
+        }
+      ]
     }
   ]
 }

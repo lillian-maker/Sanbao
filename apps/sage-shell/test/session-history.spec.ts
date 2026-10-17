@@ -86,7 +86,7 @@ describe('the cold-history module (ticket 009)', () => {
     expect(outcome.runs[1]).toMatchObject({ model: 'glm-4.6', endSeq: 4, endReason: 'completed', messages: 2 })
     // US-024: the exact call table — only page reads; nothing that could activate, re-send or re-upload.
     expect(h.calls.map((call) => call.endpoint)).toEqual(['session/page'])
-    expect(h.calls[0]?.payload).toEqual([{ sessionId: 'session-1', throughSeq: -1, maxMessages: 400 }])
+    expect(h.calls[0]?.payload).toEqual([{ sessionId: 'session-1', maxMessages: 400 }])
   })
 
   it('keeps the model null when the run recorded no request header, and carries the paging cursor back', async () => {
@@ -113,7 +113,7 @@ describe('the cold-history module (ticket 009)', () => {
     expect(second).toMatchObject({ state: 'read', hasMore: false })
     if (second.state !== 'read') return
     expect(second.runs.map((run) => run.runSeq)).toEqual([5])
-    expect(h.calls[1]?.payload).toEqual([{ sessionId: 'session-1', throughSeq: -1, maxMessages: 400, beforeSeq: 20 }])
+    expect(h.calls[1]?.payload).toEqual([{ sessionId: 'session-1', maxMessages: 400, beforeSeq: 20 }])
   })
 
   it('no session means no-session without creating one; a page failure refuses with its code', async () => {
