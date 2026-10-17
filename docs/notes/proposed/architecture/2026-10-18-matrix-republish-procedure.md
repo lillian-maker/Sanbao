@@ -26,7 +26,7 @@ source: ai
 ADR-0326 D3（`docs/adr/ADR-0326.md:19`）：
 
 1. 恢复 v1 基座：`git checkout '3d074f09^' -- apps/sage-shell/publications/`。
-2. `inventory-probe` 对现行根重录制。
+2. `inventory-probe` 对现行根重录制。若已有根满足 [复用判据](2026-10-18-materialized-root-reuse-criteria.md) 的 C1-C4，可直接使用该根，无需新建。
 3. 外部等价性证明（D2）：用**上一版 fixture** 干跑 `--refresh`，组合输出与当前已装出版物逐字节比对；必须全部 IDENTICAL。
 4. `--refresh --fixture <new> --write`。
 5. spec 常量按加载器现值重锚（D4）。
