@@ -116,7 +116,9 @@ describe('default desktop document', () => {
     expect(bootstrap).toContain('if (app.isPackaged)')
     expect(bundledProfile).toBeGreaterThan(configure)
     expect(bundledProfile).toBeLessThan(ready)
-    expect(guard).toBeLessThan(bootstrap.indexOf('await main(paths)'))
+    // Match the call, not its argument list: `await main(paths)` became
+    // `await main(paths, trialScope)` in ADR-0371 and would break a literal again.
+    expect(guard).toBeLessThan(bootstrap.indexOf('await main('))
     // ADR-0335 ordering: the reconciler runs after Electron is configured (its awaits must not
     // reopen the pre-configure window where Chromium's default userData IS the Sage root) and
     // before both the pristine admission and the install.

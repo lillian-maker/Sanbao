@@ -1,0 +1,233 @@
+{
+  "schemaVersion": "sage.organization-policy.v1",
+  "organizationId": "org:sage-trial-local",
+  "policy": {
+    "identity": "urn:sage:trial-mode:local-operator",
+    "version": "trial-mode-v1"
+  },
+  "membership": {
+    "mode": "instance-operator",
+    "roleRefs": [
+      "role:owner"
+    ]
+  },
+  "grants": [
+    {
+      "roleRef": "role:owner",
+      "operation": "create-matter",
+      "actionScope": "matter.create",
+      "effectClass": "external-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.send",
+      "actionScope": "session.prompt",
+      "effectClass": "external-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.prepare",
+      "actionScope": "session.prepare",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "workspace.adopt",
+      "actionScope": "workspace.adopt",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "draft.create",
+      "actionScope": "draft.custody",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "draft.update",
+      "actionScope": "draft.custody",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "draft.prepare-confirm",
+      "actionScope": "draft.confirm",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "draft.convert",
+      "actionScope": "draft.convert",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.link.add",
+      "actionScope": "matter.link",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.link.remove",
+      "actionScope": "matter.link",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.link.default.set",
+      "actionScope": "matter.link",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.link.default.clear",
+      "actionScope": "matter.link",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "state.read",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "workspace.files.list-candidates",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "workspace.files.create-reference",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "workspace.files.use-reference",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.history.list",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.history.detail",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.anchors.read",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.anchors.locate",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.terminal.read",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.attempt.status",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.stream.follow",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "search.query",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "artifacts.observe",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "artifacts.open",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "artifacts.retry",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "edit-drafts.create",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "edit-drafts.diff",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "run-log.read",
+      "actionScope": "projection.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.read",
+      "actionScope": "matter.read",
+      "effectClass": "local-read",
+      "requiresDecision": false
+    }
+  ]
+}

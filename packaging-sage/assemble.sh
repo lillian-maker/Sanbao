@@ -239,6 +239,11 @@ rm -f -- "$resources/electron.icns" "$resources/default_app.asar"
 ditto "$icon" "$resources/Sage.icns"
 ditto "$app_runtime" "$resources/app"
 ditto "$profile_template" "$resources/sage-profile-template"
+# ADR-0371: the trial-policy template ships beside the profile template so a SAGE_TRIAL_BUILD
+# package can provision its own policy. A production build never reads it (bootstrap refuses
+# SAGE_TRIAL_MODE outright), but the file must be present for the trial build to start.
+ditto "$PACKAGING_SAGE_ROOT/../apps/sage-shell/config/trial-organization-policy.template.json" \
+  "$resources/trial-organization-policy.template.json"
 
 # Validate the copied profile tree, not only the source argument. The verifier recomputes the
 # runtime artifact attestation from the bytes now embedded in Sage.app.

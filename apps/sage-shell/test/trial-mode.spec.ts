@@ -1,0 +1,238 @@
+/** ADR-0371: the SAGE_TRIAL_MODE seam.
+ *
+ * These specs pin the parts that decide whether a build may enter trial mode and what the
+ * generated policy contains. They deliberately do not launch Electron: the live acceptance
+ * (fresh root -> /.sage/state 200 -> activeContext active) is a separate, slower check that
+ * needs a materialized root.
+ */
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+import { afterEach, describe, expect, it } from 'vitest'
+
+import {
+  TRIAL_BANNER_TEXT,
+  TRIAL_POLICY_DAYS,
+  buildTrialPolicy,
+  provisionTrialPolicy,
+  resolveTrialScope,
+  trialPolicyTemplatePath,
+  trialSessionFacts,
+  type TrialPolicyTemplate,
+} from '../src/main/trial-mode.js'
+
+const created: string[] = []
+
+function temporaryRoot(): string {
+  const root = mkdtempSync(join(tmpdir(), 'trial-mode-'))
+  created.push(root)
+  return root
+}
+
+afterEach(() => {
+  while (created.length > 0) rmSync(created.pop() as string, { recursive: true, force: true })
+})
+
+function template(): TrialPolicyTemplate {
+  return {
+    schemaVersion: 'sage.organization-policy.v1',
+    organizationId: 'org:sage-trial-local',
+    policy: { identity: 'urn:sage:trial-mode:local-operator', version: 'trial-mode-v1' },
+    membership: { mode: 'instance-operator', roleRefs: ['role:owner'] },
+    grants: [{
+      roleRef: 'role:owner',
+      operation: 'session.send',
+      actionScope: 'session.prompt',
+      effectClass: 'external-write',
+      requiresDecision: false,
+    }],
+  }
+}
+
+describe('trial scope is decided by build identity, not by the environment alone', () => {
+  it('stays off when SAGE_TRIAL_MODE is unset, whatever the build', () => {
+    expect(resolveTrialScope({ isPackaged: false, env: {} })).toEqual({ mode: 'off' })
+    expect(resolveTrialScope({ isPackaged: true, env: {} })).toEqual({ mode: 'off' })
+    expect(resolveTrialScope({ isPackaged: true, env: { SAGE_TRIAL_BUILD: '1' } })).toEqual({ mode: 'off' })
+  })
+
+  it('activates for an unpackaged build', () => {
+    expect(resolveTrialScope({ isPackaged: false, env: { SAGE_TRIAL_MODE: '1' } }))
+      .toEqual({ mode: 'active', reason: 'unpackaged' })
+  })
+
+  it('activates for a package that declares itself a trial build', () => {
+    expect(resolveTrialScope({ isPackaged: true, env: { SAGE_TRIAL_MODE: '1', SAGE_TRIAL_BUILD: '1' } }))
+      .toEqual({ mode: 'active', reason: 'trial-build' })
+  })
+
+  it('refuses a production build — the packaged case without SAGE_TRIAL_BUILD', () => {
+    expect(resolveTrialScope({ isPackaged: true, env: { SAGE_TRIAL_MODE: '1' } }))
+      .toEqual({ mode: 'refused', reason: 'production-build-with-trial-mode' })
+  })
+
+  it('does not accept a truthy-but-not-1 value', () => {
+    expect(resolveTrialScope({ isPackaged: false, env: { SAGE_TRIAL_MODE: 'true' } })).toEqual({ mode: 'off' })
+    expect(resolveTrialScope({ isPackaged: false, env: { SAGE_TRIAL_MODE: '0' } })).toEqual({ mode: 'off' })
+  })
+})
+
+describe('trial session facts are non-secret and time-bounded', () => {
+  it('carries the five fields the vault exposes, with a finite window', () => {
+    const now = new Date('2026-10-18T00:00:00.000Z')
+    const facts = trialSessionFacts(now)
+    expect(facts.authenticatedAt).toBe('2026-10-18T00:00:00.000Z')
+    expect(Date.parse(facts.expiresAt)).toBeGreaterThan(now.getTime())
+    // Finite on purpose: the window check must run in trial mode too (ADR-0371 D2).
+    expect(Date.parse(facts.expiresAt)).toBe(now.getTime() + TRIAL_POLICY_DAYS * 24 * 60 * 60 * 1000)
+    expect(facts.issuer.length).toBeGreaterThan(0)
+    expect(facts.identityHandle.length).toBeGreaterThan(0)
+  })
+})
+
+describe('the generated policy is a real policy, not a bypass', () => {
+  it('shapes the template into a windowed policy that starts now', () => {
+    const now = new Date('2026-10-18T00:00:00.000Z')
+    const policy = buildTrialPolicy(template(), now)
+    expect(policy.validFrom).toBe('2026-10-18T00:00:00.000Z')
+    expect(Date.parse(policy.expiresAt)).toBe(now.getTime() + TRIAL_POLICY_DAYS * 24 * 60 * 60 * 1000)
+    expect(policy.grants).toHaveLength(1)
+    // The window is real: a policy generated now is not active a year later.
+    expect(Date.parse(policy.expiresAt)).toBeLessThan(Date.parse('2027-10-18T00:00:00.000Z'))
+  })
+
+  it('writes a 0600 policy file into the data root', () => {
+    const root = temporaryRoot()
+    const paths = { organizationPolicyFile: join(root, 'organization-policy.json') } as never
+    provisionTrialPolicy({ paths, template: template(), now: new Date('2026-10-18T00:00:00.000Z') })
+    const written = JSON.parse(readFileSync(join(root, 'organization-policy.json'), 'utf8'))
+    expect(written.schemaVersion).toBe('sage.organization-policy.v1')
+    expect(written.validFrom).toBe('2026-10-18T00:00:00.000Z')
+    expect(statSync(join(root, 'organization-policy.json')).mode & 0o777).toBe(0o600)
+  })
+
+  it('refuses to overwrite a policy it did not write', () => {
+    // The default data root is the same one production uses. Silently replacing a hand-written
+    // policy there would leave the run governed by a file nobody authored.
+    const root = temporaryRoot()
+    const policyPath = join(root, 'organization-policy.json')
+    const handWritten = {
+      schemaVersion: 'sage.organization-policy.v1',
+      organizationId: 'org:real-org',
+      policy: { identity: 'urn:sage:issuer-identity:sha256:' + 'a'.repeat(64), version: 'real-v1' },
+      validFrom: '2026-01-01T00:00:00.000Z',
+      expiresAt: '2099-01-01T00:00:00.000Z',
+      membership: { mode: 'instance-operator', roleRefs: ['role:owner'] },
+      grants: [],
+    }
+    writeFileSync(policyPath, JSON.stringify(handWritten))
+    const outcome = provisionTrialPolicy({
+      paths: { organizationPolicyFile: policyPath } as never,
+      template: template(),
+      now: new Date('2026-10-18T00:00:00.000Z'),
+    })
+    expect(outcome).toEqual({ state: 'refused', reason: 'foreign-policy-present' })
+    // The guard must be non-destructive: the original bytes survive.
+    expect(JSON.parse(readFileSync(policyPath, 'utf8')).organizationId).toBe('org:real-org')
+  })
+
+  it('refuses when the existing file is not parseable either', () => {
+    const root = temporaryRoot()
+    const policyPath = join(root, 'organization-policy.json')
+    writeFileSync(policyPath, 'not json at all')
+    const outcome = provisionTrialPolicy({
+      paths: { organizationPolicyFile: policyPath } as never,
+      template: template(),
+      now: new Date('2026-10-18T00:00:00.000Z'),
+    })
+    expect(outcome).toEqual({ state: 'refused', reason: 'foreign-policy-present' })
+    expect(readFileSync(policyPath, 'utf8')).toBe('not json at all')
+  })
+
+  it('replaces a policy this seam wrote on a previous launch', () => {
+    const root = temporaryRoot()
+    const policyPath = join(root, 'organization-policy.json')
+    const paths = { organizationPolicyFile: policyPath } as never
+    provisionTrialPolicy({ paths, template: template(), now: new Date('2026-10-18T00:00:00.000Z') })
+    const second = provisionTrialPolicy({
+      paths, template: template(), now: new Date('2026-11-18T00:00:00.000Z'),
+    })
+    expect(second).toEqual({ state: 'written' })
+    expect(JSON.parse(readFileSync(policyPath, 'utf8')).validFrom).toBe('2026-11-18T00:00:00.000Z')
+  })
+})
+
+describe('the template path resolves in both runtime shapes', () => {
+  it('points at the shell config directory when unpackaged', () => {
+    const resolved = trialPolicyTemplatePath({
+      isPackaged: false,
+      resourcesPath: '/nonexistent/Resources',
+      shellRoot: '/shell',
+    })
+    expect(resolved).toBe('/shell/config/trial-organization-policy.template.json')
+  })
+
+  it('points beside the profile template when packaged', () => {
+    const resolved = trialPolicyTemplatePath({
+      isPackaged: true,
+      resourcesPath: '/app/Contents/Resources',
+      shellRoot: '/shell',
+    })
+    expect(resolved).toBe('/app/Contents/Resources/trial-organization-policy.template.json')
+  })
+
+  it('resolves to a file that actually exists in this checkout', () => {
+    // The lesson from the first cut: a correct-looking path arithmetic can point at a directory
+    // that does not exist. Assert existence, not just the shape of the string.
+    const shellRoot = fileURLToPath(new URL('..', import.meta.url))
+    const resolved = trialPolicyTemplatePath({
+      isPackaged: false,
+      resourcesPath: '/nonexistent/Resources',
+      shellRoot,
+    })
+    expect(existsSync(resolved), `${resolved} must exist`).toBe(true)
+  })
+})
+
+describe('the shipped template grants only what the trial loop needs', () => {
+  const shipped = JSON.parse(
+    readFileSync(new URL('../config/trial-organization-policy.template.json', import.meta.url), 'utf8'),
+  ) as TrialPolicyTemplate
+
+  it('has no time window of its own — the provisioner supplies it', () => {
+    expect(shipped).not.toHaveProperty('validFrom')
+    expect(shipped).not.toHaveProperty('expiresAt')
+  })
+
+  it('keeps external-write to the two operations the trial loop cannot avoid', () => {
+    const external = shipped.grants.filter((grant) => grant.effectClass === 'external-write')
+    expect(external.map((grant) => grant.operation).sort())
+      .toEqual(['create-matter', 'session.send'])
+  })
+
+  it('does not grant stop/resume, admin, groups, approvals or queue edits', () => {
+    const operations = shipped.grants.map((grant) => grant.operation)
+    for (const withheld of [
+      'session.stop', 'session.resume', 'start-attempt',
+      'matter.admin.archive', 'matter.admin.rename', 'matter.admin.restore', 'matter.admin.batch',
+      'matter.groups.create', 'matter.groups.rename', 'matter.groups.remove', 'matter.groups.membership',
+      'session.approval.answer', 'session.approval.withdraw',
+      'session.pending.edit', 'session.pending.remove',
+      'session.queue.edit', 'session.queue.remove',
+    ]) {
+      expect(operations, `${withheld} must stay out of the trial policy`).not.toContain(withheld)
+    }
+  })
+
+  it('declares no duplicate (roleRef, operation, actionScope) triple', () => {
+    const keys = shipped.grants.map((grant) => `${grant.roleRef}|${grant.operation}|${grant.actionScope}`)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
+  it('carries the trial banner text the window renders', () => {
+    expect(TRIAL_BANNER_TEXT).toContain('试用模式')
+    expect(TRIAL_BANNER_TEXT).toContain('不是生产安全边界')
+  })
+})

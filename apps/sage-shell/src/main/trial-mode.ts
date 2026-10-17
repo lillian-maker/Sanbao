@@ -1,0 +1,183 @@
+/** ADR-0371: the SAGE_TRIAL_MODE seam for unpackaged builds (and SAGE_TRIAL_BUILD packages).
+ *
+ * Trial mode substitutes exactly two things — who is signed in, and which organization policy is
+ * read. It does not widen route authority: caller binding, the frame policy, the `/plugins`
+ * refusal and the renderer route boundary are untouched, and the real freshness gate still
+ * evaluates the synthetic session through `ensureFresh()`.
+ *
+ * Scope is decided by build identity, never by the environment variable alone:
+ *   unpackaged                        -> SAGE_TRIAL_MODE=1 is enough
+ *   packaged + SAGE_TRIAL_BUILD=1     -> trial allowed (internal trial build)
+ *   packaged, no SAGE_TRIAL_BUILD     -> refuse to start when SAGE_TRIAL_MODE is set
+ */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import type { SagePaths } from '../profile/paths.js'
+
+export const TRIAL_MODE_ENV = 'SAGE_TRIAL_MODE'
+export const TRIAL_BUILD_ENV = 'SAGE_TRIAL_BUILD'
+export const TRIAL_BANNER_TEXT = '试用模式：本地身份/授权，不是生产安全边界'
+
+/** How long a generated trial policy stays valid. Finite on purpose: the window check must run. */
+export const TRIAL_POLICY_DAYS = 30
+
+export interface TrialScopeInput {
+  readonly isPackaged: boolean
+  readonly env: Readonly<Record<string, string | undefined>>
+}
+
+export type TrialScope =
+  | { readonly mode: 'off' }
+  | { readonly mode: 'active', readonly reason: 'unpackaged' | 'trial-build' }
+  | { readonly mode: 'refused', readonly reason: 'production-build-with-trial-mode' }
+
+/** Decides the trial scope before any window or disk write exists. */
+export function resolveTrialScope(input: TrialScopeInput): TrialScope {
+  if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
+  if (!input.isPackaged) return { mode: 'active', reason: 'unpackaged' }
+  if (input.env[TRIAL_BUILD_ENV] === '1') return { mode: 'active', reason: 'trial-build' }
+  return { mode: 'refused', reason: 'production-build-with-trial-mode' }
+}
+
+/** The five non-secret fields the vault exposes; tokens stay empty and never persist (D4). */
+export interface TrialVaultSessionFacts {
+  readonly displayName: string
+  readonly identityHandle: string
+  readonly issuer: string
+  readonly authenticatedAt: string
+  readonly expiresAt: string
+}
+
+export function trialSessionFacts(now: Date): TrialVaultSessionFacts {
+  const expiresAt = new Date(now.getTime() + TRIAL_POLICY_DAYS * 24 * 60 * 60 * 1000)
+  return {
+    displayName: '本地操作员（试用）',
+    identityHandle: 'identity:trial-local-operator',
+    issuer: 'urn:sage:trial-mode',
+    authenticatedAt: now.toISOString(),
+    expiresAt: expiresAt.toISOString(),
+  }
+}
+
+export interface TrialPolicyTemplate {
+  readonly schemaVersion: string
+  readonly organizationId: string
+  readonly policy: { readonly identity: string, readonly version: string }
+  readonly membership: { readonly mode: string, readonly roleRefs: readonly string[] }
+  readonly grants: readonly TrialGrant[]
+}
+
+export interface TrialGrant {
+  readonly roleRef: string
+  readonly operation: string
+  readonly actionScope: string
+  readonly effectClass: string
+  readonly requiresDecision: boolean
+}
+
+export interface TrialPolicy {
+  readonly schemaVersion: string
+  readonly organizationId: string
+  readonly policy: { readonly identity: string, readonly version: string }
+  readonly validFrom: string
+  readonly expiresAt: string
+  readonly membership: { readonly mode: string, readonly roleRefs: readonly string[] }
+  readonly grants: readonly TrialGrant[]
+}
+
+/** Materializes the template into a concrete policy with a window starting now. */
+export function buildTrialPolicy(template: TrialPolicyTemplate, now: Date): TrialPolicy {
+  const expiresAt = new Date(now.getTime() + TRIAL_POLICY_DAYS * 24 * 60 * 60 * 1000)
+  return {
+    schemaVersion: template.schemaVersion,
+    organizationId: template.organizationId,
+    policy: template.policy,
+    validFrom: now.toISOString(),
+    expiresAt: expiresAt.toISOString(),
+    membership: template.membership,
+    grants: template.grants,
+  }
+}
+
+export function readTrialPolicyTemplate(path: string): TrialPolicyTemplate {
+  const raw = JSON.parse(readFileSync(path, 'utf8')) as TrialPolicyTemplate
+  return raw
+}
+
+export type TrialProvisionOutcome =
+  | { readonly state: 'written' }
+  | { readonly state: 'refused', readonly reason: 'foreign-policy-present' }
+
+/**
+ * Provisions the trial policy into the data root.
+ *
+ * A file already present is only replaced when it is provably one this seam wrote — otherwise a
+ * trial launch against the default root (`~/Library/Application Support/Sage`, the same root
+ * production uses) would silently overwrite a hand-written organization policy. The caller must
+ * treat `refused` as a startup failure, not a warning: continuing would leave the run governed by
+ * a policy nobody authored.
+ */
+export function provisionTrialPolicy(input: {
+  readonly paths: SagePaths
+  readonly template: TrialPolicyTemplate
+  readonly now: Date
+}): TrialProvisionOutcome {
+  if (existsSync(input.paths.organizationPolicyFile)) {
+    let existing: unknown
+    try {
+      existing = JSON.parse(readFileSync(input.paths.organizationPolicyFile, 'utf8'))
+    } catch {
+      return { state: 'refused', reason: 'foreign-policy-present' }
+    }
+    const identity = (existing as { readonly policy?: { readonly identity?: unknown } } | null)
+      ?.policy?.identity
+    if (identity !== input.template.policy.identity) {
+      return { state: 'refused', reason: 'foreign-policy-present' }
+    }
+  }
+  const policy = buildTrialPolicy(input.template, input.now)
+  writeFileSync(input.paths.organizationPolicyFile, `${JSON.stringify(policy, null, 2)}\n`, { mode: 0o600 })
+  return { state: 'written' }
+}
+
+/** Where the shipped template lives, in both packaged and unpackaged layouts.
+ *  Unpackaged: the shell's own tracked `config/` directory (same home as shell.cordis.patch.yml).
+ *  Packaged:  beside the profile template under Resources. */
+export function trialPolicyTemplatePath(options: {
+  readonly isPackaged: boolean
+  readonly resourcesPath: string
+  readonly shellRoot: string
+}): string {
+  return options.isPackaged
+    ? join(options.resourcesPath, 'trial-organization-policy.template.json')
+    : join(options.shellRoot, 'config', 'trial-organization-policy.template.json')
+}
+
+/**
+ * ADR-0371 D5: the persistent trial banner, injected from main.
+ *
+ * The privileged window runs with `contextIsolation: true`, `sandbox: true` and no preload, so
+ * there is no bridge to hang a React banner on; and the bootstrap DTO is exact-key validated.
+ * Injecting the node here keeps the renderer source, the DTO and the window's webPreferences
+ * shape untouched. The text is a fixed main-owned literal — no interpolated input. It is
+ * `pointer-events: none`, so it cannot be dismissed or used to block the UI.
+ */
+export const TRIAL_BANNER_SCRIPT = `(() => {
+  if (document.getElementById('sage-trial-banner') !== null) return 'present'
+  if (document.body === null) return 'no-body'
+  const bar = document.createElement('div')
+  bar.id = 'sage-trial-banner'
+  bar.setAttribute('role', 'status')
+  bar.setAttribute('aria-live', 'polite')
+  bar.textContent = ${JSON.stringify(TRIAL_BANNER_TEXT)}
+  bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;'
+    + 'background:#7a2e00;color:#ffffff;font:600 13px/1.7 system-ui,-apple-system,sans-serif;'
+    + 'padding:6px 12px;text-align:center;pointer-events:none;letter-spacing:0.02em;'
+  document.body.appendChild(bar)
+  return 'injected'
+})()`
+
+export function trialPolicyExists(paths: SagePaths): boolean {
+  return existsSync(paths.organizationPolicyFile)
+}

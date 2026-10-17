@@ -88,9 +88,21 @@ import { FramePolicy } from './frame-policy.js'
 import { verifySageServiceCaller } from './appservice-binding.js'
 import { createSageWindow, loadTrustedUrl } from './window.js'
 import { randomBytes, randomUUID } from 'node:crypto'
+import { fileURLToPath } from 'node:url'
 import { createProductionAdapter } from './oidc-runtime.js'
 import { createTokenVault } from './token-vault.js'
 import { createIdentitySessionManager } from './identity-session-manager.js'
+import {
+  TRIAL_BANNER_SCRIPT,
+  TRIAL_BANNER_TEXT,
+  TRIAL_MODE_ENV,
+  provisionTrialPolicy,
+  readTrialPolicyTemplate,
+  resolveTrialScope,
+  trialPolicyTemplatePath,
+  trialSessionFacts,
+  type TrialScope,
+} from './trial-mode.js'
 import { shouldGateIdentity } from '../appservice/identity-route-gate.js'
 import { createIdentityRegistry } from './identity-registry.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from './app-service.js'
@@ -142,7 +154,7 @@ function toSageViewState(snapshot: ShellHostRuntimeSnapshot): SageViewState {
   return { status: 'unavailable', message: snapshot.reason, retryable: snapshot.reason !== 'stopped' }
 }
 
-async function main(paths: SagePaths): Promise<void> {
+async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const activeProfile = await readActiveProfile(paths)
   if (activeProfile === null) {
     throw new Error('sage shell: no active Sage profile — run pnpm run materialize before launching')
@@ -1115,6 +1127,42 @@ async function main(paths: SagePaths): Promise<void> {
   // WT-02B.2C: the identity registry mints runtime-only internal handles for verified
   // (issuer, subject); handles never persist and never reach renderer/Host/logs.
   const vault = createTokenVault({ mintSessionRef: () => randomBytes(32).toString('base64url') })
+  // ADR-0371 D2/D3: trial scope signs this same vault in with synthetic, non-secret facts and
+  // provisions a generated policy. Both go through the ordinary paths — the freshness gate still
+  // evaluates the window, and the policy loader still parses and window-checks the file.
+  if (trialScope.mode === 'active') {
+    const startedAt = new Date()
+    const template = readTrialPolicyTemplate(trialPolicyTemplatePath({
+      isPackaged: app.isPackaged,
+      resourcesPath: process.resourcesPath,
+      // ESM (package.json: "type": "module"): __dirname does not exist. Resolve from the
+      // module URL, same convention as sanbao-surface-root.ts:21.
+      shellRoot: fileURLToPath(new URL('../..', import.meta.url)),
+    }))
+    const provisioned = provisionTrialPolicy({ paths, template, now: startedAt })
+    if (provisioned.state === 'refused') {
+      // A foreign policy is already in this root. Continuing would govern the run with a file
+      // nobody authored for trial mode — refuse before the vault is touched.
+      throw new Error(
+        `sage shell: trial mode refused — ${paths.organizationPolicyFile} already holds a policy `
+        + 'this seam did not write',
+      )
+    }
+    const flow = vault.beginPending()
+    if (flow !== null) {
+      const facts = trialSessionFacts(startedAt)
+      vault.signIn(flow, {
+        accessToken: '',
+        idToken: '',
+        displayName: facts.displayName,
+        identityHandle: facts.identityHandle,
+        issuer: facts.issuer,
+        authenticatedAt: facts.authenticatedAt,
+        expiresAt: facts.expiresAt,
+      })
+    }
+    process.stdout.write(`sage shell: trial mode active (${trialScope.reason})\n`)
+  }
   // T05 prepare (ADR-0291): the selection-time ensure shares the front identity port factory.
   const prepareEnsure = createSessionPromptPrepareEnsure({
     identityPolicy: createSessionCoreIdentityPort({
@@ -1522,6 +1570,26 @@ async function main(paths: SagePaths): Promise<void> {
   sageWindow = window
   sagePrimaryWindow = window
   await loadTrustedUrl(window, framePolicy, `${SCHEME}://app/index.html`)
+  // ADR-0371 D5: the trial banner is injected from main, once per load. The window runs with
+  // contextIsolation + sandbox and no preload, so this is the only seam that does not require
+  // changing the renderer source or widening the window's webPreferences shape.
+  if (trialScope.mode === 'active') {
+    // Re-inject on every completed load: a reload drops the node, and the banner is the only
+    // visible evidence that this build is not a production security boundary (ADR-0371 D5).
+    const injectBanner = (): void => {
+      void window.webContents.executeJavaScript(TRIAL_BANNER_SCRIPT).then(
+        (result: unknown) => {
+          process.stdout.write(`sage shell: trial banner ${String(result)}\n`)
+        },
+        (error: unknown) => {
+          // Structured, not silent: a missing banner must be visible in the launch log.
+          process.stderr.write(`sage shell: trial banner injection failed: ${String(error)}\n`)
+        },
+      )
+    }
+    window.webContents.on('did-finish-load', injectBanner)
+    injectBanner()
+  }
   if (process.env.SAGE_DEVTOOLS === '1') window.webContents.openDevTools({ mode: 'detach' })
 
   // Without the guard, a second before-quit during teardown preventDefaults again and the app never exits.
@@ -1538,6 +1606,16 @@ async function main(paths: SagePaths): Promise<void> {
 }
 
 async function bootstrap(): Promise<void> {
+  // ADR-0371 D1: a production build must refuse to start when SAGE_TRIAL_MODE is set. This runs
+  // before any path resolution or disk write so the refusal leaves the data root untouched.
+  const trialScope = resolveTrialScope({ isPackaged: app.isPackaged, env: process.env })
+  if (trialScope.mode === 'refused') {
+    process.stderr.write(
+      `sage shell: refusing to start — ${TRIAL_MODE_ENV}=1 is not accepted by a production build\n`,
+    )
+    app.exit(2)
+    return
+  }
   assertDesktopBundleAvailable()
   const root = process.env.SAGE_ROOT
   const paths = resolveSagePaths({
@@ -1593,7 +1671,7 @@ async function bootstrap(): Promise<void> {
     process.stdout.write(`sage shell: bundled profile ${profile.state}\n`)
   }
   await app.whenReady()
-  await main(paths)
+  await main(paths, trialScope)
 }
 
 void bootstrap().catch(async (error: unknown) => {
