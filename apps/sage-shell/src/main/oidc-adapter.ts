@@ -4,15 +4,32 @@
  * by the main wiring task, keeping this module testable without a running Electron app. */
 import { createHash } from 'node:crypto'
 import type { IncomingMessage } from 'node:http'
-import { verifyAuthorizationCallback, verifyIdToken, verifyProviderMetadata } from '../security/oidc/index.js'
+import { verifyAuthorizationCallback, verifyIdToken, verifyProviderMetadata, verifyRefreshedIdToken } from '../security/oidc/index.js'
 import { OIDC_CLIENT_ID, OIDC_DISCOVERY_URL, OIDC_ISSUER, OIDC_LOGIN_TIMEOUT_MS, OIDC_LOOPBACK_PORT, OIDC_REDIRECT_URI, OIDC_SCOPES } from './oidc-config.js'
-import type { TokenVault } from './token-vault.js'
+import type { TokenVault, VaultRefreshMaterial } from './token-vault.js'
 
 /** Deployment inputs re-exported for Task 5 consumers (canonical home: oidc-config.ts). */
 export { OIDC_ISSUER, OIDC_CLIENT_ID, OIDC_REDIRECT_URI, OIDC_SCOPES } from './oidc-config.js'
 
 export type LoginErrorCode = 'idp-unreachable' | 'callback-invalid' | 'token-verification-failed' | 'login-timeout' | 'login-in-progress' | 'login-superseded'
 export type LoginOutcome = { readonly ok: true; readonly displayName: string | null } | { readonly ok: false; readonly code: LoginErrorCode }
+
+/** A3: a refresh either yields the replacement tokens or names why it did not. The manager turns
+ *  `identity-refresh-unavailable` (no local token / provider unreachable) and
+ *  `identity-refresh-rejected` (grant refused / malformed / continuity failure) into its own
+ *  sticky notice; neither ever carries provider text. */
+export type RefreshOutcome =
+  | {
+      readonly ok: true
+      readonly accessToken: string
+      readonly expiresIn: number
+      readonly refreshToken?: string
+      readonly idToken?: string
+      /** Present only when a new id_token was verified: the resolved identity must stay the same. */
+      readonly identityHandle?: string
+      readonly claims?: Record<string, unknown>
+    }
+  | { readonly ok: false; readonly code: 'identity-refresh-unavailable' | 'identity-refresh-rejected' }
 
 export interface OidcAdapterDeps {
   readonly fetchImpl: typeof fetch
@@ -63,6 +80,10 @@ export function extractCandidateOrgRefs(claims: Record<string, unknown>): readon
   return refs
 }
 
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
 async function fetchJsonWithLimit(fetchImpl: typeof fetch, url: string, limit: number): Promise<unknown | undefined> {
   const response = await fetchImpl(url)
   if (!response.ok) return undefined
@@ -75,7 +96,8 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
   const consumedStates = new Set<string>()
   return {
     async startLogin(vault: TokenVault): Promise<LoginOutcome> {
-      if (!vault.beginPending()) return { ok: false, code: 'login-in-progress' }
+      const flow = vault.beginPending()
+      if (flow === null) return { ok: false, code: 'login-in-progress' }
       try {
         const state = deps.randomBytes(32).toString('base64url')
         const nonce = deps.randomBytes(32).toString('base64url')
@@ -178,7 +200,7 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
           : typeof claims.username === 'string' ? claims.username : null
         const candidateOrgRefs = extractCandidateOrgRefs(claims)
         const { identityHandle } = deps.resolveIdentity({ issuer: claims.iss, subject: claims.sub, candidateOrgRefs })
-        const applied = vault.signIn({
+        const applied = vault.signIn(flow, {
           accessToken: typeof record.access_token === 'string' ? record.access_token : '',
           idToken: record.id_token,
           displayName,
@@ -193,6 +215,102 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         return { ok: false, code: 'idp-unreachable' }
       } finally {
         if (vault.status() === 'pending') vault.signOut()
+      }
+    },
+
+    /** A3: one refresh-token grant. No background timer, no retry: the manager owns single-flight
+     *  and invalidation; this method only performs the protocol against the verified endpoint. */
+    async refreshSession(material: VaultRefreshMaterial): Promise<RefreshOutcome> {
+      // No local refresh token means this session cannot auto-recover at all.
+      if (material.refreshToken === null || material.refreshToken === '') {
+        return { ok: false, code: 'identity-refresh-unavailable' }
+      }
+      // Continuity cannot be checked without the original verified claims.
+      if (material.verifiedClaims === null) return { ok: false, code: 'identity-refresh-rejected' }
+      try {
+        const discovery = await fetchJsonWithLimit(deps.fetchImpl, OIDC_DISCOVERY_URL, MAX_DISCOVERY_BYTES)
+        if (discovery === undefined) return { ok: false, code: 'identity-refresh-unavailable' }
+        const metadataOk = verifyProviderMetadata({
+          untrusted: discovery,
+          expected: {
+            issuer: OIDC_ISSUER,
+            authorizationEndpoint: `${OIDC_ISSUER}/auth`,
+            tokenEndpoint: `${OIDC_ISSUER}/token`,
+            jwksUri: `${OIDC_ISSUER}/jwks`,
+          },
+        })
+        if (!metadataOk.ok) return { ok: false, code: 'identity-refresh-unavailable' }
+
+        const response = await deps.fetchImpl(`${OIDC_ISSUER}/token`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded' },
+          body: new URLSearchParams({
+            grant_type: 'refresh_token',
+            refresh_token: material.refreshToken,
+            client_id: OIDC_CLIENT_ID,
+          }).toString(),
+        })
+        if (!response.ok) return { ok: false, code: 'identity-refresh-rejected' }
+        const text = await response.text()
+        if (text.length > MAX_TOKEN_RESPONSE_BYTES) return { ok: false, code: 'identity-refresh-rejected' }
+        let json: unknown
+        try { json = JSON.parse(text) } catch { return { ok: false, code: 'identity-refresh-rejected' } }
+        const record = isRecord(json) ? json : null
+        if (record === null || typeof record.access_token !== 'string' || record.access_token === '') {
+          return { ok: false, code: 'identity-refresh-rejected' }
+        }
+        const expiresIn = record.expires_in
+        if (typeof expiresIn !== 'number' || !Number.isSafeInteger(expiresIn) || expiresIn <= 0) {
+          return { ok: false, code: 'identity-refresh-rejected' }
+        }
+
+        let refreshToken: string | undefined
+        if (record.refresh_token !== undefined) {
+          // Explicit null/empty/wrong type is a malformed rotation, never "keep silently".
+          if (typeof record.refresh_token !== 'string' || record.refresh_token === '') {
+            return { ok: false, code: 'identity-refresh-rejected' }
+          }
+          refreshToken = record.refresh_token
+        }
+
+        let idToken: string | undefined
+        let identityHandle: string | undefined
+        let claims: Record<string, unknown> | undefined
+        if (record.id_token !== undefined) {
+          if (typeof record.id_token !== 'string') return { ok: false, code: 'identity-refresh-rejected' }
+          const jwks = await fetchJsonWithLimit(deps.fetchImpl, `${OIDC_ISSUER}/jwks`, MAX_JWKS_BYTES)
+          if (jwks === undefined) return { ok: false, code: 'identity-refresh-unavailable' }
+          const keys = (jwks as { keys?: unknown[] }).keys
+          if (!Array.isArray(keys) || keys.length > MAX_JWKS_KEYS) return { ok: false, code: 'identity-refresh-unavailable' }
+          const verified = verifyRefreshedIdToken({
+            untrustedToken: record.id_token,
+            jwks,
+            expectedIssuer: OIDC_ISSUER,
+            clientId: OIDC_CLIENT_ID,
+            now: deps.now(),
+            clockSkewSeconds: 60,
+            previous: material.verifiedClaims,
+          })
+          if (!verified.ok) return { ok: false, code: 'identity-refresh-rejected' }
+          const confirmed = verified.claims
+          if (typeof confirmed.iss !== 'string' || typeof confirmed.sub !== 'string') {
+            return { ok: false, code: 'identity-refresh-rejected' }
+          }
+          identityHandle = deps.resolveIdentity({ issuer: confirmed.iss, subject: confirmed.sub, candidateOrgRefs: [] }).identityHandle
+          idToken = record.id_token
+          claims = confirmed
+        }
+        return {
+          ok: true,
+          accessToken: record.access_token,
+          expiresIn,
+          ...(refreshToken === undefined ? {} : { refreshToken }),
+          ...(idToken === undefined ? {} : { idToken }),
+          ...(identityHandle === undefined ? {} : { identityHandle }),
+          ...(claims === undefined ? {} : { claims }),
+        }
+      } catch {
+        return { ok: false, code: 'identity-refresh-unavailable' }
       }
     },
   }

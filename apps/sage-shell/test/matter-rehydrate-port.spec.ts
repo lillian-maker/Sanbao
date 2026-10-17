@@ -200,8 +200,8 @@ describe('the production assembly really merges the port (option → step 3)', (
     writeFileSync(paths.organizationPolicyFile, JSON.stringify(policy))
 
     const vault = createTokenVault({ mintSessionRef: () => 'session-ref-1' })
-    vault.beginPending()
-    vault.signIn({
+    const flow = vault.beginPending()
+    vault.signIn(flow!, {
       accessToken: 'at',
       idToken: 'it',
       displayName: 'Alice',

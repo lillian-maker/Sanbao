@@ -88,8 +88,8 @@ describe('the session-family identity port (ADR-0275)', () => {
   }
 
   function signIn(vault: TokenVault): void {
-    vault.beginPending()
-    expect(vault.signIn(SESSION)).toBe(true)
+    const flow = vault.beginPending()
+    expect(vault.signIn(flow!, SESSION)).toBe(true)
   }
 
   function requestFor(operation: string) {

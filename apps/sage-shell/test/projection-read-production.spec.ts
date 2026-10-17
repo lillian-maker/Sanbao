@@ -22,8 +22,9 @@ const ACTIVE_SCOPE = {
 
 function signedInVault(): TokenVault {
   const vault = createTokenVault({ mintSessionRef: () => ACTIVE_SCOPE.sessionRef })
-  expect(vault.beginPending()).toBe(true)
-  expect(vault.signIn({
+  const flow = vault.beginPending()
+  expect(flow).not.toBeNull()
+  expect(vault.signIn(flow!, {
     accessToken: 'test-access-token',
     idToken: 'test-id-token',
     displayName: 'Reader',

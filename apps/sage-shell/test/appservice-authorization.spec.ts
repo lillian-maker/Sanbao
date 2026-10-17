@@ -83,8 +83,8 @@ describe('authorization path end to end through the production assembly (WT-02D.
   }
 
   function signIn(vault: TokenVault, session: VaultSession = SESSION): string {
-    vault.beginPending()
-    expect(vault.signIn(session)).toBe(true)
+    const flow = vault.beginPending()
+    expect(vault.signIn(flow!, session)).toBe(true)
     const ref = vault.identitySession()?.sessionRef
     if (ref === undefined) throw new Error('Expected an active session ref.')
     return ref

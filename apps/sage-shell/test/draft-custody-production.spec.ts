@@ -167,8 +167,9 @@ async function harness(options: {
   })
   const vault = createTokenVault({ mintSessionRef: () => SESSION_REF })
   if (options.signedIn !== false) {
-    expect(vault.beginPending()).toBe(true)
-    expect(vault.signIn(options.session ?? SESSION)).toBe(true)
+    const flow = vault.beginPending()
+    expect(flow).not.toBeNull()
+    expect(vault.signIn(flow!, options.session ?? SESSION)).toBe(true)
   }
 
   let frame: FramePolicyState | undefined = options.initialFrame === null

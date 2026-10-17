@@ -97,8 +97,8 @@ describe('Sage Authority Runtime (WT-02B.2E integration)', () => {
   }
 
   function signIn(vault: TokenVault): string {
-    vault.beginPending()
-    expect(vault.signIn(SESSION)).toBe(true)
+    const flow = vault.beginPending()
+    expect(vault.signIn(flow!, SESSION)).toBe(true)
     const ref = vault.identitySession()?.sessionRef
     if (ref === undefined) throw new Error('Expected an active session ref.')
     return ref
@@ -160,8 +160,8 @@ describe('Sage Authority Runtime (WT-02B.2E integration)', () => {
     await provision(paths)
     const firstRef = signIn(vault)
     vault.signOut()
-    vault.beginPending()
-    expect(vault.signIn(SESSION)).toBe(true)
+    const flow = vault.beginPending()
+    expect(vault.signIn(flow!, SESSION)).toBe(true)
 
     expectDenied(runtime.resolve(request(firstRef)), 'identity-session-mismatch')
     const freshRef = vault.identitySession()?.sessionRef

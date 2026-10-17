@@ -330,8 +330,8 @@ describe('oidc-adapter error matrix (one negative per LoginErrorCode)', () => {
     const idp = await fakeIdp()
     const deps = makeDeps(idp)
     const vault = makeVault()
-    vault.beginPending()
-    vault.signIn({
+    const flow = vault.beginPending()
+    vault.signIn(flow!, {
       accessToken: 'at',
       idToken: 'it',
       displayName: 'Alice',

@@ -128,8 +128,9 @@ async function freshRootWithoutPolicy({ activateContext = true }: { readonly act
   // organization-policy.json 刻意不写。
 
   const vault = createTokenVault({ mintSessionRef: () => 'session:fresh-root' })
-  expect(vault.beginPending()).toBe(true)
-  expect(vault.signIn(SESSION)).toBe(true)
+  const flow = vault.beginPending()
+  expect(flow).not.toBeNull()
+  expect(vault.signIn(flow!, SESSION)).toBe(true)
 
   const attemptStore = createSessionPromptAttemptStore({ sagePaths: paths })
   cleanups.push(async () => { attemptStore.close() })

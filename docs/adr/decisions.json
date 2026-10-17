@@ -12868,6 +12868,42 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0367",
+      "title": "ADR-0367 · 身份自动刷新——vault CAS、OIDC §12.2 连续性与单飞 manager",
+      "status": "accepted",
+      "date": "2026-10-17",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "refresh token 只存 Electron main 内存；登录 flow 以 opaque ref 绑定，vault 用 epoch/ref CAS 保护刷新与清除。",
+          "constraints": [
+            "不落盘",
+            "旧 flow 不能消费新 pending",
+            "公开 snapshot 不含 token/subject"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "refresh 响应 id_token 可选；出现时必须与原始认证满足 OIDC §12.2 连续性。",
+          "constraints": [
+            "sub/aud/azp/auth_time 连续",
+            "nonce 出现时必须匹配",
+            "请求不含 secret/redirect/verifier"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "过期后的首个受保护请求触发单飞刷新；成功 mint 新 sessionRef 并撤销旧 context/ledger。",
+          "constraints": [
+            "无后台定时",
+            "并发只刷新一次",
+            "失败清除会话并记录非秘密具名 code",
+            "被取代不记录 failure"
+          ]
+        }
+      ]
     }
   ]
 }
