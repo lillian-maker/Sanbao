@@ -180,6 +180,23 @@ reply 长 2、attempt `succeeded`，而 `POST /.sage/session/history {action:'li
 
 负面 / 未完成：
 
+- **`accept-dmg` 的 fresh-root 判据不覆盖并发写入者 —— 它的 `passed=true` 证明范围比字面窄。**
+  实测时间戳：accept-dmg 的 `sage-root` 目录 `birth 07:22:19`，其 `.DS_Store`
+  `birth 14:05:26` / `14:08:21` —— 间隔 **6 小时 43 分**。也就是那次首启成功，
+  是在 `.DS_Store` **完全不存在**的时间窗里取得的；失败根是目录 `birth 17:23:11`、
+  `.DS_Store` `17:23:38`，间隔 **27 秒**，落在激活窗口内。
+  `accept-dmg.mjs:634` 只断言 `assert.equal(existsSync(sageRoot), false, ...)`，
+  无并发写入者相位（全文件 `grep writer|concurrent|.DS_Store|noise` 零命中）。
+  结论：`passed=true` 只证明「**无并发写入者的首启**通过」，不证明「有写入者的首启」通过。
+  RD-6 之所以在真机上复现而 accept-dmg 全绿，根因是仪器射程差，不是偶发。
+- **真实回合全部跑在升级根上，fresh install 未验证。**
+  六条腿（A2-T5 / B2-T4 / OS-2 / P0-8b / P7-E1 / B1-T2）的 `root` 字段实测**全部**是
+  `~/sage-p0-turn2-20261016`。该根是 dmg-07 用过的根，dmg-08 在其上就地升级了 profile
+  （`launch-dmg08.log`：`sage profile reconcile unchanged` → `bundled profile upgraded`，
+  `profileManifestSha256` 从 `4c8c1d94` 升到 `3a26da40`）。
+  故：**升级路径已用真实回合验证**（这是真成果）；**全新安装路径未验证**（裸根被 RD-6 阻断）。
+  在解除 RD-6 并用新裸根重跑之前，不得宣称「经真实回合验证的 DMG」——新用户拿到 DMG
+  走的是 fresh install。
 - **dmg-08 出货包含 D4 缺陷**（`session/history` 与另 5 处历史读取恒空）。
   closure 必须如实标注，不得因 P0 通过而隐去。
 - **P0-8b 的 probe 未登记入仓**：本轮由 `tmp/` 下临时脚本 + 手工序列完成，
@@ -188,8 +205,12 @@ reply 长 2、attempt `succeeded`，而 `POST /.sage/session/history {action:'li
 - **三条腿缺完整/通过的 dmg-08 读数，这是目标缺口，不是一致性缺口**：
   `B1-T2`、`P0-5-T4`、`P7-E1`。三者在 dmg-08 上都已有尝试记录，但均非完整或通过读数：
   `P0-5-T4-dmg08-result.json`（BLOCKED，RD-6）、
-  `B1-T2-dmg08-result.json`（PARTIAL，hash 基线已取、sign-out 未执行）、
   `P7-E1-dmg08-result.json`（PARTIAL，判据 3 通过、判据 1/2/4 未跑）。
+
+  **`B1-T2` 已于 2026-10-17 19:12 在 dmg-08 上跑通并转 PASS**：sign-out 前后
+  `drafts/` 七个文件 hash 全等（`diff` 空），`data/` `drafts/` `matter-links/` `sessions/`
+  最近 10 分钟零写入。其 `claim_2`（晚到回执不覆盖）仍只有代码取证，**不计真机通过**。
+  故当前剩余缺完整读数的腿是 **`P0-5-T4`（RD-6 阻断）与 `P7-E1`（需登录窗口）两条**。
 
   已在新包重跑的是 A2-T5 / B2-T4 / OS-2 / P7-E2..E5 / P7-O2..O4；P0-8b 是新包产物。
   `P7-E1-result.json:7` 仍写 `machine = dmg-07 安装副本，pid 34597`；

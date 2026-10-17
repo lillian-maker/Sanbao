@@ -196,6 +196,14 @@ P0-0-F1 → P0-0-F2 → P0-0-F3（归因 → 证据冻结 → 基线验证链）
 - **P0-8a-3 · sign-local --execute**（needs-user）：SecurityAgent ×2 人工批准（add/remove trust）。完成后核对 0 identities、无 `.local-signing.*` 残留。cleanup 未决即以非 0 退出并留恢复材料 → **直接停止**。
 - **P0-8a-4 · DMG plan → execute --replace**（needs-user 确认）：先按 v19 先例归档 v20 DMG 到 `archive/snapshots/dmg-v20-release/`，再 `--replace`。记录新 sha256/treeSha。
 - **P0-8a-5 · accept-dmg 新 evidence**（needs-real-machine）：前台、非沙箱、`env` 前缀执行；`passed=true`；acceptance JSON 复制入 `docs/notes/implemented/packaging/evidence/` 并 commit（tracked 才能作矩阵证据）。
+  - **（2026-10-17 更正）`passed=true` 的证明范围窄于字面。** `accept-dmg.mjs:634` 只断言
+    `assert.equal(existsSync(sageRoot), false, 'fresh SAGE_ROOT must not exist before first launch')`，
+    **无并发写入者相位**（全文件 `grep writer|concurrent|.DS_Store|noise` 零命中）。
+    实测 dmg-08 那次的 `sage-root` 目录 `birth 07:22:19`、其 `.DS_Store` `birth 14:05:26`/`14:08:21`
+    —— 间隔 6 小时 43 分，即首启成功时 `.DS_Store` 尚未出现。
+    故该判据只证明「**无并发写入者的首启**通过」。RD-6（`.DS_Store` 与 artifact 树不变扫描的竞态）
+    因此不被此仪器覆盖：真机 27 秒间隔即失败，accept-dmg 却全绿。
+    **closure 引用 accept-dmg 时必须带这个限定。**
 - **P0-8a-6 · 矩阵行更新**（offline）：仅 `electronAcceptance` 维度引用新 tracked 证据；**不得升 integrated**。
 - **P7-E2 / P7-E3 / P7-E4**（needs-real-machine）：baseline 相位（Escape/activeElement/320-660-1440 reflow/截图对钉）；首用面 AX 断言（`Accessibility.getFullAXTree`）；reduced motion computed 断言。
 
@@ -216,6 +224,14 @@ P0-0-F1 → P0-0-F2 → P0-0-F3（归因 → 证据冻结 → 基线验证链）
 - **P7-O2/O3/O4 行为真实 UI 复核**（needs-real-machine）。
 
 **退出判据**：所有腿在同一 copy/root 上落档、证据脱敏（无 token/raw payload/机器路径）；四链对齐成立；任一不可用腿按事实 blocked/skipped 并写明 code。
+
+> **（2026-10-17 补充）「同一 copy/root」已被满足，但那个 root 是升级根。**
+> 六条腿的 `root` 实测全部是 `~/sage-p0-turn2-20261016` —— 该根由 dmg-07 创建，
+> dmg-08 在其上就地升级了 profile（`bundled profile upgraded`，
+> `profileManifestSha256` `4c8c1d94` → `3a26da40`）。
+> 故本段判据成立的是**升级路径**；**全新安装路径（新用户拿到 DMG 后走的那条）未验证**，
+> 被 RD-6 阻断。在解除 RD-6 并用新裸根重跑至少一条真实回合之前，
+> 不得宣称「经真实回合验证的 DMG」。
 
 ### Phase 5 · 同根第二进程读回与 P0 收口
 

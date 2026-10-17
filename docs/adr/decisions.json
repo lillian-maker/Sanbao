@@ -12684,6 +12684,22 @@
             "fixing throughSeq alone is insufficient",
             "defect ships in dmg-08"
           ]
+        },
+        {
+          "id": "D5",
+          "text": "accept-dmg 的 fresh-root 判据不含并发写入者相位，其 passed=true 只证明无写入者场景；RD-6（.DS_Store 竞态）因此未被该仪器覆盖。",
+          "constraints": [
+            "passed=true scope limited to no-concurrent-writer first launch",
+            "RD-6 not covered by accept-dmg"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "所有真实回合跑在升级根上；升级路径已验证，全新安装路径未验证（裸根被 RD-6 阻断）。",
+          "constraints": [
+            "no upgraded-root evidence may stand for fresh install",
+            "cannot claim real-turn-verified DMG until fresh install passes"
+          ]
         }
       ]
     },
