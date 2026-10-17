@@ -53,8 +53,22 @@ dmg-07 是 **dirty build**：`sage-build.json` 记 `source.commit = 2af26c11` �
 | 腿 | dmg-08 结果 |
 |---|---|
 | A2-T5 | PASS（首跑闭环 3.4s；四链对齐 + 独立 provider/model 读数） |
-| B2-T4 | PASS（新 matter `matter:4376eae3-…`，draft→confirm→convert 全链） |
+| B2-T4 | PASS（新 matter `matter:4c19dbbf-…`，draft→confirm→convert 全链；四项判据全绿） |
+| OS-2 | PASS（CAS select 成功，`contextGeneration` 3→4；stale 负例两次 `active-context-stale` 且无副作用） |
 | P0-8b | PASS（见 D2） |
+
+原始读数：`tmp/outputs/p0-6-turn-20261016/{A2-T5,B2-T4,OS-2}-result.json`。
+
+**两个 matter ID 都是真的，不是笔误**（曾被我误记为一处不一致）：
+
+| matter | `occurred_at`（UTC） | 产生者 |
+|---|---|---|
+| `matter:4376eae3-eda4-4494-9be1-e8ed6329612d` | `2026-10-17T03:12:35Z` | dmg-08 第一进程 pid 7890（P0-8b 的 first_process 相位） |
+| `matter:4c19dbbf-5514-4566-a3b4-7aa45f6acad5` | `2026-10-17T08:00:53Z` | dmg-08 第二进程 pid 18727（B2-T4 四判据重跑） |
+
+库级核对：`business_matter_events` 中两者各恰 1 条 `matter-created`。
+`P0-8b-result.json` 引用 `4376eae3` 是对的（那是 first_process 的动作）；`B2-T4-result.json`
+引用 `4c19dbbf` 也是对的。二者是同一包上的两轮，不是同一事实的两个说法。
 
 证据绑定在 dmg-08：`source.commit = 0f888b92`，`relevantTrackedWorktreeClean = true`，
 DMG `sha256 = 94eb43e1…`，`accept-dmg passed = true`。
@@ -93,7 +107,22 @@ lastAttemptId attempt:sage.fc68bb55-… · lastStatus succeeded
 ### D3 · renderer 腿必须在 dmg-08 上重跑
 
 `desktop-bundle.js` 与 `theme-tokens.js` 是真实代码变更（非重签名痕迹），
-故 dmg-07 上的 P7 观测读数**不可转移**。已在 dmg-08 上采集 P7-E2/E3/E4/E5 与 P7-O2/O3/O4。
+故 dmg-07 上的 P7 观测读数**不可转移**。
+
+已在 dmg-08（pid 18727，port 59203）上实采的判据：
+
+| 判据 | 读数 | 落档 |
+|---|---|---|
+| P7-E2 baseline（三态焦点链） | 归零 → 开菜单（focus 移入 `退出登录`）→ Escape 关闭 → focus 归还 `账号与设置` | `p7-dmg08/result-escape-leg-dmg08.json` |
+| P7-E3 AX 树 | 节点 177；全部 button 有可读名字 | `p7-dmg08/result-a11y-motion-dmg08.json` |
+| P7-E4 reduced motion | `no-preference` 过渡元素 1 → `reduce` 0 | 同上 |
+| P7-E5 reflow 320 / 660 / 1440 | 三宽度 `overflow = 0` | `p7-dmg08/reflow-*.png` + `result-ui-legs-dmg08.json` |
+| P7-O2 send readiness | 空草稿 `readiness = null`、`disabled = true` | `p7-dmg08/result-ui-legs-dmg08.json` |
+| P7-O3 侧栏 / composer chip | 三处一致 `工作区待接入` / `运行模式未知` | 同上 |
+| P7-O4 首屏模型 chip | 裸文案 `默认模型` | 同上 |
+
+**未跑**：`executing` 态下的 P7-O2 禁用读数（需进行中的回合）；320/660/1440 下的 AX 复测
+（只取默认宽度一次）。
 
 ### D4 · 一条新发现的 high 缺陷：`session/page` 的 `throughSeq: -1` 恒空
 
@@ -156,13 +185,62 @@ reply 长 2、attempt `succeeded`，而 `POST /.sage/session/history {action:'li
 - **P0-8b 的 probe 未登记入仓**：本轮由 `tmp/` 下临时脚本 + 手工序列完成，
   不在 `test/support` 名册里。plan:201 的第一选项要求「机制守代替纪律」——本腿做到了行为，
   未做到机制。
-- **四条腿（B2-T4 / OS-2 / B1-T2 / P0-5-T4）的最新读数在 dmg-07 上**（dmg-08 上已重跑
-  B2-T4；OS-2 / B1-T2 / P0-5-T4 未在 dmg-08 重跑）。这是 plan:203 的一致性缺口，
-  不是目标缺口——但 closure 必须区分二者，不得混写。
+- **三条腿仍只有 dmg-07 读数，这是目标缺口，不是一致性缺口**：
+  `B1-T2`、`P0-5-T4`、`P7-E1`。
+
+  已在新包重跑的是 A2-T5 / B2-T4 / OS-2 / P7-E2..E5 / P7-O2..O4；P0-8b 是新包产物。
+  `P7-E1-result.json:7` 仍写 `machine = dmg-07 安装副本，pid 34597`；
+  `P0-8a-dmg08-result.json:101` 也把 `P7-E1 / P7-E2..E5 在新包上的重跑` 列为 `not_run`
+  （其中 E2..E5 已在其后补做，E1 未补）。
+
+  为什么是目标缺口：plan:203（Phase 4 退出判据）原文是「**所有腿在同一 copy/root 上落档**」。
+  三条腿不在 dmg-08 上，退出判据即不成立。ADR-0363 D3 的 constraints 同样写明
+  `renderer readings not transferable`，P7-E1 属该条射程。
+
+  各腿缺口原因：
+
+  | 腿 | 原因 |
+  |---|---|
+  | B1-T2 | 撤销授权动作（signout）在 auto mode 下被 `[Account & Standing-Rule Changes]` 拦下；本轮 transcript 无点名 sign-out 的授权 |
+  | P0-5-T4 | 需一个新的裸 fresh root 供给序列，未开始 |
+  | P7-E1 | 登录收敛四条判据（收敛耗时 / 无「未能送达」文案 / token 不入日志 / 重启 signed-out）需一次登出+重登；未执行 |
+
+  closure 必须按 plan:203 的末句处理：**按事实 blocked/skipped 并写明 code**，
+  或由用户显式豁免并写明豁免文本。不得以「一致性缺口」淡化。
+- **B1-T2 的 `claim_2_late_receipt_no_overwrite` 只是代码取证，不计真机通过**。
+  原始记录 `B1-T2-result.json:39-40` 自己写明「按代码取证，未做真机写入」。
+  closure 汇总时该项只能记为代码取证项。
 - 一次真机运行撞了 3 次 session 窗口过期（约 60-82 分钟），每次需登出+重登。
-  该缺陷已单列（见 ADR-0364 待开）。
+  该缺陷尚未立项（无 Note、无 ADR）；`drafts/` 外的记录只有本段一行。
 
 后续动作：
 
-- 在冻结基点上跑 `gate:strict` + full suite + build（须 sage-3f 源码冻结配合）。
-- 用户就「四条腿是否需在 dmg-08 上补齐」作出裁定。
+- **待补（三条腿，closure 前必结）**：
+  - `B1-T2` 在 dmg-08 上重跑 —— 需用户逐步授权 sign-out。
+  - `P0-5-T4` 在 dmg-08 上重跑 —— 需新建裸 fresh root 并走供给序列。
+  - `P7-E1` 在 dmg-08 上重跑 —— 需一次登出+重登，取四条判据（收敛耗时、无「未能送达」
+    文案、token 不入日志、重启 signed-out）。
+
+### 本轮 gate 分项读数
+
+三条命令，退出码即契约。原始输出在
+`tmp/outputs/p0-6-turn-20261016/gate-logs/`。
+
+| 命令 | mode | 结果 | objects | skip | failed | 归档文件 |
+|---|---|---|---|---|---|---|
+| `pnpm run gate` | quick | 34/34 通过 | 325 expected / 325 discovered / 325 checked | 0 | 0 | `gate-PASSED-load5.4-20261017.txt` |
+| `pnpm run gate:full` | full | 34/34 通过 | 同上 | 0 | 0 | `gate-full-20261017.txt` |
+| `pnpm run gate:strict` | full + strict=no-skip | 34/34 通过 | 同上 | 0 | 0 | `gate-strict-20261017.txt` |
+
+三次退出码均为 0。
+
+**同批还归档了两次失败读数，不隐去**：
+
+| 归档文件 | 现象 | 归因 |
+|---|---|---|
+| `gate-FAILED-flake-load7.56.txt` | `desktop-experts-window.spec.ts:48/50` 判红 | 系统 load 7.56；单跑该 spec 通过 |
+| 17:01 一次失败（未单独归档，见下说明） | `sage-shell-quality` 判红，load 30.75（mdworker_shared ×3） | Spotlight 重建索引期；负载回落后重跑 34/34 |
+
+`desktop-experts-window.spec.ts` 对系统负载敏感：同一 spec 经
+`pnpm --dir apps/sage-shell test test/desktop-experts-window.spec.ts` 单跑通过（2.10s），
+在 load ≥7 的整轮运行里判红。这是该 spec 的已知形态，不是本轮改动引入的回归。
