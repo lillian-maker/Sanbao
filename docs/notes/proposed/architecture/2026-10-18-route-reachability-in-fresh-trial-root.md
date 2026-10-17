@@ -1,0 +1,193 @@
+---
+title: 全新试用根下的 64 条 Sage 路由可达性地图
+doc_type: architecture
+module: sage-shell
+topic: route-reachability-fresh-trial-root
+status: draft
+created: 2026-10-18
+updated: 2026-10-18
+owner: self
+source: human+ai
+---
+
+# 全新试用根下的 64 条 Sage 路由可达性地图
+
+## Problem
+
+路由在 product 源码中出现不等于全新数据根可得到真实回执。
+
+P1-T13 / P1-T14 已证明：试用身份可以建立，但没有 formal matter 时，`/.sage/session/send`、`/.sage/session/stop` 与 `/.sage/session/resume` 仍到不了实际会话动作。本记录把 `route-authority-matrix.json` 的 64 条路由逐条映射到同一明确起点，避免把 fixture、测试注入、静态入口或“有 handler”误报为产品可达。
+
+## Scope
+
+### 固定起点
+
+本表只讨论以下状态：
+
+1. 全新隔离 `SAGE_ROOT`。
+2. `SAGE_TRIAL_MODE=1`，trial vault 已 signed-in，trial policy 已 provision。
+3. Host 已 ready。
+4. 已通过 native picker adopt **一个** workspace。
+5. 没有 formal `BusinessMatter`、default matter link、active matter context、model credential 或外部 provider。
+6. 不注入 fixture、fake bridge、mock provider 或故障。
+
+这是 API 可达性图，不是全部操作变体都已验收的宣称。
+
+### 证据边界
+
+- **[事实] 静态基线**：分析开始时的仓库 `HEAD=271d6f05`；只读 `route-authority-matrix.json`、route skeleton、composition、main assembly、trial policy 和各 provider。
+- **[事实] 已有动态读数**：P1-T14 的 fresh trial-root probe 已证明 `bootstrap.auth=signed-in`，但在 `activeContext=inactive` 时 stop/resume 按 `no-active-matter` blocked。该读数只支持身份层与第一 blocker，不支持本表其余 61 条的动态成功宣称。
+- **[推断] 本表**：逐条沿当前 production handler 的 fail-closed 分支推导。没有把 fixture、测试注入、mock provider 或“测试 spec 通过”计入可用。
+- **未运行**：本票没有执行 API、test、build 或 gate；“可用”表示源码存在从固定起点可取得正常回执的路径，不表示该回执已在本轮真机获得。
+
+- **可用**：该 route 至少有一个正常输入可取得真实数据或成功/已结算回执。
+- **需要前置**：当前起点会具名拒绝，但补齐列出的产品事实、policy grant、用户输入或外部设置后，源码存在成功路径。
+- **恒不可用**：当前 production source 没有任何产品事实能补齐成功路径。原因是未注册 operation、无 candidate resolver、永久未接线 executor/sink，或 composition 无 dispatch 分支。
+- 混合 route 按可用操作判 route 级状态，并在“缺项 / 限制”列保留不可用 operation。不能把 route 级“可用”读成其所有 action 均可用。
+
+### 证据缩写
+
+| 缩写 | 文件 |
+|---|---|
+| RS | `apps/sage-shell/src/appservice/route-skeleton.ts` |
+| CP | `apps/sage-shell/src/appservice/composition.ts` |
+| AS | `apps/sage-shell/src/main/app-service.ts` |
+| IX | `apps/sage-shell/src/main/index.ts` |
+| TP | `apps/sage-shell/config/trial-organization-policy.template.json` |
+| ACT | `apps/sage-shell/src/main/active-matter-selection.ts` |
+| SCI | `apps/sage-shell/src/main/session-core-identity.ts` |
+| AAT | `apps/sage-shell/src/main/action-authority-table.ts` |
+
+`证据`列的 `缩写:行号` 都映射到上表的完整仓库路径。
+
+## Decision
+
+### 量化结果
+
+| 类别 | 条数 | 含义 |
+|---|---:|---|
+| 可用 | 18 | 至少一个正常 operation 在固定起点能返回真实数据或真实回执。 |
+| 需要前置 | 31 | 当前会具名阻断；补齐事实、grant、provider 或对象后存在源码成功路径。 |
+| 恒不可用 | 15 | 当前 production source 缺少可由用户/配置补齐的成功路径。 |
+| 合计 | 64 | 与 `route-authority-matrix.json:4` 的 denominator 一致。 |
+
+这不是“产品完成度 18/64”。18 是 API 起点可达数。只有 **63/64** 条 path 在 `apps/sage-shell/src/product/` 有 literal 引用；`/.sage/actions/prepare` 没有 product caller，见 [D1](#d1--actionsprepare-是-api-可用但-frontend-不可达的保留入口)。
+
+### 64 行可达性表
+
+| # | Route | Matrix `currentAuthority.mode` | 固定起点状态 | 缺项 / 限制 | 证据 |
+|---:|---|---|---|---|---|
+| 1 | `/.sage/state` | projection-read-admission-unavailable-first | **可用** | inactive device aggregate 可读；返回真实 auth/workspace/matter-list 聚合。 | RS:187-200; AS:460-511; CP:606-688 |
+| 2 | `/.sage/bootstrap` | local-system-admission-unavailable-first | **可用** | 返回 runtime、trial signed-in、display。 | RS:203-206; AS:703-749 |
+| 3 | `/.sage/device-preferences` | local-system-admission-unavailable-first | **可用** | 返回 sealed preference 默认值或已存值。 | RS:208-211; AS:754-800 |
+| 4 | `/.sage/context/select` | active-context-selection-unavailable-first | **需要前置** | formal matter + current revision + default link + fresh workspace fold。 | RS:213-224; ACT:262-336; IX:1231-1285 |
+| 5 | `/.sage/actions` | runCommand | **可用** | `create-matter` 需由 #6 卡片给 confirmation；其他 action 仍可能需要现存 matter。 | RS:226-240; CP:894-931; TP:15-20 |
+| 6 | `/.sage/actions/prepare` | prepare-only-bypass | **可用（API-only）** | 可铸 run-local confirmation；product 无 caller，见 D1。 | RS:242-256; CP:932-939; IX:933-938 |
+| 7 | `/.sage/login` | auth-special-bypass | **需要前置** | trial 已 signed-in；要先 logout，且需要真实 OIDC / Logto。 | RS:258-261; CP:1668-1670; IX:1133-1164 |
+| 8 | `/.sage/logout` | auth-special-bypass | **可用** | 真实 sign-out receipt；无需 matter。 | RS:262-265; AS:1481-1499 |
+| 9 | `/.sage/workspace/adopt` | direct-provider-bypass | **可用** | native picker 需用户选择目录；可返回 adopted/cancelled/refused。 | RS:267-270; IX:900-931; TP:36-42 |
+| 10 | `/.sage/workspace/mutate` | direct-provider-bypass | **可用** | 已 adopt workspace 足够；rename/delete/reorder 走 live registry。 | RS:272-283; CP:716-729; IX:1431-1440 |
+| 11 | `/.sage/workspace/files/candidates` | projection-read-admission-unavailable-first | **需要前置** | active matter + trusted root + root-bound Host session。 | RS:859-877; AS:524-533,638-642; IX:1011-1020 |
+| 12 | `/.sage/workspace/files/reference` | projection-read-admission-unavailable-first | **需要前置** | 同 #11；再给 workspace-relative path。 | RS:879-888; AS:524-533; IX:1011-1020 |
+| 13 | `/.sage/workspace/files/use` | projection-read-admission-unavailable-first | **需要前置** | 同 #11 + 本进程已创建且同 scope 的 file reference。 | RS:889-896; AS:648-657; IX:1011-1020 |
+| 14 | `/.sage/draft/create` | protected-effect-admission-unavailable-first | **可用** | trial grant 已含 `draft.create`；无需 matter/link/model。 | RS:844-857; CP:753-761; TP:45-50 |
+| 15 | `/.sage/draft/update` | protected-effect-admission-unavailable-first | **需要前置** | #14 创建的 device draft id。 | RS:844-857; CP:762-775; AS:1043-1057 |
+| 16 | `/.sage/draft/convert` | runCommand | **需要前置** | 完整 draft（goal/deliverable/responsibility）+ #19 card。 | RS:844-857; CP:776-840; TP:65-70 |
+| 17 | `/.sage/draft/reconcile` | protected-effect-admission-unavailable-first | **需要前置** | open/unknown conversion attempt + `draft.reconcile` grant（trial template 缺）。 | RS:829-842; CP:874-884; TP:14-232 |
+| 18 | `/.sage/draft/cancel` | protected-effect-admission-unavailable-first | **需要前置** | existing draft + `draft.cancel` grant（trial template 缺）。 | RS:829-842; CP:885-893; TP:14-232 |
+| 19 | `/.sage/draft/prepare-confirm` | prepare-only-bypass | **需要前置** | 完整 draft。 | RS:829-842; CP:841-873; TP:58-63 |
+| 20 | `/.sage/matter/link` | protected-effect-admission-unavailable-first | **需要前置** | #16 生成的 formal matter；adopted workspace 已可提供 fresh fold。 | RS:816-827; CP:1664-1667; IX:939-1004 |
+| 21 | `/.sage/session/send` | protected-effect-admission-unavailable-first | **需要前置** | active context（matter + default link + select）；真实 turn 另需 default model/credential。 | RS:538-549; CP:940-1006; AS:932-991 |
+| 22 | `/.sage/session/stop` | session-control-front-authority-admission | **需要前置** | active context + `session.stop` grant（trial template 缺）。 | RS:327-341; CP:398-444,1041-1051; TP:14-232 |
+| 23 | `/.sage/session/resume` | session-control-front-authority-admission | **需要前置** | active context + one default link + `session.resume` grant（trial template 缺）。 | RS:327-341; CP:1052-1074; TP:14-232 |
+| 24 | `/.sage/session/pending` | protected-effect-admission-unavailable-first | **需要前置** | active context + pending item + `session.pending.*` grants（trial template 缺）。 | RS:327-341; CP:1076-1094; IX:857-867 |
+| 25 | `/.sage/session/queue` | protected-effect-admission-unavailable-first | **恒不可用** | grant/context/item 不足；handler 在 protected dispatch 中调用 projection-only `scopedMatterRef()`，必 throw。 | RS:327-341; CP:1266-1284; IX:511-515,868-873 |
+| 26 | `/.sage/session/history` | projection-read-admission-unavailable-first | **需要前置** | active context。 | RS:343-369; AS:524-546; TP:129-142 |
+| 27 | `/.sage/session/stream` | projection-read-admission-unavailable-first | **需要前置** | active context；无 session 时只会空/closed stream。 | RS:371-382; CP:1109-1114; IX:1315-1342 |
+| 28 | `/.sage/session/attempt-status` | projection-read-admission-unavailable-first | **需要前置** | active context；有后可真实读 `active:null`。 | RS:384-400; CP:1102-1108; TP:164-170 |
+| 29 | `/.sage/session/clarification-answer` | protected-effect-admission-unavailable-first | **恒不可用** | operation 未注册，composition 恒 refused。 | RS:525-536; CP:1122-1134; SCI:77 |
+| 30 | `/.sage/session/anchors` | projection-read-admission-unavailable-first | **需要前置** | active context。 | RS:431-457; CP:1252-1265; TP:143-156 |
+| 31 | `/.sage/session/edits` | protected-effect-admission-unavailable-first | **恒不可用** | save/resend/verify 均未注册，composition 恒 refused。 | RS:416-429; CP:1213-1251; AAT:18-264 |
+| 32 | `/.sage/session/selections` | local-main-with-partial-caller-binding | **需要前置** | active context；select 另需 Host catalog 中的 ref。 | RS:402-414; CP:1135-1148; IX:836-847 |
+| 33 | `/.sage/session/plan-mode` | protected-effect-admission-unavailable-first | **恒不可用** | operation 未注册，main 只接 read，write 无 dispatch。 | RS:512-523; CP:1200-1212; IX:850 |
+| 34 | `/.sage/session/approval-answer` | protected-effect-admission-unavailable-first | **需要前置** | active context + grant + real approval wait requestId。 | RS:492-510; CP:1170-1185; IX:853 |
+| 35 | `/.sage/session/approval-withdraw` | protected-effect-admission-unavailable-first | **需要前置** | active context + grant + real approval wait requestId。 | RS:492-510; CP:1186-1199; IX:854 |
+| 36 | `/.sage/session/terminal-read` | projection-read-admission-unavailable-first | **需要前置** | active context + live session + listed terminal。 | RS:473-490; CP:1163-1169; TP:157-163 |
+| 37 | `/.sage/feedback` | named-unavailable | **恒不可用** | production feedback sink 未接线；verify 只能 not-found。 | RS:459-470; IX:626-630; CP:1149-1161 |
+| 38 | `/.sage/preferences` | local-main-with-partial-caller-binding | **可用** | trial identity + valid preference patch；写 sealed local record。 | RS:314-325; IX:482-490; CP:1007-1013 |
+| 39 | `/.sage/credentials` | direct-provider-bypass | **可用** | trial identity + Host credentials service；`describe` 可读 configured=false。 | RS:301-311; IX:1458-1462; TP:14-232 |
+| 40 | `/.sage/model-config` | direct-provider-bypass | **可用** | trial identity + Host settings；list/catalog 可真实返回 zero routes。连接测试仍需 credential。 | RS:288-299; IX:1464; TP:14-232 |
+| 41 | `/.sage/attachments/pick` | direct-provider-bypass | **可用** | native file dialog；取消也是真实 receipt。 | RS:551-561; IX:523-534,719-724 |
+| 42 | `/.sage/attachments/upload` | protected-effect-admission-unavailable-first | **恒不可用** | `session.attachment.upload` 未注册，identity step 恒 unavailable。 | RS:551-563; CP:1292-1303; SCI:77 |
+| 43 | `/.sage/attachments/cancel` | protected-effect-admission-unavailable-first | **恒不可用** | `session.attachment.cancel` 未注册。 | RS:551-565; CP:1305-1316; SCI:77 |
+| 44 | `/.sage/search` | projection-read-admission-unavailable-first | **恒不可用** | collection `search` 没有 main-owned candidate resolver。 | RS:584-600; AS:628-633,658-659 |
+| 45 | `/.sage/side-chats` | direct-provider-bypass | **需要前置** | formal matter + default link；send/read/return 另需 sideChatId。 | RS:568-582; IX:656-682; SC:637-648 |
+| 46 | `/.sage/artifacts/observe` | projection-read-admission-unavailable-first | **需要前置** | formal matter + default link + active context。 | RS:615-623; AS:524-533,643-647; IX:770-783 |
+| 47 | `/.sage/artifacts/open` | projection-read-admission-unavailable-first | **恒不可用** | opaque artifact id 没有 candidate resolver。 | RS:625-633; AS:648-659; IX:773-777 |
+| 48 | `/.sage/artifacts/close` | local-main-with-partial-caller-binding | **可用** | idempotent close；即使无 preview 也回 closed。 | RS:635; CP:1332-1337; `artifact-preview.ts`:275-287 |
+| 49 | `/.sage/artifacts/retry` | projection-read-admission-unavailable-first | **恒不可用** | opaque current-artifact resolver 缺失，且不可形成 failed preview。 | RS:642-648; AS:658-659; `artifact-preview.ts`:289-293 |
+| 50 | `/.sage/artifacts/fullscreen` | local-main-with-partial-caller-binding | **恒不可用** | 必须 ready preview；#47 永远不能打开 preview。 | RS:635-640; CP:1346-1351; `artifact-preview.ts`:294-299 |
+| 51 | `/.sage/artifacts/window` | local-main-with-partial-caller-binding | **恒不可用** | 必须 ready preview / open window；#47 阻断其来源。 | RS:637-640; CP:1353-1365; `artifact-preview.ts`:301-337 |
+| 52 | `/.sage/external-link` | direct-provider-bypass | **可用** | valid http(s) URL；调用 system browser。 | RS:651-662; IX:793-800; `external-links.ts`:56-70 |
+| 53 | `/.sage/edit-drafts/create` | protected-effect-source-read-admitted | **需要前置** | active context + matching file reference。 | RS:664-689; AS:524-533; IX:1011-1038 |
+| 54 | `/.sage/edit-drafts/update` | direct-provider-bypass | **需要前置** | #53 创建的 in-process edit draft。 | RS:690; CP:1417-1422; `edit-drafts.ts`:268-280 |
+| 55 | `/.sage/edit-drafts/diff` | projection-read-admission-unavailable-first | **恒不可用** | opaque edit-draft candidate resolver 缺失。 | RS:691-699; AS:648-659; `edit-drafts.ts`:282-284 |
+| 56 | `/.sage/edit-drafts/prepare-writeback` | prepare-only-bypass | **需要前置** | changed edit draft；#53/#54 先完成。 | RS:701; CP:1431-1436; `edit-drafts.ts`:311-345 |
+| 57 | `/.sage/edit-drafts/writeback` | named-unavailable | **恒不可用** | production executor 未接线。 | RS:702; CP:1438-1443; IX:1022-1039 |
+| 58 | `/.sage/action-items` | direct-provider-bypass | **可用** | 可直接 create；但当前 store 不校验 matter 存在，成功不代表 formal matter 已绑定。 | RS:705-719; CP:1445-1471; IX:1041-1055 |
+| 59 | `/.sage/corrections` | protected-effect-admission-unavailable-first | **恒不可用** | composition 从不调用已注入 `correctionCreate`，恒 serializes refused。 | RS:721-732; CP:1473-1488 |
+| 60 | `/.sage/projects` | direct-provider-bypass | **可用** | create 可直接成功；assign/unassign 另需 projectRef。 | RS:734-747; CP:1490-1509; IX:1056,1119-1122 |
+| 61 | `/.sage/matter-admin` | protected-effect-admission-unavailable-first | **需要前置** | formal matter + default link + active context + `matter.admin.*` grant（trial template 缺）；rename 另永久未接线。 | RS:749-763; CP:1511-1574; TP:14-232 |
+| 62 | `/.sage/matter-groups` | protected-effect-admission-unavailable-first | **需要前置** | active context + `matter.groups.*` grant（trial template 缺）。 | RS:765-779; CP:1575-1633; TP:14-232 |
+| 63 | `/.sage/run-log` | projection-read-admission-unavailable-first | **需要前置** | active context + matching trusted root。 | RS:797-813; AS:524-546,638-642; TP:220-225 |
+| 64 | `/.sage/plans` | direct-provider-bypass | **可用** | create/accept/prepare-step 可用；execute-step 恒 `plans-unavailable`。 | RS:781-795; CP:1642-1662; IX:1063-1082 |
+
+## D1 · `/.sage/actions/prepare` 是 API 可用但 frontend 不可达的保留入口
+
+`/.sage/actions/prepare` 接受 `SageActionIntentV2`，由 `prepareActionConfirmation()` 把 exact intent 写入 in-process `ActionConfirmationStore`，生成一个 single-use confirmation card；它本身不执行业务 effect（RS:242-256；CP:932-939；`action-confirmations.ts`:94-115）。`/.sage/actions` 的 command dispatch 消费该 card（CP:894-931）。
+
+检索结果：
+
+```text
+rg -nF '/.sage/actions/prepare' apps/sage-shell/src/product
+# 无输出
+```
+
+它在 route skeleton、matrix、测试和 composition 中有引用，但没有任何 product 字面调用。故它不是“完全死的后端 route”，而是**未接 product frontend 的 future/service-only entry**。这就是 63/64 的唯一缺口。直接 POST 能得到真实 card；用户无法通过当前 product surface 完成该操作。
+
+## Consequences
+
+### 恒不可用清单（15 条）
+
+| Route | 根因 |
+|---|---|
+| `/.sage/session/queue` | protected dispatch 下错误调用 projection-only `scopedMatterRef()`。 |
+| `/.sage/session/clarification-answer` | operation 未注册，composition 无 receipt mapping。 |
+| `/.sage/session/edits` | 三个 operation 未注册，composition 无 dispatch mapping。 |
+| `/.sage/session/plan-mode` | operation 未注册，main 只接 read。 |
+| `/.sage/feedback` | production feedback sink 未接线。 |
+| `/.sage/attachments/upload` | upload operation 未注册。 |
+| `/.sage/attachments/cancel` | cancel operation 未注册。 |
+| `/.sage/search` | `search` collection 没有 candidate resolver。 |
+| `/.sage/artifacts/open` | artifact opaque candidate resolver 缺失。 |
+| `/.sage/artifacts/retry` | current-artifact resolver 缺失。 |
+| `/.sage/artifacts/fullscreen` | ready preview 的唯一来源被 #47 阻断。 |
+| `/.sage/artifacts/window` | ready preview/open window 的唯一来源被 #47 阻断。 |
+| `/.sage/edit-drafts/diff` | edit-draft opaque candidate resolver 缺失。 |
+| `/.sage/edit-drafts/writeback` | production write executor 未接线。 |
+| `/.sage/corrections` | composition 恒拒绝且从不调用 `correctionCreate`。 |
+
+### 最该先补的三条前置
+
+1. **正式 matter → default link → explicit selection 链**。先让 #14–#20 形成 formal matter 并把它关联到已 adopt workspace，再调用 `/.sage/context/select`。这一个链条解除 20+ 条 route 的共同 `no-active-matter` 阻断。
+2. **试用 policy 的 grant 覆盖**。补 `session.stop`、`session.resume`、`session.pending.*`、`session.approval.*`、`matter.admin.*`、`matter.groups.*`、`draft.cancel`、`draft.reconcile`。否则 context 已存在时，下一层仍是 identity-policy denied。
+3. **真实 model credential + default model route**。它不能替代 context，但会把 `/.sage/session/send` 从“可通过 admission”推进到真实 turn；随后才可能产生 session history、terminal、approval、clarification、artifact 与 queue 的真实事实。
+
+优先级外但不能忽略：为 `/.sage/actions/prepare` 连接 product caller；修复上表 15 条恒不可用 source seam。否则“64 条 path 被引用”仍不是完整前后端装配。
+
+## Alternatives considered
+
+- **把 matrix 的 `currentAuthority.mode` 当可达性结论**：拒绝。它只说明 authority 路径形态，不说明 active matter、grant、resolver、executor、sink 或 frontend caller 存在。
+- **只按 product 的 63 条 literal path 统计**：拒绝。literal path 不证明 handler 有成功路径；#6 反向证明没有 caller 的 API 仍可直接工作。
+- **在本票用 fixture / fake bridge 逐条打绿**：拒绝。那会把 test seam 当 product capability，违反本记录的固定起点。
+
