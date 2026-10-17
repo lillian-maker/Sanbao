@@ -18,7 +18,7 @@ source: ai
 ## 结论
 
 1. 两个工具都存在且参数齐全；重发布在本机**具备跑通条件**，但需要一个**全新物化的根**。
-2. 本机现有两个带 active pointer 的已物化根，但它们的 `artifactSetDigest = 3520888f...`，不等于当前装配的 `e2244f57...`，不能用于当前装配的重发布。（**订正**：该比较跨类型；`e2244f57` 是 runtimeDescriptorDigest。结论改用「旧根与 fixture 记录不符 + 必须录制当前物化根」论证，见文末 P1-T43。）
+2. 本机现有两个带 active pointer 的已物化根，但它们的 `artifactSetDigest = 3520888f...`，不等于当前装配的 `e2244f57...`，不能用于当前装配的重发布。（**订正**：该比较跨类型；`e2244f57` 是 runtimeDescriptorDigest。P1-T45 实测 T17 根与当前装配字节相同，「不能使用」结论撤回，见文末 P1-T43 与 P1-T45。）
 3. v1 基座可从 `3d074f09^` 恢复：三件 sealed 发布物 + revocation source。
 4. 完整命令序列见第 5 节；每一步给出预期产出与失败症状。
 
@@ -64,8 +64,8 @@ source: ai
    - `/Users/pray/sage-t17-root-VBNAcr`（generation `a9f52495-...`）
    两者的 `runtime-artifact-attestation.json` 均为 `artifactSetDigest = sha256:3520888f...`。
 2. 当前装配的值是 `sha256:e2244f57...`（P1-T25，单包 `@etony668/dsh-task-board`）。（**订正**：这是 `runtimeDescriptorDigest`，不是 `artifactSetDigest`；当前装配的 `artifactSetDigest` 尚未直接测量，见文末 P1-T43。）
-3. 因此现有根**不能**用于当前装配的重发布：用它们录制会把矩阵配到旧装配（3520888f），而不是当前装配。（**订正**：论证改为「T17 根早于当前装配，且其 3520888f ≠ fixture 记录的 09c1ae99；必须录制当前物化根」，见文末 P1-T43。）
-4. 需要全新物化：`SAGE_ROOT=$(mktemp -d) node scripts/materialize.mjs`。
+3. 因此现有根**不能**用于当前装配的重发布：用它们录制会把矩阵配到旧装配（3520888f），而不是当前装配。（**订正**：P1-T43 重写论证；P1-T45 实测 T17 根与当前装配的 artifact/owned digest 完全相同，「不能使用」结论撤回，见文末。）
+4. 需要全新物化：`SAGE_ROOT=$(mktemp -d) node scripts/materialize.mjs`。（**订正**：P1-T45 起，新建根是可选做法，不是硬要求。）
 5. `tmp/verify-*` 下的 `.sage-generations` 没有 active pointer，不能直接用。
 
 ## 4. v1 基座是否可恢复
@@ -195,6 +195,52 @@ ELECTRON_RUN_AS_NODE=1 ./node_modules/.bin/electron scripts/publish-session-cont
 1. **digest 类型**：`e2244f57` 是 **`runtimeDescriptorDigest`**（`urn:sage:runtime-descriptor:sha256:e2244f57...`），来自 compatibility probe（`src/main/session-prompt-compatibility.ts:128`、`:138`），不是 `artifactSetDigest`。`3520888f` 是 T17 根的 `artifactSetDigest`（来自其 `runtime-artifact-attestation.json`）。原文第 2 节与第 4 节把两者直接比较，属跨类型比较，该比较作废。
 2. **重新论证「现有根不能用于当前装配」**：
    - T17 根来自更早的装配（t17），其 `artifactSetDigest = 3520888f`，与 fixture 记录的 `descriptor.host.artifactDigest = 09c1ae99` 不同；用它们录制不能复现 fixture 的观测。
-   - 当前装配的 `artifactSetDigest` 尚未直接测量；已知当前 `runtimeDescriptorDigest = e2244f57`（probe），与 publication 的 pin `b046e0f0` 不同。
-   - 结论不变：必须以当前树全新物化的根录制（第 5 节第 4 步）；但依据是「录制必须对应当前装配」，不是 `3520888f` 与 `e2244f57` 的不等。
+   - 当前装配的 `artifactSetDigest` 已实测为 `sha256:3520888f...`（P1-T45，根 `tmp/t45-materialize.mfvNDf`），与 fixture 的 `09c1ae99` 不同；当前 `runtimeDescriptorDigest = e2244f57`（probe）也不同于 pin `b046e0f0`。
+   - 结论**再次更正（P1-T45）**：T17 根的 `artifactSetDigest` 与 `ownedProfileDigest` 都与当前装配相同（`3520888f` / `a65a0942`），因此它们**可以**用于当前装配的录制；「必须全新物化」不再是硬要求，新建根只是可选做法。详见文末 P1-T45。
 3. **artifactSetDigest 的覆盖边界**：它只覆盖 `node_modules` 递归条目 + 根 `package.json` + `pnpm-lock.yaml`（`runtime-artifact-attestation.ts:631-665`；条目路径必须 `node_modules/` 前缀，`:215-239`）。`sage-host/**` 是 profile 字节但不在其中。本 Note 的预演步骤不受影响（它们比较的是 materialized.artifactSetDigest 与 fixture 的 host.artifactDigest，同一类型）。
+
+## 实测（2026-10-18 · P1-T45）
+
+### 命令与根
+
+```bash
+ROOT_REL=$(mktemp -d tmp/t45-materialize.XXXXXX); chmod 700 "$ROOT_REL"
+SAGE_ROOT="$(cd "$ROOT_REL" && pwd -P)" pnpm --dir apps/sage-shell run materialize
+```
+
+- 根（仓内相对路径）：`tmp/t45-materialize.mfvNDf`
+- generation：`f184b056-2617-483c-bbdd-dc5c453944b3`
+- 路径检查：`pwd -P` 与输入路径相同（无 symlink 组件）；mode 0700。
+- materialize：exit 0；`Packages: +602`；`Done in 2.4s`。
+
+### 实测值
+
+| 字段 | 值 |
+| --- | --- |
+| `artifactSetDigest` | `sha256:3520888f787e3ca6bc5dd8b7072cb9d13bcd71e49de5f9432b284613831909b9` |
+| `ownedProfileDigest` | `sha256:a65a09427b2e3c296ee32863ffbd1e886ca2003018f4faba376d8fb6b68b63f9` |
+| `artifactAttestationDigest` | `sha256:c02dcd7cd74e4d919159e45d58acf13589082848d03c6539732962b2a7429992` |
+
+与 fixture 对比：
+
+- fixture `descriptor.host.artifactDigest = sha256:09c1ae99...`。
+- 实测 `3520888f...` ≠ `09c1ae99...`：**当前装配与 fixture 记录不是同一世代**，门禁上线会红的前提成立（同类型比较，已实测）。
+
+### 与 T17 根的对比（推翻了原结论）
+
+| 根 | artifactSetDigest | ownedProfileDigest |
+| --- | --- | --- |
+| `/private/tmp/sage-t17-probe-bmpOLI` | `3520888f...` | `a65a0942...` |
+| `/Users/pray/sage-t17-root-VBNAcr` | `3520888f...` | `a65a0942...` |
+| 本次新建 `tmp/t45-materialize.mfvNDf` | `3520888f...` | `a65a0942...` |
+
+三个根的两个 digest 完全相同。结论：
+
+1. T17 根与当前装配在 owned profile 字节与 installed artifact set 上**相同**；此前「T17 根早于当前装配、不能用于录制」的判断错误，撤回。
+2. 重发布可以使用 T17 根，也可以新建根；新建根只是 clean-room 选择，不是硬要求。
+3. `runtime-effective`（默认 preset）与 Host live 观测仍是运行时事实；`inventory-probe` 对任一可用根启动 Host 时读取的是当前运行时，根的选择不改变这些值。
+
+### 未验证
+
+1. 本次只测了 attestation 的两个 digest；没有跑 `inventory-probe`，因此未验证 T17 根上的完整 descriptor 是否逐字段等于当前装配的观测。
+2. `tmp/t45-materialize.mfvNDf` 作为证据保留在仓内 `tmp/`（临时产物，可清理）。

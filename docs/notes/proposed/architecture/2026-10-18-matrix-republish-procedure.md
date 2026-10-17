@@ -108,8 +108,8 @@ ADR-0326 D3（`docs/adr/ADR-0326.md:19`）：
 2. 之后的装配变更：`15578461`（P3-T1/T2，COMPOSED_PACKAGES 非空）与 `88e43b03`（P3-T3，my-quotes 退出）。
 3. 当前 publication 的 runtime pin：`b046e0f0...`（4 条规则）；fixture descriptor artifactDigest：`09c1ae99...`；当前装配 artifactSetDigest：`e2244f57...`（P1-T25）。（**订正**：`e2244f57` 是 runtimeDescriptorDigest，不是 artifactSetDigest，见文末 P1-T43。）
 4. 同一台机器上的装配变更实证：02:14 生成的双包装配（`dsh-my-quotes` + `@etony668/dsh-task-board`）artifactSetDigest 为 `a1a07a7e...`；`88e43b03` 在 03:23 移除 `dsh-my-quotes` 后，单包装配为 `e2244f57...`。两个值不同，且都不等于 fixture 的 `09c1ae99...`。装配每次变化都会产生新的 artifactSetDigest——这是过期门禁必要性的直接证据。（**订正**：`e2244f57` 是 runtimeDescriptorDigest；与 `a1a07a7e` 属跨类型比较，见文末 P1-T43。）
-4. 矩阵配对失败点：`security/compatibility-matrix-provider.ts:672`（`matrix-pair-not-found`）；compatibility 端口矩阵分支：`main/session-prompt-compatibility.ts:132`。
-5. 结论：两份独立证据（P1-T25 与 sage-3f 三根）一致；重发布是数据/运维动作，修代码不能替代。
+5. 矩阵配对失败点：`security/compatibility-matrix-provider.ts:672`（`matrix-pair-not-found`）；compatibility 端口矩阵分支：`main/session-prompt-compatibility.ts:132`。
+6. 结论：两份独立证据（P1-T25 与 sage-3f 三根）一致；重发布是数据/运维动作，修代码不能替代。
 
 ## 订正（2026-10-18 · P1-T43）
 
