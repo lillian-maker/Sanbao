@@ -21,9 +21,20 @@ source: human+ai
 ## 0. 执行者必读
 
 1. 开工前读：`AGENTS.md`、`docs/pitfalls-playbook.md`、`docs/architecture.md`、[本机活动仓基线](../notes/implemented/process/2026-09-27-local-active-repository-baseline.md)、ADR-0160。
-2. 保持 `no stage / no commit / no push / no reset / no clean / no stash`，除非本票显式要求。
+2. 保持 `no stage / no commit / no push / no reset / no clean / no stash`，除非本票显式要求或用户授权。
    - 计划内的显式提交要求：**P0-8a-5**（acceptance JSON 复制入 `docs/notes/implemented/packaging/evidence/` **并 commit**——tracked 才能作矩阵证据）。
    - **（2026-10-17 更正）** 此处原写「见决策 5、P0-8a-4」，两处引用均错：决策 5（第 38 行）裁定的是 **dirty 打包**，即「不在产包前提交」——方向相反，不是提交例外；P0-8a-4（第 168 行）是 DMG `--replace`，不含提交要求。
+   - **用户授权记录（2026-10-17）**：用户就本计划 §0.2 的提交范围作出裁定。
+     - 用户原话（第三次确认，此前两次为「1. 确认；2. 同意建议；3. 同意建议」与「1. 授权；2. 连同 sage-3f 的 UI 一起出新包收口」）：
+       **「1. 授权；2. 连同 sage-3f 的 UI 一起出新包收口」**
+     - 授权范围 = `2af26c11..e85b4b6f` 的 **8 笔**（`git rev-list --count 2af26c11..e85b4b6f` 实测值）：
+       `96e311a8`、`07f75fec`、`e8de8ee9`、`f4aed804`、`d11a68d3`、`d5a660d0`、`67792b5f`、`e85b4b6f`。
+     - **（2026-10-17 补记，sage-71 巡检指出）** 上表只覆盖该区间；其后另有 5 笔已在 HEAD 上。二者基线不同，均需登记归属：
+       - `4705d780`（pin）、`933b3933`（桌面 UI 装配）、`0f888b92`（ADR-0362）—— **sage-3f 提交**，由用户裁定「连同 sage-3f 的 UI 一起出新包收口」覆盖。
+       - `53cec5d2`（P0-8a-5 验收证据入仓）、`d0692edb`（P0-8a-6 矩阵引用）—— **助手提交**，均为本计划**显式要求**：P0-8a-5 明写「复制入 evidence/ 并 commit」；P0-8a-6 是其下游。
+     - 参考：`git status --short --branch` 的 `ahead 14`（`origin/main..HEAD`）= 本记录 8 笔 + 补记 5 笔 + `2af26c11` 本身（它不在 origin/main 上）。
+     - **授权只含 commit**，不含 push / reset / clean / stash。
+     - 记录人：助手。用户已就此项三次裁定；前两次落盘被 auto mode 拦截。
 3. 绝不动 `vendor/`、`vendor/dsh-desktop.pin`、`deepseek-harness`、凭据或 `/Applications/Sage.app`。
 4. 逐文件核对归属；编辑前备份到 `~/.claude/file-history/`。
 5. 一切测试/门禁数字**以命令输出为准**，不写死进文档（CLAUDE.md）。
