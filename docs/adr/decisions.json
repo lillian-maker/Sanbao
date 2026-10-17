@@ -12644,6 +12644,48 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0363",
+      "title": "ADR-0363 · dmg-08 出货包收口——撤回跨副本转移裁定，改为在新包上重跑关键腿 + 时序式 P0-8b",
+      "status": "accepted",
+      "date": "2026-10-17",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "撤回「main 侧逐字节相同即可转移 P0 腿」的裁定，改为在 dmg-08 安装副本 + 同一根上重跑关键腿（A2-T5、B2-T4）。",
+          "constraints": [
+            "no cross-copy substitution",
+            "evidence bound to dmg-08 source.commit 0f888b92"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "P0-8b 的第二进程只能是时序形态（停第一进程后同 root 同 installed copy 重启），不得屏蔽单实例锁造并发；读回两侧均经产品 API，不得各自解同一日志文件。",
+          "constraints": [
+            "sequential only",
+            "no single-instance-lock bypass",
+            "product API on both sides",
+            "no circular comparison"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "renderer 腿（P7-E1..E5、P7-O2/O3/O4）必须在 dmg-08 上重跑，因 desktop-bundle.js 与 theme-tokens.js 是真实代码变更。",
+          "constraints": [
+            "renderer readings not transferable"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "登记 session/page throughSeq:-1 恒空缺陷（7 处受影响，且掩盖 beforeSeq 反向 bug）；dmg-08 出货包含此缺陷，closure 必须如实标注。",
+          "constraints": [
+            "7 sites",
+            "fixing throughSeq alone is insufficient",
+            "defect ships in dmg-08"
+          ]
+        }
+      ]
     }
   ]
 }
