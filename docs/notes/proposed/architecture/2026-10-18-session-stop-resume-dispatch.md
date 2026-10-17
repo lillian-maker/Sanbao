@@ -41,7 +41,7 @@ source: human+ai
 - 两操作不做 target / compatibility / registry / preflight 复核；publication 仍是 P0-5 未裁定项。
 - 组织 policy 必须提供 `session.stop` / `session.resume` 两条 grant（字段与上表完全一致），否则 identity 步骤答 `protected-effect-denied`。
 - 真实长任务停止、resume 顺序派发与重启回读尚未在安装副本验收。
-- **已知未修（不在本票写集）**：`session-channel.ts` 的 resume 在 `session/prompt` 抛错（例如 `bridge-result-unknown` / `bridge-host-lost`）时不会 revert 已 `beginDispatch` 的项，该项停在 `dispatching`，后续 resume 不再选中它；需单独票修复 Host。本票只把该失败如实报为 `protected-effect-outcome-unknown`。
+- **P1-T8/P1-T11 已修**：resume 抛错时，可证明未发出的三类 bridge 错误回滚当前项为 `pending` 并保留自身 code；其余抛错返回 `protected-effect-outcome-unknown`，该项保持 `dispatching` 并持久化 `dispatchRequestId`，不可自动重放。下一次显式 resume 先按权威 queue 快照对账：有该 requestId → 标 `submitted` 不再派发；无迹 → 回 `pending` 并用同一 requestId 重派（基座 rpcId 去重）；快照不可用 → `session-resume-reconcile-unavailable`，不派发。两条 renderer 路径共用该端口。
 
 ## 验证读数
 
@@ -52,3 +52,11 @@ source: human+ai
 - 验收 3（不再无条件 `protected-effect-unavailable`）：新增 spec 证明授权通过后端口被调用一次且响应等于端口 outcome；resume 端口收到 main-owned `/trusted/workspace`，不接收 renderer 的 `/renderer/path`；端口抛错时答 `protected-effect-outcome-unknown` 且 `paused` 取实时投影；未授权路径仍按名拒绝。
 - 验收 4（重启后 paused 读回）：`pending-inputs.spec.ts` 的重启用例只复用同一内存 store，未证明磁盘读回；该条待新机 / 安装副本验证。
 - 观察（未复现结论）：一次误触发的全量 suite（257 files / 2480 tests）在修复前有 3 个失败，其中 `session-core-identity.spec.ts` 与 `authorization-assembly.spec.ts` 是本次注册条目的精确 pin，已更新并通过定向复跑；`desktop-experts-window.spec.ts` 的 fatal 失败与本改动无已知关系，未继续调查。
+
+## P1-T8/P1-T11 验证读数
+
+- P1-T8 Red（修复前）：`node scripts/test.mjs run test/pending-inputs.spec.ts` → `Test Files 1 failed (1)`、`Tests 3 failed | 9 passed (12)`。三条新用例因 `callBridge` 抛错直接外逸而失败。
+- P1-T11 Green：`pnpm exec vitest run test/pending-inputs.spec.ts test/protected-session-effects.spec.ts test/desktop-session.spec.ts test/session-region-bridge.spec.ts` → `Test Files 4 passed (4)`、`Tests 68 passed (68)`。
+- `pnpm exec tsc --noEmit` → 退出码 0。
+- 覆盖：unknown 项保持 `dispatching`；第二次 resume 无 queue 迹时复用同一 requestId 重派；queue 有迹时标 `submitted` 且不再派发；快照不可用答 `session-resume-reconcile-unavailable` 且零派发；React 路径把 unknown 映射为 uncertain；legacy 路径对两个 code 显示「未再次派发」的核对句。
+- 未证明：真实 bridge 断连/超时场景未跑，只注入了等价 throw。真实基座的 rpcId 去重只由 ADR-0236 的既有证据支持，未在本轮重跑。P1-T11 之前遗留的无 `dispatchRequestId` 的 `dispatching` 项无法对账，会持续答 `session-resume-reconcile-unavailable`。

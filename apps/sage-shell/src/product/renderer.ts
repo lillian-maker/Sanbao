@@ -3136,7 +3136,13 @@ export function renderSageDocument(): string {
         // 007：继续后的对账句 —— 被打断时明说"未含内容没有被送出"。
         if (outcomeState === 'resumed') return count === 0 ? '已继续：没有待继续项需要派发。' : '已继续：按顺序派发 ' + String(count) + ' 条待继续（受理≠执行；执行与否看会话行）。';
         if (outcomeState === 'interrupted') return '继续被新的暂停打断：已派发的按回执核对，其余仍留在待继续——未含内容没有被送出。';
-        if (outcomeState === 'refused') return '继续失败（' + String(code ?? '未知') + '）：待继续项原样保留。';
+        if (outcomeState === 'refused') {
+          // P1-T11: an outcome-unknown resume keeps the item frozen in dispatching and is never
+          // replayed. The recovery is an explicit stop (re-pause) then resume (queue reconcile).
+          if (code === 'protected-effect-outcome-unknown') return '结果未定：不能确认是否已受理；未再次派发。请先停止，再继续以核对队列。';
+          if (code === 'session-resume-reconcile-unavailable') return '未能核对上次未定的继续：未再次派发。请先停止，再继续重试核对。';
+          return '继续失败（' + String(code ?? '未知') + '）：待继续项原样保留。';
+        }
         return null;
       })();
     }

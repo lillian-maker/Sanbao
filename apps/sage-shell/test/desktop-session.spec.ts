@@ -242,6 +242,11 @@ describe('existing session routes from the desktop', () => {
     expect(await submitDesktopSession(session(), { kind: 'send', text: '问题' })).toEqual({ kind: 'unknown' })
   })
 
+  it('treats a resume outcome-unknown refusal as uncertain, never as a safe retry', async () => {
+    vi.stubGlobal('fetch', async () => Response.json({ state: 'refused', code: 'protected-effect-outcome-unknown' }))
+    expect(await submitDesktopSession({ ...session(), paused: true }, { kind: 'resume' })).toEqual({ kind: 'unknown' })
+  })
+
   it('accepts a determinate stop/resume receipt whose queue reconciliation is unavailable', async () => {
     vi.stubGlobal('fetch', async () => Response.json({ state: 'stopped', paused: true, drained: [], consumed: [], dispatched: [], code: 'queue-read-unavailable' }))
     expect(await submitDesktopSession({ ...session(), execution: 'executing' as const }, { kind: 'stop' })).toEqual({ kind: 'settled', action: 'stop', interrupted: false })

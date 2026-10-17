@@ -28,6 +28,10 @@ export interface PendingInput {
   readonly updatedAt: string
   /** Present once a prompt was acknowledged; the key that ties it to the base's queue. */
   readonly requestId?: string
+  /** P1-T11: the identity minted BEFORE the prompt call. It survives a throw, so the next
+   *  explicit resume can find the base's queue occurrence and re-dispatch with the same id
+   *  (the base dedupes by source.rpcId, so a landed prompt can never run twice). */
+  readonly dispatchRequestId?: string
   /** The queue occurrence id observed for this request (from the queue snapshot). */
   readonly queueItemId?: string
   /** Why the item stopped being `pending` while paused: drained at stop, or already taken. */
@@ -54,8 +58,10 @@ export interface PendingInputsStore {
   /** Refuses a non-pending item: an already-accepted input is not rewritten. */
   readonly edit: (matterRef: string, itemId: string, text: string) => { readonly ok: true, readonly item: PendingInput } | { readonly ok: false, readonly code: 'item-frozen' | 'item-unknown' }
   readonly remove: (matterRef: string, itemId: string) => { readonly ok: true } | { readonly ok: false, readonly code: 'item-frozen' | 'item-unknown' }
-  /** Ticket 007: freeze one item while its prompt is in flight — dispatched text == recorded text. */
-  readonly beginDispatch: (matterRef: string, itemId: string) => PendingInputsSnapshot
+  /** Ticket 007: freeze one item while its prompt is in flight — dispatched text == recorded text.
+   *  P1-T11: the pre-minted request identity is persisted with the freeze, so an outcome-unknown
+   *  item keeps the key the authoritative queue can be matched against. */
+  readonly beginDispatch: (matterRef: string, itemId: string, requestId?: string) => PendingInputsSnapshot
   /** The prompt never left (refused): the item goes back to pending to be resumed again. */
   readonly revertDispatch: (matterRef: string, itemId: string) => PendingInputsSnapshot
   readonly markSubmitted: (matterRef: string, itemId: string, requestId: string) => PendingInputsSnapshot
@@ -94,6 +100,7 @@ function parseItem(value: unknown): PendingInput | undefined {
   if (typeof record.itemId !== 'string' || record.itemId === '' || typeof record.text !== 'string') return undefined
   if (state === undefined || typeof record.createdAt !== 'string' || typeof record.updatedAt !== 'string') return undefined
   if (record.requestId !== undefined && typeof record.requestId !== 'string') return undefined
+  if (record.dispatchRequestId !== undefined && typeof record.dispatchRequestId !== 'string') return undefined
   if (record.queueItemId !== undefined && typeof record.queueItemId !== 'string') return undefined
   if (record.note !== undefined && record.note !== 'drained-at-stop' && record.note !== 'consumed-by-race') return undefined
   return {
@@ -103,6 +110,7 @@ function parseItem(value: unknown): PendingInput | undefined {
     createdAt: record.createdAt,
     updatedAt: record.updatedAt,
     ...(record.requestId === undefined ? {} : { requestId: record.requestId }),
+    ...(record.dispatchRequestId === undefined ? {} : { dispatchRequestId: record.dispatchRequestId }),
     ...(record.queueItemId === undefined ? {} : { queueItemId: record.queueItemId }),
     ...(record.note === undefined ? {} : { note: record.note }),
   }
@@ -224,9 +232,14 @@ export function createPendingInputs(deps: PendingInputsDeps): PendingInputsStore
       write(matterRef, { ...next, revision: record.revision + 1 })
       return snapshotOf(next)
     },
-    beginDispatch(matterRef, itemId) {
+    beginDispatch(matterRef, itemId, requestId) {
       const record = read(matterRef)
-      const next = replace(record, itemId, (item) => (item.state !== 'pending' ? item : { ...item, state: 'dispatching', updatedAt: deps.now() }))
+      const next = replace(record, itemId, (item) => (item.state !== 'pending' ? item : {
+        ...item,
+        state: 'dispatching',
+        ...(requestId === undefined ? {} : { dispatchRequestId: requestId }),
+        updatedAt: deps.now(),
+      }))
       write(matterRef, { ...next, revision: record.revision + 1 })
       return snapshotOf({ ...next, revision: record.revision + 1 })
     },

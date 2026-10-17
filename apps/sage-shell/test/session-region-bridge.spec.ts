@@ -241,6 +241,36 @@ describe('session region bridge (batch 24)', () => {
     expect(page.requests[3]).toEqual({ path: '/.sage/session/resume', body: { matterRef: 'receipt:42', workspaceRoot: '/Users/someone/project' } })
   })
 
+  it('never promises a retry when resume is outcome-unknown (P1-T11)', async () => {
+    installRegionSink()
+    const page = await bootSagePage(
+      statePayload({
+        sessionChannel: channel({ paused: true, pending: [{ itemId: 'p-1', text: '待继续', state: 'pending', note: null, editable: true }] }),
+        workspaces,
+      }),
+      { '/.sage/session/resume': { state: 'refused', code: 'protected-effect-outcome-unknown' } },
+    )
+    selectContext()
+    expect(await legacyActions().resumeSession())
+      .toBe('结果未定：不能确认是否已受理；未再次派发。请先停止，再继续以核对队列。')
+    await page.settle()
+  })
+
+  it('never promises a retry when the queue reconcile is unavailable (P1-T11)', async () => {
+    installRegionSink()
+    const page = await bootSagePage(
+      statePayload({
+        sessionChannel: channel({ paused: true, pending: [{ itemId: 'p-1', text: '待继续', state: 'pending', note: null, editable: true }] }),
+        workspaces,
+      }),
+      { '/.sage/session/resume': { state: 'refused', code: 'session-resume-reconcile-unavailable' } },
+    )
+    selectContext()
+    expect(await legacyActions().resumeSession())
+      .toBe('未能核对上次未定的继续：未再次派发。请先停止，再继续重试核对。')
+    await page.settle()
+  })
+
   it('runs the pending and queue acts with exact bodies and the queue refusal sentences', async () => {
     installRegionSink()
     const page = await bootSagePage(statePayload({ sessionChannel: channel(), workspaces }), {

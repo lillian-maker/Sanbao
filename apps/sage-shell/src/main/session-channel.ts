@@ -44,6 +44,22 @@ function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown
   return { ok: false, code: 'bridge-answer-unrecognised' }
 }
 
+/** P1-T8: a thrown bridge error may carry our own named code. The code decides the resume
+ *  outcome: these three failures happen before any frame leaves the shell, so the prompt
+ *  provably never reached the Host. Every other throw (send failed / result unknown / an
+ *  unexpected rejection) may have landed the prompt and must stay outcome-unknown. */
+function bridgeThrowCode(error: unknown): string | undefined {
+  return typeof error === 'object' && error !== null && typeof (error as { readonly code?: unknown }).code === 'string'
+    ? (error as { readonly code: string }).code
+    : undefined
+}
+
+const PROVABLY_NOT_SENT_BRIDGE_CODES = new Set([
+  'bridge-host-not-ready',
+  'bridge-endpoint-unsupported',
+  'bridge-stream-requires-consumer',
+])
+
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }
@@ -968,6 +984,31 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         target = created.sessionId
       }
       pending.resume(input.matterRef)
+      // P1-T11: an outcome-unknown prompt keeps its item frozen in `dispatching` — it is never
+      // auto-replayed. This explicit resume is the only reconciliation act. The authoritative
+      // queue snapshot says whether the earlier prompt is real: a present occurrence settles the
+      // item as submitted without dispatching it again; an absent occurrence makes it pending,
+      // and the dispatch below reuses its persisted requestId (the base dedupes by source.rpcId,
+      // so a prompt that did land can never run twice). Without a queue snapshot there is no
+      // evidence, so nothing is dispatched at all and the item stays frozen.
+      const unresolved = pending.snapshot(input.matterRef).items.filter((item) => item.state === 'dispatching')
+      if (unresolved.length > 0) {
+        const unkeyed = unresolved.some((item) => (item.dispatchRequestId ?? item.requestId) === undefined)
+        const queue = unkeyed ? undefined : await readQueue(deps, target)
+        if (queue === undefined || !queue.ok) {
+          const snapshot = pending.snapshot(input.matterRef)
+          return { state: 'refused', code: 'session-resume-reconcile-unavailable', paused: snapshot.paused, drained: [], consumed: [], dispatched: [], revision: snapshot.revision }
+        }
+        for (const item of unresolved) {
+          const requestId = item.dispatchRequestId ?? item.requestId
+          if (requestId === undefined) continue
+          if (queue.occurrences.some((occurrence) => occurrence.requestId === requestId)) {
+            pending.markSubmitted(input.matterRef, item.itemId, requestId)
+          } else {
+            pending.revertDispatch(input.matterRef, item.itemId)
+          }
+        }
+      }
       // US-021/029 + ticket 007: dispatch pending inputs in order — and only this explicit act does
       // it. Every iteration re-reads the LIVE list (an edit or a new paused send landing between
       // two dispatches is honoured, never a stale snapshot), and a re-pause (a stop racing this
@@ -980,14 +1021,38 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         if (next === undefined) break
         // Freeze before the prompt: the dispatched text is exactly the recorded text — an edit
         // racing this dispatch is refused (`item-frozen`) instead of rewriting what was sent.
-        pending.beginDispatch(input.matterRef, next.itemId)
-        const requestId = `req-${deps.nextId()}`
-        const answer = asAnswer(await callBridge('session/prompt', [{
-          requestId,
-          sessionId: target,
-          mode: 'queue',
-          text: next.text,
-        }]))
+        // P1-T11: reuse the identity minted by the failed attempt (if any), so a retry after an
+        // outcome-unknown is the same prompt to the base and its rpcId dedupe holds.
+        const requestId = next.dispatchRequestId ?? `req-${deps.nextId()}`
+        pending.beginDispatch(input.matterRef, next.itemId, requestId)
+        let rawAnswer: unknown
+        try {
+          rawAnswer = await callBridge('session/prompt', [{
+            requestId,
+            sessionId: target,
+            mode: 'queue',
+            text: next.text,
+          }])
+        } catch (error) {
+          const thrownCode = bridgeThrowCode(error)
+          const definite = thrownCode !== undefined && PROVABLY_NOT_SENT_BRIDGE_CODES.has(thrownCode)
+          // P1-T8/P1-T11: a throw that provably happened before any frame left the shell goes back
+          // to pending and keeps its own determinate code. Every other throw may have landed the
+          // prompt, so the item stays frozen in `dispatching` with its dispatchRequestId — the
+          // next explicit resume reconciles it against the queue instead of auto-replaying it.
+          if (definite) pending.revertDispatch(input.matterRef, next.itemId)
+          const snapshot = pending.snapshot(input.matterRef)
+          return {
+            state: 'refused',
+            code: definite && thrownCode !== undefined ? thrownCode : 'protected-effect-outcome-unknown',
+            paused: snapshot.paused,
+            drained: [],
+            consumed: [],
+            dispatched,
+            revision: snapshot.revision,
+          }
+        }
+        const answer = asAnswer(rawAnswer)
         if (!answer.ok || !(isRecord(answer.result) && answer.result.accepted === true)) {
           // The prompt never left: back to 待继续 so a later resume can try again.
           pending.revertDispatch(input.matterRef, next.itemId)

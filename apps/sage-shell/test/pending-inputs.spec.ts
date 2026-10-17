@@ -233,6 +233,159 @@ describe('resume: the only path that dispatches, and it goes in order', () => {
     expect(store.snapshot('receipt:1').items.every((item) => item.state === 'submitted')).toBe(true)
   })
 
+  // P1-T11: a thrown prompt keeps the item frozen in `dispatching`; only an explicit resume
+  // reconciles it against the authoritative queue snapshot (undefined = snapshot unavailable).
+  function throwingChannel(
+    store: ReturnType<typeof createPendingInputs>,
+    dir: string,
+    failures: (call: number) => unknown | undefined,
+    queues: () => readonly unknown[] | undefined = () => [],
+  ) {
+    let promptCalls = 0
+    let ids = 0
+    const prompts: string[] = []
+    const channel = createSessionChannel(async (endpoint, payload = []) => {
+      if (endpoint === 'session/create') return { ok: true, result: { sessionId: 'session-1' } }
+      if (endpoint === 'session/prompt') {
+        promptCalls += 1
+        prompts.push(JSON.stringify(payload))
+        const failure = failures(promptCalls)
+        if (failure !== undefined) throw failure
+        return { ok: true, result: { accepted: true } }
+      }
+      return { ok: true, result: { frames: 0 } }
+    }, {
+      bindingsFile: join(dir, 'sessions', 'bindings.json'),
+      now: () => '2026-10-02T12:00:00.000Z',
+      nextId: () => `id-${String(++ids)}`,
+      pending: store,
+      streamCall: async (endpoint, _payload, onFrame) => {
+        if (endpoint !== 'session/control') return { ok: true, result: { frames: 0 } }
+        const items = queues()
+        if (items === undefined) return { ok: false, code: 'bridge-stream-closed' }
+        onFrame({ type: 'baseline', value: { queues: { 'session-1': items }, jobs: {}, projections: {} } })
+        return { ok: true, result: { frames: 1 } }
+      },
+    })
+    return { channel, prompts }
+  }
+
+  it('keeps an outcome-unknown item frozen, then reconciles it and reuses its requestId', async () => {
+    const { store, dir } = await fresh()
+    store.pause('receipt:1')
+    const item = store.enqueue('receipt:1', '会重试的输入')
+    let fail = true
+    const { channel, prompts } = throwingChannel(store, dir, () => fail
+      ? Object.assign(new Error('timeout'), { code: 'bridge-result-unknown' })
+      : undefined, () => [])
+
+    const first = await channel.resume({ matterRef: 'receipt:1', workspaceRoot: '/a' })
+    expect(first).toMatchObject({
+      state: 'refused',
+      code: 'protected-effect-outcome-unknown',
+      paused: false,
+      drained: [],
+      consumed: [],
+      dispatched: [],
+    })
+    // The prompt may have landed: the item is NOT auto-replayable and keeps the identity minted
+    // before the call.
+    const frozen = store.snapshot('receipt:1').items[0]
+    expect(frozen).toMatchObject({ itemId: item.itemId, state: 'dispatching' })
+    expect(typeof frozen?.dispatchRequestId).toBe('string')
+
+    // No queue trace: this explicit resume reconciles it back to pending and re-dispatches it
+    // with the SAME request id (the base dedupes by source.rpcId).
+    fail = false
+    const second = await channel.resume({ matterRef: 'receipt:1', workspaceRoot: '/a' })
+    expect(second).toMatchObject({ state: 'resumed', dispatched: [item.itemId] })
+    expect(store.snapshot('receipt:1').items[0]?.state).toBe('submitted')
+    expect(prompts).toHaveLength(2)
+    expect(JSON.parse(prompts[1]!)[0].requestId).toBe(JSON.parse(prompts[0]!)[0].requestId)
+  })
+
+  it('settles a frozen item as submitted when the queue holds its requestId', async () => {
+    const { store, dir } = await fresh()
+    store.pause('receipt:1')
+    const item = store.enqueue('receipt:1', '可能已经送出的输入')
+    let queueItems: unknown[] = []
+    const { channel, prompts } = throwingChannel(store, dir, () =>
+      Object.assign(new Error('timeout'), { code: 'bridge-result-unknown' }), () => queueItems)
+
+    const first = await channel.resume({ matterRef: 'receipt:1', workspaceRoot: '/a' })
+    expect(first).toMatchObject({ state: 'refused', code: 'protected-effect-outcome-unknown' })
+    const frozen = store.snapshot('receipt:1').items[0]
+    expect(frozen).toMatchObject({ itemId: item.itemId, state: 'dispatching' })
+
+    // The base's queue still holds the request: the effect landed. Settle it without a new prompt.
+    queueItems = [{ id: 'qi-1', rpcId: frozen?.dispatchRequestId }]
+    const second = await channel.resume({ matterRef: 'receipt:1', workspaceRoot: '/a' })
+    expect(second).toMatchObject({ state: 'resumed', dispatched: [] })
+    expect(store.snapshot('receipt:1').items[0]).toMatchObject({
+      itemId: item.itemId,
+      state: 'submitted',
+      requestId: frozen?.dispatchRequestId,
+    })
+    expect(prompts).toHaveLength(1)
+  })
+
+  it('refuses to reconcile when the queue snapshot is unavailable and dispatches nothing', async () => {
+    const { store, dir } = await fresh()
+    store.pause('receipt:1')
+    const item = store.enqueue('receipt:1', '无法核对的输入')
+    const { channel, prompts } = throwingChannel(store, dir, () =>
+      Object.assign(new Error('timeout'), { code: 'bridge-result-unknown' }), () => undefined)
+
+    const first = await channel.resume({ matterRef: 'receipt:1', workspaceRoot: '/a' })
+    expect(first).toMatchObject({ state: 'refused', code: 'protected-effect-outcome-unknown' })
+
+    const second = await channel.resume({ matterRef: 'receipt:1', workspaceRoot: '/a' })
+    expect(second).toMatchObject({
+      state: 'refused',
+      code: 'session-resume-reconcile-unavailable',
+      dispatched: [],
+    })
+    expect(store.snapshot('receipt:1').items[0]).toMatchObject({ itemId: item.itemId, state: 'dispatching' })
+    expect(prompts).toHaveLength(1)
+  })
+
+  it('keeps the bridge own named code when the prompt provably never left', async () => {
+    const { store, dir } = await fresh()
+    store.pause('receipt:1')
+    const item = store.enqueue('receipt:1', '没有送出的输入')
+    const { channel } = throwingChannel(store, dir, () =>
+      Object.assign(new Error('no host'), { code: 'bridge-host-not-ready' }))
+
+    const outcome = await channel.resume({ matterRef: 'receipt:1', workspaceRoot: '/a' })
+    expect(outcome).toMatchObject({
+      state: 'refused',
+      code: 'bridge-host-not-ready',
+      paused: false,
+      dispatched: [],
+    })
+    expect(store.snapshot('receipt:1').items[0]).toMatchObject({ itemId: item.itemId, state: 'pending' })
+  })
+
+  it('freezes only the item whose prompt threw', async () => {
+    const { store, dir } = await fresh()
+    store.pause('receipt:1')
+    const first = store.enqueue('receipt:1', '第一句')
+    const second = store.enqueue('receipt:1', '第二句')
+    const { channel } = throwingChannel(store, dir, (call) => call === 2
+      ? Object.assign(new Error('timeout'), { code: 'bridge-result-unknown' })
+      : undefined)
+
+    const outcome = await channel.resume({ matterRef: 'receipt:1', workspaceRoot: '/a' })
+    expect(outcome).toMatchObject({
+      state: 'refused',
+      code: 'protected-effect-outcome-unknown',
+      dispatched: [first.itemId],
+    })
+    const items = store.snapshot('receipt:1').items
+    expect(items.find((item) => item.itemId === first.itemId)?.state).toBe('submitted')
+    expect(items.find((item) => item.itemId === second.itemId)?.state).toBe('dispatching')
+  })
+
   it('does not resume anything by itself after a restart', async () => {
     const { store, dir } = await fresh()
     store.pause('receipt:1')
