@@ -13007,6 +13007,114 @@
       ]
     },
     {
+      "id": "ADR-0371",
+      "title": "ADR-0371 · `SAGE_TRIAL_MODE`——未打包构建的试用身份与试用策略供给 seam",
+      "status": "**proposed**",
+      "date": "2026-10-18",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "SAGE_TRIAL_MODE 的适用范围由构建身份决定：未打包构建直接生效；打包构建需同时设 SAGE_TRIAL_BUILD=1；生产打包设 SAGE_TRIAL_MODE 时拒绝启动，退出码非 0，发生在窗口创建与任何磁盘写入之前。",
+          "constraints": [
+            "app.isPackaged && SAGE_TRIAL_BUILD !== '1' => refuse",
+            "refuse before window creation"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "trial 身份在既有 createTokenVault 上自动 signIn 一个合成 session，不新增平行 manager，不修改 identity-route-gate。",
+          "constraints": [
+            "reuse TokenVault",
+            "no second manager",
+            "gate consumes the same ensureFresh"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "trial policy 由 provisioner 动态生成到 $SAGE_ROOT/organization-policy.json，模板落 configs/，validFrom/expiresAt 为运行时刻与 +30 天；grants 按授权表与投影读操作名生成。",
+          "constraints": [
+            "no reuse of tmp sample",
+            "dynamic window",
+            "same loader as production"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "trial 凭据不落盘：accessToken/idToken 为空串，refreshToken 为 null；token-vault 的持久化约束零改动。",
+          "constraints": [
+            "no token persistence",
+            "vault closure only"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "窗口内渲染不可关闭的常驻横幅：试用模式：本地身份/授权，不是生产安全边界。",
+          "constraints": [
+            "always visible",
+            "not dismissible"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "不放开 caller binding、frame policy、/plugins 拒绝、renderer 路由边界；trial 只替换身份与 policy。",
+          "constraints": [
+            "zero change to those four",
+            "trial does not widen route authority"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0372",
+      "title": "ADR-0372 · Sage profile 装配仓内 surface 插件",
+      "status": "**proposed**",
+      "date": "2026-10-18",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "COMPOSED_PACKAGES 加入 dsh-my-quotes（packages/surfaces/dsh-my-quotes），路径经 repoRootOf 解析。",
+          "constraints": [
+            "不写机器绝对路径",
+            "不引用仓外目录"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "composed package 准入判据 = 非空 files、条目被 copy plan 覆盖、main 在 lib/、零运行时依赖、patch 只插入自身。",
+          "constraints": [
+            "不按功能描述选包",
+            "不把未被 copy plan 覆盖的包加入列表"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "layout/materialize 两条 spec 断言真实装配契约（文件落位、file: 依赖、bundle、files 覆盖），不再断言空数组。",
+          "constraints": [
+            "不删除契约断言",
+            "不以 fixture 冒充真机 boot"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "profile lock 在物化时由 seed lock 派生（importers/packages/snapshots 各补一条 composed 解析），seed manifest 与 seed lock 不变。",
+          "constraints": [
+            "禁止用 pnpm install --lockfile-only 重生成 seed lock",
+            "seed 必须保持可独立 frozen install",
+            "锁合成必须幂等"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "dsh-task-board-local 只改 package.json 契约（补 files、main 与 exports 指向 lib/index.js）后加入 COMPOSED_PACKAGES。",
+          "constraints": [
+            "不改该包 lib/ 构建产物",
+            "不改 packages 下其他包",
+            "根入口无 default export，main 改指 lib/index.js 行为不变"
+          ]
+        }
+      ]
+    },
+    {
       "id": "ADR-0373",
       "title": "ADR-0373 · 默认桌面退役首页 hero 文案——矩阵 adapt 语义优先于原产品品牌区",
       "status": "proposed（实现已落地；ADR 状态待用户复核）",

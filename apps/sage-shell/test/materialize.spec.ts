@@ -14,7 +14,15 @@ import { EventEmitter } from 'node:events'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { COMPOSED_PACKAGES, HOST_CONFIG_FILE, HOST_DIR_NAME, HOST_LIB_FILES, SEED_FILES, composeProfileManifest } from '../src/profile/layout.js'
+import {
+  COMPOSED_DIR_NAME,
+  COMPOSED_PACKAGES,
+  HOST_CONFIG_FILE,
+  HOST_DIR_NAME,
+  HOST_LIB_FILES,
+  SEED_FILES,
+  composeProfileManifest,
+} from '../src/profile/layout.js'
 import { materializeProfile } from '../src/profile/materialize.js'
 import { PROFILE_MANIFEST_FILE, assertActiveProfile, generationProfileDir, readActiveProfile, resolveSagePaths } from '../src/profile/paths.js'
 import { RUNTIME_ARTIFACT_ATTESTATION_FILE } from '../src/profile/runtime-artifact-attestation.js'
@@ -43,6 +51,15 @@ function stubShellRoot(): string {
   }
   mkdirSync(join(root, dirname(HOST_CONFIG_FILE)), { recursive: true })
   cpSync(join(realShellRoot, HOST_CONFIG_FILE), join(root, HOST_CONFIG_FILE))
+  // The real repo root is not the stub root; mirror each composed package so
+  // the plan stays hermetic while still exercising the artifact contract.
+  for (const pkg of COMPOSED_PACKAGES) {
+    const dir = join(root, pkg.dir)
+    mkdirSync(join(dir, 'lib'), { recursive: true })
+    writeFileSync(join(dir, 'lib/index.js'), `// built ${pkg.name}\n`)
+    writeFileSync(join(dir, 'cordis.patch.yml'), `- insert:\n    - id: ${pkg.name}\n      name: ${pkg.name}\n`)
+    writeFileSync(join(dir, 'package.json'), `${JSON.stringify({ name: pkg.name, files: ['lib/index.js', 'cordis.patch.yml'] }, null, 2)}\n`)
+  }
   return root
 }
 
@@ -108,6 +125,28 @@ describe('materializeProfile', () => {
     expect(install).toHaveBeenCalledWith(expect.stringMatching(new RegExp(`^${paths.stagingDir.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}/`)))
     for (const name of SEED_FILES) expect(existsSync(join(expectedProfile, name)), name).toBe(true)
     for (const name of HOST_LIB_FILES) expect(existsSync(join(expectedProfile, HOST_DIR_NAME, name)), name).toBe(true)
+    for (const pkg of COMPOSED_PACKAGES) {
+      const composedDir = join(expectedProfile, COMPOSED_DIR_NAME, pkg.name)
+      for (const name of ['package.json', 'cordis.patch.yml', 'lib/index.js']) {
+        expect(existsSync(join(composedDir, name)), `${pkg.name}/${name}`).toBe(true)
+      }
+    }
+    const profileManifest = JSON.parse(readFileSync(join(expectedProfile, 'package.json'), 'utf8')) as {
+      dependencies: Record<string, string>
+      dsh: { profile: { bundles: readonly string[] } }
+    }
+    const profileLock = readFileSync(join(expectedProfile, 'pnpm-lock.yaml'), 'utf8')
+    for (const pkg of COMPOSED_PACKAGES) {
+      expect(profileManifest.dependencies[pkg.name]).toBe(`file:./${COMPOSED_DIR_NAME}/${pkg.name}`)
+      expect(profileManifest.dsh.profile.bundles).toContain(pkg.name)
+      // A frozen install reads this lock against the composed manifest; a
+      // missing resolution would reject the whole generation.
+      const key = pkg.name.startsWith('@') ? `'${pkg.name}'` : pkg.name
+      const rawPackageKey = `${pkg.name}@file:${COMPOSED_DIR_NAME}/${pkg.name}`
+      const packageKey = pkg.name.startsWith('@') ? `'${rawPackageKey}'` : rawPackageKey
+      expect(profileLock).toContain(`      ${key}:`)
+      expect(profileLock).toContain(`  ${packageKey}:`)
+    }
     const attestationPath = join(expectedProfile, RUNTIME_ARTIFACT_ATTESTATION_FILE)
     expect(existsSync(attestationPath)).toBe(true)
     expect(statSync(attestationPath).mode & 0o777).toBe(0o600)
@@ -332,7 +371,7 @@ describe('materializeProfile', () => {
     expect(readdirSync(paths.stagingDir)).toEqual([])
   })
 
-  it('does not add a composed package to the profile manifest in P0-3', () => {
+  it('adds every composed package to the profile manifest without mutating the seed', () => {
     const seed = {
       name: 'sage-shell-profile',
       dependencies: { '@deepseek-ai/dsh': '0.2.0-rc.2' },
@@ -341,8 +380,15 @@ describe('materializeProfile', () => {
 
     const composed = composeProfileManifest(seed)
 
-    expect(COMPOSED_PACKAGES).toEqual([])
-    expect(composed).toEqual(seed)
+    expect(COMPOSED_PACKAGES.length).toBeGreaterThan(0)
+    for (const pkg of COMPOSED_PACKAGES) {
+      expect(composed.dependencies?.[pkg.name]).toBe(`file:./${COMPOSED_DIR_NAME}/${pkg.name}`)
+      expect(composed.dsh?.profile?.bundles).toContain(pkg.name)
+      expect(seed.dependencies).not.toHaveProperty(pkg.name)
+      expect(seed.dsh.profile.bundles).not.toContain(pkg.name)
+    }
+    expect(composed.dependencies?.['@deepseek-ai/dsh']).toBe('0.2.0-rc.2')
+    expect(composed.dsh?.profile?.bundles?.[0]).toBe('@deepseek-ai/dsh-base')
   })
 
   it('fails before staging a generation when a seed file or built host module is missing', async () => {

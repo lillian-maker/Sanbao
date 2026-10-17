@@ -55,7 +55,14 @@ interface ComposedPackage {
  * dependency plus a bundle entry) — that pair is what puts both the host half
  * and the browser half of a package into the running app.
  */
-export const COMPOSED_PACKAGES: readonly ComposedPackage[] = []
+export const COMPOSED_PACKAGES: readonly ComposedPackage[] = [
+  // Selection is bounded by the materializer's artifact contract: a composed
+  // package needs a non-empty `files` list, every entry must be covered by the
+  // copy plan (`lib/` or `cordis.patch.yml`), and `main`/`exports` must resolve
+  // inside `lib/`. Both surfaces below meet it without runtime dependencies.
+  { name: 'dsh-my-quotes', dir: 'packages/surfaces/dsh-my-quotes' },
+  { name: '@etony668/dsh-task-board', dir: 'packages/surfaces/dsh-task-board-local' },
+]
 
 /**
  * Resolve the repository root composed package paths are relative to.
@@ -104,6 +111,99 @@ export function composeProfileManifest(manifest: ProfileManifest): ProfileManife
     dependencies,
     dsh: { ...manifest.dsh, profile: { ...manifest.dsh?.profile, bundles } },
   }
+}
+
+/** Quote a YAML mapping key only when pnpm would (scoped package names). */
+function lockKey(name: string): string {
+  return name.startsWith('@') ? `'${name}'` : name
+}
+
+/** Lockfile key for one composed package's directory resolution. */
+function lockPackageKey(name: string): string {
+  const key = `${name}@file:${COMPOSED_DIR_NAME}/${name}`
+  return name.startsWith('@') ? `'${key}'` : key
+}
+
+/** Last line belonging to the top-level section that starts at `headerIndex`. */
+function lockSectionEnd(lines: readonly string[], headerIndex: number): number {
+  for (let index = headerIndex + 1; index < lines.length; index += 1) {
+    const line = lines[index]
+    if (line !== undefined && line !== '' && !line.startsWith(' ') && !line.startsWith('#')) return index
+  }
+  return lines.length
+}
+
+/**
+ * Append one entry to a top-level `packages:` / `snapshots:` section.
+ *
+ * The seed lock is written by pnpm, which sorts entries; appending is
+ * semantically identical and keeps this derivation independent of package
+ * names or versions that happen to surround the insertion point.
+ */
+function insertLockSectionEntry(lines: string[], header: string, entry: readonly string[]): void {
+  const headerIndex = lines.indexOf(header)
+  if (headerIndex < 0) throw new Error(`sage shell: profile lockfile has no ${header} section`)
+  const end = lockSectionEnd(lines, headerIndex)
+  const keyLine = entry[0]
+  if (keyLine === undefined) throw new Error('sage shell: composed lock entry is empty')
+  for (let index = headerIndex + 1; index < end; index += 1) {
+    if (lines[index] === keyLine) return
+  }
+  let at = end
+  while (at > headerIndex + 1 && lines[at - 1] === '') at -= 1
+  lines.splice(at, 0, '', ...entry)
+}
+
+/** Append one dependency to the root importer's `dependencies` block. */
+function insertLockImporterDependency(lines: string[], pkg: ComposedPackage): void {
+  const importersAt = lines.indexOf('importers:')
+  if (importersAt < 0) throw new Error('sage shell: profile lockfile has no importers section')
+  const rootAt = lines.findIndex((line, index) => index > importersAt && line === '  .:')
+  if (rootAt < 0) throw new Error('sage shell: profile lockfile has no root importer')
+  const dependenciesAt = lines.findIndex((line, index) => index > rootAt && line === '    dependencies:')
+  if (dependenciesAt < 0) throw new Error('sage shell: profile lockfile root importer has no dependencies')
+  const key = lockKey(pkg.name)
+  let end = dependenciesAt + 1
+  while (end < lines.length) {
+    const line = lines[end]
+    if (line === undefined || line === '' || line.length - line.trimStart().length <= 4) break
+    end += 1
+  }
+  for (let index = dependenciesAt + 1; index < end; index += 1) {
+    if (lines[index] === `      ${key}:`) return
+  }
+  lines.splice(end, 0,
+    `      ${key}:`,
+    `        specifier: file:./${COMPOSED_DIR_NAME}/${pkg.name}`,
+    `        version: file:${COMPOSED_DIR_NAME}/${pkg.name}`)
+}
+
+/**
+ * Add every composed package's resolution to a profile lockfile.
+ *
+ * The seed deliberately stays free of these entries: their `file:` targets only
+ * exist inside a materialized profile, so a seed lock that declared them would
+ * be read against a seed manifest that cannot resolve them. The profile lock is
+ * therefore derived from the seed lock after the copy plan has placed the
+ * composed packages, which is also the only moment a frozen install can match
+ * the composed manifest.
+ * @param lockText - the seed `pnpm-lock.yaml` copied into the profile.
+ * @returns a new lock text with one importer, package and snapshot entry per
+ * composed package; entries that are already present are left untouched.
+ */
+export function composeProfileLock(lockText: string): string {
+  const lines = lockText.split('\n')
+  for (const pkg of COMPOSED_PACKAGES) {
+    insertLockImporterDependency(lines, pkg)
+    insertLockSectionEntry(lines, 'packages:', [
+      `  ${lockPackageKey(pkg.name)}:`,
+      `    resolution: {directory: ${COMPOSED_DIR_NAME}/${pkg.name}, type: directory}`,
+    ])
+    insertLockSectionEntry(lines, 'snapshots:', [
+      `  ${lockPackageKey(pkg.name)}: {}`,
+    ])
+  }
+  return lines.join('\n')
 }
 
 /** One planned copy. */

@@ -4,7 +4,7 @@
 import { chmodSync, cpSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
-import { HOST_CONFIG_FILE, HOST_LIB_FILES } from '../../src/profile/layout.js'
+import { HOST_CONFIG_FILE, HOST_LIB_FILES, repoRootOf } from '../../src/profile/layout.js'
 import { materializeProfile } from '../../src/profile/materialize.js'
 import {
   BUNDLED_PROFILE_TEMPLATE_MANIFEST,
@@ -65,7 +65,7 @@ export async function createTemplate(
   const materialized = await materializeProfile({
     seedDir,
     shellRoot: stubShellRoot(options.comment ?? ''),
-    repoRoot: realShellRoot,
+    repoRoot: repoRootOf(realShellRoot),
     paths: sourcePaths,
     generation,
     install: installProfileFixture,

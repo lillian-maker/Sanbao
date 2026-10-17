@@ -1,5 +1,5 @@
-import { readdirSync } from 'node:fs'
-import { join, relative } from 'node:path'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import { join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
@@ -10,10 +10,13 @@ import {
   HOST_LIB_FILES,
   PROFILE_LABEL,
   SEED_FILES,
+  composeProfileLock,
+  composeProfileManifest,
   defaultProfileDir,
   hostEntryPath,
   overlayPath,
   planMaterialize,
+  repoRootOf,
 } from '../src/profile/layout.js'
 import { generationProfileDir, resolveSagePaths } from '../src/profile/paths.js'
 
@@ -55,11 +58,47 @@ describe('layout', () => {
     expect(overlayPath(profileDir)).toBe(join(profileDir, HOST_DIR_NAME, 'shell.cordis.patch.yml'))
   })
 
-  it('keeps P0-2 free of composed product packages and copies only the self-owned renderer', () => {
-    const plan = planMaterialize({ seedDir, shellRoot, repoRoot: shellRoot, profileDir })
-    const composed = plan.entries.filter(entry => entry.kind === 'composed-package')
-    expect(COMPOSED_PACKAGES).toEqual([])
-    expect(composed).toEqual([])
+  it('composes a repository surface package through a repo-relative copy plan', () => {
+    const repoRoot = repoRootOf(realShellRoot())
+    const plan = planMaterialize({ seedDir, shellRoot, repoRoot, profileDir })
+    expect(COMPOSED_PACKAGES.length).toBeGreaterThan(0)
+    for (const pkg of COMPOSED_PACKAGES) {
+      const from = join(repoRoot, pkg.dir)
+      const to = join(profileDir, COMPOSED_DIR_NAME, pkg.name)
+      expect(existsSync(from), pkg.dir).toBe(true)
+      expect(plan.entries).toContainEqual({
+        from: join(from, 'package.json'),
+        to: join(to, 'package.json'),
+        kind: 'composed-package',
+      })
+      expect(plan.entries).toContainEqual({
+        from: join(from, 'cordis.patch.yml'),
+        to: join(to, 'cordis.patch.yml'),
+        kind: 'composed-package',
+      })
+      expect(plan.entries).toContainEqual({
+        from: join(from, 'lib'),
+        to: join(to, 'lib'),
+        kind: 'composed-package',
+        recursive: true,
+      })
+      // The materializer requires every declared `files` entry to exist and be
+      // covered by the copy plan; assert it here so a package that cannot
+      // materialize cannot enter this list unnoticed.
+      const manifest = JSON.parse(readFileSync(join(from, 'package.json'), 'utf8')) as { files?: readonly string[] }
+      expect(manifest.files?.length ?? 0).toBeGreaterThan(0)
+      for (const file of manifest.files ?? []) {
+        const artifact = join(from, file)
+        expect(existsSync(artifact), file).toBe(true)
+        expect(plan.entries.some(entry => entry.kind === 'composed-package'
+          && (entry.from === artifact || (entry.recursive === true && artifact.startsWith(`${entry.from}${sep}`)))), file).toBe(true)
+      }
+    }
+    const composed = composeProfileManifest({ dependencies: {}, dsh: { profile: { bundles: [] } } })
+    for (const pkg of COMPOSED_PACKAGES) {
+      expect(composed.dependencies?.[pkg.name]).toBe(`file:./${COMPOSED_DIR_NAME}/${pkg.name}`)
+      expect(composed.dsh?.profile?.bundles).toContain(pkg.name)
+    }
     expect(HOST_LIB_FILES).toEqual(expect.arrayContaining([
       'product/contracts.js',
       'product/renderer.js',
@@ -67,6 +106,36 @@ describe('layout', () => {
     ]))
     expect(HOST_LIB_FILES.join('\n')).not.toMatch(/composer|streams|adapter|product\/state/u)
     expect(COMPOSED_DIR_NAME).toBe('.composed')
+  })
+
+  it('derives the composed lock entries from the seed lock and stays idempotent', () => {
+    const seedLock = readFileSync(join(realShellRoot(), 'seed', 'pnpm-lock.yaml'), 'utf8')
+    expect(COMPOSED_PACKAGES.length).toBeGreaterThanOrEqual(2)
+    for (const pkg of COMPOSED_PACKAGES) {
+      // The seed must stay installable on its own: its lock cannot name a
+      // `.composed` directory that only exists after materialization.
+      expect(seedLock).not.toContain(`${pkg.name}@file:${COMPOSED_DIR_NAME}/${pkg.name}`)
+      expect(seedLock).not.toContain(`'${pkg.name}@file:${COMPOSED_DIR_NAME}/${pkg.name}`)
+      expect(seedLock.split('\n')).not.toContain(`      ${pkg.name}:`)
+      expect(seedLock.split('\n')).not.toContain(`      '${pkg.name}':`)
+    }
+    const composed = composeProfileLock(seedLock)
+    for (const pkg of COMPOSED_PACKAGES) {
+      const key = pkg.name.startsWith('@') ? `'${pkg.name}'` : pkg.name
+      const rawPackageKey = `${pkg.name}@file:${COMPOSED_DIR_NAME}/${pkg.name}`
+      const packageKey = pkg.name.startsWith('@') ? `'${rawPackageKey}'` : rawPackageKey
+      expect(composed).toContain([
+        `      ${key}:`,
+        `        specifier: file:./${COMPOSED_DIR_NAME}/${pkg.name}`,
+        `        version: file:${COMPOSED_DIR_NAME}/${pkg.name}`,
+      ].join('\n'))
+      expect(composed).toContain([
+        `  ${packageKey}:`,
+        `    resolution: {directory: ${COMPOSED_DIR_NAME}/${pkg.name}, type: directory}`,
+      ].join('\n'))
+      expect(composed).toContain(`  ${packageKey}: {}`)
+    }
+    expect(composeProfileLock(composed)).toBe(composed)
   })
 
   it('registers every built host-scope file from lib output, so materialization cannot drop one', () => {

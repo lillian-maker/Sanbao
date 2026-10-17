@@ -13,7 +13,15 @@ import {
   readActiveProfile,
   type SagePaths,
 } from './paths.js'
-import { composeProfileManifest, hostEntryPath, overlayPath, planMaterialize, type CopyPlan, type ProfileManifest } from './layout.js'
+import {
+  composeProfileLock,
+  composeProfileManifest,
+  hostEntryPath,
+  overlayPath,
+  planMaterialize,
+  type CopyPlan,
+  type ProfileManifest,
+} from './layout.js'
 import {
   RUNTIME_ARTIFACT_ATTESTATION_FILE,
   createRuntimeArtifactAttestation,
@@ -172,11 +180,19 @@ function assertWithin(root: string, target: string): void {
   }
 }
 
-/** Rewrite the copied profile manifest so it carries the composed packages. */
-async function composeManifest(profileDir: string): Promise<void> {
+/**
+ * Rewrite the copied profile manifest and lockfile so both carry the composed
+ * packages. The lock must match the composed manifest or the frozen install
+ * rejects the generation; the seed copies stay free of composed entries.
+ */
+async function composeProfile(profileDir: string): Promise<void> {
   const path = join(profileDir, 'package.json')
   const manifest = JSON.parse(await readFile(path, 'utf8')) as ProfileManifest
   await writeFile(path, `${JSON.stringify(composeProfileManifest(manifest), null, 2)}\n`, { mode: 0o600 })
+  const lockPath = join(profileDir, 'pnpm-lock.yaml')
+  const lockText = await readFile(lockPath, 'utf8')
+  const composedLock = composeProfileLock(lockText)
+  if (composedLock !== lockText) await writeFile(lockPath, composedLock)
 }
 
 function plannedProfileFiles(plan: CopyPlan, profileDir: string): readonly string[] {
@@ -393,7 +409,7 @@ export async function materializeProfile(input: MaterializeProfileInput): Promis
     })
     assertPlan(plan)
     await copyPlan(plan)
-    await composeManifest(stage)
+    await composeProfile(stage)
     const expectedFiles = await snapshotOwnedFiles(stage, plan)
     await (input.install ?? defaultInstall)(stage)
     await assertOwnedFilesMatch(stage, expectedFiles)
