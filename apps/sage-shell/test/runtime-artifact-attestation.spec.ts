@@ -407,6 +407,132 @@ describe('runtime artifact attestation filesystem boundary', () => {
     }
   })
 
+  // RD-6 / ADR-0167 D7+D8 (2026-10-17): macOS Finder / Spotlight / iCloud write `.DS_Store`
+  // into freshly created directories at arbitrary moments. Those bytes are not installed content.
+  describe('ambient macOS metadata', () => {
+    const ambient = '.DS_Store'
+
+    it('does not change the portable subject when ambient metadata is present', async () => {
+      const plain = createProfileFixture('ambient-absent')
+      const dirty = createProfileFixture('ambient-present')
+      write(join(dirty.profileDir, `node_modules/.pnpm/tool@1.0.0/node_modules/tool/${ambient}`), 'junk')
+
+      const clean = await inspectInstalledArtifactSet(plain.profileDir)
+      const withJunk = await inspectInstalledArtifactSet(dirty.profileDir)
+
+      expect(withJunk.artifactSetDigest).toBe(clean.artifactSetDigest)
+      expect(withJunk.artifactSet.entries.some((entry) => entry.path.endsWith(ambient))).toBe(false)
+    })
+
+    it('tolerates ambient metadata written while the tree is being inspected', async () => {
+      // The write must land INSIDE one directory's visit window, between its before/after lstat.
+      // Pre-creating the file would pass even before the fix, so this drives a writer at a wide
+      // directory the scan has to hash file-by-file. A single one-shot timer is timing-fragile on
+      // a loaded machine, so the writer keeps writing until the scan finishes — the same shape
+      // macOS shows in the field (measured: a deleted .DS_Store reappears within 6 s).
+      const fixture = createProfileFixture('ambient-race')
+      const wide = join(fixture.profileDir, 'node_modules/wide')
+      for (let index = 0; index < 2000; index += 1) {
+        write(join(wide, `f${String(index)}.js`), `export const v=${String(index)}\n`)
+      }
+      const created = await attest(fixture)
+      const ambientPath = join(wide, ambient)
+      try { unlinkSync(ambientPath) } catch { /* must not exist yet */ }
+
+      let written = 0
+      const writer = setInterval(() => {
+        try {
+          writeFileSync(ambientPath, 'junk')
+          written += 1
+        } catch { /* a racing miss is acceptable; the count below guards against zero */ }
+      }, 1)
+      try {
+        await expect(verifyRuntimeArtifactAttestation({
+          profileDir: fixture.profileDir,
+          generation: 'fixture-generation',
+          ownedProfileDigest: OWNED_PROFILE_DIGEST,
+          expectedArtifactAttestationDigest: created.artifactAttestationDigest,
+        })).resolves.toBeDefined()
+      } finally {
+        clearInterval(writer)
+      }
+      // A writer that never landed would make this test pass for the wrong reason.
+      expect(written, 'the ambient writes must land during the scan for this test to mean anything')
+        .toBeGreaterThan(0)
+    }, 30_000)
+
+    it('still fails closed when the ambient name is not a regular file', async () => {
+      const asDirectory = createProfileFixture('ambient-directory')
+      mkdirSync(join(asDirectory.profileDir, `node_modules/${ambient}`), { recursive: true })
+      await expect(inspectInstalledArtifactSet(asDirectory.profileDir), 'directory disguised as ambient')
+        .rejects.toThrow(/ambient metadata name is not a regular file/u)
+
+      const asSymlink = createProfileFixture('ambient-symlink')
+      symlinkSync('../.pnpm/tool@1.0.0/node_modules/tool/bin.js', join(asSymlink.profileDir, `node_modules/${ambient}`))
+      await expect(inspectInstalledArtifactSet(asSymlink.profileDir), 'symlink disguised as ambient')
+        .rejects.toThrow(/ambient metadata name is not a regular file/u)
+    })
+
+    it('keeps near names inside the portable subject', async () => {
+      const fixture = createProfileFixture('ambient-near-name')
+      const plain = createProfileFixture('ambient-near-name-control')
+      write(join(fixture.profileDir, 'node_modules/.DS_Store.bak'), 'near-name')
+      const withNear = await inspectInstalledArtifactSet(fixture.profileDir)
+      const clean = await inspectInstalledArtifactSet(plain.profileDir)
+      expect(withNear.artifactSetDigest).not.toBe(clean.artifactSetDigest)
+      expect(withNear.artifactSet.entries.some((entry) => entry.path.endsWith('.DS_Store.bak'))).toBe(true)
+    })
+
+    it('still reports a same-name replacement of an already-hashed entry', async () => {
+      // Regression guard for the atom the ambient tolerance could otherwise hide behind:
+      // dropping the directory stat comparison removes the only signal that noticed a persistent
+      // same-name replacement. A write into the directory moves its mtime either way, so this
+      // case is the one that distinguishes "ignored ambient sibling" from "swapped content".
+      const fixture = createProfileFixture('ambient-swap')
+      const wide = join(fixture.profileDir, 'node_modules/wide')
+      for (let index = 0; index < 2000; index += 1) {
+        write(join(wide, `f${String(index)}.js`), `export const v=${String(index)}\n`)
+      }
+      const created = await attest(fixture)
+      const target = join(wide, 'f0.js')
+
+      let swaps = 0
+      const swapper = setInterval(() => {
+        try {
+          const scratch = join(tmpdir(), `sra-swap-${String(Date.now())}-${String(swaps)}.tmp`)
+          write(scratch, 'export const v = "REPLACED"\n')
+          renameSync(scratch, target)
+          swaps += 1
+        } catch { /* the target may be mid-read; a later tick retries */ }
+      }, 1)
+      try {
+        await expect(verifyRuntimeArtifactAttestation({
+          profileDir: fixture.profileDir,
+          generation: 'fixture-generation',
+          ownedProfileDigest: OWNED_PROFILE_DIGEST,
+          expectedArtifactAttestationDigest: created.artifactAttestationDigest,
+          // Under load the swap can land before the walk starts; the digest check catches it then.
+          // Either way a tampered tree must never verify.
+        })).rejects.toThrow(/installed artifact entry was replaced|installed runtime artifact set no longer matches/u)
+      } finally {
+        clearInterval(swapper)
+      }
+      expect(swaps, 'the swap must land for this test to mean anything').toBeGreaterThan(0)
+    }, 30_000)
+
+    it('still reports a non-ambient entry added after the seal', async () => {
+      const fixture = createProfileFixture('ambient-other-file')
+      const created = await attest(fixture)
+      write(join(fixture.profileDir, 'node_modules/injected.js'), 'tamper')
+      await expect(verifyRuntimeArtifactAttestation({
+        profileDir: fixture.profileDir,
+        generation: 'fixture-generation',
+        ownedProfileDigest: OWNED_PROFILE_DIGEST,
+        expectedArtifactAttestationDigest: created.artifactAttestationDigest,
+      })).rejects.toThrow(/installed runtime artifact set no longer matches its attestation/u)
+    })
+  })
+
   it.skipIf(process.platform === 'win32')('rejects special filesystem nodes', async () => {
     const fixture = createProfileFixture('special-node')
     const socketPath = join(fixture.profileDir, 'node_modules/runtime.sock')

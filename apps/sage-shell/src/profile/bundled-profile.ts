@@ -110,6 +110,22 @@ function expectedEmptyDirectories(paths: SagePaths): Set<string> {
  *  any depth — browsing the root in Finder is not a product action. */
 const TOLERATED_JUNK_NAMES = new Set(['.DS_Store'])
 
+/**
+ * RD-6 / ADR-0167 D7 (2026-10-17): macOS desktop services recreate `.DS_Store` inside a tree
+ * while it is being removed, which makes a recursive `rm` fail with ENOTEMPTY. `force` only
+ * suppresses ENOENT, so the cleanup used to reject a *successful* activation. Retrying is the
+ * documented remedy; a cleanup that still fails must never replace the primary outcome.
+ */
+async function removeDisposableTree(path: string): Promise<void> {
+  try {
+    await rm(path, { recursive: true, force: true, maxRetries: 5, retryDelay: 100 })
+  } catch (error) {
+    // Cleanup never decides whether the activation succeeded.
+    process.stderr.write(`sage shell: disposable tree cleanup failed: ${String(error)}
+`)
+  }
+}
+
 /** Root-level files a PRE-ADR-0335 build could leave when the boot order still let Chromium's
  *  default userData be the Sage root (Local State, singleton lock/socket/cookie,
  *  DevToolsActivePort) or its crash reporter (Crashpad). Current builds cannot produce them
@@ -223,8 +239,8 @@ export async function installBundledProfileTemplate(input: {
   } finally {
     // Before the immutable generation moves, the transaction is disposable. After the move,
     // activation failures retain it for diagnosis exactly like materializeProfile does.
-    await rm(transaction, { recursive: true, force: true })
-    if (!moved) await rm(destination, { recursive: true, force: true })
+    await removeDisposableTree(transaction)
+    if (!moved) await removeDisposableTree(destination)
   }
 }
 
@@ -304,13 +320,13 @@ async function upgradeBundledProfile(
     })
     const activated = await readActiveProfile(input.paths)
     if (activated === null) throw new Error('sage shell: bundled profile upgrade did not produce an active profile')
-    await rm(displaced, { recursive: true, force: true })
+    await removeDisposableTree(displaced)
     return { state: 'upgraded', profile: activated }
   } catch (error) {
     // The pointer still names the previous activation; put its tree back exactly.
     if (swapped) {
       try {
-        await rm(destination, { recursive: true, force: true })
+        await removeDisposableTree(destination)
         if (sameId) await rename(displaced, destination)
       } catch {
         // The retained displaced copy stays for the documented recovery path.
@@ -318,6 +334,6 @@ async function upgradeBundledProfile(
     }
     throw error
   } finally {
-    await rm(transaction, { recursive: true, force: true })
+    await removeDisposableTree(transaction)
   }
 }

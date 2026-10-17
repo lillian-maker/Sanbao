@@ -36,6 +36,14 @@ const INSTALLER_METADATA_PATHS = new Set([
   'node_modules/.pnpm-workspace-state-v1.json',
 ])
 
+/**
+ * ADR-0167 D7 (2026-10-17 revision): macOS desktop services write `.DS_Store` into freshly
+ * created directories at arbitrary moments. Those bytes are not installed content, so they are
+ * excluded from the portable subject. Exact names only — no glob, no `.*`, no `._*`. A near name
+ * such as `.DS_Store.bak` stays a portable entry.
+ */
+const AMBIENT_METADATA_NAMES = new Set(['.DS_Store'])
+
 export type RuntimeArtifactAttestationErrorCode =
   | 'artifact-root-missing'
   | 'artifact-root-empty'
@@ -376,6 +384,17 @@ function sameSnapshot(left: BigIntStats, right: BigIntStats): boolean {
     && left.mtimeNs === right.mtimeNs && left.ctimeNs === right.ctimeNs
 }
 
+/**
+ * ADR-0167 D8 (2026-10-17 revision): a directory's size/nlink/mtime/ctime change whenever an
+ * entry is added to it — including ambient metadata that this module deliberately ignores.
+ * Content membership is carried by the filtered entry list; the directory itself is only
+ * identified by dev/ino/mode. Files keep the strict `sameSnapshot` check.
+ */
+function sameDirectoryIdentity(left: BigIntStats, right: BigIntStats): boolean {
+  return right.isDirectory()
+    && left.dev === right.dev && left.ino === right.ino && left.mode === right.mode
+}
+
 const MH_MAGIC_64 = 0xfeedfacf
 const LC_SEGMENT_64 = 0x19
 /** LC_SEGMENT_64 layout: cmd(4) cmdsize(4) segname(16) vmaddr(8) vmsize(8). */
@@ -656,6 +675,13 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
       )
     }
     const namesBefore = (await readdir(directory)).sort(compareStrings)
+    const subjectNamesBefore = namesBefore.filter((name) => !AMBIENT_METADATA_NAMES.has(name))
+    // ADR-0167 D8 (2026-10-17): dropping the directory stat comparison removes the only signal
+    // that noticed a *persistent* same-name replacement of an already-hashed entry. The directory
+    // itself cannot carry that signal any more (ambient writes move its mtime), so each subject
+    // entry records the lstat it was read under and is re-checked after the loop. A rename-over
+    // changes the entry's dev/ino and is caught here while a sibling `.DS_Store` still is not.
+    const observed = new Map<string, BigIntStats>()
     for (const name of namesBefore) {
       if (name === '' || name === '.' || name === '..' || name.includes('\\') || name.includes('\u0000')) {
         throw new RuntimeArtifactAttestationError(
@@ -666,6 +692,18 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
       const path = join(directory, name)
       const artifactPath = portablePath(profileDir, path)
       const entry = await lstat(path, { bigint: true })
+      if (AMBIENT_METADATA_NAMES.has(name)) {
+        // Only a regular file may be tolerated. A directory or symlink wearing the same name is
+        // a disguise attempt and stays a failure (ADR-0167 D7).
+        if (!entry.isFile()) {
+          throw new RuntimeArtifactAttestationError(
+            'artifact-entry-unsupported',
+            `sage shell: ambient metadata name is not a regular file: ${artifactPath}`,
+          )
+        }
+        continue
+      }
+      observed.set(name, entry)
       if (entry.isDirectory()) {
         await visit(path)
       } else if (entry.isFile()) {
@@ -690,13 +728,27 @@ async function scanPaths(profileDir: string, normalizeRoot: string): Promise<Sca
       }
     }
     const namesAfter = (await readdir(directory)).sort(compareStrings)
+    const subjectNamesAfter = namesAfter.filter((name) => !AMBIENT_METADATA_NAMES.has(name))
     const after = await lstat(directory, { bigint: true })
-    if (!after.isDirectory() || !sameSnapshot(before, after)
-      || JSON.stringify(namesAfter) !== JSON.stringify(namesBefore)) {
+    if (!sameDirectoryIdentity(before, after)
+      || JSON.stringify(subjectNamesAfter) !== JSON.stringify(subjectNamesBefore)) {
       throw new RuntimeArtifactAttestationError(
         'artifact-tree-changed',
         `sage shell: installed artifact directory changed while it was inspected: ${directory}`,
       )
+    }
+    for (const [name, first] of observed) {
+      const again = await lstat(join(directory, name), { bigint: true })
+      // A directory only has to keep its identity: its own stat moves whenever a child is
+      // written, and the child is checked in its own turn. Files and symlinks keep the strict
+      // snapshot, so replacing one with a fresh inode cannot hide behind the ambient tolerance.
+      const stable = again.isDirectory() ? sameDirectoryIdentity(first, again) : sameSnapshot(first, again)
+      if (!stable) {
+        throw new RuntimeArtifactAttestationError(
+          'artifact-tree-changed',
+          `sage shell: installed artifact entry was replaced while the tree was inspected: ${portablePath(profileDir, join(directory, name))}`,
+        )
+      }
     }
   }
 

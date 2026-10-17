@@ -10,7 +10,7 @@
  *  count, and throws on unreadable directories so the normalization itself cannot hide a real
  *  problem. The callers log the count in the same style as the pnpm-link-farm cleanup.
  */
-import { readdirSync, rmSync, statSync } from 'node:fs'
+import { lstatSync, readdirSync, rmSync } from 'node:fs'
 import { join } from 'node:path'
 
 const MACOS_METADATA_NAMES = new Set(['.DS_Store'])
@@ -20,10 +20,13 @@ export function removeMacosMetadata(root) {
   const visit = (directory) => {
     for (const entry of readdirSync(directory)) {
       const path = join(directory, entry)
-      const status = statSync(path) // throws on unreadable entries: normalization must not guess
+      // lstat, not stat: a symlink wearing an ambient name must not be followed, and must
+      // not be deleted either. The runtime scanner tolerates the exact name only as a regular
+      // file (ADR-0167 D7), so the stripper keeps the same shape rule.
+      const status = lstatSync(path) // throws on unreadable entries: normalization must not guess
       if (status.isDirectory()) {
         visit(path)
-      } else if (MACOS_METADATA_NAMES.has(entry)) {
+      } else if (status.isFile() && MACOS_METADATA_NAMES.has(entry)) {
         rmSync(path)
         removed += 1
       }

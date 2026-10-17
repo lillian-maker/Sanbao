@@ -3433,6 +3433,24 @@
             "目录和全树稳定性复验",
             "外部副作用由后续 policy/provenance/sandbox 处理"
           ]
+        },
+        {
+          "id": "D7",
+          "text": "（2026-10-17 修订）精确名 .DS_Store 且形状为 regular file 的条目，在 node_modules/** 任意深度从 entries 中排除，不进入 artifactSetDigest，也不进入 installerMetadataDigest。",
+          "constraints": [
+            "只容忍 regular file 形状：同名目录 / symlink / 特殊文件仍抛 artifact-entry-unsupported",
+            "禁止 glob 与正则：.DS_Store.bak、._* 等近名仍进入 entries",
+            "含与不含 ambient metadata 的干净树 digest 相同"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "（2026-10-17 修订）目录稳定性判据从「stat 全等」改为「目录身份（dev/ino/mode）+ 过滤后的 entry 名单全等」。",
+          "constraints": [
+            "不再比较目录 size / nlink / mtimeNs / ctimeNs",
+            "文件与 symlink 的 sameSnapshot 判据不变",
+            "扫描窗口内加又删的瞬时改动不再被目录时间戳捕获 —— 显式取舍"
+          ]
         }
       ]
     },
