@@ -24,6 +24,10 @@ const CLASSIFICATIONS = new Set(['accepted', 'deferred', 'refused', 'unknown', '
 const BLOCKERS = new Set([
   'identity-signed-out',
   'no-active-matter',
+  'matter-list-empty',
+  'matter-list-unreadable',
+  'no-default-link',
+  'context-select-refused',
   'no-trusted-workspace',
   'no-send-request-observed',
   'state-unavailable',
@@ -38,6 +42,8 @@ interface ProbeResult {
   readonly typed: boolean
   readonly sendRequest: { readonly status?: number, readonly body?: unknown } | null
   readonly receipt: Record<string, unknown> | null
+  readonly dialogStub?: { readonly installed?: boolean, readonly calls?: number } | null
+  readonly adopt?: Record<string, unknown> | null
   readonly classification: string | null
   readonly blockers: ReadonlyArray<{ readonly id: string, readonly reason: string }>
   readonly cleanup: { readonly hostExitRequested: boolean, readonly forceExitUsed?: boolean }
@@ -49,6 +55,16 @@ async function freshRoot(): Promise<string> {
   const root = await mkdtemp(join(parent, 'sage-desktop-send-'))
   await chmod(root, 0o700)
   return root
+}
+
+/** The workspace the probe adopts. Kept outside the data root: a data root is never a workspace. */
+async function freshWorkspace(root: string): Promise<string> {
+  const parent = realpathSync(tmpdir())
+  const workspace = await mkdtemp(join(parent, 'sage-desktop-send-ws-'))
+  await chmod(workspace, 0o700)
+  expect(realpathSync(workspace)).toBe(workspace)
+  expect(workspace.startsWith(root)).toBe(false)
+  return workspace
 }
 
 function materialize(root: string): void {
@@ -63,12 +79,13 @@ function materialize(root: string): void {
   }
 }
 
-async function runProbe(root: string): Promise<{ code: number | null, signal: NodeJS.Signals | null, result: ProbeResult, stderr: string }> {
+async function runProbe(root: string, workspace: string): Promise<{ code: number | null, signal: NodeJS.Signals | null, result: ProbeResult, stderr: string }> {
   return new Promise((resolve, reject) => {
     const env = {
       ...process.env,
       SAGE_ROOT: root,
       SAGE_SEND_PROBE_ROOT: root,
+      SAGE_SEND_PROBE_WORKSPACE: workspace,
       SAGE_TRIAL_MODE: '1',
     }
     delete env.ELECTRON_RUN_AS_NODE
@@ -106,6 +123,7 @@ describe('P1-T13 real desktop send probe', () => {
   it('boots the real app in a fresh 0700 root and records a determinate send outcome', async () => {
     buildProductionLibrary()
     const root = await freshRoot()
+    const workspace = await freshWorkspace(root)
     try {
       const info = await lstat(root)
       expect(info.isSymbolicLink()).toBe(false)
@@ -113,7 +131,7 @@ describe('P1-T13 real desktop send probe', () => {
       expect(realpathSync(root)).toBe(root)
 
       materialize(root)
-      const { code, signal, result, stderr } = await runProbe(root)
+      const { code, signal, result, stderr } = await runProbe(root, workspace)
       console.log('P1-T13 probe result:', JSON.stringify(result))
       const diagnostics = `\nprobe stderr:\n${stderr}`
 
@@ -123,6 +141,9 @@ describe('P1-T13 real desktop send probe', () => {
       expect(signal, diagnostics).toBeNull()
       expect(code, diagnostics).toBe(0)
       expect(result.cleanup.hostExitRequested).toBe(true)
+      // The only stubbed seam is the OS modal. If the stub never answered the adopt title, the
+      // reading below describes a root that never had a workspace, and that must be visible.
+      expect(result.dialogStub?.installed, diagnostics).toBe(true)
       expect(result.classification, diagnostics).not.toBeNull()
       expect(CLASSIFICATIONS.has(result.classification ?? ''), String(result.classification)).toBe(true)
       for (const blocker of result.blockers) {
@@ -138,6 +159,7 @@ describe('P1-T13 real desktop send probe', () => {
       expect(orphanLines(root), 'orphan processes tied to the probe root').toEqual([])
     } finally {
       await rm(root, { recursive: true, force: true })
+      await rm(workspace, { recursive: true, force: true })
     }
   }, 240_000)
 })

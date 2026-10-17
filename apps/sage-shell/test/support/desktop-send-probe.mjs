@@ -11,11 +11,20 @@
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog } from 'electron'
 
 const root = process.env.SAGE_SEND_PROBE_ROOT
 if (root === undefined || root.length === 0) throw new Error('SAGE_SEND_PROBE_ROOT is required')
 process.env.SAGE_ROOT = root
+
+/**
+ * The native directory picker is the only OS seam stubbed: `dialog.showOpenDialog` answers the
+ * adopt title with this workspace. The path comes from the probe's own process environment, i.e.
+ * the main side — never from the renderer — so the adopt route still runs its full chain
+ * (authorize -> realpath -> stat -> access -> Host workspace/create -> fresh fold). Only the
+ * human click in a modal that CDP cannot reach is replaced.
+ */
+const workspaceDir = process.env.SAGE_SEND_PROBE_WORKSPACE
 
 const { ensureSageDirectoriesSync, resolveSagePaths } = await import('../../lib/profile/paths.js')
 const paths = resolveSagePaths({ home: homedir(), platform: process.platform, root })
@@ -39,6 +48,8 @@ const evidence = {
   typed: false,
   sendRequest: null,
   receipt: null,
+  dialogStub: null,
+  adopt: null,
   classification: null,
   blockers: [],
   cleanup: { hostExitRequested: false, forceExitUsed: false },
@@ -93,6 +104,24 @@ async function pointOf(selector) {
     return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
   })()`)
 }
+
+async function clickLabelField(label, text) {
+  const point = await evaluate(`(() => {
+    const label = ${JSON.stringify(label)};
+    const field = [...document.querySelectorAll('label')].find((node) => (node.textContent ?? '').includes(label));
+    const input = field?.querySelector('textarea, input');
+    if (!input) throw new Error('Missing field: ' + label);
+    input.scrollIntoView({ block: 'center' });
+    const r = input.getBoundingClientRect();
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 };
+  })()`)
+  await command('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
+  await command('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 })
+  await delay(40)
+  await command('Input.insertText', { text })
+  await delay(60)
+}
+
 async function clickSelector(selector) {
   const point = await pointOf(selector)
   await command('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
@@ -120,6 +149,52 @@ async function installRecorder() {
   })()`)
 }
 const readRecorder = () => evaluate(`window.__sageSendProbe ?? []`)
+
+/** Answer exactly the adopt title with the probe's own workspace; leave every other dialog real.
+ *  The adopt route still runs authorize -> realpath -> stat -> access -> Host create -> fold. */
+function installDialogStub() {
+  evidence.dialogStub = { installed: false, calls: 0 }
+  if (workspaceDir === undefined || workspaceDir.length === 0) return
+  try {
+    const original = dialog.showOpenDialog.bind(dialog)
+    dialog.showOpenDialog = async (...args) => {
+      const options = args.length === 1 ? args[0] : args[1]
+      if (options !== null && typeof options === 'object' && options.title === '选择已有目录作为工作区') {
+        evidence.dialogStub.calls += 1
+        return { canceled: false, filePaths: [workspaceDir] }
+      }
+      return original(...args)
+    }
+    evidence.dialogStub.installed = true
+  } catch (error) {
+    evidence.dialogStub.error = String(error?.message ?? error).slice(0, 200)
+  }
+}
+
+/** Drive the product's own adopt button; the receipt is the route's real answer. */
+async function adoptViaProduct() {
+  const before = await readState()
+  const known = Array.isArray(before?.workspaces?.entries) ? before.workspaces.entries.length : 0
+  await clickSelector('button[aria-label="工作区"]').catch(() => {})
+  await delay(200)
+  const entry = await evaluate(`document.querySelector('button[aria-label="接入工作区"]') !== null`).catch(() => false)
+  if (!entry) { evidence.adopt = { attempted: false, reason: 'adopt-entry-missing', known }; return false }
+  await clickSelector('button[aria-label="接入工作区"]')
+  const end = Date.now() + 20_000
+  while (Date.now() < end) {
+    const current = await readState()
+    const count = Array.isArray(current?.workspaces?.entries) ? current.workspaces.entries.length : 0
+    if (count > known) {
+      const notice = await evaluate(`document.querySelector('.workspace-note')?.textContent ?? null`).catch(() => null)
+      evidence.adopt = { attempted: true, known, count, dialogCalls: evidence.dialogStub?.calls ?? 0, notice }
+      return true
+    }
+    await delay(150)
+  }
+  const notice = await evaluate(`document.querySelector('.workspace-note')?.textContent ?? null`).catch(() => null)
+  evidence.adopt = { attempted: true, known, count: known, dialogCalls: evidence.dialogStub?.calls ?? 0, notice: notice ?? null, outcome: 'workspace-count-unchanged' }
+  return false
+}
 
 function classify(state) {
   const matter = state?.matter ?? null
@@ -161,6 +236,7 @@ function classify(state) {
 }
 
 async function run() {
+  installDialogStub()
   await import('../../lib/main/index.js')
   await app.whenReady()
   const target = await waitForWindow(60_000)
@@ -177,9 +253,115 @@ async function run() {
   evidence.state = state === null ? null : { service: state.service ?? null, activeContext: state.activeContext ?? null }
   if (state === null) { blocked('send', 'state-unavailable'); evidence.classification = 'blocked'; return }
   const surface = classify(state)
-  if (surface.active?.state !== 'active') { blocked('send', 'no-active-matter', evidence.submitSurface); evidence.classification = 'blocked'; return }
+  // P1-T17: before declaring no-active-matter, try the product's own selection entry. The roster
+  // lives on the workspace page; the button is a real control, so the probe clicks it for real.
+  if (surface.active?.state !== 'active') {
+    // A fresh trial root has no workspace at all. The real adopt entrance is the only product
+    // path that creates one, so drive it first; only the OS modal is answered by the stub.
+    if (workspaceDir !== undefined && workspaceDir.length > 0
+      && !(Array.isArray(state?.workspaces?.entries) && state.workspaces.entries.length > 0)) {
+      await adoptViaProduct()
+      const adopted = await readState()
+      if (adopted !== null) Object.assign(surface, classify(adopted))
+      evidence.stateAfterAdopt = adopted === null ? null : { workspaces: adopted.workspaces ?? null, activeContext: adopted.activeContext ?? null }
+    }
+    await clickSelector('button[aria-label="工作区"]').catch(() => {})
+    await delay(200)
+    evidence.dom = await evaluate(`(() => {
+      const buttons = [...document.querySelectorAll('button[aria-label^=\\"选择事项\\"]')];
+      return {
+        matterRows: document.querySelectorAll('.matter-row').length,
+        rosterPresent: document.querySelector('.matter-roster') !== null,
+        rosterText: document.querySelector('.matter-roster')?.textContent ?? null,
+        selectButtons: buttons.length,
+        selectEnabled: buttons.filter((button) => !button.disabled).length,
+        newMatterEntry: document.querySelector('button[aria-label=\\"新建事项\\"]') !== null,
+        activeButtons: [...document.querySelectorAll('button[aria-label=\\"当前事项\\"], button[aria-label^=\\"当前事项 \\"]')].length,
+      };
+    })()`).catch(() => null)
+    const readable = evidence.dom
+    if (readable !== null && readable.selectEnabled > 0) {
+      await clickSelector('button[aria-label^="选择事项"]').catch(() => {})
+      const end = Date.now() + 5000
+      while (Date.now() < end) {
+        const current = await readState()
+        if (current?.activeContext?.state === 'active') {
+          evidence.activeAfterSelect = {
+            activeContext: current.activeContext,
+            contextGeneration: current.activeContext?.contextGeneration ?? null,
+          }
+          break
+        }
+        await delay(100)
+      }
+    }
+    let after = await readState()
+    // Read the count from the post-adopt state: `state` was captured before the workspace existed.
+    const workspaceCount = Array.isArray(after?.workspaces?.entries) ? after.workspaces.entries.length : 0
+    if (after?.activeContext?.state !== 'active' && readable !== null
+      && readable.matterRows === 0 && readable.newMatterEntry && workspaceCount === 1) {
+      evidence.matterCreation = { attempted: true, workspaceCount }
+      try {
+        await clickSelector('button[aria-label="新建事项"]')
+        await delay(120)
+        await clickLabelField('目标', 'P1-T17 真机探针事项')
+        await clickLabelField('交付物', '一页结论')
+        await clickLabelField('责任', '探针操作员')
+        await clickSelector('button[aria-label="生成确认卡"]')
+        const cardEnd = Date.now() + 8000
+        let cardSeen = false
+        while (Date.now() < cardEnd) {
+          cardSeen = await evaluate(`document.querySelector('[aria-label="创建确认卡"]') !== null`).catch(() => false)
+          if (cardSeen) break
+          await delay(100)
+        }
+        evidence.matterCreation.cardSeen = cardSeen
+        if (cardSeen) {
+          await clickSelector('button[aria-label="确认创建事项"]')
+          const activeEnd = Date.now() + 10_000
+          while (Date.now() < activeEnd) {
+            after = await readState()
+            if (after?.activeContext?.state === 'active') break
+            await delay(150)
+          }
+          if (after?.activeContext?.state !== 'active') {
+            // A failed create must name its own cause: the panel renders one note per outcome.
+            evidence.matterCreation.panel = await evaluate(`(() => ({
+              notes: [...document.querySelectorAll('.new-matter-note')].map(n => n.textContent),
+              cardPresent: document.querySelector('[aria-label="创建确认卡"]') !== null,
+              reconcilePresent: document.querySelector('button[aria-label="核对创建结果"]') !== null,
+              linkNote: document.querySelector('.link-note')?.textContent ?? null,
+              bodyNote: [...document.querySelectorAll('[role="status"]')].map(n => n.textContent).slice(0, 6),
+            }))()`).catch(() => null)
+          }
+        }
+      } catch (error) {
+        evidence.matterCreation.error = String(error?.message ?? error).slice(0, 200)
+      }
+    }
+    evidence.stateAfterSelect = after === null ? null : { activeContext: after.activeContext ?? null }
+    if (after?.activeContext?.state !== 'active') {
+      const reason = readable === null ? 'state-unavailable'
+        : readable.matterRows === 0 && !readable.rosterPresent ? 'matter-list-unreadable'
+          : readable.selectButtons === 0 && readable.matterRows === 0 ? 'matter-list-empty'
+            : readable.selectButtons > 0 && readable.selectEnabled === 0 ? 'no-default-link'
+              : 'context-select-refused'
+      blocked('send', reason, { dom: readable, selectAttempted: readable !== null && readable.selectEnabled > 0, matterCreation: evidence.matterCreation ?? null })
+      evidence.classification = 'blocked'
+      return
+    }
+    Object.assign(surface, classify(after))
+  }
   if (surface.workspaceRoot === undefined || surface.workspaceRoot === '') {
     blocked('send', 'no-trusted-workspace', evidence.submitSurface); evidence.classification = 'blocked'; return
+  }
+
+  // The boot `runtime inventory` read is fire-and-forget; the compatibility step reads whatever
+  // variable it has left behind. A settable pre-wait makes the race observable instead of hidden.
+  const prewait = Number(process.env.SAGE_SEND_PROBE_PREWAIT_MS ?? '0')
+  if (Number.isFinite(prewait) && prewait > 0) {
+    evidence.prewaitMs = prewait
+    await delay(prewait)
   }
 
   // Real input: focus the textarea by a real click, insert text, then click the real send button.
