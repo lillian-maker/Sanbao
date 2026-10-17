@@ -269,22 +269,86 @@ Sage 侧无条件传 `-1` 才是错——它把一个同步游标常量成了「
    （`birth 17:34:18`）。含这 4 个文件时 `artifactSetDigest = sha256:6a458299…`，与声明不符。
 
 3. **它是竞态，不是脏文件**：`scanPaths` 在 `visit()` 里对每个目录取
-   `before`/`after` 两次 `lstat` 并比对 `readdir` 结果；`inspectInstalledArtifactSetInternal`
-   再跑两次 `scanOnce` 比对。macOS 在新建目录里写 `.DS_Store`
-   （目录 `birth 17:30:04` → `.DS_Store` `birth 17:30:04~17:30:16`）落在这些窗口内，
-   触发 `artifact-tree-changed`；若写完则触发 digest 不符。第 2 次的 `ENOTEMPTY` 是同一写入
-   者在 `rm -r` 期间重新落文件。
+   `before`/`after` 两次 `lstat` 并比对 `readdir` 结果（`runtime-artifact-attestation.ts:692-700`，
+   `sameSnapshot` 比 `mtimeNs`/`ctimeNs`，`:373-377`）。macOS 在新建目录里写 `.DS_Store`
+   （目录 `birth 17:30:04` → `.DS_Store` `birth 17:30:04~17:30:16`）落在该窗口内时，
+   触发 `artifact-tree-changed`；若写完再扫，则 `.DS_Store` 被哈希进 `entries`，
+   与 attestation 不符 → `artifact-set-digest-mismatch`（`:937-941`）。
+   第 2 次的 `ENOTEMPTY` 是同一写入者在 `rm -r` 期间重新落文件。
+
+**一处机制更正（2026-10-17 审计）**：本节原写「`inspectInstalledArtifactSetInternal`
+再跑两次 `scanOnce` 比对」——**该双扫描只在测试路径**。`inspectInstalledArtifactSet`
+（`:779` 定义、`:781` 内部调用）**无生产调用方**，只有 spec 用。
+所有生产入口走的都是 `inspectInstalledArtifactSetOnce`（`:760` 定义，`:826` 建、
+`:936` 验），单次扫描。**竞态在单次扫描内部的 `visit()` 窗口就成立**，不依赖双扫描。
 
 **为什么既有根没事**：`~/sage-p0-turn2-20261016` 的 generation 内也有 2 个 `.DS_Store`，
 但那份 profile 是更早激活的，attestation 覆盖的是写入后的稳定树。新根每次激活都重跑同一竞态。
 
+### 影响面（2026-10-17 独立审计，逐条经对抗验证）
+
+原文只写「首启」。实际同一条校验被 **7 个入口**调用，全部受影响：
+
+| # | 入口 | 位置 | 用户可见后果 | 级 |
+|---|---|---|---|---|
+| 1 | 打包版首启（fresh install） | `bundled-profile.ts:212` → `:262` verify | 白屏，启动失败 | high |
+| 2 | 升级激活（template manifest 不同） | `bundled-profile.ts:197` → `upgradeBundledProfile:296` → `:262` | 启动失败；旧树未换位（verify 在 swap 之前就抛） | high |
+| 3 | 事务清理 `finally` 的 `rm` | `bundled-profile.ts:226`（升级同形在 `:321`） | `force` 只压 ENOENT 不压 ENOTEMPTY；**清理抛错会覆盖主错误，也会让成功安装 reject** | high |
+| 4 | 打包生产 `produce-inputs` | `produce-inputs.mjs:513` 复制 → `:527` 删 `.DS_Store` | **删除发生在 digest 封印之后**；封印时刻若已有 `.DS_Store`，产物 digest 天然含它 | medium |
+| 5 | 打包门禁 `validate-inputs` | `validate-inputs.mjs:318` | 扫描期间落文件 → 打包构建失败 | medium |
+| 6 | 启动期 reconcile 采纳 | `profile-reconcile.ts:114` → `verifyAdoptable` | 吞异常后拒绝采纳，孤儿世代无法自动恢复 | medium |
+| 7 | 启动期 runtime inventory | `runtime-inventory.ts:405` | 每次读都验一次；`.DS_Store` 在激活面内 → `artifact-attestation-invalid` | medium |
+
+另：`materialize.ts:401`（dev 物化，low）与各 spec（low，不属用户可见流程）。
+
+**不受影响的三处**（已核实，避免误伤）：
+- `assertBundledProfileAdmissibleSync`（`bundled-profile.ts:147`）按名容忍 `.DS_Store`
+  （`TOLERATED_JUNK_NAMES`，`:111`）—— pristine admission 本身没问题，缺陷在其后的 attestation 扫描。
+- `dmg.sh` 无 `.DS_Store` 处理，也不在这里。
+- `INSTALLER_METADATA_PATHS`（`:34-37`）已特判两条 `node_modules` 元数据路径，
+  是**同一行走访里按名分流的既有先例**——修法可以照此扩，但要注意它分流进
+  `installerMetadataDigest` 而非 `entries`，语义不同。
+
 ### Green
+
+**行为判据**：
 
 - 在新裸根上（`mkdir -m 700`、pristine、无 symlink）首启出主窗，`.sage-generations` 出现
   `sage-0-1-0-build-1-arm64`，`profile reconcile` 报 `installed` 或 `existing`。
 - 同一前提下连续两次首启均成功（证明不是偶发）。
 - **positive control**：先在旧版（当前 HEAD）上复现失败，再在同一 root 上验成功；
   不得只凭「新版起来了」宣称修好。
+
+**测试覆盖（2026-10-17 审计实测的缺口）**：
+
+| 现状事实 | 位置 |
+|---|---|
+| 全套 test 中**没有任何 spec 在 artifact scan 期间注入并发写入者** | `bundled-profile.spec.ts:50` |
+| 相关测试根**全部建在系统 tmpdir 下**，没有 `$HOME` 下的测试根 —— Finder/Spotlight/iCloud 写入者根本不在测试树里 | `test/support/profile-fixtures.ts:21` |
+| 全套唯一写真实 `.DS_Store` 的用例只验 pristine admission，不验 artifact scan | `bundled-profile.spec.ts:85` |
+| 没有任何 spec 覆盖事务清理期间的并发写入（真机第 2 次失败正是 `ENOTEMPTY`） | `bundled-profile.ts:226` |
+| 没有任何 spec 用 packaged template 或 `app.isPackaged` 真启动；bootstrap 顺序只有字符串下标断言 | `desktop-entry.spec.ts:112` |
+| drift 用例只断言泛化 reject，**不锁错误码**；`artifact-*` 错误码在 test 目录零命中 | `runtime-artifact-attestation.spec.ts:306` |
+| 有真实 fresh root + 真实 activation（函数级），但 template 是合成的、树规模远小于真实 pnpm 树 | `bundled-profile.spec.ts:20` / `profile-fixtures.ts:65` |
+
+**因此回归测试必须满足**（缺一条即不算修好）：
+
+1. 让写入**落在 scan 窗口内**。窗口结构由 `scanPaths` 的 `readdir` before/after 比较确定
+   （`runtime-artifact-attestation.ts:658`、`:692`）。
+2. 同时断言：安装成功、pointer/generation 可读、安装后 verify 通过、
+   以及**持续写入下 cleanup 不抛 ENOTEMPTY**（`bundled-profile.ts:262`、`:226`）。
+3. **保留 tamper 围栏**：scan 期间出现的**非 junk** 新文件仍须 fail closed（`:692`）。
+
+**回归测试不得这样做**（这三种都属于把假绿包装成修复）：
+
+- 只在 attestation 生成**之前**放 `.DS_Store`。今天的 verify 会通过 —— 这是假绿陷阱
+  （`runtime-artifact-attestation.ts:671`）。
+- 只在 scan 之前**静态**预置 `.DS_Store`。今天会失败，但只加名字忽略名单就能把它变绿，
+  而**竞态仍未覆盖**（本清单 :293 的反例）。
+- mock 掉 verify/scan，或用「删 `.DS_Store`」「关 Spotlight」的方式取证（:291）。
+
+**一条既有先例可参考**：`packaging-sage/scripts/macos-metadata.mjs:1` 在**打包期**按名删除
+`.DS_Store`，证明该写入者在本机 iCloud/Finder 域内是已知问题；运行期 scan **没有复用**该归一化。
 
 ### 停止条件
 

@@ -90,4 +90,4 @@ source: human+ai
   且其树哈希与 v13 acceptance 记录逐位相等——恢复路径存在且可验证。
 - 本轮 P0 证据不受影响：全部取自 staging 隔离副本。
 - **机制缺口仍在**：仓内没有门禁阻止打包脚本写 `/Applications`。本轮只有文字约束，
-  即「用纪律守只有机制能守住的东西」（pitfalls-playbook P-02 形态）。该缺口未修。
+  即「用纪律守只有机制能守住的东西」（[pitfalls-playbook](../../../pitfalls-playbook.md) 的 [P-08](../../../pitfalls-playbook.md) 形态）。该缺口未修。

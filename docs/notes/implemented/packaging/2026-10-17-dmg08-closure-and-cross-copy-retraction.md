@@ -185,15 +185,19 @@ reply 长 2、attempt `succeeded`，而 `POST /.sage/session/history {action:'li
 - **P0-8b 的 probe 未登记入仓**：本轮由 `tmp/` 下临时脚本 + 手工序列完成，
   不在 `test/support` 名册里。plan:201 的第一选项要求「机制守代替纪律」——本腿做到了行为，
   未做到机制。
-- **三条腿仍只有 dmg-07 读数，这是目标缺口，不是一致性缺口**：
-  `B1-T2`、`P0-5-T4`、`P7-E1`。
+- **三条腿缺完整/通过的 dmg-08 读数，这是目标缺口，不是一致性缺口**：
+  `B1-T2`、`P0-5-T4`、`P7-E1`。三者在 dmg-08 上都已有尝试记录，但均非完整或通过读数：
+  `P0-5-T4-dmg08-result.json`（BLOCKED，RD-6）、
+  `B1-T2-dmg08-result.json`（PARTIAL，hash 基线已取、sign-out 未执行）、
+  `P7-E1-dmg08-result.json`（PARTIAL，判据 3 通过、判据 1/2/4 未跑）。
 
   已在新包重跑的是 A2-T5 / B2-T4 / OS-2 / P7-E2..E5 / P7-O2..O4；P0-8b 是新包产物。
   `P7-E1-result.json:7` 仍写 `machine = dmg-07 安装副本，pid 34597`；
   `P0-8a-dmg08-result.json:101` 也把 `P7-E1 / P7-E2..E5 在新包上的重跑` 列为 `not_run`
   （其中 E2..E5 已在其后补做，E1 未补）。
 
-  为什么是目标缺口：plan:203（Phase 4 退出判据）原文是「**所有腿在同一 copy/root 上落档**」。
+  为什么是目标缺口：plan 的 Phase 4「**退出判据**」段原文是「**所有腿在同一 copy/root 上落档、
+  证据脱敏（无 token/raw payload/机器路径）**」。
   三条腿不在 dmg-08 上，退出判据即不成立。ADR-0363 D3 的 constraints 同样写明
   `renderer readings not transferable`，P7-E1 属该条射程。
 
@@ -205,7 +209,7 @@ reply 长 2、attempt `succeeded`，而 `POST /.sage/session/history {action:'li
   | P0-5-T4 | **BLOCKED**：裸 fresh root 首启失败（新发现缺陷 RD-6，`.DS_Store` 与 artifact 树不变扫描的竞态），未供给相位一个入口都到不了 |
   | P7-E1 | 登录收敛四条判据（收敛耗时 / 无「未能送达」文案 / token 不入日志 / 重启 signed-out）需一次登出+重登；未执行 |
 
-  closure 必须按 plan:203 的末句处理：**按事实 blocked/skipped 并写明 code**，
+  closure 必须按该段的末句处理：**按事实 blocked/skipped 并写明 code**，
   或由用户显式豁免并写明豁免文本。不得以「一致性缺口」淡化。
 - **B1-T2 的 `claim_2_late_receipt_no_overwrite` 只是代码取证，不计真机通过**。
   原始记录 `B1-T2-result.json:39-40` 自己写明「按代码取证，未做真机写入」。
