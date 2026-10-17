@@ -89,6 +89,31 @@ describe('trial scope is decided by build identity, not by the environment alone
     })).toEqual({ mode: 'refused', reason: 'artifact-not-a-trial-build' })
   })
 
+  it('refuses a packaged build whose metadata has no trial marker', () => {
+    // End to end through the real reader: today the packaging chain writes no
+    // `product.trialBuild`, so every shipped artifact lands here. An environment variable must
+    // not be able to talk a production package into trial mode.
+    const root = temporaryRoot()
+    const metadataPath = join(root, 'sage-build.json')
+    writeFileSync(metadataPath, JSON.stringify({
+      schemaVersion: 4,
+      product: {
+        name: 'Sage',
+        bundleId: 'com.lute.sage',
+        version: '0.1.0',
+        build: '1',
+        architecture: 'arm64',
+        distribution: 'internal',
+      },
+    }))
+    expect(readArtifactTrialBuild(metadataPath)).toBe(false)
+    expect(resolveTrialScope({
+      isPackaged: true,
+      env: { SAGE_TRIAL_MODE: '1', SAGE_TRIAL_BUILD: '1' },
+      artifactTrialBuild: readArtifactTrialBuild(metadataPath),
+    })).toEqual({ mode: 'refused', reason: 'artifact-not-a-trial-build' })
+  })
+
   it('refuses a production build — the packaged case without SAGE_TRIAL_BUILD', () => {
     expect(resolveTrialScope({
       isPackaged: true,
