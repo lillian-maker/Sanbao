@@ -13005,6 +13005,39 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0373",
+      "title": "ADR-0373 · 默认桌面退役首页 hero 文案——矩阵 adapt 语义优先于原产品品牌区",
+      "status": "proposed",
+      "date": "2026-10-18",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "删除默认桌面首页的 h1 与问候语，保留 welcome-heading 容器与 TreeStamp，不重排布局。",
+          "constraints": [
+            "不自创新文案",
+            "不重新设计首页",
+            "保留既有装饰"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "判定依据是 QDR.P01.home.workspace 的 adapt 语义与 ADR-0259 引用的冻结语气；ADR-0259 字面射程仅旧 workbench。",
+          "constraints": [
+            "Note 必须写明射程证据行",
+            "原产品出处保留为历史事实"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "负向断言落在默认 desktop 的 desktop-page.spec；不在旧 renderer 的 ui-shell-visual.spec 增加恒绿断言。",
+          "constraints": [
+            "断言对象必须是默认 desktop",
+            "避免假绿"
+          ]
+        }
+      ]
     }
   ]
 }

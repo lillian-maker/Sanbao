@@ -1256,7 +1256,7 @@ function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], b
 }): ReactNode {
   const [tab, setTab] = useState<'会话' | 'Credits'>('会话')
   return <div className="welcome-content">
-    <div className="welcome-heading"><div><h1>不止于编程</h1><p>你好，欢迎来到 Sage。</p></div><TreeStamp /></div>
+    <div className="welcome-heading"><TreeStamp /></div>
     <div className="workspace-summary" aria-label={workspace.bound ? '当前绑定的workspace' : '工作区状态未知'}>
       <span className="workspace-mark"><Icon name="folder" size={14} /></span>
       {workspace.bound

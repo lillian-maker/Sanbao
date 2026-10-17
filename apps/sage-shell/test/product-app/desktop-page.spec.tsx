@@ -175,7 +175,10 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     for (const label of ['编程', '通用', '新任务', '搜索', '工作区', '知识中心', '站点', '自动化', '扩展', '账号与设置']) {
       expect(node(container, 'aside').textContent).toContain(label)
     }
-    expect(node(container, 'h1').textContent).toBe('不止于编程')
+    // P1-T7: the default desktop carries no hero copy; the observed brand line is retired here.
+    expect(container.querySelector('.welcome-heading h1')).toBeNull()
+    expect(container.textContent).not.toContain('不止于编程')
+    expect(container.textContent).not.toContain('你好，欢迎来到 Sage。')
     expect(container.querySelector('.welcome-content .activity-card')).not.toBeNull()
     expect(container.querySelector('.home-composer .composer textarea')).not.toBeNull()
     expect(container.querySelector('.composer-toolbar .composer-tools')).not.toBeNull()
@@ -184,6 +187,17 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     expect(container.textContent).not.toMatch(/paper-plane|292 Credits|原型虚构账号|三宝设计团队|UI 原型规划|demo\.html/)
     expect(document.documentElement.dataset.sageThemeEffective).toBe('unknown')
     expect(requests).not.toHaveBeenCalled()
+  })
+
+  it('renders no hero copy on the default desktop (P1-T7)', async () => {
+    const { container } = await mount(async () => snapshot())
+    // The observed Qoder brand line is retired from the default desktop; the matrix wants a
+    // matter workbench entry, and the frozen tone forbids display-level hero copy.
+    expect(container.querySelector('.welcome-heading h1')).toBeNull()
+    expect(container.textContent).not.toContain('不止于编程')
+    expect(container.textContent).not.toContain('你好，欢迎来到 Sage。')
+    // The brand stamp stays: this ticket removes copy, not the existing decoration.
+    expect(container.querySelector('.welcome-heading')).not.toBeNull()
   })
 
   it('renders a denial as blocked rather than signed-out, model readiness or an empty activity history', async () => {
@@ -311,7 +325,7 @@ describe('T01 composer has no business write authority', () => {
       expect(node(container, '.outstanding-feature').textContent).toContain('尚未接通')
       expect(node(container, 'aside').textContent).toContain('知识中心')
       click(button(container, '新任务'))
-      expect(node(container, 'h1').textContent).toBe('不止于编程')
+      expect(container.textContent).not.toContain('不止于编程')
       expect(node<HTMLTextAreaElement>(container, 'textarea').value).toBe('未提交的原文')
       expect(node(container, '.composer-local-note').textContent).toContain('草稿已保留')
     }
