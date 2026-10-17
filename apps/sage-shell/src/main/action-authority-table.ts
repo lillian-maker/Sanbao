@@ -45,6 +45,27 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'external-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
+  // P1-T4 (ADR-0370): stop/resume are control acts over the same governed session family. Their
+  // compatibility target / registry publication is still the open P0-5 ticket (effectClass,
+  // requiresDecision and publication text undecided), so this table entry is what lets the
+  // identity step evaluate them; it is not a runtime grant. Both change the model run (stop
+  // cancels it, resume replays already-admitted pending inputs), so they declare external-write.
+  // Neither asks for a per-action decision: stop is a withdrawal, and every input resume replays
+  // passed its own admission before it was queued.
+  'session.stop': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.stop',
+    actionScope: 'session.control',
+    effectClass: 'external-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'session.resume': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.resume',
+    actionScope: 'session.control',
+    effectClass: 'external-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
   // T05 prepare (ADR-0290): entering the first working revision is a local audit write. It
   // touches only the Sage-owned store, so it registers with a local-write class of its own —
   // a distinct grant from the external-write send it prepares for.

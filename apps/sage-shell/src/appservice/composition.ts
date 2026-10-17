@@ -387,6 +387,54 @@ function protectedEffectFailureCode(result: ProtectedEffectAdmissionResult): str
   return result.state === 'dispatched' ? 'protected-effect-outcome-unknown' : result.code
 }
 
+/** P1-T4 (ADR-0370): stop/resume are control acts over the session family, not published
+ *  compatibility targets. Their target / registry publication is still the open P0-5 ticket, so
+ *  the full protected-effect chain cannot pass for them: its target and registry steps have no
+ *  entry and would answer `protected-effect-unavailable` even for an authorized caller. The gate
+ *  here is the session family's own front authority chain (caller → context → candidate →
+ *  identity/policy); once it allows, the injected channel port performs the effect and owns every
+ *  named outcome. `dispatched` is unreachable without a dispatch step, and this helper never
+ *  claims it. A missing port is an assembly gap and answers with its own named code. */
+async function runSessionControl(
+  options: ServiceOptions,
+  operation: 'session.stop' | 'session.resume',
+  matterRef: string,
+  run: (() => Promise<SessionControlOutcome>) | undefined,
+  codes: { readonly unavailable: string, readonly failed: string },
+): Promise<SessionControlOutcome> {
+  const precheck = await admitSessionCorePrecheck({
+    intent: {
+      family: 'session-core',
+      requestId: randomUUID(),
+      operation,
+      candidate: { kind: 'matter', matterRef },
+      payload: {},
+    },
+    correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+    ports: options.protectedEffectPorts ?? {},
+  })
+  if (precheck.state !== 'allowed') {
+    return {
+      state: 'refused',
+      code: protectedEffectFailureCode(precheck),
+      paused: false,
+      drained: [],
+      consumed: [],
+      dispatched: [],
+    }
+  }
+  if (run === undefined) {
+    return { state: 'refused', code: codes.unavailable, paused: false, drained: [], consumed: [], dispatched: [] }
+  }
+  try {
+    return await run()
+  } catch {
+    // The effect may have landed before the throw (stop pauses before it cancels). Name the
+    // unsettled outcome instead of inventing a settled one; the next project read is authoritative.
+    return { state: 'refused', code: codes.failed, paused: false, drained: [], consumed: [], dispatched: [] }
+  }
+}
+
 async function admitMatterGovernanceProtectedEffect(
   options: ServiceOptions,
   operation: 'matter.admin.archive' | 'matter.admin.restore' | 'matter.admin.batch' | 'matter.admin.rename'
@@ -983,37 +1031,25 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async stopSession(request: { readonly matterRef: string }): Promise<Response> {
-      const admission = await admitSessionCoreProtectedEffect(
+      const stop = options.sessionStop
+      const outcome = await runSessionControl(
         options,
         'session.stop',
-        { kind: 'matter', matterRef: request.matterRef },
-        {},
+        request.matterRef,
+        stop === undefined ? undefined : () => stop({ matterRef: request.matterRef }),
+        { unavailable: 'session-stop-unavailable', failed: 'session-stop-failed' },
       )
-      const outcome: SessionControlOutcome = {
-        state: 'refused',
-        code: protectedEffectFailureCode(admission),
-        paused: false,
-        drained: [],
-        consumed: [],
-        dispatched: [],
-      }
       return serviceJson(outcome, 200)
     },
     async resumeSession(request: { readonly matterRef: string, readonly workspaceRoot: string }): Promise<Response> {
-      const admission = await admitSessionCoreProtectedEffect(
+      const resume = options.sessionResume
+      const outcome = await runSessionControl(
         options,
         'session.resume',
-        { kind: 'matter', matterRef: request.matterRef },
-        {},
+        request.matterRef,
+        resume === undefined ? undefined : () => resume({ matterRef: request.matterRef, workspaceRoot: request.workspaceRoot }),
+        { unavailable: 'session-resume-unavailable', failed: 'session-resume-failed' },
       )
-      const outcome: SessionControlOutcome = {
-        state: 'refused',
-        code: protectedEffectFailureCode(admission),
-        paused: false,
-        drained: [],
-        consumed: [],
-        dispatched: [],
-      }
       return serviceJson(outcome, 200)
     },
     async updatePendingInput(request): Promise<Response> {

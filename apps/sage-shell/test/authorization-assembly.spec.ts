@@ -16,10 +16,11 @@ describe('action authority table (WT-02D.2A)', () => {
   it('freezes the registered table and keeps every entry’s mapping pinned', () => {
     // The table grew from the fixture-anchored v1 entry to a second, custody-side entry
     // (ADR-0201), a third session-family entry (ADR-0275), the governed prepare write
-    // (ADR-0290), the six session-control rows (ADR-0317) and the four matter-governance rows
-    // (ADR-0320). The pin stays exact on purpose: a new action type must be a deliberate edit.
+    // (ADR-0290), the six session-control rows (ADR-0317), the two stop/resume control rows
+    // (ADR-0370) and the four matter-governance rows (ADR-0320). The pin stays exact on purpose:
+    // a new action type must be a deliberate edit.
     expect(Object.keys(ACTION_AUTHORITY_TABLE)).toEqual([
-      'start-attempt', 'create-matter', 'session.send', 'session.prepare',
+      'start-attempt', 'create-matter', 'session.send', 'session.stop', 'session.resume', 'session.prepare',
       'session.approval.answer', 'session.approval.withdraw',
       'session.pending.edit', 'session.pending.remove',
       'session.queue.edit', 'session.queue.remove',
@@ -48,6 +49,20 @@ describe('action authority table (WT-02D.2A)', () => {
       requiredRoleRef: 'role:owner',
       operation: 'session.send',
       actionScope: 'session.prompt',
+      effectClass: 'external-write',
+      requiresDecision: false,
+    })
+    expect(ACTION_AUTHORITY_TABLE['session.stop']).toEqual({
+      requiredRoleRef: 'role:owner',
+      operation: 'session.stop',
+      actionScope: 'session.control',
+      effectClass: 'external-write',
+      requiresDecision: false,
+    })
+    expect(ACTION_AUTHORITY_TABLE['session.resume']).toEqual({
+      requiredRoleRef: 'role:owner',
+      operation: 'session.resume',
+      actionScope: 'session.control',
       effectClass: 'external-write',
       requiresDecision: false,
     })

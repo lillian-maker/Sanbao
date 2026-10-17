@@ -120,7 +120,8 @@ describe('the session-family identity port (ADR-0275)', () => {
     await provision(paths, policy([SESSION_SEND_GRANT]))
     signIn(vault)
 
-    expect(await port(requestFor('session.stop'))).toEqual({ state: 'unavailable' })
+    // `session.plan-mode.switch` remains unregistered (ADR-0370 registered stop/resume only).
+    expect(await port(requestFor('session.plan-mode.switch'))).toEqual({ state: 'unavailable' })
     expect(readFileBytes).not.toHaveBeenCalled()
   })
 

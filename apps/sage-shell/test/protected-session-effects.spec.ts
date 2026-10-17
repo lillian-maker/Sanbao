@@ -64,6 +64,24 @@ const SESSION_SEND_GRANT = {
   requiresDecision: false,
 } as const
 
+/** P1-T4: stop/resume register their own operation grants; the scope is shared. */
+const SESSION_CONTROL_GRANTS = [
+  {
+    roleRef: 'role:owner',
+    operation: 'session.stop',
+    actionScope: 'session.control',
+    effectClass: 'external-write',
+    requiresDecision: false,
+  },
+  {
+    roleRef: 'role:owner',
+    operation: 'session.resume',
+    actionScope: 'session.control',
+    effectClass: 'external-write',
+    requiresDecision: false,
+  },
+] as const
+
 const vault = {
   status: () => 'signed-out' as const,
   snapshot: () => ({ status: 'signed-out' as const, displayName: null }),
@@ -474,12 +492,36 @@ describe('T05 first cut: the session family evaluates the real identity step (AD
     const granted = await temporaryAuthority([SESSION_SEND_GRANT])
     const harness = assemble({ active: true, authority: granted.wiring })
 
-    // `session.stop` has no registered entry yet: a prerequisite, not a denial — and no read.
-    expect(await (await post(harness.providers, '/.sage/session/stop', {
-      matterRef: 'matter:active',
+    // `session.plan-mode.switch` still has no registered entry: a prerequisite, not a denial —
+    // and no read.
+    expect(await (await post(harness.providers, '/.sage/session/plan-mode', {
+      active: true,
     })).json()).toMatchObject({ state: 'refused', code: 'protected-effect-unavailable' })
     expect(granted.reads()).toBe(0)
-    expect(harness.sessionStop).not.toHaveBeenCalled()
+  })
+
+  it('dispatches stop and resume through the channel port once the authority front allows', async () => {
+    const granted = await temporaryAuthority(SESSION_CONTROL_GRANTS)
+    const harness = assemble({ active: true, authority: granted.wiring })
+
+    expect(await (await post(harness.providers, '/.sage/session/stop', {
+      matterRef: 'matter:active',
+    })).json()).toEqual({
+      state: 'stopped', paused: true, drained: [], consumed: [], dispatched: [], code: null,
+    })
+    expect(harness.sessionStop).toHaveBeenCalledTimes(1)
+    expect(harness.sessionStop).toHaveBeenCalledWith({ matterRef: 'matter:active' })
+
+    expect(await (await post(harness.providers, '/.sage/session/resume', {
+      matterRef: 'matter:active', workspaceRoot: '/renderer/path',
+    })).json()).toEqual({
+      state: 'resumed', paused: false, drained: [], consumed: [], dispatched: [], code: null,
+    })
+    expect(harness.sessionResume).toHaveBeenCalledTimes(1)
+    expect(harness.sessionResume).toHaveBeenCalledWith({
+      matterRef: 'matter:active', workspaceRoot: '/renderer/path',
+    })
+    expectRawEffectsUntouched(harness.rawEffects)
   })
 })
 
