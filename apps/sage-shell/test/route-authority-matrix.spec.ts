@@ -123,17 +123,36 @@ describe('route authority truth matrix', () => {
       '/.sage/session/send',
       '/.sage/session/stop',
     ])
-    // The core admission slice uses the unavailable-first authority mode; the two conversion-precheck
-    // routes keep their own authority declarations (runCommand and prepare-only-bypass respectively)
-    // but record the same precheck fact in protectedAdmission.
+    // Three admitted slices share the protectedAdmission fact but carry distinct authority modes:
+    // - the core unavailable-first admission;
+    // - the two conversion-precheck routes (their runCommand / prepare-only authority stands);
+    // - the stop/resume front-authority control pair (ADR-0370).
     const CONVERSION_PRECHECK = new Set(['/.sage/draft/prepare-confirm', '/.sage/draft/convert'])
-    const coreAdmission = throughProtectedAdmission.filter((route) => !CONVERSION_PRECHECK.has(route.path))
+    const SESSION_CONTROL_FRONT_AUTHORITY = new Set(['/.sage/session/stop', '/.sage/session/resume'])
+    const coreAdmission = throughProtectedAdmission.filter((route) =>
+      !CONVERSION_PRECHECK.has(route.path) && !SESSION_CONTROL_FRONT_AUTHORITY.has(route.path))
     expect(coreAdmission.every((route) =>
       !route.runCommand.required
       && route.protectedAdmission?.required === true
       && route.currentAuthority.mode === 'protected-effect-admission-unavailable-first')).toBe(true)
     const precheckAdmission = throughProtectedAdmission.filter((route) => CONVERSION_PRECHECK.has(route.path))
     expect(precheckAdmission.every((route) => route.protectedAdmission?.required === true)).toBe(true)
+    const sessionControlAdmission = throughProtectedAdmission.filter((route) => SESSION_CONTROL_FRONT_AUTHORITY.has(route.path))
+    expect(sessionControlAdmission.map((route) => route.path).sort()).toEqual([
+      '/.sage/session/resume',
+      '/.sage/session/stop',
+    ])
+    expect(sessionControlAdmission.every((route) =>
+      !route.runCommand.required
+      && route.protectedAdmission?.required === true
+      && route.currentAuthority.mode === 'session-control-front-authority-admission')).toBe(true)
+    // The three groups must partition the full admitted set. A new protected route that falls into
+    // none of them fails here instead of passing silently.
+    expect([
+      ...coreAdmission.map((route) => route.path),
+      ...precheckAdmission.map((route) => route.path),
+      ...sessionControlAdmission.map((route) => route.path),
+    ].sort()).toEqual(throughProtectedAdmission.map((route) => route.path).sort())
     expect(throughContextSelection.map((route) => route.path)).toEqual(['/.sage/context/select'])
     expect(throughContextSelection.every((route) =>
       !route.runCommand.required
