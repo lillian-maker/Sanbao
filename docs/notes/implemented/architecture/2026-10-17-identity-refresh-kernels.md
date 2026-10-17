@@ -50,6 +50,13 @@ OIDC 授权窗口过期后，Sage 没有自动恢复路径：`TokenVault` 只保
 - main 组合：`createIdentitySessionManager({ vault, refresh: adapter.refreshSession, now, invalidate: invalidateActiveMatterContext })`；read-policy ledger 以 `sessionRef` 为键，新 ref 令旧条目不可达并在下次检查时剪除。
 - 保护性 effects（commands / protected-effect routes）仍走旧路径，**尚未接 freshness**；这是下一批，不能把本批读作“过期会话在所有入口都被拦截”。
 
+## 接线第二批（2026-10-17）
+
+- `appservice/identity-route-gate.ts`：纯函数 `shouldGateIdentity(pathname)`；只有 `/.sage/login`、`/.sage/logout`、`/.sage/bootstrap`、`/.sage/device-preferences` 豁免。login/logout 用于恢复身份；bootstrap/device-preferences 是本地投影，renderer 轮询它们，绝不能被变成网络刷新循环。
+- `main/index.ts` 的 `protocol.handle` 分支在 `handleSageServiceRequest` 之前统一调用 `identitySessions.ensureFresh()`；失败直接返回 `{code: identity-refresh-*, stage:'identity', retryable:false, correlation}`。读路由在 runner 内还会再查一次，manager 单飞使其在已 fresh 时为零网络。
+- 覆盖范围：所有 `/.sage/*` 产品命令与读路由（含 protected-effect 家族、SSE）。
+- 仍未接线：`/.sage/bootstrap` 的 `lastIdentityFailure` 字段与 renderer 的“重新登录”提示文案；失败时产品目前显示 blocked 原因码。
+
 ## Verification
 
 - `pnpm --dir apps/sage-shell typecheck`：exit 0。
@@ -58,5 +65,6 @@ OIDC 授权窗口过期后，Sage 没有自动恢复路径：`TokenVault` 只保
 - `test/identity-session-manager.spec.ts`：7 passed（单飞、新 ref、无 token 清除、拒绝清除、superseded、身份变化、无新 id_token）。
 - `test/identity-freshness-gate.spec.ts`：4 passed（拒绝具名码/空 code 回落、fresh 放行、无 freshness 时行为不变）。
 - 读路径回归：`read-policy-allowed-path`、`projection-read-production`、`appservice-route-fixture`、desktop session/page：143 passed。
+- `test/identity-route-gate.spec.ts`：3 passed（命令/读路由全部 gated；四个豁免；前缀外不误判）。
 - 全量：`2470 passed | 1 failed | 1 skipped`；唯一失败 `desktop-experts-window.spec.ts`（单跑 5580ms 通过，5s 默认超时，高负载 flake，非本批文件）。
 - 未运行：真实 Logto 登录与刷新；Electron 产品路径；打包版重启 signed-out。

@@ -91,6 +91,7 @@ import { randomBytes, randomUUID } from 'node:crypto'
 import { createProductionAdapter } from './oidc-runtime.js'
 import { createTokenVault } from './token-vault.js'
 import { createIdentitySessionManager } from './identity-session-manager.js'
+import { shouldGateIdentity } from '../appservice/identity-route-gate.js'
 import { createIdentityRegistry } from './identity-registry.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from './app-service.js'
 import { createCredentials } from './instance-credential.js'
@@ -1159,7 +1160,7 @@ async function main(paths: SagePaths): Promise<void> {
     invalidate: invalidateActiveMatterContext,
   })
 
-  protocol.handle(SCHEME, (request) => {
+  protocol.handle(SCHEME, async (request) => {
     const url = new URL(request.url)
     const route = routeSchemeRequest(url)
     if (route.target === 'reject') return Promise.resolve(new Response(null, { status: 404 }))
@@ -1497,6 +1498,20 @@ async function main(paths: SagePaths): Promise<void> {
           now: () => new Date().toISOString(),
         },
       })
+      // A3: one freshness gate in front of every product route except login/logout/bootstrap/
+      // device-preferences. Reads are also gated inside the projection runner; the manager's
+      // single-flight makes the second check free when the session is already fresh.
+      if (callerBinding !== null && shouldGateIdentity(url.pathname)) {
+        const fresh = await identitySessions.ensureFresh()
+        if (fresh.state !== 'fresh') {
+          return new Response(JSON.stringify({
+            code: fresh.code ?? 'identity-refresh-unavailable',
+            stage: 'identity',
+            retryable: false,
+            correlation: callerBinding.correlation,
+          }), { status: 200, headers: { 'content-type': 'application/json' } })
+        }
+      }
       return handleSageServiceRequest(request, { callerBinding, providers })
     }
     return serveDesktopDocument(request) ?? host.fetch(request)
