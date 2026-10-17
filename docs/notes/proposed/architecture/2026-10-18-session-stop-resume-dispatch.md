@@ -41,7 +41,7 @@ source: human+ai
 - 两操作不做 target / compatibility / registry / preflight 复核；publication 仍是 P0-5 未裁定项。
 - 组织 policy 必须提供 `session.stop` / `session.resume` 两条 grant（字段与上表完全一致），否则 identity 步骤答 `protected-effect-denied`。
 - 真实长任务停止、resume 顺序派发与重启回读尚未在安装副本验收。
-- **已知未修（不在本票写集）**：`session-channel.ts` 的 resume 在 `session/prompt` 抛错（例如 `bridge-result-unknown` / `bridge-host-lost`）时不会 revert 已 `beginDispatch` 的项，该项停在 `dispatching`，后续 resume 不再选中它；需单独票修复 Host。本票只把该失败如实报为 `session-resume-outcome-unknown`。
+- **已知未修（不在本票写集）**：`session-channel.ts` 的 resume 在 `session/prompt` 抛错（例如 `bridge-result-unknown` / `bridge-host-lost`）时不会 revert 已 `beginDispatch` 的项，该项停在 `dispatching`，后续 resume 不再选中它；需单独票修复 Host。本票只把该失败如实报为 `protected-effect-outcome-unknown`。
 
 ## 验证读数
 
