@@ -29,7 +29,16 @@ source: human+ai
 
 **Owner**：policy / route writer。**依赖**：无。**Allowed files**：`docs/adr/ADR-0352.md`、`docs/adr/README.md`、`docs/notes/implemented/security/2026-10-15-fresh-root-provisioning-p0-5-t3.md`、`docs/adr/decisions.json`（重生成）。
 
-**状态（2026-10-16）**：**已落地**。ADR-0352 正文、机器可读块、README 索引、decisions.json 四者已改为「39 条 = 29 表内 + 10 表外惰性」，D2 标题改为「样例是授权表的超集」。以下 Red 保留为**历史读数**。
+**状态（2026-10-16）**：~~已落地~~。ADR-0352 正文、机器可读块、README 索引、decisions.json 四者当时已改为「39 条 = 29 表内 + 10 表外惰性」。
+
+**状态（2026-10-18）**：**历史修复已漂移；当前不通过。** 自 2026-10-16 起 `ACTION_AUTHORITY_TABLE` 已增至 **31** 条 operation（`session.stop` 与 `session.resume` 由表外进入表内，见 `apps/sage-shell/src/main/action-authority-table.ts:54`、`:61`）。当前真实分项：
+
+- 表内：**31**
+- 表外非 read：**8**（`attachment.cancel`、`attachment.upload`、`session.clarification.answer`、`session.clarification.withdraw`、`session.correction`、`session.plan-mode.enter`、`actions.prepare`、`generic-action`）
+- 读取 grant：**19**
+- 合计：**31 + 8 + 19 = 58**
+
+而 ADR-0352（`:19`、`:40`、`:105`、`:107`）与 P0-5-T3 Note 仍写「29 表内 + 10 表外」。三者不一致。以下 Red 保留为**历史读数**；新增的验收要求见本节末。
 
 **Red**（2026-10-15 第一手核实）：
 
@@ -44,6 +53,13 @@ source: human+ai
 **验收**：给出 `python3` 解析 `ACTION_AUTHORITY_TABLE` 键数与 Note `grants` 数组长度的命令输出；`pnpm run gate` 的 `adr-index` / `adr-note-links` / `adr-agent-records` 三项绿。
 
 **停止条件**：靠改数字让四者表面一致，而不先确定「哪些 operation 是实例级权威的一部分」这一语义问题。
+
+**验收（2026-10-18 追加）**：必须机器对账三者，只改数字不算修复。
+
+1. `ACTION_AUTHORITY_TABLE` 的键集：`grep -cE "^  '[^']+': Object\.freeze\(\{" apps/sage-shell/src/main/action-authority-table.ts` → **31**。
+2. P0-5-T3 Note 的 grants operation 集合（`docs/notes/implemented/security/2026-10-15-fresh-root-provisioning-p0-5-t3.md`）与表内键集逐项比对：表内 **31** 全命中、表外 **8** 具名、读取 **19** 独立成组，合计 **58**。
+3. ADR-0352 的分项（`:19`、`:40`、`:105`、`:107`）与上述两组一致，不得保留「29 + 10」。
+4. 对账脚本必须打印三组集合的差集；差集非空即失败。仅让三方数字相同而集合不同，不算通过。
 
 ---
 
@@ -201,12 +217,13 @@ source: human+ai
 
 六条**互不依赖**，可并行。原建议顺序：**RD-6 → RD-4 → RD-1 → RD-2 → RD-3 → RD-5**（RD-5 与 C1 会话历史 UI 强相关，应在其前落地）。
 
-**2026-10-18 现状**：六条**全部已落地**——RD-1（2026-10-16）、RD-2（P1-T48）、RD-3、RD-4、RD-5（`5ddec07e`）、RD-6（`7f050af9`）。**未完成的是验收，不是修复**：
+**2026-10-18 现状**：**五条已落地；RD-1 再次漂移，未通过**——RD-2（P1-T48）、RD-3、RD-4、RD-5（`5ddec07e`）、RD-6（`7f050af9`）已落地；RD-1 的 2026-10-16 修复已随 `ACTION_AUTHORITY_TABLE` 增至 31 条 operation 而失效（当前真实分项 31 + 8 + 19 = 58，ADR-0352 与 Note 仍写 29 + 10）。
 
+- RD-1 未通过：需按本票 RD-1 节的 2026-10-18 验收要求做机器对账，只改数字不算修复。
 - RD-6 三条真机验收未运行：并发写入阶段的 `accept-dmg`、重出 DMG 后的新裸根首启、整条打包链重跑。
 - RD-3、RD-5 的验收证据是仓内既有读数（`tmp/outputs/` 与 spec），本票未重跑真机腿。
 
-原排序建议 **RD-6 → RD-4 → RD-1 → RD-2 → RD-3 → RD-5** 已完成，保留作历史。
+原排序建议 **RD-6 → RD-4 → RD-1 → RD-2 → RD-3 → RD-5** 已执行过一轮，保留作历史；RD-1 需重开验收。
 
 - RD-6 的真机验收最优先：它是本清单里唯一阻断发行路径的缺陷——**条件性竞态**，外部 `.DS_Store`
   写入落在 artifact 树不变扫描窗口内时，新装用户首启失败。同一 dmg-08 在仓内路径的
