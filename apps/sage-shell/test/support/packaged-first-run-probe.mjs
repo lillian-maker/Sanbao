@@ -213,9 +213,12 @@ function failureCodeOf(body, fallback) {
   if (body !== null && typeof body === 'object') {
     if (typeof body.code === 'string' && body.code !== '') {
       evidence.code = body.code
+      // 能力探测：当前 `SessionSendOutcome`（contracts.ts:966）只有 `{state, code}`，不含
+      // `stage`，所以这一行当前恒不命中。契约扩展后自动生效，不需要再改这里。
       if (typeof body.stage === 'string' && body.stage !== '') evidence.admissionStage = body.stage
       return body.code
     }
+    // 同上：契约扩展后自动生效，当前恒不命中。
     if (typeof body.stage === 'string' && body.stage !== '') return `${fallback}:${body.stage}`
   }
   return fallback
