@@ -13217,6 +13217,17 @@
             "interrupted migration resumes",
             "never both paths hold the file"
           ]
+        },
+        {
+          "id": "D5",
+          "text": "工作区采用在第二次 canonical 解析之后、任何 Host 调用之前，用同一条双向判据对 canonical 候选与 canonical 数据根重查重叠；重叠即 workspace-overlaps-sage-root 且 Host 零调用。sageRoot 由端口注入，不从环境变量读。",
+          "constraints": [
+            "canonical paths on both sides",
+            "reuse overlapsDataRoot",
+            "named code",
+            "no Host call on refusal",
+            "port injection not env"
+          ]
         }
       ]
     }

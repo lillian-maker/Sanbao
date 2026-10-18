@@ -4,6 +4,7 @@
 import { isAbsolute } from 'node:path'
 
 import type { WorkspaceAdoptOutcome, WorkspaceListStatus } from '../appservice/contracts.js'
+import { overlapsDataRoot } from './trial-mode.js'
 
 /** The bridge's answer shape, as far as this module is concerned. */
 export type BridgeAnswer = { readonly ok: true; readonly result: unknown } | { readonly ok: false; readonly code: string }
@@ -27,6 +28,10 @@ export interface WorkspaceAdoptionPorts {
   readonly access: (path: string) => Promise<void>
   readonly readWorkspaces: () => Promise<WorkspaceListStatus>
   readonly authorize: () => Promise<{ readonly state: 'allowed', readonly binding: string } | { readonly state: 'refused', readonly code: string }>
+  /** The Sage data root. The adoption flow re-checks overlap against it AFTER its own canonical
+   *  resolution — the trial picker checked the raw candidate, and a symlink can be re-pointed
+   *  between the two resolutions. Injected, never read from the environment. */
+  readonly sageRoot: string
 }
 
 function asAnswer(value: unknown): BridgeAnswer {
@@ -84,6 +89,19 @@ export function createWorkspaceAdoption(
         await ports.access(canonical)
       } catch {
         return { state: 'refused', code: 'workspace-directory-unavailable' }
+      }
+      // ADR-0371 D7: the trial picker judged the RAW candidate and handed it over unchanged; the
+      // canonical path above is what actually reaches Host. A symlink re-pointed between the two
+      // resolutions would otherwise walk the workspace boundary into Sage's own storage, so the
+      // overlap rule runs again on physical paths. Both directions, same predicate as the picker.
+      let physicalRoot: string
+      try {
+        physicalRoot = await ports.realpath(ports.sageRoot)
+      } catch {
+        return { state: 'refused', code: 'workspace-root-unavailable' }
+      }
+      if (overlapsDataRoot(canonical, physicalRoot)) {
+        return { state: 'refused', code: 'workspace-overlaps-sage-root' }
       }
       const before = await ports.readWorkspaces()
       if (before.state !== 'read' || before.frames === 0 || before.unapplied > 0) {

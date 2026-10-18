@@ -1,8 +1,14 @@
+import { constants as fsConstants, mkdirSync, mkdtempSync, rmSync, symlinkSync } from 'node:fs'
+import { access, realpath, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createWorkspaceAdoption, type WorkspaceAdoptionPorts } from '../src/main/workspace-adoption.js'
+import { decideTrialWorkspace } from '../src/main/trial-mode.js'
 import { renderSageDocument } from '../src/product/renderer.js'
 import { withProjectionReadTestAdmission } from './support/projection-read-test-runner.js'
 
@@ -42,10 +48,12 @@ afterEach(() => {
 
 const adoptedAnswer = { ok: true, result: { workspace: { workspaceId: 'ws-1', path: '/Users/someone/project', title: 'project', createdAt: '2026-10-02T00:00:00Z' } } }
 const canonicalPath = '/Users/someone/project'
+const SAGE_ROOT = '/sage/data/root'
 const workspaceRow = { workspaceId: 'ws-1', path: canonicalPath, title: 'project', sessionCount: 0, createdAt: '2026-10-02T00:00:00Z', updatedAt: '2026-10-02T00:00:00Z' }
 function nativePorts(override: Partial<WorkspaceAdoptionPorts> = {}): WorkspaceAdoptionPorts {
   let reads = 0
   return {
+    sageRoot: SAGE_ROOT,
     pickDirectory: async () => ({ state: 'picked', path: canonicalPath }),
     realpath: async (path) => path,
     stat: async () => ({ isDirectory: () => true }),
@@ -64,6 +72,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let picked = false
     const adopt = createWorkspaceAdoption(bridge.call, nativePorts({
+      sageRoot: SAGE_ROOT,
       pickDirectory: async () => { picked = true; return { state: 'picked', path: canonicalPath } },
       authorize: async () => ({ state: 'refused', code: 'workspace-authority-unavailable' }),
     }))
@@ -75,6 +84,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
   it('uses the main-owned picker and cancels without a Host call or a workspace write', async () => {
     const bridge = recordingBridge({})
     const adopt = createWorkspaceAdoption(bridge.call, {
+      sageRoot: SAGE_ROOT,
       pickDirectory: async () => ({ state: 'picked', path: null }),
       realpath: async (path: string) => path,
       stat: async () => ({ isDirectory: () => true }),
@@ -90,6 +100,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let picked = 0
     const adopt = createWorkspaceAdoption(bridge.call, {
+      sageRoot: SAGE_ROOT,
       pickDirectory: async () => { picked += 1; return { state: 'picked', path: '/Users/someone/project' } },
       realpath: async (path: string) => path,
       stat: async () => ({ isDirectory: () => true }),
@@ -106,9 +117,10 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     for (const invalid of [
       { realpath: async () => { throw new Error('missing') }, stat: async () => ({ isDirectory: () => true }) },
-      { realpath: async () => '/Users/someone/project', stat: async () => ({ isDirectory: () => false }) },
+      { realpath: async (p) => (p === SAGE_ROOT ? SAGE_ROOT : '/Users/someone/project'), stat: async () => ({ isDirectory: () => false }) },
     ]) {
       const adopt = createWorkspaceAdoption(bridge.call, {
+        sageRoot: SAGE_ROOT,
         pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
         ...invalid,
         access: async () => undefined,
@@ -128,8 +140,9 @@ describe('adoption asks to pick first and only then asks to create', () => {
       order: ['ws-1'], archivedSessions: 0, frames: 1, unapplied: 0,
     })
     const adopt = createWorkspaceAdoption(bridge.call, {
+      sageRoot: SAGE_ROOT,
       pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
-      realpath: async () => '/Users/someone/project',
+      realpath: async (p) => (p === SAGE_ROOT ? SAGE_ROOT : '/Users/someone/project'),
       stat: async () => ({ isDirectory: () => true }),
       access: async () => undefined,
       readWorkspaces,
@@ -143,8 +156,9 @@ describe('adoption asks to pick first and only then asks to create', () => {
   it('rejects a canonical directory when main lacks read and write access before create', async () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     const adopt = createWorkspaceAdoption(bridge.call, {
+      sageRoot: SAGE_ROOT,
       pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
-      realpath: async () => '/Users/someone/project',
+      realpath: async (p) => (p === SAGE_ROOT ? SAGE_ROOT : '/Users/someone/project'),
       stat: async () => ({ isDirectory: () => true }),
       access: async () => { throw new Error('permission denied') },
       readWorkspaces: async () => ({ source: 'workspace-follow', state: 'read', reason: null, entries: [], order: [], archivedSessions: 0, frames: 1, unapplied: 0 }),
@@ -158,8 +172,9 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let checks = 0
     const adopt = createWorkspaceAdoption(bridge.call, {
+      sageRoot: SAGE_ROOT,
       pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
-      realpath: async () => '/Users/someone/project',
+      realpath: async (p) => (p === SAGE_ROOT ? SAGE_ROOT : '/Users/someone/project'),
       stat: async () => ({ isDirectory: () => true }),
       access: async () => undefined,
       readWorkspaces: async () => ({ source: 'workspace-follow', state: 'read', reason: null, entries: [], order: [], archivedSessions: 0, frames: 1, unapplied: 0 }),
@@ -175,8 +190,9 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let reads = 0
     const adopt = createWorkspaceAdoption(bridge.call, {
+      sageRoot: SAGE_ROOT,
       pickDirectory,
-      realpath: async () => '/Users/someone/project',
+      realpath: async (p) => (p === SAGE_ROOT ? SAGE_ROOT : '/Users/someone/project'),
       stat: async () => ({ isDirectory: () => true }),
       access: async () => undefined,
       readWorkspaces: async () => {
@@ -210,8 +226,9 @@ describe('adoption asks to pick first and only then asks to create', () => {
       const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
       let reads = 0
       const adopt = createWorkspaceAdoption(bridge.call, {
+        sageRoot: SAGE_ROOT,
         pickDirectory: async () => ({ state: 'picked', path: selectedPath }),
-        realpath: async () => selectedPath,
+        realpath: async (p) => (p === SAGE_ROOT ? SAGE_ROOT : selectedPath),
         stat: async () => ({ isDirectory: () => true }),
         access: async () => undefined,
         readWorkspaces: async () => {
@@ -229,8 +246,9 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let reads = 0
     const adopt = createWorkspaceAdoption(bridge.call, {
+      sageRoot: SAGE_ROOT,
       pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
-      realpath: async () => '/Users/someone/project',
+      realpath: async (p) => (p === SAGE_ROOT ? SAGE_ROOT : '/Users/someone/project'),
       stat: async () => ({ isDirectory: () => true }),
       access: async () => undefined,
       readWorkspaces: async () => ({ source: 'workspace-follow', state: reads++ === 0 ? 'read' : 'unavailable', reason: reads === 1 ? null : 'bridge-host-not-ready', entries: [], order: [], archivedSessions: 0, frames: reads === 1 ? 1 : 0, unapplied: 0 }),
@@ -243,8 +261,9 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let reads = 0
     const adopt = createWorkspaceAdoption(bridge.call, {
+      sageRoot: SAGE_ROOT,
       pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
-      realpath: async () => '/Users/someone/project',
+      realpath: async (p) => (p === SAGE_ROOT ? SAGE_ROOT : '/Users/someone/project'),
       stat: async () => ({ isDirectory: () => true }),
       access: async () => undefined,
       readWorkspaces: async () => {
@@ -481,5 +500,85 @@ describe('the adopt entry says exactly what happened', () => {
     // 是解释，不是控件，所以这里按控件清点而不是按字样搜。
     const buttons = [...card.matchAll(/<button[^>]*>([^<]*)</gu)].map((match) => match[1])
     expect(buttons).toEqual(['选择已有目录'])
+  })
+})
+
+describe('a symlink flipped between the two resolutions cannot reach the data root', () => {
+  const roots: string[] = []
+  afterEach(() => {
+    while (roots.length > 0) rmSync(roots.pop() as string, { recursive: true, force: true })
+  })
+
+  function fixture() {
+    const base = mkdtempSync(join(tmpdir(), 'adopt-flip-'))
+    roots.push(base)
+    const root = join(base, 'sage-root')
+    mkdirSync(root, { recursive: true, mode: 0o700 })
+    const outside = join(base, 'outside')
+    mkdirSync(outside)
+    const inside = join(root, 'harness')
+    mkdirSync(inside)
+    const link = join(base, 'workspace-link')
+    symlinkSync(outside, link)
+    return { root, outside, inside, link }
+  }
+
+  function portsFor(root: string, link: string, rowPath: string): WorkspaceAdoptionPorts {
+    let reads = 0
+    const row = { workspaceId: 'ws-1', path: rowPath, title: 'outside', sessionCount: 0, createdAt: '2026-10-02T00:00:00Z', updatedAt: '2026-10-02T00:00:00Z' }
+    return {
+      pickDirectory: async () => ({ state: 'picked', path: link }),
+      realpath,
+      stat,
+      access: (path) => access(path, fsConstants.R_OK | fsConstants.W_OK | fsConstants.X_OK),
+      readWorkspaces: async () => {
+        reads += 1
+        const entries = reads === 1 ? [] : [row]
+        return { source: 'workspace-follow', state: 'read', reason: null, entries, order: entries.map((entry) => entry.workspaceId), archivedSessions: 0, frames: 1, unapplied: 0 }
+      },
+      authorize: async () => ({ state: 'allowed', binding: 'session:one|policy:one|frame:one' }),
+      sageRoot: root,
+    }
+  }
+
+  it('refuses when the link now points inside the data root', async () => {
+    const { root, inside, link } = fixture()
+    // The trial picker judges the RAW candidate and accepts it.
+    expect(await decideTrialWorkspace({
+      trialActive: true,
+      env: { SAGE_TRIAL_WORKSPACE: link },
+      sageRoot: root,
+      realpath,
+    })).toEqual({ state: 'accepted', path: link })
+
+    // Flip the link between the picker's resolution and adoption's own.
+    rmSync(link)
+    symlinkSync(inside, link)
+
+    const bridge = recordingBridge({
+      'workspace/create': { ok: true, result: { workspace: { workspaceId: 'ws-1', path: inside, title: 'harness' } } },
+    })
+    const adopt = createWorkspaceAdoption(bridge.call, portsFor(root, link, inside))
+    expect(await adopt()).toEqual({ state: 'refused', code: 'workspace-overlaps-sage-root' })
+    // The whole point: the Host write never happens.
+    expect(bridge.calls).toEqual([])
+  })
+
+  it('adopts the same flow when the link stays outside the data root (positive control)', async () => {
+    const { root, outside, link } = fixture()
+    const outsideReal = await realpath(outside)
+    expect(await decideTrialWorkspace({
+      trialActive: true,
+      env: { SAGE_TRIAL_WORKSPACE: link },
+      sageRoot: root,
+      realpath,
+    })).toEqual({ state: 'accepted', path: link })
+
+    const bridge = recordingBridge({
+      'workspace/create': { ok: true, result: { workspace: { workspaceId: 'ws-1', path: outsideReal, title: 'outside' } } },
+    })
+    const adopt = createWorkspaceAdoption(bridge.call, portsFor(root, link, outsideReal))
+    expect(await adopt()).toEqual({ state: 'adopted', workspaceId: 'ws-1', path: outsideReal, title: 'outside' })
+    expect(bridge.calls).toEqual([{ endpoint: 'workspace/create', payload: [{ path: outsideReal }] }])
   })
 })

@@ -950,6 +950,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     access: (path) => access(path, fsConstants.R_OK | fsConstants.W_OK | fsConstants.X_OK),
     readWorkspaces: () => foldWorkspaces(),
     authorize: authorizeWorkspaceAdoption,
+    // ADR-0371 D7: the second canonicalisation re-checks overlap against the data root. Injected
+    // from the resolved paths, never read from the environment.
+    sageRoot: paths.root,
   })
 
   // Ticket 025/027: one confirmation store per run serves both the dispatch gate and the edit

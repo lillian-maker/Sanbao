@@ -98,3 +98,50 @@ ADR-0371 的 trial seam 在磁盘上不留痕迹，只写一份生成 policy，�
 - 旧 trial 根首次 trial 启动时迁移：生产路径上的 trial policy 消失。
 - 未打包 dev 根不受 `production-root-detected` 影响。
 - marker 不是防篡改证据；它记录「被 trial 认领过」。防篡改属于 attestation 面。
+
+## 追加（2026-10-19）：adoption 的第二次 canonical 检查（ADR-0374 D5）
+
+### 缺陷
+
+`decideTrialWorkspace` 判的是**原始 candidate**，返回值也是原始路径；`createWorkspaceAdoption`
+自己再 `realpath` 一次，结果直接成为 `workspace/create` 的参数。两次解析之间把 symlink 翻面，
+一个已被接受的路径就落进了数据根。
+
+### 差分取证（红）
+
+「先红后绿」的红跑被安全分类器拒绝：它把「临时把源里的重叠检查改成 `if (false && ...)`」判为
+削弱安全控制。判定正确，我没有绕行。
+
+改用不改动仓库的差分取证：任务 2 提交时 `lib/` 恰好还是修复前的编译产物（
+`lib/main/workspace-adoption.js` 中 `workspace-overlaps-sage-root` 零命中）。用该旧构建跑同一
+翻面场景（root 0700、`INSIDE=root/harness`、`LINK` 先指根外再指 `INSIDE`）：
+
+```
+OLD_BUILD_HOST_CALLS= [{"endpoint":"workspace/create",
+  "payload":[{"path":".../sage-root/harness"}]}]
+```
+
+即：**旧实现在翻面后把数据根的后代作为工作区路径发给了 Host**。缺陷成立。
+
+### 绿
+
+新用例（`test/workspace-adoption.spec.ts`）两条，`--reporter=verbose` 确认已执行：
+
+```
+✓ refuses when the link now points inside the data root
+✓ adopts the same flow when the link stays outside the data root (positive control)
+```
+
+断言：`outcome.state === 'refused'`、`code === 'workspace-overlaps-sage-root'`、`bridge.calls`
+为空；阳性对照证明翻面是唯一自变量（不翻面时同一流程 adopted，Host 收到根外 canonical 路径）。
+
+### 实现
+
+- `trial-mode.ts` 导出 `overlapsDataRoot`（`isSameOrAncestor` 的公开拼写），pick 侧与 adoption
+  共用同一条双向判据，不写第二份。
+- `WorkspaceAdoptionPorts` 新增 `sageRoot: string`，由 `index.ts` 传 `paths.root`；不从环境变量读。
+- `workspace-adoption.ts` 在 canonical 校验之后、`readWorkspaces`/Host 调用之前重查；数据根
+  canonical 解析失败返回 `workspace-root-unavailable`。
+
+验证：`node scripts/test.mjs run test/workspace-adoption.spec.ts test/trial-mode.spec.ts` →
+2 files / 77 tests passed，EXIT=0；`npx tsc --noEmit` → EXIT=0。

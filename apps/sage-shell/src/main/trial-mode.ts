@@ -90,6 +90,15 @@ export async function decideTrialWorkspace(input: {
   return { state: 'accepted', path: candidate }
 }
 
+/** The overlap rule, spelled for callers that only have two absolute paths.
+ *
+ *  Shared by the trial-workspace decision and by the adoption flow's second canonicalisation:
+ *  two copies of this rule would eventually disagree at an edge, and the edge is exactly where
+ *  the data root gets handed to a session as its sandbox boundary. */
+export function overlapsDataRoot(candidate: string, dataRoot: string): boolean {
+  return isSameOrAncestor(candidate, dataRoot)
+}
+
 /** True when `candidate` and `target` overlap: same path, one contains the other, or the
  *  filesystem root. Lexical only: the caller still runs realpath and the directory checks
  *  afterwards.
