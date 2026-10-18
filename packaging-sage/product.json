@@ -6,7 +6,7 @@
   "build": "1",
   "arch": "arm64",
   "distribution": "internal",
-  "trialBuild": false,
+  "trialBuild": true,
   "electronVersion": "43.3.0",
   "icon": "assets/sage/Sage.icns",
   "signing": {
