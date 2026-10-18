@@ -13032,13 +13032,15 @@
         },
         {
           "id": "D3",
-          "text": "trial policy 由 provisioner 动态生成到 $SAGE_ROOT/organization-policy.json，模板落 configs/，validFrom/expiresAt 为运行时刻与 +30 天；grants 按授权表与投影读操作名生成。",
+          "text": "trial policy 由 provisioner 动态生成到 $SAGE_ROOT/organization-policy.json，模板落 apps/sage-shell/config/trial-organization-policy.template.json 并在打包时复制到 Resources/，validFrom/expiresAt 为运行时刻与 +30 天；grants 按授权表与投影读操作名生成。",
           "constraints": [
             "no reuse of tmp sample",
             "dynamic window",
             "same loader as production",
             "expired trial policy is refused, never renewed",
-            "foreign policy is never overwritten"
+            "in-window trial policy is rewritten (rolling window)",
+            "foreign policy is never overwritten",
+            "template lives under apps/ so git tracks it"
           ]
         },
         {
@@ -13063,6 +13065,17 @@
           "constraints": [
             "zero change to those four",
             "trial does not widen route authority"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "（2026-10-18 新增）trial 模式下工作区路径可由启动进程的 SAGE_TRIAL_WORKSPACE 提供，替代原生 picker；只在试用模式生效，只接受 OS 级输入，拒绝等于 SAGE_ROOT 自身或祖先的路径，形状校验仍在 workspace-adoption 原处。",
+          "constraints": [
+            "env from launching process only, never HTTP/renderer/Host",
+            "not-trial => native picker still runs",
+            "refuse trial-workspace-overlaps-root",
+            "shape checks stay in workspace-adoption",
+            "lexical then realpath comparison"
           ]
         }
       ]

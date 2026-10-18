@@ -74,6 +74,32 @@ bootstrap DTO 又是 exact-key 校验（多一个键就 invalid）。main 侧注
 **未授予**：`session.stop`/`resume`、`start-attempt`、`matter.admin.*`、`matter.groups.*`、
 `session.approval.*`、`session.pending.*`、`session.queue.*`、`draft.cancel`/`reconcile`。
 
+### D7 · 工作区路径可由启动进程的环境提供（P1-T16）
+
+试用模式下 `SAGE_TRIAL_WORKSPACE` 替代原生 picker。替换范围因此从「身份 + policy」扩到三项。
+
+- 只在 `trialScope.mode === 'active'` 生效；否则 `not-trial`，仍开 `dialog.showOpenDialog`。
+- 值从 `process.env` 读，`readTrialWorkspace` 只返回 `string | undefined`，不做路径求值。
+  该 env 不出现在 HTTP 处理、renderer bridge 或 Host 协议。
+- 拒绝该路径等于 `SAGE_ROOT` 自身或其祖先 → `trial-workspace-overlaps-root`。
+- 形状校验（`isAbsolute` / `\u0000` / 4096 / `trim`）全部留在 `workspace-adoption.ts` 原处，
+  不在此短路——路径形状只有一个判定点。
+- `workspace.adopt` 的 grant 判定与 frame/session 一致性检查原样跑在该路径上。
+
+**为什么这不破 plan:283**：红线禁止的是 renderer / 回执自报的 path 成为 trusted root。
+这里的来源是启动进程的 OS 环境，由启动 Sage 的人提供，不经页面、不经 HTTP body、不经 Host 回执。
+
+**拒绝通道的形态**：`pickDirectory` 的端口类型从 `Promise<string | null>` 改为
+`Promise<PickedDirectory>`（`{ state: 'picked', path } | { state: 'refused', code }`）。
+若沿用 `string | null` 把拒绝原因当路径返回，下游 `isAbsolute` 会判成畸形路径并报
+`bridge-path-invalid`，真实原因丢失。让拒绝成为类型事实，是唯一不靠约定维持的写法。
+代价：`workspace-adoption.spec.ts` 里 17 处 picker 桩需要同步改形。
+
+**symlink 限制与处理**：重叠判定做两次——先 lexical（不碰文件系统，路径尚不存在时也成立），
+再在 `realpath` 可用时比较物理路径。原因：本机 `/tmp` 解析到 `/private/tmp`，纯 lexical
+比较会把 `/tmp` 判成与 `/private/tmp/sage-root` 无关。候选无法 realpath 时不在本 seam 拒绝，
+交给既有的 `workspace-directory-unavailable`。
+
 ## Alternatives considered
 
 - **平行 `TrialIdentitySessionManager`**：否决。需要与真实 manager 同步 single-flight / epoch /
@@ -104,10 +130,12 @@ bootstrap DTO 又是 exact-key 校验（多一个键就 invalid）。main 侧注
   元数据读不到时 `refused / artifact-not-a-trial-build`（fail closed）。
   **但打包链还没有写这个字段的步骤**，所以今天没有任何包会被判为 trial build ——
   这是有意的 fail-closed 默认，`SAGE_TRIAL_BUILD` 包真正可用前必须先补写入与门禁。
-- **（P1-T18 修订）30 天窗口不再跨重启续期。** 原实现每次启动都以新的 `now` 重写
-  `validFrom`/`expiresAt`，等于每次重启买新的 30 天。现在按三种情形处理：
-  非本 seam 所写 → `foreign-policy-present`；本 seam 所写且仍在窗口内 → 重写；
+- **（P1-T18 修订）窗口是滚动的；过期不续期。** 原实现的缺口不在「重写」，而在缺少过期判据：
+  identity 相同的已有 policy 一律重写，连已过期的也照写，于是任何根都永远有效。现在按三种情形：
+  非本 seam 所写 → `foreign-policy-present`；本 seam 所写且**仍在窗口内 → 重写**
+  （`validFrom` 取本次 `now`，长期开发根跨重启保持可用）；
   **本 seam 所写但已过期 → `trial-policy-expired`，不续期**。重开试用必须清空该根。
+  窗口约束的是「被弃用超过 30 天的根」，不是「使用时长上限」。
 - **trial policy 给 `role:owner` 2 条 external-write**（`create-matter`、`session.send`）。
   它不改变代码里的保护，但改变了运行时可走的路径。
 - **`SAGE_TRIAL_BUILD=1` 的包若被误发**，设了 `SAGE_TRIAL_MODE=1` 仍会进试用模式。
@@ -129,12 +157,17 @@ bootstrap DTO 又是 exact-key 校验（多一个键就 invalid）。main 侧注
 已运行：
 
 - `npx tsc --noEmit` → 对 `src/` 零错误。
+- `node scripts/test.mjs run test/trial-mode.spec.ts test/workspace-adoption.spec.ts`
+  → **69 passed**（P1-T16 后；trial-mode 35 条 + workspace-adoption 34 条）。
 - `node scripts/test.mjs run test/trial-mode.spec.ts` → **26 passed**（P1-T18 后）。
   覆盖：构建身份（off / unpackaged / trial-build / 两种 refused）、非 `1` 的值不算开启、
   产物标记三态（true / 非布尔 / 元数据缺失）、session facts 的有限窗口、policy 的窗口与
   0600 落盘、外来 policy 拒绝（含不可解析）、**过期 policy 拒绝续期**、
   **产物标记缺失时 fail closed**、模板无自带时间窗、external-write 恰为两条、
   未授予项的负向断言、无重复三元组、模板路径两态与存在性、横幅文案。
+- P1-T16 新增覆盖：trial 未启用时不生效、env 有值返回、空串视为未提供、
+  等于 `SAGE_ROOT` 拒绝、祖先拒绝、相对路径留给既有校验、**物理路径重叠（/tmp → /private/tmp）**、
+  非重叠兄弟目录接受。反证：把重叠检查移除后，等于 root 与祖先两条均返回 `accepted` 而非 `refused`。
 - 反证：把 `da8539b5` 的旧 `resolveTrialScope` 逐字复刻后跑新断言，两条均判红
   （旧版把「生产产物 + 两个 env」判为 `active`，新版本要求 `refused`）；
   旧版 `provisionTrialPolicy` 中 `trial-policy-expired` 计数为 0，过期续期用例在旧版上必红。
