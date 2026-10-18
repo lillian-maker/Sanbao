@@ -55,6 +55,8 @@ source: human+ai
 三者叠加后，「跑了 compiled lib」只证明「跑过某个 lib」，不证明「跑过由当前 HEAD 构建的 lib」。
 这就是「证据链缺一环」的准确形态。
 
+**状态（2026-10-18）**：**已修**。`draft-custody-dispatch.spec.ts` 已改为先调用 `buildProductionLibrary()`，再以带新 cache identity 的 dynamic import（`@vite-ignore`）装载 `lib/main/draft-custody-dispatch.js`；顶层静态 import 已移除。三元组读数见本票 Green 节末。
+
 **Green**（三条同时成立才算）：
 
 - 先执行 `buildProductionLibrary()`，**再**以带新 cache identity 的 dynamic import 装载
@@ -73,11 +75,38 @@ source: human+ai
 - 在 test body 内调用 build 后继续使用顶层静态 import 的模块。
 - 以 gitignored 的 `lib/` 存在为准，而不核它是否由当前 HEAD 构建。
 
+**Green 读数（2026-10-18，P1-T48）**：
+
+- 命令：`node scripts/test.mjs run test/draft-custody-dispatch.spec.ts`（cwd `apps/sage-shell`）→ `Test Files 1 passed (1)`、`Tests 7 passed (7)`，退出码 `0`。
+- 三元组：
+  - `HEAD` = `1fc389f1eeacc084ab0175cc09fbc07774386932`（`1fc389f1`）
+  - `src/main/draft-custody-dispatch.ts` = `08176b470cc296b5887998a3fb186a15e8b2f7fb06778637abd5a7600aa4a046`
+  - `lib/main/draft-custody-dispatch.js` = `cd28125610143b02badf3a80d32825e623f2fb603d14e92e01a713441a7841de`
+- 产物归属证明（不止「跑绿」，两条判据互补）：
+  1. **可复核判据**：`buildProductionLibrary()`（`test/support/build-production-library.ts:16-32`）在 `tsc` 或 renderer build 非零时 `throw`，`runOrThrow` 不吞退出码。所以本 spec 通过 ⇒ 本次运行内构建执行过且成功；若构建失败，用例会以 `tsc build failed before the window probe` 中断，不会走到断言。
+  2. **产物重建取证**（一次性，中间态仍在盘上可复核）：先把 `lib/main/draft-custody-dispatch.js` 移到仓库根 `tmp/scratch/tmp-rd2-prior-lib-20261018.js`，再跑同一命令。可复核命令与输出：
+
+     ```
+     $ shasum -a 256 tmp/scratch/tmp-rd2-prior-lib-20261018.js apps/sage-shell/lib/main/draft-custody-dispatch.js
+     cd28125610143b02badf3a80d32825e623f2fb603d14e92e01a713441a7841de  tmp/scratch/tmp-rd2-prior-lib-20261018.js
+     cd28125610143b02badf3a80d32825e623f2fb603d14e92e01a713441a7841de  apps/sage-shell/lib/main/draft-custody-dispatch.js
+
+     $ stat -f '%Sm  %N' -t '%F %T' tmp/scratch/tmp-rd2-prior-lib-20261018.js apps/sage-shell/lib/main/draft-custody-dispatch.js
+     2026-10-18 13:02:45  tmp/scratch/tmp-rd2-prior-lib-20261018.js
+     2026-10-18 13:05:13  apps/sage-shell/lib/main/draft-custody-dispatch.js
+     ```
+
+     移走的那份是跑 spec 前 `lib/` 的旧字节；`lib/` 那份由 spec 重建，mtime 晚 2 分 28 秒。两者 hash 相同 ⇒ 该 hash 由当前 `src/` 决定，且本次运行确实重新构建过它。
+- `npx tsc --noEmit` → 退出码 `0`。
+- 一处实现细节：Vite 拒绝变量动态 import（`Unknown variable dynamic import`），需 `/* @vite-ignore */` 才能让 specifier 作为运行期值解析。
+
 ---
 
 ## RD-3 · A2-T1 的 API 面表述过窄
 
 **Owner**：会话主链 writer。**依赖**：无。**Allowed files**：`tmp/outputs/tmp-p0-baseline-20261015/PHASE1-PROGRESS.md`、`docs/plans/2026-10-14-sage-ai-session-and-rea-p0-plan.md`、A2 相关 Note。
+
+**状态（2026-10-18）**：**已落地**。`docs/plans/2026-10-14-sage-ai-session-and-rea-p0-plan.md:85` 现写作「pin 0.2.0-rc.2 本次可用的读路径是 `open` → `handle.read`（→ `handle.close`）；不存在 `readFrom`」，正是本票 Green 要求的表述。验收所需的方法清单输出已在 `tmp/outputs/tmp-p0-baseline-20261015/a2t1-a2t2-evidence.md:11-12`：`lib/types/index.d.ts:110/124/136/151/157` 的 `create`/`open`/`flush`/`stat`/`list` 五方法，`handle.d.ts:54-105` 的 handle 面，`rg readFrom` 零命中。
 
 **Red**（2026-10-15 第一手核实）：
 
@@ -96,6 +125,10 @@ source: human+ai
 ## RD-4 · gate 的负载读数只在超时路径给出（P-11 声明与实现不一致）
 
 **Owner**：门禁 writer。**依赖**：无。**Allowed files**：`scripts/lib/run-script.mjs`、`scripts/gate.mjs`、`scripts/lib/run-script.test.mjs`。
+
+**状态（2026-10-18）**：**已落地**，走 Green 路径 1（补实现，不是改声明）。`scripts/lib/run-script.mjs:120-136` 的非超时失败分支同样附 `当时读数：${readMachineLoad()}`；`readMachineLoad` 输出 load 均值、核数与占 CPU 前 5 进程（`:44-69`），读不到时明写「取不到」。`scripts/gate.mjs:3066-3071` 的 `commandFailure` 把 `result.note` 打进取证行，`runSageShellQuality`（`:3074-3086`）经 `runScript` 拿得到它。`scripts/lib/run-script.test.mjs` 有 4 条 RD-4 用例（`:174`、`:191`、`:205`、`:214`）。故意造红的验收输出在 `tmp/outputs/p0-5-t2-20261015/rd4-deliberate-red-gate-20261016.log`：`apps/sage-shell test 失败（退出码 1；当时读数：load 8.74/5.26/3.75（8 核）；占 CPU 前 5：…）`。
+
+**一处措辞仍未同步**：`docs/pitfalls-playbook.md:333` 的 P-11「已落地机制」仍写「**超时读数**」，而实现已覆盖非超时失败。这是同一条事实的两个家不一致（P-16），不是缺陷未修。归 P1-T48 写集之外，未改。
 
 **Red**（2026-10-15 第一手核实）：
 
@@ -124,15 +157,24 @@ source: human+ai
 
 ## 依赖与排序
 
-六条**互不依赖**，可并行。建议顺序：**RD-6 → RD-4 → RD-1 → RD-2 → RD-3 → RD-5**（RD-5 与 C1 会话历史 UI 强相关，应在其前落地）。
+六条**互不依赖**，可并行。原建议顺序：**RD-6 → RD-4 → RD-1 → RD-2 → RD-3 → RD-5**（RD-5 与 C1 会话历史 UI 强相关，应在其前落地）。
 
-- RD-6 最优先：它是本清单里唯一阻断发行路径的缺陷——**条件性竞态**，外部 `.DS_Store`
+**2026-10-18 现状**：六条**全部已落地**——RD-1（2026-10-16）、RD-2（P1-T48）、RD-3、RD-4、RD-5（`5ddec07e`）、RD-6（`7f050af9`）。**未完成的是验收，不是修复**：
+
+- RD-6 三条真机验收未运行：并发写入阶段的 `accept-dmg`、重出 DMG 后的新裸根首启、整条打包链重跑。
+- RD-4 一处措辞未同步：`docs/pitfalls-playbook.md:333` 的 P-11 仍写「超时读数」，实现已覆盖非超时失败。
+- RD-3、RD-5 的验收证据是仓内既有读数（`tmp/outputs/` 与 spec），本票未重跑真机腿。
+
+原排序建议 **RD-6 → RD-4 → RD-1 → RD-2 → RD-3 → RD-5** 已完成，保留作历史。
+
+- RD-6 的真机验收最优先：它是本清单里唯一阻断发行路径的缺陷——**条件性竞态**，外部 `.DS_Store`
   写入落在 artifact 树不变扫描窗口内时，新装用户首启失败。同一 dmg-08 在仓内路径的
-  fresh root 上首启成功（`accept-dmg passed=true`），故不是必然失败。
+  fresh root 上首启成功（`accept-dmg passed=true`），故不是必然失败。源码修复已落地，
+  真机腿仍缺。
 - RD-4 次之：它影响**所有**后续判红的可读性；负载敏感是本机（16GB）的既有环境特征。
-- RD-1 次之：它是纯文档一致性问题，改动面清楚。
-- RD-2 需要先裁「被测对象是 src 还是 lib」这一语义决定。
-- RD-3 最小，可随时插入。
+- RD-3 最小。
+- RD-2 的语义裁定（被测对象是 src 还是 lib）已由修复本身回答：两者都测——src 用于行为，
+  lib 用于「编译产物与源码同代」。
 
 ---
 
@@ -140,7 +182,7 @@ source: human+ai
 
 **Owner**：session / history reader writer。**依赖**：无（但与 C1 会话历史 UI 强相关）。**Allowed files**：`apps/sage-shell/src/main/session-history.ts`、`session-anchors.ts`、`session-edits.ts`、`approvals.ts`、`clarifications.ts`、`model-queue.ts`、`apps/sage-shell/src/host/bridge-endpoints.ts`、对应 spec。
 
-**状态（2026-10-17）**：**未修**。修复预研在 `drafts/analysis/analysis-task-a-and-c1-patches-draft-20261017.json`（sage-3f）。**出货包 dmg-08 含此缺陷**（[ADR-0363](../adr/ADR-0363.md) D4）。
+**状态（2026-10-18）**：**已落地**（`5ddec07e`）。`throughSeq: -1` 在 `apps/sage-shell/src/` 已清零（`grep -rn 'throughSeq: -1' apps/sage-shell/src/ | wc -l` → 0）。`throughSeq` 改为可选，省略即「最新 cut」，`host/session-page.ts:276` 用 `request.throughSeq ?? observation.cursor` 解析真实游标。六处断言已改写：三处首请改为省略 `throughSeq`，三处续页改锁解析后的真实 cut（`202` / `14` / `14`）。决策记录：[ADR-0366](../adr/ADR-0366.md) / [Note](../notes/implemented/architecture/2026-10-17-fixed-source-pagination-and-run-window.md)。**出货包 dmg-08 仍含此缺陷**（[ADR-0363](../adr/ADR-0363.md) D4）——修复未进 dmg-08。
 
 ### Red（第一手核实：源码 + 活体 + 结构性推导）
 
@@ -158,17 +200,19 @@ function paginate(events, beforeSeq, maxMessages, throughSeq, turnWindow) {
 
 `throughSeq = -1` → `end = Math.min(0, …) = 0` → `slice(cut, 0)` 恒空。
 
-**七处活跃调用点**（`grep -rn "throughSeq: -1" apps/sage-shell/src/`）：
+**七处活跃调用点**（**订正 2026-10-18**：原表按行号登记，`5ddec07e` 重构后行号全部失效，改为按符号定位。原表为 2026-10-15 快照，行号仅作历史参考）：
 
-| # | 位置 | 用途 |
-|---|---|---|
-| 1 | `main/session-history.ts:233` | history `list` |
-| 2 | `main/session-history.ts:267` | history `detail`（另带 `beforeSeq`） |
-| 3 | `main/session-anchors.ts:76` | anchors `list` + `locate`（共用 `readPage`） |
-| 4 | `main/session-edits.ts:243` | 编辑记录 |
-| 5 | `main/approvals.ts:163` | 审批记录 |
-| 6 | `main/clarifications.ts:266` | 澄清记录 |
-| 7 | `main/model-queue.ts:140` | 模型队列 |
+| # | 模块 | 现在的入口符号 | 用途 | 2026-10-15 快照行号 |
+|---|---|---|---|---|
+| 1 | `main/session-history.ts` | `readRunList`（`./session-run-window.js`） | history `list` | `:233` |
+| 2 | `main/session-history.ts` | `readTargetRun`（`./session-run-window.js`） | history `detail`（另带 `beforeSeq`） | `:267` |
+| 3 | `main/session-anchors.ts` | `readRunList` / `readTargetRun`（`./session-run-window.js`） | anchors `list` + `locate` | `:76` |
+| 4 | `main/session-edits.ts` | `readSessionPages`（`./session-page-chain.js`） | 编辑记录 | `:243` |
+| 5 | `main/approvals.ts` | `readSessionPages` + `runWindows` | 审批记录 | `:163` |
+| 6 | `main/clarifications.ts` | `readSessionPages` + `runWindows` | 澄清记录 | `:266` |
+| 7 | `main/model-queue.ts` | `readSessionPages` + `runWindows` | 模型队列 | `:140` |
+
+定位命令（不依赖行号）：`grep -rn "readSessionPages\|readRunList\|readTargetRun" apps/sage-shell/src/main/`。修复后 `throughSeq: -1` 在 `apps/sage-shell/src/` 已清零，`throughSeq` 的解析收敛到 `host/session-page.ts:276` 的 `request.throughSeq ?? observation.cursor` 与 `main/session-page-chain.ts:103` 的 `options.source?.throughSeq ?? -1`（后者是「尚无游标」的内部哨兵，不再无条件传给 vendor）。
 
 **根因 2：`beforeSeq` 是排他上界，与本地 `seq >= runSeq` 过滤互斥（被 `-1` 掩盖）。**
 
@@ -210,16 +254,18 @@ Sage 侧无条件传 `-1` 才是错——它把一个同步游标常量成了「
 
 ### 六处测试把 `-1` 锁死
 
-改调用方会让这些断言红——它们锁的是错误行为：
+改调用方会让这些断言红——它们锁的是错误行为。
 
-| 文件 | 行 | 锁定的 payload |
-|---|---|---|
-| `test/session-history.spec.ts` | 89 | `{ sessionId, throughSeq: -1, maxMessages: 400 }` |
-| `test/session-history.spec.ts` | 116 | `{ …, throughSeq: -1, maxMessages: 400, beforeSeq: 20 }` |
-| `test/session-history.spec.ts` | 157 | `{ …, throughSeq: -1, beforeSeq: 10, maxMessages: 400 }` |
-| `test/session-anchors.spec.ts` | 88 | `{ sessionId, throughSeq: -1, maxMessages: 400 }` |
-| `test/session-anchors.spec.ts` | 122 | `{ …, throughSeq: -1, maxMessages: 400, beforeSeq: 10 }` |
-| `test/model-queue.spec.ts` | 101 | `{ sessionId, throughSeq: -1, maxMessages: 200 }` |
+**订正（2026-10-18）**：下表是 2026-10-15 快照。`5ddec07e` 已把六处全部改写为锁「解析出的真实 cut」，字面 `throughSeq: -1` 在这三个 spec 中已无残留。行号为历史值，不再可信；以 `grep -n 'throughSeq' apps/sage-shell/test/session-history.spec.ts apps/sage-shell/test/session-anchors.spec.ts apps/sage-shell/test/model-queue.spec.ts` 为准（当前只剩三处 `toEqual` 断言，值分别是 `202` / `14` / `14`）。
+
+| 文件 | 行（2026-10-15 快照） | 当时锁定的 payload | 现在锁的值 |
+|---|---|---|---|
+| `test/session-history.spec.ts` | 89 | `{ sessionId, throughSeq: -1, maxMessages: 400 }` | `{ sessionId, maxMessages: 400 }`——首请省略 `throughSeq`（`:88`） |
+| `test/session-history.spec.ts` | 116 | `{ …, throughSeq: -1, maxMessages: 400, beforeSeq: 20 }` | `{ …, throughSeq: 202, beforeSeq: 4, maxMessages: 400 }`（`:111`） |
+| `test/session-history.spec.ts` | 157 | `{ …, throughSeq: -1, beforeSeq: 10, maxMessages: 400 }` | `{ …, throughSeq: 14, beforeSeq: 15, maxMessages: 400 }`（`:153`） |
+| `test/session-anchors.spec.ts` | 88 | `{ sessionId, throughSeq: -1, maxMessages: 400 }` | `{ sessionId, maxMessages: 400 }`——首请省略 `throughSeq`（`:87`） |
+| `test/session-anchors.spec.ts` | 122 | `{ …, throughSeq: -1, maxMessages: 400, beforeSeq: 10 }` | `{ …, throughSeq: 14, beforeSeq: 15, maxMessages: 400 }`（`:120`） |
+| `test/model-queue.spec.ts` | 101 | `{ sessionId, throughSeq: -1, maxMessages: 200 }` | `{ sessionId, maxMessages: 200 }`——首请省略 `throughSeq`（`:105`） |
 
 **Green**：这六处断言改为锁「解析出的真实 cursor」而非字面 `-1`；`detail` 与 `locate`
 在真实 session 上返回非空；`list` 返回实际 runs。
@@ -243,7 +289,15 @@ Sage 侧无条件传 `-1` 才是错——它把一个同步游标常量成了「
 
 **Owner**：profile / runtime-artifact-attestation writer。**依赖**：无。**Allowed files**：`apps/sage-shell/src/profile/runtime-artifact-attestation.ts`、`bundled-profile.ts`、对应 spec。
 
-**状态（2026-10-17）**：**未修**。dmg-08（`source.commit = 0f888b92`，clean）在本机两次首启均失败。**出货包 dmg-08 含此缺陷**。
+**状态（2026-10-18）**：**已落地**（`7f050af9`），但**验收未完成**。修复把 ambient macOS metadata 移出 artifact subject：`runtime-artifact-attestation.ts:45` 新增 `AMBIENT_METADATA_NAMES`（当前仅 `.DS_Store`），`:696-701` 只容忍 regular file，同名的目录或 symlink 仍 fail closed。决策记录：[ADR-0167](../adr/ADR-0167.md) D7 与 [Note](../notes/implemented/architecture/2026-10-17-ambient-metadata-artifact-subject.md)。dmg-08（`source.commit = 0f888b92`，clean）在本机两次首启均失败；**出货包 dmg-08 含此缺陷**。
+
+**验收未完成（三条，均未运行）**：
+
+1. `accept-dmg` 的并发写入阶段未跑——需要 scan 窗口内注入写入者的真机回合。
+2. 未重新产出 DMG 并在新裸根上做首启——当前无包含 `7f050af9` 的安装副本。
+3. 整条打包链未重跑（`produce-inputs` → `validate-inputs` → `dmg`）。
+
+修复对 spec 层已验证；真机腿仍缺。不得以源码中的容忍分支替代上述三条读数。
 
 ### Red（第一手核实：真机两次 + 受控复现）
 

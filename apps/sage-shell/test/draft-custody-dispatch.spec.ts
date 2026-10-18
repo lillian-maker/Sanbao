@@ -5,9 +5,9 @@ import { readFileSync } from 'node:fs'
 
 import { describe, expect, it, vi } from 'vitest'
 
-import { createDraftCustodyDispatchPort as createCompiledDraftCustodyDispatchPort } from '../lib/main/draft-custody-dispatch.js'
 import { createDraftCustodyDispatchPort } from '../src/main/draft-custody-dispatch.js'
 import type { DraftCustodyIntent } from '../src/appservice/draft-custody-admission.js'
+import { buildProductionLibrary } from './support/build-production-library.js'
 
 const STATUS = { state: 'unlocked' as const, drafts: [] }
 const CONTEXT = {
@@ -58,6 +58,17 @@ function harness(options: { readonly readContext?: () => unknown } = {}) {
 
 const intent = (operation: string, payload: Readonly<Record<string, unknown>>): DraftCustodyIntent =>
   ({ family: 'draft-custody', requestId: 'fixture-1', operation, candidate: { kind: 'active-session' }, payload }) as DraftCustodyIntent
+
+/** RD-2: `lib/` is gitignored build output. A top-level static import binds whatever bytes were
+ *  on disk when the worker started — the assertions could then run against a stale build. Build
+ *  first, then import under a per-run cache identity so this module instance is the one just
+ *  compiled from `src/main/draft-custody-dispatch.ts`. `@vite-ignore` keeps the specifier a
+ *  runtime value; without it Vite rejects the template literal as an unknown variable import. */
+async function importCompiledDispatch(): Promise<typeof import('../src/main/draft-custody-dispatch.js')> {
+  buildProductionLibrary()
+  const cacheIdentity = `${Date.now()}-${process.pid}`
+  return await import(/* @vite-ignore */ `../lib/main/draft-custody-dispatch.js?build=${cacheIdentity}`) as typeof import('../src/main/draft-custody-dispatch.js')
+}
 
 describe('the draft-custody dispatch step (ADR-0323)', () => {
   it('maps each custody command to its family detail', async () => {
@@ -198,9 +209,11 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
   })
 
   it('runs no-stale-mutation against the compiled lib for settled and failed custodian answers', async () => {
+    const compiled = await importCompiledDispatch()
     const libFile = new URL('../lib/main/draft-custody-dispatch.js', import.meta.url)
     const libHash = () => createHash('sha256').update(readFileSync(libFile)).digest('hex')
     const before = libHash()
+    console.info(`RD-2 lib/main/draft-custody-dispatch.js SHA-256: ${before}`)
 
     for (const answer of [
       { state: 'settled' as const, matterRef: 'matter:race' },
@@ -213,7 +226,7 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
       let currentCorrelation = 'attempt:original'
       const commitConversion = vi.fn()
       const noteAttempt = vi.fn()
-      const port = createCompiledDraftCustodyDispatchPort({
+      const port = compiled.createDraftCustodyDispatchPort({
         create: vi.fn(() => STATUS), update: vi.fn(() => STATUS), cancel: vi.fn(() => STATUS),
         reconcile: vi.fn(async () => {
           enteredReconcile()
