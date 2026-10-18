@@ -74,7 +74,10 @@ function acquireLock(): void {
     const pidFile = join(lockDir, 'pid')
     let holder: number | null = null
     try {
-      holder = Number(readFileSync(pidFile, 'utf8'))
+      // A pid file caught mid-write can read as an empty string; `Number('')` is 0 and would
+      // look like a dead process, deleting a live lock. Only a positive integer is a holder.
+      const parsed = Number(readFileSync(pidFile, 'utf8'))
+      if (Number.isInteger(parsed) && parsed > 0) holder = parsed
     } catch {
       // Either the directory vanished between our mkdir and this read (its owner released it),
       // or no pid was written yet. Both resolve by retrying; only the age check below may

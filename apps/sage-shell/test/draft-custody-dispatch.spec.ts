@@ -263,5 +263,8 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
 
     expect(libHash()).toBe(before)
     console.info(`B1-T4 lib/main/draft-custody-dispatch.js SHA-256: ${before}`)
-  })
+    // The forced build this case needs costs ~4.5 s and may queue behind another worker's
+    // build lock; vitest's 5 s default is below that, and a timeout here would read as a
+    // product regression instead of a queued build.
+  }, 120_000)
 })
