@@ -25,7 +25,7 @@
  * readable, and the attempt settled `succeeded`. Everything else exits non-zero and names why.
  */
 import { spawn } from 'node:child_process'
-import { closeSync, mkdirSync, openSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -62,6 +62,7 @@ const evidence = {
   steps: { adopt: null, draft: null, link: null, select: null, send: null, attempt: null, history: null },
   classification: null,
   admissionStage: null,
+  compatibilityBranch: null,
   code: null,
   requestId: null,
   sourceRpcId: null,
@@ -86,6 +87,11 @@ function launchEnvironment(source, root, trialWorkspace) {
     SAGE_TRIAL_MODE: '1',
     SAGE_TRIAL_BUILD: '1',
     SAGE_TRIAL_WORKSPACE: trialWorkspace,
+    // The packaged app emits its own branch-level diagnosis on stderr when this is on:
+    // `ADMISSION-PROBE` (the full admission result) and `COMPATIBILITY-PROBE` (one line per
+    // unavailable branch). Without it a `protected-effect-unavailable` carries no stage in the
+    // HTTP body, so the driver can only report the generic code.
+    SAGE_DISPATCH_PROBE: '1',
   }
   for (const key of ['HOME', 'TMPDIR', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TZ', '__CF_USER_TEXT_ENCODING']) {
     if (typeof source[key] === 'string' && source[key] !== '') environment[key] = source[key]
@@ -275,8 +281,15 @@ async function runChain(call, evaluate) {
   const link = await call('/.sage/matter/link', { action: 'link', matterRef, workspaceRef: workspaceId })
   const setDefault = await call('/.sage/matter/link', { action: 'set-default', matterRef, workspaceRef: workspaceId })
   evidence.steps.link = { link: link.body, setDefault: setDefault.body }
-  if (link.body?.state !== 'linked' && link.status !== 200) {
+  // `/.sage/matter/link` answers 200 for a domain refusal too; the body's `state` is the only
+  // success signal (`MatterLinkState.state === 'read'`, contracts.ts). A status-only check let a
+  // refused link through and the chain then failed later on an unrelated step.
+  if (link.body?.state !== 'read') {
     blocked('link', `matter-link-refused:${failureCodeOf(link.body, 'matter-link-failed')}`, link.body)
+    return false
+  }
+  if (setDefault.body?.state !== 'read') {
+    blocked('link', `matter-link-default-refused:${failureCodeOf(setDefault.body, 'matter-link-failed')}`, setDefault.body)
     return false
   }
   const state = await call('/.sage/state')
@@ -311,14 +324,18 @@ async function runChain(call, evaluate) {
 }
 
 async function collectOutcome(call) {
-  // Attempt status: the reconciliation read for this send. Poll until the turn settles.
+  // Attempt status: the reconciliation read for this send. Poll until the attempt CLOSES.
+  // `last` is the most recently closed attempt, so reading it while `active` is still set can
+  // return null (or an older attempt) and settle the driver on the wrong record. Closure is
+  // asynchronous (`void sessionTurnClose(...)` in main), so the only honest terminal state is
+  // `active === null`; that is also the renderer's own form (session-controller.ts
+  // resolveUncertainty: `status.active !== null` keeps it blocked).
   const settle = await waitFor(async () => {
     const attempt = await call('/.sage/session/attempt-status', {})
     const body = attempt.body
     if (body?.state !== 'read') return undefined
     if (body.active !== null && body.active !== undefined) {
       evidence.sourceRpcId = typeof body.active.requestId === 'string' ? body.active.requestId : evidence.sourceRpcId
-      if (body.active.evidence === 'turn-ended') return body
       return undefined
     }
     return body.last !== null && body.last !== undefined ? body : undefined
@@ -329,10 +346,12 @@ async function collectOutcome(call) {
   if (settle === undefined) return false
   evidence.steps.attempt = settle
   evidence.attemptOutcome = settle.last?.status ?? null
-  if (settle.active?.requestId !== undefined) evidence.sourceRpcId = settle.active.requestId
 
+  // `lastTurnEndEdge` lives on the session-channel projection, not at the state root
+  // (contracts.ts `SessionChannelStatus.lastTurnEndEdge`). Reading the root answered null on
+  // every run, which made the `:completed` check below unreachable.
   const state = await call('/.sage/state')
-  evidence.turnEnd = state.body?.lastTurnEndEdge ?? null
+  evidence.turnEnd = state.body?.sessionChannel?.lastTurnEndEdge ?? null
 
   // Durable run: list, then read the newest run's detail. A blank page is not a durable reply.
   const list = await call('/.sage/session/history', { action: 'list' })
@@ -378,6 +397,35 @@ async function main() {
   }
 }
 
+/** Read back the two probe lines the packaged app writes to stderr when SAGE_DISPATCH_PROBE=1.
+ *  The HTTP body of a refusal carries only `{state, code}`, so without this the driver cannot say
+ *  WHICH admission step refused. Parsing happens after the child is gone: the file is complete. */
+function collectProbeLines() {
+  const file = join(evidenceDir, 'launch-stderr.log')
+  if (!existsSync(file)) return
+  const lines = readFileSync(file, 'utf8').split('\n')
+  for (const line of lines) {
+    const admission = line.indexOf('ADMISSION-PROBE ')
+    if (admission !== -1) {
+      try {
+        const parsed = JSON.parse(line.slice(admission + 'ADMISSION-PROBE '.length))
+        if (typeof parsed?.stage === 'string') evidence.admissionStage = parsed.stage
+      } catch { /* a partially flushed line is not evidence; the next run re-reads the file */ }
+      continue
+    }
+    const compatibility = line.indexOf('COMPATIBILITY-PROBE ')
+    if (compatibility !== -1) {
+      try {
+        const parsed = JSON.parse(line.slice(compatibility + 'COMPATIBILITY-PROBE '.length))
+        // The first non-`enter` branch is the one that answered unavailable.
+        if (typeof parsed?.branch === 'string' && parsed.branch !== 'enter' && evidence.compatibilityBranch === null) {
+          evidence.compatibilityBranch = parsed.branch
+        }
+      } catch { /* see above */ }
+    }
+  }
+}
+
 async function cleanup() {
   const pgid = evidence.launch.pgid
   if (typeof pgid === 'number') {
@@ -398,6 +446,7 @@ async function cleanup() {
     evidence.cleanup.cdpClosed = true
   }
   evidence.finishedAt = new Date().toISOString()
+  collectProbeLines()
   writeFileSync(join(evidenceDir, 'packaged-first-run-result.json'), `${JSON.stringify(evidence, null, 2)}\n`)
 }
 
