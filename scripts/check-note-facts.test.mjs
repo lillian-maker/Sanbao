@@ -14,8 +14,12 @@ import {
   parseFacts,
   validateNotes,
 } from './check-note-facts.mjs'
+import { nodeCommand } from './lib/real-node.mjs'
 
 const script = join(dirname(fileURLToPath(import.meta.url)), 'check-note-facts.mjs')
+// ADR-0040：pnpm 下 `process.execPath` 是宿主 Electron，子进程「退出码 0 且没有输出」，
+// 正是本文件断言 stdout 内容的地方会静默判绿。
+const { command: NODE, env: NODE_ENV } = nodeCommand()
 
 const validBlock = (`\
 <!-- sage-facts
@@ -74,17 +78,17 @@ test('CLI is red on a changed number and green after restoring it', () => {
   try {
     const file = join(dir, 'note.md')
     writeFileSync(file, validBlock)
-    const green = spawnSync(process.execPath, [script, '--notes', dir], { encoding: 'utf8' })
+    const green = spawnSync(NODE, [script, '--notes', dir], { encoding: 'utf8', env: NODE_ENV })
     assert.equal(green.status, 0, green.stdout + green.stderr)
     assert.match(green.stdout, /1 notes with facts; 0 mismatch\(es\)/u)
 
     writeFileSync(file, validBlock.replace('descriptor.fields = 37', 'descriptor.fields = 36'))
-    const red = spawnSync(process.execPath, [script, '--notes', dir], { encoding: 'utf8' })
+    const red = spawnSync(NODE, [script, '--notes', dir], { encoding: 'utf8', env: NODE_ENV })
     assert.equal(red.status, 1)
     assert.match(red.stdout, /descriptor\.fields: computed=37 found=36/u)
 
     writeFileSync(file, validBlock)
-    const restored = spawnSync(process.execPath, [script, '--notes', dir], { encoding: 'utf8' })
+    const restored = spawnSync(NODE, [script, '--notes', dir], { encoding: 'utf8', env: NODE_ENV })
     assert.equal(restored.status, 0, restored.stdout + restored.stderr)
   } finally {
     rmSync(dir, { recursive: true, force: true })
@@ -96,7 +100,7 @@ test('CLI fails on an unknown key instead of executing note content', () => {
   try {
     mkdirSync(dir, { recursive: true })
     writeFileSync(join(dir, 'note.md'), '<!-- sage-facts\nsneaky.command = 1\n-->')
-    const result = spawnSync(process.execPath, [script, '--notes', dir], { encoding: 'utf8' })
+    const result = spawnSync(NODE, [script, '--notes', dir], { encoding: 'utf8', env: NODE_ENV })
     assert.equal(result.status, 1)
     assert.match(`${result.stdout}${result.stderr}`, /unknown sage-facts key/u)
   } finally {

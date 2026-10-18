@@ -27,6 +27,8 @@ import { createRequire } from 'node:module'
 import { dirname, join, relative, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
+import { nodeCommand } from './lib/real-node.mjs'
+
 const repoRoot = resolve(dirname(fileURLToPath(import.meta.url)), '..')
 const shellRoot = join(repoRoot, 'apps', 'sage-shell')
 const requireFromShell = createRequire(join(shellRoot, 'package.json'))
@@ -161,7 +163,10 @@ export function computeMatrixRules() {
 /** Violation count reported by the hook-order checker. */
 export function computeHookViolations() {
   const script = join(shellRoot, 'scripts', 'check-hook-order.mjs')
-  const result = spawnSync(process.execPath, [script], { encoding: 'utf8' })
+  // ADR-0040：pnpm 生命周期下 `process.execPath` 是宿主 Electron，子进程会
+  // 「退出码 0 且没有输出」——正是本函数用正则解析输出的地方会静默失配。
+  const { command, env } = nodeCommand()
+  const result = spawnSync(command, [script], { encoding: 'utf8', env })
   const output = `${result.stdout ?? ''}${result.stderr ?? ''}`
   const match = /; (\d+) violation\(s\)/u.exec(output)
   if (match === null) throw new Error('check-hook-order summary line not found')
