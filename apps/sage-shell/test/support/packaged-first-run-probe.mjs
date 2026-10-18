@@ -1,0 +1,413 @@
+#!/usr/bin/env node
+/**
+ * Batch 4: packaged first-run CDP driver.
+ *
+ * Drives a REAL packaged Sage.app (trial artifact) through the first-run product loop and records
+ * what actually happened:
+ *   bootstrap → adopt (trial workspace env, no native dialog) → draft create/update/prepare/
+ *   convert → matter link + set-default → context/select → session send → attempt/history reads.
+ *
+ * Why not an existing probe:
+ *   - `accept-dmg.mjs` only mounts/launches a DMG and runs the read-only live check.
+ *   - the dev probes import `lib/main/index.js`, so `app.isPackaged === false` and the trial
+ *     artifact gate never runs.
+ *   - `desktop-live-check.mjs` never sends.
+ *
+ * This driver attaches over CDP to the packaged renderer and calls the real `/.sage/*` routes from
+ * inside it. It never mocks a route, never serves a fixture document, and never treats `blocked`
+ * as a pass. The only seam it does not touch is the native picker: trial mode supplies the
+ * workspace path through the environment, which is exactly the path under test.
+ *
+ * Usage:
+ *   node packaged-first-run-probe.mjs <Sage.app> <SAGE_ROOT> <workspace> <evidence-dir> <port>
+ *
+ * Exit code 0 only when the send is `accepted`, the turn reached `completed`, the durable run is
+ * readable, and the attempt settled `succeeded`. Everything else exits non-zero and names why.
+ */
+import { spawn } from 'node:child_process'
+import { closeSync, mkdirSync, openSync, writeFileSync } from 'node:fs'
+import { isAbsolute, join, resolve } from 'node:path'
+import { setTimeout as delay } from 'node:timers/promises'
+
+const [appArgument, rootArgument, workspaceArgument, evidenceArgument, portArgument] = process.argv.slice(2)
+if ([appArgument, rootArgument, workspaceArgument, evidenceArgument, portArgument].some((value) => value === undefined)) {
+  process.stderr.write('usage: node packaged-first-run-probe.mjs <Sage.app> <SAGE_ROOT> <workspace> <evidence-dir> <port>\n')
+  process.exit(2)
+}
+const appPath = resolve(appArgument)
+const sageRoot = resolve(rootArgument)
+const workspace = resolve(workspaceArgument)
+const evidenceDir = resolve(evidenceArgument)
+const port = Number(portArgument)
+if (!Number.isSafeInteger(port) || port <= 0 || port > 65535) {
+  process.stderr.write(`invalid CDP port: ${String(portArgument)}\n`)
+  process.exit(2)
+}
+if (!isAbsolute(sageRoot) || !isAbsolute(workspace)) {
+  process.stderr.write('SAGE_ROOT and workspace must resolve to absolute paths\n')
+  process.exit(2)
+}
+mkdirSync(evidenceDir, { recursive: true })
+
+const SEND_TIMEOUT_MS = 240_000
+const CHAIN_TIMEOUT_MS = 60_000
+const READY_TIMEOUT_MS = 120_000
+
+const evidence = {
+  kind: 'sage.packaged-first-run.v1',
+  startedAt: new Date().toISOString(),
+  inputs: { appPath, sageRoot, workspace, port },
+  launch: { pid: null, pgid: null, command: null, exit: null },
+  bootstrap: null,
+  steps: { adopt: null, draft: null, link: null, select: null, send: null, attempt: null, history: null },
+  classification: null,
+  admissionStage: null,
+  code: null,
+  requestId: null,
+  sourceRpcId: null,
+  turnEnd: null,
+  durable: { runReadable: false, runCompleted: false, assistantVisible: false },
+  attemptOutcome: null,
+  blockers: [],
+  cleanup: { termSent: false, killSent: false, groupAlive: false, cdpClosed: false },
+  finishedAt: null,
+}
+
+const blocked = (step, reason, detail = null) => {
+  evidence.blockers.push({ step, reason, detail })
+  process.stderr.write(`[first-run] blocked ${step}: ${reason}\n`)
+}
+
+/** Same shape as accept-dmg's buildLaunchEnvironment, plus the three trial variables. */
+function launchEnvironment(source, root, trialWorkspace) {
+  const environment = {
+    PATH: '/usr/bin:/bin:/usr/sbin:/sbin',
+    SAGE_ROOT: root,
+    SAGE_TRIAL_MODE: '1',
+    SAGE_TRIAL_BUILD: '1',
+    SAGE_TRIAL_WORKSPACE: trialWorkspace,
+  }
+  for (const key of ['HOME', 'TMPDIR', 'USER', 'LOGNAME', 'LANG', 'LC_ALL', 'LC_CTYPE', 'TZ', '__CF_USER_TEXT_ENCODING']) {
+    if (typeof source[key] === 'string' && source[key] !== '') environment[key] = source[key]
+  }
+  return environment
+}
+
+function startApp() {
+  const executable = join(appPath, 'Contents', 'MacOS', 'Sage')
+  const stdoutFd = openSync(join(evidenceDir, 'launch-stdout.log'), 'w')
+  const stderrFd = openSync(join(evidenceDir, 'launch-stderr.log'), 'w')
+  const child = spawn(executable, [`--remote-debugging-port=${String(port)}`], {
+    cwd: join(appPath, 'Contents', 'MacOS'),
+    env: launchEnvironment(process.env, sageRoot, workspace),
+    detached: true,
+    stdio: ['ignore', stdoutFd, stderrFd],
+  })
+  closeSync(stdoutFd)
+  closeSync(stderrFd)
+  child.unref()
+  evidence.launch.pid = child.pid ?? null
+  evidence.launch.pgid = child.pid ?? null
+  evidence.launch.command = executable
+  child.once('exit', (code, signal) => { evidence.launch.exit = { code, signal } })
+  return child.pid
+}
+
+function groupAlive(pgid) {
+  try {
+    process.kill(-pgid, 0)
+    return true
+  } catch (error) {
+    if (error !== null && typeof error === 'object' && error.code === 'ESRCH') return false
+    throw error
+  }
+}
+
+function signalGroup(pgid, signal) {
+  try {
+    process.kill(-pgid, signal)
+    return true
+  } catch (error) {
+    if (error !== null && typeof error === 'object' && error.code === 'ESRCH') return false
+    throw error
+  }
+}
+
+async function waitForPage(deadlineMs) {
+  const end = Date.now() + deadlineMs
+  while (Date.now() < end) {
+    try {
+      const response = await fetch(`http://127.0.0.1:${String(port)}/json/list`, { signal: AbortSignal.timeout(2000) })
+      const targets = await response.json()
+      const page = Array.isArray(targets)
+        ? targets.find((target) => typeof target?.url === 'string' && target.url.startsWith('dsh-app://app/index.html'))
+        : undefined
+      if (page?.webSocketDebuggerUrl !== undefined) return page
+    } catch {
+      // The port is not listening yet; retry until the deadline.
+    }
+    await delay(250)
+  }
+  throw new Error('CDP page did not appear within the deadline')
+}
+
+async function connect(webSocketDebuggerUrl) {
+  const socket = new WebSocket(webSocketDebuggerUrl)
+  const pending = new Map()
+  let nextId = 0
+  socket.addEventListener('message', (event) => {
+    const message = JSON.parse(String(event.data))
+    const waiter = pending.get(message.id)
+    if (waiter === undefined) return
+    pending.delete(message.id)
+    clearTimeout(waiter.timer)
+    if (message.error) waiter.reject(new Error(message.error.message))
+    else waiter.resolve(message.result)
+  })
+  await new Promise((resolveOpen, rejectOpen) => {
+    const timer = setTimeout(() => rejectOpen(new Error('CDP connection timeout')), 10_000)
+    socket.addEventListener('open', () => { clearTimeout(timer); resolveOpen() }, { once: true })
+    socket.addEventListener('error', () => { clearTimeout(timer); rejectOpen(new Error('CDP connection failed')) }, { once: true })
+  })
+  const send = (method, params = {}) => new Promise((resolveSend, rejectSend) => {
+    const id = ++nextId
+    const timer = setTimeout(() => { pending.delete(id); rejectSend(new Error(`CDP timeout: ${method}`)) }, 15_000)
+    pending.set(id, { resolve: resolveSend, reject: rejectSend, timer })
+    socket.send(JSON.stringify({ id, method, params }))
+  })
+  const evaluate = async (expression) => {
+    const response = await send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+    if (response.exceptionDetails !== undefined) throw new Error(`evaluate failed: ${String(response.exceptionDetails.text)}`)
+    return response.result.value
+  }
+  return { socket, send, evaluate }
+}
+
+/** One real `/.sage/*` call from inside the packaged renderer. */
+function routeCall(evaluate) {
+  return async (path, body) => evaluate(`fetch(${JSON.stringify(path)}, ${JSON.stringify({
+    method: body === undefined ? 'GET' : 'POST',
+    headers: body === undefined ? {} : { 'content-type': 'application/json' },
+    ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    cache: 'no-store',
+  })}).then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }))`)
+}
+
+async function waitFor(probe, deadlineMs, label) {
+  const end = Date.now() + deadlineMs
+  while (Date.now() < end) {
+    const value = await probe().catch(() => undefined)
+    if (value !== undefined && value !== null && value !== false) return value
+    await delay(200)
+  }
+  throw new Error(`timed out waiting for ${label}`)
+}
+
+function failureCodeOf(body, fallback) {
+  if (body !== null && typeof body === 'object') {
+    if (typeof body.code === 'string' && body.code !== '') {
+      evidence.code = body.code
+      if (typeof body.stage === 'string' && body.stage !== '') evidence.admissionStage = body.stage
+      return body.code
+    }
+    if (typeof body.stage === 'string' && body.stage !== '') return `${fallback}:${body.stage}`
+  }
+  return fallback
+}
+
+async function runChain(call, evaluate) {
+  // 1. Bootstrap: trial mode signs the ordinary vault in with synthetic facts.
+  const bootstrap = await call('/.sage/bootstrap')
+  evidence.bootstrap = bootstrap.body
+  const auth = bootstrap.body?.auth?.status ?? 'unavailable'
+  if (auth !== 'signed-in') {
+    blocked('bootstrap', 'trial-mode-not-active', { auth, status: bootstrap.status })
+    blocked('bootstrap', `identity-${String(auth)}`)
+    return false
+  }
+
+  // 2. Adopt: SAGE_TRIAL_WORKSPACE feeds the picker, so no native dialog is needed.
+  const adopt = await call('/.sage/workspace/adopt', {})
+  evidence.steps.adopt = adopt.body
+  if (adopt.body?.state !== 'adopted') {
+    blocked('adopt', 'no-trusted-workspace', adopt.body)
+    return false
+  }
+  const workspaceId = adopt.body.workspaceId
+  const workspaceRoot = typeof adopt.body.path === 'string' ? adopt.body.path : workspace
+
+  // 3. Draft chain: create → update → prepare-confirm → convert.
+  const created = await call('/.sage/draft/create', { rawInput: 'P2 打包版首运闭环事项' })
+  const draft = Array.isArray(created.body?.drafts) ? created.body.drafts[0] : undefined
+  evidence.steps.draft = { create: { status: created.status, state: created.body?.state }, draftId: draft?.draftId ?? null }
+  if (created.body?.state !== 'unlocked' || draft?.draftId === undefined) {
+    blocked('draft', `draft-create-refused:${failureCodeOf(created.body, 'draft-create-failed')}`, created.body)
+    return false
+  }
+  const draftId = draft.draftId
+  const updated = await call('/.sage/draft/update', {
+    draftId,
+    fields: { goal: 'P2 打包版首运闭环事项', deliverable: '一页闭环读数', responsibility: '探针操作员' },
+  })
+  evidence.steps.draft.update = { status: updated.status, state: updated.body?.state }
+  if (updated.body?.state !== 'unlocked') {
+    blocked('draft', `draft-update-refused:${failureCodeOf(updated.body, 'draft-update-failed')}`, updated.body)
+    return false
+  }
+  const prepared = await call('/.sage/draft/prepare-confirm', { draftId })
+  evidence.steps.draft.prepare = { status: prepared.status, state: prepared.body?.state, confirmationId: prepared.body?.card?.confirmationId ?? null }
+  if (prepared.body?.state !== 'prepared') {
+    blocked('draft', `draft-prepare-refused:${failureCodeOf(prepared.body, 'draft-prepare-failed')}`, prepared.body)
+    return false
+  }
+  const convert = await call('/.sage/draft/convert', {
+    draftId,
+    ...(typeof prepared.body?.card?.confirmationId === 'string' ? { confirmationId: prepared.body.card.confirmationId } : {}),
+  })
+  evidence.steps.draft.convert = convert.body
+  if (convert.body?.state !== 'converted' || typeof convert.body?.matterRef !== 'string') {
+    blocked('draft', `draft-convert-${String(convert.body?.state ?? 'failed')}:${failureCodeOf(convert.body, 'draft-convert-failed')}`, convert.body)
+    return false
+  }
+  const matterRef = convert.body.matterRef
+
+  // 4. Bind the matter to the workspace, then select it as the active context.
+  const link = await call('/.sage/matter/link', { action: 'link', matterRef, workspaceRef: workspaceId })
+  const setDefault = await call('/.sage/matter/link', { action: 'set-default', matterRef, workspaceRef: workspaceId })
+  evidence.steps.link = { link: link.body, setDefault: setDefault.body }
+  if (link.body?.state !== 'linked' && link.status !== 200) {
+    blocked('link', `matter-link-refused:${failureCodeOf(link.body, 'matter-link-failed')}`, link.body)
+    return false
+  }
+  const state = await call('/.sage/state')
+  const generation = Number(state.body?.activeContext?.contextGeneration ?? 0)
+  const select = await call('/.sage/context/select', { matterId: matterRef, expectedContextGeneration: generation })
+  evidence.steps.select = select.body
+  if (select.body?.state !== 'selected' || select.body?.context?.state !== 'active') {
+    blocked('select', `context-select-refused:${failureCodeOf(select.body, 'context-select-failed')}`, select.body)
+    return false
+  }
+  evidence.steps.select.contextGeneration = select.body?.context?.contextGeneration ?? null
+
+  // 5. Send once, idle queue mode. The request body is recorded verbatim.
+  const send = await call('/.sage/session/send', {
+    matterRef,
+    workspaceRoot,
+    text: 'P2 打包版首运闭环发送',
+  })
+  evidence.steps.send = { status: send.status, body: send.body }
+  const sendState = send.body?.state
+  evidence.classification = ['accepted', 'deferred', 'refused', 'unknown'].includes(sendState) ? sendState : 'unrecognised'
+  if (sendState !== 'accepted') {
+    // A named stage is required for refusals; `protected-effect-unavailable` without one is not
+    // reportable evidence.
+    blocked('send', sendState === 'refused'
+      ? `send-refused:${failureCodeOf(send.body, 'send-refused')}`
+      : `send-${String(sendState)}`, send.body)
+    return false
+  }
+  evidence.requestId = typeof send.body?.requestId === 'string' ? send.body.requestId : null
+  return { matterRef, workspaceRoot, requestId: evidence.requestId }
+}
+
+async function collectOutcome(call) {
+  // Attempt status: the reconciliation read for this send. Poll until the turn settles.
+  const settle = await waitFor(async () => {
+    const attempt = await call('/.sage/session/attempt-status', {})
+    const body = attempt.body
+    if (body?.state !== 'read') return undefined
+    if (body.active !== null && body.active !== undefined) {
+      evidence.sourceRpcId = typeof body.active.requestId === 'string' ? body.active.requestId : evidence.sourceRpcId
+      if (body.active.evidence === 'turn-ended') return body
+      return undefined
+    }
+    return body.last !== null && body.last !== undefined ? body : undefined
+  }, SEND_TIMEOUT_MS, 'attempt settlement').catch((error) => {
+    blocked('attempt', `attempt-not-settled:${String(error.message)}`)
+    return undefined
+  })
+  if (settle === undefined) return false
+  evidence.steps.attempt = settle
+  evidence.attemptOutcome = settle.last?.status ?? null
+  if (settle.active?.requestId !== undefined) evidence.sourceRpcId = settle.active.requestId
+
+  const state = await call('/.sage/state')
+  evidence.turnEnd = state.body?.lastTurnEndEdge ?? null
+
+  // Durable run: list, then read the newest run's detail. A blank page is not a durable reply.
+  const list = await call('/.sage/session/history', { action: 'list' })
+  const run = Array.isArray(list.body?.runs) ? list.body.runs[0] : undefined
+  evidence.steps.history = { list: list.body }
+  if (list.body?.state !== 'read' || run === undefined) {
+    blocked('history', `history-run-missing:${failureCodeOf(list.body, 'history-unavailable')}`)
+    return false
+  }
+  const detail = await call('/.sage/session/history', { action: 'detail', runSeq: run.runSeq })
+  evidence.steps.history.detail = detail.body
+  evidence.durable.runReadable = detail.body?.state === 'read'
+  evidence.durable.runCompleted = detail.body?.endReason === 'completed'
+  evidence.durable.assistantVisible = typeof detail.body?.outputPreview === 'string' && detail.body.outputPreview.length > 0
+
+  const turnEnded = typeof evidence.turnEnd === 'string' && evidence.turnEnd.endsWith(':completed')
+  const attemptSucceeded = evidence.attemptOutcome === 'succeeded'
+  if (!turnEnded) blocked('turn', `turn-end-not-completed:${String(evidence.turnEnd)}`)
+  if (!evidence.durable.runCompleted) blocked('history', `run-not-completed:${String(detail.body?.endReason)}`)
+  if (!evidence.durable.assistantVisible) blocked('history', 'durable-assistant-empty')
+  if (!attemptSucceeded) blocked('attempt', `attempt-${String(evidence.attemptOutcome)}`)
+  return turnEnded && evidence.durable.runCompleted && evidence.durable.assistantVisible && attemptSucceeded
+}
+
+async function main() {
+  if (evidence.launch.pid === null) startApp()
+  const page = await waitForPage(READY_TIMEOUT_MS)
+  const client = await connect(page.webSocketDebuggerUrl)
+  await client.send('Runtime.enable')
+  const call = routeCall(client.evaluate)
+  try {
+    const ready = await waitFor(async () => {
+      const bootstrap = await call('/.sage/bootstrap')
+      return bootstrap.status === 200 ? true : undefined
+    }, CHAIN_TIMEOUT_MS, 'bootstrap route')
+    if (!ready) return 1
+    const chain = await runChain(call, client.evaluate)
+    if (chain === false) return 1
+    const outcomeOk = await collectOutcome(call)
+    return outcomeOk ? 0 : 1
+  } finally {
+    try { client.socket.close() } catch { /* already closed */ }
+  }
+}
+
+async function cleanup() {
+  const pgid = evidence.launch.pgid
+  if (typeof pgid === 'number') {
+    evidence.cleanup.termSent = signalGroup(pgid, 'SIGTERM')
+    const end = Date.now() + 15_000
+    while (Date.now() < end && groupAlive(pgid)) await delay(200)
+    if (groupAlive(pgid)) {
+      evidence.cleanup.killSent = signalGroup(pgid, 'SIGKILL')
+      const killEnd = Date.now() + 5000
+      while (Date.now() < killEnd && groupAlive(pgid)) await delay(100)
+    }
+    evidence.cleanup.groupAlive = groupAlive(pgid)
+  }
+  try {
+    const response = await fetch(`http://127.0.0.1:${String(port)}/json/list`, { signal: AbortSignal.timeout(1000) })
+    evidence.cleanup.cdpClosed = !response.ok
+  } catch {
+    evidence.cleanup.cdpClosed = true
+  }
+  evidence.finishedAt = new Date().toISOString()
+  writeFileSync(join(evidenceDir, 'packaged-first-run-result.json'), `${JSON.stringify(evidence, null, 2)}\n`)
+}
+
+let exitCode = 1
+try {
+  exitCode = await main()
+} catch (error) {
+  blocked('driver', `fatal:${String(error?.message ?? error).slice(0, 300)}`)
+  exitCode = 1
+} finally {
+  await cleanup()
+  process.exit(exitCode)
+}
