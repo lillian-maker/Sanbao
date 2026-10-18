@@ -52,6 +52,15 @@ mkdirSync(evidenceDir, { recursive: true })
 const SEND_TIMEOUT_MS = 240_000
 const CHAIN_TIMEOUT_MS = 60_000
 const READY_TIMEOUT_MS = 120_000
+/** The runtime-inventory scan is the slowest thing on the first-run path: measured 8.8 s on a
+ *  warm root and still unfinished after 24 s on a cold packaged root. The driver waits for it
+ *  before sending, because "the user waited for the environment check" is what a first-run
+ *  closure claims — sending earlier only proves the backend refuses by the right name.
+ *  Same order of magnitude as SEND_TIMEOUT_MS: the scan is local I/O plus one Host round trip. */
+const READINESS_TIMEOUT_MS = 120_000
+/** 500 ms keeps the wait cheap (the whole scan is seconds, not milliseconds) while still catching
+ *  the settlement promptly once it lands. A fixed sleep would not. */
+const READINESS_POLL_MS = 500
 
 const evidence = {
   kind: 'sage.packaged-first-run.v1',
@@ -64,6 +73,10 @@ const evidence = {
   admissionStage: null,
   compatibilityBranch: null,
   probeReadout: null,
+  /** Milliseconds spent waiting for the runtime-inventory scan to settle. Declared up front (not
+   *  only assigned on success) so the key is always present: an assignment-only field disappears
+   *  from the result file when the run never reaches it, and "missing" reads as "not measured". */
+  readinessWaitMs: null,
   code: null,
   requestId: null,
   sourceRpcId: null,
@@ -200,6 +213,28 @@ function routeCall(evaluate) {
   })}).then(async (response) => ({ status: response.status, body: await response.json().catch(() => null) }))`)
 }
 
+/** Poll `readout.plugins` until the runtime-inventory scan settles. Returns the last read body on
+ *  success, `undefined` after writing the named blocker on timeout.
+ *
+ *  `read` is the only settled-and-usable state (a current observation exists). Every other value
+ *  is a distinct fact in the readout (`inventory-not-read` while the scan runs, the scan's own
+ *  code when it failed, `host-epoch-unavailable` / `inventory-epoch-stale` when the epoch moved)
+ *  and none of them is worth waiting longer for — so a timeout reports whatever the last read was
+ *  instead of guessing which one it should have been. */
+async function waitForReadiness(call) {
+  const end = Date.now() + READINESS_TIMEOUT_MS
+  let last = null
+  while (Date.now() < end) {
+    const state = await call('/.sage/state').catch(() => ({ body: null }))
+    const plugins = state?.body?.readout?.plugins ?? null
+    last = plugins
+    if (plugins?.state === 'read') return state.body
+    await delay(READINESS_POLL_MS)
+  }
+  blocked('readiness', 'runtime-inventory-not-settled', last)
+  return undefined
+}
+
 async function waitFor(probe, deadlineMs, label) {
   const end = Date.now() + deadlineMs
   while (Date.now() < end) {
@@ -305,6 +340,16 @@ async function runChain(call, evaluate) {
     return false
   }
   evidence.steps.select.contextGeneration = select.body?.context?.contextGeneration ?? null
+
+  // 4b. Wait for the runtime-inventory scan to settle before sending. `readout.plugins` is the
+  // observable surface of that scan (`/.sage/state` → `readout.plugins`, ReadoutState in
+  // appservice/contracts.ts): it reads `unavailable/inventory-not-read` until the scan settles and
+  // `read` once a current observation exists. A first-run closure means the user waited for the
+  // environment check; sending earlier would only exercise the refusal path.
+  const readinessStarted = Date.now()
+  const readiness = await waitForReadiness(call)
+  evidence.readinessWaitMs = Date.now() - readinessStarted
+  if (readiness === undefined) return false
 
   // 5. Send once, idle queue mode. The request body is recorded verbatim.
   const send = await call('/.sage/session/send', {
