@@ -96,8 +96,11 @@ import {
   TRIAL_BANNER_SCRIPT,
   TRIAL_BANNER_TEXT,
   TRIAL_MODE_ENV,
+  decideTrialRoot,
+  prepareTrialRoot,
   provisionTrialPolicy,
   readTrialPolicyTemplate,
+  readTrialRootFacts,
   readArtifactTrialBuild,
   decideTrialWorkspace,
   resolveTrialScope,
@@ -157,6 +160,10 @@ function toSageViewState(snapshot: ShellHostRuntimeSnapshot): SageViewState {
 }
 
 async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
+  // ADR-0371 D3: trial mode reads and writes its own policy file. Every port below takes this
+  // one value, so a trial launch and a production launch can never read each other's policy —
+  // the residual defect was exactly that they both read `organizationPolicyFile`.
+  const activePolicyPath = trialScope.mode === 'active' ? paths.trialOrganizationPolicyFile : paths.organizationPolicyFile
   const activeProfile = await readActiveProfile(paths)
   if (activeProfile === null) {
     throw new Error('sage shell: no active Sage profile — run pnpm run materialize before launching')
@@ -894,7 +901,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   // the native picker, directory checks and action-scoped authorization before that write.
   const workspaceAuthority = () => createSageAuthorityRuntime({
     vault,
-    policyPath: paths.organizationPolicyFile,
+    policyPath: activePolicyPath,
     readFileBytes: readFileSync,
     now: () => new Date().toISOString(),
   })
@@ -904,7 +911,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     if (!frame.ready || frame.contaminated || session === null) {
       return { state: 'refused' as const, code: 'workspace-authority-unavailable' }
     }
-    const load = loadOrganizationPolicy({ policyPath: paths.organizationPolicyFile, readFileBytes: readFileSync })
+    const load = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: readFileSync })
     const assembled = assembleSessionCoreAuthorizationRequest({
       operation: 'workspace.adopt',
       sessionRef: session.sessionRef,
@@ -1155,12 +1162,19 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       // module URL, same convention as sanbao-surface-root.ts:21.
       shellRoot: fileURLToPath(new URL('../..', import.meta.url)),
     }))
+    // ADR-0371 D3: claim the root before provisioning. Migration renames a legacy trial policy
+    // out of the production path exactly once; the marker records that this root is trial-owned
+    // so a later production launch refuses it instead of inheriting trial grants.
+    const prepared = prepareTrialRoot({ paths, template, now: startedAt })
+    if (prepared.state === 'refused') {
+      throw new Error(`sage shell: trial mode refused — ${prepared.reason}`)
+    }
     const provisioned = provisionTrialPolicy({ paths, template, now: startedAt })
     if (provisioned.state === 'refused') {
       // A foreign policy is already in this root. Continuing would govern the run with a file
       // nobody authored for trial mode — refuse before the vault is touched.
       throw new Error(
-        `sage shell: trial mode refused — ${paths.organizationPolicyFile} already holds a policy `
+        `sage shell: trial mode refused — ${paths.trialOrganizationPolicyFile} already holds a policy `
         + 'this seam did not write',
       )
     }
@@ -1184,7 +1198,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     identityPolicy: createSessionCoreIdentityPort({
       vault,
       authority: {
-        policyPath: paths.organizationPolicyFile,
+        policyPath: activePolicyPath,
         readFileBytes: (path: string) => readFileSync(path),
         now: () => new Date().toISOString(),
       },
@@ -1202,7 +1216,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     if (readPolicy === null) {
       readPolicy = createProjectionReadPolicy({
         vault,
-        policyPath: paths.organizationPolicyFile,
+        policyPath: activePolicyPath,
         readFileBytes: readFileSync,
         now: () => new Date().toISOString(),
       })
@@ -1457,7 +1471,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         // the folded workspace observation — the last one never triggers a scan (D-090).
         settingsLeaves: () => {
           const snapshot = host.readSnapshot()
-          const policy = loadOrganizationPolicy({ policyPath: paths.organizationPolicyFile, readFileBytes: (path) => readFileSync(path) })
+          const policy = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) })
           const folded = lastWorkspaceFold
           return listSettingsLeaves({
             host: { kind: snapshot.kind === 'active' ? 'active' : 'unavailable' },
@@ -1520,7 +1534,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         // (or an explicit absence); nothing is inferred and no conclusion is composed.
         readout: (context) => {
           const snapshot = host.readSnapshot()
-          const policy = loadOrganizationPolicy({ policyPath: paths.organizationPolicyFile, readFileBytes: (path) => readFileSync(path) })
+          const policy = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) })
           return {
             visibility: classifyVisibility({
               policy: policy.kind === 'loaded'
@@ -1558,7 +1572,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         // WT-02D.2A: the authorization path runs over the instance-local policy file; absent
         // or unreadable keeps every command port fail closed.
         authority: {
-          policyPath: paths.organizationPolicyFile,
+          policyPath: activePolicyPath,
           readFileBytes: (path) => readFileSync(path),
           now: () => new Date().toISOString(),
         },
@@ -1646,6 +1660,20 @@ async function bootstrap(): Promise<void> {
     platform: process.platform,
     ...(root === undefined ? {} : { root }),
   })
+  // ADR-0371 D3: decide the root's mode BEFORE anything writes to it. This is a pure read of
+  // four facts (marker / active profile / policy / trial policy); a refusal therefore leaves the
+  // data root byte-identical. Production on a trial root and trial on a production root both
+  // stop here instead of silently sharing one policy file.
+  const trialRootDecision = decideTrialRoot({
+    trialActive: trialScope.mode === 'active',
+    isPackaged: app.isPackaged,
+    ...readTrialRootFacts(paths),
+  })
+  if (trialRootDecision.state === 'refused') {
+    process.stderr.write(`sage shell: refusing to start — ${trialRootDecision.reason}\n`)
+    app.exit(2)
+    return
+  }
   // `setPath('sessionData')` has to occur before Electron's ready event. This
   // safe synchronous setup is deliberately before the first await in bootstrap().
   ensureSageDirectoriesSync(paths)

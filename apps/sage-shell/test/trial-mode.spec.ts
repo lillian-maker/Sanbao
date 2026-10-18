@@ -5,7 +5,7 @@
  * (fresh root -> /.sage/state 200 -> activeContext active) is a separate, slower check that
  * needs a materialized root.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -16,6 +16,8 @@ import {
   TRIAL_BANNER_TEXT,
   TRIAL_POLICY_DAYS,
   buildTrialPolicy,
+  decideTrialRoot,
+  prepareTrialRoot,
   provisionTrialPolicy,
   resolveTrialScope,
   decideTrialWorkspace,
@@ -24,7 +26,13 @@ import {
   trialPolicyTemplatePath,
   trialSessionFacts,
   type TrialPolicyTemplate,
+  type TrialRootMarker,
 } from '../src/main/trial-mode.js'
+import {
+  TRIAL_ROOT_MARKER_FILE,
+  TRIAL_ROOT_MARKER_SCHEMA,
+  readTrialRootMarker,
+} from '../src/main/trial-root-marker.js'
 
 const created: string[] = []
 
@@ -32,6 +40,15 @@ function temporaryRoot(): string {
   const root = mkdtempSync(join(tmpdir(), 'trial-mode-'))
   created.push(root)
   return root
+}
+
+/** The three path fields the trial-root helpers read, over one temporary root. */
+function trialPaths(root: string): never {
+  return {
+    root,
+    organizationPolicyFile: join(root, 'organization-policy.json'),
+    trialOrganizationPolicyFile: join(root, 'trial-organization-policy.json'),
+  } as never
 }
 
 afterEach(() => {
@@ -156,19 +173,19 @@ describe('the generated policy is a real policy, not a bypass', () => {
 
   it('writes a 0600 policy file into the data root', () => {
     const root = temporaryRoot()
-    const paths = { organizationPolicyFile: join(root, 'organization-policy.json') } as never
+    const paths = { trialOrganizationPolicyFile: join(root, 'trial-organization-policy.json') } as never
     provisionTrialPolicy({ paths, template: template(), now: new Date('2026-10-18T00:00:00.000Z') })
-    const written = JSON.parse(readFileSync(join(root, 'organization-policy.json'), 'utf8'))
+    const written = JSON.parse(readFileSync(join(root, 'trial-organization-policy.json'), 'utf8'))
     expect(written.schemaVersion).toBe('sage.organization-policy.v1')
     expect(written.validFrom).toBe('2026-10-18T00:00:00.000Z')
-    expect(statSync(join(root, 'organization-policy.json')).mode & 0o777).toBe(0o600)
+    expect(statSync(join(root, 'trial-organization-policy.json')).mode & 0o777).toBe(0o600)
   })
 
   it('refuses to overwrite a policy it did not write', () => {
-    // The default data root is the same one production uses. Silently replacing a hand-written
-    // policy there would leave the run governed by a file nobody authored.
+    // The trial policy file is ours to manage, but a file somebody else authored there must
+    // survive untouched: replacing it would leave the run governed by a policy nobody wrote.
     const root = temporaryRoot()
-    const policyPath = join(root, 'organization-policy.json')
+    const policyPath = join(root, 'trial-organization-policy.json')
     const handWritten = {
       schemaVersion: 'sage.organization-policy.v1',
       organizationId: 'org:real-org',
@@ -180,7 +197,7 @@ describe('the generated policy is a real policy, not a bypass', () => {
     }
     writeFileSync(policyPath, JSON.stringify(handWritten))
     const outcome = provisionTrialPolicy({
-      paths: { organizationPolicyFile: policyPath } as never,
+      paths: { trialOrganizationPolicyFile: policyPath } as never,
       template: template(),
       now: new Date('2026-10-18T00:00:00.000Z'),
     })
@@ -191,10 +208,10 @@ describe('the generated policy is a real policy, not a bypass', () => {
 
   it('refuses when the existing file is not parseable either', () => {
     const root = temporaryRoot()
-    const policyPath = join(root, 'organization-policy.json')
+    const policyPath = join(root, 'trial-organization-policy.json')
     writeFileSync(policyPath, 'not json at all')
     const outcome = provisionTrialPolicy({
-      paths: { organizationPolicyFile: policyPath } as never,
+      paths: { trialOrganizationPolicyFile: policyPath } as never,
       template: template(),
       now: new Date('2026-10-18T00:00:00.000Z'),
     })
@@ -205,8 +222,8 @@ describe('the generated policy is a real policy, not a bypass', () => {
   it('refuses to renew an expired trial policy on the next launch', () => {
     // Without this guard every restart buys another 30 days, so the "finite window" is fiction.
     const root = temporaryRoot()
-    const policyPath = join(root, 'organization-policy.json')
-    const paths = { organizationPolicyFile: policyPath } as never
+    const policyPath = join(root, 'trial-organization-policy.json')
+    const paths = { trialOrganizationPolicyFile: policyPath } as never
     const start = new Date('2026-10-18T00:00:00.000Z')
     expect(provisionTrialPolicy({ paths, template: template(), now: start })).toEqual({ state: 'written' })
     const expiredAt = new Date(start.getTime() + (TRIAL_POLICY_DAYS + 1) * 24 * 60 * 60 * 1000)
@@ -218,14 +235,14 @@ describe('the generated policy is a real policy, not a bypass', () => {
 
   it('refuses when an ours-looking policy has an unparseable window', () => {
     const root = temporaryRoot()
-    const policyPath = join(root, 'organization-policy.json')
+    const policyPath = join(root, 'trial-organization-policy.json')
     writeFileSync(policyPath, JSON.stringify({
       ...template(),
       validFrom: '2026-10-18T00:00:00.000Z',
       expiresAt: 'not-a-date',
     }))
     const outcome = provisionTrialPolicy({
-      paths: { organizationPolicyFile: policyPath } as never,
+      paths: { trialOrganizationPolicyFile: policyPath } as never,
       template: template(),
       now: new Date('2026-10-18T00:00:00.000Z'),
     })
@@ -234,8 +251,8 @@ describe('the generated policy is a real policy, not a bypass', () => {
 
   it('replaces a policy this seam wrote on a previous launch', () => {
     const root = temporaryRoot()
-    const policyPath = join(root, 'organization-policy.json')
-    const paths = { organizationPolicyFile: policyPath } as never
+    const policyPath = join(root, 'trial-organization-policy.json')
+    const paths = { trialOrganizationPolicyFile: policyPath } as never
     provisionTrialPolicy({ paths, template: template(), now: new Date('2026-10-18T00:00:00.000Z') })
     // Inside the window: a live trial root keeps working across restarts.
     const second = provisionTrialPolicy({
@@ -459,5 +476,123 @@ describe('the trial workspace path stands in for the picker only in trial mode',
       sageRoot: root,
       realpath: async (path) => path,
     })).toEqual({ state: 'accepted', path: '/Users/operator/project' })
+  })
+})
+
+describe('the trial-root marker decides whether a launch may touch the root', () => {
+  const absent = { state: 'absent' } as TrialRootMarker
+  const trial = { state: 'trial', createdAt: '2026-10-18T00:00:00.000Z' } as TrialRootMarker
+  const invalid = { state: 'invalid', reason: 'mode' } as TrialRootMarker
+
+  it('accepts trial mode on a root with no marker, profile or policy', () => {
+    expect(decideTrialRoot({
+      trialActive: true, isPackaged: false, marker: absent, hasActiveProfile: false, hasPolicy: false, hasTrialPolicy: false,
+    })).toEqual({ state: 'accepted', marker: 'absent' })
+  })
+
+  it('accepts a trial restart on a root that already carries the marker', () => {
+    expect(decideTrialRoot({
+      trialActive: true, isPackaged: true, marker: trial, hasActiveProfile: true, hasPolicy: false, hasTrialPolicy: true,
+    })).toEqual({ state: 'accepted', marker: 'present' })
+  })
+
+  it('accepts a production launch on a root with no marker', () => {
+    expect(decideTrialRoot({
+      trialActive: false, isPackaged: true, marker: absent, hasActiveProfile: true, hasPolicy: true, hasTrialPolicy: false,
+    })).toEqual({ state: 'accepted', marker: 'absent' })
+  })
+
+  it('refuses a production launch on a root that carries the trial marker', () => {
+    // The residual defect: a production launch used to read the trial-generated policy and bind
+    // its grants to whatever identity signed in.
+    expect(decideTrialRoot({
+      trialActive: false, isPackaged: true, marker: trial, hasActiveProfile: true, hasPolicy: false, hasTrialPolicy: true,
+    })).toEqual({ state: 'refused', reason: 'trial-root-marker-present' })
+  })
+
+  it('refuses trial mode when the marker does not parse exactly', () => {
+    expect(decideTrialRoot({
+      trialActive: true, isPackaged: false, marker: invalid, hasActiveProfile: false, hasPolicy: false, hasTrialPolicy: false,
+    })).toEqual({ state: 'refused', reason: 'trial-root-marker-invalid' })
+  })
+
+  it('refuses a production launch when the marker is invalid', () => {
+    // Treating a malformed marker as absent would make editing its contents a way to re-open a
+    // trial root as production.
+    expect(decideTrialRoot({
+      trialActive: false, isPackaged: true, marker: invalid, hasActiveProfile: true, hasPolicy: true, hasTrialPolicy: false,
+    })).toEqual({ state: 'refused', reason: 'trial-root-marker-invalid' })
+  })
+
+  it('refuses a packaged trial build on a production root that has a profile but no policy and no marker', () => {
+    // This is the state trial mode used to claim silently. A profile with no policy is what a
+    // production install looks like before the operator provisions one.
+    expect(decideTrialRoot({
+      trialActive: true, isPackaged: true, marker: absent, hasActiveProfile: true, hasPolicy: false, hasTrialPolicy: false,
+    })).toEqual({ state: 'refused', reason: 'production-root-detected' })
+  })
+
+  it('accepts an unpackaged trial run on a materialized development root', () => {
+    // scripts/materialize.mjs always writes an active profile and no policy, so the production
+    // root shape is the NORMAL dev shape. Refusing it would break every unpackaged trial run.
+    expect(decideTrialRoot({
+      trialActive: true, isPackaged: false, marker: absent, hasActiveProfile: true, hasPolicy: false, hasTrialPolicy: false,
+    })).toEqual({ state: 'accepted', marker: 'absent' })
+  })
+})
+
+describe('the marker file is exact and refuses symlinks', () => {
+  it('writes 0600 and keeps the original createdAt across restarts', () => {
+    const root = temporaryRoot()
+    prepareTrialRoot({ paths: trialPaths(root), template: template(), now: new Date('2026-10-18T00:00:00.000Z') })
+    const markerPath = join(root, TRIAL_ROOT_MARKER_FILE)
+    expect(JSON.parse(readFileSync(markerPath, 'utf8'))).toEqual({
+      schemaVersion: TRIAL_ROOT_MARKER_SCHEMA,
+      mode: 'trial',
+      createdAt: '2026-10-18T00:00:00.000Z',
+    })
+    expect(statSync(markerPath).mode & 0o777).toBe(0o600)
+    // A restart must not rewrite history: the claim time is evidence.
+    prepareTrialRoot({ paths: trialPaths(root), template: template(), now: new Date('2026-11-01T00:00:00.000Z') })
+    expect(JSON.parse(readFileSync(markerPath, 'utf8')).createdAt).toBe('2026-10-18T00:00:00.000Z')
+  })
+
+  it('reports a symlink and a malformed body as invalid, never as absent', () => {
+    const root = temporaryRoot()
+    const target = join(root, 'elsewhere.json')
+    writeFileSync(target, JSON.stringify({ schemaVersion: TRIAL_ROOT_MARKER_SCHEMA, mode: 'trial', createdAt: '2026-10-18T00:00:00.000Z' }))
+    symlinkSync(target, join(root, TRIAL_ROOT_MARKER_FILE))
+    expect(readTrialRootMarker(root).state).toBe('invalid')
+    rmSync(join(root, TRIAL_ROOT_MARKER_FILE))
+    writeFileSync(join(root, TRIAL_ROOT_MARKER_FILE), JSON.stringify({ schemaVersion: TRIAL_ROOT_MARKER_SCHEMA, mode: 'production' }))
+    expect(readTrialRootMarker(root).state).toBe('invalid')
+  })
+})
+
+describe('a legacy trial policy migrates out of the production path', () => {
+  it('renames the old policy and writes the marker', () => {
+    const root = temporaryRoot()
+    const paths = trialPaths(root)
+    const legacy = buildTrialPolicy(template(), new Date('2026-10-18T00:00:00.000Z'))
+    writeFileSync(join(root, 'organization-policy.json'), JSON.stringify(legacy))
+    expect(prepareTrialRoot({ paths, template: template(), now: new Date('2026-10-18T01:00:00.000Z') }))
+      .toEqual({ state: 'ready' })
+    // Rename, not copy: the two policy paths can never both hold a file.
+    expect(existsSync(join(root, 'organization-policy.json'))).toBe(false)
+    expect(JSON.parse(readFileSync(join(root, 'trial-organization-policy.json'), 'utf8')).policy.identity)
+      .toBe(template().policy.identity)
+    expect(readTrialRootMarker(root).state).toBe('trial')
+  })
+
+  it('resumes after an interrupted migration without double-writing', () => {
+    // Crash between rename and marker write: the trial policy is already at its new path, so
+    // only the marker is missing.
+    const root = temporaryRoot()
+    const paths = trialPaths(root)
+    writeFileSync(join(root, 'trial-organization-policy.json'), JSON.stringify(buildTrialPolicy(template(), new Date('2026-10-18T00:00:00.000Z'))))
+    expect(prepareTrialRoot({ paths, template: template(), now: new Date('2026-10-18T02:00:00.000Z') }))
+      .toEqual({ state: 'ready' })
+    expect(readTrialRootMarker(root).state).toBe('trial')
+    expect(existsSync(join(root, 'organization-policy.json'))).toBe(false)
   })
 })

@@ -33,6 +33,12 @@ export const SETTINGS_PATCH_FILE = 'cordis.settings.patch.yml'
 /** Instance-local Organization Policy file (WT-02B.2E); absent until an operator provisions it. */
 export const ORGANIZATION_POLICY_FILE = 'organization-policy.json'
 
+/** ADR-0371 D3: the trial-mode policy lives beside the production one, never in it. Trial mode
+ *  used to overwrite `organization-policy.json`, and a later production launch would inherit
+ *  trial grants bound to whatever identity signed in. A separate file keeps the two modes'
+ *  policies from ever reading each other. */
+export const TRIAL_ORGANIZATION_POLICY_FILE = 'trial-organization-policy.json'
+
 const POINTER_SCHEMA_VERSION = 1
 const GENERATION_NAME = /^[a-z0-9][a-z0-9-]{0,63}$/u
 
@@ -58,6 +64,8 @@ export interface SagePaths {
   readonly activeProfileFile: string
   /** Instance-local Organization Policy file (WT-02B.2E); the operator provisions it manually. */
   readonly organizationPolicyFile: string
+  /** Trial-mode Organization Policy file (ADR-0371 D3); only trial launches read or write it. */
+  readonly trialOrganizationPolicyFile: string
   /** Device-local draft records (ticket 002, US-011): never synced, encrypted at rest. */
   readonly draftsDir: string
 }
@@ -169,6 +177,7 @@ export function resolveSagePaths(input: { home: string; root?: string; platform?
     stagingDir: join(profilesDir, '.sage-staging'),
     activeProfileFile: join(root, ACTIVE_PROFILE_FILE),
     organizationPolicyFile: join(root, ORGANIZATION_POLICY_FILE),
+    trialOrganizationPolicyFile: join(root, TRIAL_ORGANIZATION_POLICY_FILE),
     draftsDir: join(root, 'drafts'),
   }
 }

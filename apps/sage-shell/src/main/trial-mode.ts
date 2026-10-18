@@ -10,10 +10,11 @@
  *   packaged + SAGE_TRIAL_BUILD=1     -> trial allowed (internal trial build)
  *   packaged, no SAGE_TRIAL_BUILD     -> refuse to start when SAGE_TRIAL_MODE is set
  */
-import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { SagePaths } from '../profile/paths.js'
+import { readTrialRootMarker, writeTrialRootMarker, type TrialRootMarker } from './trial-root-marker.js'
 
 export const TRIAL_MODE_ENV = 'SAGE_TRIAL_MODE'
 export const TRIAL_BUILD_ENV = 'SAGE_TRIAL_BUILD'
@@ -262,10 +263,13 @@ export function provisionTrialPolicy(input: {
   readonly template: TrialPolicyTemplate
   readonly now: Date
 }): TrialProvisionOutcome {
-  if (existsSync(input.paths.organizationPolicyFile)) {
+  // ADR-0371 D3: trial mode owns its own file. Writing the production policy path here is what
+  // let a later production launch inherit trial grants.
+  const policyFile = input.paths.trialOrganizationPolicyFile
+  if (existsSync(policyFile)) {
     let existing: unknown
     try {
-      existing = JSON.parse(readFileSync(input.paths.organizationPolicyFile, 'utf8'))
+      existing = JSON.parse(readFileSync(policyFile, 'utf8'))
     } catch {
       return { state: 'refused', reason: 'foreign-policy-present' }
     }
@@ -282,7 +286,7 @@ export function provisionTrialPolicy(input: {
     }
   }
   const policy = buildTrialPolicy(input.template, input.now)
-  writeFileSync(input.paths.organizationPolicyFile, `${JSON.stringify(policy, null, 2)}\n`, { mode: 0o600 })
+  writeFileSync(policyFile, `${JSON.stringify(policy, null, 2)}\n`, { mode: 0o600 })
   return { state: 'written' }
 }
 
@@ -324,5 +328,113 @@ export const TRIAL_BANNER_SCRIPT = `(() => {
 })()`
 
 export function trialPolicyExists(paths: SagePaths): boolean {
-  return existsSync(paths.organizationPolicyFile)
+  return existsSync(paths.trialOrganizationPolicyFile)
+}
+
+// ---------------------------------------------------------------------------------------------
+// ADR-0371 D3: the trial-root marker decides whether this launch may touch the root at all.
+
+/** The pure decision. Splitting it from the filesystem keeps every refusal case testable
+ *  without building a root, and keeps exactly one place that knows the matrix. */
+export type TrialRootDecision =
+  | { readonly state: 'accepted', readonly marker: 'present' | 'absent' }
+  | {
+    readonly state: 'refused'
+    readonly reason:
+      | 'trial-root-marker-present'
+      | 'trial-root-marker-invalid'
+      | 'production-root-detected'
+  }
+
+/**
+ * Decides whether this launch may proceed against the root.
+ *
+ * - A marker that does not parse exactly is refused in BOTH modes: treating it as absent would
+ *   make editing its contents a way to re-open a trial root as production.
+ * - Trial mode on a root with an active profile, no policy and no marker is a PRODUCTION root.
+ *   Trial mode used to occupy that state silently; it must refuse instead of claiming a root it
+ *   did not create.
+ * - A production launch on a root carrying the trial marker is refused: that root's policy is
+ *   trial-owned, and inheriting it would bind trial grants to whatever identity signs in.
+ */
+export function decideTrialRoot(input: {
+  readonly trialActive: boolean
+  /** A packaged trial artifact is the only kind that can meet a production root. An unpackaged
+   *  run is a development run, and its roots are materialized by `scripts/materialize.mjs` —
+   *  those legitimately have an active profile and no policy, so they must not be refused. */
+  readonly isPackaged: boolean
+  readonly marker: TrialRootMarker
+  readonly hasActiveProfile: boolean
+  readonly hasPolicy: boolean
+  readonly hasTrialPolicy: boolean
+}): TrialRootDecision {
+  if (input.marker.state === 'invalid') {
+    return { state: 'refused', reason: 'trial-root-marker-invalid' }
+  }
+  if (input.trialActive) {
+    if (input.marker.state === 'trial') return { state: 'accepted', marker: 'present' }
+    if (input.isPackaged && input.hasActiveProfile && !input.hasPolicy && !input.hasTrialPolicy) {
+      return { state: 'refused', reason: 'production-root-detected' }
+    }
+    return { state: 'accepted', marker: 'absent' }
+  }
+  if (input.marker.state === 'trial') return { state: 'refused', reason: 'trial-root-marker-present' }
+  return { state: 'accepted', marker: 'absent' }
+}
+
+/** Names the fs facts `decideTrialRoot` needs, without giving it the filesystem itself. */
+export function readTrialRootFacts(paths: SagePaths): {
+  readonly marker: TrialRootMarker
+  readonly hasActiveProfile: boolean
+  readonly hasPolicy: boolean
+  readonly hasTrialPolicy: boolean
+} {
+  return {
+    marker: readTrialRootMarker(paths.root),
+    hasActiveProfile: existsSync(paths.activeProfileFile),
+    hasPolicy: existsSync(paths.organizationPolicyFile),
+    hasTrialPolicy: existsSync(paths.trialOrganizationPolicyFile),
+  }
+}
+
+export type TrialRootPrepareOutcome =
+  | { readonly state: 'ready' }
+  | { readonly state: 'refused', readonly reason: 'foreign-policy-present' | 'trial-policy-ambiguous' | 'trial-root-marker-invalid' }
+
+/**
+ * Claims the root for trial mode exactly once: migrates a legacy trial policy out of the
+ * production path, then writes the marker. Called only after `decideTrialRoot` accepted.
+ *
+ * Migration is a rename, never a copy, so the two policy paths can never both hold the file
+ * (double-write is the failure the whole change exists to prevent). A run interrupted between
+ * the rename and the marker write resumes on the next launch: the trial policy is already at
+ * its new path, so only the marker is missing.
+ */
+export function prepareTrialRoot(input: {
+  readonly paths: SagePaths
+  readonly template: TrialPolicyTemplate
+  readonly now: Date
+}): TrialRootPrepareOutcome {
+  const marker = readTrialRootMarker(input.paths.root)
+  if (marker.state === 'invalid') return { state: 'refused', reason: 'trial-root-marker-invalid' }
+  if (existsSync(input.paths.organizationPolicyFile)) {
+    if (existsSync(input.paths.trialOrganizationPolicyFile)) {
+      // Both files exist: which one governs this root is ambiguous, and guessing is worse than
+      // refusing. The operator resolves it by hand.
+      return { state: 'refused', reason: 'trial-policy-ambiguous' }
+    }
+    let legacy: unknown
+    try {
+      legacy = JSON.parse(readFileSync(input.paths.organizationPolicyFile, 'utf8'))
+    } catch {
+      return { state: 'refused', reason: 'foreign-policy-present' }
+    }
+    const identity = (legacy as { readonly policy?: { readonly identity?: unknown } } | null)?.policy?.identity
+    if (identity !== input.template.policy.identity) {
+      return { state: 'refused', reason: 'foreign-policy-present' }
+    }
+    renameSync(input.paths.organizationPolicyFile, input.paths.trialOrganizationPolicyFile)
+  }
+  if (marker.state === 'absent') writeTrialRootMarker(input.paths.root, input.now.toISOString())
+  return { state: 'ready' }
 }
