@@ -222,8 +222,13 @@ try {
   await send('Network.enable')
   await waitFor("document.querySelector('#sage-desktop-root')?.dataset.sageDesktopMounted === 'true'")
   await waitFor("document.querySelector('[data-desktop-read]')?.dataset.desktopRead === 'blocked'")
-  evidence.reads.initial = await evaluate(`({title:document.title, heading:document.querySelector('h1')?.textContent, catalog:!!document.querySelector('.state-directory,.review-bar'), sidebar:document.querySelector('aside')?.innerText, input:!!document.querySelector('textarea[aria-label="任务输入"]'), state:document.querySelector('[data-desktop-read]')?.dataset.desktopRead})`)
-  assert.equal(evidence.reads.initial.heading, '不止于编程')
+  evidence.reads.initial = await evaluate(`({title:document.title, heading:document.querySelector('h1')?.textContent, treeStamp:!!document.querySelector('.welcome-heading .tree-stamp'), catalog:!!document.querySelector('.state-directory,.review-bar'), sidebar:document.querySelector('aside')?.innerText, input:!!document.querySelector('textarea[aria-label="任务输入"]'), state:document.querySelector('[data-desktop-read]')?.dataset.desktopRead})`)
+  // P1-T7 retired the marketing hero (`<h1>不止于编程</h1>`). The old assertion pinned that
+  // copy, so it could only pass against a build that no longer exists — and it would have
+  // failed silently useful only as "the copy came back". Assert both directions: the copy is
+  // gone, and the container that replaced it is really on screen.
+  assert.notEqual(evidence.reads.initial.heading, '不止于编程')
+  assert.equal(evidence.reads.initial.treeStamp, true)
   assert.equal(evidence.reads.initial.catalog, false)
   assert.equal(evidence.reads.initial.input, true)
   evidence.reads.service = await evaluate(`fetch('/.sage/state',{cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))`)
@@ -370,7 +375,10 @@ try {
   }
   await viewport(1440)
   await click('button[aria-label="新任务"]')
-  await waitFor("document.querySelector('h1')?.textContent === '不止于编程'")
+  // Same retirement as the initial read above: wait for the container that exists now, not for
+  // the hero copy that was removed in P1-T7. Waiting on the old string made this step hang or
+  // fail against every build after that change.
+  await waitFor("document.querySelector('.welcome-heading .tree-stamp') !== null")
   // Deterministic precondition: the tool may re-run against the same live page, so the draft
   // flow starts from an explicitly emptied composer instead of assuming a fresh window.
   await evaluate(`(() => { const t = document.querySelector('textarea[aria-label="任务输入"]'); const set = Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value').set; set.call(t, ''); t.dispatchEvent(new Event('input', { bubbles: true })) })()`)
