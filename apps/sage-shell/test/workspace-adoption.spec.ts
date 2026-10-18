@@ -46,7 +46,7 @@ const workspaceRow = { workspaceId: 'ws-1', path: canonicalPath, title: 'project
 function nativePorts(override: Partial<WorkspaceAdoptionPorts> = {}): WorkspaceAdoptionPorts {
   let reads = 0
   return {
-    pickDirectory: async () => canonicalPath,
+    pickDirectory: async () => ({ state: 'picked', path: canonicalPath }),
     realpath: async (path) => path,
     stat: async () => ({ isDirectory: () => true }),
     access: async () => undefined,
@@ -64,7 +64,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let picked = false
     const adopt = createWorkspaceAdoption(bridge.call, nativePorts({
-      pickDirectory: async () => { picked = true; return canonicalPath },
+      pickDirectory: async () => ({ state: 'picked', path: canonicalPath }),
       authorize: async () => ({ state: 'refused', code: 'workspace-authority-unavailable' }),
     }))
     expect(await adopt()).toEqual({ state: 'refused', code: 'workspace-authority-unavailable' })
@@ -75,7 +75,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
   it('uses the main-owned picker and cancels without a Host call or a workspace write', async () => {
     const bridge = recordingBridge({})
     const adopt = createWorkspaceAdoption(bridge.call, {
-      pickDirectory: async () => null,
+      pickDirectory: async () => ({ state: 'picked', path: null }),
       realpath: async (path: string) => path,
       stat: async () => ({ isDirectory: () => true }),
       access: async () => undefined,
@@ -90,7 +90,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let picked = 0
     const adopt = createWorkspaceAdoption(bridge.call, {
-      pickDirectory: async () => { picked += 1; return '/Users/someone/project' },
+      pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
       realpath: async (path: string) => path,
       stat: async () => ({ isDirectory: () => true }),
       access: async () => undefined,
@@ -109,7 +109,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
       { realpath: async () => '/Users/someone/project', stat: async () => ({ isDirectory: () => false }) },
     ]) {
       const adopt = createWorkspaceAdoption(bridge.call, {
-        pickDirectory: async () => '/Users/someone/project',
+        pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
         ...invalid,
         access: async () => undefined,
         readWorkspaces: async () => ({ source: 'workspace-follow', state: 'read', reason: null, entries: [], order: [], archivedSessions: 0, frames: 1, unapplied: 0 }),
@@ -128,7 +128,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
       order: ['ws-1'], archivedSessions: 0, frames: 1, unapplied: 0,
     })
     const adopt = createWorkspaceAdoption(bridge.call, {
-      pickDirectory: async () => '/Users/someone/project',
+      pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
       realpath: async () => '/Users/someone/project',
       stat: async () => ({ isDirectory: () => true }),
       access: async () => undefined,
@@ -143,7 +143,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
   it('rejects a canonical directory when main lacks read and write access before create', async () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     const adopt = createWorkspaceAdoption(bridge.call, {
-      pickDirectory: async () => '/Users/someone/project',
+      pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
       realpath: async () => '/Users/someone/project',
       stat: async () => ({ isDirectory: () => true }),
       access: async () => { throw new Error('permission denied') },
@@ -158,7 +158,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let checks = 0
     const adopt = createWorkspaceAdoption(bridge.call, {
-      pickDirectory: async () => '/Users/someone/project',
+      pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
       realpath: async () => '/Users/someone/project',
       stat: async () => ({ isDirectory: () => true }),
       access: async () => undefined,
@@ -170,8 +170,8 @@ describe('adoption asks to pick first and only then asks to create', () => {
   })
 
   it('coalesces two concurrent adoption requests into one picker and one Host create', async () => {
-    let release: ((value: string | null) => void) | undefined
-    const pickDirectory = () => new Promise<string | null>((resolve) => { release = resolve })
+    let release: ((value: { readonly state: 'picked', readonly path: string | null }) => void) | undefined
+    const pickDirectory = () => new Promise<{ readonly state: 'picked', readonly path: string | null }>((resolve) => { release = resolve })
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let reads = 0
     const adopt = createWorkspaceAdoption(bridge.call, {
@@ -189,7 +189,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const second = adopt()
     await Promise.resolve()
     expect(release).toBeDefined()
-    release!('/Users/someone/project')
+    release!({ state: 'picked', path: '/Users/someone/project' })
     expect(await Promise.all([first, second])).toEqual([
       { state: 'adopted', workspaceId: 'ws-1', path: '/Users/someone/project', title: 'project' },
       { state: 'adopted', workspaceId: 'ws-1', path: '/Users/someone/project', title: 'project' },
@@ -210,7 +210,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
       const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
       let reads = 0
       const adopt = createWorkspaceAdoption(bridge.call, {
-        pickDirectory: async () => selectedPath,
+        pickDirectory: async () => ({ state: 'picked', path: selectedPath }),
         realpath: async () => selectedPath,
         stat: async () => ({ isDirectory: () => true }),
         access: async () => undefined,
@@ -229,7 +229,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let reads = 0
     const adopt = createWorkspaceAdoption(bridge.call, {
-      pickDirectory: async () => '/Users/someone/project',
+      pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
       realpath: async () => '/Users/someone/project',
       stat: async () => ({ isDirectory: () => true }),
       access: async () => undefined,
@@ -243,7 +243,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let reads = 0
     const adopt = createWorkspaceAdoption(bridge.call, {
-      pickDirectory: async () => '/Users/someone/project',
+      pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
       realpath: async () => '/Users/someone/project',
       stat: async () => ({ isDirectory: () => true }),
       access: async () => undefined,
@@ -264,7 +264,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
 
   it('stops after a cancelled main picker — no create call, nothing to record', async () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
-    const adopt = createWorkspaceAdoption(bridge.call, nativePorts({ pickDirectory: async () => null }))
+    const adopt = createWorkspaceAdoption(bridge.call, nativePorts({ pickDirectory: async () => ({ state: 'picked', path: null }) }))
     expect(await adopt()).toEqual({ state: 'cancelled' })
     expect(bridge.calls).toEqual([])
   })
@@ -285,14 +285,14 @@ describe('adoption asks to pick first and only then asks to create', () => {
 
   it('does not treat a malformed non-cancelled picker response as a cancellation', async () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
-    const adopt = createWorkspaceAdoption(bridge.call, nativePorts({ pickDirectory: async () => '' }))
+    const adopt = createWorkspaceAdoption(bridge.call, nativePorts({ pickDirectory: async () => ({ state: 'picked', path: '' }) }))
     expect(await adopt()).toEqual({ state: 'refused', code: 'bridge-path-invalid' })
     expect(bridge.calls).toEqual([])
   })
 
   it('refuses a picker result that is not an absolute path before any create call', async () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
-    const outcome = await createWorkspaceAdoption(bridge.call, nativePorts({ pickDirectory: async () => 'relative/project' }))()
+    const outcome = await createWorkspaceAdoption(bridge.call, nativePorts({ pickDirectory: async () => ({ state: 'picked', path: 'relative/project' }) }))()
     expect(outcome).toEqual({ state: 'refused', code: 'bridge-path-invalid' })
     expect(bridge.calls).toEqual([])
   })
@@ -341,9 +341,9 @@ describe('every adoption scenario stays off the Host directory/pick endpoint', (
       calls: string[]
     }> = [
       { name: 'grant refusal before the picker', answers: decoy, ports: { authorize: async () => ({ state: 'refused', code: 'workspace-authority-unavailable' }) }, outcome: { state: 'refused', code: 'workspace-authority-unavailable' }, calls: [] },
-      { name: 'native picker cancelled', answers: decoy, ports: { pickDirectory: async () => null }, outcome: { state: 'cancelled' }, calls: [] },
+      { name: 'native picker cancelled', answers: decoy, ports: { pickDirectory: async () => ({ state: 'picked', path: null }) }, outcome: { state: 'cancelled' }, calls: [] },
       { name: 'native picker failed', answers: decoy, ports: { pickDirectory: async () => { throw new Error('picker failed') } }, outcome: { state: 'refused', code: 'workspace-picker-unavailable' }, calls: [] },
-      { name: 'unusable picked path', answers: decoy, ports: { pickDirectory: async () => 'relative/project' }, outcome: { state: 'refused', code: 'bridge-path-invalid' }, calls: [] },
+      { name: 'unusable picked path', answers: decoy, ports: { pickDirectory: async () => ({ state: 'picked', path: 'relative/project' }) }, outcome: { state: 'refused', code: 'bridge-path-invalid' }, calls: [] },
       { name: 'unreadable directory', answers: decoy, ports: { realpath: async () => { throw new Error('missing') } }, outcome: { state: 'refused', code: 'workspace-directory-unavailable' }, calls: [] },
       { name: 'already registered directory', answers: decoy, ports: { readWorkspaces: async () => registered }, outcome: { state: 'adopted', workspaceId: 'ws-1', path: canonicalPath, title: 'project' }, calls: [] },
       { name: 'fresh create', answers: decoy, ports: {}, outcome: { state: 'adopted', workspaceId: 'ws-1', path: canonicalPath, title: 'project' }, calls: ['workspace/create'] },

@@ -10,8 +10,18 @@ export type BridgeAnswer = { readonly ok: true; readonly result: unknown } | { r
 
 export type BridgeCaller = (endpoint: string, payload?: readonly unknown[]) => Promise<unknown>
 
+/**
+ * A picker source either yields a path (or null for "cancelled") or refuses with its own named
+ * code. Modelling the refusal in the return type is what lets a source refuse for a reason the
+ * adoption flow cannot infer — a path-shaped string would otherwise be re-judged as a malformed
+ * path and lose the real cause.
+ */
+export type PickedDirectory =
+  | { readonly state: 'picked', readonly path: string | null }
+  | { readonly state: 'refused', readonly code: string }
+
 export interface WorkspaceAdoptionPorts {
-  readonly pickDirectory: () => Promise<string | null>
+  readonly pickDirectory: () => Promise<PickedDirectory>
   readonly realpath: (path: string) => Promise<string>
   readonly stat: (path: string) => Promise<{ isDirectory(): boolean }>
   readonly access: (path: string) => Promise<void>
@@ -47,12 +57,15 @@ export function createWorkspaceAdoption(
     pending = (async () => {
       const initial = await ports.authorize()
       if (initial.state === 'refused') return { state: 'refused', code: initial.code }
-      let path: string | null
+      let picked: PickedDirectory
       try {
-        path = await ports.pickDirectory()
+        picked = await ports.pickDirectory()
       } catch {
         return { state: 'refused', code: 'workspace-picker-unavailable' }
       }
+      // A source that refuses names its own reason; only a picked value is ever judged as a path.
+      if (picked.state === 'refused') return { state: 'refused', code: picked.code }
+      const path = picked.path
       if (path === null) return { state: 'cancelled' }
       if (!isAbsolute(path) || path.includes('\u0000') || path.length > 4096 || path !== path.trim()) {
         return { state: 'refused', code: 'bridge-path-invalid' }

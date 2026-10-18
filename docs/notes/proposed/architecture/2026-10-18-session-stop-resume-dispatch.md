@@ -68,3 +68,15 @@ source: human+ai
 - 三条 case 均按名 blocked：`stop-paused=identity-signed-out`、`resume-dispatch=identity-signed-out`、`unknown-reconcile=unknown-not-injectable`。**需要真实登录与模型凭据，未运行。**
 - 清理：`hostExitRequested=true`、`forceExitUsed=false`、`fatal=null`；探针退出后按临时 root 扫描 `ps`，无孤儿进程。
 - 未证明：真实长任务 2 秒内 paused、stop 后 resume 的非空 dispatched、unknown 后的真实对账；三者均需要真实身份、事项/工作区与模型凭据。探针不使用 fake bridge。
+- 读数口径：P1-T12 的探针读数是**工作树读数**。probe 文件本身已提交（8bbe2d87），但当时被启动的 app main 含其他会话未提交的试用 seam，且 `lib/` 由工作树构建；HEAD 上没有该 seam 时读数不成立。其余 spec 读数由官方 runner `node scripts/test.mjs run ...` 复跑，源码已提交。
+
+## P1-T14 试用模式重跑读数
+
+- 命令：`SAGE_TRIAL_MODE=1 node scripts/test.mjs run test/session-control-real.spec.ts`（工作树试用模式，当时未提交）。
+- `bootstrap.auth.status=signed-in`，`identity-signed-out` blocker 消失。
+- `stop-paused=blocked（no-active-matter，activeContext=inactive）`。
+- `resume-dispatch=blocked（no-active-matter）`。
+- `unknown-reconcile=blocked（unknown-not-injectable）`。
+- 清理：`hostExitRequested=true`、`forceExitUsed=false`、`fatal=null`；无孤儿进程。
+- 结论：试用模式把身份层打通；下一层阻塞是 active matter/工作区。真实长任务与模型回合仍需真实事项、工作区与凭据，未运行。
+- 读数口径：本次是**工作树读数**（试用模式当时未提交）。

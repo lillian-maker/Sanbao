@@ -17,10 +17,97 @@ import type { SagePaths } from '../profile/paths.js'
 
 export const TRIAL_MODE_ENV = 'SAGE_TRIAL_MODE'
 export const TRIAL_BUILD_ENV = 'SAGE_TRIAL_BUILD'
+export const TRIAL_WORKSPACE_ENV = 'SAGE_TRIAL_WORKSPACE'
 export const TRIAL_BANNER_TEXT = '试用模式：本地身份/授权，不是生产安全边界'
 
 /** How long a generated trial policy stays valid. Finite on purpose: the window check must run. */
 export const TRIAL_POLICY_DAYS = 30
+
+/**
+ * The operator-supplied workspace path for trial mode.
+ *
+ * Returns the raw string or undefined — no path evaluation happens here. The value comes from the
+ * launching process's OS environment, never from an HTTP body, a renderer bridge or a Host
+ * protocol message, so main remains the only party that turns it into a candidate root. Every
+ * existing admission check (`isAbsolute`, NUL, length, trim) still runs on it unchanged.
+ *
+ * An empty or whitespace-only value counts as "not provided": the operator asked for nothing.
+ */
+export type TrialWorkspaceDecision =
+  | { readonly state: 'not-trial' }
+  | { readonly state: 'absent' }
+  | { readonly state: 'accepted', readonly path: string }
+  | { readonly state: 'refused', readonly reason: 'trial-workspace-overlaps-root' }
+
+/**
+ * Decides whether the operator-supplied workspace path may stand in for the native picker.
+ *
+ * Refusal cases are deliberately narrow here — shape problems (relative path, NUL, over-long,
+ * untrimmed) are left to the existing workspace-adoption admission so there is exactly one
+ * place that judges a path's shape. This function adds only the check that admission cannot
+ * make: the candidate must not be the data root itself or an ancestor of it, or the trial
+ * workspace would hand the product its own storage as a working directory.
+ */
+export async function decideTrialWorkspace(input: {
+  readonly trialActive: boolean
+  readonly env: Readonly<Record<string, string | undefined>>
+  readonly sageRoot: string
+  /**
+   * Resolves a path to its physical location. Both sides are resolved before comparing, because a
+   * purely lexical comparison misses spellings that reach the same place — this machine resolves
+   * `/tmp` to `/private/tmp`, so `SAGE_TRIAL_WORKSPACE=/tmp` would otherwise look unrelated to a
+   * root under `/private/tmp`. A path that cannot be resolved is left to the adoption flow's own
+   * `realpath` failure; it is never accepted here.
+   */
+  readonly realpath?: (path: string) => Promise<string>
+}): Promise<TrialWorkspaceDecision> {
+  if (!input.trialActive) return { state: 'not-trial' }
+  const candidate = readTrialWorkspace(input.env)
+  if (candidate === undefined) return { state: 'absent' }
+  const resolve = input.realpath
+  if (resolve === undefined) {
+    return isSameOrAncestor(candidate, input.sageRoot)
+      ? { state: 'refused', reason: 'trial-workspace-overlaps-root' }
+      : { state: 'accepted', path: candidate }
+  }
+  // Lexical check first: it is decisive without touching the filesystem, and it holds even when
+  // the paths do not exist yet.
+  if (isSameOrAncestor(candidate, input.sageRoot)) {
+    return { state: 'refused', reason: 'trial-workspace-overlaps-root' }
+  }
+  let physicalCandidate: string
+  let physicalRoot: string
+  try {
+    [physicalCandidate, physicalRoot] = await Promise.all([resolve(candidate), resolve(input.sageRoot)])
+  } catch {
+    // An unresolvable candidate is not this seam's refusal to name; adoption reports it.
+    return { state: 'accepted', path: candidate }
+  }
+  if (isSameOrAncestor(physicalCandidate, physicalRoot)) {
+    return { state: 'refused', reason: 'trial-workspace-overlaps-root' }
+  }
+  return { state: 'accepted', path: candidate }
+}
+
+/** True when `candidate` is `target` itself or one of its ancestors. Lexical only: the caller
+ *  still runs realpath and the directory checks afterwards. */
+function isSameOrAncestor(candidate: string, target: string): boolean {
+  const normalise = (value: string): string => {
+    const trimmed = value.replace(/\/+$/u, '')
+    return trimmed === '' ? '/' : trimmed
+  }
+  const left = normalise(candidate)
+  const right = normalise(target)
+  if (left === right) return true
+  if (left === '/') return true
+  return right.startsWith(`${left}/`)
+}
+
+export function readTrialWorkspace(env: Readonly<Record<string, string | undefined>>): string | undefined {
+  const raw = env[TRIAL_WORKSPACE_ENV]
+  if (typeof raw !== 'string') return undefined
+  return raw === '' ? undefined : raw
+}
 
 export interface TrialScopeInput {
   readonly isPackaged: boolean

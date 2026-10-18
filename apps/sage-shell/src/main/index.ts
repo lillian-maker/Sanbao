@@ -99,6 +99,7 @@ import {
   provisionTrialPolicy,
   readTrialPolicyTemplate,
   readArtifactTrialBuild,
+  decideTrialWorkspace,
   resolveTrialScope,
   trialPolicyTemplatePath,
   trialSessionFacts,
@@ -920,8 +921,22 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
   const adoptWorkspace = createWorkspaceAdoption((endpoint, payload) => host.bridgeCall(endpoint, payload), {
     pickDirectory: async () => {
+      // ADR-0371 D7: in trial mode the operator may supply the workspace path through the
+      // launching process's environment, so a headless/accepted run does not need a human to
+      // click the native dialog. The value is a candidate only: every shape check and the
+      // authorization step below still run on it unchanged.
+      const trialWorkspace = await decideTrialWorkspace({
+        trialActive: trialScope.mode === 'active',
+        env: process.env,
+        sageRoot: paths.root,
+        realpath,
+      })
+      if (trialWorkspace.state === 'refused') return { state: 'refused', code: trialWorkspace.reason }
+      if (trialWorkspace.state === 'accepted') return { state: 'picked', path: trialWorkspace.path }
       const picked = await dialog.showOpenDialog({ properties: ['openDirectory'], title: '选择已有目录作为工作区' })
-      return picked.canceled ? null : picked.filePaths.length !== 1 ? '' : picked.filePaths[0]!
+      return picked.canceled
+        ? { state: 'picked', path: null }
+        : { state: 'picked', path: picked.filePaths.length !== 1 ? '' : picked.filePaths[0]! }
     },
     realpath,
     stat,

@@ -18,7 +18,9 @@ import {
   buildTrialPolicy,
   provisionTrialPolicy,
   resolveTrialScope,
+  decideTrialWorkspace,
   readArtifactTrialBuild,
+  readTrialWorkspace,
   trialPolicyTemplatePath,
   trialSessionFacts,
   type TrialPolicyTemplate,
@@ -338,5 +340,84 @@ describe('the shipped template grants only what the trial loop needs', () => {
   it('carries the trial banner text the window renders', () => {
     expect(TRIAL_BANNER_TEXT).toContain('试用模式')
     expect(TRIAL_BANNER_TEXT).toContain('不是生产安全边界')
+  })
+})
+
+describe('the trial workspace path stands in for the picker only in trial mode', () => {
+  const root = '/Users/operator/Library/Application Support/Sage'
+
+  it('is ignored when trial mode is not active', async () => {
+    // The picker must still run: an environment variable cannot supply a workspace outside trial.
+    expect(await decideTrialWorkspace({
+      trialActive: false,
+      env: { SAGE_TRIAL_WORKSPACE: '/Users/operator/project' },
+      sageRoot: root,
+    })).toEqual({ state: 'not-trial' })
+  })
+
+  it('accepts a path the operator supplied through the launching environment', async () => {
+    expect(await decideTrialWorkspace({
+      trialActive: true,
+      env: { SAGE_TRIAL_WORKSPACE: '/Users/operator/project' },
+      sageRoot: root,
+    })).toEqual({ state: 'accepted', path: '/Users/operator/project' })
+  })
+
+  it('treats an empty value as absent so the native picker still runs', async () => {
+    expect(await decideTrialWorkspace({
+      trialActive: true,
+      env: { SAGE_TRIAL_WORKSPACE: '' },
+      sageRoot: root,
+    })).toEqual({ state: 'absent' })
+    expect(readTrialWorkspace({})).toBeUndefined()
+  })
+
+  it('refuses the data root itself', async () => {
+    expect(await decideTrialWorkspace({
+      trialActive: true,
+      env: { SAGE_TRIAL_WORKSPACE: root },
+      sageRoot: root,
+    })).toEqual({ state: 'refused', reason: 'trial-workspace-overlaps-root' })
+  })
+
+  it('refuses an ancestor of the data root', async () => {
+    // Handing the product its own storage parent as a working directory is the same defect one
+    // level up.
+    expect(await decideTrialWorkspace({
+      trialActive: true,
+      env: { SAGE_TRIAL_WORKSPACE: '/Users/operator/Library/Application Support' },
+      sageRoot: root,
+    })).toEqual({ state: 'refused', reason: 'trial-workspace-overlaps-root' })
+  })
+
+  it('leaves a relative path to the existing admission check', async () => {
+    // This seam judges overlap only; shape stays in one place (workspace-adoption).
+    expect(await decideTrialWorkspace({
+      trialActive: true,
+      env: { SAGE_TRIAL_WORKSPACE: 'relative/project' },
+      sageRoot: root,
+    })).toEqual({ state: 'accepted', path: 'relative/project' })
+  })
+
+  it('catches an overlap that only the physical path reveals', async () => {
+    // /tmp resolves to /private/tmp on this platform. A lexical-only check would let a workspace
+    // of /tmp stand in for a root physically under /private/... .
+    const physical = async (path: string): Promise<string> =>
+      (path === '/tmp' ? '/private/tmp' : path)
+    expect(await decideTrialWorkspace({
+      trialActive: true,
+      env: { SAGE_TRIAL_WORKSPACE: '/tmp' },
+      sageRoot: '/private/tmp/sage-root',
+      realpath: physical,
+    })).toEqual({ state: 'refused', reason: 'trial-workspace-overlaps-root' })
+  })
+
+  it('accepts a sibling that resolves elsewhere', async () => {
+    expect(await decideTrialWorkspace({
+      trialActive: true,
+      env: { SAGE_TRIAL_WORKSPACE: '/Users/operator/project' },
+      sageRoot: root,
+      realpath: async (path) => path,
+    })).toEqual({ state: 'accepted', path: '/Users/operator/project' })
   })
 })
