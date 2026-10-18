@@ -86,7 +86,12 @@ try {
   expect(metadata.product?.distribution, config.distribution, 'build metadata distribution')
   // 试用标记是显式产物字段，不是从 distribution 推出来的；这里断言二者一致，
   // 让「配置说要试用、产物没标」与反向漂移都在打包期当场红。
-  expect(metadata.product?.trialBuild, config.trialBuild, 'build metadata trialBuild')
+  //
+  // schemaVersion 4 的产物没有这个字段（它是在 v4 之后加的）。运行时的读侧
+  // `readArtifactTrialBuild` 只认 `=== true`，缺席与 false 等价；verifier 必须
+  // 用同一口径，否则一份合法的旧 v4 产物会被判红——那会让既有已装配的 app
+  // 无法再过 verify-bundle / sign.sh / dmg.sh。
+  expect(metadata.product?.trialBuild ?? false, config.trialBuild, 'build metadata trialBuild')
   expect(metadata.signing?.identityCommonName, config.signing.identityCommonName, 'build metadata signing identity')
   if (typeof metadata.runtime?.profileGeneration !== 'string'
     || !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(metadata.runtime.profileGeneration)
