@@ -5,7 +5,7 @@ module: sage-shell
 topic: p0-residual-defect-tickets
 status: draft
 created: 2026-10-16
-updated: 2026-10-17
+updated: 2026-10-18
 owner: self
 source: human+ai
 ---
@@ -31,6 +31,28 @@ source: human+ai
 
 **状态（2026-10-16）**：**已落地**。ADR-0352 正文、机器可读块、README 索引、decisions.json 四者已改为「39 条 = 29 表内 + 10 表外惰性」，D2 标题改为「样例是授权表的超集」。以下 Red 保留为**历史读数**。
 
+**Red**（2026-10-15 第一手核实）：
+
+- `docs/adr/ADR-0352.md:35` 写「当前共 40 条 operation，分为 13 个家族」，但同文件 `:36-48` 的 13 个家族分项相加 = **39**（1+10+8+6+1+4+2+1+2+1+1+1+1）。
+- `apps/sage-shell/src/main/action-authority-table.ts` 顶层键 = **29**（`grep -cE "^  '[^']+': Object\.freeze\(\{"`）。
+- P0-5-T3 Note 的 JSON `grants` 块 = **39** 条，其中 10 条是表外 operation（`attachment.cancel`、`attachment.upload`、`session.clarification.answer`、`session.clarification.withdraw`、`session.correction`、`session.resume`、`session.stop`、`session.plan-mode.enter`、`actions.prepare`、`generic-action`）。
+- 因此 ADR-0352 D2 的「与 `ACTION_AUTHORITY_TABLE` 四维**全等**」表述需要重新校准：样例是表的**超集**，不是等集。
+- 同一「40」还派生到 `docs/adr/README.md:359`（索引行）、`docs/adr/decisions.json`（机器可读 D2/D4）、P0-5-T3 Note `:22` 与 `:35`。
+
+**Green**：ADR-0352 的计数与其自身分项、`ACTION_AUTHORITY_TABLE` 实测键数、Note 的 grant 条数四者一致；「全等」改为准确的集合关系表述（超集 + 表外条目点名）；索引与账本随 ADR 正文重生成。
+
+**验收**：给出 `python3` 解析 `ACTION_AUTHORITY_TABLE` 键数与 Note `grants` 数组长度的命令输出；`pnpm run gate` 的 `adr-index` / `adr-note-links` / `adr-agent-records` 三项绿。
+
+**停止条件**：靠改数字让四者表面一致，而不先确定「哪些 operation 是实例级权威的一部分」这一语义问题。
+
+---
+
+## RD-2 · B1-T4 的「固定版 lib」证据链缺一环
+
+**Owner**：draft custody writer。**依赖**：无。**Allowed files**：`apps/sage-shell/test/draft-custody-dispatch.spec.ts`、`tmp/outputs/` 新证据目录。
+
+**状态（2026-10-18）**：**已修**。`draft-custody-dispatch.spec.ts` 已改为先调用 `buildProductionLibrary()`，再以带新 cache identity 的 dynamic import（`@vite-ignore`）装载 `lib/main/draft-custody-dispatch.js`；顶层静态 import 已移除。三元组读数见本票 Green 节末。`--force` 与跨进程锁的提交链：`0b6f8e8b`（强制构建 + 锁）→ `7d72ca52`（pid 写入窗口与 release 归属）→ `5208e0d5`（空 pid 防护 + compiled-lib 用例 120s 超时）。
+
 **Red（2026-10-15 第一手，2026-10-17 修订）**：
 
 **原 Red 已漂移，不能照抄。** 2026-10-15 记录的是「spec `:5` 的 import 指向
@@ -54,8 +76,6 @@ source: human+ai
 
 三者叠加后，「跑了 compiled lib」只证明「跑过某个 lib」，不证明「跑过由当前 HEAD 构建的 lib」。
 这就是「证据链缺一环」的准确形态。
-
-**状态（2026-10-18）**：**已修**。`draft-custody-dispatch.spec.ts` 已改为先调用 `buildProductionLibrary()`，再以带新 cache identity 的 dynamic import（`@vite-ignore`）装载 `lib/main/draft-custody-dispatch.js`；顶层静态 import 已移除。三元组读数见本票 Green 节末。
 
 **Green**（三条同时成立才算）：
 
@@ -83,8 +103,32 @@ source: human+ai
   - `src/main/draft-custody-dispatch.ts` = `08176b470cc296b5887998a3fb186a15e8b2f7fb06778637abd5a7600aa4a046`
   - `lib/main/draft-custody-dispatch.js` = `cd28125610143b02badf3a80d32825e623f2fb603d14e92e01a713441a7841de`
 - 产物归属证明（不止「跑绿」，两条判据互补）：
-  1. **可复核判据**：`buildProductionLibrary()`（`test/support/build-production-library.ts:16-32`）在 `tsc` 或 renderer build 非零时 `throw`，`runOrThrow` 不吞退出码。所以本 spec 通过 ⇒ 本次运行内构建执行过且成功；若构建失败，用例会以 `tsc build failed before the window probe` 中断，不会走到断言。
-  2. **产物重建取证**（一次性，中间态仍在盘上可复核）：先把 `lib/main/draft-custody-dispatch.js` 移到仓库根 `tmp/scratch/tmp-rd2-prior-lib-20261018.js`，再跑同一命令。可复核命令与输出：
+
+  **订正（2026-10-18，对抗复核推翻）**：下附的初版「可复核判据」是**错的**，原文保留在判据 1 里，让读者看到订正前后。
+
+  1. **~~可复核判据~~（作废）**：初版写「`runOrThrow` 不吞退出码 ⇒ 本 spec 通过即证明本次运行内构建执行过且成功」。**该推理不成立**：`tsc --build tsconfig.json` 不带 `--force` 时是**增量**构建，产物齐全且比输入新时输出 `is up to date` 并**不 emit**，退出码仍为 0。实测（cwd `apps/sage-shell`）：
+
+     ```
+     $ node node_modules/typescript/bin/tsc --build tsconfig.json --dry --verbose
+     20:50:54 - Project 'tsconfig.json' is up to date because newest input
+                'src/main/draft-custody-dispatch.ts' is older than output 'lib/protocol.js'
+     ```
+
+     隔离实验（临时项目，四步）确认 tsc 的判据是「输入 mtime vs `tsbuildinfo`」，**不看产物内容**：
+
+     | 状态 | tsc 结论 |
+     |---|---|
+     | 产物存在、输入更旧 | `up to date`，不 emit |
+     | 产物存在但被篡改 | `up to date`，不 emit（内容坏了也不管） |
+     | 产物被删除 | `would build` |
+     | 输入 mtime 更新 | `out of date`，重建 |
+
+     所以准确表述是：**spec 通过 ⇒ 构建步骤退出码为 0**；它不证明本次 emit 过，只证明「若需要重建，重建也成功了」。
+
+  2. **该文件的真实产物来源只有 tsc 一半**：`scripts/build-renderer.mjs:45-47` 只写 `lib/product/app-bundle.js` 与 `lib/main/desktop-bundle.js`，不产出 `lib/main/draft-custody-dispatch.js`。因此对这个文件而言，「构建成功」等价于「tsc 成功」，而 tsc 可能是 no-op。
+
+  3. **残余缺口（已被他人修复）**：`test/support/build-production-library.ts` 已由 `0b6f8e8b` 改为 `tsc --build tsconfig.json --force`，并加跨进程目录锁。代价实测：递增 0.09s vs `--force` 4.24s（各 3 次取样一致），调用点 9 处。该锁初版的两处竞态（pid 写入窗口被判 stale、release 不核 owner）已由 `7d72ca52` 修复；空 pid 读取（`Number('') === 0` 被当成死进程）由 `5208e0d5` 补上。三处并发验证：3 个进程各跑一次强制构建 → 3× `built ok`，无锁残留。另：`--force` 使 `draft-custody-dispatch.spec.ts` 的 compiled-lib 用例超过 vitest 默认 5s 超时，已显式设为 120s。并发双 spec（draft-custody + session-control-real）→ 双绿、exit 0、无锁残留。
+  4. **产物重建取证**（一次性，中间态仍在盘上可复核）：先把 `lib/main/draft-custody-dispatch.js` 移到仓库根 `tmp/scratch/tmp-rd2-prior-lib-20261018.js`，再跑同一命令。可复核命令与输出：
 
      ```
      $ shasum -a 256 tmp/scratch/tmp-rd2-prior-lib-20261018.js apps/sage-shell/lib/main/draft-custody-dispatch.js
@@ -128,8 +172,6 @@ source: human+ai
 
 **状态（2026-10-18）**：**已落地**，走 Green 路径 1（补实现，不是改声明）。`scripts/lib/run-script.mjs:120-136` 的非超时失败分支同样附 `当时读数：${readMachineLoad()}`；`readMachineLoad` 输出 load 均值、核数与占 CPU 前 5 进程（`:44-69`），读不到时明写「取不到」。`scripts/gate.mjs:3066-3071` 的 `commandFailure` 把 `result.note` 打进取证行，`runSageShellQuality`（`:3074-3086`）经 `runScript` 拿得到它。`scripts/lib/run-script.test.mjs` 有 4 条 RD-4 用例（`:174`、`:191`、`:205`、`:214`）。故意造红的验收输出在 `tmp/outputs/p0-5-t2-20261015/rd4-deliberate-red-gate-20261016.log`：`apps/sage-shell test 失败（退出码 1；当时读数：load 8.74/5.26/3.75（8 核）；占 CPU 前 5：…）`。
 
-**一处措辞仍未同步**：`docs/pitfalls-playbook.md:333` 的 P-11「已落地机制」仍写「**超时读数**」，而实现已覆盖非超时失败。这是同一条事实的两个家不一致（P-16），不是缺陷未修。归 P1-T48 写集之外，未改。
-
 **Red**（2026-10-15 第一手核实）：
 
 `docs/pitfalls-playbook.md:333-335` 的 P-11「已落地机制」声称 `scripts/lib/run-script.mjs` 会在负载敏感判据报红时打出 load 均值、核数与占 CPU 最高的进程，使「环境假红」与「代码真红」在输出上不再同形。实测实现射程：
@@ -162,7 +204,6 @@ source: human+ai
 **2026-10-18 现状**：六条**全部已落地**——RD-1（2026-10-16）、RD-2（P1-T48）、RD-3、RD-4、RD-5（`5ddec07e`）、RD-6（`7f050af9`）。**未完成的是验收，不是修复**：
 
 - RD-6 三条真机验收未运行：并发写入阶段的 `accept-dmg`、重出 DMG 后的新裸根首启、整条打包链重跑。
-- RD-4 一处措辞未同步：`docs/pitfalls-playbook.md:333` 的 P-11 仍写「超时读数」，实现已覆盖非超时失败。
 - RD-3、RD-5 的验收证据是仓内既有读数（`tmp/outputs/` 与 spec），本票未重跑真机腿。
 
 原排序建议 **RD-6 → RD-4 → RD-1 → RD-2 → RD-3 → RD-5** 已完成，保留作历史。
