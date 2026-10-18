@@ -13014,9 +13014,10 @@
       "decisions": [
         {
           "id": "D1",
-          "text": "SAGE_TRIAL_MODE 的适用范围由构建身份决定：未打包构建直接生效；打包构建需同时设 SAGE_TRIAL_BUILD=1；生产打包设 SAGE_TRIAL_MODE 时拒绝启动，退出码非 0，发生在窗口创建与任何磁盘写入之前。",
+          "text": "（2026-10-18 修订）SAGE_TRIAL_MODE 的适用范围由构建身份决定：未打包构建只认 SAGE_TRIAL_MODE；打包构建必须产物 sage-build.json 声明 product.trialBuild===true 且环境设 SAGE_TRIAL_BUILD=1 才生效；否则拒绝启动，退出码非 0，发生在窗口创建与任何磁盘写入之前。",
           "constraints": [
-            "app.isPackaged && SAGE_TRIAL_BUILD !== '1' => refuse",
+            "packaged requires artifact marker AND env",
+            "unreadable metadata => artifact-not-a-trial-build",
             "refuse before window creation"
           ]
         },
@@ -13035,7 +13036,9 @@
           "constraints": [
             "no reuse of tmp sample",
             "dynamic window",
-            "same loader as production"
+            "same loader as production",
+            "expired trial policy is refused, never renewed",
+            "foreign policy is never overwritten"
           ]
         },
         {
@@ -13072,7 +13075,7 @@
       "decisions": [
         {
           "id": "D1",
-          "text": "COMPOSED_PACKAGES 加入 dsh-my-quotes（packages/surfaces/dsh-my-quotes），路径经 repoRootOf 解析。",
+          "text": "COMPOSED_PACKAGES 只装 @etony668/dsh-task-board（packages/surfaces/dsh-task-board-local），路径经 repoRootOf 解析。",
           "constraints": [
             "不写机器绝对路径",
             "不引用仓外目录"
@@ -13080,10 +13083,11 @@
         },
         {
           "id": "D2",
-          "text": "composed package 准入判据 = 非空 files、条目被 copy plan 覆盖、main 在 lib/、零运行时依赖、patch 只插入自身。",
+          "text": "composed package 准入判据 = 非空 files、条目被 copy plan 覆盖、main 与 exports 在 lib/、零运行时依赖、patch 只插入自身，且 host 半的数据根从 DSH_HOME 解析。",
           "constraints": [
             "不按功能描述选包",
-            "不把未被 copy plan 覆盖的包加入列表"
+            "不把未被 copy plan 覆盖的包加入列表",
+            "不把硬编码 ~/.dsh 数据根的包加入列表"
           ]
         },
         {
@@ -13110,6 +13114,15 @@
             "不改该包 lib/ 构建产物",
             "不改 packages 下其他包",
             "根入口无 default export，main 改指 lib/index.js 行为不变"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "dsh-my-quotes 因 host 半硬编码 ~/.dsh 数据根退出装配；任务板保留。",
+          "constraints": [
+            "不修改 dsh-my-quotes 的 lib/index.js",
+            "不新增环境变量旁路",
+            "数据根归属与产物契约是两条独立判据"
           ]
         }
       ]
