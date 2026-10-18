@@ -89,8 +89,16 @@ export async function decideTrialWorkspace(input: {
   return { state: 'accepted', path: candidate }
 }
 
-/** True when `candidate` is `target` itself or one of its ancestors. Lexical only: the caller
- *  still runs realpath and the directory checks afterwards. */
+/** True when `candidate` and `target` overlap: same path, one contains the other, or the
+ *  filesystem root. Lexical only: the caller still runs realpath and the directory checks
+ *  afterwards.
+ *
+ *  Both directions matter. The trial workspace becomes a `workspace-write` sandbox boundary
+ *  (`session/create` passes it as `cwd`), so a path *inside* the data root would let a session
+ *  write into Sage's own generations, receipts and matter store. Checking only "is candidate an
+ *  ancestor of root" refused `/`, `/Users/pray` and the root itself while accepting
+ *  `<root>/harness`, `<root>/data` and anything deeper — the exact shape the boundary exists to
+ *  refuse. ADR-0371 states the rule as "must not overlap the data root"; this is that rule. */
 function isSameOrAncestor(candidate: string, target: string): boolean {
   const normalise = (value: string): string => {
     const trimmed = value.replace(/\/+$/u, '')
@@ -99,8 +107,8 @@ function isSameOrAncestor(candidate: string, target: string): boolean {
   const left = normalise(candidate)
   const right = normalise(target)
   if (left === right) return true
-  if (left === '/') return true
-  return right.startsWith(`${left}/`)
+  if (left === '/' || right === '/') return true
+  return right.startsWith(`${left}/`) || left.startsWith(`${right}/`)
 }
 
 export function readTrialWorkspace(env: Readonly<Record<string, string | undefined>>): string | undefined {

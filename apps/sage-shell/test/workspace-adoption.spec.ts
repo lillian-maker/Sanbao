@@ -64,11 +64,11 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let picked = false
     const adopt = createWorkspaceAdoption(bridge.call, nativePorts({
-      pickDirectory: async () => ({ state: 'picked', path: canonicalPath }),
+      pickDirectory: async () => { picked = true; return { state: 'picked', path: canonicalPath } },
       authorize: async () => ({ state: 'refused', code: 'workspace-authority-unavailable' }),
     }))
     expect(await adopt()).toEqual({ state: 'refused', code: 'workspace-authority-unavailable' })
-    expect(picked).toBe(false)
+    expect(picked, 'the picker must not open when authority is already refused').toBe(false)
     expect(bridge.calls).toEqual([])
   })
 
@@ -90,7 +90,7 @@ describe('adoption asks to pick first and only then asks to create', () => {
     const bridge = recordingBridge({ 'workspace/create': adoptedAnswer })
     let picked = 0
     const adopt = createWorkspaceAdoption(bridge.call, {
-      pickDirectory: async () => ({ state: 'picked', path: '/Users/someone/project' }),
+      pickDirectory: async () => { picked += 1; return { state: 'picked', path: '/Users/someone/project' } },
       realpath: async (path: string) => path,
       stat: async () => ({ isDirectory: () => true }),
       access: async () => undefined,

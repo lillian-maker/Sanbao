@@ -390,6 +390,46 @@ describe('the trial workspace path stands in for the picker only in trial mode',
     })).toEqual({ state: 'refused', reason: 'trial-workspace-overlaps-root' })
   })
 
+  it('refuses a descendant of the data root', async () => {
+    // The mirror of the ancestor case, and the one that actually breaks isolation: the trial
+    // workspace becomes the session's `workspace-write` boundary, so a path inside the data
+    // root would let a session write into Sage's own generations, receipts and matter store.
+    for (const descendant of [`${root}/harness`, `${root}/data`, `${root}/harness/profiles`]) {
+      expect(await decideTrialWorkspace({
+        trialActive: true,
+        env: { SAGE_TRIAL_WORKSPACE: descendant },
+        sageRoot: root,
+      }), `descendant ${descendant}`).toEqual({ state: 'refused', reason: 'trial-workspace-overlaps-root' })
+    }
+  })
+
+  it('refuses a descendant when the overlap only shows after realpath', async () => {
+    // The lexical pass cannot see through a symlink; the physical pass must, and it must use the
+    // same two-way rule. Otherwise retargeting a link between the two resolutions re-opens the
+    // hole the lexical check just closed.
+    const link = '/Users/operator/trial-link'
+    const realpath = async (path: string): Promise<string> => {
+      if (path === link) return `${root}/data`
+      if (path === root) return root
+      return path
+    }
+    expect(await decideTrialWorkspace({
+      trialActive: true,
+      env: { SAGE_TRIAL_WORKSPACE: link },
+      sageRoot: root,
+      realpath,
+    })).toEqual({ state: 'refused', reason: 'trial-workspace-overlaps-root' })
+  })
+
+  it('still accepts a sibling directory outside the data root', async () => {
+    // Positive control: the two-way rule must not swallow ordinary paths.
+    expect(await decideTrialWorkspace({
+      trialActive: true,
+      env: { SAGE_TRIAL_WORKSPACE: '/Users/operator/projects/sage-work' },
+      sageRoot: root,
+    })).toEqual({ state: 'accepted', path: '/Users/operator/projects/sage-work' })
+  })
+
   it('leaves a relative path to the existing admission check', async () => {
     // This seam judges overlap only; shape stays in one place (workspace-adoption).
     expect(await decideTrialWorkspace({
