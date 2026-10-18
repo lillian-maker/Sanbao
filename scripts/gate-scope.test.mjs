@@ -47,6 +47,8 @@ const REQUIRED_SAGE_CHECKS = [
   'adr-agent-records-selftest',
   'docs-link-integrity',
   'docs-link-integrity-selftest',
+  'pitfalls-playbook',
+  'pitfalls-playbook-selftest',
 ]
 
 const FORBIDDEN_IN_SAGE = [

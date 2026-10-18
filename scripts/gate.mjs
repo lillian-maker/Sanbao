@@ -2689,6 +2689,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'adr-agent-records-selftest',
   'docs-link-integrity',
   'docs-link-integrity-selftest',
+  'pitfalls-playbook',
+  'pitfalls-playbook-selftest',
 ])
 
 function checksForScope(scope) {

@@ -330,10 +330,11 @@
   未打 tag 的（含同号重制的新树）纳入、射程为空必须报空——两个方向各钉一条恒真桩突变）、
   `gate:patch-anchors`（射程为空报 `skip` 而非 `ok`）、
   `script:scripts/gates/patch-anchor-scope.mjs`（射程 = 本机 app ∪ 未打 tag 的树）、
-  `script:scripts/lib/run-script.mjs`（**超时读数**：对机器负载敏感的判据报红时，把当时的
+  `script:scripts/lib/run-script.mjs`（**失败读数**：对机器负载敏感的判据报红时，把当时的
   load 均值、核数与占 CPU 最高的几个进程一起打出来——「环境假红」与「代码真红」在输出上不再同形；
   `ps` 读不到时明写「取不到 ≠ 机器空闲」，并附 `script:scripts/lib/run-script.test.mjs`
-  的三条用例，其中一条**真起一个烧 CPU 的进程**、要求它的名字出现在读数里——写死的读数混不过去）
+  的七条用例（三条超时 + 四条非超时失败），其中两条把读数与 `loadavg()` 独立比对、
+  一条用受控 `ps` 替身加标记文件证明读数真的来自一次调用——写死的读数混不过去）
 - **下一版默认动作**：写判据之前先写下**「它对谁成立」**，并检查三件事——
   ① 对象集合是不是从一个**在 git 里的家**推导的（tag / 入库清单 / 登记的哈希），
      而不是从 `readdir` 本机产物推出来的？判据跟着 git 走，不跟着磁盘走。
@@ -1783,7 +1784,7 @@
 
 - **症状**：13 条 read-only route 看起来都调用了同一个 admission，但 raw provider 内部仍通过设备级 `currentMatterRef()` 选“最新 converted draft”；另一个窗口完成转换、列表顺序变化或一次无关读取后，同样的 history/artifact/log 请求会悄悄换事项。另一种假绿是 policy 缺失时让 fixture、action `external-read` 或已有 ActiveContext 直接返回 allowed；state/search 甚至借单一 active matter 读取整个集合。
 - **根因类**：把“所有 route 经过同名函数”误当成“每次读取有同一 object-bound authority”。admission seam、request owner、matter/object policy 和 provider scope 是四个独立事实；缺任一项都不能调用 raw provider。设备级 recency 是排序事实，不是请求语境；ActiveContext 是协调 owner，不是 standing read grant；单事项 scope 也不能自然扩张到 aggregate/search。
-- **已落地机制**：13 条 read-only route 统一进入 async projection-read admission；production 仍缺 matter/object-bound policy 时在 provider 前 unavailable/blocked。Electron main 用 `projectionReadScope.run/current` 的 `AsyncLocalStorage` 只在 admitted callback 内暴露 request-scoped ActiveContext，provider 不再 fallback newest converted draft；callback 结束后 scope 失效。`/.sage/state` 与 `/.sage/search` 因集合/全局 scope 保持 blocked，fixture 不参与 authority。authority matrix 与定向测试分别守 provider 零调用、scope 隔离、无 recency fallback 和两个特殊 blocked 面。
+- **已落地机制**：13 条 read-only route 统一进入 async projection-read admission；production 仍缺 matter/object-bound policy 时在 provider 前 unavailable/blocked。Electron main 用 `projectionReadScope.run/current` 的 `AsyncLocalStorage` 只在 admitted callback 内暴露 request-scoped ActiveContext，provider 不再 fallback newest converted draft；callback 结束后 scope 失效。`/.sage/state` 与 `/.sage/search` 因集合/全局 scope 保持 blocked，fixture 不参与 authority。authority matrix 与定向测试分别守 provider 零调用、scope 隔离、无 recency fallback 和两个特殊 blocked 面；`gate:sage-route-authority` 断言 64 条 route 的 projection-read admission 形状，`gate:sage-shell-quality` 跑 `script:apps/sage-shell/test/projection-read-admission.spec.ts`、`script:apps/sage-shell/test/projection-read-scope.spec.ts`、`script:apps/sage-shell/test/projection-read-production.spec.ts` 与 `script:apps/sage-shell/test/projection-read-routes.spec.ts`。
 - **下一版默认动作**：每接一条 read route 都同时回答：稳定 operation 是什么、candidate/object 从哪里来、哪个 fresh policy 明确允许、provider 如何只在当前 request scope 取 owner、unavailable/denied 时哪些 I/O 必须为 0。看到 `latest`/`newest`/全局变量/fixture/旧 projection 被用作 current object 时立即判红；集合查询必须另给逐对象裁剪、redaction、分页与 denied/not-found anti-oracle，不能复用单对象 allow。
 - **详见**：[ADR-0251](adr/ADR-0251.md) 与 [Note](notes/implemented/architecture/2026-10-03-projection-read-admission-and-owner-batch-4.md)。
 
@@ -1814,8 +1815,8 @@
 - **已落地机制**：`packaging-sage` 对产品自有 build output 与第三方 published package 分域；第三方
   retained package 默认完整保留，只允许对 exact package/version/path 做平台投影。当前唯一投影是
   `node-pty@1.2.0-beta.15` 的 non-darwin-arm64 payload，投影前必须存在 arm64 目标，投影后全树 magic
-  扫描仍须无 ELF/PE/非 arm64 Mach-O。`native-projection-test.mjs` 钉住 `main=src/index.js`、未知版本/
-  路径与 foreign native 负例；`fixture-test.sh` 还会在 attestation 后改 `node_modules`，要求 fresh verifier 判红。
+  扫描仍须无 ELF/PE/非 arm64 Mach-O。`script:packaging-sage/tests/native-projection-test.mjs` 钉住 `main=src/index.js`、未知版本/
+  路径与 foreign native 负例；`script:packaging-sage/tests/fixture-test.sh` 还会在 attestation 后改 `node_modules`，要求 fresh verifier 判红。
 - **下一版默认动作**：不得再用 `src`、`scripts`、扩展名或「看起来像文档」作为第三方 package 的删除依据。
   要缩包先证明 package/version/path 与 target platform 的完整合同，再以 exact projection 加正负例；任何
   integrity receipt 之前都要先问「这棵树还能按 package 的 `main`/`exports` 与动态资源约定加载吗」。
@@ -1835,8 +1836,8 @@
   `sage.local-signing-receipt.v2` 绑定 signed
   app tree、plan digest、designated requirement 与证书指纹，并按 plan 对每个 Mach-O/framework/helper/app
   抽取 leaf cert，要求同一 SHA-256/SHA-1/CN，同时拒绝 runtime、secure timestamp 与 App Sandbox。
-  `signing-normalized-tree-test.mjs` 证明 unsigned→ad-hoc 摘要不变、改非签名字节必变，
-  `signing-plan-test.mjs` 证明 0644 opaque Mach-O 也不能逃出计划。
+  `script:packaging-sage/tests/signing-normalized-tree-test.mjs` 证明 unsigned→ad-hoc 摘要不变、改非签名字节必变，
+  `script:packaging-sage/tests/signing-plan-test.mjs` 证明 0644 opaque Mach-O 也不能逃出计划。
 - **下一版默认动作**：任何会合法改写 artifact bytes 的阶段都要先定义可验证 transform，不得在末端选择
   「关掉 digest」或「整类文件不看」。container verification 与 leaf identity verification必须分开；
   receipt 声称同一 signer 时，就逐 target 观察，而不是从 outer 推断 nested。
