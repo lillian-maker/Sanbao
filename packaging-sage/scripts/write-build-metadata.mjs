@@ -88,6 +88,9 @@ const metadata = {
     build: config.build,
     architecture: config.arch,
     distribution: config.distribution,
+    // `readArtifactTrialBuild` (apps/sage-shell/src/main/trial-mode.ts) 只认同 true。
+    // 缺席与 false 等价——生产构建不会因为旧产物没有这个字段而意外进入试用模式。
+    trialBuild: config.trialBuild,
   },
   runtime: {
     electronVersion: config.electronVersion,

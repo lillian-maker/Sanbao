@@ -84,6 +84,9 @@ try {
   expect(metadata.product?.version, config.version, 'build metadata version')
   expect(metadata.product?.architecture, config.arch, 'build metadata architecture')
   expect(metadata.product?.distribution, config.distribution, 'build metadata distribution')
+  // 试用标记是显式产物字段，不是从 distribution 推出来的；这里断言二者一致，
+  // 让「配置说要试用、产物没标」与反向漂移都在打包期当场红。
+  expect(metadata.product?.trialBuild, config.trialBuild, 'build metadata trialBuild')
   expect(metadata.signing?.identityCommonName, config.signing.identityCommonName, 'build metadata signing identity')
   if (typeof metadata.runtime?.profileGeneration !== 'string'
     || !/^[a-z0-9][a-z0-9-]{0,63}$/u.test(metadata.runtime.profileGeneration)

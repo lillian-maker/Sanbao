@@ -91,6 +91,9 @@ export function loadConfig() {
     }
   }
   if (value.schemaVersion !== 1) throw new Error('product config schemaVersion must be 1')
+  // 显式开关，不由 distribution 推导：本批 `distribution` 被下面固定为 'internal'，
+  // 若拿它当试用判据，每一份产物都会带试用标记——标记就不再是判据。
+  if (typeof value.trialBuild !== 'boolean') throw new Error('trialBuild must be a boolean')
   if (value.productName !== 'Sage') throw new Error('productName is fixed to Sage for this packaging namespace')
   if (value.bundleId !== 'com.lute.sage') throw new Error('bundleId is fixed to com.lute.sage')
   if (value.version !== '0.1.0' || value.build !== '1') throw new Error('version/build are fixed to 0.1.0/1')
