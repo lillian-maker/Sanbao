@@ -233,6 +233,12 @@ function isolatedInstallEnvironment({ home, temporary }) {
     CI: 'true',
     LANG: 'C',
     LC_ALL: 'C',
+    // The child pnpm runs through corepack, whose package cache lives outside this isolated
+    // HOME. Without these two the child re-downloads the pinned pnpm from the registry — which
+    // fails on a machine whose direct egress is blocked. Passing them through is opt-in: when
+    // the operator has not set them, behaviour is exactly as before.
+    ...(process.env.COREPACK_HOME === undefined ? {} : { COREPACK_HOME: process.env.COREPACK_HOME }),
+    ...(process.env.COREPACK_ENABLE_NETWORK === undefined ? {} : { COREPACK_ENABLE_NETWORK: process.env.COREPACK_ENABLE_NETWORK }),
   }
 }
 

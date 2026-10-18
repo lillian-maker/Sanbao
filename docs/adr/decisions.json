@@ -13288,6 +13288,23 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0376",
+      "title": "ADR-0376 · produce 隔离安装环境的 COREPACK 可选透传",
+      "status": "accepted（2026-10-19）",
+      "date": "2026-10-19",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "isolatedInstallEnvironment 可选透传 COREPACK_HOME 与 COREPACK_ENABLE_NETWORK；未设置时行为逐字不变。",
+          "constraints": [
+            "no default values",
+            "no hardcoded paths",
+            "opt-in only"
+          ]
+        }
+      ]
     }
   ]
 }
