@@ -548,7 +548,10 @@ export async function admitProtectedEffect(input: {
     isCompatibilityFact,
   )
   if (!compatibilityStep.ok) {
-    return failure(compatibilityStep.state, 'compatibility', correlation)
+    // The step's own code must survive this seam. Dropping it flattened every specific cause
+    // (today `runtime-inventory-pending` / `runtime-inventory-unavailable`) into the generic
+    // `protected-effect-unavailable`, and the route then could not say why a send refused.
+    return failure(compatibilityStep.state, 'compatibility', correlation, compatibilityStep.code)
   }
   const compatibility: EquivalentCompatibilityFact = {
     evaluationRef: compatibilityStep.value.evaluationRef,

@@ -860,6 +860,7 @@ describe('the ten-step chain answers real operations end to end', () => {
       requirementBundle: loadSessionPromptRequirementBundle(),
       compatibilityPublication: testPublication(),
       runtimeInventoryObservation: () => observation,
+      runtimeInventoryReadiness: { snapshot: () => ({ state: 'settled' as const, result: { kind: 'available' as const, descriptor: observation.descriptor, evidence: observation.evidence } }) },
       capabilityRegistry: createBundledCapabilityRegistryProvider(registryBody as never),
       runtimeEffective: () => OBSERVED,
       sessionPromptAttempts: attempts,
@@ -1051,6 +1052,7 @@ describe('the ten-step chain answers real operations end to end', () => {
       requirementBundle: loadSessionPromptRequirementBundle(),
       compatibilityPublication: testPublication(),
       runtimeInventoryObservation: () => observation,
+      runtimeInventoryReadiness: { snapshot: () => ({ state: 'settled' as const, result: { kind: 'available' as const, descriptor: observation.descriptor, evidence: observation.evidence } }) },
       capabilityRegistry: createBundledCapabilityRegistryProvider((() => {
         const registryLoad = JSON.parse(readFileSync(join(APP_ROOT, 'publications', 'session-prompt.capability-registry.json'), 'utf8')) as { snapshotId: string } & Record<string, unknown>
         const { snapshotId: _ignored, ...body } = registryLoad

@@ -21,6 +21,7 @@ import type { IdentityPolicyResolution } from '../security/identity-policy.js'
 import type { OidcAdapter } from './oidc-adapter.js'
 import type { TokenVault } from './token-vault.js'
 import type { RegistrySnapshotPort, RuntimeInventoryProvider } from './runtime-inventory-provider.js'
+import type { RuntimeInventoryReadinessPort } from './runtime-inventory-readiness.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
 import { createSageAuthorityRuntime } from './authority-runtime.js'
 import { assembleAuthorizationRequest } from './authorization-assembly.js'
@@ -131,6 +132,10 @@ export interface SageAppServiceOptions {
    *  compatibility step; otherwise it stays absent (fail closed, same as before). */
   readonly compatibilityPublication?: CompatibilityMatrixPublicationLoad
   readonly runtimeInventoryObservation?: () => RuntimeInventoryObservation | undefined
+  /** WT-02D: the main-owned readiness of the single inventory read. Consumers read a
+   *  synchronous snapshot, so a scan still running is answerable by name instead of looking
+   *  like "no observation". Absent keeps the compatibility step absent (fail closed). */
+  readonly runtimeInventoryReadiness?: RuntimeInventoryReadinessPort
   readonly revisionDigest?: (matterId: string, revisionId: string) => string | undefined
   /** T05-mid step 7 (ADR-0286): the main-owned registry provider — the same published snapshot
    *  instance the runtime inventory observed. Absent keeps the registry step absent (fail closed). */
@@ -1101,6 +1106,7 @@ function createSessionCoreProtectedEffectPorts(
       || options.requirementBundle === undefined
       || options.compatibilityPublication === undefined
       || options.runtimeInventoryObservation === undefined
+      || options.runtimeInventoryReadiness === undefined
       || options.revisionDigest === undefined
       ? {}
       : {
@@ -1109,6 +1115,7 @@ function createSessionCoreProtectedEffectPorts(
             requirementBundle: options.requirementBundle,
             matrixPublication: options.compatibilityPublication,
             runtimeObservation: options.runtimeInventoryObservation,
+            runtimeReadiness: options.runtimeInventoryReadiness,
             revisionDigest: options.revisionDigest,
             now: options.authority.now,
           }),

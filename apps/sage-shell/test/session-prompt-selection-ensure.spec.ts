@@ -289,6 +289,7 @@ describe('selection-time ensure completes the fresh-matter flow (ADR-0291)', () 
       requirementBundle,
       compatibilityPublication: testPublication(),
       runtimeInventoryObservation: () => observation,
+      runtimeInventoryReadiness: { snapshot: () => ({ state: 'settled' as const, result: { kind: 'available' as const, descriptor: observation.descriptor, evidence: observation.evidence } }) },
       capabilityRegistry: createBundledCapabilityRegistryProvider(
         (() => {
           const load = JSON.parse(readFileSync(join(APP_ROOT, 'publications', 'session-prompt.capability-registry.json'), 'utf8')) as Record<string, unknown>

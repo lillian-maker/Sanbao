@@ -150,12 +150,18 @@ afterAll(async () => {
   if (policyContainer !== undefined) await rm(policyContainer, { recursive: true, force: true })
 })
 
+/** The readiness port is a snapshot reader, not a thunk — mirror that shape here. */
+const readySettled = () => ({
+  snapshot: () => ({ state: 'settled' as const, result: { kind: 'available' as const, descriptor: observation.descriptor, evidence: observation.evidence } }),
+})
+
 function port(options: Partial<Parameters<typeof createSessionPromptCompatibilityPort>[0]> = {}) {
   return createSessionPromptCompatibilityPort({
     authority,
     requirementBundle: loadSessionPromptRequirementBundle(),
     matrixPublication: testPublication(),
     runtimeObservation: () => observation,
+    runtimeReadiness: readySettled(),
     revisionDigest: () => `sha256:${'d'.repeat(64)}`,
     now: () => '2026-10-10T08:26:30.000Z',
     ...options,
@@ -242,8 +248,10 @@ describe('the real compatibility port', () => {
     const denied = await port({ matrixPublication: testPublication('requires-new-revision') })(request('session.send'))
     expect(denied).toEqual({ state: 'denied' })
 
+    // Settled available but no current observation (the Host epoch moved, or the observation
+    // aged out): the scan itself succeeded, so this must NOT be reported as a scan failure.
     expect(await port({ runtimeObservation: () => undefined })(request('session.send')))
-      .toEqual({ state: 'unavailable' })
+      .toEqual({ state: 'unavailable', code: 'runtime-inventory-observation-stale' })
     expect(await port({ revisionDigest: () => undefined })(request('session.send')))
       .toEqual({ state: 'unavailable' })
     expect(await port({ matrixPublication: { ok: false, reason: 'probe' } })(request('session.send')))
@@ -252,6 +260,46 @@ describe('the real compatibility port', () => {
       .toEqual({ state: 'unavailable' })
     expect(await port()(request('session.stop')))
       .toEqual({ state: 'unavailable' })
+  })
+
+  it('names a still-running runtime inventory instead of collapsing it into the generic refusal', async () => {
+    // Red for the readiness fix: on a cold packaged root the inventory scan is still running when
+    // the first send arrives (measured 8.8 s warm, >24 s cold, against a 5 s renderer budget), so
+    // answering `{state:'unavailable'}` here makes the route report the generic
+    // `protected-effect-unavailable` and the real cause disappears. A pending readiness must say
+    // so by name and must NOT await the scan — the port is on the request path.
+    const pending = port({ runtimeReadiness: { snapshot: () => ({ state: 'pending' as const }) } })
+    const result = await pending(request('session.send'))
+    expect(result).toEqual({ state: 'unavailable', code: 'runtime-inventory-pending' })
+    // Fail closed still holds: a pending scan never yields an observation and never an allowance.
+    expect(result.state).not.toBe('allowed')
+  })
+
+  it('names a settled-but-unusable inventory separately from a still-running one', async () => {
+    // The scan finished and told us it produced nothing usable. That is a different fact from
+    // "still running", and both must reach the route by name.
+    const settledUnavailable = port({
+      runtimeReadiness: {
+        snapshot: () => ({
+          state: 'settled' as const,
+          result: { kind: 'unavailable' as const, code: 'pmap-incomplete' as const, reason: 'probe' },
+        }),
+      },
+    })
+    expect(await settledUnavailable(request('session.send')))
+      .toEqual({ state: 'unavailable', code: 'runtime-inventory-unavailable' })
+    // A settled-unavailable readiness must not consult the observation at all: it cannot exist.
+    const withStaleObservation = port({
+      runtimeReadiness: {
+        snapshot: () => ({
+          state: 'settled' as const,
+          result: { kind: 'unavailable' as const, code: 'assembly-invalid' as const, reason: 'probe' },
+        }),
+      },
+      runtimeObservation: () => observation,
+    })
+    expect(await withStaleObservation(request('session.send')))
+      .toEqual({ state: 'unavailable', code: 'runtime-inventory-unavailable' })
   })
 
   it('keeps the shipped publication honest about its owner window (ADR-0326 re-anchored)', async () => {
@@ -295,6 +343,7 @@ describe('the production assembly wires the compatibility step on its own switch
       requirementBundle: { ok: false, reason: 'probe' },
       compatibilityPublication: full.publication as never,
       runtimeInventoryObservation: () => undefined,
+      runtimeInventoryReadiness: { snapshot: () => ({ state: 'pending' as const }) },
       revisionDigest: () => undefined,
     } as never)
     expect(full.constructed()).toBe(true)

@@ -227,6 +227,30 @@ describe('admitProtectedEffect', () => {
     Exclude<keyof ProtectedEffectAdmissionPorts, 'dispatch'>,
     ProtectedEffectAdmissionStep,
   ][]
+  // WT-02D: a step's own code must reach the route. The compatibility step is the first one that
+  // answers with a cause the caller can act on (`runtime-inventory-pending`), so the explicit
+  // case below proves the seam forwards it instead of flattening it into the generic code.
+  it('forwards a pre-dispatch step\'s own named code instead of the generic one', async () => {
+    const { ports, dispatchSpy } = recordingPorts()
+    const result = await admitProtectedEffect({
+      intent,
+      correlation: 'correlation-named-code',
+      ports: {
+        ...ports,
+        resolveCompatibility: async () => ({ state: 'unavailable', code: 'runtime-inventory-pending' }),
+      },
+    })
+
+    expect(result).toEqual({
+      state: 'unavailable',
+      code: 'runtime-inventory-pending',
+      stage: 'compatibility',
+      retryable: true,
+      correlation: 'correlation-named-code',
+    })
+    expect(dispatchSpy).not.toHaveBeenCalled()
+  })
+
   for (const state of ['unavailable', 'denied', 'stale'] as const) {
     for (const [port, stage] of preDispatchPorts) {
       it(`maps ${state} from ${port} without dispatch`, async () => {

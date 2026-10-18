@@ -114,7 +114,8 @@ import { createSageAppServiceProviders, resolveFixtureProjection } from './app-s
 import { createCredentials } from './instance-credential.js'
 import { createModelConfig } from './model-config.js'
 import { createHostLiveInventoryProjectionProvider } from './runtime-inventory.js'
-import { createRuntimeInventoryProvider, type RuntimeInventoryResult } from './runtime-inventory-provider.js'
+import { createRuntimeInventoryProvider } from './runtime-inventory-provider.js'
+import { createRuntimeInventoryReadiness } from './runtime-inventory-readiness.js'
 import { createActiveMatterContext } from './active-matter-context.js'
 import { selectActiveMatter as selectActiveMatterContext } from './active-matter-selection.js'
 import { projectionReadScope } from './projection-read-scope.js'
@@ -295,8 +296,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     capabilityRegistryPublication.ok ? capabilityRegistryPublication.snapshotBody : undefined,
   )
   // WT-02C.2E.2: one main-owned composition read of the full runtime inventory. It never
-  // blocks startup and emits exactly one stable, non-sensitive stdout line.
-  let runtimeInventoryResult: RuntimeInventoryResult | undefined
+  // blocks startup and emits exactly one stable, non-sensitive stdout line. The readiness port
+  // owns that single read: consumers read a synchronous snapshot that distinguishes a scan which
+  // is still running from one that settled unusable (the scan takes 8.8 s warm / >24 s cold).
   const runtimeInventory = createRuntimeInventoryProvider({
     paths,
     hostProjection: createHostLiveInventoryProjectionProvider({
@@ -318,13 +320,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     runtimeEffective: { read: () => host.readRuntimeEffective() },
     registry: { read: () => bundledRegistry.read() },
   })
-  void runtimeInventory.read().then((result) => {
-    runtimeInventoryResult = result
-    process.stdout.write(result.kind === 'available'
-      ? 'sage shell: runtime inventory available\n'
-      : `sage shell: runtime inventory unavailable (${result.code})\n`)
-  }).catch(() => {
-    process.stdout.write('sage shell: runtime inventory unavailable (assembly-invalid)\n')
+  const runtimeInventoryReadiness = createRuntimeInventoryReadiness({
+    read: () => runtimeInventory.read(),
+    onSettled: (result) => {
+      process.stdout.write(result.kind === 'available'
+        ? 'sage shell: runtime inventory available\n'
+        : `sage shell: runtime inventory unavailable (${result.code})\n`)
+    },
   })
 
   // T05-mid (ADR-0282): the shipped C2.2T requirement publication, read and kernel-parsed once at
@@ -576,7 +578,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     now: () => new Date().toISOString(),
     plugins: () => {
       const snapshot = host.readSnapshot()
-      const classified = classifyPlugins(runtimeInventoryResult, snapshot.kind === 'active'
+      const readiness = runtimeInventoryReadiness.snapshot()
+      const classified = classifyPlugins(readiness.state === 'settled' ? readiness.result : undefined, snapshot.kind === 'active'
         ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase }
         : { kind: 'unavailable' })
       if (classified.state !== 'read') return { state: 'unavailable', code: classified.code ?? 'inventory-not-read' }
@@ -1329,12 +1332,16 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         // T05-mid step 6 (ADR-0284): the shipped matrix publication and the main-owned observation
         // and revision-digest surfaces for the real compatibility step.
         compatibilityPublication,
-        runtimeInventoryObservation: () => (runtimeInventoryResult?.kind === 'available'
+        runtimeInventoryObservation: () => {
+          const readiness = runtimeInventoryReadiness.snapshot()
+          if (readiness.state !== 'settled' || readiness.result.kind !== 'available') return undefined
           // ADR-0294: a dead or moved Host epoch invalidates the startup observation — the
           // chain fails closed instead of evaluating against a dead epoch's facts.
-          && isInventoryObservationCurrent(runtimeInventoryResult.evidence, host.readSnapshot())
-          ? { descriptor: runtimeInventoryResult.descriptor, evidence: runtimeInventoryResult.evidence }
-          : undefined),
+          return isInventoryObservationCurrent(readiness.result.evidence, host.readSnapshot())
+            ? { descriptor: readiness.result.descriptor, evidence: readiness.result.evidence }
+            : undefined
+        },
+        runtimeInventoryReadiness,
         revisionDigest: revisionDigestFor,
         // T05-mid step 7 (ADR-0286): the registry step reads the SAME published-snapshot provider
         // instance the inventory observed — one snapshot, one home, no second source.
@@ -1537,6 +1544,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         // (or an explicit absence); nothing is inferred and no conclusion is composed.
         readout: (context) => {
           const snapshot = host.readSnapshot()
+          const readiness = runtimeInventoryReadiness.snapshot()
           const policy = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) })
           return {
             visibility: classifyVisibility({
@@ -1545,7 +1553,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
                 : { kind: policy.kind },
               matterProjection: fixtureProjection?.(),
             }),
-            plugins: classifyPlugins(runtimeInventoryResult, snapshot.kind === 'active'
+            plugins: classifyPlugins(readiness.state === 'settled' ? readiness.result : undefined, snapshot.kind === 'active'
               ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase }
               : { kind: 'unavailable' }),
             knowledge: { state: 'not-wired', reason: 'knowledge-store-unavailable' },

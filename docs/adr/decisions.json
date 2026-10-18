@@ -13230,6 +13230,64 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0375",
+      "title": "ADR-0375 · runtime inventory readiness",
+      "status": "proposed（实现已落地，spec 绿；打包版实机读数待重产后补）",
+      "date": "2026-10-19",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "新增 runtime-inventory-readiness.ts：单飞同步快照 {pending} | {settled, result}；构造时调用一次 read() 且不 await；.then 与 .catch 两条路径都结算，rejection 落 settled + unavailable/assembly-invalid，不永久 pending；snapshot() 同步读；onSettled 观察者抛错不影响结算。",
+          "constraints": [
+            "single-flight",
+            "construct sync",
+            "no await in constructor",
+            "rejection settles",
+            "never permanently pending",
+            "observer cannot block settlement"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "compatibility 步按事实分三个 code：bundle/publication 静态无效 => generic unavailable；readiness pending => runtime-inventory-pending；settled 且 kind!='available' => runtime-inventory-unavailable；settled available 但 observation 为 undefined => runtime-inventory-observation-stale。",
+          "constraints": [
+            "one fact one code",
+            "scan failure vs stale observation must not share a code",
+            "all unavailable and retryable",
+            "never not-needed",
+            "never allowed"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "不在请求路径内 await readiness，也不加 <=500ms 抖动窗口：inventory 为 8.8s warm / >24s cold 量级，对 renderer 的 5s 预算必然超时；短窗口的成功区间只有边界几毫秒，失败行为与不做窗口相同。",
+          "constraints": [
+            "no await on request path",
+            "no fixed sleep",
+            "no jitter window"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "protected-effect-admission 的 compatibility 分支必须把 compatibilityStep.code 传进 failure()，否则具名 code 会被压回 protected-effect-unavailable。",
+          "constraints": [
+            "named code survives the admission seam",
+            "regression covered by an explicit admission-level case"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "readout.plugins 与 inputSelections.plugins 在 pending 时输出 state=unavailable + code=inventory-not-read（components 为空），不新增 UI 状态；runtimeObservation() 端口在 pending 时返回 undefined，compatibility 步先查 readiness 故不会误读为 stale。",
+          "constraints": [
+            "pending reads as inventory-not-read",
+            "no new renderer state",
+            "fail closed preserved",
+            "readiness checked before observation"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -31,6 +31,7 @@ import { toCompatibilityMatrixV2ProviderResult } from '../security/compatibility
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 import { loadOrganizationPolicy } from './organization-policy.js'
 import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from './publication-bundle.js'
+import type { RuntimeInventoryReadinessPort } from './runtime-inventory-readiness.js'
 import { buildSessionPromptEvaluationEvidence } from './session-prompt-evaluation-evidence.js'
 import { computeTargetSemanticFromRequirement } from './target-requirement-candidate.js'
 
@@ -48,6 +49,9 @@ export interface SessionPromptCompatibilityOptions {
   readonly matrixPublication: CompatibilityMatrixPublicationLoad
   /** The last trusted runtime observation (startup composition result), or undefined while absent. */
   readonly runtimeObservation: () => RuntimeInventoryObservation | undefined
+  /** WT-02D: synchronous readiness of the single inventory read. A scan still running is its own
+   *  answer (`runtime-inventory-pending`), never folded into "no observation". */
+  readonly runtimeReadiness: RuntimeInventoryReadinessPort
   /** The store-validated committed digest of one revision, or undefined when unknown. */
   readonly revisionDigest: (matterId: string, revisionId: string) => string | undefined
   readonly now: () => string
@@ -79,15 +83,37 @@ export function createSessionPromptCompatibilityPort(
   return async ({ intent, context, identityPolicy }) => {
     const bundle = options.requirementBundle
     const publication = options.matrixPublication
-    const observation = options.runtimeObservation()
     probeBranch('enter', { operation: intent.operation, matterRef: context.matterRef, revisionRef: context.revisionRef })
-    if (!bundleOk || !publicationOk || !bundle.ok || !publication.ok || observation === undefined) {
+    // WT-02D: a publication that is missing or failed is a static fact — it can never be fixed by
+    // waiting on the scan, so it refuses before readiness is consulted at all.
+    if (!bundleOk || !publicationOk || !bundle.ok || !publication.ok) {
       probeBranch('inputs', {
         bundleOk, publicationOk,
         bundleNow: bundle.ok, publicationNow: publication.ok,
-        observed: observation !== undefined,
       })
       return { state: 'unavailable' }
+    }
+    // The scan takes 8.8 s warm and had not settled after 24 s on a cold root, while the renderer
+    // budgets 5 s per request. Waiting here cannot work, so a still-running scan is answered by
+    // name — it is a different fact from "the scan finished and produced nothing usable", and the
+    // route must not flatten both into `protected-effect-unavailable`.
+    const readiness = options.runtimeReadiness.snapshot()
+    if (readiness.state === 'pending') {
+      probeBranch('readiness-pending')
+      return { state: 'unavailable', code: 'runtime-inventory-pending' }
+    }
+    if (readiness.result.kind !== 'available') {
+      probeBranch('readiness-unavailable', { code: readiness.result.code })
+      return { state: 'unavailable', code: 'runtime-inventory-unavailable' }
+    }
+    const observation = options.runtimeObservation()
+    if (observation === undefined) {
+      // A DIFFERENT fact from the branch above: the scan succeeded, but the observation it
+      // produced is no longer usable this instant — the Host epoch moved, or it aged out
+      // (ADR-0294). Naming this `runtime-inventory-unavailable` would report a healthy scan as a
+      // failed one and send the reader looking in the wrong place.
+      probeBranch('observation-stale')
+      return { state: 'unavailable', code: 'runtime-inventory-observation-stale' }
     }
 
     const entry = ACTION_AUTHORITY_TABLE[intent.operation]
