@@ -25,7 +25,7 @@
  * readable, and the attempt settled `succeeded`. Everything else exits non-zero and names why.
  */
 import { spawn } from 'node:child_process'
-import { closeSync, existsSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
+import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
@@ -63,6 +63,7 @@ const evidence = {
   classification: null,
   admissionStage: null,
   compatibilityBranch: null,
+  probeReadout: null,
   code: null,
   requestId: null,
   sourceRpcId: null,
@@ -402,55 +403,98 @@ async function main() {
 
 /** Read back the two probe lines the packaged app writes to stderr when SAGE_DISPATCH_PROBE=1.
  *  The HTTP body of a refusal carries only `{state, code}`, so without this the driver cannot say
- *  WHICH admission step refused. Parsing happens after the child is gone: the file is complete. */
+ *  WHICH admission step refused. Parsing happens after the child is gone: the file is complete.
+ *
+ *  Nothing here may throw. This runs inside `cleanup()`, which runs inside the top-level
+ *  `finally`; an exception escaping it would skip both the result write and `process.exit`,
+ *  leaving a finished run with no evidence file at all — worse than a wrong exit code.
+ *
+ *  `probeReadout` keeps two different facts apart: 'absent' means no probe line was found (the
+ *  file is missing, or the switch did not take effect), 'partial' means a probe line was found
+ *  but did not parse — the signature of a log truncated mid-write. Reading `admissionStage` alone
+ *  cannot tell those apart, and they mean opposite things about the run. */
 function collectProbeLines() {
-  const file = join(evidenceDir, 'launch-stderr.log')
-  if (!existsSync(file)) return
-  const lines = readFileSync(file, 'utf8').split('\n')
-  for (const line of lines) {
-    const admission = line.indexOf('ADMISSION-PROBE ')
-    if (admission !== -1) {
-      try {
-        const parsed = JSON.parse(line.slice(admission + 'ADMISSION-PROBE '.length))
-        if (typeof parsed?.stage === 'string') evidence.admissionStage = parsed.stage
-      } catch { /* a partially flushed line is not evidence; the next run re-reads the file */ }
-      continue
+  try {
+    let text
+    try {
+      // No `existsSync` pre-check: a check-then-read pair can still lose the file in between and
+      // throw ENOENT unguarded. Reading directly folds ENOENT and EISDIR into one handled path.
+      text = readFileSync(join(evidenceDir, 'launch-stderr.log'), 'utf8')
+    } catch {
+      evidence.probeReadout = 'absent'
+      return
     }
-    const compatibility = line.indexOf('COMPATIBILITY-PROBE ')
-    if (compatibility !== -1) {
-      try {
-        const parsed = JSON.parse(line.slice(compatibility + 'COMPATIBILITY-PROBE '.length))
-        // The first non-`enter` branch is the one that answered unavailable.
-        if (typeof parsed?.branch === 'string' && parsed.branch !== 'enter' && evidence.compatibilityBranch === null) {
-          evidence.compatibilityBranch = parsed.branch
-        }
-      } catch { /* see above */ }
+    let markerCount = 0
+    let parsedCount = 0
+    for (const line of text.split('\n')) {
+      const admission = line.indexOf('ADMISSION-PROBE ')
+      if (admission !== -1) {
+        markerCount += 1
+        try {
+          const parsed = JSON.parse(line.slice(admission + 'ADMISSION-PROBE '.length))
+          parsedCount += 1
+          if (typeof parsed?.stage === 'string') evidence.admissionStage = parsed.stage
+        } catch { /* a line cut off mid-write is not evidence; `probeReadout` records that it happened */ }
+        continue
+      }
+      const compatibility = line.indexOf('COMPATIBILITY-PROBE ')
+      if (compatibility !== -1) {
+        markerCount += 1
+        try {
+          const parsed = JSON.parse(line.slice(compatibility + 'COMPATIBILITY-PROBE '.length))
+          parsedCount += 1
+          // The first non-`enter` branch is the one that answered unavailable.
+          if (typeof parsed?.branch === 'string' && parsed.branch !== 'enter' && evidence.compatibilityBranch === null) {
+            evidence.compatibilityBranch = parsed.branch
+          }
+        } catch { /* see above */ }
+      }
     }
+    evidence.probeReadout = markerCount === 0 ? 'absent' : parsedCount === markerCount ? 'present' : 'partial'
+  } catch {
+    // Unknown-unexpected: still must not reach the caller.
+    evidence.probeReadout = 'absent'
   }
 }
 
 async function cleanup() {
-  const pgid = evidence.launch.pgid
-  if (typeof pgid === 'number') {
-    evidence.cleanup.termSent = signalGroup(pgid, 'SIGTERM')
-    const end = Date.now() + 15_000
-    while (Date.now() < end && groupAlive(pgid)) await delay(200)
-    if (groupAlive(pgid)) {
-      evidence.cleanup.killSent = signalGroup(pgid, 'SIGKILL')
-      const killEnd = Date.now() + 5000
-      while (Date.now() < killEnd && groupAlive(pgid)) await delay(100)
-    }
-    evidence.cleanup.groupAlive = groupAlive(pgid)
-  }
+  // Every teardown step below can throw (a signal against a reaped pgid, a fetch against a dead
+  // port). The result file is the whole point of the run, so it is written by the `finally`
+  // whatever the teardown did — and `writeResultFile` itself never throws.
   try {
-    const response = await fetch(`http://127.0.0.1:${String(port)}/json/list`, { signal: AbortSignal.timeout(1000) })
-    evidence.cleanup.cdpClosed = !response.ok
-  } catch {
-    evidence.cleanup.cdpClosed = true
+    const pgid = evidence.launch.pgid
+    if (typeof pgid === 'number') {
+      evidence.cleanup.termSent = signalGroup(pgid, 'SIGTERM')
+      const end = Date.now() + 15_000
+      while (Date.now() < end && groupAlive(pgid)) await delay(200)
+      if (groupAlive(pgid)) {
+        evidence.cleanup.killSent = signalGroup(pgid, 'SIGKILL')
+        const killEnd = Date.now() + 5000
+        while (Date.now() < killEnd && groupAlive(pgid)) await delay(100)
+      }
+      evidence.cleanup.groupAlive = groupAlive(pgid)
+    }
+    try {
+      const response = await fetch(`http://127.0.0.1:${String(port)}/json/list`, { signal: AbortSignal.timeout(1000) })
+      evidence.cleanup.cdpClosed = !response.ok
+    } catch {
+      evidence.cleanup.cdpClosed = true
+    }
+  } finally {
+    evidence.finishedAt = new Date().toISOString()
+    collectProbeLines()
+    writeResultFile()
   }
-  evidence.finishedAt = new Date().toISOString()
-  collectProbeLines()
-  writeFileSync(join(evidenceDir, 'packaged-first-run-result.json'), `${JSON.stringify(evidence, null, 2)}\n`)
+}
+
+/** Write the evidence file, or at worst report why not. Never throws: it is the last thing the
+ *  driver does, and a throw here (or after it) would take `process.exit` down with it. */
+function writeResultFile() {
+  try {
+    writeFileSync(join(evidenceDir, 'packaged-first-run-result.json'), `${JSON.stringify(evidence, null, 2)}\n`)
+  } catch (error) {
+    process.stderr.write(`[first-run] result write failed: ${String(error?.message ?? error)}\n`)
+  }
 }
 
 let exitCode = 1
