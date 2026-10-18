@@ -24,7 +24,7 @@
  * run, so the lock records its pid and is broken when that pid is gone.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -33,6 +33,10 @@ const require_ = createRequire(import.meta.url)
 const shellRoot = fileURLToPath(new URL('../../', import.meta.url))
 const lockDir = join(shellRoot, 'lib', '.build-lock')
 const LOCK_TIMEOUT_MS = 180_000
+/** A lock directory without a `pid` file is only stale after this long — a live holder is
+ *  between `mkdirSync` and its first write for a few milliseconds, and treating that gap as
+ *  stale lets two workers remove each other's lock and build in parallel. */
+const LOCK_NO_PID_GRACE_MS = 5_000
 
 function runOrThrow(command: readonly string[], message: string): void {
   const result = spawnSync(process.execPath, [...command], {
@@ -68,20 +72,48 @@ function acquireLock(): void {
       if ((error as NodeJS.ErrnoException).code !== 'EEXIST') throw error
     }
     const pidFile = join(lockDir, 'pid')
-    const holder = existsSync(pidFile) ? Number(readFileSync(pidFile, 'utf8')) : Number.NaN
-    if (!Number.isFinite(holder) || !isAlive(holder)) {
+    let holder: number | null = null
+    try {
+      holder = Number(readFileSync(pidFile, 'utf8'))
+    } catch {
+      // Either the directory vanished between our mkdir and this read (its owner released it),
+      // or no pid was written yet. Both resolve by retrying; only the age check below may
+      // declare the lock abandoned.
+    }
+    if (holder === null) {
+      // Another worker just created the directory and has not written its pid yet. That gap is
+      // milliseconds wide; breaking the lock here would let both workers build at once. Only a
+      // lock directory that stayed pid-less past the grace period was abandoned mid-acquire.
+      let age = 0
+      try {
+        age = Date.now() - statSync(lockDir).mtimeMs
+      } catch {
+        continue
+      }
+      if (age > LOCK_NO_PID_GRACE_MS) {
+        rmSync(lockDir, { recursive: true, force: true })
+        continue
+      }
+    } else if (!Number.isFinite(holder) || !isAlive(holder)) {
       // Stale lock from a killed worker: it can never be released by its owner.
       rmSync(lockDir, { recursive: true, force: true })
       continue
-    }
-    if (Date.now() - startedAt > LOCK_TIMEOUT_MS) {
+    } else if (Date.now() - startedAt > LOCK_TIMEOUT_MS) {
       throw new Error(`build lock held by pid ${holder} for over ${LOCK_TIMEOUT_MS} ms`)
     }
     spawnSync(process.execPath, ['-e', 'setTimeout(() => {}, 50)'])
   }
 }
 
+/** Remove the lock only if this process still owns it — a lock broken and re-taken by another
+ *  worker must not be deleted out from under its new holder. */
 function releaseLock(): void {
+  const pidFile = join(lockDir, 'pid')
+  try {
+    if (Number(readFileSync(pidFile, 'utf8')) !== process.pid) return
+  } catch {
+    return
+  }
   rmSync(lockDir, { recursive: true, force: true })
 }
 
