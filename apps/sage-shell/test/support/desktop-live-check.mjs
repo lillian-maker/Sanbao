@@ -233,12 +233,24 @@ try {
   assert.equal(evidence.reads.initial.input, true)
   evidence.reads.service = await evaluate(`fetch('/.sage/state',{cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))`)
   assert.equal(evidence.reads.service.status, 200)
-  assert.equal(evidence.reads.service.body.code, 'projection-read-unavailable')
+  // Fresh root + signed out: the A3 identity freshness gate (`main/index.ts:1568-1577`) runs
+  // ahead of the route handler for every `/.sage/*` path except login/logout/bootstrap/
+  // device-preferences (`identity-route-gate.ts`). So the FIRST named refusal on an
+  // unauthenticated read is `identity-refresh-unavailable` at stage `identity` — not
+  // `projection-read-unavailable`, which the route handler only reaches once identity is fresh.
+  // The old assertion pinned that signed-in reading, so it could never pass on the acceptance
+  // path (fresh root, no login) and `accept-dmg` would go red for the wrong reason.
+  assert.equal(evidence.reads.service.body.code, 'identity-refresh-unavailable')
+  assert.equal(evidence.reads.service.body.stage, 'identity')
   evidence.reads.csp = await evaluate("fetch('/index.html',{method:'HEAD'}).then(r=>r.headers.get('content-security-policy'))")
   assert.match(evidence.reads.csp, /frame-src 'none'/)
   evidence.reads.bootstrap = await evaluate(`fetch('/.sage/bootstrap',{cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))`)
   assert.equal(evidence.reads.bootstrap.status, 200)
-  assert.deepEqual(Object.keys(evidence.reads.bootstrap.body).sort(), ['auth', 'display', 'runtime'])
+  // The bootstrap contract carries four keys (`contracts.ts:863`, and the renderer's own
+  // `exactKeys` at `client.ts:623` requires exactly these). `identityFailure` was added after
+  // this assertion was written, so the old three-key expectation failed every build.
+  assert.deepEqual(Object.keys(evidence.reads.bootstrap.body).sort(), ['auth', 'display', 'identityFailure', 'runtime'])
+  assert.ok([null, 'identity-refresh-unavailable', 'identity-refresh-rejected'].includes(evidence.reads.bootstrap.body.identityFailure))
   assert.ok(['ready', 'recovering', 'unavailable'].includes(evidence.reads.bootstrap.body.runtime?.status))
   assert.ok(['signed-in', 'signed-out', 'pending'].includes(evidence.reads.bootstrap.body.auth?.status))
   assert.equal('displayName' in evidence.reads.bootstrap.body.auth, false)
