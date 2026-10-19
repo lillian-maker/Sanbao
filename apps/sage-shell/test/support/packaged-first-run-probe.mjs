@@ -25,13 +25,25 @@
  * readable, and the attempt settled `succeeded`. Everything else exits non-zero and names why.
  */
 import { spawn } from 'node:child_process'
-import { closeSync, mkdirSync, openSync, readFileSync, writeFileSync } from 'node:fs'
+import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const [appArgument, rootArgument, workspaceArgument, evidenceArgument, portArgument] = process.argv.slice(2)
+const argv = process.argv.slice(2)
+const [appArgument, rootArgument, workspaceArgument, evidenceArgument, portArgument] = argv
 if ([appArgument, rootArgument, workspaceArgument, evidenceArgument, portArgument].some((value) => value === undefined)) {
-  process.stderr.write('usage: node packaged-first-run-probe.mjs <Sage.app> <SAGE_ROOT> <workspace> <evidence-dir> <port>\n')
+  process.stderr.write('usage: node packaged-first-run-probe.mjs <Sage.app> <SAGE_ROOT> <workspace> <evidence-dir> <port> [--root-mode fresh|prepared]\n')
+  process.exit(2)
+}
+/** `fresh` (default) keeps the first-install claim honest: the root must be absent or empty.
+ *  `prepared` is an explicit opt-in for a root that was set up on purpose — a fresh root cannot
+ *  carry a credential a human wrote through the app, and verifying a real turn needs one. It is
+ *  never inferred from the root's contents: reading a non-empty root as "prepared" would turn
+ *  every stale root into a silent first-run reading again. */
+const rootModeIndex = argv.indexOf('--root-mode')
+const rootMode = rootModeIndex === -1 ? 'fresh' : argv[rootModeIndex + 1]
+if (rootMode !== 'fresh' && rootMode !== 'prepared') {
+  process.stderr.write(`invalid --root-mode: ${String(rootMode)} (expected fresh or prepared)\n`)
   process.exit(2)
 }
 const appPath = resolve(appArgument)
@@ -49,7 +61,11 @@ if (!isAbsolute(sageRoot) || !isAbsolute(workspace)) {
 }
 mkdirSync(evidenceDir, { recursive: true })
 
-const SEND_TIMEOUT_MS = 240_000
+/** The settlement window must clear the harness's own stream-idle watchdog before it can claim
+ *  "hung": `llm-deepseek/src/defaults.ts` sets DEFAULT_STREAM_IDLE_TIMEOUT_MS = 300_000, and the
+ *  watchdog arms at `next()` entry (before the first byte), so a 240 s window ends inside the
+ *  harness's own timeout and cannot distinguish a hang from a not-yet-fired idle timeout. */
+const SEND_TIMEOUT_MS = 480_000
 const CHAIN_TIMEOUT_MS = 60_000
 const READY_TIMEOUT_MS = 120_000
 /** The runtime-inventory scan is the slowest thing on the first-run path: measured 8.8 s on a
@@ -66,6 +82,9 @@ const evidence = {
   kind: 'sage.packaged-first-run.v1',
   startedAt: new Date().toISOString(),
   inputs: { appPath, sageRoot, workspace, port },
+  /** The root-freshness fact the run was admitted on (`absent` / `empty-directory`), or the
+   *  deviation that refused it. Declared up front so a refusal still shows what it saw. */
+  rootFreshness: null,
   launch: { pid: null, pgid: null, command: null, exit: null },
   bootstrap: null,
   steps: { adopt: null, draft: null, link: null, select: null, send: null, attempt: null, history: null },
@@ -85,6 +104,10 @@ const evidence = {
   requestId: null,
   sourceRpcId: null,
   turnEnd: null,
+  /** ADR-0377 era instrumentation: the session-channel turnProcess fold at hang time — the only
+   *  observable that bisects "stuck before the first step" (steps: 0, endedAt: null) from
+   *  "stuck inside a step". Declared up front so the key survives any hang path. */
+  turnProcess: null,
   durable: { runReadable: false, runCompleted: false, assistantVisible: false },
   attemptOutcome: null,
   blockers: [],
@@ -128,6 +151,7 @@ function sanitizeSessionChannel(body) {
     execution: channel.execution ?? null,
     lastTurnEnd: channel.lastTurnEnd ?? null,
     lastTurnEndEdge: channel.lastTurnEndEdge ?? null,
+    turnProcess: channel.turnProcess ?? null,
   }
 }
 
@@ -455,9 +479,11 @@ async function collectOutcome(call) {
     // Report which of the three states the loop was actually stuck in. Without both bodies the
     // name `attempt-not-settled` cannot tell "endpoint unavailable" from "still running" from
     // "turn ended but closure never fired" — the three need different fixes.
+    const channel = sanitizeSessionChannel(lastSession)
+    evidence.turnProcess = channel?.turnProcess ?? null
     blocked('attempt', 'attempt-not-settled', {
       attemptStatus: sanitizeAttemptStatus(lastAttempt),
-      sessionChannel: sanitizeSessionChannel(lastSession),
+      sessionChannel: channel,
     })
     return false
   }
@@ -492,7 +518,45 @@ async function collectOutcome(call) {
   return turnEnded && evidence.durable.runCompleted && evidence.durable.assistantVisible && attemptSucceeded
 }
 
+/** #9: a first-run reading is only attributable to a first install when the root is fresh.
+ *  "No marker" is NOT fresh — the p4 root (`sage-cred-KQkUip`) carried `drifts/`, `harness/`
+ *  and an `existing` bundled profile while having no marker, so every refusal or success on it
+ *  could have come from the old contents. Only two states are fresh: the path is absent, or it
+ *  is an empty directory. This is a contents fact, not a heuristic. */
+function checkFreshRoot(root) {
+  let entry
+  try {
+    entry = lstatSync(root)
+  } catch (error) {
+    if (error?.code === 'ENOENT') return { fresh: true, state: 'absent' }
+    return { fresh: false, state: `unreadable:${String(error?.code ?? error?.message ?? error)}` }
+  }
+  if (!entry.isDirectory()) return { fresh: false, state: 'not-a-directory' }
+  try {
+    const entries = readdirSync(root)
+    return entries.length === 0
+      ? { fresh: true, state: 'empty-directory' }
+      : { fresh: false, state: `non-empty:${String(entries.length)}` }
+  } catch (error) {
+    return { fresh: false, state: `unreadable:${String(error?.code ?? error?.message ?? error)}` }
+  }
+}
+
 async function main() {
+  // `prepared` is opt-in only (see the --root-mode note at the top): the freshness check stays
+  // exactly as strict for every default run.
+  if (rootMode === 'prepared') {
+    evidence.rootFreshness = { fresh: false, state: 'prepared-resume', optedIn: true }
+    process.stderr.write('[first-run] root-mode: prepared-resume (explicit opt-in; readings are not a first-install baseline)\n')
+  } else {
+    const freshness = checkFreshRoot(sageRoot)
+    evidence.rootFreshness = freshness
+    process.stderr.write(`[first-run] root-freshness: ${freshness.state}\n`)
+    if (!freshness.fresh) {
+      blocked('precondition', 'root-not-fresh', { sageRoot, state: freshness.state })
+      return 2
+    }
+  }
   if (evidence.launch.pid === null) startApp()
   const page = await waitForPage(READY_TIMEOUT_MS)
   const client = await connect(page.webSocketDebuggerUrl)

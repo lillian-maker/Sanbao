@@ -41,6 +41,9 @@ corepack 的 `Engine.ensurePackageManager` 连接 `registry.npmjs.org` 超时。
 `isolatedInstallEnvironment` **可选透传**两个变量：
 
 - `COREPACK_HOME`：指向已预热的 corepack 缓存家（本机 `~/.cache/node/corepack`）。
+  **必须传父目录**：corepack 自己在传入目录下追加 `v1`（缓存实际位于
+  `<COREPACK_HOME>/v1/pnpm/...`）。传子目录（`.../corepack/v1`）会让 corepack 找不到
+  缓存、触发下载，断网时以 corepack 下载超时失败（实测 `EXIT_B=1`）。
 - `COREPACK_ENABLE_NETWORK`：操作员设 `0` 时，corepack 只用缓存、不联网。
 
 合同：**produce 的子进程 env 是整体替换；任何子进程需要的工具链定位变量必须在
