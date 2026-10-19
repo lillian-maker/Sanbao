@@ -1336,12 +1336,22 @@ test('the send-path reconcile cannot drift from its order, gates or shared closu
 })
 
 test('the host-epoch currency check cannot drift from its guard or its three conditions', () => {
+  // ADR-0378: the guard is pinned by BEHAVIOUR (the check runs, and it consults the live
+  // snapshot), not by argument spelling — ADR-0375 renamed the binding and reddened a gate
+  // against a variable that no longer existed. Removing the call must still fail here.
   const unguarded = baseline.mainIndexText.replace(
-    'isInventoryObservationCurrent(runtimeInventoryResult.evidence, host.readSnapshot())',
-    'true',
+    'return isInventoryObservationCurrent(',
+    'return (',
   )
   assert.notEqual(unguarded, baseline.mainIndexText)
   expectNamedFailure(check({ mainIndexText: unguarded }), 'the inventory observation closure must check the live Host epoch before serving')
+
+  const snapshotDrop = baseline.mainIndexText.replace(
+    'isInventoryObservationCurrent(readiness.result.evidence, host.readSnapshot())',
+    'isInventoryObservationCurrent(readiness.result.evidence, undefined)',
+  )
+  assert.notEqual(snapshotDrop, baseline.mainIndexText)
+  expectNamedFailure(check({ mainIndexText: snapshotDrop }), 'the inventory observation closure must check the live Host epoch before serving')
 
   const generationDrop = baseline.runtimeInventoryCurrencyText.replace(
     'snapshot.runtimeGeneration === evidence.runtimeGeneration',

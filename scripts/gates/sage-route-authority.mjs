@@ -263,6 +263,35 @@ function extractMethodBlock(text, methodName) {
   return text.slice(start, end)
 }
 
+/**
+ * Extract one arrow-function property from an object literal: `name: () => { … }`.
+ *
+ * `extractMethodBlock` only matches `async name(`, so the wiring objects in `main/index.ts`
+ * (properties, not methods) had no extractor. ADR-0378 needs one: pinning a behaviour inside
+ * `runtimeInventoryObservation` requires reading THAT property's body and nothing else.
+ *
+ * Brace-counting is enough here — these blocks carry no template literals with unbalanced
+ * braces — and it stops at the matching close, so a later property cannot satisfy the check.
+ */
+function extractPropertyBlock(text, propertyName) {
+  if (typeof text !== 'string') return ''
+  let start = text.indexOf(`${propertyName}: `)
+  if (start < 0) start = text.indexOf(`${propertyName}:()`)
+  if (start < 0) return ''
+  const open = text.indexOf('{', start)
+  if (open < 0) return ''
+  let depth = 0
+  for (let i = open; i < text.length; i += 1) {
+    const ch = text[i]
+    if (ch === '{') depth += 1
+    else if (ch === '}') {
+      depth -= 1
+      if (depth === 0) return text.slice(open, i + 1)
+    }
+  }
+  return ''
+}
+
 function providerUsesRunCommand(compositionText, providers) {
   return providers.some((provider) => extractMethodBlock(compositionText, provider)?.includes('runCommand(') === true)
 }
@@ -1029,6 +1058,21 @@ function readoutEpochViolations(input) {
   return violations
 }
 
+/**
+ * ADR-0378: the currency check must receive the live snapshot AS ITS OWN ARGUMENT.
+ *
+ * Two independent substring hits would accept a file where the call and the snapshot never
+ * meet (e.g. the call in one branch, `host.readSnapshot()` in an unrelated one), which would
+ * weaken the ADR-0294 guard. This pins the shape of ONE call whose final argument is the live
+ * snapshot, while leaving the first argument free to be renamed (ADR-0375 renamed it and the
+ * old literal spelling reddened a correct refactor).
+ *
+ * Boundary: the argument body excludes `)`, so this matches a single nesting level. The
+ * current first argument is a plain member expression (`readiness.result.evidence`); a future
+ * first argument containing its own call would not match and would need this widened.
+ */
+const INVENTORY_CURRENCY_CALL = /isInventoryObservationCurrent\([^)]*,\s*host\.readSnapshot\(\)\s*\)/
+
 function hostEpochCurrencyViolations(input) {
   const violations = []
   const indexText = typeof input?.mainIndexText === 'string' ? input.mainIndexText : ''
@@ -1039,7 +1083,21 @@ function hostEpochCurrencyViolations(input) {
   }
   // ADR-0294: the admission-visible observation is served only while the live Host snapshot
   // still names the same active epoch.
-  if (!indexText.includes('isInventoryObservationCurrent(runtimeInventoryResult.evidence, host.readSnapshot())')) {
+  //
+  // ADR-0378: this used to pin the exact argument spelling
+  // (`isInventoryObservationCurrent(runtimeInventoryResult.evidence, ...)`). ADR-0375 renamed
+  // that binding to `readiness.result.evidence`, so the gate reddened against a variable that no
+  // longer exists — a false alarm on a correct refactor.
+  //
+  // The obligation is the BEHAVIOUR, but it is one behaviour: the currency check must receive
+  // the live snapshot AS ITS OWN ARGUMENT. Two independent substring hits would accept a file
+  // where the call and the snapshot never meet, which would weaken the guard. So the shape is
+  // pinned by a single expression whose argument list must end in `host.readSnapshot()`, while
+  // the first argument stays free to be renamed.
+  const observationBlock = extractPropertyBlock(indexText, 'runtimeInventoryObservation')
+  if (observationBlock === '') {
+    violations.push('the inventory observation closure must exist')
+  } else if (!INVENTORY_CURRENCY_CALL.test(observationBlock)) {
     violations.push('the inventory observation closure must check the live Host epoch before serving')
   }
   if (!currencyText.includes("snapshot.kind === 'active'")
