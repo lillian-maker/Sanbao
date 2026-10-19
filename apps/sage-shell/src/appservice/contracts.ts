@@ -918,6 +918,12 @@ export interface SessionChannelStatus {
      *  review card's update time; never a local clock. */
     readonly endedAt: number | null
     readonly iterations: number | null
+    /** ADR-0378: how many `llm/retry` records the turn carried (absent on older producers).
+     *  Per-turn by design — a session-lifetime total would average a healthy turn and a stalled
+     *  one into the same number and erase the signal this field exists to carry. */
+    readonly retries?: number
+    /** ADR-0378: the log's own stamp of the newest retry in that turn (null when none). */
+    readonly lastRetryAt?: number | null
     readonly fileWrites: readonly {
       readonly name: string
       readonly file: string | null
@@ -1040,6 +1046,8 @@ export type SessionRunDetailOutcome =
       /** ADR-0377: the failed run's readable scalars from the durable `LlmFailure` — present only
        *  when `endReason === 'error'` and the log carried a structured error. */
       readonly error?: { readonly code: string, readonly message: string }
+      /** ADR-0378: the run's `llm/retry` count (absent on older producers). */
+      readonly retries?: number
       readonly outputPreview: string | null
       readonly outputTruncated: boolean
       readonly userTexts: readonly string[]

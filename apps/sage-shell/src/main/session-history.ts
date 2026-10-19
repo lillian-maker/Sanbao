@@ -52,6 +52,9 @@ interface RunAccumulator {
   messages: number
   /** Ticket 035: the run's first user text (unbounded here; the anchors seam caps its preview). */
   firstUserText: string | null
+  /** ADR-0378: the run's `llm/retry` count — the same per-turn figure the live fold carries,
+   *  so a reopened run and a live turn answer "did this one retry a lot" the same way. */
+  retries: number
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -161,6 +164,7 @@ export function runsOfRecords(records: readonly unknown[]): { readonly runs: Run
         errorMessage: null,
         messages: 0,
         firstUserText: null,
+        retries: 0,
       }
       continue
     }
@@ -188,6 +192,9 @@ export function runsOfRecords(records: readonly unknown[]): { readonly runs: Run
       continue
     }
     if (event.type === 'user/message' || event.type === 'assistant/message') open.messages += 1
+    // ADR-0378: `llm/retry-started` is the same retry's second record — counting it too would
+    // double the figure, so only `llm/retry` is folded (mirrors the live fold).
+    if (event.type === 'llm/retry') open.retries += 1
     if (event.type === 'user/message' && open.firstUserText === null) {
       const message = isRecord(event.data) ? event.data.message : undefined
       const text = isRecord(message) ? textOf(message.content) : null
@@ -335,6 +342,7 @@ export function createSessionHistory(deps: SessionHistoryDeps): SessionHistorySt
         ...(run.errorCode === null || run.errorMessage === null
           ? {}
           : { error: { code: run.errorCode, message: run.errorMessage } }),
+        ...(run.retries > 0 ? { retries: run.retries } : {}),
         outputPreview: output === null ? null : output.slice(0, MAX_OUTPUT_CHARS),
         outputTruncated: output !== null && output.length > MAX_OUTPUT_CHARS,
         userTexts,

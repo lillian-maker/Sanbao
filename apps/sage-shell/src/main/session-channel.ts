@@ -129,10 +129,17 @@ interface FoldTurnProcess {
   readonly startedAt: number | null
   readonly endedAt: number | null
   readonly steps: number
+  /** ADR-0378: how many `llm/retry` records this turn carried. Per-turn on purpose — the retry
+   *  budget question is "did THIS turn retry more than a healthy one", not a session lifetime
+   *  total that mixes both turns into one number. `llm/retry-started` is ignored: every retry
+   *  appends both records, so counting both would double it. */
+  readonly retries: number
+  /** ADR-0378: the log's own stamp of the newest `llm/retry` in this turn (null when none). */
+  readonly lastRetryAt: number | null
   readonly items: readonly FoldTurnItem[]
 }
 
-const EMPTY_TURN_PROCESS: FoldTurnProcess = { startedAt: null, endedAt: null, steps: 0, items: [] }
+const EMPTY_TURN_PROCESS: FoldTurnProcess = { startedAt: null, endedAt: null, steps: 0, retries: 0, lastRetryAt: null, items: [] }
 const WRITE_LIKE_TOOLS = new Set(['write', 'edit', 'apply_patch'])
 const MAX_TURN_ITEMS = 12
 // ADR-0302 diff bounds: at most 4 hunks per item, 60 lines per side.
@@ -193,6 +200,10 @@ export function turnProcessView(process: FoldTurnProcess): {
   readonly durationMs: number | null
   readonly endedAt: number | null
   readonly iterations: number | null
+  /** ADR-0378: this turn's `llm/retry` count (0 when the log carried none). */
+  readonly retries: number
+  /** ADR-0378: the log's own stamp of the newest retry, or null. */
+  readonly lastRetryAt: number | null
   readonly fileWrites: readonly {
     readonly name: string
     readonly file: string | null
@@ -213,6 +224,8 @@ export function turnProcessView(process: FoldTurnProcess): {
     durationMs,
     endedAt: process.endedAt,
     iterations: process.steps > 0 ? process.steps : null,
+    retries: process.retries,
+    lastRetryAt: process.lastRetryAt,
     fileWrites: process.items.map((item) => ({
       name: item.name,
       file: item.file,
@@ -360,7 +373,7 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
     const turn = isRecord(data) && typeof data.turn === 'number' ? data.turn : null
     return {
       ...fold, cursor: seq, executingTurn: turn, lastTurnEnd: null, lastTurnEndEdge: null,
-      turnProcess: { startedAt: eventTime(event), endedAt: null, steps: 0, items: [] },
+      turnProcess: { startedAt: eventTime(event), endedAt: null, steps: 0, retries: 0, lastRetryAt: null, items: [] },
     }
   }
   if (event.type === 'turn/end') {
@@ -373,6 +386,15 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
   if (event.type === 'step/start') {
     // ADR-0301: one model iteration of the turn ("模型迭代").
     return { ...fold, cursor: seq, turnProcess: { ...fold.turnProcess, steps: fold.turnProcess.steps + 1 } }
+  }
+  if (event.type === 'llm/retry') {
+    // ADR-0378: the base already appends this record with retryId/turn/step/provider/retry/
+    // delayMs/failure; the fold only counts it. `llm/retry-started` is deliberately absent —
+    // both records describe the same retry, so folding it too would double the count.
+    return {
+      ...fold, cursor: seq,
+      turnProcess: { ...fold.turnProcess, retries: fold.turnProcess.retries + 1, lastRetryAt: eventTime(event) },
+    }
   }
   if (event.type === 'tool/call') {
     // ADR-0314: every tool's name is remembered while its result is pending (the result record
