@@ -77,6 +77,10 @@ const evidence = {
    *  only assigned on success) so the key is always present: an assignment-only field disappears
    *  from the result file when the run never reaches it, and "missing" reads as "not measured". */
   readinessWaitMs: null,
+  /** How many `/.sage/state` reads the settlement loop made. That read is what fires the
+   *  post-turn observer which closes the attempt, so this number is the loop's own activity
+   *  proof — zero would mean the closure could never have been triggered. */
+  closureTriggerReads: 0,
   code: null,
   requestId: null,
   sourceRpcId: null,
@@ -91,6 +95,40 @@ const evidence = {
 const blocked = (step, reason, detail = null) => {
   evidence.blockers.push({ step, reason, detail })
   process.stderr.write(`[first-run] blocked ${step}: ${reason}\n`)
+}
+
+/** The two bodies a stuck settlement loop must report, stripped to the fields that tell the three
+ *  failure shapes apart. Neither carries message text: the attempt body is ids and statuses, and
+ *  the session-channel body is reduced to its edge/execution facts. An unavailable answer keeps
+ *  its own code so "endpoint down" is not reported as "still running". */
+function sanitizeAttemptStatus(body) {
+  if (body === null || typeof body !== 'object') return null
+  if (body.state !== 'read') return { state: body.state ?? null, code: body.code ?? null }
+  const active = body.active
+  return {
+    state: body.state,
+    active: active === null || active === undefined
+      ? null
+      : {
+          requestId: typeof active.requestId === 'string' ? active.requestId : null,
+          evidence: active.evidence ?? null,
+          dispatchUnknown: active.dispatchUnknown === true,
+        },
+    last: body.last === null || body.last === undefined
+      ? null
+      : { attemptId: body.last.attemptId ?? null, status: body.last.status ?? null },
+  }
+}
+
+function sanitizeSessionChannel(body) {
+  const channel = body?.sessionChannel
+  if (channel === null || channel === undefined) return null
+  return {
+    state: channel.state ?? null,
+    execution: channel.execution ?? null,
+    lastTurnEnd: channel.lastTurnEnd ?? null,
+    lastTurnEndEdge: channel.lastTurnEndEdge ?? null,
+  }
 }
 
 /** Same shape as accept-dmg's buildLaunchEnvironment, plus the three trial variables. */
@@ -374,33 +412,62 @@ async function runChain(call, evaluate) {
 
 async function collectOutcome(call) {
   // Attempt status: the reconciliation read for this send. Poll until the attempt CLOSES.
-  // `last` is the most recently closed attempt, so reading it while `active` is still set can
-  // return null (or an older attempt) and settle the driver on the wrong record. Closure is
-  // asynchronous (`void sessionTurnClose(...)` in main), so the only honest terminal state is
-  // `active === null`; that is also the renderer's own form (session-controller.ts
-  // resolveUncertainty: `status.active !== null` keeps it blocked).
-  const settle = await waitFor(async () => {
-    const attempt = await call('/.sage/session/attempt-status', {})
-    const body = attempt.body
-    if (body?.state !== 'read') return undefined
-    if (body.active !== null && body.active !== undefined) {
-      evidence.sourceRpcId = typeof body.active.requestId === 'string' ? body.active.requestId : evidence.sourceRpcId
-      return undefined
+  //
+  // Two facts make this loop non-obvious:
+  //
+  // 1. `/.sage/session/attempt-status` is READ-ONLY — it closes nothing (index.ts
+  //    `sessionAttemptStatus`). The only writer is the observer behind `/.sage/state`'s
+  //    `sessionChannel` provider, which calls `observePostTurn()`, and that is what appends
+  //    `attempt-succeeded` / `attempt-failed`. So a loop that polls attempt-status alone can
+  //    never see `active` become null: it deadlocks against the very thing it waits for.
+  //    Every iteration therefore reads `/.sage/state` too, BEFORE judging this iteration.
+  // 2. `last` is the most recently CLOSED attempt. Reading it while `active` is still set can
+  //    return null (or an older attempt) and settle the driver on the wrong record, so the only
+  //    honest terminal state is `active === null` — the same form the renderer uses
+  //    (session-controller.ts resolveUncertainty). Reaching for `evidence === 'turn-ended'`
+  //    instead would skip the domain closure and leave `attemptSucceeded` permanently false.
+  const end = Date.now() + SEND_TIMEOUT_MS
+  let lastAttempt = null
+  let lastSession = null
+  let settle
+  while (Date.now() < end) {
+    const attempt = await call('/.sage/session/attempt-status', {}).catch(() => ({ body: null }))
+    lastAttempt = attempt.body
+    if (lastAttempt?.state === 'read' && lastAttempt.active != null) {
+      evidence.sourceRpcId = typeof lastAttempt.active.requestId === 'string'
+        ? lastAttempt.active.requestId
+        : evidence.sourceRpcId
     }
-    return body.last !== null && body.last !== undefined ? body : undefined
-  }, SEND_TIMEOUT_MS, 'attempt settlement').catch((error) => {
-    blocked('attempt', `attempt-not-settled:${String(error.message)}`)
-    return undefined
-  })
-  if (settle === undefined) return false
+    // The closure trigger. This ordering is the fix: the state read must happen after this
+    // iteration's attempt read and before this iteration's judgement, so the observer it fires
+    // gets a chance to land before the next poll.
+    const state = await call('/.sage/state').catch(() => ({ body: null }))
+    lastSession = state.body
+    evidence.closureTriggerReads += 1
+    if (lastAttempt?.state === 'read' && lastAttempt.active === null
+      && lastAttempt.last !== null && lastAttempt.last !== undefined) {
+      settle = lastAttempt
+      break
+    }
+    await delay(READINESS_POLL_MS)
+  }
+  if (settle === undefined) {
+    // Report which of the three states the loop was actually stuck in. Without both bodies the
+    // name `attempt-not-settled` cannot tell "endpoint unavailable" from "still running" from
+    // "turn ended but closure never fired" — the three need different fixes.
+    blocked('attempt', 'attempt-not-settled', {
+      attemptStatus: sanitizeAttemptStatus(lastAttempt),
+      sessionChannel: sanitizeSessionChannel(lastSession),
+    })
+    return false
+  }
   evidence.steps.attempt = settle
   evidence.attemptOutcome = settle.last?.status ?? null
 
   // `lastTurnEndEdge` lives on the session-channel projection, not at the state root
   // (contracts.ts `SessionChannelStatus.lastTurnEndEdge`). Reading the root answered null on
   // every run, which made the `:completed` check below unreachable.
-  const state = await call('/.sage/state')
-  evidence.turnEnd = state.body?.sessionChannel?.lastTurnEndEdge ?? null
+  evidence.turnEnd = lastSession?.sessionChannel?.lastTurnEndEdge ?? null
 
   // Durable run: list, then read the newest run's detail. A blank page is not a durable reply.
   const list = await call('/.sage/session/history', { action: 'list' })
