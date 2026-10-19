@@ -67,22 +67,36 @@ source: human+ai
 ### 待验假设与判定手段
 
 1. **假设 A**：`turn/start` 之后、fetch 之前的某个 await 依赖一个永不到来的事件。候选：preStep waterfall / `systemPrompt.assemble` / `prepareRequest` waterfall。
-   - 判定手段 1：证据文件补 `turnProcess`。`steps > 0` ⇒ 已过 preStep 进入 `step()`；`steps = 0` ⇒ 卡在 preStep。这是唯一的二分仪器，当前缺失（证据文件 `grep -c turnProcess` = 0）。
-   - 判定手段 2：上述 waterfall 的每个入口/出口打点；进入而未返回的那一步即挂点。
+   - ~~判定手段 1：证据文件补 `turnProcess`。~~ **已结案（2026-10-19）：`turnProcess` 已进证据，读数排除 preStep。**
+     两轮挂起的 `iterations` 分别为 **2**（`trial-flake-20261019-r1`，492.1 s）与 **3**（`trial-turnprocess-probe-20261019`）。`iterations` 的表达式是 `steps > 0 ? steps : null`（`session-channel.ts`），所以两者都意味着 `steps > 0`，即**已越过 preStep 进入 `step()`**。
+     **结论：假设 A 的前半（preStep / `systemPrompt.assemble` / `prepareRequest` waterfall）被排除。** 挂点收敛到 `step()` 内部。
+   - 判定手段 2：上述 waterfall 的每个入口/出口打点；进入而未返回的那一步即挂点。**范围收窄：现在只需在 `step()` 内打点，不再需要覆盖 preStep。**
+   - 遗留问题（新）：`turn/start` 之后走过了 2–3 个 step 才永久挂起，且看门狗未触发。挂点具体在哪个 step、哪个 await，仍未定位。
+
+1b. **假设 A′（已提出，待验）**：挂起来自上游长尾延迟落在宽松的 retry 与 heartbeat 预算内，被驱动 480 s ceiling 截断，而不是产品死锁。
+   - 依据：`dsh-timeout/lib/index.js:74-115` 的定时器只在每次未完成的 `iterator.next()` 期间存在，`pulse()` 会从头重计时；SSE frame 与 heartbeat 都触发 `pulse()`（`dsh-llm-deepseek/lib/index.js:1768-1788`）；watchdog 每次 `generate()` 新建（`:2110-2125`）；retry delay 不受上一个 watchdog 约束（`dsh-llm-retry/lib/index.js:116-173`），默认 `maxRetries=5` / `maxDelayMs=10000`（`dsh-llm/lib/index.js:247-266`）。
+   - **后果：只要相邻活动间隔 < 300 s，一个 step 可以合法地持续任意长时间。「480 s 不结束」不能证明死锁。**
+   - 判定手段：ADR-0378 的 `turnProcess.retries` / `lastRetryAt`。挂起轮重试次数显著大于成功轮 ⇒ A′ 成立。**注意假阴性**：`llm/retry` 只在上游 provider 失败时产生；若挂起形态是「上游不返回也不抛错」，两轮 `retries` 都是 0，这不构成「没有重试」的证明，需另配 SSE pulse 间隔仪器。
 2. **假设 B**：看门狗从未 arm（`next()` 从未被调用），因此「未触发」不能单独否证网络路径——它与假设 A 一致，是同一事实的另一读法，不是替代解释。
    - 判定手段：在 `next()` 入口打点，确认 arm 是否发生。
-3. **假设 C**：挂起是间歇性的——同一根、同一产物、相邻轮次可以成功（本轮已有 1 次成功，见对照证据）。
-   - 判定手段：3 轮复测（进行中）统计成功率与失败形态；若全部成功，挂起为低频事件，需更大样本或触发条件分析，而不是宣布消失。
+3. **假设 C**：挂起是间歇性的——同一根、同一产物、相邻轮次可以成功。**已验证成立（2026-10-19）。**
+   - 读数：4 轮中 3 成 1 败。R1 492.1 s 挂起；R2 342.7 s `196:completed`；R3 176.8 s `129:completed`；fd-probe 轮 209.3 s `248:completed`。
+   - **附带结论：480 s 驱动窗口是必要最小值。** R2 用时 342.7 s，若窗口仍是 240 s，R2 会被误判成挂起（坑点 P-72）。
+   - 未解释：三次成功的 `endSeq` 递减（248 → 196 → 129），同根复用而回合反而更短，与「日志膨胀导致变慢」方向相反。
 
 ## Decision
 
 **待定。** 待定条件：
 
-1. `turnProcess.steps` 读数到手（判定手段 1）。
-2. waterfall 打点结果到手（判定手段 2），挂点收敛到单一步骤。
-3. 3 轮复测结果到手（判定间歇性 / 确定性），避免把一次成功当稳定性结论。
+1. ~~`turnProcess.steps` 读数到手（判定手段 1）。~~ **已到手：2 与 3，排除 preStep。**
+2. `step()` 内部的打点结果到手，挂点收敛到单一 await。**仍未完成。**
+3. ~~3 轮复测结果到手（判定间歇性 / 确定性）。~~ **已到手：4 轮 3 成 1 败，间歇性成立。**
 
-两条齐备之前不选定修复方向。不得以「请求慢」「网络问题」结案。
+**当前状态：条件 1 与 3 已解除，条件 2 仍在。** 剩余唯一未完成的是 `step()` 内部的定位。
+
+**优先验证方向已改变**：据 `dsh-timeout` / `dsh-llm-deepseek` / `dsh-llm-retry` 源码，一个 step 合法地超过 480 s 是可能的（假设 A′）。因此「产品死锁」不再是默认读法，**当前应称为 working but slow，直到 A′ 被 `retries` 读数证伪**。
+
+不得以「请求慢」「网络问题」结案——两者都需先有读数，不是先有结论。
 
 ## Alternatives considered
 

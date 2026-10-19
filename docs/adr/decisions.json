@@ -12186,10 +12186,10 @@
         },
         {
           "id": "D2",
-          "text": "grant 样例是 ACTION_AUTHORITY_TABLE 的超集：29 条表内 operation 的 roleRef/actionScope/effectClass/requiresDecision 维度逐项匹配；表外 10 条（attachment.cancel、attachment.upload、session.clarification.answer、session.clarification.withdraw、session.correction、session.resume、session.stop、session.plan-mode.enter、actions.prepare、generic-action）在 policy 读取前因 operation 未注册返回 unavailable，grant 不被求值；draft.convert 额外要求 create-matter grant（D2b 分层）。2026-10-16 修订（ADR-0358）：样例增至 58 条，补入 19 条读取 grant（matter.read×1 + PROJECTION_READ_OPERATIONS×18），它们走 projection-read-policy.evaluateGrant 而非本表，缺席即读取全拒，不属于表外惰性。",
+          "text": "grant 样例是 ACTION_AUTHORITY_TABLE 的超集：31 条表内 operation 的 roleRef/actionScope/effectClass/requiresDecision 维度逐项匹配；表外 8 条（attachment.cancel、attachment.upload、session.clarification.answer、session.clarification.withdraw、session.correction、session.plan-mode.enter、actions.prepare、generic-action）在 policy 读取前因 operation 未注册返回 unavailable，grant 不被求值；draft.convert 额外要求 create-matter grant（D2b 分层）。2026-10-19 订正（RD-1）：session.resume 与 session.stop 已随 ADR-0370 由表外进入表内，故表内 29→31、表外 10→8，样例总数 58 不变。2026-10-16 修订（ADR-0358）：样例增至 58 条，补入 19 条读取 grant（matter.read×1 + PROJECTION_READ_OPERATIONS×18），它们走 projection-read-policy.evaluateGrant 而非本表，缺席即读取全拒，不属于表外惰性。",
           "constraints": [
-            "29 registered operations covered",
-            "10 out-of-table grants inert",
+            "31 registered operations covered",
+            "8 out-of-table grants inert",
             "layered grant for convert",
             "no merged scope"
           ]
@@ -12205,7 +12205,7 @@
         },
         {
           "id": "D4",
-          "text": "文档留痕——样例（29 条表内 + 10 条惰性表外 + 19 条读取 grant = 58 条，2026-10-16 修订见 ADR-0358）、sha256、时序、边界入 Note；来源/有效期/撤销/测试理由入 ADR。",
+          "text": "文档留痕——样例（31 条表内 + 8 条惰性表外 + 19 条读取 grant = 58 条，2026-10-16 修订见 ADR-0358；2026-10-19 分项由 29+10 订正为 31+8，见 RD-1）、sha256、时序、边界入 Note；来源/有效期/撤销/测试理由入 ADR。",
           "constraints": [
             "sample in Note",
             "reasoning in ADR"
@@ -13342,6 +13342,54 @@
           "constraints": [
             "machine fields stay in the log",
             "no new route, no route-matrix change"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0378",
+      "title": "ADR-0378 · 回合重试次数的投影——fold 在 turnProcess 内保留 llm/retry 计数",
+      "status": "accepted（2026-10-19）",
+      "date": "2026-10-19",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "FoldTurnProcess 增加 retries: number 与 lastRetryAt: number | null；applyEvent 增加 llm/retry 分支，计数 +1 并用 eventTime(event) 记时间戳。",
+          "constraints": [
+            "only llm/retry is folded",
+            "turn/start rebuilds turnProcess so the count resets per turn"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "不折叠 llm/retry-started：每次重试写两条记录，两条都计会让计数翻倍。",
+          "constraints": [
+            "one retry contributes exactly one unit"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "计数放在 SessionChannelStatus.turnProcess 内，不放顶层累计值；SessionRunDetailOutcome 增加可选 retries。只增不改。",
+          "constraints": [
+            "per-turn by design",
+            "additive only",
+            "session-lifetime totals rejected: they average a healthy turn and a stalled one"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "retries 缺省为 0 而非 null，使成功轮与挂起轮可直接比较；lastRetryAt 缺省 null 表示没有重试。",
+          "constraints": [
+            "0 is a comparable fact, not a missing value"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "不改 vendor/ 与 pin；不新增 route；不改 route matrix；不动 endKind / lastTurnEndEdge observer 合同。",
+          "constraints": [
+            "vendor is a read-only pin",
+            "no new route",
+            "iterations semantics unchanged"
           ]
         }
       ]
