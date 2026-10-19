@@ -16,7 +16,7 @@
  *   are listed honestly with `endSeq: null`.
  */
 import type { RunClarificationView, SessionHistoryRunView, SessionHistoryStatus, SessionRunDetailOutcome, SessionRunListOutcome } from '../appservice/contracts.js'
-import { turnEndKind } from './session-channel.js'
+import { turnEndError, turnEndKind } from './session-channel.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readRunList, readTargetRun } from './session-run-window.js'
 import { readFileSync } from 'node:fs'
@@ -46,6 +46,9 @@ interface RunAccumulator {
   model: string | null
   endSeq: number | null
   endReason: string | null
+  /** ADR-0377: the failed run's two readable scalars from `reason.error` (present only on error). */
+  errorCode: string | null
+  errorMessage: string | null
   messages: number
   /** Ticket 035: the run's first user text (unbounded here; the anchors seam caps its preview). */
   firstUserText: string | null
@@ -154,6 +157,8 @@ export function runsOfRecords(records: readonly unknown[]): { readonly runs: Run
         model: null,
         endSeq: null,
         endReason: null,
+        errorCode: null,
+        errorMessage: null,
         messages: 0,
         firstUserText: null,
       }
@@ -174,6 +179,10 @@ export function runsOfRecords(records: readonly unknown[]): { readonly runs: Run
       const data = event.data
       open.endSeq = seq
       open.endReason = turnEndKind(data)
+      // ADR-0377: the failed run carries its two readable scalars alongside the kind.
+      const error = turnEndError(data)
+      open.errorCode = error?.code ?? null
+      open.errorMessage = error?.message ?? null
       runs.push(open)
       open = null
       continue
@@ -323,6 +332,9 @@ export function createSessionHistory(deps: SessionHistoryDeps): SessionHistorySt
         model: run.model,
         endSeq: run.endSeq,
         endReason: run.endReason,
+        ...(run.errorCode === null || run.errorMessage === null
+          ? {}
+          : { error: { code: run.errorCode, message: run.errorMessage } }),
         outputPreview: output === null ? null : output.slice(0, MAX_OUTPUT_CHARS),
         outputTruncated: output !== null && output.length > MAX_OUTPUT_CHARS,
         userTexts,

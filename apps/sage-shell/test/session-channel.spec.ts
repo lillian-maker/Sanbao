@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createSessionChannel, foldSessionFrames, turnProcessView } from '../src/main/session-channel.js'
+import { createSessionChannel, foldSessionFrames, turnEndError, turnProcessView } from '../src/main/session-channel.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 
@@ -64,6 +64,7 @@ const assistantEvent = (seq: number, text: string) => ({
 })
 const turnStart = (seq: number) => ({ type: 'event', event: { type: 'turn/start', seq, time: 1, data: { turn: 1 } } })
 const turnEnd = (seq: number, reason: string) => ({ type: 'event', event: { type: 'turn/end', seq, time: 1, data: { turn: 1, reason } } })
+const turnEndObject = (seq: number, reason: unknown) => ({ type: 'event', event: { type: 'turn/end', seq, time: 1, data: { turn: 1, reason } } })
 const snapshot = (records: readonly unknown[], cursor: number) => ({ type: 'snapshot', header: {}, cursor, records, hasMore: false, projections: {} })
 const toolCall = (seq: number, name: string, callId: string, args?: Record<string, unknown>) => ({
   type: 'event',
@@ -311,6 +312,65 @@ describe('the fold: an open turn is the only "executing" evidence', () => {
   it('takes only the newest assistant message as the final text', () => {
     const merged = foldSessionFrames([snapshot([assistantEvent(1, '第一轮'), assistantEvent(2, '第二轮')], 2)])
     expect(merged.assistantText).toBe('第二轮')
+  })
+})
+
+describe('the failed-turn error projection (ADR-0377)', () => {
+  it('reads the two scalars from a structured error reason, and fails open on every other shape', () => {
+    expect(turnEndError({ reason: { kind: 'error', error: { code: 'TRANSPORT', message: 'DeepSeek Messages transport failed' } } }))
+      .toEqual({ code: 'TRANSPORT', message: 'DeepSeek Messages transport failed' })
+    expect(turnEndError({ reason: 'completed' })).toBeNull()
+    expect(turnEndError({ reason: { kind: 'error' } })).toBeNull()
+    expect(turnEndError({ reason: { kind: 'error', error: 'boom' } })).toBeNull()
+    expect(turnEndError({ reason: { kind: 'error', error: { code: 7, message: 'boom' } } })).toBeNull()
+    expect(turnEndError({ reason: { kind: 'error', error: { code: 'TRANSPORT' } } })).toBeNull()
+    expect(turnEndError({})).toBeNull()
+    expect(turnEndError(undefined)).toBeNull()
+  })
+
+  it('folds lastTurnError with the turn/end and does not let it survive a later clean turn', () => {
+    const failed = foldSessionFrames([snapshot([
+      turnStart(1),
+      turnEndObject(2, { kind: 'error', error: { code: 'TRANSPORT', message: 'transport failed' } }),
+    ], 2)])
+    expect(failed.lastTurnError).toEqual({ code: 'TRANSPORT', message: 'transport failed' })
+    const recovered = foldSessionFrames([snapshot([
+      turnStart(1),
+      turnEndObject(2, { kind: 'error', error: { code: 'TRANSPORT', message: 'transport failed' } }),
+      turnStart(3),
+      turnEnd(4, 'completed'),
+    ], 4)])
+    expect(recovered.lastTurnError).toBeNull()
+    expect(recovered.lastTurnEnd).toBe('completed')
+  })
+
+  it('projects reply.error only when the durable log carried a structured error', async () => {
+    const answers = {
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: true, result: { frames: 1 } },
+    }
+    const failedInstance = (await channel(answers, [snapshot([
+      assistantEvent(1, '半截回复'),
+      turnStart(2),
+      turnEndObject(3, { kind: 'error', error: { code: 'TIMEOUT', message: 'DeepSeek Messages stream idle timeout' } }),
+    ], 3)])).channel
+    await failedInstance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '开始吧' })
+    const status = await failedInstance.read({ matterRef: 'receipt:1' })
+    if (status.state !== 'read') throw new Error('expected a read status')
+    expect(status.reply).toMatchObject({ endKind: 'error', failed: true })
+    expect(status.reply.error).toEqual({ code: 'TIMEOUT', message: 'DeepSeek Messages stream idle timeout' })
+
+    const cleanInstance = (await channel(answers, [snapshot([
+      assistantEvent(1, '完整回复'),
+      turnStart(2),
+      turnEnd(3, 'completed'),
+    ], 3)])).channel
+    await cleanInstance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '开始吧' })
+    const cleanStatus = await cleanInstance.read({ matterRef: 'receipt:1' })
+    if (cleanStatus.state !== 'read') throw new Error('expected a read status')
+    expect(cleanStatus.reply.failed).toBe(false)
+    expect('error' in cleanStatus.reply).toBe(false)
   })
 })
 

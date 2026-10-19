@@ -261,6 +261,9 @@ interface Fold {
   readonly lastTurnEnd: string | null
   /** ADR-0293: `${cursor}:${kind}` of the last turn end — the observers' edge key. */
   readonly lastTurnEndEdge: string | null
+  /** ADR-0377: the failed turn's two readable scalars from `reason.error` (the durable
+   *  `LlmFailure` carries message/code/status/requestId — only code+message cross here). */
+  readonly lastTurnError: FoldedTurnError | null
   readonly records: number
   readonly unapplied: number
   /** Only attachment-bearing user messages are folded: plain text history rows stayed hidden (005). */
@@ -276,7 +279,13 @@ interface Fold {
   readonly openToolCalls: ReadonlyMap<string, string>
 }
 
-const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, toolResults: [], openToolCalls: new Map() }
+/** ADR-0377: the two scalars the product surface may read from a failed turn. */
+interface FoldedTurnError {
+  readonly code: string
+  readonly message: string
+}
+
+const EMPTY_FOLD: Fold = { assistantText: null, cursor: -1, executingTurn: null, lastTurnEnd: null, lastTurnEndEdge: null, lastTurnError: null, records: 0, unapplied: 0, userMessages: [], turnProcess: EMPTY_TURN_PROCESS, contextPressure: null, toolResults: [], openToolCalls: new Map() }
 
 /** Fold the session log: an open turn is the only "executing" evidence; the final text is the last
  *  `assistant/message`. Unknown frames are counted, never interpreted. */
@@ -289,6 +298,16 @@ export function turnEndKind(data: unknown): string {
   if (typeof reason === 'string' && reason !== '') return reason
   if (isRecord(reason) && typeof reason.kind === 'string' && reason.kind !== '') return reason.kind
   return 'ended'
+}
+
+/** ADR-0377: read the failed turn's two scalars from `reason.error` (the durable `LlmFailure`).
+ *  Absent, non-error, or shapeless reasons fold to null — never a guessed message. */
+export function turnEndError(data: unknown): FoldedTurnError | null {
+  if (!isRecord(data) || !isRecord(data.reason)) return null
+  const error = data.reason.error
+  if (!isRecord(error)) return null
+  if (typeof error.code !== 'string' || typeof error.message !== 'string') return null
+  return { code: error.code, message: error.message }
 }
 
 export function foldSessionFrames(frames: readonly unknown[]): Fold {
@@ -347,6 +366,7 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
   if (event.type === 'turn/end') {
     return {
       ...fold, cursor: seq, executingTurn: null, lastTurnEnd: turnEndKind(data), lastTurnEndEdge: `${seq}:${turnEndKind(data)}`,
+      lastTurnError: turnEndError(data),
       turnProcess: { ...fold.turnProcess, endedAt: eventTime(event) },
     }
   }
@@ -832,6 +852,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         actions: fold.assistantText === null || fold.assistantText === ''
           ? []
           : fold.lastTurnEnd === 'error' ? ['copy', 'quote', 'retry'] : ['copy', 'quote'],
+        ...(fold.lastTurnError === null ? {} : { error: fold.lastTurnError }),
       }
       return {
         state: 'read',

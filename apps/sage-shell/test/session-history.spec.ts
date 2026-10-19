@@ -156,6 +156,34 @@ describe('the cold-history module (ticket 009)', () => {
     expect(absent).toMatchObject({ state: 'missing', code: 'history-run-not-in-page' })
   })
 
+  it('carries the failed run\'s code/message into the detail, and omits the key entirely on clean runs (ADR-0377)', async () => {
+    const h = await harness({
+      pages: {
+        default: page([
+          event(0, 'turn/start', { turn: 1 }),
+          event(1, 'request/header', { header: { config: { provider: 'deepseek', model: 'deepseek-chat' } } }),
+          event(2, 'turn/end', { reason: { kind: 'error', error: { code: 'TRANSPORT', message: 'DeepSeek Messages transport failed' } } }),
+          event(10, 'turn/start', { turn: 2 }),
+          event(12, 'turn/end', { reason: 'completed' }),
+        ], false),
+      },
+    })
+    await h.store.list({ matterRef: 'matter:1' })
+    const failed = await h.store.detail({ matterRef: 'matter:1', runSeq: 0 })
+    expect(failed.state).toBe('read')
+    if (failed.state !== 'read') return
+    expect(failed.endReason).toBe('error')
+    expect(failed.error).toEqual({ code: 'TRANSPORT', message: 'DeepSeek Messages transport failed' })
+
+    const clean = await h.store.detail({ matterRef: 'matter:1', runSeq: 10 })
+    expect(clean.state).toBe('read')
+    if (clean.state !== 'read') return
+    expect(clean.endReason).toBe('completed')
+    expect('error' in clean).toBe(false)
+    // The run list itself stays kind-only (ADR-0293 edge shape untouched).
+    expect(h.calls.filter((call) => call.endpoint !== 'session/page')).toEqual([])
+  })
+
   it('walks a run\'s clarifications read-only: answered asks carry the recorded answer, an unsettled ask stays unanswered (US-180)', async () => {
     const h = await harness({
       pages: {

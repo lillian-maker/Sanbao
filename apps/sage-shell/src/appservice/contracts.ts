@@ -889,6 +889,10 @@ export interface SessionReplyView {
   readonly endKind: string | null
   readonly failed: boolean
   readonly actions: readonly SessionReplyAction[]
+  /** ADR-0377: the failed turn's readable scalars from the durable `LlmFailure` — present only
+   *  when `endKind === 'error'` and the log carried a structured error. Machine fields
+   *  (`status` / `requestId`) deliberately stay in the log. */
+  readonly error?: { readonly code: string, readonly message: string }
 }
 
 export interface SessionChannelStatus {
@@ -1033,6 +1037,9 @@ export type SessionRunDetailOutcome =
       readonly model: string | null
       readonly endSeq: number | null
       readonly endReason: string | null
+      /** ADR-0377: the failed run's readable scalars from the durable `LlmFailure` — present only
+       *  when `endReason === 'error'` and the log carried a structured error. */
+      readonly error?: { readonly code: string, readonly message: string }
       readonly outputPreview: string | null
       readonly outputTruncated: boolean
       readonly userTexts: readonly string[]
