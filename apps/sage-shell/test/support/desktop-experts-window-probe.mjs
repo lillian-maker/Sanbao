@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { mkdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { app, protocol } from 'electron'
+import { exitProbe } from './probe-exit.mjs'
 import { FramePolicy } from '../../lib/main/frame-policy.js'
 import { createSageWindow, loadTrustedUrl } from '../../lib/main/window.js'
 import { serveDesktopDocument } from '../../lib/main/desktop-document.js'
@@ -173,12 +174,20 @@ function finish(error) {
   evidence.policy = policy.snapshot()
   if (error) evidence.fatal = `${error.name}: ${error.message}`
   const out = process.env.SAGE_EXPERTS_PROBE_EVIDENCE
-  if (out) {
-    mkdirSync(out, { recursive: true })
-    writeFileSync(join(out, 'experts-window-result.json'), JSON.stringify(evidence, null, 2) + '\n')
-  }
-  writeFileSync(1, `SAGE_EXPERTS_WINDOW_RESULT ${JSON.stringify(evidence)}\n`)
-  if (window && !window.isDestroyed()) window.destroy()
-  app.exit(error ? 1 : 0)
+  // 退出链经 probe-exit：写结果可能 EPIPE（父进程已死），但销毁窗口与退出必须发生。
+  // 原来 writeFileSync 直接放在这里，管道一断就把后面的 destroy/exit 全跳过，
+  // 进程留在 run loop 成为孤儿（2026-10-20 窗口探针泄漏票：watchdog 55s 后仍存活 >10 分钟）。
+  const exited = exitProbe({
+    writeFiles: () => {
+      if (!out) return
+      mkdirSync(out, { recursive: true })
+      writeFileSync(join(out, 'experts-window-result.json'), JSON.stringify(evidence, null, 2) + '\n')
+    },
+    writeStdout: () => { writeFileSync(1, `SAGE_EXPERTS_WINDOW_RESULT ${JSON.stringify(evidence)}\n`) },
+    destroy: () => { if (window && !window.isDestroyed()) window.destroy() },
+    exit: (code) => { app.exit(code) },
+    code: error ? 1 : 0,
+  })
+  for (const failure of exited.failures) (evidence.cleanupFailures ??= []).push(failure)
 }
 run().then(() => finish(), finish)

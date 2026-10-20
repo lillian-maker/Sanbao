@@ -13,6 +13,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
+import { exitProbe } from './probe-exit.mjs'
 
 const root = process.env.SAGE_SESSION_CONTROL_PROBE_ROOT
 if (root === undefined || root.length === 0) throw new Error('SAGE_SESSION_CONTROL_PROBE_ROOT is required')
@@ -215,9 +216,16 @@ function finish(error) {
   clearTimeout(watchdog)
   if (error) evidence.fatal = `${error?.name ?? 'Error'}: ${String(error?.message ?? error).slice(0, 300)}`
   evidence.cleanup.hostExitRequested = true
-  writeFileSync(1, `${RESULT_PREFIX}${JSON.stringify(evidence)}\n`)
-  if (window !== undefined && !window.isDestroyed()) window.destroy()
-  app.quit()
+  // 退出链经 probe-exit：写结果可能 EPIPE（父进程已死），但销毁窗口与退出必须发生。
+  // 原来 writeFileSync 直接放在这里，管道一断就把它后面的 destroy/quit/forceExit 全跳过，
+  // 进程留在 run loop 成为孤儿（2026-10-20 窗口探针泄漏票）。
+  const exited = exitProbe({
+    writeStdout: () => { writeFileSync(1, `${RESULT_PREFIX}${JSON.stringify(evidence)}\n`) },
+    destroy: () => { if (window !== undefined && !window.isDestroyed()) window.destroy() },
+    exit: (code) => { app.quit(); if (code !== 0) app.exit(code) },
+    code: error ? 1 : 0,
+  })
+  for (const failure of exited.failures) evidence.cleanup.resultWriteFailures = [...(evidence.cleanup.resultWriteFailures ?? []), failure]
   forceExit = setTimeout(() => {
     evidence.cleanup.forceExitUsed = true
     app.exit(2)
