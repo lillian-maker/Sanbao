@@ -1,5 +1,5 @@
 ---
-title: 窗口探针泄漏 Electron 主进程（待定位，2026-10-20 登记）
+title: 窗口探针泄漏 Electron 主进程（根因已定位并修复，2026-10-20）
 doc_type: workflow
 module: sage-shell
 topic: window-probe-process-leak
@@ -10,10 +10,10 @@ owner: self
 source: human+ai
 ---
 
-# 窗口探针泄漏 Electron 主进程（待定位）
+# 窗口探针泄漏 Electron 主进程
 
 - 来源：2026-10-20 对 `desktop-send.spec.ts` 间歇失败的巡检中，观察到长期存活的孤儿进程。
-- 本票只登记问题边界、第一手读数与定位实验设计。**Decision 段待定，不预设根因。**
+- 根因已定位并修复（H1 成立：写结果 EPIPE 跳过退出链）。Decision 段记录两臂实验读数与验收判据。
 - 证据口径：标「sage-7a 观测」的读数为本会话第一手执行；标「推断」的未经受控实验。
 
 ## Problem
@@ -172,13 +172,57 @@ experts probe 的 `finish()`（`:169-183`）没有 `try/finally`，`writeFileSyn
 
 最小 EPIPE 实验（`tmp/probes/tmp-probe-epipe-minimal-20261020.mjs`）挂死，但**不能据此判读**：装置自己在父进程侧 `destroy()` 了 stdout/stderr，`close` 事件永不触发，挂死是装置的缺陷而非被测行为。此实验作废，不进入结论。
 
-### 修复方向（待用户裁定，未实施）
+### 修复（已实施，05cc21b7）
 
-`finish()` 的退出链应改为 `try/finally`，并把不可失败的操作（写结果）与必须执行的操作（`window.destroy()` / `app.exit()`）分开：写失败记录到 `evidence`，退出照常执行。
+**缺陷不是「缺 try/finally」，是「先解除所有保险、再做可能抛的操作」。** 这个区分来自 sage-ec 的复核，原文形状：
 
-三个 probe 同形：`desktop-send-probe.mjs:402-414`、`desktop-first-run-probe.mjs:466-478`、`desktop-experts-window-probe.mjs:169-183`（另有 `session-control-real-probe.mjs:212-225`）。
+```js
+clearTimeout(watchdog)          // 1. 先关看门狗
+...
+writeFileSync(1, result)        // 2. 这里同步抛 EPIPE
+window.destroy()                // 3. 不执行
+app.quit() / app.exit()         // 4. 不执行
+forceExit = setTimeout(…)       // 5. 永远走不到，保险丝从未装上
+```
 
-**这不是单纯加 `try/catch`**：还要保证退出路径本身不依赖任何 I/O。改法需要单独一笔提交与反向自测（构造死管道，断言进程仍退出）。
+两个安全网都在风险点之前被拆掉。`desktop-experts-window-probe` 与 `session-control-real-probe` 没有 `forceExit`，只有「写 → destroy → exit」一条链，写抛就全断。
+
+改法：新增 `test/support/probe-exit.mjs`，**退出路径不依赖任何 I/O**：
+
+```js
+export function exitProbe({ writeStdout, writeFiles, destroy, exit, code = 0 }) {
+  const failures = []
+  for (const [name, step] of [['stdout', writeStdout], ['files', writeFiles]]) {
+    if (typeof step !== 'function') continue
+    try { step() } catch (error) { failures.push(`${name}: ${…}`) }
+  }
+  try { destroy?.() } catch { /* 窗口可能已销毁；这不是退出失败 */ }
+  try { exit(code) } catch { /* 调用方兜底 */ }
+  return { failures }
+}
+```
+
+四个探针（send / first-run / experts / session-control-real）都改为经它退出；写失败记进 `evidence.cleanup.resultWriteFailures`，不阻断退出。
+
+#### 验收判据：死管道下仍退出（唯一判据）
+
+| | 修复前 | 修复后 |
+|---|---|---|
+| 正例臂（断管道、不杀子进程） | watchdog 55s 触发后仍存活 >10 分钟 | `close={code:0}`，**读到字节=0**，0 孤儿 |
+| 对照臂（读管道） | 0 孤儿 | 0 孤儿 |
+
+**`读到字节=0` 是这次验收的关键读数**：管道在 200ms 就被断开，探针输出一个字都没送出去，所以 `writeStdout` 必然抛 EPIPE——而进程照样退出码 0。若只报「0 孤儿」而不报字节数，无法区分「修复生效」与「探针压根没跑」。
+
+#### 反向自测
+
+`test/probe-exit.spec.ts`，13 条：
+
+- 前 5 条 import 真实模块，断言写抛 EPIPE / 写完再抛 / destroy 也抛 三种情况下 `destroy` 与 `exit` 仍按序调用，退出码透传。
+- 后 8 条按探针源文件断言 `exitProbe(` 被调用，且 `writeFileSync(1, …)` 不再是 `finish()` 的**裸语句**（正则按行首判断）。
+
+**这 8 条的第一版仪器是错的**：按「字符串是否出现」判断，修复后 `writeFileSync(1,` 仍在 `writeStdout:` 里，于是修复完成仍然判红。已改为按行首判断，并对旧/新两种形状做过变异检查（旧形状红、新形状绿）。这是 P-74 的第二种形态——仪器看着的是近似物，不是被断言的那条路径。
+
+四个探针的真实 spec 全绿：5 files / 17 tests。
 
 ### 现场 5 个孤儿
 
