@@ -111,8 +111,8 @@
       "ui": {
         "implementing": 1,
         "not-applicable": 3,
-        "pending": 39,
-        "verified": 163
+        "pending": 36,
+        "verified": 166
       },
       "applicationService": {
         "blocked": 195,
@@ -4277,8 +4277,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t11",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "test",
+              "ref": "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "blocked",
@@ -4299,7 +4305,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "requires ticket implementation and scoped real service verification"
+          "组级行：组内 2 个叶全部 verified/not-applicable，本行状态由叶状态派生；证据引用为组内叶的验证 spec 去重集合"
         ]
       }
     },
@@ -4472,8 +4478,64 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-profile.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-entries.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "test",
+              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17b.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-model-routes.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-credentials.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "blocked",
@@ -4494,7 +4556,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the appearance subtree is closed (9 leaves: 8 verified + appearance.entry implementing); the remaining 50 settings leaves (profile/general/mode/shortcuts/voice/models/pet/memory/import/extensions/hooks/computer-control/mobile/git/worktrees/workspace-index/connections/security/archived-tasks/experiments/network/playground entries and subpages) are not assembled — the group stays non-exhaustive and pending"
+          "组级行：组内 59 个叶全部 verified/not-applicable，本行状态由叶状态派生；证据引用为组内叶的验证 spec 去重集合"
         ]
       }
     },
@@ -4938,8 +5000,19 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t03",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-workspace-form.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "test",
+              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "blocked",
@@ -4960,7 +5033,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "requires ticket implementation and scoped real service verification"
+          "组级行：组内 2 个叶全部 verified/not-applicable，本行状态由叶状态派生；证据引用为组内叶的验证 spec 去重集合"
         ]
       }
     },
