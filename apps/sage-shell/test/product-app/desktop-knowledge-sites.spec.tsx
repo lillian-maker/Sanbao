@@ -226,3 +226,74 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(page.textContent).not.toContain('去生成')
   })
 })
+
+describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge-cards)', () => {
+  it('shows the directory column and the configuration column with the observed defaults', async () => {
+    const container = await mount(async () => snapshot())
+    await click(control(container, '知识中心'))
+    const page = section(container, '知识中心')
+    await click(control(page, 'Repo Wiki'))
+
+    // Left column: a disabled search, the two directory entries, and the ungenerated empty state.
+    const directory = page.querySelector('[aria-label="Wiki 目录"]') as HTMLElement
+    expect(directory).not.toBeNull()
+    const search = directory.querySelector<HTMLInputElement>('input[aria-label="搜索 Wiki 页面"]')
+    expect(search?.disabled).toBe(true)
+    expect(directory.textContent).toContain('页面')
+    expect(directory.textContent).toContain('知识卡片')
+    expect(directory.textContent).toContain('还没有生成 Wiki 页面')
+    expect(directory.textContent).toContain('在右侧完成配置并生成 Repo Wiki')
+
+    // Right column: language pair with 中文 selected, two disabled-off toggles, one on.
+    const config = page.querySelector('[aria-label="生成 Repo Wiki"]') as HTMLElement
+    expect(config).not.toBeNull()
+    const languages = [...config.querySelectorAll<HTMLButtonElement>('[aria-label="语言"] button')]
+    expect(languages.map((item) => [item.textContent, item.getAttribute('aria-pressed')]))
+      .toEqual([['English', 'false'], ['简体中文', 'true']])
+    for (const label of ['自动更新', '自动导出']) {
+      const toggle = config.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!
+      expect(toggle.checked, label).toBe(false)
+      expect(toggle.disabled, label).toBe(true)
+    }
+    const agent = config.querySelector<HTMLInputElement>('input[aria-label="智能体引用"]')!
+    expect(agent.checked).toBe(true)
+    expect(agent.disabled).toBe(true)
+    expect(config.textContent).toContain('仅支持 Git 仓库')
+
+    // 生成 answers the honest refusal; nothing is generated.
+    await click(control(config, '生成'))
+    // Two status regions exist: the persistent not-wired note and the action receipt.
+    // The receipt is the last one; taking the first would read the standing note instead.
+    const receipts = [...page.querySelectorAll('[role="status"]')]
+    expect(receipts.at(-1)?.textContent).toContain('生成 Repo Wiki 尚未接通')
+  })
+
+  it('switches to the knowledge-card view with its own copy, export path and wide toggle', async () => {
+    const container = await mount(async () => snapshot())
+    await click(control(container, '知识中心'))
+    const page = section(container, '知识中心')
+    await click(control(page, 'Repo Wiki'))
+
+    const directory = page.querySelector('[aria-label="Wiki 目录"]') as HTMLElement
+    await click([...directory.querySelectorAll('button')].find((item) => item.textContent === '知识卡片') as HTMLElement)
+
+    expect(directory.querySelector<HTMLInputElement>('input[aria-label="搜索知识卡片"]')?.disabled).toBe(true)
+    expect(directory.textContent).toContain('还没有知识卡片')
+    expect(directory.textContent).toContain('在右侧完成配置并生成知识卡片')
+
+    const config = page.querySelector('[aria-label="生成知识卡片"]') as HTMLElement
+    expect(config).not.toBeNull()
+    // The export path is the observed one, and the joint-generation sentence belongs here.
+    expect(config.textContent).toContain('Wiki 与知识卡片共同生成、共同更新')
+    expect(config.textContent).toContain('.qoder/repowiki/knowledge')
+    // The wide reading view toggles and starts off.
+    const wide = control(config, '宽阅读视图')
+    expect(wide.getAttribute('aria-pressed')).toBe('false')
+    await click(wide)
+    expect(wide.getAttribute('aria-pressed')).toBe('true')
+
+    await click(control(config, '生成'))
+    const receipts = [...page.querySelectorAll('[role="status"]')]
+    expect(receipts.at(-1)?.textContent).toContain('生成知识卡片尚未接通')
+  })
+})

@@ -979,20 +979,94 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [] }: {
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
         {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)} /></div> : null}
       </>
-      : <>
-        <p className="page-note">将代码转化为 Repo Wiki／涵盖技术栈与架构。</p>
-        <div className="page-tools" aria-label="Repo Wiki 筛选">
-          {(['全部', '已生成', '未生成'] as const).map(label => <button key={label} type="button" aria-pressed={wikiFilter === label}
-            className={wikiFilter === label ? 'active' : ''} onClick={() => setWikiFilter(label)}>{label}</button>)}
-          <div className="page-tools" aria-label="Repo Wiki 视图切换">
-            {(['卡片', '列表'] as const).map(label => <button key={label} type="button" aria-pressed={wikiLayout === label}
-              className={wikiLayout === label ? 'active' : ''} onClick={() => setWikiLayout(label)}>{label}</button>)}
-          </div>
-        </div>
-        {notWiredNote(readoutKnowledge, 'knowledge-store-unavailable')}
-        {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
-      </>}
+      : <RepoWikiPane
+        filter={wikiFilter}
+        onFilter={setWikiFilter}
+        layout={wikiLayout}
+        onLayout={setWikiLayout}
+        readoutKnowledge={readoutKnowledge}
+        topNote={topNote}
+        onNote={setTopNote}
+      />}
   </section>
+}
+
+/** QDR.OBS02.repo-wiki.setup / knowledge-cards(.wide): the ungenerated Repo Wiki workspace.
+ *
+ *  Observation: a left directory column (disabled search, the Wiki page and knowledge-card
+ *  entries, and an ungenerated empty state) and a right configuration column (language pair
+ *  with 中文 selected, auto-update off and disabled, Git-repos-only note, auto-export off,
+ *  agent reference on, and a 生成 primary action). Nothing generates here: 生成 answers the
+ *  honest refusal because no Repo Wiki provider exists.
+ */
+function RepoWikiPane({ filter, onFilter, layout, onLayout, readoutKnowledge, topNote, onNote }: {
+  readonly filter: '全部' | '已生成' | '未生成'
+  readonly onFilter: (next: '全部' | '已生成' | '未生成') => void
+  readonly layout: '卡片' | '列表'
+  readonly onLayout: (next: '卡片' | '列表') => void
+  readonly readoutKnowledge?: DesktopReadoutKnowledge | undefined
+  readonly topNote: string
+  readonly onNote: (note: string) => void
+}): ReactNode {
+  const [section, setSection] = useState<'页面' | '知识卡片'>('页面')
+  const [language, setLanguage] = useState<'English' | '简体中文'>('简体中文')
+  const [wide, setWide] = useState(false)
+  const cards = section === '知识卡片'
+  return <>
+    <p className="page-note">将代码转化为 Repo Wiki／涵盖技术栈与架构。</p>
+    <div className="page-tools" aria-label="Repo Wiki 筛选">
+      {(['全部', '已生成', '未生成'] as const).map(label => <button key={label} type="button" aria-pressed={filter === label}
+        className={filter === label ? 'active' : ''} onClick={() => onFilter(label)}>{label}</button>)}
+      <div className="page-tools" aria-label="Repo Wiki 视图切换">
+        {(['卡片', '列表'] as const).map(label => <button key={label} type="button" aria-pressed={layout === label}
+          className={layout === label ? 'active' : ''} onClick={() => onLayout(label)}>{label}</button>)}
+      </div>
+    </div>
+    <div className="repo-wiki-layout">
+      <aside className="repo-wiki-directory" aria-label="Wiki 目录">
+        <input aria-label={cards ? '搜索知识卡片' : '搜索 Wiki 页面'}
+          placeholder={cards ? '搜索知识卡片' : '搜索 Wiki 页面'} disabled />
+        <div className="repo-wiki-entries" role="group" aria-label="Wiki 层级">
+          {(['页面', '知识卡片'] as const).map(label => <button key={label} type="button"
+            aria-pressed={section === label} className={section === label ? 'active' : ''}
+            onClick={() => setSection(label)}>{label}</button>)}
+        </div>
+        <p className="page-note">
+          {cards ? '还没有知识卡片' : '还没有生成 Wiki 页面'}
+        </p>
+        <p className="page-note">
+          {cards ? '在右侧完成配置并生成知识卡片' : '在右侧完成配置并生成 Repo Wiki'}
+        </p>
+      </aside>
+      <section className="repo-wiki-config" aria-label={cards ? '生成知识卡片' : '生成 Repo Wiki'}>
+        <h2>{cards ? '生成知识卡片' : '生成 Repo Wiki'}</h2>
+        <p className="page-note">
+          {cards ? 'Wiki 与知识卡片共同生成、共同更新；知识卡片导出到 .qoder/repowiki/knowledge。' : 'Wiki 与知识卡片共同生成、共同更新。'}
+        </p>
+        <fieldset className="page-tools" aria-label="语言">
+          {(['English', '简体中文'] as const).map(label => <button key={label} type="button"
+            aria-pressed={language === label} className={language === label ? 'active' : ''}
+            onClick={() => setLanguage(label)}>{label}</button>)}
+        </fieldset>
+        <label className="automation-check"><input type="checkbox" aria-label="自动更新" checked={false} disabled readOnly />
+          自动更新（仅支持 Git 仓库）</label>
+        <label className="automation-check"><input type="checkbox" aria-label="自动导出" checked={false} disabled readOnly />
+          自动导出</label>
+        <label className="automation-check"><input type="checkbox" aria-label="智能体引用" checked disabled readOnly />
+          允许智能体引用</label>
+        {cards
+          ? <button type="button" className="text-button" aria-label="宽阅读视图" aria-pressed={wide}
+            onClick={() => setWide(value => !value)}>宽阅读视图</button>
+          : null}
+        <button type="button" className="primary-button" aria-label="生成"
+          onClick={() => onNote(cards
+            ? '生成知识卡片尚未接通：Repo Wiki provider 未建立；不会生成任何内容。'
+            : '生成 Repo Wiki 尚未接通：Repo Wiki provider 未建立；不会生成任何内容。')}>生成</button>
+      </section>
+    </div>
+    {notWiredNote(readoutKnowledge, 'knowledge-store-unavailable')}
+    {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
+  </>
 }
 
 export function SitesPage(): ReactNode {
