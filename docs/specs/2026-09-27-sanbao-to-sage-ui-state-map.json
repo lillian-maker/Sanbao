@@ -109,9 +109,9 @@
         "unreviewed": 203
       },
       "ui": {
-        "implementing": 132,
+        "implementing": 130,
         "pending": 55,
-        "verified": 19
+        "verified": 21
       },
       "applicationService": {
         "blocked": 198,
@@ -2189,17 +2189,22 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "unreviewed",
         "ui": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-profile.spec.tsx",
+              "countsAsVerification": true
             }
           ]
         },
@@ -11057,17 +11062,22 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "unreviewed",
         "ui": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-profile.spec.tsx",
+              "countsAsVerification": true
             }
           ]
         },
@@ -11089,9 +11099,7 @@
           "evidenceRefs": []
         },
         "integrationStatus": "pending",
-        "blockers": [
-          "the observed default page (QB7-01) is reproduced as structure inside the R17-A settings shell — groups, labels and descriptions verbatim, controls carry the honest 未接线 state and no fabricated value is shown; save/persistence owner not yet assembled (T13 sub-batches), so nothing is written; real-window visual/electron acceptance stays pending; the eventual writes are local-preference class (no protected-effect admission batch)."
-        ]
+        "blockers": []
       }
     },
     {
