@@ -190,3 +190,51 @@ test('allows integrated only after all five dimensions have tracked evidence', (
   assert.deepEqual(validateMatrix(matrix, options), [])
   assertIssue(matrix, 'initial-integrated-count', { requireInitialZero: true })
 })
+
+// T4 (2026-10-20): the delivery matrix and the route authority matrix contradicted each
+// other while both gates were green. A verified Application Service may not rest on a route
+// the authority matrix calls a violation.
+test('a verified Application Service over a violation route fails', () => {
+  const authority = JSON.parse(readFileSync(join(repoRoot, ROUTE_MATRIX_REL_PATH), 'utf8'))
+  const violation = authority.routes.find((route) => route.currentAuthority?.status === 'violation')
+  assert.ok(violation, 'the authority matrix must carry a violation route for this negative')
+  const key = `${violation.method} ${violation.path}`
+
+  const matrix = clone()
+  const row = matrix.states.find((state) => state.delivery.applicationService.status !== 'verified')
+  row.delivery.applicationService = {
+    status: 'verified',
+    routeRefs: [key],
+    evidenceRefs: trackedEvidence('application-service'),
+  }
+  refreshSummary(matrix)
+  assertIssue(matrix, 'verified-service-over-violation-route', { routeAuthority: authority })
+})
+
+test('a verified Application Service over a compliant route passes the cross-check', () => {
+  const authority = JSON.parse(readFileSync(join(repoRoot, ROUTE_MATRIX_REL_PATH), 'utf8'))
+  const compliant = authority.routes.find((route) => route.currentAuthority?.status === 'compliant')
+  assert.ok(compliant, 'the authority matrix must carry a compliant route for this control')
+  const key = `${compliant.method} ${compliant.path}`
+
+  const matrix = clone()
+  const row = matrix.states.find((state) => state.delivery.applicationService.status !== 'verified')
+  row.delivery.applicationService = {
+    status: 'verified',
+    routeRefs: [key],
+    evidenceRefs: trackedEvidence('application-service'),
+  }
+  refreshSummary(matrix)
+  assert.ok(
+    !issueCodes(matrix, { routeAuthority: authority }).includes('verified-service-over-violation-route'),
+    'a compliant route must not be reported',
+  )
+})
+
+test('the tracked matrix no longer claims a verified service over a violation route', () => {
+  const authority = JSON.parse(readFileSync(join(repoRoot, ROUTE_MATRIX_REL_PATH), 'utf8'))
+  assert.ok(
+    !issueCodes(baseline, { routeAuthority: authority }).includes('verified-service-over-violation-route'),
+    'the shipped matrix must be clean of this defect',
+  )
+})

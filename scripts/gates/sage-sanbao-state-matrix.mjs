@@ -6,6 +6,8 @@ import { isAbsolute, join, resolve } from 'node:path'
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 
+import { verifiedServiceOverViolationRoutes } from './sage-sanbao-route-crosscheck.mjs'
+
 export const MATRIX_REL_PATH = 'docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json'
 export const TICKETS_REL_PATH = 'docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md'
 export const ROUTE_MATRIX_REL_PATH = 'apps/sage-shell/src/appservice/route-authority-matrix.json'
@@ -297,6 +299,15 @@ export function validateMatrix(matrix, options = {}) {
     push(issues, 'initial-integrated-count', null, `${derived.delivery.integration.integrated}`)
   }
 
+  // T4: a verified Application Service cannot rest on a route the authority matrix calls a
+  // violation. Both documents are read here so a contradiction between them is this gate's
+  // failure too, not just the authority gate's.
+  if (options.routeAuthority !== undefined) {
+    for (const issue of verifiedServiceOverViolationRoutes(matrix, options.routeAuthority)) {
+      push(issues, issue.code, issue.stateId, issue.detail)
+    }
+  }
+
   const serialized = JSON.stringify(matrix)
   for (const marker of ['/Users/', 'file://', '\"token\"', '\"rawSubject\"']) {
     if (serialized.includes(marker)) push(issues, 'forbidden-matrix-content', null, marker)
@@ -329,16 +340,20 @@ export function checkMatrixFile(repoRoot, options = {}) {
   } catch (error) {
     return [{ code: 'matrix-read', detail: error instanceof Error ? error.message : String(error) }]
   }
-  let routeKeys
+  let authority
   try {
-    routeKeys = routeKeysFromAuthorityMatrix(JSON.parse(readFileSync(join(repoRoot, ROUTE_MATRIX_REL_PATH), 'utf8')))
+    authority = JSON.parse(readFileSync(join(repoRoot, ROUTE_MATRIX_REL_PATH), 'utf8'))
   } catch (error) {
     return [{ code: 'route-matrix-read', detail: error instanceof Error ? error.message : String(error) }]
   }
   return validateMatrix(matrix, {
     isTrackedEvidence: options.isTrackedEvidence ?? gitTrackedEvidenceChecker(repoRoot),
     requireInitialZero: options.requireInitialZero ?? false,
-    routeKeys,
+    routeKeys: routeKeysFromAuthorityMatrix(authority),
+    // T4: the two gates were green at once while contradicting each other — the delivery
+    // matrix cited routes that the route authority matrix calls violations. Read the same
+    // authority document here so the contradiction is a failure at this gate too.
+    routeAuthority: authority,
   })
 }
 
