@@ -911,7 +911,27 @@ describe('P7-O2 composer send readiness', () => {
     const usageDialog = node(container, '[role="dialog"][aria-label="用量"]')
     expect(usageDialog.textContent).toContain('套餐额度')
     expect(usageDialog.textContent).toContain('用量读数未接通（usage-provider-unavailable）')
+    // Sub-row: the resource-pack group is named as unread too, not silently omitted.
+    expect(usageDialog.textContent).toContain('资源包')
+    expect(usageDialog.textContent).toContain('资源包读数未接通')
+    // The two actions exist and each answers locally — no service is asked.
+    const beforeActions = requests.mock.calls.length
+    click(button(usageDialog, '刷新用量'))
+    expect(usageDialog.textContent).toContain('刷新尚未接通：不会请求任何用量服务。')
+    click(button(usageDialog, '用量详情'))
+    expect(usageDialog.textContent).toContain('详情尚未接通：不会打开外部页面。')
+    expect(requests.mock.calls.length).toBe(beforeActions)
+    // aria-expanded tracks the open state, and Escape restores focus to the opener.
+    const opener = button(container, '用量')
+    expect(opener.getAttribute('aria-expanded')).toBe('true')
     key(usageDialog, 'Escape')
+    expect(container.querySelector('[role="dialog"][aria-label="用量"]')).toBeNull()
+    expect(opener.getAttribute('aria-expanded')).toBe('false')
+    expect(document.activeElement).toBe(opener)
+    // An outside pointerdown closes it as well.
+    click(opener)
+    expect(container.querySelector('[role="dialog"][aria-label="用量"]')).not.toBeNull()
+    act(() => { document.body.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true })) })
     expect(container.querySelector('[role="dialog"][aria-label="用量"]')).toBeNull()
 
     click(button(container, '自动化'))
