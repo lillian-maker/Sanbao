@@ -946,6 +946,42 @@ describe('default desktop session submission lifecycle', () => {
     expect(paths.filter((path) => path !== '/.sage/session/stream')).toEqual(['/.sage/session/stop'])
   })
 
+  // S08.reply.continued: resuming must produce a NEW assistant turn, not merely clear the paused
+  // badge. The prior test stopped at the pause projection; this one follows the reply through.
+  it('resumes on its own route and renders the new assistant turn', async () => {
+    const payload = desktopSessionPayload()
+    const paused = classifyDesktopState({ ...payload, sessionChannel: { ...payload.sessionChannel, execution: 'idle', paused: true } })
+    const continued = classifyDesktopState({
+      ...payload,
+      sessionChannel: {
+        ...payload.sessionChannel,
+        execution: 'executing', lastTurnEnd: null, paused: false,
+        transcript: [
+          ...payload.sessionChannel.transcript,
+          { role: 'user', text: '继续追问', source: 'history', at: '2026-10-05T00:00:05Z', attachments: [], messageRef: 'request:next' },
+          { role: 'assistant', text: '续作回复', source: 'history', at: '2026-10-05T00:00:06Z', attachments: [] },
+        ],
+      },
+    })
+    // The projection only flips after the command lands: the surface must not invent the turn.
+    let resumed = false
+    const read = vi.fn<() => Promise<DesktopRead>>(async () => (resumed ? continued : paused))
+    const paths: string[] = []
+    vi.stubGlobal('fetch', async (url: string) => {
+      paths.push(url)
+      if (url !== '/.sage/session/resume') return ack()
+      resumed = true
+      return Response.json({ state: 'resumed', paused: false, drained: [], consumed: [], code: null })
+    })
+    const { container } = await mount(read)
+    expect(container.textContent).not.toContain('续作回复')
+    await click(control(container, '继续会话'))
+    // Resume rides its own route — never /send, never /stop.
+    expect(paths.filter((path) => path !== '/.sage/session/stream')).toEqual(['/.sage/session/resume'])
+    expect(container.textContent).toContain('继续追问')
+    expect(container.textContent).toContain('续作回复')
+  })
+
   it('polls an executing session without creating output or reissuing a command', async () => {
     vi.useFakeTimers()
     const payload = desktopSessionPayload()
