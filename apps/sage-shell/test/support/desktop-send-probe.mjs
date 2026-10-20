@@ -410,15 +410,18 @@ function finish(error) {
   // 退出链经 probe-exit：写结果可能 EPIPE（父进程已死），但销毁窗口与退出必须发生。
   // 原来 writeFileSync 直接放在这里，管道一断就把它后面的 destroy/quit/forceExit 全跳过，
   // 进程留在 run loop 成为孤儿（2026-10-20 窗口探针泄漏票）。
+  // forceExit 在 exitProbe **之前**装上：退出链可能挂住（app.exit 在真实 Electron 下
+  // 未必立即生效），保险必须在风险点之前就位，而不是之后（2026-10-20 泄漏票：
+  // 76678 在修复后仍存活 20 分钟，就是因为保险装在退出一条之后）。
+  forceExit = setTimeout(() => { evidence.cleanup.forceExitUsed = true; app.exit(2) }, 10_000)
+  forceExit.unref?.()
   const exited = exitProbe({
     writeStdout: () => { writeFileSync(1, `${RESULT_PREFIX}${JSON.stringify(evidence)}\n`) },
     destroy: () => { if (window !== undefined && !window.isDestroyed()) window.destroy() },
-    exit: (code) => { app.quit(); if (code !== 0) app.exit(code) },
+    exit: (code) => { app.exit(code) },
     code: error ? 1 : 0,
   })
   for (const failure of exited.failures) evidence.cleanup.resultWriteFailures = [...(evidence.cleanup.resultWriteFailures ?? []), failure]
-  forceExit = setTimeout(() => { evidence.cleanup.forceExitUsed = true; app.exit(2) }, 10_000)
-  forceExit.unref?.()
 }
 
 run().then(() => finish(), finish)

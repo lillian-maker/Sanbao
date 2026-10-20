@@ -206,12 +206,74 @@ export function exitProbe({ writeStdout, writeFiles, destroy, exit, code = 0 }) 
 
 #### 验收判据：死管道下仍退出（唯一判据）
 
-| | 修复前 | 修复后 |
+**该判据只在 `desktop-experts-window-probe` 上做过。** 另外三个探针没有做，因此下面这张表的结论**不能推广到四个探针**。
+
+| | 修复前（experts） | 修复后（experts） |
 |---|---|---|
 | 正例臂（断管道、不杀子进程） | watchdog 55s 触发后仍存活 >10 分钟 | `close={code:0}`，**读到字节=0**，0 孤儿 |
 | 对照臂（读管道） | 0 孤儿 | 0 孤儿 |
 
-**`读到字节=0` 是这次验收的关键读数**：管道在 200ms 就被断开，探针输出一个字都没送出去，所以 `writeStdout` 必然抛 EPIPE——而进程照样退出码 0。若只报「0 孤儿」而不报字节数，无法区分「修复生效」与「探针压根没跑」。
+**`读到字节=0` 是关键读数**：管道在 200ms 就被断开，探针输出一个字都没送出去，所以 `writeStdout` 必然抛 EPIPE——而进程照样退出码 0。若只报「0 孤儿」而不报字节数，无法区分「修复生效」与「探针压根没跑」。
+
+#### 修复后的反证：全量跑仍新增了一个泄漏（2026-10-20 21:35）
+
+```
+基线 PID（跑前）：32576 35426 38429 51465 66609
+跑后新增：        76678  desktop-first-run-probe.mjs，ppid=1
+```
+
+`76678` 在修复提交（21:20）之后 15 分钟出现，其探针文件已含 `exitProbe`。存活 20 分钟、`S` 状态、0.0% CPU、fd1/fd2 对端已消失。
+
+时间线：探针 21:35:49 启动（测试开始 +71s）→ 看门狗 150s 在 21:38:19 触发 → vitest 240s 超时在 21:38:38。**看门狗先于 vitest 超时，所以 `finish()` 应当运行过**；`forceExit` 是 10 秒保险，20 分钟后仍未退出。
+
+**结论：`exitProbe` 修好了「写失败不阻断退出」，但没有修好「`app.quit()` 在 `lib/main/index.js` 的 `before-quit` 链上挂住」。**
+
+`desktop-send` / `desktop-first-run` / `session-control-real` 三个探针的退出步骤是：
+
+```js
+exit: (code) => { app.quit(); if (code !== 0) app.exit(code) }
+```
+
+`app.quit()` 触发 `lib/main/index.js:1618` 的 `before-quit`：`event.preventDefault()` 后 `void host.stop().finally(() => app.exit(0))`。若 `host.stop()` 在父进程已死时无法完成，`app.exit(0)` 永不执行。
+
+`desktop-experts-window-probe` 用的是纯 `app.exit(code)`（不 import `lib/main/index.js`，也没有 `before-quit`），**所以它通过了**——这也解释了为什么两臂实验只覆盖它时看不出问题。
+
+#### 已实施并被干净基线验证（2026-10-20 22:46–22:52）
+
+三个 import `lib/main/index.js` 的探针，退出步骤改为**不经过 `app.quit()`**，并让 `forceExit` 在 `exitProbe` 之前装上：
+
+```js
+forceExit = setTimeout(() => { evidence.cleanup.forceExitUsed = true; app.exit(2) }, 10_000)
+forceExit.unref?.()
+exitProbe({ …, exit: (code) => { app.exit(code) } })   // 直接 exit，不给 before-quit 机会
+```
+
+**为什么之前读不出来：基线被历史残留污染。** sage-ec 在用户点名 PID 后清掉全部 7 个历史孤儿，探针进程归零（本会话第一手复核：探针 0，`ppid=1` 的 Electron 只剩一个与 Sage 无关的百度网盘 crashpad handler）。从 0 开始计数，读数才无歧义。
+
+干净基线上的两次增量：
+
+| 运行 | 结果 | 泄漏 |
+|---|---|---|
+| 单跑 `test/desktop-first-run.spec.ts` | 1 passed / 31.45s | **0** |
+| 全量 `pnpm run test` | 267 files，1 failed（`session-control-real`，已知 `SAGE_DESKTOP_BUNDLE` 占位窗口竞争，见 [desktop-send flaky 票](2026-10-20-desktop-send-flaky-ticket.md)） | **0** |
+
+修复前后的对照（同一台机、同一批 spec）：
+
+| | 修复前 | 修复后 |
+|---|---|---|
+| 全量跑新增泄漏 | 每次中断运行 +1（76678 / 99587 / 20102 等） | 0 |
+
+#### 根因纪要（第一手受控复现）
+
+单独起一次 `desktop-first-run-probe`（不给 materialize 产物），进程卡住 8 分钟以上，`sample` 取证：
+
+- stderr 只有一行：`sage shell: Error: no active Sage profile — run pnpm run materialize before launching`，`at main (lib/main/index.js:140)` ← `at async bootstrap (lib/main/index.js:1719)`
+- 栈样本：`runModal` × 6、`NSAlert` × 3——**主线程阻塞在模态对话框**
+- 最终写出：`"fatal":"Error: the Sage window did not appear"`，`"cleanup":{"hostExitRequested":true,"forceExitUsed":false}`
+
+`hostExitRequested: true` 说明 `finish()` 跑过并写出了结果；`forceExitUsed: false` 说明 10 秒保险**从未触发**——因为主线程已被 `dialog.showErrorBox`（同步模态）占住，定时器不再执行。
+
+这是 `surfaceStartupFailure`（ADR-0322）在**无交互会话**下的表现：它按设计等 `ready` 后弹一个前端错误框并等用户点掉。真实用户场景正确；无人值守的探针场景会永远停在那里。该函数本身没有缺陷，是探针场景与它的契约不匹配。
 
 #### 反向自测
 
@@ -224,11 +286,13 @@ export function exitProbe({ writeStdout, writeFiles, destroy, exit, code = 0 }) 
 
 四个探针的真实 spec 全绿：5 files / 17 tests。
 
-### 现场 5 个孤儿
+### 现场孤儿（已由用户授权清除）
 
-**未清理。** 不是本会话创建（除 32576 外）；`kill` 被 auto mode 拦截，理由是「未被验证为会话自己创建」。需要用户点名 PID 授权。
+**2026-10-20 22:4x 已清除，探针进程归零。** 7 个 PID（51465 / 66609 / 32576 / 76678 / 99587 / 20102 / 28376）由用户点名授权，sage-ec 执行 SIGTERM→SIGKILL；28376 此前已自行退出。本会话第一手复核：探针进程 0，`ppid=1` 的 Electron 只剩一个与 Sage 无关的百度网盘 crashpad handler。
 
-本会话自己创建的两个实验进程（82789 / 82572）已用 TaskStop 停掉，未使用 `kill`。
+**这次清理发生在验证之前，因此不会让修复「看起来生效」**：上面两次干净基线运行（单跑 + 全量）都在清理之后，任何新增泄漏都会是真实且可归因的。
+
+本会话自己创建的两个实验进程（82789 / 82572）早前已用 `TaskStop` 停掉，未使用 `kill`。
 
 ## Alternatives considered
 
