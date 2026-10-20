@@ -78,6 +78,16 @@ function write(container: HTMLElement, value: string): HTMLTextAreaElement {
   return input
 }
 
+/** Type into one labelled control inside a scope. Input and textarea have separate prototypes,
+ *  so the setter is picked from the element's own class rather than assumed. */
+function writeInto(scope: HTMLElement, label: string, value: string): HTMLElement {
+  const field = node<HTMLInputElement | HTMLTextAreaElement>(scope, `[aria-label="${label}"]`)
+  const proto = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
+  Object.getOwnPropertyDescriptor(proto, 'value')!.set!.call(field, value)
+  act(() => { field.dispatchEvent(new Event('input', { bubbles: true })) })
+  return field
+}
+
 function key(element: HTMLElement, keyValue: string, options: KeyboardEventInit = {}): KeyboardEvent {
   element.focus()
   const event = new KeyboardEvent('keydown', { key: keyValue, bubbles: true, cancelable: true, ...options })
@@ -961,6 +971,34 @@ describe('P7-O2 composer send readiness', () => {
       expect(node(container, '.automation-page .outstanding-feature').textContent).toContain('尚未接通')
     }
     expect(container.querySelector('.home-composer')).toBeNull()
+
+    // QDR.P03.create.empty: the observed two-column default form. Every control the
+    // observation recorded is present, the two defaults it recorded are the ones shown, and
+    // 创建 stays disabled until both required fields carry text.
+    click(button(container, '新建自动化'))
+    const form = node(container, '[role="dialog"][aria-label="新建自动化"]')
+    for (const label of ['自动化名称', '任务内容', '上下文', '工作区', '模型', '每天', '时区']) {
+      expect(form.querySelector(`[aria-label="${label}"]`), label).not.toBeNull()
+    }
+    expect(form.querySelector<HTMLInputElement>('[aria-label="每天"]')!.value).toBe('09:00')
+    expect(node<HTMLButtonElement>(form, 'button[aria-label="创建"]').disabled).toBe(true)
+    // 执行授权 defaults on; 到期日 is off (the observation recorded it closed).
+    expect(node<HTMLInputElement>(form, 'input[aria-label="执行授权"]').checked).toBe(true)
+    expect(node<HTMLInputElement>(form, 'input[aria-label="到期日"]').checked).toBe(false)
+    expect(node<HTMLInputElement>(form, 'input[aria-label="合并任务输出"]').checked).toBe(false)
+    // The two mode buttons are a pressed pair, 编程 first.
+    const modes = [...form.querySelectorAll<HTMLButtonElement>('[aria-label="任务模式"] button')]
+    expect(modes.map((item) => [item.textContent, item.getAttribute('aria-pressed')]))
+      .toEqual([['编程', 'true'], ['通用', 'false']])
+    // Filling both required fields enables 创建; pressing it answers the honest refusal.
+    writeInto(form, '自动化名称', '每日依赖检查')
+    writeInto(form, '任务内容', '检查依赖并报告')
+    expect(node<HTMLButtonElement>(form, 'button[aria-label="创建"]').disabled).toBe(false)
+    click(button(form, '创建'))
+    expect(form.textContent).toContain('创建尚未接通')
+    // 取消 closes without creating anything.
+    click(button(form, '取消'))
+    expect(container.querySelector('[role="dialog"][aria-label="新建自动化"]')).toBeNull()
 
     click(button(container, '返回任务输入'))
     expect(container.querySelector('.home-composer')).not.toBeNull()

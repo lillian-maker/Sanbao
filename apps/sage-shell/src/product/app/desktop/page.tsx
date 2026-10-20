@@ -1024,10 +1024,86 @@ export function SitesPage(): ReactNode {
   </section>
 }
 
+/** QDR.P03.create.empty: the new-automation form, observed shape only.
+ *
+ *  The observation lists the two-column layout and every control, and says the create button is
+ *  disabled in the default state. Nothing here schedules or creates: 创建 answers the honest
+ *  refusal because the automation service is not wired. 到期日 is present and off (the
+ *  observation recorded it as closed), 执行授权 defaults to on (the observation recorded that).
+ */
+function AutomationForm({ onClose }: { readonly onClose: () => void }): ReactNode {
+  const [name, setName] = useState('')
+  const [task, setTask] = useState('')
+  const [context, setContext] = useState('')
+  const [workspace, setWorkspace] = useState('')
+  const [model, setModel] = useState('')
+  const [mode, setMode] = useState<'编程' | '通用'>('编程')
+  const [time, setTime] = useState('09:00')
+  const [timezone, setTimezone] = useState('Asia/Shanghai')
+  const [expires, setExpires] = useState(false)
+  const [mergeOutput, setMergeOutput] = useState(false)
+  const [authorized, setAuthorized] = useState(true)
+  const [notice, setNotice] = useState('')
+  const canCreate = name.trim() !== '' && task.trim() !== ''
+  return <div className="automation-dialog" role="dialog" aria-label="新建自动化">
+    <header className="knowledge-dialog-header">
+      <strong>新建自动化</strong>
+      <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}>✕</button>
+    </header>
+    <div className="automation-form-grid">
+      <label className="mcp-field">名称
+        <input aria-label="自动化名称" placeholder="例如：每日依赖检查" value={name}
+          onChange={(event) => setName(event.target.value)} />
+      </label>
+      <label className="mcp-field">任务内容
+        <textarea aria-label="任务内容" placeholder="描述每次运行时 Agent 要做什么" value={task}
+          onChange={(event) => setTask(event.target.value)} />
+      </label>
+      <label className="mcp-field">上下文
+        <input aria-label="上下文" value={context} onChange={(event) => setContext(event.target.value)} />
+      </label>
+      <label className="mcp-field">工作区
+        <input aria-label="工作区" value={workspace} onChange={(event) => setWorkspace(event.target.value)} />
+      </label>
+      <label className="mcp-field">模型
+        <input aria-label="模型" value={model} onChange={(event) => setModel(event.target.value)} />
+      </label>
+    </div>
+    <fieldset className="page-tools" aria-label="任务模式">
+      {(['编程', '通用'] as const).map((label) => <button key={label} type="button" aria-pressed={mode === label}
+        className={mode === label ? 'active' : ''} onClick={() => setMode(label)}>{label}</button>)}
+    </fieldset>
+    <div className="automation-form-grid">
+      <label className="mcp-field">每天
+        <input aria-label="每天" type="time" value={time} onChange={(event) => setTime(event.target.value)} />
+      </label>
+      <label className="mcp-field">时区
+        <select aria-label="时区" value={timezone} onChange={(event) => setTimezone(event.target.value)}>
+          {['Asia/Shanghai', 'Asia/Tokyo', 'Europe/London', 'America/Los_Angeles'].map((zone) =>
+            <option key={zone} value={zone}>{zone}</option>)}
+        </select>
+      </label>
+    </div>
+    <label className="automation-check"><input type="checkbox" aria-label="到期日" checked={expires}
+      onChange={(event) => setExpires(event.target.checked)} />到期日</label>
+    <label className="automation-check"><input type="checkbox" aria-label="合并任务输出" checked={mergeOutput}
+      onChange={(event) => setMergeOutput(event.target.checked)} />合并任务输出</label>
+    <label className="automation-check"><input type="checkbox" aria-label="执行授权" checked={authorized}
+      onChange={(event) => setAuthorized(event.target.checked)} />执行授权</label>
+    {notice !== '' ? <p className="page-note" role="status">{notice}</p> : null}
+    <footer className="mcp-form-footer">
+      <button type="button" className="text-button" aria-label="取消" onClick={onClose}>取消</button>
+      <button type="button" className="send-button" aria-label="创建" disabled={!canCreate}
+        onClick={() => setNotice('创建尚未接通：自动化服务未建立；不会创建或安排任何任务。')}>创建</button>
+    </footer>
+  </div>
+}
+
 function AutomationPage({ onBack }: { readonly onBack: () => void }): ReactNode {
   const [tab, setTab] = useState<'自动化' | '模板' | '执行记录'>('自动化')
   const [scope, setScope] = useState<'全部' | '本地' | '云端'>('全部')
   const [note, setNote] = useState('')
+  const [creating, setCreating] = useState(false)
   return <section className="automation-page" aria-label="自动化">
     <header className="automation-header">
       <div>
@@ -1036,7 +1112,7 @@ function AutomationPage({ onBack }: { readonly onBack: () => void }): ReactNode 
       </div>
       <div className="page-tools">
         <button type="button" className="primary-button" aria-label="新建自动化"
-          onClick={() => setNote('自动化尚未接通：不会创建或安排任何任务。')}><Icon name="plus" size={13} />新建自动化</button>
+          onClick={() => setCreating(true)}><Icon name="plus" size={13} />新建自动化</button>
         <button type="button" className="text-button" onClick={onBack}>返回任务输入</button>
       </div>
     </header>
@@ -1064,6 +1140,7 @@ function AutomationPage({ onBack }: { readonly onBack: () => void }): ReactNode 
       <p>自动化尚未接通。暂时不能安排任务或启动定时运行。</p>
     </section>
     {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
+    {creating ? <div className="settings-modal-backdrop" role="presentation"><AutomationForm onClose={() => setCreating(false)} /></div> : null}
   </section>
 }
 

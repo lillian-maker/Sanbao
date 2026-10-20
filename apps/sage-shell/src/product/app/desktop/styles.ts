@@ -493,6 +493,12 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 /* ADR-0308: the create-knowledge dialog, workspace scope and chips. */
 .sage-desktop .knowledge-dialog { min-width: 300px; max-width: 440px; display: flex; flex-direction: column; gap: 10px; padding: var(--sage-density-card-padding); background: var(--sage-surface); border: 0; border-radius: var(--sage-radius); box-shadow: var(--sage-shadow); }
 .sage-desktop .knowledge-dialog-header { display: flex; align-items: center; justify-content: space-between; }
+/* QDR.P03.create.empty: the new-automation form (observed two-column shape, structure only). */
+.sage-desktop .automation-dialog { min-width: 340px; max-width: 520px; display: flex; flex-direction: column; gap: 10px; padding: var(--sage-density-card-padding); background: var(--sage-surface); border: 0; border-radius: var(--sage-radius); box-shadow: var(--sage-shadow); }
+.sage-desktop .automation-form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.sage-desktop .automation-form-grid .mcp-field:first-child { grid-column: 1 / -1; }
+.sage-desktop .automation-form-grid textarea { min-height: 64px; resize: vertical; }
+.sage-desktop .automation-check { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sage-ink); }
 .sage-desktop .knowledge-scope { display: flex; gap: 16px; border: 0; margin: 0; padding: 0; font-size: 13px; color: var(--sage-ink); }
 .sage-desktop .knowledge-scope label { display: flex; align-items: center; gap: 6px; }
 .sage-desktop .knowledge-workspace-scope { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
