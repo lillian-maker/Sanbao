@@ -110,18 +110,21 @@
       },
       "ui": {
         "implementing": 1,
+        "not-applicable": 1,
         "pending": 45,
-        "verified": 160
+        "verified": 159
       },
       "applicationService": {
-        "blocked": 198,
+        "blocked": 197,
+        "not-applicable": 1,
         "verified": 8
       },
       "hostIntegration": {
         "pending": 206
       },
       "electronAcceptance": {
-        "pending": 187,
+        "not-applicable": 1,
+        "pending": 186,
         "verified": 19
       },
       "visualAcceptance": {
@@ -9725,17 +9728,11 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
@@ -9744,7 +9741,7 @@
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
