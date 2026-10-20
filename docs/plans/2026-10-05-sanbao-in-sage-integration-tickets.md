@@ -191,7 +191,7 @@ DMG-00–05 可以与 206 功能族并行；DMG-06 必须等待上述核心主�
 
 **这两维不缺证据标准，缺的是执行。** 标准已成文：
 
-- `hostIntegration`：需要 Host/capability 的状态已通过同一受控执行连接及 admission，不绕过 main（[集成规格第 51 行](2026-10-05-sanbao-in-sage-integration-spec.md)）。它随 T05-T06 的真实后端一起闭合，不是独立可造的。
+- `hostIntegration`：需要 Host/capability 的状态已通过同一受控执行连接及 admission，不绕过 main（[集成规格第 51 行](../specs/2026-10-05-sanbao-in-sage-integration-spec.md)）。它随 T05-T06 的真实后端一起闭合，不是独立可造的。
 - `visualAcceptance`：按状态逐项检查布局、主题、density、焦点、键盘、窄宽与可访问性（同上）。它已有独立的 `VF-0 → VF-3` 批次与工具设计（[视觉保真票](2026-10-12-qoder-visual-fidelity-tickets.md)），当前尚未执行到产出截图基线库的阶段。
 
 `electronAcceptance` 有 19 行已验证，其证据全部来自 DMG 验收的 `live-readings`——这是现成可复用的先例。
