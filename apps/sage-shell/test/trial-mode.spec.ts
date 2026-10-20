@@ -5,7 +5,7 @@
  * (fresh root -> /.sage/state 200 -> activeContext active) is a separate, slower check that
  * needs a materialized root.
  */
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -260,6 +260,41 @@ describe('the generated policy is a real policy, not a bypass', () => {
     })
     expect(second).toEqual({ state: 'written' })
     expect(JSON.parse(readFileSync(policyPath, 'utf8')).validFrom).toBe('2026-11-01T00:00:00.000Z')
+  })
+
+  // TRT-1: the check and the use must agree about which inode they mean. On a root the
+  // caller can already write, a symlink swapped in is otherwise a way to make this seam
+  // write outside the data root.
+  it('refuses a policy path that is a symlink, and leaves the target untouched', () => {
+    const root = temporaryRoot()
+    const outside = mkdtempSync(join(tmpdir(), 'trial-outside-'))
+    created.push(outside)
+    const target = join(outside, 'escaped.json')
+    writeFileSync(target, '{"outside":true}')
+    const before = readFileSync(target, 'utf8')
+    const policyPath = join(root, 'trial-organization-policy.json')
+    symlinkSync(target, policyPath)
+
+    const outcome = provisionTrialPolicy({
+      paths: { trialOrganizationPolicyFile: policyPath } as never,
+      template: template(),
+      now: new Date('2026-10-18T00:00:00.000Z'),
+    })
+    expect(outcome).toEqual({ state: 'refused', reason: 'foreign-policy-present' })
+    // The point of the guard: nothing was written THROUGH the link.
+    expect(readFileSync(target, 'utf8')).toBe(before)
+  })
+
+  it('refuses a policy path that is a directory rather than a plain file', () => {
+    const root = temporaryRoot()
+    const policyPath = join(root, 'trial-organization-policy.json')
+    mkdirSync(policyPath)
+    const outcome = provisionTrialPolicy({
+      paths: { trialOrganizationPolicyFile: policyPath } as never,
+      template: template(),
+      now: new Date('2026-10-18T00:00:00.000Z'),
+    })
+    expect(outcome).toEqual({ state: 'refused', reason: 'foreign-policy-present' })
   })
 })
 

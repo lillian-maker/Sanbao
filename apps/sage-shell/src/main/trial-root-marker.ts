@@ -8,8 +8,11 @@
  * The file is deliberately tiny and exact. It carries no secret and no authority; it records
  * only that this root was claimed by trial mode and when.
  */
-import { lstatSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, lstatSync, openSync, readFileSync, renameSync, writeSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
 import { join } from 'node:path'
+
+const { O_WRONLY, O_CREAT, O_EXCL, O_NOFOLLOW } = constants
 
 export const TRIAL_ROOT_MARKER_FILE = 'trial-root.json'
 export const TRIAL_ROOT_MARKER_SCHEMA = 'sage.trial-root.v1'
@@ -81,7 +84,19 @@ export function writeTrialRootMarker(root: string, createdAt: string): void {
     if (current.state === 'trial') return
     throw new Error(`sage shell: refusing to overwrite ${path}: ${current.state === 'invalid' ? current.reason : 'unexpected state'}`)
   }
-  const temporary = `${path}.${process.pid}.tmp`
-  writeFileSync(temporary, `${JSON.stringify({ schemaVersion: TRIAL_ROOT_MARKER_SCHEMA, mode: 'trial', createdAt }, null, 2)}\n`, { mode: 0o600 })
+  // TRT-2: the temporary name used to be `${path}.${process.pid}.tmp` — predictable, and
+  // `writeFileSync` defaults to mode `w`, which follows a symlink planted at that name. The
+  // rename would then move the LINK, leaving the marker path a symlink that the reader's
+  // `lstat` rejects (so the root fails closed), but the write itself had already escaped to
+  // whatever the link pointed at. Randomise the name so it cannot be pre-planted, and create
+  // it with `wx` so an existing entry — link or file — is an error rather than an overwrite.
+  const temporary = `${path}.${randomUUID()}.tmp`
+  const body = `${JSON.stringify({ schemaVersion: TRIAL_ROOT_MARKER_SCHEMA, mode: 'trial', createdAt }, null, 2)}\n`
+  const handle = openSync(temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+  try {
+    writeSync(handle, body)
+  } finally {
+    closeSync(handle)
+  }
   renameSync(temporary, path)
 }

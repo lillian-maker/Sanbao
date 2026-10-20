@@ -10,10 +10,12 @@
  *   packaged + SAGE_TRIAL_BUILD=1     -> trial allowed (internal trial build)
  *   packaged, no SAGE_TRIAL_BUILD     -> refuse to start when SAGE_TRIAL_MODE is set
  */
-import { existsSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
+import { closeSync, existsSync, lstatSync, openSync, readFileSync, renameSync, writeFileSync, writeSync, constants } from 'node:fs'
 import { join } from 'node:path'
 
 import type { SagePaths } from '../profile/paths.js'
+
+const { O_RDONLY, O_WRONLY, O_CREAT, O_TRUNC, O_NOFOLLOW } = constants
 import { readTrialRootMarker, writeTrialRootMarker, type TrialRootMarker } from './trial-root-marker.js'
 
 export const TRIAL_MODE_ENV = 'SAGE_TRIAL_MODE'
@@ -275,10 +277,18 @@ export function provisionTrialPolicy(input: {
   // ADR-0371 D3: trial mode owns its own file. Writing the production policy path here is what
   // let a later production launch inherit trial grants.
   const policyFile = input.paths.trialOrganizationPolicyFile
-  if (existsSync(policyFile)) {
+  // TRT-1: every read/write below was path-level. On a root the caller can already write,
+  // a symlink swapped in after a check but before the use would redirect this write outside
+  // the data root. `lstat` decides the entry's own type, and the write goes through an
+  // O_NOFOLLOW descriptor, so the check and the use agree about which inode they mean.
+  const existingKind = plainFileKind(policyFile)
+  if (existingKind === 'not-plain') {
+    return { state: 'refused', reason: 'foreign-policy-present' }
+  }
+  if (existingKind === 'plain') {
     let existing: unknown
     try {
-      existing = JSON.parse(readFileSync(policyFile, 'utf8'))
+      existing = JSON.parse(readPlainFile(policyFile))
     } catch {
       return { state: 'refused', reason: 'foreign-policy-present' }
     }
@@ -295,8 +305,43 @@ export function provisionTrialPolicy(input: {
     }
   }
   const policy = buildTrialPolicy(input.template, input.now)
-  writeFileSync(policyFile, `${JSON.stringify(policy, null, 2)}\n`, { mode: 0o600 })
+  writePlainFile(policyFile, `${JSON.stringify(policy, null, 2)}\n`)
   return { state: 'written' }
+}
+
+/** TRT-1: the entry's own type, without following a link. `absent` and `not-plain` are
+ *  distinct facts — a caller that treats a symlink as "no file yet" writes THROUGH it. */
+function plainFileKind(path: string): 'absent' | 'plain' | 'not-plain' {
+  let entry
+  try {
+    entry = lstatSync(path)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return 'absent'
+    throw error
+  }
+  return entry.isFile() ? 'plain' : 'not-plain'
+}
+
+/** Read through a descriptor that refuses to follow a link, so the bytes read are the bytes
+ *  `plainFileKind` classified. */
+function readPlainFile(path: string): string {
+  const handle = openSync(path, O_RDONLY | O_NOFOLLOW)
+  try {
+    return readFileSync(handle, 'utf8')
+  } finally {
+    closeSync(handle)
+  }
+}
+
+/** TRT-1: write through an O_NOFOLLOW descriptor. A link planted after the `lstat` makes this
+ *  throw instead of redirecting the write outside the root. */
+function writePlainFile(path: string, body: string): void {
+  const handle = openSync(path, O_WRONLY | O_CREAT | O_TRUNC | O_NOFOLLOW, 0o600)
+  try {
+    writeSync(handle, body)
+  } finally {
+    closeSync(handle)
+  }
 }
 
 /** Where the shipped template lives, in both packaged and unpackaged layouts.
