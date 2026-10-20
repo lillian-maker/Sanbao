@@ -28,8 +28,8 @@ ADR-0371 的 trial seam 在磁盘上不留痕迹，只写一份生成 policy，�
 见 [ADR-0374](../../../adr/ADR-0374.md)。实现落点：
 
 - 新模块 `apps/sage-shell/src/main/trial-root-marker.ts`：marker 的读写。`lstat` 判类型（symlink
-  判 invalid），内容按 `schemaVersion` / `mode` / `createdAt` 三字段精确校验；写入 tmp+rename、
-  `0600`；已存在且合法时不改写。
+  判 invalid），内容按 `schemaVersion` / `mode` / `createdAt` 三字段**值**精确校验——多余键不判
+  非法（`schemaVersion` 已钉版本，保留前向兼容）；写入 tmp+rename、`0600`；已存在且合法时不改写。
 - `apps/sage-shell/src/main/trial-mode.ts`：`decideTrialRoot`（纯函数，判据矩阵）+
   `readTrialRootFacts`（四个 fs 事实）+ `prepareTrialRoot`（rename 迁移 + 写 marker）。
   `provisionTrialPolicy` / `trialPolicyExists` 改指向 `trialOrganizationPolicyFile`。
@@ -61,7 +61,22 @@ ADR-0371 的 trial seam 在磁盘上不留痕迹，只写一份生成 policy，�
 
 真机（dev Electron，`npx tsc` + `build-renderer.mjs` 产物，一次性 0700 根）：
 
-| 场景 | 命令 | 读数 |
+> **读数留存状态：一次性读数，无 stdout / stderr / 根快照 / 重放脚本入库。**
+> 下表与下文「差分取证」段的读数都是文字转述，`git ls-files` 无对应证据文件。
+> 按「不接受口头验收」的判据，它们**不能独立复核**——需要复核时按下列参数重跑。
+
+重跑参数：
+
+1. 构建：`cd apps/sage-shell && npx tsc && node scripts/build-renderer.mjs`。
+2. 根构造：`mkdir -p <root> && chmod 0700 <root>`，`SAGE_ROOT=<root>`（必须是全新空目录，
+   `tmp` 下非 `/tmp` 符号链接路径）。
+3. 场景切换：写/删 `<root>/trial-root.json`（schema `sage.trial-root.v1`，`mode: trial`）
+   与两份 policy 文件来构造每一行。
+4. 启动：`SAGE_ROOT=<root> Electron .`（trial 场景另加 `SAGE_TRIAL_MODE=1`），记录退出码与
+   stderr 全文。
+5. 采集：退出后 `ls -la <root>` 快照、`shasum -a 256 <root>/*.json`。
+
+| 场景 | 命令 | 读数（转述，无留存） |
 |---|---|---|
 | production 遇 marker | `Electron .`（无 trial env） | `EXIT=2`，stderr `refusing to start — trial-root-marker-present`，根内仍只有 marker |
 | marker 非法 | 同上，marker `mode: production` | `EXIT=2`，`trial-root-marker-invalid` |
