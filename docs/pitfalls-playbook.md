@@ -1909,3 +1909,11 @@
 - **已落地机制**：当前无门禁拦这一类。唯一相关的约束是探针把 `launch.pid` / `launch.pgid` 写进证据文件（`script:apps/sage-shell/test/support/packaged-first-run-probe.mjs`），但 ad-hoc 取证（`lsof` / `nettop` / `sample`）不绑定 pid——这是缺口，不是成绩。
 - **下一版默认动作**：任何进程级取证先固定三元组（轮次 ID、pid、产物/根），读数与结论都带三元组书写；跨轮引用必须在同一 pid 上重取，不允许拿一轮的读数撤销另一轮结论。引用前先问：这个 pid 属于哪一轮？
 - **详见**：[回合挂起取证票](plans/2026-10-19-turn-hang-investigation-ticket.md)。
+
+## P-74 · 判据的执行路径与它的验证路径不一致：跑的那条看不出问题
+
+- **症状**：同一份判据有两个入口，只跑了一个，而跑的那个入口恰好无法暴露缺陷。本轮两个形态：①`sage-policy-grant-reconcile` 的门禁入口 `checkPolicyGrantReconcile()` 传了读操作源，CLI 入口 `main()` 漏传，于是 `node scripts/gates/sage-policy-grant-reconcile.mjs` 报 `no PROJECTION_READ_OPERATIONS parsed` 并 `exit 1`，而同一次 `pnpm run gate` 里这一项是绿的——两条入口对「reconcile 是什么」的定义已经分叉，门禁那条看不见；②判断一个新门禁文件是否接进了 gate，用「文件名在 `gate.mjs` 里出现几次」当代理指标，得到 `0` 次，实际它经 `sage-sanbao-state-matrix.mjs` 间接 import 并在 `:306` 调用——**依赖跨了一层，仪器看错了层**，于是一个正在运行的判据被判成死文件。
+- **根因类**：验证者与被验证者是两个独立实现时，没有东西强制它们对齐。判据的执行路径（门禁调用哪个函数）和它的验证路径（人跑了哪条命令、grep 了哪个文件）各自演化，分叉不产生任何信号。与 P-02（仪器假绿）同族但更隐蔽：那里仪器量错了对象，这里是**仪器量的对象本来就少了一块，而那一块正是有缺陷的那块**。两句必问：这份判据有几个入口？我验证时跑的是哪一个？
+- **已落地机制**：当前无门禁拦这一类。`gate:sage-policy-grant-reconcile` 与 `gate:sage-policy-grant-reconcile-selftest` 覆盖的是 grant 三方集合本身，**不**断言「CLI 退出码与门禁结论一致」；`gate:sage-sanbao-state-matrix` 覆盖矩阵，**不**保证「新门禁文件被谁调用」可查。两条形态本轮都是人工发现的——这是缺口，不是成绩。形态 ② 目前唯一的可行做法是构造一个会被抓的输入看它是否报红（把一条 compliant route 改成 violation，矩阵门禁 `FAIL (8)`，改回 `PASS`），这比读代码可靠。
+- **下一版默认动作**：新增判据时，先把它的**入口清单**写下（谁调用它、从哪几个地方），再写实现；每条入口都跑一次并把退出码记进交付说明。验证一个「是否接入」的断言，不要用文件名命中次数——用「构造一个必然被它抓住的输入，看它是否报红」。若两条入口共享同一实现，把共享函数抽出来，让两侧都只经过它。
+- **详见**：[P0 遗留缺陷票](plans/2026-10-16-sage-p0-residual-defect-tickets.md)。
