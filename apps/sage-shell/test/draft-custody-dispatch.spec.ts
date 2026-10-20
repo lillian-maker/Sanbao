@@ -1,7 +1,9 @@
 /** L1-C (ADR-0323): the draft-custody dispatch step — per-op payload guards, the live
  *  re-verification subset, and the store-result mapping over the family detail. */
+import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it, vi } from 'vitest'
 
@@ -213,7 +215,21 @@ describe('the draft-custody dispatch step (ADR-0323)', () => {
     const libFile = new URL('../lib/main/draft-custody-dispatch.js', import.meta.url)
     const libHash = () => createHash('sha256').update(readFileSync(libFile)).digest('hex')
     const before = libHash()
-    console.info(`RD-2 lib/main/draft-custody-dispatch.js SHA-256: ${before}`)
+    // RD-2 (2026-10-20): the lib hash alone does not say WHICH source produced those bytes.
+    // Record the three facts a reader needs to reproduce this run: the commit the working tree
+    // sat on, the source hash, and the compiled hash. `before`/`after` still prove the run did
+    // not mutate the artifact; these three prove what the artifact was.
+    const srcFile = new URL('../src/main/draft-custody-dispatch.ts', import.meta.url)
+    const srcHash = createHash('sha256').update(readFileSync(srcFile)).digest('hex')
+    const head = execFileSync('git', ['rev-parse', '--short', 'HEAD'], {
+      cwd: fileURLToPath(new URL('../', import.meta.url)),
+      encoding: 'utf8',
+    }).trim()
+    // `console.info` is captured by the test reporter and never reaches a default run's
+    // stdout (verified: the line vanished under the default reporter, appeared only with
+    // --reporter=verbose). RD-2's evidence must be readable from the plain command, so this
+    // goes to stderr, which the runner passes through.
+    process.stderr.write(`RD-2 triple HEAD=${head} src=${srcHash} lib=${before}\n`)
 
     for (const answer of [
       { state: 'settled' as const, matterRef: 'matter:race' },
