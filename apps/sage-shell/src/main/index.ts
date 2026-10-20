@@ -1664,7 +1664,6 @@ async function bootstrap(): Promise<void> {
     app.exit(2)
     return
   }
-  assertDesktopBundleAvailable()
   const root = process.env.SAGE_ROOT
   const paths = resolveSagePaths({
     home: homedir(),
@@ -1693,6 +1692,13 @@ async function bootstrap(): Promise<void> {
   // otherwise land in the root from background threads while bootstrap awaits — ADR-0335 reordered
   // this ahead of admission because the reconciler below awaits for seconds.
   configureElectronPaths(paths)
+  // TRT-3: this check used to run BEFORE `configureElectronPaths`, so a missing-bundle launch
+  // reached the failure surface with Chromium still writing to `~/Library/Application Support/Sage`
+  // — the same path as the default data root, which a failed launch must never touch. Running it
+  // after the configure step makes every later refusal land under the configured `electron/`
+  // subtree instead, while keeping the ADR-0335 invariant that directories exist and Electron is
+  // configured before the first await.
+  assertDesktopBundleAvailable()
   // ADR-0338: one packaged instance per data root. The lock is keyed on the CONFIGURED userData
   // (per-root, so dev roots and probe roots stay independent) and must be taken before the
   // reconciler touches the shared profile tree — two live instances could otherwise clear each

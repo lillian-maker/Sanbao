@@ -112,7 +112,16 @@ describe('default desktop document', () => {
     const bundledProfile = bootstrap.indexOf('await installBundledProfileTemplate({')
     const ready = bootstrap.indexOf('await app.whenReady()')
     expect(guard).toBeGreaterThan(-1)
-    expect(guard).toBeLessThan(bootstrap.indexOf('ensureSageDirectoriesSync(paths)'))
+    // TRT-3: the bundle guard moved from before `ensureSageDirectoriesSync` to after
+    // `configureElectronPaths`. The old order let a missing-bundle launch reach the failure
+    // surface with Chromium still writing to the default userData (the same path as the default
+    // data root). What must hold now is that the guard still runs before the first await and
+    // before `app.whenReady()` — it is no longer required to precede directory creation.
+    expect(guard).toBeGreaterThan(configure)
+    expect(guard).toBeLessThan(ready)
+    // `configureElectronPaths` already sits before bootstrap's first await (pinned by the
+    // sage-data-isolation gate), so the guard inherits that ordering. Asserting it again here by
+    // searching for the literal `await ` would match the prose in this file's own comments.
     expect(bootstrap).toContain('if (app.isPackaged)')
     expect(bundledProfile).toBeGreaterThan(configure)
     expect(bundledProfile).toBeLessThan(ready)
