@@ -175,6 +175,20 @@ T03..T06 + T13-A ──┴─> DMG-06 内测安装包验收
 
 DMG-00–05 可以与 206 功能族并行；DMG-06 必须等待上述核心主链真实可用。任何内部 DMG 都必须在清单里报告当时矩阵的真实 `integrated / required` 读数，不得用“已经能打包”暗示 206/206 已集成。x64/universal、Developer ID、hardened runtime、公证、staple、Gatekeeper 公开分发与更新器均不属于本轮。
 
+## 剩余 36 行缺什么（2026-10-20 逐行核实）
+
+当前 UI 维度 `verified=167 / pending=36 / not-applicable=3`。这 36 行**没有一行是「再写测试就能升」**，三类缺件互不相同。逐行原因写在 tracked matrix 每行的 `delivery.blockers`（一份事实只有一个家），这里只给构成与起点。
+
+| 类别 | 行数 | 缺什么 | 能不能靠写 spec 升 |
+|---|---|---|---|
+| 市场详情/分支（`QDR.P04.market.*`） | 11 | 真实 market provider 与其 route 面。壳层 `extensions-market.tsx` 只有骨架，数据区恒为 `market-provider-unavailable`；无详情组件、无搜索返回、无推荐/排序集合 | 不能。伪造结果集会与「不推断根因、不伪造成功」的观察边界冲突 |
+| 组级范围占位（`*.scope.unexpanded`） | 24 | 组内叶状态尚未展开（`sourceKind=static-only`、`prototype=prototype-not-applicable`）。组内没有已验证叶可派生 | 不能。要先把这个组展开成具体叶状态并逐条观察 |
+| 站点加载态（`QDR.OBS03.sites.loading`） | 1 | 可挂起的真实 sites store 读取。当前 sites pane 不读任何 store，切页是同步 `setState`，恒渲染 `sites-store-unavailable` 空卡片，不存在加载窗口 | 不能。没有 pending 窗口就没有骨架屏可断言 |
+
+**这 36 行的共同前置是 T05-T06 的真实后端与 provider，不是矩阵自身的活。** 继续给它们写 spec 只会产出 mentions-only 证据。
+
+`integrated` 仍为 0：门禁要求 `integrated` 行五维全 verified 且 `applicability=required`。当前 `hostIntegration` 与 `visualAcceptance` 两维在全部 206 行都没有任何带 `countsAsVerification=true` 的证据引用——这是缺一份证据标准，不是缺一份 UI 工作。
+
 ## 当前基线
 
 tracked matrix 初始为 `integrated=0/206`。4 条 UI `implementing`、202 条 UI `pending`、206 条 Application Service `blocked` 只是首次候选迁移状态；ignored candidate 和其界面/会话临时状态表不能作为证据。后续每次进度变化必须修改 tracked row、提供符合规格的证据，并由派生 summary 与独立 gate 重新验证。
