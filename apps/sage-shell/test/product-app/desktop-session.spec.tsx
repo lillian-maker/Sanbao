@@ -403,11 +403,36 @@ describe('default desktop session submission lifecycle', () => {
     for (const label of ['明暗模式', '语言', '字体风格', '内容宽度']) {
       expect(container.querySelector(`select[aria-label="${label}"]`)).not.toBeNull()
     }
+    // Each menu carries its authoritative option set and shows the stored value — the three
+    // rows below the theme had only "the select exists" before, which is not a behaviour.
+    const optionSets: ReadonlyArray<[string, readonly string[], string]> = [
+      ['语言', ['zh', 'en'], 'zh'],
+      ['字体风格', ['sans', 'serif'], 'sans'],
+      ['内容宽度', ['standard', 'wide'], 'standard'],
+    ]
+    for (const [label, options, stored] of optionSets) {
+      const menu = container.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!
+      expect([...menu.options].map((option) => option.value), label).toEqual([...options])
+      expect(menu.value, label).toBe(stored)
+    }
+    // Saving each goes through the shared controller with exactly that one key.
+    for (const [label, options, stored] of optionSets) {
+      const next = options.find((option) => option !== stored)!
+      const menu = container.querySelector<HTMLSelectElement>(`select[aria-label="${label}"]`)!
+      Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(menu, next)
+      await act(async () => { menu.dispatchEvent(new Event('change', { bubbles: true })) })
+    }
+    expect(saves).toEqual([
+      { language: 'en' },
+      { fontStyle: 'serif' },
+      { contentWidth: 'wide' },
+    ])
+
     const select = container.querySelector<HTMLSelectElement>('select[aria-label="明暗模式"]')!
     expect(select.value).toBe('light')
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'dark')
     await act(async () => { select.dispatchEvent(new Event('change', { bubbles: true })) })
-    expect(saves).toEqual([{ theme: 'dark' }])
+    expect(saves.at(-1)).toEqual({ theme: 'dark' })
 
     // An unreadable controller shows the honest note instead of invented values.
     const plain = await mount(async () => snapshot())

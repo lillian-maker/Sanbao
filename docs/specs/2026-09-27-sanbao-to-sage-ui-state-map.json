@@ -109,9 +109,9 @@
         "unreviewed": 203
       },
       "ui": {
-        "implementing": 35,
+        "implementing": 32,
         "pending": 49,
-        "verified": 122
+        "verified": 125
       },
       "applicationService": {
         "blocked": 198,
@@ -9564,12 +9564,12 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "unreviewed",
         "ui": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
             }
           ]
         },
@@ -9779,12 +9779,12 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "unreviewed",
         "ui": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
             }
           ]
         },
@@ -9990,12 +9990,12 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "unreviewed",
         "ui": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
             }
           ]
         },
