@@ -109,9 +109,9 @@
         "unreviewed": 203
       },
       "ui": {
-        "implementing": 3,
-        "pending": 49,
-        "verified": 154
+        "implementing": 2,
+        "pending": 48,
+        "verified": 156
       },
       "applicationService": {
         "blocked": 198,
@@ -5772,17 +5772,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
         "applicability": "unreviewed",
         "ui": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-mcp-form.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
             }
           ]
         },
@@ -5804,9 +5804,7 @@
           "evidenceRefs": []
         },
         "integrationStatus": "pending",
-        "blockers": [
-          "group expanded 11/11 leaves (all implementing, tracked-test); the group remains non-exhaustive (替换/导入的真实行为等未观察叶未拆); submission paths stay T10-blocked"
-        ]
+        "blockers": []
       }
     },
     {
@@ -9710,8 +9708,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "blocked",

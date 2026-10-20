@@ -429,6 +429,9 @@ describe('default desktop session submission lifecycle', () => {
     ])
 
     const select = container.querySelector<HTMLSelectElement>('select[aria-label="明暗模式"]')!
+    // The theme menu carries its own authoritative option set, including `system` — the value
+    // that means "follow the OS" and is the reason the menu exists rather than a plain toggle.
+    expect([...select.options].map((option) => option.value)).toEqual(['light', 'dark', 'system'])
     expect(select.value).toBe('light')
     Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'dark')
     await act(async () => { select.dispatchEvent(new Event('change', { bubbles: true })) })
