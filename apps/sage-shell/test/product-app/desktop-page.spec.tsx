@@ -937,6 +937,29 @@ describe('P7-O2 composer send readiness', () => {
     click(button(container, '自动化'))
     expect(node(container, '.automation-page h1').textContent).toBe('自动化')
     expect(node(container, '[role="tablist"][aria-label="自动化视图"]').textContent).toContain('执行记录')
+    // P03.list.empty: the honest empty state, not an empty task list. The card is a status
+    // region carrying the full sentence; no task row may exist at all.
+    const emptyCard = node(container, '.automation-page .outstanding-feature[role="status"]')
+    expect(emptyCard.textContent).toBe('自动化尚未接通。暂时不能安排任务或启动定时运行。')
+    expect(container.querySelector('.automation-page li')).toBeNull()
+    // The keep-awake switch is present, named, unchecked and disabled — it cannot pretend to work.
+    const keepAwake = node<HTMLButtonElement>(container, '[role="switch"][aria-label="保持设备唤醒"]')
+    expect(keepAwake.getAttribute('aria-checked')).toBe('false')
+    expect(keepAwake.disabled).toBe(true)
+    // Filters default to 全部 and switch one at a time.
+    const filters = node(container, '[role="group"][aria-label="自动化筛选"]')
+    const filterButtons = [...filters.querySelectorAll<HTMLButtonElement>('button')]
+    expect(filterButtons.map((item) => [item.textContent, item.getAttribute('aria-pressed')]))
+      .toEqual([['全部', 'true'], ['本地', 'false'], ['云端', 'false']])
+    click(filterButtons[1]!)
+    expect(filterButtons.map((item) => item.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false'])
+    expect(filters.textContent).toContain('最新创建')
+    // The three view tabs switch and each keeps the same honest empty card.
+    for (const label of ['模板', '执行记录', '自动化']) {
+      click(button(container, `自动化页签 ${label}`))
+      expect(node(container, `.automation-page [aria-label="自动化页签 ${label}"]`).getAttribute('aria-selected')).toBe('true')
+      expect(node(container, '.automation-page .outstanding-feature').textContent).toContain('尚未接通')
+    }
     expect(container.querySelector('.home-composer')).toBeNull()
 
     click(button(container, '返回任务输入'))

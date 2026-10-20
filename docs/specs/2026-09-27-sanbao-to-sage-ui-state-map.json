@@ -110,8 +110,8 @@
       },
       "ui": {
         "implementing": 1,
-        "pending": 47,
-        "verified": 158
+        "pending": 46,
+        "verified": 159
       },
       "applicationService": {
         "blocked": 198,
@@ -175,8 +175,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t11",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "test",
+              "ref": "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "blocked",
@@ -197,7 +203,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "requires ticket implementation and scoped real service verification"
+          "自动化 Application Service 仍 blocked：本行只证明空态、页签、筛选与保持唤醒开关的 UI 行为，不证明可创建或调度任务"
         ]
       }
     },
