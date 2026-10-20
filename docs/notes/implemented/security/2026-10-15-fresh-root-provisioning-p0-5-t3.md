@@ -19,7 +19,7 @@ source: human+ai
 ADR-0352 确立四项决定：
 
 - D1：供给时序——新根首启落 pristine → 再写 `organization-policy.json` → 记录 sha256。
-- D2：grant 样例是 `ACTION_AUTHORITY_TABLE` 的超集：29 条 grant 的 operation 在表内，roleRef / actionScope / effectClass / requiresDecision 维度逐项匹配；10 条表外 grant 不被当前表求值。**2026-10-16 修订**：原样例遗漏全部读取 grant（`effectClass: "local-read"` 0 条），已补 19 条；见 [ADR-0358](../../../adr/ADR-0358.md)。
+- D2：grant 样例是 `ACTION_AUTHORITY_TABLE` 的超集：31 条 grant 的 operation 在表内，roleRef / actionScope / effectClass / requiresDecision 维度逐项匹配；8 条表外 grant 不被当前表求值。**2026-10-16 修订**：原样例遗漏全部读取 grant（`effectClass: "local-read"` 0 条），已补 19 条；见 [ADR-0358](../../../adr/ADR-0358.md)。**2026-10-19 修订（RD-1）**：`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 由表外进入表内，表内 29→31、表外 10→8，样例总数 58 不变。
 - D3：测试边界——本 P0 的供给验证限于四入口（context/select、matter/link、draft.create、session/send）；缺 policy 时具名拒绝 + 零写；不覆盖 offline 时失效（offline=拒绝）或撤销流程（未实现）。
 - D4：文档留痕——样例与 sha256 入 Note；来源/有效期/撤销/测试边界入 ADR。
 
@@ -203,8 +203,8 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 
 - P0 内测可通过手动配置 `organization-policy.json` 跑通 draft/link/adopt/send 链路。
 - 供给时序（首启落 pristine 后写）成为文档化约束，违反会白屏。
-- 58 条 grant 样例可直接复制（仅需改 organizationId / validFrom / expiresAt）；其中 10 条表外 grant 不会被当前授权表求值（`session-core-identity.ts` 在 policy 读取前对未注册 operation 返回 `unavailable`），19 条读取 grant 由 `projection-read-policy.ts` 的 `evaluateGrant` 求值。
-- 测试只覆盖四入口的 provider 接线，**不代表**对 29 条表内 operation 逐项验证。
+- 58 条 grant 样例可直接复制（仅需改 organizationId / validFrom / expiresAt）；其中 8 条表外 grant 不会被当前授权表求值（`session-core-identity.ts` 在 policy 读取前对未注册 operation 返回 `unavailable`），19 条读取 grant 由 `projection-read-policy.ts` 的 `evaluateGrant` 求值。
+- 测试只覆盖四入口的 provider 接线，**不代表**对 31 条表内 operation 逐项验证。
 - **已闭合（2026-10-16）**：四入口的 fresh-root 行为验证见 [ADR-0353](../../../adr/ADR-0353.md) 与 [ADR-0357](../../../adr/ADR-0357.md)；env-gate 已撤除，spec 进默认 suite。offline 策略与撤销流程仍留待 WT-02D。
 
 ## Remaining

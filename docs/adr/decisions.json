@@ -12443,7 +12443,7 @@
         },
         {
           "id": "D2",
-          "text": "读取 grant 不是表外惰性：它走 projection-read-policy.evaluateGrant 而非 ACTION_AUTHORITY_TABLE，缺席即读取全拒。ADR-0352 D2 的分类需分三层（29 表内 / 10 惰性表外 / 19 读取）。",
+          "text": "读取 grant 不是表外惰性：它走 projection-read-policy.evaluateGrant 而非 ACTION_AUTHORITY_TABLE，缺席即读取全拒。ADR-0352 D2 的分类需分三层（29 表内 / 10 惰性表外 / 19 读取）。2026-10-19 订正（RD-1）：session.resume 与 session.stop 已随 ADR-0370 由表外进入表内，故现为 31 表内 / 8 惰性表外 / 19 读取，总数 58 不变；三层结构本身不变。",
           "constraints": [
             "two evaluators",
             "absent read grant is a live denial"

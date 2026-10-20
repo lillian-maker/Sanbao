@@ -38,6 +38,8 @@ const REQUIRED_SAGE_CHECKS = [
   'sage-route-authority-selftest',
   'sage-hook-order',
   'sage-hook-order-selftest',
+  'sage-policy-grant-reconcile',
+  'sage-policy-grant-reconcile-selftest',
   'sage-sanbao-state-matrix',
   'sage-sanbao-state-matrix-selftest',
   'sage-packaging-contract-manifest',

@@ -45,6 +45,7 @@ import { checkSageProductBoundary, collectSageProductBoundaryFiles } from './gat
 import { checkSageAppServiceImportFirewall, collectSageAppServiceFiles } from './gates/sage-appservice-import-firewall.mjs'
 import { checkSageRouteAuthority } from './gates/sage-route-authority.mjs'
 import { checkSageHookOrder } from './gates/sage-hook-order.mjs'
+import { checkPolicyGrantReconcile } from './gates/sage-policy-grant-reconcile.mjs'
 import { MATRIX_REL_PATH as SAGE_SANBAO_MATRIX_PATH, checkMatrixFile as checkSageSanbaoStateMatrix } from './gates/sage-sanbao-state-matrix.mjs'
 import {
   SAGE_PACKAGING_PURE_TEST_COUNT,
@@ -819,6 +820,45 @@ const CHECKS = [
       return runNodeTestFile(
         'scripts/gates/sage-sanbao-state-matrix.test.mjs',
         'Sanbao → Sage 206 行矩阵反向自测失败',
+      )
+    },
+  },
+  {
+    name: 'sage-policy-grant-reconcile',
+    remediation:
+      '运行 node scripts/gates/sage-policy-grant-reconcile.mjs；'
+      + '把 ACTION_AUTHORITY_TABLE 顶层键集、provisioning Note 的 grants 样例与 PROJECTION_READ_OPERATIONS 三方对齐。'
+      + 'RD-1 的判据是集合而非计数：总数不变的分项漂移（29+10 → 31+8）也必须判红。',
+    run() {
+      const result = checkPolicyGrantReconcile(repoRoot)
+      const counts = result.counts
+      // One reconcile pass is one checkable object — the counts below are the reading, not
+      // the denominator. `expected` must stay equal to checked + skipped + failed.
+      return {
+        status: result.passed ? 'pass' : 'fail',
+        expected: 1,
+        discovered: 1,
+        checked: result.passed ? 1 : 0,
+        skipped: 0,
+        failed: result.passed ? 0 : 1,
+        typedSkips: [],
+        reason: result.passed
+          ? `grant 三方对账通过：表内 ${counts.inTable} + 表外 ${counts.inert} + 读取 ${counts.read} = ${counts.grants}`
+          : `grant 三方对账失败：${result.violations.length} 处`,
+        violations: result.violations,
+        note: `表内 ${counts.table} 条 operation；表外清单 ${result.outOfTable.length} 条（事实，不作断言）`,
+      }
+    },
+  },
+  {
+    name: 'sage-policy-grant-reconcile-selftest',
+    remediation:
+      '跑 node --test scripts/gates/sage-policy-grant-reconcile.test.mjs；'
+      + '缺失 grant、重复 grant、读取类别翻转、旧分项 29+10、凭空 read grant 与不可解析样例都必须判红。',
+    run() {
+      return runNodeTestFile(
+        'scripts/gates/sage-policy-grant-reconcile.test.mjs',
+        'grant 三方对账的反向自测失败',
       )
     },
   },
@@ -2680,6 +2720,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-route-authority-selftest',
   'sage-hook-order',
   'sage-hook-order-selftest',
+  'sage-policy-grant-reconcile',
+  'sage-policy-grant-reconcile-selftest',
   'sage-sanbao-state-matrix',
   'sage-sanbao-state-matrix-selftest',
   'sage-packaging-contract-manifest',
