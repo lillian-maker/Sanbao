@@ -109,9 +109,9 @@
         "unreviewed": 203
       },
       "ui": {
-        "implementing": 2,
+        "implementing": 1,
         "pending": 48,
-        "verified": 156
+        "verified": 157
       },
       "applicationService": {
         "blocked": 198,
@@ -7878,17 +7878,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
         "applicability": "unreviewed",
         "ui": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/artifact-preview.spec.ts",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
             }
           ]
         },
@@ -7910,9 +7910,7 @@
           "evidenceRefs": []
         },
         "integrationStatus": "pending",
-        "blockers": [
-          "组未展开（账本无叶）；三态收口=closed/opening/ready/failed + format 拒绝具名（打开失败码→句子映射，不显示裸 code）；exact-version 双读校验与同版本重试为既有断言并入；逆向证伪「Qoder 有通用产物版本历史 UI」（其亦无）——不装版本清单（不可迁）；文件更新通知（watch→刷新 pill）留自然条件"
-        ]
+        "blockers": []
       }
     },
     {
