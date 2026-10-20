@@ -9756,7 +9756,7 @@
         },
         "integrationStatus": "not-applicable",
         "blockers": [
-          "requires ticket implementation and scoped real service verification"
+          "按 ADR-0283 D1 判 not-applicable：Sage 语义 token 面不承诺该族，未来收编走新 ADR + 新 DTO + 新矩阵行"
         ],
         "notApplicableDecisionRef": "docs/adr/ADR-0283.md",
         "notApplicableRationale": "主题色板（森林/薄荷/蜜蜂/羊皮纸）：Sage 语义 token 面（ADR-0257/0258）只承诺 light/dark/system 与 density；色板=新设计系统层（token 单源、逐色板对比度、投影与验收全链），无需求证据。未来收编=新 ADR + 新 DTO + 新矩阵行（ADR-0283 D1）。"
@@ -9898,7 +9898,7 @@
         },
         "integrationStatus": "not-applicable",
         "blockers": [
-          "requires ticket implementation and scoped real service verification"
+          "按 ADR-0283 D1 判 not-applicable：Sage 语义 token 面不承诺该族，未来收编走新 ADR + 新 DTO + 新矩阵行"
         ],
         "notApplicableDecisionRef": "docs/adr/ADR-0283.md",
         "notApplicableRationale": "文字大小（小/中/大）：Sage 不铸平行 DTO；缩放由平台手段承担（Chromium zoom，已有 200% reflow 验收），系统级文字缩放在 Electron 网页内容不生效，应用级字号=新持久化契约且无需求证据（ADR-0283 D1）。"
@@ -9967,7 +9967,7 @@
         },
         "integrationStatus": "not-applicable",
         "blockers": [
-          "requires ticket implementation and scoped real service verification"
+          "按 ADR-0283 D1 判 not-applicable：Sage 语义 token 面不承诺该族，未来收编走新 ADR + 新 DTO + 新矩阵行"
         ],
         "notApplicableDecisionRef": "docs/adr/ADR-0283.md",
         "notApplicableRationale": "界面缩放（中/大）：同文字大小——平台 zoom 承担并有 200% reflow 验收；应用级缩放 DTO 与窗口缩放语义冲突（ADR-0283 D1）。"
