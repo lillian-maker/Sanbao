@@ -3,7 +3,7 @@ title: 窗口探针泄漏 Electron 主进程（待定位，2026-10-20 登记）
 doc_type: workflow
 module: sage-shell
 topic: window-probe-process-leak
-status: draft
+status: review
 created: 2026-10-20
 updated: 2026-10-20
 owner: self
@@ -118,13 +118,73 @@ ps -axo pid=,ppid=,etime=,command= | awk '$2==1' \
 
 ## Decision
 
-**待定。** 待定条件：
+**H1 得到支持，H3 确认。** 2026-10-20 20:00–20:40 本会话第一手执行。
 
-1. H1 两臂实验完成，EPIPE 假设被证实或证伪。
-2. H3 控制臂完成，确认「干净运行是否泄漏」。
-3. 定位到具体 probe 与具体退出步骤。
+### 实验 1：H3 控制臂（干净单跑是否泄漏）
 
-三条齐备前不选定修复方向。不得以「探针不健壮」结案——那只是症状层。
+```
+BEFORE: 5
+$ node scripts/test.mjs run test/desktop-first-run.spec.ts
+ Test Files  1 passed (1) | Tests 1 passed (1) | Duration 27.19s
+AFTER:  5
+```
+
+**结论：干净跑完不新增孤儿。** 同一结论在 19:37 / 19:39 / 19:43 / 19:51 四次通过运行上重复成立（四次前后计数均无变化）。
+
+### 实验 2：泄漏与「运行没跑完」的相关性
+
+五个存活的 probe 主体，`ppid=1`：
+
+| pid | 启动时刻 | 类型 |
+|---|---|---|
+| 35426 | 03:11:18 | desktop-send-probe |
+| 38429 | 03:12:14 | desktop-send-probe |
+| 51465 | 03:23:29 | desktop-first-run-probe |
+| 66609 | 12:14:47 | desktop-first-run-probe |
+| 32576 | 19:34:28 | desktop-first-run-probe |
+
+`32576` 对应 19:30 那次 `pnpm run gate` 的 `P1-T19` **判红**（唯一一次有记录的失败）。其余四次同样落在「运行被中断/未干净结束」的时段。
+
+**「同一 spec 留两个」不成立**：35426 与 38429 相隔 56 秒，是两个独立的 probe 启动，不是一次运行内的多次 spawn。
+
+### 实验 3：H1 两臂判别（正例臂断管道，对照臂读管道）
+
+探针：`desktop-experts-window-probe.mjs`——**不** import `lib/main/index.js`，所以它若泄漏，H2 作为通用解释同时被证伪。
+
+```
+[对照臂-读管道]        启动过=true close={"code":0} 读到字节=11072 新增孤儿=0
+[正例臂-断管道(不杀)]  启动过=true  ← 挂死，超过 watchdog 55s 后仍存活 >10 分钟
+```
+
+正例臂现场读数（pid 82789，父进程 82572 是实验装置）：
+
+```
+STAT  %CPU  RSS      ELAPSED
+S     0.0   170048   10:29          ← watchdog 55s 早已触发，进程仍存活
+fd0 /dev/null ; fd1 unix(对端已消失) ; fd2 unix(对端已消失)
+```
+
+**结论：H1 得到支持。** 断掉管道对端后，probe 在 `finish()` 的第一步 `writeFileSync(1, …)` 处无法退出；`window.destroy()` / `app.exit()` 全部不执行；进程留在 NSApplication run loop，`ppid` 变 1。
+
+experts probe 的 `finish()`（`:169-183`）没有 `try/finally`，`writeFileSync(1, …)` 是第二步（`:180`）。**这是 Sage 自己的代码形状，不是 Electron 的已知问题。**
+
+### 未采纳为本实验证据的一项
+
+最小 EPIPE 实验（`tmp/probes/tmp-probe-epipe-minimal-20261020.mjs`）挂死，但**不能据此判读**：装置自己在父进程侧 `destroy()` 了 stdout/stderr，`close` 事件永不触发，挂死是装置的缺陷而非被测行为。此实验作废，不进入结论。
+
+### 修复方向（待用户裁定，未实施）
+
+`finish()` 的退出链应改为 `try/finally`，并把不可失败的操作（写结果）与必须执行的操作（`window.destroy()` / `app.exit()`）分开：写失败记录到 `evidence`，退出照常执行。
+
+三个 probe 同形：`desktop-send-probe.mjs:402-414`、`desktop-first-run-probe.mjs:466-478`、`desktop-experts-window-probe.mjs:169-183`（另有 `session-control-real-probe.mjs:212-225`）。
+
+**这不是单纯加 `try/catch`**：还要保证退出路径本身不依赖任何 I/O。改法需要单独一笔提交与反向自测（构造死管道，断言进程仍退出）。
+
+### 现场 5 个孤儿
+
+**未清理。** 不是本会话创建（除 32576 外）；`kill` 被 auto mode 拦截，理由是「未被验证为会话自己创建」。需要用户点名 PID 授权。
+
+本会话自己创建的两个实验进程（82789 / 82572）已用 TaskStop 停掉，未使用 `kill`。
 
 ## Alternatives considered
 
@@ -137,14 +197,15 @@ ps -axo pid=,ppid=,etime=,command= | awk '$2==1' \
 
 ## Consequences
 
-- 本机长期驻留 3 个约 1GB RSS 的 Electron 进程，不消耗 CPU 但占内存。
+- 本机长期驻留 5 个 Electron 进程（RSS 约 170MB 起），不消耗 CPU 但占内存。
 - 每次中断的运行可能新增孤儿，累积。
 - 清理动作未执行：需要用户点名 PID 授权（`kill` 被 auto mode 拦截两次，理由是「未被验证为会话自己创建」）。
 
 ## 未确认
 
-1. 没有做受控实验。正例臂下 experts probe 是否真的泄漏，未知。
-2. 03:11–03:23 那次运行被什么终止，仓内无记录。
-3. Electron 主进程在 `EPIPE`（uncaught）后是否显示错误对话框并继续存活，需真实实验确认。
-4. `sanbao-surface-probe` 与 `sage-fixture-projection-probe` 的异步 `write` + 同步 `app.exit` 能否在死管道下退出，未验证。H1 预测它们不泄漏。
-5. 现场 3 个孤儿应清理还是保留取证，未决。
+1. ~~没有做受控实验~~ → 已做，见 Decision 实验 3。**H1 得到支持。**
+2. 03:11–03:23 那次运行被什么终止，仓内无记录。**仍未查。**
+3. ~~EPIPE 后是否继续存活，需真实实验确认~~ → 已确认：存活，`S` 状态、0.0% CPU，留在 NSApplication run loop。**但「是否弹出错误对话框」未取证**（当时没有截图，进程已被停掉）。
+4. `sanbao-surface-probe` 与 `sage-fixture-projection-probe` 的异步 `write` + 同步 `app.exit` 能否在死管道下退出，**未验证**。H1 预测它们不泄漏，因为它们的 `write` 是异步的，EPIPE 落到错误事件而不是同步抛出。
+5. 现场 5 个孤儿（不是 3 个）应清理还是保留取证，**未决**，需用户点名 PID 授权。
+6. 泄漏门槛：正例臂在 watchdog（55s）触发后才泄漏。**若 probe 在被断管前就正常跑完，则不泄漏**——这解释了为什么干净运行从不新增孤儿。
