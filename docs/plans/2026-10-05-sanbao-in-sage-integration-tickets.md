@@ -187,7 +187,16 @@ DMG-00–05 可以与 206 功能族并行；DMG-06 必须等待上述核心主�
 
 **这 36 行的共同前置是 T05-T06 的真实后端与 provider，不是矩阵自身的活。** 继续给它们写 spec 只会产出 mentions-only 证据。
 
-`integrated` 仍为 0：门禁要求 `integrated` 行五维全 verified 且 `applicability=required`。当前 `hostIntegration` 与 `visualAcceptance` 两维在全部 206 行都没有任何带 `countsAsVerification=true` 的证据引用——这是缺一份证据标准，不是缺一份 UI 工作。
+`integrated` 仍为 0：门禁要求 `integrated` 行五维全 verified 且 `applicability=required`。当前 `hostIntegration` 与 `visualAcceptance` 两维在全部 206 行都没有任何带 `countsAsVerification=true` 的证据引用。
+
+**这两维不缺证据标准，缺的是执行。** 标准已成文：
+
+- `hostIntegration`：需要 Host/capability 的状态已通过同一受控执行连接及 admission，不绕过 main（[集成规格第 51 行](2026-10-05-sanbao-in-sage-integration-spec.md)）。它随 T05-T06 的真实后端一起闭合，不是独立可造的。
+- `visualAcceptance`：按状态逐项检查布局、主题、density、焦点、键盘、窄宽与可访问性（同上）。它已有独立的 `VF-0 → VF-3` 批次与工具设计（[视觉保真票](2026-10-12-qoder-visual-fidelity-tickets.md)），当前尚未执行到产出截图基线库的阶段。
+
+`electronAcceptance` 有 19 行已验证，其证据全部来自 DMG 验收的 `live-readings`——这是现成可复用的先例。
+
+所以 206 目标的真实前置是三条并行线：T05-T06 后端（`hostIntegration`）、VF 批（`visualAcceptance`）、DMG 验收轮次（`electronAcceptance` 余下 184 行）。**矩阵本身没有更多可单方面推进的行。**
 
 ## 当前基线
 

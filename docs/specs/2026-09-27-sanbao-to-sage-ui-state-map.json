@@ -326,7 +326,7 @@
           "status": "verified",
           "evidenceRefs": [
             {
-              "kind": "candidate-untracked",
+              "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-search.spec.tsx",
               "countsAsVerification": true
             }
