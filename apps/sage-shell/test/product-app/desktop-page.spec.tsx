@@ -967,6 +967,19 @@ describe('P7-O2 composer send readiness', () => {
     click(button(container, '下载移动端'))
     expect(node(container, '.mobile-page h1').textContent).toBe('移动端')
     expect(node(container, '.mobile-page').textContent).toContain('启用远程控制 · 尚未接通')
+    // P06.settings.mobile.partial: the observed subtitle is reproduced verbatim, and the
+    // download card names its own unwired state instead of showing a QR code or a link.
+    const mobile = node(container, '.mobile-page')
+    expect(mobile.textContent).toContain('随时用手机查看 Agent 进度、处理关键审批并追加指令')
+    const download = node(container, '[aria-label="下载移动端"]')
+    expect(download.textContent).toContain('移动端入口尚未接通。暂时不能打开下载页面或生成扫码配对信息。')
+    // Both remote-control switches are present, named, unchecked and disabled — neither
+    // pretends the device is already reachable.
+    for (const label of ['允许移动端控制此设备', '保持此设备唤醒']) {
+      const toggle = node<HTMLButtonElement>(container, `.mobile-page [role="switch"][aria-label="${label}"]`)
+      expect(toggle.getAttribute('aria-checked'), label).toBe('false')
+      expect(toggle.disabled, label).toBe(true)
+    }
     expect(container.querySelector('.home-composer')).toBeNull()
   })
 })
