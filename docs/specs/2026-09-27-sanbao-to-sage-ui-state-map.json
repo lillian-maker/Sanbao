@@ -2634,11 +2634,6 @@
               "countsAsVerification": true
             },
             {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
-              "countsAsVerification": true
-            },
-            {
               "kind": "test",
               "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
               "countsAsVerification": true
@@ -8586,11 +8581,6 @@
               "kind": "test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
               "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
-              "countsAsVerification": true
             }
           ]
         },
@@ -8692,11 +8682,6 @@
             {
               "kind": "test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -8800,11 +8785,6 @@
               "kind": "test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
               "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
-              "countsAsVerification": true
             }
           ]
         },
@@ -8906,11 +8886,6 @@
             {
               "kind": "test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -9014,11 +8989,6 @@
               "kind": "test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
               "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
-              "countsAsVerification": true
             }
           ]
         },
@@ -9120,11 +9090,6 @@
             {
               "kind": "test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -9228,11 +9193,6 @@
               "kind": "test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
               "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
-              "countsAsVerification": true
             }
           ]
         },
@@ -9335,11 +9295,6 @@
               "kind": "test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
               "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
-              "countsAsVerification": true
             }
           ]
         },
@@ -9441,11 +9396,6 @@
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
