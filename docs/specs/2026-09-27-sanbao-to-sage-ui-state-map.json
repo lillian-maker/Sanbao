@@ -110,21 +110,21 @@
       },
       "ui": {
         "implementing": 1,
-        "not-applicable": 1,
-        "pending": 45,
-        "verified": 159
+        "not-applicable": 3,
+        "pending": 42,
+        "verified": 160
       },
       "applicationService": {
-        "blocked": 197,
-        "not-applicable": 1,
+        "blocked": 195,
+        "not-applicable": 3,
         "verified": 8
       },
       "hostIntegration": {
         "pending": 206
       },
       "electronAcceptance": {
-        "not-applicable": 1,
-        "pending": 186,
+        "not-applicable": 3,
+        "pending": 184,
         "verified": 19
       },
       "visualAcceptance": {
@@ -251,8 +251,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t11",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "test",
+              "ref": "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "blocked",
@@ -273,7 +279,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "requires ticket implementation and scoped real service verification"
+          "表单为观测形状复现：创建按钮只回答具名拒绝，不建立任何自动化；Application Service 仍 blocked"
         ]
       }
     },
@@ -9870,11 +9876,11 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
@@ -9883,7 +9889,7 @@
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
@@ -9939,11 +9945,11 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
@@ -9952,7 +9958,7 @@
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
