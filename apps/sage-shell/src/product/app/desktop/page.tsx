@@ -34,6 +34,7 @@ import { readDesktopTerminal } from './terminal.js'
 import { observeDesktopArtifacts, type DesktopObserveOutcome } from './run-log.js'
 import { openDesktopExternalLink } from './governance.js'
 import { createDesktopPlan, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
+import { mutateDesktopWorkspace } from './workspace-mutations.js'
 import {
   clearDesktopInput,
   locateDesktopAnchor,
@@ -415,6 +416,12 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
 
 function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopReadState; readonly retry: () => void; readonly navigate: (page: Page) => void }): ReactNode {
   const [adoptBusy, setAdoptBusy] = useState(false)
+  // Workspace mutations. A settled answer changes the row; anything else leaves the list alone
+  // and pulls a fresh read first — a delete that timed out may still have landed.
+  const [mutating, setMutating] = useState<string | null>(null)
+  const [renaming, setRenaming] = useState<string | null>(null)
+  const [renameText, setRenameText] = useState('')
+  const [mutateNote, setMutateNote] = useState('')
   const [adoptNotice, setAdoptNotice] = useState('')
   const [prefillWorkspaceId, setPrefillWorkspaceId] = useState<string | undefined>(undefined)
   // Loop-Q R12 line A: the create form's draft state lives here — above the read-branch render —
@@ -424,6 +431,50 @@ function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopRead
   const [createColor, setCreateColor] = useState<typeof CREATE_COLOR_OPTIONS[number]>('绿')
   const [createNote, setCreateNote] = useState('')
   const [createBusy, setCreateBusy] = useState(false)
+  /**
+   * Rename one workspace registration.
+   *
+   * Nothing happens to the row until the service answers `settled`: the mutation's own snapshot
+   * is the most recent write, not a receipt for this call, so a refusal or a timeout must leave
+   * the list exactly as it was and re-read rather than guess.
+   */
+  const renameWorkspace = async (entry: { readonly workspaceId: string; readonly title: string }) => {
+    const title = renameText.trim()
+    if (title === '' || mutating !== null) return
+    setMutating(entry.workspaceId); setMutateNote('')
+    try {
+      const outcome = await mutateDesktopWorkspace({ kind: 'rename', workspaceId: entry.workspaceId, title })
+      if (outcome.state === 'settled') {
+        setMutateNote(`已重命名为「${title}」，列表以下一次读取为准。`)
+        setRenaming(null); retry()
+      } else if (outcome.state === 'unknown') {
+        setMutateNote('改名未完成（网络或超时）——列表保持原样，正在重新读取。')
+        retry()
+      } else {
+        setMutateNote(`改名被拒绝（${outcome.code}）——列表未改变。`)
+      }
+    } finally { setMutating(null) }
+  }
+  /**
+   * Remove one workspace *registration*. The copy is deliberate: the base keeps the directory
+   * and its logs, so this may never read as "deleted the folder".
+   */
+  const removeWorkspace = async (entry: { readonly workspaceId: string; readonly title: string }) => {
+    if (mutating !== null) return
+    setMutating(entry.workspaceId); setMutateNote('')
+    try {
+      const outcome = await mutateDesktopWorkspace({ kind: 'delete', workspaceId: entry.workspaceId })
+      if (outcome.state === 'settled') {
+        setMutateNote(`已从列表移除登记「${entry.title}」；磁盘上的目录与其中的文件没有被删除。`)
+        retry()
+      } else if (outcome.state === 'unknown') {
+        setMutateNote('移除登记未完成（网络或超时）——列表保持原样，正在重新读取。')
+        retry()
+      } else {
+        setMutateNote(`移除登记被拒绝（${outcome.code}）——列表未改变。`)
+      }
+    } finally { setMutating(null) }
+  }
   const startAdopt = () => {
     if (adoptBusy) return
     setAdoptBusy(true)
@@ -477,6 +528,21 @@ function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopRead
               }
               : {})}>
             <strong>{entry.title}</strong><span>{entry.path}</span><small>{`会话数 ${entry.sessionCount}`}</small>
+            <button type="button" className="text-button" aria-label={`重命名工作区 ${entry.title}`}
+              disabled={mutating !== null} onClick={() => { setRenaming(entry.workspaceId); setRenameText(entry.title) }}>重命名</button>
+            <button type="button" className="text-button" aria-label={`移除登记 ${entry.title}`}
+              disabled={mutating !== null} onClick={() => { void removeWorkspace(entry) }}>移除登记</button>
+            {renaming === entry.workspaceId
+              ? <div className="workspace-rename" aria-label="工作区重命名">
+                <input type="text" aria-label="工作区新名称" value={renameText} disabled={mutating !== null}
+                  onChange={(event) => setRenameText(event.target.value)} />
+                <button type="button" className="text-button" aria-label="保存工作区名称"
+                  disabled={mutating !== null || renameText.trim() === ''}
+                  onClick={() => { void renameWorkspace(entry) }}>保存</button>
+                <button type="button" className="text-button" aria-label="取消工作区重命名"
+                  disabled={mutating !== null} onClick={() => setRenaming(null)}>取消</button>
+              </div>
+              : null}
           </li>)}
         </ul>
     } else {
