@@ -434,9 +434,14 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .mcp-discard-actions { display: flex; gap: 10px; }
 .sage-desktop .mcp-discard-confirm { color: var(--sage-danger); }
 /* Loop-Q R9: the knowledge-centre and sites page shells — geometry only, palette from
-   product/theme-tokens.ts; the data area shows the named not-wired reason, never rows. */
+   product/theme-tokens.ts. The knowledge list renders real local bases; the Repo Wiki, sites
+   and automation data areas keep their named not-wired reasons until their own providers land. */
 .sage-desktop .knowledge-page, .sage-desktop .sites-page, .sage-desktop .automation-page, .sage-desktop .mobile-page { width: min(740px, calc(100% - 80px)); margin: 0 auto 27px; display: flex; flex-direction: column; gap: 16px; padding: 26px 0; overflow-y: auto; }
 .sage-desktop .knowledge-page h1, .sage-desktop .sites-page h1, .sage-desktop .automation-page h1, .sage-desktop .mobile-page h1 { margin: 0; font-size: 24px; font-weight: 500; }
+.sage-desktop .knowledge-bases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .knowledge-base-row { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-surface); }
+.sage-desktop .knowledge-base-name { font-size: 13px; font-weight: 500; color: var(--sage-ink); }
+.sage-desktop .knowledge-base-path { font-size: 11px; color: var(--sage-muted); overflow-wrap: anywhere; }
 .sage-desktop .knowledge-topbar, .sage-desktop .sites-topbar, .sage-desktop .automation-header, .sage-desktop .mobile-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
 .sage-desktop .knowledge-topbar-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
 .sage-desktop .knowledge-topbar-tools input, .sage-desktop .sites-topbar input { min-width: 140px; max-width: 220px; padding: 5px 9px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; }

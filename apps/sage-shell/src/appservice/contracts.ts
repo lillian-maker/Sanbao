@@ -690,6 +690,8 @@ export interface KnowledgeBaseSummary {
   readonly workspaceRefs: readonly string[]
   readonly documentCount: number
   readonly updatedAt: string
+  /** The base's own directory under $SAGE_ROOT/knowledge/bases; derived by the store, never stored. */
+  readonly path: string
 }
 
 export interface RepoWikiProjectSummary {

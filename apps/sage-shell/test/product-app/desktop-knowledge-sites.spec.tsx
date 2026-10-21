@@ -20,6 +20,10 @@ const inertPreferencesController: DevicePreferencesController = {
   save: async () => ({ outcome: 'refused', read: unavailablePreferences }),
 }
 const snapshot = (): DesktopRead => classifyDesktopState(desktopSessionPayload())
+const knowledgeSnapshot = (knowledge: unknown): DesktopRead => classifyDesktopState({
+  ...desktopSessionPayload(),
+  readout: { knowledge },
+})
 async function mount(readState: () => Promise<DesktopRead>): Promise<HTMLElement> {
   const container = document.createElement('div')
   document.body.append(container)
@@ -62,8 +66,8 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(container.querySelector('h1')?.textContent).toBe('站点')
   })
 
-  it('shows the knowledge tab with its view toggle and the named not-wired reason, never an empty list (knowledge.empty)', async () => {
-    const container = await mount(async () => snapshot())
+  it('renders the honest empty knowledge list when the read is empty (knowledge.empty)', async () => {
+    const container = await mount(async () => knowledgeSnapshot({ state: 'read', bases: [], repoWiki: { projects: [] } }))
     await click(control(container, '知识中心'))
     const page = section(container, '知识中心')
     const tabs = page.querySelector('[role="tablist"][aria-label="知识视图"]')
@@ -74,9 +78,38 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(toggle?.textContent).toContain('卡片')
     expect(toggle?.textContent).toContain('列表')
     expect(toggle?.textContent).toContain('创建知识库')
-    const note = page.querySelector('[role="status"]')
-    expect(note?.textContent).toContain('知识库服务未接通（knowledge-store-unavailable）')
-    expect(page.textContent).not.toContain('还没有知识库')
+    expect(page.textContent).toContain('暂无知识库')
+    expect(page.textContent).not.toContain('知识库服务未接通')
+    expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(0)
+  })
+
+  it('renders each real base with its name and derived path (knowledge.read)', async () => {
+    const base = {
+      baseId: 'kb-1',
+      name: '工程手册',
+      scope: 'workspace',
+      workspaceRefs: ['w1'],
+      documentCount: 2,
+      updatedAt: '2026-10-21T00:00:00.000Z',
+      path: '/sage/knowledge/bases/kb-1',
+    }
+    const container = await mount(async () => knowledgeSnapshot({ state: 'read', bases: [base], repoWiki: { projects: [] } }))
+    await click(control(container, '知识中心'))
+    const page = section(container, '知识中心')
+    const rows = page.querySelectorAll('[data-knowledge-base-id]')
+    expect(rows).toHaveLength(1)
+    expect(rows[0]?.textContent).toContain('工程手册')
+    expect(rows[0]?.textContent).toContain('/sage/knowledge/bases/kb-1')
+    expect(page.textContent).not.toContain('暂无知识库')
+  })
+
+  it('keeps the named reason and zero rows when the store is unavailable (knowledge.unavailable)', async () => {
+    const container = await mount(async () => knowledgeSnapshot({ state: 'unavailable', reason: 'knowledge-store-unavailable' }))
+    await click(control(container, '知识中心'))
+    const page = section(container, '知识中心')
+    expect(page.textContent).toContain('知识库服务未接通（knowledge-store-unavailable）')
+    expect(page.textContent).not.toContain('暂无知识库')
+    expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(0)
   })
 
   it('switches the Repo Wiki tab to its filter pair and search input with the named reason, never no-match (repo-wiki.search.empty)', async () => {

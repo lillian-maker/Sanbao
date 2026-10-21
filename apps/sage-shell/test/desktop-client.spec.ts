@@ -62,7 +62,7 @@ describe('desktop service response classification', () => {
           plugins: { state: 'unavailable', code: 'inventory-not-read', components: [], observation: { loaderPhase: null, runtimeGeneration: null, bootIdShort: null } },
           knowledge: {
             state: 'read',
-            bases: [{ baseId: 'kb-1', name: '工程手册', scope: 'workspace', workspaceRefs: ['w1'], documentCount: 2, updatedAt: '2026-10-21T00:00:00.000Z' }],
+            bases: [{ baseId: 'kb-1', name: '工程手册', scope: 'workspace', workspaceRefs: ['w1'], documentCount: 2, updatedAt: '2026-10-21T00:00:00.000Z', path: '/sage/knowledge/bases/kb-1' }],
             repoWiki: { projects: [] },
           },
           diagnostics: { harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
@@ -80,7 +80,7 @@ describe('desktop service response classification', () => {
     if (result.kind !== 'read') return
     expect(result.readoutKnowledge).toEqual({
       state: 'read',
-      bases: [{ baseId: 'kb-1', name: '工程手册', scope: 'workspace', workspaceRefs: ['w1'], documentCount: 2, updatedAt: '2026-10-21T00:00:00.000Z' }],
+      bases: [{ baseId: 'kb-1', name: '工程手册', scope: 'workspace', workspaceRefs: ['w1'], documentCount: 2, updatedAt: '2026-10-21T00:00:00.000Z', path: '/sage/knowledge/bases/kb-1' }],
       repoWiki: { projects: [{ workspaceId: 'w1', title: '示例项目', status: 'ungenerated', pageCount: 0, cardCount: 0 }] },
     })
   })

@@ -35,7 +35,7 @@ describe('knowledge bases index', () => {
     const file = knowledgeBasesIndexPath(dir)
     expect(statSync(file).mode & 0o777).toBe(0o600)
     expect(statSync(dirname(file)).mode & 0o777).toBe(0o700)
-    expect(readKnowledgeBases(dir)).toEqual({ state: 'read', bases: [BASE] })
+    expect(readKnowledgeBases(dir)).toEqual({ state: 'read', bases: [{ ...BASE, path: join(dir, 'knowledge', 'bases', 'kb-1') }] })
     expect(readdirSync(dirname(file)).filter((name) => name.endsWith('.tmp'))).toEqual([])
   })
 
@@ -43,7 +43,13 @@ describe('knowledge bases index', () => {
     const dir = root()
     writeKnowledgeBases(dir, [BASE])
     expect(() => writeKnowledgeBases(dir, [{ ...BASE, documentCount: -1 }])).toThrow()
-    expect(readKnowledgeBases(dir)).toEqual({ state: 'read', bases: [BASE] })
+    expect(readKnowledgeBases(dir)).toEqual({ state: 'read', bases: [{ ...BASE, path: join(dir, 'knowledge', 'bases', 'kb-1') }] })
+  })
+
+  it('rejects an unsafe baseId instead of deriving a path outside the bases directory', () => {
+    const dir = root()
+    expect(() => writeKnowledgeBases(dir, [{ ...BASE, baseId: '../escape' }])).toThrow()
+    expect(readKnowledgeBases(dir)).toEqual({ state: 'read', bases: [] })
   })
 
   it('treats a malformed index as unavailable, not empty', () => {

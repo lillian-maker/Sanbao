@@ -47,6 +47,7 @@ export interface DesktopKnowledgeBase {
   readonly workspaceRefs: readonly string[]
   readonly documentCount: number
   readonly updatedAt: string
+  readonly path: string
 }
 
 export interface DesktopRepoWikiProject {
@@ -67,13 +68,14 @@ export type DesktopReadoutKnowledge =
 
 const parseKnowledgeBase = (input: unknown): DesktopKnowledgeBase | null => {
   if (!isRecord(input)) return null
-  const { baseId, name, scope, workspaceRefs, documentCount, updatedAt } = input
+  const { baseId, name, scope, workspaceRefs, documentCount, updatedAt, path } = input
   if (typeof baseId !== 'string' || baseId === '') return null
   if (typeof name !== 'string' || name === '') return null
   if (scope !== 'user' && scope !== 'workspace') return null
   if (!Array.isArray(workspaceRefs) || workspaceRefs.some((ref) => typeof ref !== 'string')) return null
   if (typeof documentCount !== 'number' || !Number.isSafeInteger(documentCount) || documentCount < 0) return null
   if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
+  if (typeof path !== 'string' || path === '') return null
   return {
     baseId,
     name,
@@ -81,6 +83,7 @@ const parseKnowledgeBase = (input: unknown): DesktopKnowledgeBase | null => {
     workspaceRefs: workspaceRefs as string[],
     documentCount,
     updatedAt,
+    path,
   }
 }
 

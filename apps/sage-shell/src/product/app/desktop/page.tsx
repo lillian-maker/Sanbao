@@ -858,6 +858,23 @@ function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason:
   return <div className="empty-card"><p className="page-note" role="status">{`知识库服务未接通（${reason}）`}</p></div>
 }
 
+/** T09 knowledge list: `read` renders the real local bases; an empty index is its own honest
+ *  phrase, not the unavailable note. `unavailable` keeps the named reason and zero rows. */
+function knowledgeBasesView(slot: DesktopReadoutKnowledge | undefined): ReactNode {
+  if (slot === undefined || slot.state === 'unavailable') return notWiredNote(slot, 'knowledge-store-unavailable')
+  if (slot.bases.length === 0) {
+    return <div className="empty-card"><p className="page-note" role="status">暂无知识库</p></div>
+  }
+  return <ul className="knowledge-bases" aria-label="知识库列表">
+    {slot.bases.map((base) => (
+      <li className="knowledge-base-row" key={base.baseId} data-knowledge-base-id={base.baseId}>
+        <strong className="knowledge-base-name">{base.name}</strong>
+        <span className="knowledge-base-path">{base.path}</span>
+      </li>
+    ))}
+  </ul>
+}
+
 export interface KnowledgeWorkspaceOption {
   readonly workspaceId: string
   readonly title: string
@@ -977,7 +994,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [] }: {
               onClick={() => { setFilter(label); setFilterOpen(false) }}>{label}</button>)}
           </div>
           : null}
-        {notWiredNote(readoutKnowledge, 'knowledge-store-unavailable')}
+        {knowledgeBasesView(readoutKnowledge)}
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
         {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)} /></div> : null}
       </>

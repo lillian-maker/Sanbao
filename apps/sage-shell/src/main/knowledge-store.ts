@@ -22,6 +22,16 @@ const { O_WRONLY, O_CREAT, O_EXCL, O_NOFOLLOW, O_RDONLY } = constants
 
 export const KNOWLEDGE_BASES_SCHEMA = 'sage.knowledge.bases.v1'
 
+/** The index entry as stored; `path` is derived at read time from the Sage root. */
+export interface KnowledgeBaseRecord {
+  readonly baseId: string
+  readonly name: string
+  readonly scope: 'user' | 'workspace'
+  readonly workspaceRefs: readonly string[]
+  readonly documentCount: number
+  readonly updatedAt: string
+}
+
 export type KnowledgeBasesRead =
   | { readonly state: 'read'; readonly bases: readonly KnowledgeBaseSummary[] }
   | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' }
@@ -30,38 +40,40 @@ export function knowledgeBasesIndexPath(root: string): string {
   return join(root, 'knowledge', 'bases', 'index.json')
 }
 
+const SAFE_BASE_ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u
+
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 
-function parseBase(value: unknown): KnowledgeBaseSummary | null {
+function parseRecord(value: unknown): KnowledgeBaseRecord | null {
   if (!isRecord(value)) return null
   const { baseId, name, scope, workspaceRefs, documentCount, updatedAt } = value
-  if (typeof baseId !== 'string' || baseId === '') return null
+  if (typeof baseId !== 'string' || !SAFE_BASE_ID.test(baseId)) return null
   if (typeof name !== 'string' || name === '') return null
   if (scope !== 'user' && scope !== 'workspace') return null
   if (!Array.isArray(workspaceRefs) || workspaceRefs.some((ref) => typeof ref !== 'string')) return null
-  if (!Number.isSafeInteger(documentCount) || (documentCount as number) < 0) return null
+  if (typeof documentCount !== 'number' || !Number.isSafeInteger(documentCount) || documentCount < 0) return null
   if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
   return {
     baseId,
     name,
     scope,
     workspaceRefs: workspaceRefs as string[],
-    documentCount: documentCount as number,
+    documentCount,
     updatedAt,
   }
 }
 
-function parseBases(value: unknown): readonly KnowledgeBaseSummary[] | null {
+function parseRecords(value: unknown): readonly KnowledgeBaseRecord[] | null {
   if (!isRecord(value) || value.schemaVersion !== KNOWLEDGE_BASES_SCHEMA) return null
   if (!Array.isArray(value.entries)) return null
-  const bases: KnowledgeBaseSummary[] = []
+  const records: KnowledgeBaseRecord[] = []
   for (const entry of value.entries) {
-    const base = parseBase(entry)
-    if (base === null) return null
-    bases.push(base)
+    const record = parseRecord(entry)
+    if (record === null) return null
+    records.push(record)
   }
-  return bases
+  return records
 }
 
 /** Read the index. Absent is `read` with no bases; anything malformed is `unavailable`. */
@@ -92,10 +104,15 @@ export function readKnowledgeBases(root: string): KnowledgeBasesRead {
   } catch {
     return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   }
-  const bases = parseBases(parsed)
-  return bases === null
-    ? { state: 'unavailable', reason: 'knowledge-store-unavailable' }
-    : { state: 'read', bases }
+  const records = parseRecords(parsed)
+  if (records === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  return {
+    state: 'read',
+    bases: records.map((record) => ({
+      ...record,
+      path: join(root, 'knowledge', 'bases', record.baseId),
+    })),
+  }
 }
 
 /**
@@ -103,10 +120,10 @@ export function readKnowledgeBases(root: string): KnowledgeBasesRead {
  * the previous index intact. The temp file is same-directory, 0600 and random-named; the final
  * rename is the only commit point.
  */
-export function writeKnowledgeBases(root: string, bases: readonly KnowledgeBaseSummary[]): void {
-  const validated: KnowledgeBaseSummary[] = []
+export function writeKnowledgeBases(root: string, bases: readonly KnowledgeBaseRecord[]): void {
+  const validated: KnowledgeBaseRecord[] = []
   for (const base of bases) {
-    const parsed = parseBase(base)
+    const parsed = parseRecord(base)
     if (parsed === null) throw new Error('sage shell: knowledge base entry is invalid')
     validated.push(parsed)
   }
