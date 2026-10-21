@@ -7,6 +7,7 @@
  * configuration and credential it ran against"; stale records read 仅历史).
  */
 import type { ModelCatalogRead, ModelConfigOutcome, ModelConfigRouteRead, ModelProviderView, ModelTestView } from '../appservice/contracts.js'
+import { admitDeviceInstanceConfig } from '../appservice/device-instance-config-admission.js'
 
 export type BridgeCaller = (endpoint: string, payload?: readonly unknown[]) => Promise<unknown>
 
@@ -189,8 +190,9 @@ export function createModelConfig(
   const results = new Map<string, TestRecord>()
 
   return async (request: ModelConfigRequest): Promise<ModelConfigOutcome> => {
-    if (identitySession() === null) {
-      return { state: 'refused', code: 'model-config-identity-unavailable', retryable: true }
+    const admission = admitDeviceInstanceConfig({ operation: 'model-config', identitySession })
+    if (admission.state === 'refused') {
+      return { state: 'refused', code: admission.code, retryable: admission.retryable }
     }
 
     if (request.action === 'list') {

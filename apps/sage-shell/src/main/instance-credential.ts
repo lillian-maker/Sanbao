@@ -8,6 +8,7 @@
  * must not accept or probe secrets).
  */
 import type { CredentialEntryView, CredentialOutcome } from '../appservice/contracts.js'
+import { admitDeviceInstanceConfig } from '../appservice/device-instance-config-admission.js'
 
 export type BridgeCaller = (endpoint: string, payload?: readonly unknown[]) => Promise<unknown>
 
@@ -63,8 +64,9 @@ export function createCredentials(callBridge: BridgeCaller, identitySession: () 
     readonly name: string
     readonly value?: string
   }): Promise<CredentialOutcome> => {
-    if (identitySession() === null) {
-      return { state: 'refused', code: 'credential-identity-unavailable', retryable: true }
+    const admission = admitDeviceInstanceConfig({ operation: 'credentials', identitySession })
+    if (admission.state === 'refused') {
+      return { state: 'refused', code: admission.code, retryable: admission.retryable }
     }
     // Per-name authorization is the host's call (fixed set ∪ refs declared by saved model
     // routes); the route parser already enforced the POSIX ref grammar at the boundary. The
