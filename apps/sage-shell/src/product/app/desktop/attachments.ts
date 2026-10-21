@@ -1,0 +1,252 @@
+/**
+ * The attachment family's pick act: `POST /.sage/attachments/pick`.
+ *
+ * Backend facts this client is written against (read at the cited lines, not assumed):
+ *
+ * 1. The route's request grammar is exactly `{}` — `route-skeleton.ts` `parseAttachmentRequest`
+ *    rejects any extra member with 400 `invalid-attachment-request` (route-skeleton.ts:1500-1503,
+ *    583-585). So the `workspaceRoot` / `matterRef` pair below is deliberately NOT sent. It is
+ *    validated locally against the upload grammar (route-skeleton.ts:1505-1506) because those
+ *    candidate rows can only ever be uploaded with that exact pair; an invalid pair would open a
+ *    dialog whose result can never leave `candidate`.
+ * 2. The provider is real: `main/index.ts:747` injects `attachmentsPick: () => attachments.pick()`,
+ *    and `main/attachments.ts:140-200` awaits `pickFiles`, wired at `main/index.ts:550-553` to
+ *    `dialog.showOpenDialog` — wall-clock owned by the person at the modal, not by the service.
+ * 3. The route authority matrix classifies pick `protected-effect` but records
+ *    `{status:'violation', mode:'direct-provider-bypass'}` (route-authority-matrix.json:1301-1323):
+ *    `composition.ts:1328-1334` calls the provider directly and never runs
+ *    `admitSessionCoreProtectedEffect`, unlike upload and cancel (composition.ts:1335-1360). Only
+ *    the main-level identity freshness gate stands in front (main/index.ts:1616-1625).
+ *
+ * Consequence for the four honest ends. All business answers arrive as HTTP 200: `picked`,
+ * `cancelled` and `refused` are the service's own states (contracts.ts `AttachmentPickOutcome`,
+ * 1690-1694). `cancelled` is the dialog's fact — not a failure and not an empty pick. Anything
+ * else — a 5xx, an unreadable body, a malformed `picked` row, or this client's own abort — must be
+ * `unknown`: aborting the fetch does not close `showOpenDialog` and does not undo the records
+ * `attachments.pick()` already sealed, so claiming a refusal would be a lie about an effect that
+ * may have happened. Only the identity gate's `{code, stage:'identity'}` (no `state`; it returns
+ * before dispatch, so the handler provably never ran), the route's own `{state:'refused', code}`,
+ * and a local syntax failure are determinate refusals.
+ */
+
+/** The pick dialog is human-paced. The shared 5 s bound (`product/contracts.ts:30`) would abort
+ *  while an ordinary user is still browsing, and the abort cannot close the native modal — the
+ *  result would be a false `unknown` for the most common case. 120 s still bounds a wedged main
+ *  while leaving every deliberate selection well inside the window. No other route in this desktop
+ *  family awaits a human, which is why this one does not use `SAGE_REQUEST_TIMEOUT_MS`. */
+export const ATTACHMENT_PICK_TIMEOUT_MS = 120_000
+
+/** The seven stages main can project (`contracts.ts` `AttachmentStage`, 1671). */
+export type DesktopAttachmentStage =
+  | 'candidate'
+  | 'uploading'
+  | 'stored'
+  | 'sent'
+  | 'failed'
+  | 'source-changed'
+  | 'cancelled'
+
+/** One candidate row (`contracts.ts` `AttachmentItem`, 1673-1683). Display name only — the
+ *  machine path never crosses this projection. */
+export interface DesktopAttachmentItem {
+  readonly itemId: string
+  readonly name: string
+  readonly bytes: number
+  readonly stage: DesktopAttachmentStage
+  /** Bytes handed to the host so far while `uploading`, else null. */
+  readonly sentBytes: number | null
+  /** The refusal code of a failed / source-changed item; null otherwise. */
+  readonly code: string | null
+}
+
+/** One file the pick saw but did not accept, with the service's own reason. */
+export interface DesktopAttachmentPickRefusal {
+  readonly name: string
+  readonly code: string
+}
+
+/**
+ * The four honest ends. `picked` with zero items and a non-empty `refused` is a determinate
+ * "nothing was accepted" — never draw it as "the user picked nothing". Both lists empty is the
+ * dialog's own empty selection, which is still `picked`, not `cancelled`. `unknown` means
+ * candidates may exist in main; the caller must re-read the state projection instead of assuming
+ * no effect.
+ */
+export type DesktopAttachmentPickOutcome =
+  | {
+      readonly kind: 'picked'
+      readonly items: readonly DesktopAttachmentItem[]
+      readonly refused: readonly DesktopAttachmentPickRefusal[]
+    }
+  | { readonly kind: 'cancelled' }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unknown' }
+
+const PATHS = {
+  pick: '/.sage/attachments/pick',
+} as const
+
+const INVALID_REQUEST = 'invalid-attachment-request'
+const IDENTITY_UNAVAILABLE = 'identity-refresh-unavailable'
+/** Only used when a `{state:'refused'}` body carries no code at all; the service's code wins. */
+const UNRECOGNISED = 'attachment-pick-result-unrecognised'
+
+/** The upload parser's bounds (route-skeleton.ts:1505-1506). Pick itself carries no fields; the
+ *  pair is validated here because it is what the follow-up upload will carry. */
+const MAX_WORKSPACE_ROOT_LENGTH = 4096
+const MAX_MATTER_REF_LENGTH = 256
+
+/** Transport-level verdicts that arrive before the provider runs, so they stay determinate. */
+const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
+  400: INVALID_REQUEST,
+  403: 'caller-denied',
+  405: 'method-not-allowed',
+  413: 'request-too-large',
+  415: 'content-type-rejected',
+}
+
+const STAGES: readonly string[] = [
+  'candidate', 'uploading', 'stored', 'sent', 'failed', 'source-changed', 'cancelled',
+]
+
+/** The projection-read admission's typed denials (`route-skeleton.ts:142-165`). This route does
+ *  not wrap `runProjectionRead` today; the shape is accepted only in its exact form because the
+ *  service defines that form as a pre-provider verdict (`runProjectionRead`, route-skeleton.ts:170-186). */
+const PROJECTION_REFUSAL_CODES: Readonly<Record<string, string>> = {
+  unavailable: 'projection-read-unavailable',
+  denied: 'projection-read-denied',
+  stale: 'projection-read-stale',
+}
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function nonEmpty(value: unknown): value is string {
+  return typeof value === 'string' && value.length > 0
+}
+
+function count(value: unknown): number | null {
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
+}
+
+function countOrNull(value: unknown): number | null | undefined {
+  if (value === null) return null
+  return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : undefined
+}
+
+function strOrNull(value: unknown): string | null | undefined {
+  if (value === null) return null
+  return typeof value === 'string' ? value : undefined
+}
+
+/**
+ * The identity freshness gate answers before the provider runs, with a body that has no `state`
+ * field at all (main/index.ts:1619-1624). It is a determinate refusal: the handler never ran, so
+ * nothing was picked. Mapping it to `unknown` would tell the user the dialog may have opened when
+ * it provably did not.
+ */
+function identityRefusal(value: Record<string, unknown>): string | null {
+  if (value.stage !== 'identity') return null
+  return nonEmpty(value.code) ? value.code : IDENTITY_UNAVAILABLE
+}
+
+function projectionRefusal(value: Record<string, unknown>): string | null {
+  const expected = typeof value.state === 'string' ? PROJECTION_REFUSAL_CODES[value.state] : undefined
+  if (expected === undefined || value.code !== expected) return null
+  if (!nonEmpty(value.stage) || typeof value.retryable !== 'boolean' || !nonEmpty(value.correlation)) return null
+  return expected
+}
+
+function parseItem(value: unknown): DesktopAttachmentItem | null {
+  if (!isRecord(value) || !nonEmpty(value.itemId)) return null
+  if (typeof value.name !== 'string') return null
+  const bytes = count(value.bytes)
+  if (bytes === null) return null
+  if (typeof value.stage !== 'string' || !STAGES.includes(value.stage)) return null
+  const sentBytes = countOrNull(value.sentBytes)
+  if (sentBytes === undefined) return null
+  const code = strOrNull(value.code)
+  if (code === undefined || (code !== null && code === '')) return null
+  return {
+    itemId: value.itemId,
+    name: value.name,
+    bytes,
+    stage: value.stage as DesktopAttachmentStage,
+    sentBytes,
+    code,
+  }
+}
+
+function parseRefusal(value: unknown): DesktopAttachmentPickRefusal | null {
+  if (!isRecord(value) || typeof value.name !== 'string' || !nonEmpty(value.code)) return null
+  return { name: value.name, code: value.code }
+}
+
+/** Validate the answer field by field. A `picked` body with a malformed row is `unknown`, never
+ *  `refused`: this is a protected effect and main may already have sealed the candidates it
+ *  cannot describe to us. `{state:'refused'}` is the service's own verdict — it keeps the
+ *  service's code, or a fixed local code when the service omitted one. */
+export function classifyAttachmentPickOutcome(input: unknown): DesktopAttachmentPickOutcome {
+  if (!isRecord(input)) return { kind: 'unknown' }
+  const identity = identityRefusal(input)
+  if (identity !== null) return { kind: 'refused', code: identity }
+  const projection = projectionRefusal(input)
+  if (projection !== null) return { kind: 'refused', code: projection }
+  if (input.state === 'cancelled') return { kind: 'cancelled' }
+  if (input.state === 'refused') {
+    return { kind: 'refused', code: nonEmpty(input.code) ? input.code : UNRECOGNISED }
+  }
+  if (input.state !== 'picked' || !Array.isArray(input.items) || !Array.isArray(input.refused)) {
+    return { kind: 'unknown' }
+  }
+  const items: DesktopAttachmentItem[] = []
+  for (const candidate of input.items) {
+    const item = parseItem(candidate)
+    if (item === null) return { kind: 'unknown' }
+    items.push(item)
+  }
+  const refused: DesktopAttachmentPickRefusal[] = []
+  for (const candidate of input.refused) {
+    const entry = parseRefusal(candidate)
+    if (entry === null) return { kind: 'unknown' }
+    refused.push(entry)
+  }
+  return { kind: 'picked', items, refused }
+}
+
+/**
+ * Open the native picker for the given matter context.
+ *
+ * `workspaceRoot` and `matterRef` are the pair the follow-up upload needs; they are validated
+ * here with the upload route's own bounds and then intentionally not transmitted, because the pick
+ * route's body must be exactly `{}` (see the header). An invalid pair refuses locally so no dialog
+ * is opened for a pick that could never be stored.
+ */
+export async function pickDesktopAttachments(
+  workspaceRoot: string,
+  matterRef: string,
+): Promise<DesktopAttachmentPickOutcome> {
+  if (workspaceRoot === '' || workspaceRoot.length > MAX_WORKSPACE_ROOT_LENGTH) {
+    return { kind: 'refused', code: INVALID_REQUEST }
+  }
+  if (matterRef === '' || matterRef.length > MAX_MATTER_REF_LENGTH) {
+    return { kind: 'refused', code: INVALID_REQUEST }
+  }
+  try {
+    const response = await fetch(PATHS.pick, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(ATTACHMENT_PICK_TIMEOUT_MS),
+    })
+    const transportRefusal = TRANSPORT_REFUSALS[response.status]
+    if (transportRefusal !== undefined) return { kind: 'refused', code: transportRefusal }
+    // Any other non-2xx (notably 5xx) may have happened after the dialog ran: indeterminate.
+    if (!response.ok) return { kind: 'unknown' }
+    return classifyAttachmentPickOutcome(await response.json())
+  } catch {
+    return { kind: 'unknown' }
+  }
+}
