@@ -89,13 +89,51 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
     expect(container.querySelector('[class="context-files-note"]')?.textContent).toContain('没有匹配的文件')
   })
 
-  it('keeps file selection unassembled with a named refusal, never a silent add', async () => {
-    vi.stubGlobal('fetch', candidates(READ_BODY))
+  it('mints a reference through the real route and never claims the file was attached', async () => {
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === '/.sage/workspace/files/candidates') return Response.json(READ_BODY)
+      if (url === '/.sage/workspace/files/reference') {
+        return Response.json({
+          state: 'created',
+          code: null,
+          reference: {
+            referenceId: 'ref:1', matterRef: 'matter:one', workspaceRoot: '/controlled/workspace',
+            path: 'demo.html', version: 'v1', bytes: 12, createdAt: '2026-10-22T00:00:00.000Z', lastUse: 'unused',
+          },
+        })
+      }
+      return Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:one', mode: 'queue' })
+    })
+    vi.stubGlobal('fetch', fetcher)
     const container = await mount(async () => snapshot())
     await click(control(container, '添加上下文'))
     await click(control(container, '工作区文件'))
     await click(control(container, '选择文件 demo.html'))
-    expect(container.textContent).toContain('选择文件作为上下文尚未接通')
+    const call = fetcher.mock.calls.find(([url]) => url === '/.sage/workspace/files/reference')
+    expect(call).toBeDefined()
+    // The reference is bound to the workspace root main resolved AND the active matter — the
+    // renderer supplies both but main still compares the root against its own scope.
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({ workspaceRoot: '/controlled/workspace', path: 'demo.html' })
+    expect(container.textContent).toContain('已引用：demo.html')
+    // A reference is a run-local handle, not an attachment: the surface must say so.
+    expect(container.textContent).toContain('重启后失效')
+    expect(container.textContent).not.toContain('已附加')
+  })
+
+  it('keeps file selection unassembled with a named refusal, never a silent add', async () => {
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === '/.sage/workspace/files/candidates') return Response.json(READ_BODY)
+      if (url === '/.sage/workspace/files/reference') {
+        return Response.json({ state: 'refused', code: 'file-reference-unavailable', reference: null })
+      }
+      return Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:one', mode: 'queue' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const container = await mount(async () => snapshot())
+    await click(control(container, '添加上下文'))
+    await click(control(container, '工作区文件'))
+    await click(control(container, '选择文件 demo.html'))
+    expect(container.textContent).toContain('引用被拒绝（file-reference-unavailable）')
     expect(container.textContent).toContain('未附加任何内容')
   })
 

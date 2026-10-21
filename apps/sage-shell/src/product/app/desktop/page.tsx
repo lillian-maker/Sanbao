@@ -21,7 +21,7 @@ import { useDesktopSession, type DesktopReadState } from './session-controller.j
 import { NewMatterPanel } from './new-matter.js'
 import type { DesktopClarificationAnswer, DesktopPlans, DesktopSession } from './session.js'
 import type { DesktopArtifacts } from './client.js'
-import { listDesktopFileCandidates, type DesktopFileCandidate } from './files.js'
+import { createDesktopFileReference, listDesktopFileCandidates, type DesktopFileCandidate } from './files.js'
 import { McpForm } from './mcp-form.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { ExpertsPage } from './experts.js'
@@ -1494,9 +1494,12 @@ type FilesMenuState =
   | { readonly kind: 'read'; readonly entries: readonly DesktopFileCandidate[]; readonly truncated: boolean }
   | { readonly kind: 'refused'; readonly code: string }
 
-function ContextMenu({ notice, workspaceRoot }: {
+function ContextMenu({ notice, workspaceRoot, matterRef }: {
   readonly notice: (message: string) => void
   readonly workspaceRoot?: string
+  /** The active matter, needed by the file-reference half: a workspace path alone cannot
+   *  identify a scope, so main binds the reference to this matter. */
+  readonly matterRef?: string
 }): ReactNode {
   const [open, setOpen] = useState(false)
   // ADR-0311: the 工作区文件 submenu — real candidates from the T03 route. The local substring
@@ -1505,6 +1508,11 @@ function ContextMenu({ notice, workspaceRoot }: {
   const [filesOpen, setFilesOpen] = useState(false)
   const [filesQuery, setFilesQuery] = useState('')
   const [files, setFiles] = useState<FilesMenuState>({ kind: 'idle' })
+  // Picking a candidate mints a reference. The reference is run-local (main keeps it in memory),
+  // so what this menu can honestly report is "referenced" or the service's own refusal — never
+  // a promise that the file's contents are now attached.
+  const [referenceBusy, setReferenceBusy] = useState<string | null>(null)
+  const [referenceNote, setReferenceNote] = useState<string | null>(null)
   const filesItem = useRef<HTMLButtonElement>(null)
   const filesInput = useRef<HTMLInputElement>(null)
   const filesEpoch = useRef(0)
@@ -1529,6 +1537,29 @@ function ContextMenu({ notice, workspaceRoot }: {
     })
   }
   const backToRoot = () => { resetSubmenu(); filesItem.current?.focus() }
+  /**
+   * Mint one reference for the picked candidate. The route answers a record (id + opaque
+   * version); the file's contents stay in main until a draft is generated from it. So this
+   * reports "已引用" — not "已附加" — and a refusal keeps its own code.
+   */
+  const takeReference = async (entry: DesktopFileCandidate) => {
+    if (workspaceRoot === undefined || matterRef === undefined) return
+    if (referenceBusy !== null) return
+    setReferenceBusy(entry.path)
+    setReferenceNote(null)
+    try {
+      const outcome = await createDesktopFileReference(workspaceRoot, entry.path)
+      if (outcome.kind === 'created') {
+        setReferenceNote(`已引用：${entry.name}（引用只在本次运行有效，重启后失效）。`)
+      } else if (outcome.kind === 'unknown') {
+        setReferenceNote('引用未完成（网络或超时）——未附加任何内容，草稿已保留。')
+      } else {
+        setReferenceNote(`引用被拒绝（${outcome.code}）——未附加任何内容，草稿已保留。`)
+      }
+    } finally {
+      setReferenceBusy(null)
+    }
+  }
   useEffect(() => {
     if (filesOpen) filesInput.current?.focus()
   }, [filesOpen])
@@ -1595,11 +1626,14 @@ function ContextMenu({ notice, workspaceRoot }: {
                     ? <p className="context-files-note" role="status">没有匹配的文件</p>
                     : <div id="context-files-rows" role="menu" aria-label="文件候选">
                       {rows.map((entry) => <button type="button" role="menuitem" key={entry.path} aria-label={`选择文件 ${entry.name}`}
-                        onClick={() => { notice('选择文件作为上下文尚未接通；未附加任何内容，草稿已保留。') }}>
+                        disabled={workspaceRoot === undefined || matterRef === undefined || referenceBusy !== null}
+                        onClick={() => { void takeReference(entry) }}>
                         <span className="composer-context-item"><Icon name="file" size={14} />{entry.name}</span>
+                        {referenceBusy === entry.path ? <small>读取中…</small> : null}
                       </button>)}
                     </div>}
                   {files.truncated ? <p className="context-files-note">仅显示前 {files.entries.length} 项。</p> : null}
+                  {referenceNote !== null ? <p className="context-files-note" role="status">{referenceNote}</p> : null}
                 </>
               })()
               : null}
@@ -1613,7 +1647,7 @@ function ContextMenu({ notice, workspaceRoot }: {
   </div>
 }
 
-function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault }: {
+function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, matterRef }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -1629,6 +1663,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   readonly modelRoutesController: ModelRoutesController
   /** P7-O4: the default model name read at mount for the first-screen label. */
   readonly catalogDefault?: string
+  /** The active matter: main binds a file reference to it, so the renderer cannot invent one. */
+  readonly matterRef?: string
 }): ReactNode {
   const composing = useRef(false)
   const draftBytes = new TextEncoder().encode(draft).length
@@ -1659,7 +1695,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
           }
         }} />
       <div className="composer-toolbar"><div className="composer-tools">
-        <ContextMenu notice={setNotice} {...(workspaceRoot === undefined ? {} : { workspaceRoot })} />
+        <ContextMenu notice={setNotice} {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
+          {...(matterRef === undefined ? {} : { matterRef })} />
         <ModelSelector controller={modelRoutesController} {...(catalogDefault !== undefined ? { initialDefault: catalogDefault } : {})} />
       </div>
         {executing && <button className="text-button composer-stop-button" aria-label="停止生成" disabled={busy || uncertain} onClick={() => { void onAction('stop') }}>停止生成</button>}
@@ -1971,7 +2008,8 @@ export function DesktopPage({
             return steps.state === 'running' ? '运行中' : steps.state === 'idle' ? '空闲' : undefined
           })()}
           onAction={actOnSession}
-          modelRoutesController={modelRoutesController} /> : null}
+          modelRoutesController={modelRoutesController}
+          {...(session === undefined ? {} : { matterRef: session.context.matterRef })} /> : null}
       </div>
     </main>
   </div>
