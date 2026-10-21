@@ -115,13 +115,13 @@
         "verified": 139
       },
       "applicationService": {
-        "blocked": 181,
+        "blocked": 178,
         "not-applicable": 14,
-        "verified": 11
+        "verified": 14
       },
       "hostIntegration": {
-        "not-applicable": 11,
-        "pending": 195
+        "not-applicable": 14,
+        "pending": 192
       },
       "electronAcceptance": {
         "not-applicable": 3,
@@ -2321,13 +2321,28 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/settings"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/settings-routes.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "the settings nav entry is a main-owned local-system projection: GET /.sage/settings terminates in Electron main behind admitLocalSystemRead; no Host, capability, matter or session port participates in rendering or selecting the entry"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -2339,7 +2354,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the settings entry renders in the R17-A settings shell navigation and lands on its reproduced pane (observed nav facts: back-to-app, search, entries); the P06 group expansion stays pending — later waves add each entry together with its page; the write path is not assembled (no DTO/intent/persistence owner yet — edits cannot save, T13 sub-batches); the local-preference write class (not a protected-effect admission batch) owns any eventual save route, so no admission batch is spun for this entry."
+          "the settings nav entry renders in the R17-A shell and lands on the general pane, which consumes GET /.sage/settings (family=general, read-only). The nine general keys are always null today because no writer exists: this evidence proves the read path and the pane consumption, NOT that any switch works. The write face stays closed — POST family=general answers 400. electronAcceptance/visualAcceptance still pending."
         ]
       }
     },
@@ -11571,13 +11586,28 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/extensions"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/extensions-routes.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-extensions.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "the extensions store read is a main-owned local-system projection: GET /.sage/extensions terminates in Electron main behind admitLocalSystemRead and reads only the instance-local patch layer; no Host, capability, Registry or market port participates"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -11589,7 +11619,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the four-tab shell (插件/技能/连接器/智能体) with 「—」 counts, subtitle and the market/refresh/search tools renders; the connector tab keeps the ADR-0306 add-MCP entry; no extensions store exists — the data area shows the named not-wired state (extensions-store-unavailable) and the count reads 「—」 (a 0 would claim a store reading); the observed empty-list copy belongs to the store semantics and is not assembled; 刷新 answers a named refusal; applicationService/hostIntegration/visualAcceptance still pending"
+          "the plugin tab reads the real instance-local declaration layer through GET /.sage/extensions and renders the observed empty copy with a numeric 0 count. The other three categories answer their own named extensions-home-absent rather than a fabricated empty. electronAcceptance/visualAcceptance still pending."
         ]
       }
     },
@@ -14287,13 +14317,28 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/settings"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/settings-routes.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "the general pane reads a main-owned local-system projection: GET /.sage/settings terminates in Electron main behind admitLocalSystemRead; the pane makes no Host or capability call"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -14305,7 +14350,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the observed default page (QB15-01) is reproduced as structure inside the R17-A settings shell — groups, labels and descriptions verbatim, controls carry the honest 未接线 state and no fabricated value is shown; save/persistence owner not yet assembled (T13 sub-batches), so nothing is written; real-window visual/electron acceptance stays pending; the eventual writes are local-preference class (no protected-effect admission batch)."
+          "the general pane (19 observed rows, four groups) keeps its structure with no control and now consumes the general family of GET /.sage/settings. Header copy states the read state in three branches. The nine general keys are always null because no writer exists — this proves the read and the pane consumption, not that any switch works. electronAcceptance/visualAcceptance still pending."
         ]
       }
     },
