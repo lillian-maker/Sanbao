@@ -4,6 +4,15 @@ import { MarkdownText } from '../markdown.js'
 import type { DesktopArtifacts } from './client.js'
 import { Icon } from './icons.js'
 import type { DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResultField, DesktopToolResults, DesktopTurnProcess } from './session.js'
+import type {
+  DesktopAnchor,
+  DesktopAnchorLocateOutcome,
+  DesktopAnchorOutcome,
+  DesktopRunDetail,
+  DesktopRunOutcome,
+  DesktopSelectedRef,
+  DesktopSelectionOutcome,
+} from './session-family.js'
 import type { DesktopTerminalRead } from './terminal.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 
@@ -44,6 +53,17 @@ export interface DesktopSessionViewProps {
   readonly onArtifactClose?: () => void
   readonly onArtifactFullscreen?: (on: boolean) => void
   readonly onArtifactWindow?: (action: 'open' | 'close') => void
+  /** The cold archive: history/anchor reads are explicit user actions, never mount effects. */
+  readonly runs?: DesktopRunOutcome | null
+  readonly anchors?: DesktopAnchorOutcome | null
+  readonly selectedInputs?: readonly DesktopSelectedRef[]
+  readonly onReadRuns?: () => Promise<DesktopRunOutcome>
+  readonly onMoreRuns?: (beforeSeq: number) => Promise<DesktopRunOutcome>
+  readonly onReadRunDetail?: (runSeq: number) => Promise<DesktopRunDetail>
+  readonly onReadAnchors?: () => Promise<DesktopAnchorOutcome>
+  readonly onLocateAnchor?: (runSeq: number) => Promise<DesktopAnchorLocateOutcome>
+  readonly onSelectInput?: (kind: 'skill' | 'plugin', ref: string) => Promise<DesktopSelectionOutcome>
+  readonly onClearInput?: (kind: 'skill' | 'plugin', ref?: string) => Promise<DesktopSelectionOutcome>
 }
 
 function formatDuration(ms: number): string {
@@ -677,12 +697,234 @@ function SideChatsSection({ sideChats }: { readonly sideChats: DesktopSideChats 
   </section>
 }
 
+/**
+ * The cold-archive rail: cold runs, message anchors and the per-request input selections.
+ *
+ * Everything here is a read the user explicitly asks for. Nothing is fetched on mount, because
+ * a background read would make an unasked question look answered. Each action keeps its own
+ * busy key so one slow read cannot disable another, and every non-`read` answer keeps the
+ * service's code on screen — `runs: []` is only "no runs" under `kind: 'read'`.
+ */
+function SessionArchiveSection({
+  runs, anchors, selected, onReadRuns, onMoreRuns, onReadDetail, onReadAnchors, onLocate, onSelect, onClear,
+}: {
+  readonly runs: DesktopRunOutcome | null
+  readonly anchors: DesktopAnchorOutcome | null
+  readonly selected: readonly DesktopSelectedRef[]
+  readonly onReadRuns?: () => Promise<DesktopRunOutcome>
+  readonly onMoreRuns?: (beforeSeq: number) => Promise<DesktopRunOutcome>
+  readonly onReadDetail?: (runSeq: number) => Promise<DesktopRunDetail>
+  readonly onReadAnchors?: () => Promise<DesktopAnchorOutcome>
+  readonly onLocate?: (runSeq: number) => Promise<DesktopAnchorLocateOutcome>
+  readonly onSelect?: (kind: 'skill' | 'plugin', ref: string) => Promise<DesktopSelectionOutcome>
+  readonly onClear?: (kind: 'skill' | 'plugin', ref?: string) => Promise<DesktopSelectionOutcome>
+}): ReactNode {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [detail, setDetail] = useState<DesktopRunDetail | null>(null)
+  const [located, setLocated] = useState<DesktopAnchorLocateOutcome | null>(null)
+  const [note, setNote] = useState('')
+  // The reads live here rather than in the page: a history/anchor answer is this section's own
+  // fact, and hoisting it would make the page re-render every other pane on each keystroke of
+  // a pagination cursor.
+  const [runState, setRunState] = useState<DesktopRunOutcome | null>(runs)
+  const [anchorState, setAnchorState] = useState<DesktopAnchorOutcome | null>(anchors)
+
+  const guarded = async (key: string, run: () => Promise<void>) => {
+    if (busy !== null) return
+    setBusy(key)
+    setNote('')
+    try {
+      await run()
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  const readRuns = () => guarded('runs', async () => {
+    if (onReadRuns === undefined) return
+    const outcome = await onReadRuns()
+    setRunState(outcome)
+    if (outcome.kind === 'unknown') setNote('历史运行读取未完成（网络或超时）——这不表示没有历史。')
+  })
+
+  const moreRuns = (beforeSeq: number) => guarded('more', async () => {
+    if (onMoreRuns === undefined) return
+    const outcome = await onMoreRuns(beforeSeq)
+    // A stale cursor is a determinate answer about the page, not a permanent failure: the
+    // recovery is to re-read from the top, which the button below offers.
+    if (outcome.kind === 'refused' && outcome.code === 'history-cursor-stale') {
+      setNote('这个游标已过期（会话在翻页期间前进过）——请重新从头读取。')
+      return
+    }
+    if (outcome.kind === 'unknown') setNote('继续读取未完成（网络或超时）。')
+    // Append the older page; the cursor and hasMore come from the newest answer.
+    if (outcome.kind === 'read' && runState !== null && runState.kind === 'read') {
+      setRunState({ ...outcome, runs: [...runState.runs, ...outcome.runs] })
+    } else {
+      setRunState(outcome)
+    }
+  })
+
+  const readDetail = (runSeq: number) => guarded(`detail:${String(runSeq)}`, async () => {
+    if (onReadDetail === undefined) return
+    setDetail(await onReadDetail(runSeq))
+  })
+
+  const readAnchors = () => guarded('anchors', async () => {
+    if (onReadAnchors === undefined) return
+    const outcome = await onReadAnchors()
+    setAnchorState(outcome)
+    if (outcome.kind === 'unknown') setNote('锚点读取未完成（网络或超时）。')
+  })
+
+  const locate = (runSeq: number) => guarded(`locate:${String(runSeq)}`, async () => {
+    if (onLocate === undefined) return
+    setLocated(await onLocate(runSeq))
+  })
+
+  const toggleSelection = (kind: 'skill' | 'plugin', ref: string) => guarded(`sel:${ref}`, async () => {
+    const already = selected.some((entry) => entry.kind === kind && entry.ref === ref)
+    const outcome = already
+      ? await onClear?.(kind, ref)
+      : await onSelect?.(kind, ref)
+    if (outcome === undefined) return
+    if (outcome.kind === 'unknown') setNote('选择未确认（网络或超时）——以服务快照为准。')
+    else if (outcome.kind === 'refused') setNote(`选择被拒绝（${outcome.code}）。`)
+  })
+
+  return <section className="session-archive-section" aria-label="会话档案">
+    <strong>会话档案</strong>
+
+    <div className="archive-group">
+      <div className="archive-head">
+        <span>历史运行</span>
+        <button type="button" className="text-button" aria-label="读取历史运行"
+          disabled={busy !== null || onReadRuns === undefined} onClick={() => { void readRuns() }}>
+          {busy === 'runs' ? '读取中…' : '读取历史运行'}
+        </button>
+      </div>
+      {runs === null
+        ? <p className="control-note">尚未读取——历史需要显式读取，不在此处断言有没有。</p>
+        : runs.kind === 'read'
+          ? (runs.runs.length === 0
+            ? <p className="control-note" role="status">没有历史运行。</p>
+            : <>
+              <ul className="archive-runs">{runs.runs.map((run) => <li key={run.runSeq}>
+                <span className="control-item-text">运行 @{String(run.runSeq)}</span>
+                <span className="control-item-badge">{run.provider !== null && run.model !== null ? `${run.provider}/${run.model}` : '未记录请求头模型'}</span>
+                <span className="tool-result-note">{run.endReason ?? (run.endSeq === null ? '进行中' : '已结束')} · {String(run.messages)} 条</span>
+                <button type="button" className="text-button" aria-label={`展开详情 运行 @${String(run.runSeq)}`}
+                  disabled={busy !== null || onReadDetail === undefined}
+                  onClick={() => { void readDetail(run.runSeq) }}>展开详情</button>
+              </li>)}</ul>
+              {runs.hasMore
+                ? <button type="button" className="text-button" aria-label="加载更早运行"
+                  disabled={busy !== null || runs.nextBeforeSeq === null || onMoreRuns === undefined}
+                  onClick={() => { if (runs.nextBeforeSeq !== null) void moreRuns(runs.nextBeforeSeq) }}>加载更早运行</button>
+                : null}
+            </>)
+          : runs.kind === 'no-session'
+            ? <p className="control-note" role="status">当前事项还没有会话。</p>
+            : runs.kind === 'unknown'
+              ? <p className="control-note" role="status">读取未完成——历史未核验。</p>
+              : <p className="control-note" role="status">历史读取被拒绝（{runs.code}）——不据此断言没有历史。</p>}
+    </div>
+
+    {detail !== null
+      ? <div className="archive-group">
+        <div className="archive-head"><span>运行详情</span></div>
+        <RunDetailBody detail={detail} />
+      </div>
+      : null}
+
+    <div className="archive-group">
+      <div className="archive-head">
+        <span>消息锚点</span>
+        <button type="button" className="text-button" aria-label="读取锚点"
+          disabled={busy !== null || onReadAnchors === undefined} onClick={() => { void readAnchors() }}>
+          {busy === 'anchors' ? '读取中…' : '读取锚点'}
+        </button>
+      </div>
+      {anchors === null
+        ? <p className="control-note">尚未读取。</p>
+        : anchors.kind === 'read'
+          ? (anchors.anchors.length === 0
+            ? <p className="control-note" role="status">没有锚点。</p>
+            : <ul className="archive-anchors">{anchors.anchors.map((anchor) => <li key={anchor.runSeq}>
+              <span className="control-item-text">运行 @{String(anchor.runSeq)}{anchor.turn === null ? '' : `·第 ${String(anchor.turn)} 轮`}</span>
+              {anchor.promptPreview !== null ? <span className="tool-result-note">{anchor.promptPreview}</span> : null}
+              <button type="button" className="text-button" aria-label={`定位 运行 @${String(anchor.runSeq)}`}
+                disabled={busy !== null || onLocate === undefined}
+                onClick={() => { void locate(anchor.runSeq) }}>定位到此轮消息</button>
+            </li>)}</ul>)
+          : anchors.kind === 'no-session'
+            ? <p className="control-note" role="status">当前事项还没有会话。</p>
+            : anchors.kind === 'unknown'
+              ? <p className="control-note" role="status">读取未完成——锚点未核验。</p>
+              : <p className="control-note" role="status">锚点不可用（{'code' in anchors ? anchors.code : 'unknown'}）——不据此断言没有锚点。</p>}
+      {located !== null
+        ? <p className="control-note" role="status">{located.kind === 'located'
+          ? `已定位到运行 @${String(located.runSeq)}${located.turn === null ? '' : `·第 ${String(located.turn)} 轮`}${located.promptPreview === null ? '' : `：${located.promptPreview}`}`
+          : located.kind === 'missing' ? `该运行读不到（${located.code}）——列表保持原样。`
+            : located.kind === 'no-session' ? '当前事项还没有会话。'
+              : located.kind === 'unknown' ? '定位未完成（网络或超时）。'
+                : `定位被拒绝（${located.code}）。`}</p>
+        : null}
+    </div>
+
+    <div className="archive-group">
+      <div className="archive-head"><span>本次请求的技能与插件</span></div>
+      <p className="control-note">选择只是随下一次发送携带的引用，不是启用，也不代表能力可用。</p>
+      {selected.length === 0
+        ? <p className="control-note" role="status">当前没有已选引用。</p>
+        : <ul className="archive-selected">{selected.map((entry) => <li key={`${entry.kind}:${entry.ref}`}>
+          <span className="control-item-text">{entry.kind === 'skill' ? '技能' : '插件'} · {entry.ref}</span>
+          <button type="button" className="text-button" aria-label={`清除引用 ${entry.ref}`}
+            disabled={busy !== null || onClear === undefined}
+            onClick={() => { void toggleSelection(entry.kind, entry.ref) }}>清除</button>
+        </li>)}</ul>}
+    </div>
+
+    {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
+  </section>
+}
+
+function RunDetailBody({ detail }: { readonly detail: DesktopRunDetail }): ReactNode {
+  if (detail.kind === 'read') {
+    return <>
+      <p className="tool-result-note">运行 @{String(detail.runSeq)} · {detail.provider !== null && detail.model !== null ? `${detail.provider}/${detail.model}` : '未记录请求头模型'}
+        {detail.retries === null ? '' : ` · 重试 ${String(detail.retries)} 次`}</p>
+      {detail.errorCode !== null
+        ? <p className="control-note" role="status">本轮失败（{detail.errorCode}）{detail.errorMessage === null ? '' : `：${detail.errorMessage}`}</p>
+        : null}
+      {detail.userTexts.length === 0
+        ? <p className="control-note" role="status">该运行没有记录用户输入。</p>
+        : <ol className="archive-user-texts">{detail.userTexts.map((text, index) => <li key={index}>{text}</li>)}</ol>}
+      {detail.outputPreview !== null
+        ? <pre className="archive-output">{detail.outputPreview}{detail.outputTruncated ? '\n…（已截断）' : ''}</pre>
+        : null}
+      {detail.clarifications.length === 0 ? null : <ul className="archive-clarifications">
+        {detail.clarifications.map((item, index) => <li key={index}>
+          <span className="control-item-text">{item.question}</span>
+          <span className="tool-result-note">{item.answered ? `已回答：${item.selected.join('、') || item.custom || '（空）'}` : '未回答'}</span>
+        </li>)}
+      </ul>}
+    </>
+  }
+  if (detail.kind === 'missing') return <p className="control-note" role="status">该运行读不到（{detail.code}）。</p>
+  if (detail.kind === 'no-session') return <p className="control-note" role="status">当前事项还没有会话。</p>
+  if (detail.kind === 'unknown') return <p className="control-note" role="status">读取未完成——详情未核验。</p>
+  return <p className="control-note" role="status">详情读取被拒绝（{detail.code}）。</p>
+}
+
 export function DesktopSessionView({
   title, execution, lastTurnEnd, paused, streamBroken, messages, streaming = null,
   turnProcess, artifacts, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [] },
   terminal = null, toolResults = null, sideChats = null,
   onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
+  runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
+  onReadAnchors, onLocateAnchor, onSelectInput, onClearInput,
 }: DesktopSessionViewProps): ReactNode {
   // ADR-0309 + WP-3e: the four-section right rail is open by default on wide viewports and collapses
   // into a drawer when the viewport is narrow (≤950px); the header button toggles it at any width.
@@ -787,6 +1029,18 @@ export function DesktopSessionView({
         {terminal !== null
           ? <TerminalSection terminal={terminal} {...(onTerminalRead === undefined ? {} : { onRead: onTerminalRead })} />
           : null}
+        <SessionArchiveSection
+          runs={runs}
+          anchors={anchors}
+          selected={selectedInputs}
+          {...(onReadRuns === undefined ? {} : { onReadRuns })}
+          {...(onMoreRuns === undefined ? {} : { onMoreRuns })}
+          {...(onReadRunDetail === undefined ? {} : { onReadDetail: onReadRunDetail })}
+          {...(onReadAnchors === undefined ? {} : { onReadAnchors })}
+          {...(onLocateAnchor === undefined ? {} : { onLocate: onLocateAnchor })}
+          {...(onSelectInput === undefined ? {} : { onSelect: onSelectInput })}
+          {...(onClearInput === undefined ? {} : { onClear: onClearInput })}
+        />
       </div>
       {railVisible
         ? <ArtifactRail

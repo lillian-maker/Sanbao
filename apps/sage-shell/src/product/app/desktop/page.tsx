@@ -31,6 +31,17 @@ import { DesktopSessionView, TurnProcessFooter } from './session-view.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
 import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
 import { readDesktopTerminal } from './terminal.js'
+import {
+  clearDesktopInput,
+  locateDesktopAnchor,
+  readDesktopAnchors,
+  readDesktopRunDetail,
+  readDesktopRuns,
+  selectDesktopInput,
+  type DesktopAnchorOutcome,
+  type DesktopRunOutcome,
+  type DesktopSelectedRef,
+} from './session-family.js'
 
 // P7-O1: how long the desktop keeps re-reading the account after a login click, and how often.
 // Bound mirrors the OIDC consent window (main-side OIDC_LOGIN_TIMEOUT_MS = 5 min); the poll only
@@ -1702,6 +1713,40 @@ export function DesktopPage({
   // authoritative fold (a consumed item vanishes even when its own edit was refused).
   const runSessionControl = (action: () => Promise<SessionControlResult>): Promise<SessionControlResult> =>
     action().then((result) => { refreshNow(); return result })
+  // Cold-archive reads. These are user-initiated only: no effect fetches history on mount,
+  // because an unasked question must not look answered. The page holds the last answer so the
+  // section survives a rail toggle; the section owns its own busy keys.
+  const [runs, setRuns] = useState<DesktopRunOutcome | null>(null)
+  const [anchors, setAnchors] = useState<DesktopAnchorOutcome | null>(null)
+  const [selectedInputs] = useState<readonly DesktopSelectedRef[]>([])
+  const archive = {
+    runs,
+    anchors,
+    selectedInputs,
+    onReadRuns: async () => {
+      const outcome = await readDesktopRuns()
+      setRuns(outcome)
+      return outcome
+    },
+    onMoreRuns: async (beforeSeq: number) => {
+      const outcome = await readDesktopRuns(beforeSeq)
+      // Append the older page only when both sides are real reads; any other answer replaces
+      // the list so the surface never mixes a refusal with previously loaded rows.
+      setRuns((previous) => outcome.kind === 'read' && previous !== null && previous.kind === 'read'
+        ? { ...outcome, runs: [...previous.runs, ...outcome.runs] }
+        : outcome)
+      return outcome
+    },
+    onReadRunDetail: (runSeq: number) => readDesktopRunDetail(runSeq),
+    onReadAnchors: async () => {
+      const outcome = await readDesktopAnchors()
+      setAnchors(outcome)
+      return outcome
+    },
+    onLocateAnchor: (runSeq: number) => locateDesktopAnchor(runSeq),
+    onSelectInput: (kind: 'skill' | 'plugin', ref: string) => selectDesktopInput({ kind, ref }),
+    onClearInput: (kind: 'skill' | 'plugin', ref?: string) => clearDesktopInput(kind, ref),
+  }
   const [accountRead, setAccountRead] = useState<DesktopBootstrapRead | { readonly kind: 'loading' }>({ kind: 'loading' })
   const [accountBusy, setAccountBusy] = useState(false)
   const [loginConverging, setLoginConverging] = useState(false)
@@ -1846,7 +1891,8 @@ export function DesktopPage({
               onArtifactRetry={() => runArtifactAction(retryDesktopArtifact)}
               onArtifactClose={() => runArtifactAction(closeDesktopArtifact)}
               onArtifactFullscreen={(on) => runArtifactAction(() => setDesktopArtifactFullscreen(on))}
-              onArtifactWindow={(action) => runArtifactAction(() => setDesktopArtifactWindow(action))} />)
+              onArtifactWindow={(action) => runArtifactAction(() => setDesktopArtifactWindow(action))}
+              {...archive} />)
           : page === '专家'
             ? <ExpertsPage />
           : page === '扩展'

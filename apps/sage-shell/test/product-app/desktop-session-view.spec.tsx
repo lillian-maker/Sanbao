@@ -216,9 +216,15 @@ describe('desktop session reads source projections instead of prototype observat
     expect(node.textContent).toContain('当前会话尚无可读消息')
     // The ordinary side-panel entry exists on this page (observed); nothing else is synthesized.
     expect(node.querySelector('textarea, input')).toBeNull()
+    // An empty live transcript must not grow a send control or a fabricated action. The cold
+    // archive is the one legal exception: its buttons issue reads the user explicitly asked
+    // for, and it is exactly where a user looks when the live transcript is empty. Name them
+    // precisely — a new unrelated button here should still fail this test.
     const otherButtons = [...node.querySelectorAll('button')]
       .filter((button) => button.getAttribute('aria-label') !== '侧面板')
-    expect(otherButtons).toHaveLength(0)
+      .map((button) => button.getAttribute('aria-label'))
+    expect(otherButtons).toEqual(['读取历史运行', '读取锚点'])
+    expect(node.textContent).toContain('尚未读取')
   })
 })
 
