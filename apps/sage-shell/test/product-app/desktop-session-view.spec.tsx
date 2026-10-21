@@ -117,7 +117,11 @@ describe('desktop session reads source projections instead of prototype observat
     expect(rail).not.toBeNull()
     expect(rail?.textContent).toContain('任务脉络')
     expect(rail?.textContent).toContain('环境信息')
-    expect(rail?.textContent).toContain('尚无观察到产出物')
+    // No `artifacts` prop means the state slot was never read. The rail used to fabricate an
+    // empty `read` here and say 尚无观察到产出物, which claims "there are none" from "we did not
+    // look". Absence of a read and an empty read are different facts and must read differently.
+    expect(rail?.textContent).toContain('产物尚未读取')
+    expect(rail?.textContent).not.toContain('尚无观察到产出物')
     expect(rail?.textContent).toContain('来源读数未接通。')
     const toggle = node.querySelector<HTMLButtonElement>('button[aria-label="侧面板"]')!
     expect(toggle).not.toBeNull()
@@ -128,6 +132,20 @@ describe('desktop session reads source projections instead of prototype observat
     await act(async () => { toggle.click() })
     expect(node.querySelector('.artifact-rail')).not.toBeNull()
     expect(toggle.getAttribute('aria-pressed')).toBe('true')
+  })
+
+  it('says 尚无观察到产出物 only when the slot was read and held no cards', () => {
+    const node = renderSession({ artifacts: { state: 'read', cards: [], preview: { state: 'closed' } } })
+    const rail = node.querySelector('.artifact-rail')
+    expect(rail?.textContent).toContain('尚无观察到产出物')
+    expect(rail?.textContent).not.toContain('产物尚未读取')
+  })
+
+  it('keeps an unavailable artifact slot distinguishable from an empty one', () => {
+    const node = renderSession({ artifacts: { state: 'unavailable', cards: [], preview: { state: 'closed' } } })
+    const rail = node.querySelector('.artifact-rail')
+    expect(rail?.textContent).toContain('产出物读取不可用')
+    expect(rail?.textContent).not.toContain('尚无观察到产出物')
   })
 
   it('renders clarification waits for a display-only consumer without dead controls (WP-3c)', () => {

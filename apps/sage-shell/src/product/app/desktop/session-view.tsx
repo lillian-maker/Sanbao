@@ -14,6 +14,7 @@ import type {
   DesktopSelectionOutcome,
 } from './session-family.js'
 import type { DesktopTerminalRead } from './terminal.js'
+import type { DesktopObserveOutcome } from './run-log.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
 
 export interface DesktopSessionViewProps {
@@ -64,6 +65,10 @@ export interface DesktopSessionViewProps {
   readonly onLocateAnchor?: (runSeq: number) => Promise<DesktopAnchorLocateOutcome>
   readonly onSelectInput?: (kind: 'skill' | 'plugin', ref: string) => Promise<DesktopSelectionOutcome>
   readonly onClearInput?: (kind: 'skill' | 'plugin', ref?: string) => Promise<DesktopSelectionOutcome>
+  /** Ask the service to observe file changes into artifact cards (cards arrive on next state). */
+  readonly onObserve?: () => Promise<DesktopObserveOutcome>
+  readonly observeBusy?: boolean
+  readonly observeNote?: string | null
 }
 
 function formatDuration(ms: number): string {
@@ -195,18 +200,25 @@ function bytesLabel(bytes: number | null): string {
 }
 
 /** ADR-0300 + WP-3e: the four-section right rail — task thread, environment facts, artifacts, and sources. */
-function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow }: {
+function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
   readonly title: string
   readonly turnProcess?: DesktopTurnProcess
   readonly workspace?: { readonly title: string; readonly path: string }
-  readonly artifacts: DesktopArtifacts
+  /** Absent means the state slot was never read — NOT that there are no artifacts. The two
+   *  must never be drawn the same way: an empty list under `read` is a fact, an absent slot
+   *  is an open question. */
+  readonly artifacts?: DesktopArtifacts
   readonly onArtifactOpen?: (artifactId: string) => void
   readonly onArtifactRetry?: () => void
   readonly onArtifactClose?: () => void
   readonly onArtifactFullscreen?: (on: boolean) => void
   readonly onArtifactWindow?: (action: 'open' | 'close') => void
+  /** Ask the service to observe file changes; the cards arrive on the next state read. */
+  readonly onObserve?: () => Promise<DesktopObserveOutcome>
+  readonly observeBusy?: boolean
+  readonly observeNote?: string | null
 }): ReactNode {
-  const preview = artifacts.preview
+  const preview = artifacts?.preview ?? { state: 'closed' as const }
   return <aside className="artifact-rail" aria-label="产出物">
     <section className="rail-section rail-thread" aria-label="任务脉络">
       <h2>任务脉络</h2>
@@ -226,10 +238,21 @@ function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtifactOpen
       <p className="rail-env-row rail-env-unwired">分支与变更读数未接通。</p>
     </section>
     <section className="rail-section rail-artifacts" aria-label="产出">
-      <header className="artifact-rail-header"><strong>产出物</strong></header>
-      {artifacts.cards.length === 0
-        ? <p className="artifact-empty">尚无观察到产出物</p>
-        : artifacts.cards.map((card) => <div className="artifact-card" key={card.artifactId}>
+      <header className="artifact-rail-header">
+        <strong>产出物</strong>
+        {onObserve === undefined ? null : <button className="text-button" aria-label="观察本次运行的文件变化"
+          disabled={observeBusy === true} onClick={() => { void onObserve() }}>
+          {observeBusy === true ? '观察中…' : '观察文件变化'}
+        </button>}
+      </header>
+      {observeNote !== undefined && observeNote !== null ? <p className="artifact-rail-note" role="status">{observeNote}</p> : null}
+      {artifacts === undefined
+        ? <p className="artifact-empty">产物尚未读取——不据此断言没有产出物。</p>
+        : artifacts.state !== 'read'
+          ? <p className="artifact-empty">产出物读取不可用——不据此断言没有产出物。</p>
+          : artifacts.cards.length === 0
+            ? <p className="artifact-empty">尚无观察到产出物</p>
+            : artifacts.cards.map((card) => <div className="artifact-card" key={card.artifactId}>
           <div className="artifact-card-title"><span className="artifact-name">{card.name}</span><span className="artifact-kind">{card.kind}</span></div>
           {card.kind === 'office'
             ? <div className="artifact-kind-note">原格式预览尚未接通</div>
@@ -925,6 +948,7 @@ export function DesktopSessionView({
   onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
   onReadAnchors, onLocateAnchor, onSelectInput, onClearInput,
+  onObserve, observeBusy, observeNote,
 }: DesktopSessionViewProps): ReactNode {
   // ADR-0309 + WP-3e: the four-section right rail is open by default on wide viewports and collapses
   // into a drawer when the viewport is narrow (≤950px); the header button toggles it at any width.
@@ -1047,12 +1071,15 @@ export function DesktopSessionView({
           title={title}
           {...(turnProcess === undefined ? {} : { turnProcess })}
           {...(workspace === undefined ? {} : { workspace })}
-          artifacts={artifacts ?? { state: 'read', cards: [], preview: { state: 'closed' } }}
+          {...(artifacts === undefined ? {} : { artifacts })}
           {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })}
           {...(onArtifactRetry === undefined ? {} : { onArtifactRetry })}
           {...(onArtifactClose === undefined ? {} : { onArtifactClose })}
           {...(onArtifactFullscreen === undefined ? {} : { onArtifactFullscreen })}
           {...(onArtifactWindow === undefined ? {} : { onArtifactWindow })}
+          {...(onObserve === undefined ? {} : { onObserve })}
+          {...(observeBusy === undefined ? {} : { observeBusy })}
+          {...(observeNote === undefined ? {} : { observeNote })}
         />
         : null}
     </div>

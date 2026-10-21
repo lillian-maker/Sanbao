@@ -31,6 +31,7 @@ import { DesktopSessionView, TurnProcessFooter } from './session-view.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
 import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
 import { readDesktopTerminal } from './terminal.js'
+import { observeDesktopArtifacts, type DesktopObserveOutcome } from './run-log.js'
 import {
   clearDesktopInput,
   locateDesktopAnchor,
@@ -1719,6 +1720,30 @@ export function DesktopPage({
   const [runs, setRuns] = useState<DesktopRunOutcome | null>(null)
   const [anchors, setAnchors] = useState<DesktopAnchorOutcome | null>(null)
   const [selectedInputs] = useState<readonly DesktopSelectedRef[]>([])
+  // Observing file changes is a fire-and-refresh: the route answers counts, and the cards
+  // themselves arrive on the next state read. So the note reports the counts, then the
+  // projection is re-read — the rail never invents a card the service did not confirm.
+  const [observeBusy, setObserveBusy] = useState(false)
+  const [observeNote, setObserveNote] = useState<string | null>(null)
+  const runObserve = async (matterRef: string, workspaceRoot: string): Promise<DesktopObserveOutcome> => {
+    if (observeBusy) return { kind: 'refused', code: 'observe-already-running' }
+    setObserveBusy(true)
+    setObserveNote(null)
+    try {
+      const outcome = await observeDesktopArtifacts(matterRef, workspaceRoot)
+      if (outcome.kind === 'observed') {
+        setObserveNote(`已观察 ${String(outcome.observed)} 条文件变化线索，核验后现有 ${String(outcome.cards)} 张产物卡。`)
+        refreshNow()
+      } else if (outcome.kind === 'unknown') {
+        setObserveNote('观察未完成（网络或超时）——产物未核验。')
+      } else {
+        setObserveNote(`观察被拒绝（${outcome.code}）——不据此断言没有产出物。`)
+      }
+      return outcome
+    } finally {
+      setObserveBusy(false)
+    }
+  }
   const archive = {
     runs,
     anchors,
@@ -1892,6 +1917,11 @@ export function DesktopPage({
               onArtifactClose={() => runArtifactAction(closeDesktopArtifact)}
               onArtifactFullscreen={(on) => runArtifactAction(() => setDesktopArtifactFullscreen(on))}
               onArtifactWindow={(action) => runArtifactAction(() => setDesktopArtifactWindow(action))}
+              observeBusy={observeBusy}
+              observeNote={observeNote}
+              {...(boundWorkspace.bound
+                ? { onObserve: () => runObserve(session.context.matterRef, boundWorkspace.path) }
+                : {})}
               {...archive} />)
           : page === '专家'
             ? <ExpertsPage />
