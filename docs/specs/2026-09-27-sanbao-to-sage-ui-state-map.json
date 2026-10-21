@@ -115,9 +115,9 @@
         "verified": 139
       },
       "applicationService": {
-        "blocked": 195,
+        "blocked": 192,
         "not-applicable": 3,
-        "verified": 8
+        "verified": 11
       },
       "hostIntegration": {
         "not-applicable": 8,
@@ -2724,9 +2724,22 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/settings"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "route-matrix",
+              "ref": "apps/sage-shell/src/appservice/route-authority-matrix.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -2742,7 +2755,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the settings entry renders in the R17-C settings shell navigation and lands on its reproduced pane; the write path is not assembled (no DTO/intent/persistence owner yet — nothing records or saves, T13 sub-batches); the local-preference class (not a protected-effect admission batch) owns any eventual store."
+          "入口经 R17-C 设置导航到达语音页，页面经 settings controller 读 GET /.sage/settings 的 voice family（12 键）。旧 blocker 记的「write path is not assembled」已被 GET/POST /.sage/settings 取代。"
         ]
       }
     },
@@ -14785,9 +14798,27 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/settings"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "route-matrix",
+              "ref": "apps/sage-shell/src/appservice/route-authority-matrix.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/settings-routes.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -14803,7 +14834,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the 语音 default page is reproduced — four observed groups / thirteen rows verbatim (QB18-05); no audio or voice machinery exists locally, so every control carries the honest 未接线 state; recording, playback and permission prompts stay untouched (named)."
+          "语音默认页的 12 个偏好键经 GET /.sage/settings 读取、经 POST /.sage/settings 保存（closed parser 拒未知键与越界值）。录音/播报/权限提示仍不接线（各自具名）。"
         ]
       }
     },
@@ -15257,9 +15288,28 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/settings",
+            "POST /.sage/settings"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "route-matrix",
+              "ref": "apps/sage-shell/src/appservice/route-authority-matrix.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/settings-routes.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -15275,7 +15325,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the local draft input reproduces QB19-03 (the observation typed and cleared but never added); 添加 stays disabled by design and nothing is added or persisted — the word store is unassembled (named)."
+          "常用词草稿接 voice.correctionWords：非空时「添加」可用（QB19-03 观测态），点击后 POST voice patch 追加并经 GET 读回验证，成功清空草稿。添加动作的落库效果未在观测中发生；实现依据是 QB19-03 的「输入后添加按钮可用」语义。"
         ]
       }
     },
