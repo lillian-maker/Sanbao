@@ -35,6 +35,7 @@ import { observeDesktopArtifacts, type DesktopObserveOutcome } from './run-log.j
 import { openDesktopExternalLink } from './governance.js'
 import { createDesktopPlan, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
 import { mutateDesktopWorkspace } from './workspace-mutations.js'
+import { pickDesktopAttachments } from './attachments.js'
 import {
   clearDesktopInput,
   locateDesktopAnchor,
@@ -1806,6 +1807,33 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
 }): ReactNode {
   const composing = useRef(false)
   const draftBytes = new TextEncoder().encode(draft).length
+  // Attachment pick. The route opens the OS dialog, so it gets its own long budget and its own
+  // honesty rule: `cancelled` is a user decision (not a failure), and a timeout is `unknown`
+  // because the dialog cannot be aborted from here — main may still seal candidates afterwards.
+  const [pickBusy, setPickBusy] = useState(false)
+  const [pickNote, setPickNote] = useState('')
+  const pickFiles = async (workspaceRoot: string, matterRef: string) => {
+    if (pickBusy) return
+    setPickBusy(true)
+    setPickNote('picking')
+    try {
+      const outcome = await pickDesktopAttachments(workspaceRoot, matterRef)
+      if (outcome.kind === 'picked') {
+        const refused = outcome.refused.length
+        setPickNote(outcome.items.length === 0 && refused === 0
+          ? '没有选中任何文件；草稿已保留。'
+          : `已选择 ${String(outcome.items.length)} 个文件${refused === 0 ? '' : `，${String(refused)} 个被拒绝`}；这些只是候选，尚未上传。`)
+      } else if (outcome.kind === 'cancelled') {
+        setPickNote('已取消选择；没有附加任何内容，草稿已保留。')
+      } else if (outcome.kind === 'unknown') {
+        setPickNote('选择未完成（网络或超时）——候选未核验，请重新读取状态。')
+      } else {
+        setPickNote(`选择被拒绝（${outcome.code}）；没有附加任何内容。`)
+      }
+    } finally {
+      setPickBusy(false)
+    }
+  }
   const submit = () => {
     // P7-O2: `executing` blocks the send on the same terms as `busy`/`uncertain`. The backend
     // already refuses it (`isIdleFirstSend`, session-prompt-dispatch.ts:46 — a running turn makes
@@ -1835,6 +1863,13 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       <div className="composer-toolbar"><div className="composer-tools">
         <ContextMenu notice={setNotice} {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
           {...(matterRef === undefined ? {} : { matterRef })} />
+        {workspaceRoot === undefined || matterRef === undefined
+          ? null
+          : <button type="button" className="text-button" aria-label="附加文件"
+            disabled={pickBusy || pickNote === 'picking'}
+            onClick={() => { void pickFiles(workspaceRoot, matterRef) }}>
+            {pickNote === 'picking' ? '选择中…' : '选择文件'}
+          </button>}
         <ModelSelector controller={modelRoutesController} {...(catalogDefault !== undefined ? { initialDefault: catalogDefault } : {})} />
       </div>
         {executing && <button className="text-button composer-stop-button" aria-label="停止生成" disabled={busy || uncertain} onClick={() => { void onAction('stop') }}>停止生成</button>}
