@@ -374,17 +374,19 @@ describe('the preferences route', () => {
     expect(saved).toEqual([{ theme: 'dark' }])
   })
 
-  it('keeps the write behind the identity freshness gate', () => {
-    // The gate itself runs one line ahead of the route handler in main/index.ts:1594 (an early
-    // return before handleSageServiceRequest), so a stale identity never reaches the parser or
-    // the store. The dispatcher is Electron main code and cannot be executed here; this spec
-    // anchors the predicate that dispatcher consults, and the exempt-set membership is the
-    // negative side: preferences must never be exempt.
-    expect(shouldGateIdentity('/.sage/preferences')).toBe(true)
-    expect(IDENTITY_EXEMPT_PATHS.has('/.sage/preferences')).toBe(false)
-    // Positive control: the recovery/local routes stay exempt — this is a gate, not a blanket.
-    for (const path of ['/.sage/login', '/.sage/logout', '/.sage/bootstrap', '/.sage/device-preferences']) {
-      expect(shouldGateIdentity(path), path).toBe(false)
+  it('stays reachable while signed out, because the write never leaves the local data root', () => {
+    // ADR-0384 (2026-10-21): the write lands only in `<Sage root>/preferences/display.prefs` and
+    // touches no Host, policy, store or matter port, so it belongs to the same local-projection
+    // class as `/.sage/settings`. Before this change the first real DMG-06 acceptance could never
+    // pass `first-save`: the acceptance chain has no login step and a fresh root is signed out.
+    // The gate itself still runs one line ahead of the route handler in main/index.ts:1594 (an
+    // early return before handleSageServiceRequest); this spec anchors the predicate it consults.
+    expect(shouldGateIdentity('/.sage/preferences')).toBe(false)
+    expect(IDENTITY_EXEMPT_PATHS.has('/.sage/preferences')).toBe(true)
+    // Negative control: the exemption must not have widened the gate. Routes that reach the Host,
+    // matter context or session state stay gated for a stale identity.
+    for (const path of ['/.sage/state', '/.sage/session/send', '/.sage/workspace/adopt']) {
+      expect(shouldGateIdentity(path), path).toBe(true)
     }
   })
 

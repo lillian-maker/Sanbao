@@ -23,17 +23,28 @@ describe('identity route gate (A3)', () => {
 
   it('never gates the identity recovery and local-status routes', () => {
     // Login/logout must stay reachable from a signed-out state; bootstrap, device preferences,
-    // the local settings families and the local extensions store are local projections that
-    // must never trigger a network refresh.
+    // the device preference write, the local settings families and the local extensions store
+    // are local projections that must never trigger a network refresh. `/.sage/preferences`
+    // joined on 2026-10-21 (ADR-0384): its write lands only in <Sage root>/preferences/.
     expect([...IDENTITY_EXEMPT_PATHS].sort()).toEqual([
       '/.sage/bootstrap',
       '/.sage/device-preferences',
       '/.sage/extensions',
       '/.sage/login',
       '/.sage/logout',
+      '/.sage/preferences',
       '/.sage/settings',
     ])
     for (const path of IDENTITY_EXEMPT_PATHS) expect(shouldGateIdentity(path)).toBe(false)
+  })
+
+  it('still gates every product route that leaves the local data root', () => {
+    // Negative control for the exemption: adding a local-preference path must not turn the gate
+    // into a blanket. These routes reach the Host, matter context or session state, so a stale
+    // identity must keep stopping them before dispatch.
+    for (const path of ['/.sage/state', '/.sage/session/send', '/.sage/session/resume', '/.sage/workspace/adopt', '/.sage/artifacts/open']) {
+      expect(shouldGateIdentity(path), path).toBe(true)
+    }
   })
 
   it('does not claim paths outside the product service prefix', () => {
