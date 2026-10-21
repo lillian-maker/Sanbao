@@ -13604,6 +13604,59 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0383",
+      "title": "ADR-0383 · applicationService 取证的五条判据与「什么不算证据」",
+      "status": "proposed（2026-10-21，待 owner 审）",
+      "date": "2026-10-21",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "applicationService 取证需逐行满足五条：compliant 路由、真实消费点、测试真驱动、阴性对照、可达渲染器。",
+          "constraints": [
+            "violation and partial routes never count",
+            "the action that produces the state may be non-compliant only when the displayed data comes from a compliant read",
+            "a page-level render gate is not a consumer",
+            "transport stubs are allowed; replacing the route call with an injected port is not",
+            "legacy-only specs (SAGE_APP_BUNDLE) never count"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "十条「什么不算证据」，每条配一个真实反例：注册≠消费、页面级门、相邻状态冒充、violation 写响应、legacy spec、注入式 readState、无阴性对照、fixture/截图/直投事件、未接线文案、当前无 fetch。",
+          "constraints": [
+            "P13.create.empty is the page-gate counterexample",
+            "O01 is the neighbor-route counterexample",
+            "P13.create.ready is the violation-route counterexample",
+            "M01.reply.actions is the unreachable-renderer counterexample"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "链式证据允许分段覆盖，每段须有阳性与阴性，段间靠契约衔接；blocker 必须写明没有端到端测试。",
+          "constraints": [
+            "S10.context.usage is the accepted precedent",
+            "a chain segment without a negative control is not acceptable"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "spec 可达性变化时相关行必须重审；本 ADR 不改变任何现有行；判据变更走 ADR，不走对话。",
+          "constraints": [
+            "new legacy-only specs cannot be cited",
+            "the ADR constrains only future batches"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "2026-10-21 三批 22 行按本判据：可取证 4、消费面不存在/UI 未落地 11、缺读路由 5、页面级门 1、violation 路由 1。剩余 122 条 blocked 先按有无 compliant 路由与真实消费点分栏。",
+          "constraints": [
+            "this ADR loosens no row",
+            "evidencable rows still need a per-row matrix write by the sole writer"
+          ]
+        }
+      ]
     }
   ]
 }

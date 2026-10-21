@@ -115,13 +115,13 @@
         "verified": 132
       },
       "applicationService": {
-        "blocked": 177,
+        "blocked": 174,
         "not-applicable": 14,
-        "verified": 15
+        "verified": 18
       },
       "hostIntegration": {
-        "not-applicable": 15,
-        "pending": 191
+        "not-applicable": 18,
+        "pending": 188
       },
       "electronAcceptance": {
         "not-applicable": 3,
@@ -1200,13 +1200,28 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "the run-review card is served by a read-only main-owned projection: GET /.sage/state terminates in Electron main behind projection-read admission; the card makes no Host or capability call"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -1218,7 +1233,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the review card lives on the new desktop task-monitor page (运行模式): update time from the log's own stamp, the process expansion, outputs from observed artifacts and sources honestly unwired; the 更多操作 menu is minimal (返回任务输入); budget/device/background/context axes stay named unknowns until real readings exist; visualAcceptance pending"
+          "The run-review card is driven end to end by GET /.sage/state: desktop-client.spec.ts:187-201 drives the real state read and asserts durationMs/iterations from the payload, :206-212 carries the aborted-vs-completed negative control, and desktop-session.spec.tsx:353-375 renders the card (更新于 / 耗时 12s / 3 步) plus the honest no-output and unavailable branches. applicationService verified; electronAcceptance/visualAcceptance still pending."
         ]
       }
     },
@@ -1278,13 +1293,28 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/session-channel.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "the context-usage chip is served by a read-only main-owned projection: GET /.sage/state terminates in Electron main; the chip makes no Host or capability call"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -1296,7 +1326,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the occupancy chip renders the host’s own contextPressure projection (percent = pressure/window); whether the real host delivers snapshot.projections is verified on-device; 明细（context breakdown）与压缩（compaction）未复刻——row notes 亦未观测该两面；applicationService/hostIntegration/visualAcceptance still pending"
+          "The composer context-usage chip reads the state projection: session.ts:604 parses channel.contextUsage through parseContextUsage (:284-292, integer and window>0, else null), and desktop-session.spec.tsx:343-350 renders 上下文 15% from 12000/80000 with a no-value negative case; session-channel.spec.ts:122-139 covers the host-frame to fold seam with four inputs including malformed and half values. Three segments each carry a negative control, but no single test carries `contextUsage` from the `GET /.sage/state` payload all the way to `the composer chip` — the seam rests on the contract, not on a test. applicationService verified on chained evidence; electronAcceptance/visualAcceptance still pending."
         ]
       }
     },
@@ -10550,13 +10580,23 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "POST /.sage/workspace/files/candidates"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-files-menu.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "the file-candidate menu is served by a read-only main-owned projection: POST /.sage/workspace/files/candidates terminates in Electron main; the menu makes no Host or capability call"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -10568,7 +10608,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the submenu consumes the real T03 candidates route (workspace root from the session default link); the local substring filter is an implementation inference — the observation verified no filtering behavior at all; selecting a file answers a named refusal (attachment path not assembled); byte/size display not observed; no-session keeps the legacy honest notice; visualAcceptance pending"
+          "The 添加上下文 → 工作区文件 submenu reads the real candidate route: page.tsx:1511 calls listDesktopFileCandidates and page.tsx:1571-1585 renders the loading / refused / read three-state from the response. desktop-files-menu.spec.tsx stubs fetch, asserts the exact route and method, and carries negative controls for the refused state and the epoch guard. applicationService verified on a compliant read-only route; electronAcceptance/visualAcceptance still pending."
         ]
       }
     },
