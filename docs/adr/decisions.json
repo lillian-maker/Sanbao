@@ -13545,6 +13545,65 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0382",
+      "title": "ADR-0382 · applicationService 的 not-applicable 判据——按状态定义判，不按今天的实现判",
+      "status": "proposed（2026-10-21，待 owner 审）",
+      "date": "2026-10-21",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "applicationService 记 not-applicable 需逐行满足五条：定义闭合、数值来源闭合、退出效应为空、参考产品同构、不得为满足维度新建路由。判据作用于状态定义，不作用于当前实现。",
+          "constraints": [
+            "per-row check required",
+            "source.notes must carry explicit unsaved/discard semantics",
+            "every displayed value must come from a compile-time constant or ephemeral renderer state",
+            "the reference product must also keep the state local",
+            "no route may be added solely to satisfy the dimension"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "四类理由不得用作 N/A 判据：当前无 fetch、实现成本、设置页/入口页身份、页面文案写未接线。",
+          "constraints": [
+            "entry rows inherit their pane read route instead",
+            "未接线 is an implementation state, not a definition state"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "与 ADR-0379 D2 同构（条件句前件为假），但证据位置、前件翻转方向与风险面不同；本条必须写死重入触发条件。",
+          "constraints": [
+            "D2 reads routeRefs; this ADR reads source.notes and call sites",
+            "provider landing flips the antecedent silently, so D5 is mandatory"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "2026-10-21 分栏的 5 条 B 栏行（shortcuts.default/search.empty/search.voice、mode.default、task-monitor.default）按 D1 逐行核后均不合格，保持 blocked。",
+          "constraints": [
+            "their observed definitions contain user configuration values",
+            "missing provider is not a false antecedent"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "N/A 行在五种情形下必须回到 blocked：notes 改持久语义、同族 provider/route 落地、UI 新增相关控件、参考产品新观察显示持久化、审计发现 rationale 不再成立。",
+          "constraints": [
+            "re-scan a family's N/A rows whenever a new provider lands in it",
+            "per-row rationale must name why the state needs no service"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "影响面：上界 2 条（clarification.waiting / reply.actions），人工核后均不合格；预计本 ADR 不放宽任何行。",
+          "constraints": [
+            "method is documented and repeatable",
+            "the estimate is an upper bound, not a target"
+          ]
+        }
+      ]
     }
   ]
 }

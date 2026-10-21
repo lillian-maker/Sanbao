@@ -111,8 +111,8 @@
       },
       "ui": {
         "not-applicable": 3,
-        "pending": 64,
-        "verified": 139
+        "pending": 65,
+        "verified": 138
       },
       "applicationService": {
         "blocked": 177,
@@ -1122,14 +1122,8 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
         "applicability": "required",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "pending",
+          "evidenceRefs": []
         },
         "applicationService": {
           "status": "blocked",
@@ -1150,7 +1144,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "Sage 已实现的回复动作（复制/引用/确定失败重试，只提供已核实动作）与后续建议 chip（只填输入不发送）已由 tracked 测试句级覆盖；原产品观察中的评价/分支/更多操作未实现，不冒充对齐，hostIntegration/visualAcceptance 仍 pending。"
+          "The ui evidence was session-region.spec.tsx alone, which mounts SessionRegion from product/app/main.tsx. That bundle (SAGE_APP_BUNDLE) is unreachable in the shipped window: dsh-app://app/index.html is served by serveDesktopDocument with SAGE_DESKTOP_BUNDLE, /.sage/* is consumed by the service layer before the host.fetch fallback, and every other path 404s — so the host.fetch branch at main/index.ts:1629 never evaluates. The default desktop renderer also has no reply-actions menu (page.tsx:1793-1795 only fills the draft from a suggestion). Precondition: implement reply actions in the desktop renderer, then re-evidence. applicationService stays blocked: POST /.sage/action-items is direct-provider-bypass and POST /.sage/session/edits is post-send editing, not a reply-actions menu."
         ]
       }
     },
