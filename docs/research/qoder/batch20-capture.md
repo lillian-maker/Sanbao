@@ -32,4 +32,4 @@
 
 ## Laya辅助
 
-用户明确要求使用外层Sanbao项目 `.codex/tools/laya-sanbao.py`。脚本与其README已读；它提供任务分流、证据来源和误报风险辅助，不能替代原生观察或授予操作权限。`route-only`只确认checkpoint选择，不能当成业务分类；本轮一次已缓存multilingual离线推理exit 0，36.215秒完成；HF/Transformers离线、禁隐式token与遥测，进程内socket审计计数0（不是系统抓包）。输出倾向qoder_capture／original_qoder_ui；工作分类confidence低，风险评分偏medium，不能作为降低证据要求的依据。未下载、安装或调用外部模型API。实际参数、模型身份、输入输出及限制见[辅助审计](../../../apps/sanbao-prototype/output/playwright/batch20/laya-audit.json)和[预测结果](../../../apps/sanbao-prototype/output/playwright/batch20/laya-predict.json)。helper默认route输出repo为null的字典读取显示问题已记录，未在本批改工具。所有输入限定为本次任务描述，不传入用户对话、凭据或原生私人内容。
+用户明确要求使用外层Sanbao项目 `.codex/tools/laya-sanbao.py`。脚本与其README已读；它提供任务分流、证据来源和误报风险辅助，不能替代原生观察或授予操作权限。`route-only`只确认checkpoint选择，不能当成业务分类；本轮一次已缓存multilingual离线推理exit 0，36.215秒完成；HF/Transformers离线、禁隐式token与遥测，进程内socket审计计数0（不是系统抓包）。输出倾向qoder_capture／original_qoder_ui；工作分类confidence低，风险评分偏medium，不能作为降低证据要求的依据。未下载、安装或调用外部模型API。实际参数、模型身份、输入输出及限制见辅助审计和预测结果。helper默认route输出repo为null的字典读取显示问题已记录，未在本批改工具。所有输入限定为本次任务描述，不传入用户对话、凭据或原生私人内容。

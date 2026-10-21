@@ -67,4 +67,4 @@
 
 下一批按语音余分支（输入设备、实时语音修改入口、词汇草稿／取消）与模型等未采设置默认页继续；保存、权限授予、录音和真实提交需各自范围判断。常规／监控菜单及编辑余分支继续留在TODO，不因下半图像补齐关闭整页。
 
-Figma同版本Frame、本地原图包、像素校准、DSH Host、DMG、iOS及ZIP基线迁移未在本批执行。实现验证结果以[Batch18回执](batch18-implementation-receipt.md)为准，历史[Batch17](batch17-implementation-receipt.md)保持原样。
+Figma同版本Frame、本地原图包、像素校准、DSH Host、DMG、iOS及ZIP基线迁移未在本批执行。实现验证结果以Batch18回执为准，历史Batch17保持原样。

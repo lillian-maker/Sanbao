@@ -12,7 +12,7 @@ source: ai
 
 # applicationService 取证的五条判据与已判行归属
 
-对应 ADR：[ADR-0383](../../adr/ADR-0383.md)。本文是可执行清单；规范措辞以 ADR 为准。
+对应 ADR：[ADR-0383](../../../adr/ADR-0383.md)。本文是可执行清单；规范措辞以 ADR 为准。
 
 ## Problem
 
@@ -29,7 +29,7 @@ source: ai
 
 ## Decision
 
-采用 [ADR-0383](../../adr/ADR-0383.md) 的 D1 五条判据、D2 十条反例、D3 链式证据边界。
+采用 [ADR-0383](../../../adr/ADR-0383.md) 的 D1 五条判据、D2 十条反例、D3 链式证据边界。
 
 ### 判据速查（逐行全部成立才可取证）
 

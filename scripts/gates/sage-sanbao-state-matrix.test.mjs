@@ -50,8 +50,8 @@ const trackedEvidence = dimension => [{
 // The baseline used to carry `integrated: 0`; that stopped being true on 2026-10-21 when the
 // first 8 P06 appearance rows completed all five dimensions (ADR-0379 D3 owner signoff). The
 // invariant worth pinning is narrower and still strict: the tracked matrix validates, and the
-// only integrated rows are the signed-off appearance ones — an appearance.entry slipping in
-// would mean a row was integrated without its applicationService/electronAcceptance.
+// only integrated rows are the signed-off P06 rows — appearance plus voice. The voice 3 rows
+// were integrated later the same day (ADR-0385), bringing the count to 11.
 const INTEGRATED_BASELINE = [
   'QDR.P06.settings.appearance.default',
   'QDR.P06.settings.appearance.color-mode.open',
@@ -61,6 +61,9 @@ const INTEGRATED_BASELINE = [
   'QDR.P06.settings.appearance.content-width.open',
   'QDR.P06.settings.appearance.file-icons.open',
   'QDR.P06.settings.appearance.icon-appearance.open',
+  'QDR.P06.settings.voice.default',
+  'QDR.P06.settings.voice.entry',
+  'QDR.P06.settings.voice.word.draft',
 ]
 
 test('tracked baseline is exactly 206 rows and the only integrated rows are the signed-off appearance ones', () => {
