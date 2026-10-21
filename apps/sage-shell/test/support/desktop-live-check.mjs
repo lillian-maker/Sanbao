@@ -13,8 +13,8 @@ while (arguments_.length > 0) {
   else if (argument === '--expected') expectedPath = arguments_.shift()
   else throw new Error(`Unknown argument: ${argument}`)
 }
-if (!out || !['baseline', 'first-save', 'restart', 'voice'].includes(phase)) {
-  throw new Error('Usage: node desktop-live-check.mjs <evidence-dir> [cdp-port] [--phase baseline|first-save|restart|voice] [--expected <first-save-result.json>]')
+if (!out || !['baseline', 'first-save', 'restart', 'voice', 'knowledge'].includes(phase)) {
+  throw new Error('Usage: node desktop-live-check.mjs <evidence-dir> [cdp-port] [--phase baseline|first-save|restart|voice|knowledge] [--expected <first-save-result.json>]')
 }
 if (phase === 'restart' && expectedPath === undefined) throw new Error('--expected is required for restart')
 if (phase !== 'restart' && expectedPath !== undefined) throw new Error('--expected is only valid for restart')
@@ -53,6 +53,7 @@ const voicePaneSelector = 'section.settings-observed[aria-label="语音"]'
 const phaseWritePaths = {
   baseline: ['/.sage/search'],
   voice: ['/.sage/settings'],
+  knowledge: [],
 }
 mkdirSync(out, { recursive: true })
 const pages = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) }).then(response => response.json())
@@ -619,6 +620,118 @@ try {
     const allowedVoiceWrites = phaseWritePaths.voice
     assert.equal(requests.filter(request => request.method !== 'GET' && request.method !== 'HEAD'
       && !allowedVoiceWrites.includes(request.pathname)).length, 0, 'voice phase must not issue unplanned non-GET requests')
+  }
+
+  if (phase === 'knowledge') {
+    // The shared prefix already opened 账号与设置. The product sidebar is still present; the
+    // knowledge centre is its own page. Do NOT wait for `[data-desktop-read]` here: that node is
+    // composer-only (page.tsx gates it on composerSurface), so it never appears inside settings.
+    await click('button[aria-label="知识中心"]')
+    await waitFor("!!document.querySelector('section[aria-label=\"知识中心\"]')")
+
+    // Authoritative read first. On the packaged acceptance path the app is signed out and
+    // `/.sage/state` is identity-gated (`identity-route-gate.ts` exempts only login/logout/
+    // bootstrap/device-preferences; ADR-0384 added preferences). The knowledge readout rides the
+    // state envelope, so a denial here is an acceptance blocker — not a knowledge-store failure.
+    const fetched = await evaluate(`fetch('/.sage/state',{cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))`)
+    assert.equal(fetched.status, 200)
+    const body = fetched.body
+    const readout = body !== null && typeof body === 'object'
+      && body.readout !== null && typeof body.readout === 'object'
+      && body.readout.knowledge !== undefined
+      ? body.readout.knowledge
+      : undefined
+    evidence.reads.knowledgeState = readout === undefined
+      ? {
+        status: fetched.status,
+        code: typeof body?.code === 'string' ? body.code : null,
+        stage: typeof body?.stage === 'string' ? body.stage : null,
+      }
+      : { status: fetched.status, knowledge: readout }
+
+    // Read the pane only after the authoritative DTO, so a state mismatch is visible as data.
+    const pane = await evaluate(`(() => {
+      const page = document.querySelector('section[aria-label="知识中心"]')
+      if (!page) return null
+      const rows = [...page.querySelectorAll('[data-knowledge-base-id]')].map(row => ({
+        id: row.getAttribute('data-knowledge-base-id'),
+        name: row.querySelector('.knowledge-base-name')?.textContent ?? null,
+        path: row.querySelector('.knowledge-base-path')?.textContent ?? null,
+      }))
+      return {
+        rows,
+        hasList: page.querySelector('ul[aria-label="知识库列表"]') !== null,
+        hasEmpty: page.textContent.includes('暂无知识库'),
+        hasUnavailable: page.textContent.includes('知识库服务未接通'),
+        statusText: page.querySelector('.empty-card p[role="status"]')?.textContent ?? null,
+        tabs: [...page.querySelectorAll('[role="tab"]')].map(tab => tab.getAttribute('aria-label')),
+        repoWikiConfig: page.querySelector('section.repo-wiki-config') !== null,
+      }
+    })()`)
+    evidence.reads.knowledgePane = pane
+    assert.notEqual(pane, null, 'knowledge centre section must render')
+
+    if (readout === undefined) {
+      // The state route answered a denial or carried no knowledge slot. Record the exact refusal
+      // and the pane's actual fallback; do not pretend the empty store was observed.
+      assert.equal(pane.hasUnavailable, true, 'a blocked state must render the named fallback')
+      assert.equal(pane.hasEmpty, false, 'a blocked state must not be worded as an empty store')
+      throw new Error(
+        `knowledge read is unavailable on the acceptance path: ${evidence.reads.knowledgeState.code ?? 'no-readout'}`
+        + `/${evidence.reads.knowledgeState.stage ?? 'unknown'} — the empty/base states cannot be verified until the state read is admitted`,
+      )
+    }
+
+    assert.ok(readout.state === 'read' || readout.state === 'unavailable', 'readout.knowledge must be read or unavailable')
+    if (readout.state === 'unavailable') {
+      assert.equal(pane.hasUnavailable, true, 'store-unavailable must render the named reason')
+      assert.equal(pane.hasEmpty, false, 'store-unavailable must not be worded as an empty store')
+      assert.equal(pane.rows.length, 0)
+      assert.equal(pane.hasList, false)
+    } else if (readout.bases.length === 0) {
+      assert.equal(pane.hasEmpty, true, 'an empty index must render 暂无知识库')
+      assert.equal(pane.hasUnavailable, false, 'an empty index must not render 未接通')
+      assert.equal(pane.rows.length, 0)
+      assert.equal(pane.hasList, false)
+    } else {
+      assert.equal(pane.hasEmpty, false, 'a populated index must not render 暂无知识库')
+      assert.equal(pane.hasUnavailable, false, 'a populated index must not render 未接通')
+      assert.equal(pane.rows.length, readout.bases.length)
+      assert.deepEqual(pane.rows.map(row => row.id), readout.bases.map(base => base.baseId))
+      assert.deepEqual(pane.rows.map(row => row.name), readout.bases.map(base => base.name))
+      assert.deepEqual(pane.rows.map(row => row.path), readout.bases.map(base => base.path))
+    }
+
+    // Repo Wiki half: the shell and the DTO projection. The current UI does not render the
+    // project rows, so this phase asserts the shell, not an invented project list.
+    await click('button[role="tab"][aria-label="Repo Wiki"]')
+    await waitFor("document.querySelector('section.repo-wiki-config') !== null")
+    evidence.reads.knowledgeRepoWiki = await evaluate(`(() => {
+      const page = document.querySelector('section[aria-label="知识中心"]')
+      return {
+        config: !!page.querySelector('section.repo-wiki-config'),
+        directory: !!page.querySelector('aside.repo-wiki-directory'),
+        filters: [...page.querySelectorAll('[aria-label="Repo Wiki 筛选"] button')].map(node => node.textContent),
+      }
+    })()`)
+    assert.equal(evidence.reads.knowledgeRepoWiki.config, true)
+    assert.equal(evidence.reads.knowledgeRepoWiki.directory, true)
+    assert.deepEqual(evidence.reads.knowledgeRepoWiki.filters, ['全部', '已生成', '未生成'])
+    evidence.reads.knowledgeRepoWiki.projects = readout.repoWiki?.projects ?? []
+
+    // Restore the knowledge tab and capture the three acceptance widths.
+    await click('button[role="tab"][aria-label="知识库"]')
+    evidence.reads.knowledgeGeometry = []
+    for (const width of [1440, 660, 320]) {
+      await viewport(width)
+      const geometry = await evaluate(`({width:innerWidth,scroll:document.documentElement.scrollWidth,page:document.querySelector('section[aria-label="知识中心"]')?.getBoundingClientRect().width})`)
+      evidence.reads.knowledgeGeometry.push(geometry)
+      assert.ok(geometry.scroll <= geometry.width + 1, `knowledge horizontal reflow at ${width}`)
+      await screenshot(`knowledge-${width}.png`, true)
+    }
+    const allowedKnowledgeWrites = phaseWritePaths.knowledge
+    assert.equal(requests.filter(request => request.method !== 'GET' && request.method !== 'HEAD'
+      && !allowedKnowledgeWrites.includes(request.pathname)).length, 0, 'knowledge phase must not issue unplanned non-GET requests')
   }
 
   assert.deepEqual(exceptions, [])
