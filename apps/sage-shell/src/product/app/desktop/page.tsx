@@ -33,6 +33,7 @@ import { answerDesktopApproval, answerDesktopClarification, editPendingInput, ed
 import { readDesktopTerminal } from './terminal.js'
 import { observeDesktopArtifacts, type DesktopObserveOutcome } from './run-log.js'
 import { openDesktopExternalLink } from './governance.js'
+import { createDesktopPlan, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
 import {
   clearDesktopInput,
   locateDesktopAnchor,
@@ -719,12 +720,80 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
   </section>
 }
 
-function MonitorPage({ state, session, artifacts, plans, navigate }: {
+/**
+ * The plan write panel. Three acts and nothing more:
+ *   create  — mints a draft; the service judges title/steps, so bounds are mirrored locally
+ *   accept  — records a receipt; `accepted` is NOT execution, and the copy says so
+ *   prepare — mints one confirmation card for a ready step; a card is not a run either
+ *
+ * `execute-step` is deliberately absent: main injects `planExecuteStep` but `createPlans` never
+ * receives an executor, so every call answers `step-execution-unavailable`. Rendering a button
+ * that can only fail would be a dead control wearing an action's clothes.
+ */
+function PlanWritePanel({ matterRef, onChanged }: {
+  readonly matterRef?: string
+  readonly onChanged?: () => void
+}): ReactNode {
+  const [title, setTitle] = useState('')
+  const [steps, setSteps] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+  const [card, setCard] = useState<{ readonly planId: string, readonly stepNo: number, readonly card: DesktopPlanStepCard } | null>(null)
+
+  const submit = () => {
+    if (busy) return
+    if (matterRef === undefined) { setNote('尚未绑定事项——计划写在事项上，先选择或创建一个事项。'); return }
+    const rows = steps.split('\n').map((line) => line.trim()).filter((line) => line !== '')
+    if (title.trim() === '' || rows.length === 0) { setNote('标题与至少一步是必填的。'); return }
+    setBusy(true); setNote('')
+    void createDesktopPlan({ matterRef, title: title.trim(), steps: rows }).then((outcome) => {
+      setBusy(false)
+      if (outcome.kind === 'ok') {
+        setNote(`已形成草稿计划（${outcome.planId}）；接受它只记回执，不等于执行。`)
+        setTitle(''); setSteps('')
+        onChanged?.()
+      } else if (outcome.kind === 'unknown') {
+        setNote('形成计划未完成（网络或超时）——不要重复提交，先重新读取。')
+      } else {
+        setNote(`形成计划被拒绝（${outcome.code}）。`)
+      }
+    })
+  }
+
+  return <section className="plan-write" aria-label="计划编写">
+    <h2>形成计划</h2>
+    <label>标题<input type="text" aria-label="计划标题" value={title} disabled={busy}
+      onChange={(event) => setTitle(event.target.value)} maxLength={200} /></label>
+    <label>步骤（每行一步）<textarea aria-label="计划步骤输入" value={steps} disabled={busy}
+      onChange={(event) => setSteps(event.target.value)} rows={3} /></label>
+    <div className="plan-write-actions">
+      <button type="button" className="text-button" aria-label="形成方案" disabled={busy || matterRef === undefined}
+        onClick={submit}>{busy ? '提交中…' : '形成方案'}</button>
+    </div>
+    {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
+    {card !== null
+      ? <div className="plan-step-card" aria-label="步骤确认卡">
+        <strong>步骤 {String(card.stepNo)} 的确认卡</strong>
+        <p className="control-note">对象：{card.card.target.matterRef} · 修订 {card.card.target.revisionRef}</p>
+        <p className="control-note">动作：{card.card.action.type}（范围 {card.card.action.scope}）</p>
+        <p className="control-note">{card.card.resources.map((resource) => `资源 ${resource.kind}：${resource.state === 'selected' ? (resource.ref ?? '已选') : '未选'}`).join('；')}</p>
+        <p className="control-note">{card.card.prerequisites.map((item) => `前提 ${item.name}：${item.state === 'met' ? '已满足' : '未知'}`).join('；')}</p>
+        <p className="control-note">费用影响：{card.card.costEstimate.state === 'unavailable' ? '无法预估' : card.card.costEstimate.note}</p>
+        {/* `effect: 'not-yet-happened'` is the service's own word: the card exists, the step did not run. */}
+        <p className="control-note" role="status">此卡只表示「尚未发生」；执行未接线（step-execution-unavailable），不提供执行按钮。</p>
+      </div>
+      : null}
+  </section>
+}
+
+function MonitorPage({ state, session, artifacts, plans, navigate, onPlansChanged, onPrepareStep }: {
   readonly state: DesktopReadState
   readonly session?: DesktopSession
   readonly artifacts?: DesktopArtifacts
   readonly plans?: DesktopPlans | null
   readonly navigate: (page: Page) => void
+  readonly onPlansChanged?: () => void
+  readonly onPrepareStep?: (planId: string, stepNo: number) => Promise<DesktopPlanStepOutcome>
 }): ReactNode {
   const monitor = state.kind === 'read' ? state.monitor : undefined
   const stepsLabel = monitor === undefined || monitor.steps.state === 'unavailable'
@@ -745,6 +814,8 @@ function MonitorPage({ state, session, artifacts, plans, navigate }: {
         {axis.name}：{axis.state === 'unknown' ? `未知（${axis.reason}）` : `${axis.state}（${axis.reason}）`}
       </p>)}
     </div>
+    <PlanWritePanel {...(session === undefined ? {} : { matterRef: session.context.matterRef })}
+      {...(onPlansChanged === undefined ? {} : { onChanged: onPlansChanged })} />
     {plans !== undefined && plans !== null
       ? <section className="plans-roster" aria-label="计划步骤">
         <h2>计划步骤</h2>
