@@ -115,9 +115,9 @@
         "verified": 132
       },
       "applicationService": {
-        "blocked": 174,
+        "blocked": 179,
         "not-applicable": 14,
-        "verified": 18
+        "verified": 13
       },
       "hostIntegration": {
         "not-applicable": 18,
@@ -1200,22 +1200,9 @@
           ]
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/state"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "blocked",
+          "routeRefs": [],
+          "evidenceRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
@@ -1233,7 +1220,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "The run-review card is driven end to end by GET /.sage/state: desktop-client.spec.ts:187-201 drives the real state read and asserts durationMs/iterations from the payload, :206-212 carries the aborted-vs-completed negative control, and desktop-session.spec.tsx:353-375 renders the card (更新于 / 耗时 12s / 3 步) plus the honest no-output and unavailable branches. applicationService verified; electronAcceptance/visualAcceptance still pending."
+          "applicationService downgraded 2026-10-21 after an adversarial audit. The client half does drive GET /.sage/state (desktop-client.spec.ts:187-212, with an aborted-vs-completed negative control), but the render half is desktop-session.spec.tsx:34-51, which injects readState wholesale (ADR-0383 D1#3 excludes that), and no test carries the payload from the route into the card. ADR-0383 D3 allows chained evidence only when every segment has its own negative control and the blocker states the seam — the render segment has none and the previous blocker claimed \"driven end to end\", which was wrong. Re-earn with a test that drives readDesktopState and renders the card from its result."
         ]
       }
     },
@@ -2330,22 +2317,9 @@
           ]
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/settings-routes.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "blocked",
+          "routeRefs": [],
+          "evidenceRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
@@ -2363,7 +2337,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the settings nav entry renders in the R17-A shell and lands on the general pane, which consumes GET /.sage/settings (family=general, read-only). The nine general keys are always null today because no writer exists: this evidence proves the read path and the pane consumption, NOT that any switch works. The write face stays closed — POST family=general answers 400. electronAcceptance/visualAcceptance still pending."
+          "applicationService downgraded 2026-10-21 after an adversarial audit. The entry is a navigation button from the constant PANES table (settings-view.tsx:1254); GET /.sage/settings only moves the pane header copy, and the nine general values have no renderer consumer anywhere in src. That is the ADR-0383 D2.3 shape (a neighbouring state route standing in for this row), identical to the O01.context.menu.open precedent. The cited render tests never pass a settings controller (they take the settings===undefined branch), so no test drives the route for this row. Re-earn by giving the entry its own observable dependence on a route response."
         ]
       }
     },
@@ -2669,22 +2643,9 @@
           ]
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/device-preferences"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-entries.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "blocked",
+          "routeRefs": [],
+          "evidenceRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
@@ -2702,7 +2663,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the appearance nav entry renders in the R17-A shell and lands on the appearance pane, whose read is GET /.sage/device-preferences; the entry itself issues no request — this evidence is the pane registered route, per the voice.entry precedent. The eight appearance rows behind it are already integrated; electronAcceptance/visualAcceptance for the entry stay pending."
+          "applicationService downgraded 2026-10-21 after an adversarial audit. The entry renders from the constant PANES table and issues no request of its own; the previous blocker and notApplicableRationale both said so (\"the entry itself issues no request\"), which means the route ref was borrowed from the pane. The two cited specs never click a settings entry, and desktop-settings-entries.spec.tsx injects an unavailable controller outright (ADR-0383 D1#3). The voice.entry precedent cited at promotion time is older than ADR-0383 and ADR-0383 D4 says such stock is not a licence for new promotions. Re-earn with an entry-level test that drives a real route."
         ]
       }
     },
@@ -2771,13 +2732,8 @@
           ],
           "evidenceRefs": [
             {
-              "kind": "route-matrix",
-              "ref": "apps/sage-shell/src/appservice/route-authority-matrix.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-21-dmg09-voice-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -2804,7 +2760,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "Packaged acceptance 2026-10-21 (dmg09): a signed DMG was installed and launched on a fresh root, the settings entry opened, and the voice pane was reached by the real navigation (账号与设置 → 设置项 语音) — pane heading 语音, four observed groups, 13 rows. The same run restarted on the same root and read the same preferences. visualAcceptance stays pending until owner signoff."
+          "The route is used by the shipped UI, proven by the packaged acceptance run rather than by the injected-controller test previously cited: dmg09 navigated 账号与设置 → 设置项 语音 in a real window and the pane then served itself from GET /.sage/settings. The unit test still proves the read happens on open, but it injects a fake controller (ADR-0383 D1#3), so the acceptance reading is the verification evidence. Blocked only on visualAcceptance."
         ]
       }
     },
@@ -11582,22 +11538,9 @@
           ]
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/extensions"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/extensions-routes.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-extensions.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "blocked",
+          "routeRefs": [],
+          "evidenceRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
@@ -11615,7 +11558,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the plugin tab reads the real instance-local declaration layer through GET /.sage/extensions and renders the observed empty copy with a numeric 0 count. The other three categories answer their own named extensions-home-absent rather than a fabricated empty. electronAcceptance/visualAcceptance still pending."
+          "applicationService downgraded 2026-10-21 after an adversarial audit. desktop-extensions.spec.tsx:198-206 builds a stub ExtensionsController and passes it in; classifyExtensionsRead/readExtensions never execute in any test, so the DTO→read classification segment has no coverage. The render also checks only pluginsCategory.state==='read', never count===0, and never renders a non-empty read, so there is no negative control that would catch a non-empty store showing the empty copy. extensions-routes.spec.ts covers store→DTO only. Re-earn with a render test that drives the real controller through a stubbed fetch and asserts both the empty and the non-empty branch."
         ]
       }
     },
@@ -14313,22 +14256,9 @@
           ]
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/settings"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/settings-routes.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "blocked",
+          "routeRefs": [],
+          "evidenceRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
@@ -14346,7 +14276,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the general pane (19 observed rows, four groups) keeps its structure with no control and now consumes the general family of GET /.sage/settings. Header copy states the read state in three branches. The nine general keys are always null because no writer exists — this proves the read and the pane consumption, not that any switch works. electronAcceptance/visualAcceptance still pending."
+          "applicationService downgraded 2026-10-21 after an adversarial audit. The render test cited (desktop-settings-r17c.spec.tsx:141-158) injects a hand-written fake SettingsController, and createSettingsController is never instantiated anywhere under test/. The pane header copy has three states and no test hits any of them, so the read/unavailable distinction has no negative control. Re-earn with a render test that drives the real controller against a stubbed fetch and asserts the header copy across the read and unavailable branches."
         ]
       }
     },
@@ -14959,18 +14889,8 @@
           ],
           "evidenceRefs": [
             {
-              "kind": "route-matrix",
-              "ref": "apps/sage-shell/src/appservice/route-authority-matrix.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/settings-routes.spec.ts",
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-21-dmg09-voice-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -14997,7 +14917,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "Packaged acceptance 2026-10-21 (dmg09): the voice pane rendered all four observed groups and 13 rows from GET /.sage/settings in a real default BrowserWindow, with the header copy stating the draft is saved by the local settings store. Geometry was captured at 1440/660/320 with no horizontal reflow at any width. visualAcceptance stays pending until owner signoff."
+          "The route is used by the shipped UI, proven by dmg09: the voice pane rendered its four groups and 13 rows in a real window while the header copy moved to the read state, and the run recorded the authoritative family over GET /.sage/settings. The previously cited render test injects a fake controller (ADR-0383 D1#3) and cannot carry this dimension alone. Blocked only on visualAcceptance."
         ]
       }
     },
@@ -15458,18 +15378,8 @@
           ],
           "evidenceRefs": [
             {
-              "kind": "route-matrix",
-              "ref": "apps/sage-shell/src/appservice/route-authority-matrix.json",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/settings-routes.spec.ts",
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-21-dmg09-voice-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -15496,7 +15406,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "Packaged acceptance 2026-10-21 (dmg09): typing acceptance-word and pressing 添加 issued exactly one POST /.sage/settings followed by one authoritative GET, the receipt showed 已保存到本机设置, the input cleared, and the authoritative read came back with correctionWords [\"acceptance-word\"]. The row's correction state reads 本机保存 while the twelve unwired rows keep 未接线. visualAcceptance stays pending until owner signoff."
+          "The route is used by the shipped UI, proven by dmg09 end to end in the real product: typing acceptance-word and pressing 添加 issued exactly one POST /.sage/settings followed by one authoritative GET, and the read came back with correctionWords [\"acceptance-word\"]. This is stronger than the injected-controller test previously cited. Blocked only on visualAcceptance."
         ]
       }
     },
