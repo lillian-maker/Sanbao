@@ -60,18 +60,18 @@ catalog.states[].id
 
 ```text
 applicability == required
-AND ui.status == verified
-AND applicationService.status == verified
-AND hostIntegration.status == verified
-AND electronAcceptance.status == verified
-AND visualAcceptance.status == verified
+AND 五个维度全部满足维度完成条件（权威定义见 ADR-0379 D5，本文件不复述）
 AND 每个 verified 维度至少有一条 tracked、非 ignored、非 fixture 的验证证据
 AND applicationService.routeRefs 至少包含一条 route authority matrix 中存在的精确 METHOD + path
 ```
 
+维度完成条件的唯一权威是 [ADR-0379 D5](../adr/ADR-0379.md)。相对首次成文时的逐维 `status == verified`，唯一差异是 `not-applicable` 维在带 tracked `notApplicableDecisionRef` 与非空 `notApplicableRationale` 时计入完成；`verified` 维的证据要求不变。
+
 `blocked Application Service + integrated`、`prototype wired + integrated`、ignored/fixture evidence 升格为 verified 均为硬失败。
 
 若某行确实不适用，必须同时满足：`applicability=not-applicable`、`integrationStatus=not-applicable`、有 tracked `notApplicableDecisionRef`、有非空 rationale。原型 ledger 的 `n/a(...)` 不自动等于 Sage 的不适用决策。
+
+维度级 `not-applicable` 沿用同一门槛：该维度带 tracked `notApplicableDecisionRef` 与非空 `notApplicableRationale`，逐行判定而不是按组继承，依据见 [ADR-0283](../adr/ADR-0283.md)。
 
 ## 5. 初始基线
 
