@@ -13474,6 +13474,74 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0381",
+      "title": "ADR-0381 · device-instance-config admission family——model-config / credentials 从 bypass 记账升为具名 protected-effect 家族",
+      "status": "proposed（设计草案；代码批待 owner 裁定）",
+      "date": "2026-10-21",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "新建 device-instance-config protected-effect admission family，只覆盖 POST /.sage/model-config 与 POST /.sage/credentials。",
+          "constraints": [
+            "only these two paths",
+            "authority mode compliant/device-instance-config-admission-unavailable-first"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "把两条路由的 bespoke admission 抽成一个具名契约 admitDeviceInstanceConfig，两条路由都走它，不留第二份实现。",
+          "constraints": [
+            "single admission entry",
+            "reuse existing pure parsers",
+            "no parallel identity gate"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "契约在拒绝时零 bridge 调用；credentials 与 model-config 的语法、身份与 caller 绑定检查都在契约内完成。",
+          "constraints": [
+            "zero bridge on refusal",
+            "no credential value read-back",
+            "saved-route-only connectivity test"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "authorityFor 对两条路径返回 compliant/device-instance-config-admission-unavailable-first；矩阵两条记录同步；门禁计数 17→15、11→9。",
+          "constraints": [
+            "new path set",
+            "matrix currentAuthority updated",
+            "count pins updated",
+            "compliant 23→25, violation 17→15"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "另外 9 条 direct-provider-bypass 路由保持 violation；新增断言钉住 9 条集合，不随本 family 放绿。",
+          "constraints": [
+            "exact 9 path set",
+            "no broad reclassification"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "11 条 QDR.P06.settings.models.* 行在路由 compliant 且有 service 证据后才可升 verified；不自动升级。",
+          "constraints": [
+            "per-row applicationService evidence",
+            "no automatic promotion"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "若契约无法在不复制第二份实现的前提下抽出、零 bridge 拒绝不可证、或 9 条隔离断言失败，回退：不改 path set/gate/matrix，保留 17/11 与 11 行 blocked，标记 ADR rejected。",
+          "constraints": [
+            "rollback restores pre-change counts and rows",
+            "no partial registration"
+          ]
+        }
+      ]
     }
   ]
 }

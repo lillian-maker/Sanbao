@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { renderSageDocument } from '../src/product/renderer.js'
 import { createPreferences } from '../src/main/preferences.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
+import { IDENTITY_EXEMPT_PATHS, shouldGateIdentity } from '../src/appservice/identity-route-gate.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { bootSagePage, statePayload } from './support/sage-page.js'
 
@@ -338,6 +339,74 @@ describe('the preferences route', () => {
     }
     expect(await (await post(JSON.stringify({ iconAppearance: 'dark' }), createUnavailableFirstService(null, {}))).json())
       .toEqual({ state: 'refused', code: 'preferences-unavailable' })
+  })
+
+  it('rejects every unparseable body before the write port is called', async () => {
+    // A 400 alone could still be a write that was attempted and then failed. The port spy proves
+    // the rejection happens at the parser: no patch ever reaches the save half.
+    const saved: unknown[] = []
+    const providers = createUnavailableFirstService(null, {
+      preferencesSave: (request) => {
+        saved.push(request)
+        return { requested: { ...defaults, ...request }, savedAt: 't', effectiveTheme: 'dark', systemDark: false, applies: 'live' }
+      },
+    })
+    const post = (body: string) => handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/preferences', { method: 'POST', headers: { 'content-type': 'application/json' }, body }),
+      { callerBinding: { correlation: 'c-parse' }, providers } as never,
+    )
+    for (const body of [
+      'not json',
+      '{}',
+      JSON.stringify({ theme: 'blue' }),
+      JSON.stringify({ theme: 'dark', extra: 1 }),
+      JSON.stringify({ ...defaults, extra: 1 }),
+    ]) {
+      const response = await post(body)
+      expect(response.status, body).toBe(400)
+      expect(await response.json(), body).toMatchObject({
+        code: 'invalid-preferences-request', stage: 'intent', retryable: false,
+      })
+    }
+    expect(saved).toEqual([])
+    // Positive control: the same port is reached — and only reached — by a well-formed patch.
+    expect(await (await post(JSON.stringify({ theme: 'dark' }))).json()).toMatchObject({ state: 'saved' })
+    expect(saved).toEqual([{ theme: 'dark' }])
+  })
+
+  it('keeps the write behind the identity freshness gate', () => {
+    // The gate itself runs one line ahead of the route handler in main/index.ts:1594 (an early
+    // return before handleSageServiceRequest), so a stale identity never reaches the parser or
+    // the store. The dispatcher is Electron main code and cannot be executed here; this spec
+    // anchors the predicate that dispatcher consults, and the exempt-set membership is the
+    // negative side: preferences must never be exempt.
+    expect(shouldGateIdentity('/.sage/preferences')).toBe(true)
+    expect(IDENTITY_EXEMPT_PATHS.has('/.sage/preferences')).toBe(false)
+    // Positive control: the recovery/local routes stay exempt — this is a gate, not a blanket.
+    for (const path of ['/.sage/login', '/.sage/logout', '/.sage/bootstrap', '/.sage/device-preferences']) {
+      expect(shouldGateIdentity(path), path).toBe(false)
+    }
+  })
+
+  it('maps a failed save to refused and never to saved', async () => {
+    // The store half already proves a failed write keeps the old value (see "keeps the previous
+    // value when a save cannot be written"). This is the route half: a failed save must answer
+    // refused with its own code, and must not carry a fabricated preferences snapshot.
+    const failed = createUnavailableFirstService(null, { preferencesSave: () => undefined })
+    const post = (providers: ReturnType<typeof createUnavailableFirstService>) => handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/preferences', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ theme: 'dark' }),
+      }),
+      { callerBinding: { correlation: 'c-failed' }, providers } as never,
+    )
+    const refused = await post(failed)
+    expect(refused.status).toBe(200)
+    expect(await refused.json()).toEqual({ state: 'refused', code: 'preferences-write-failed' })
+    // Positive control: a wired save answers saved with the authoritative snapshot.
+    const wired = createUnavailableFirstService(null, {
+      preferencesSave: (request) => ({ requested: { ...defaults, ...request }, savedAt: '2026-10-21T00:00:00.000Z', effectiveTheme: 'dark', systemDark: false, applies: 'live' }),
+    })
+    expect(await (await post(wired)).json()).toMatchObject({ state: 'saved' })
   })
 })
 
