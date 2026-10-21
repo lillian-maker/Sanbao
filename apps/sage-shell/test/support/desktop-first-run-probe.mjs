@@ -11,11 +11,11 @@
  * adopt title with the probe's temp workspace, so the real adopt route still runs. Every missing
  * prerequisite or refusal is a named blocker, not a pass.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { mkdirSync, writeFileSync, openSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog } from 'electron'
-import { exitProbe } from './probe-exit.mjs'
+import { exitProbe, guardProbeStdio } from './probe-exit.mjs'
 
 const root = process.env.SAGE_FIRST_RUN_PROBE_ROOT
 if (root === undefined || root.length === 0) throw new Error('SAGE_FIRST_RUN_PROBE_ROOT is required')
@@ -67,7 +67,64 @@ const evidence = {
 let window
 let finished = false
 let forceExit
-const watchdog = setTimeout(() => finish(new Error('desktop first-run probe exceeded 150 seconds')), WATCHDOG_MS)
+const watchdog = setTimeout(() => {
+  trace('watchdog:fired')
+  finish(new Error('desktop first-run probe exceeded 150 seconds'))
+}, WATCHDOG_MS)
+
+/**
+ * 文件打点（显式 opt-in，默认关闭）。
+ *
+ * 为什么写文件而不是 stdout：断管道验收里 stdout 正是被断掉的那一条，
+ * 缺输出无法区分「没执行」与「执行了但写失败」（2026-10-20 验收报告的教训）。
+ *
+ * 为什么不能落在 SAGE_ROOT：启动前在该根里落盘会污染 fresh-root 判据
+ * （探针要断言根是 pristine 的 0700 空根）。所以路径由调用方显式给出，
+ * 落在本轮的 tmp/outputs 证据目录。
+ *
+ * 只写单调时钟、pid、固定阶段名与允许表内的错误码；不写正文、凭据、
+ * actor 或完整路径。打点自身失败绝不阻断退出。
+ */
+const TRACE_PATH = process.env.SAGE_FIRST_RUN_TRACE
+let traceFd = null
+if (typeof TRACE_PATH === 'string' && TRACE_PATH.length > 0) {
+  try {
+    // O_APPEND：中途被 SIGKILL 也保留已写行；不 truncate，便于多轮追加。
+    traceFd = openSync(TRACE_PATH, 'a')
+  } catch {
+    traceFd = null // 打点不可用不阻断探针
+  }
+}
+const TRACE_CODES = new Set(['EPIPE', 'EBADF', 'EIO', 'ENOSPC', 'EROFS'])
+function trace(phase, code) {
+  if (traceFd === null) return
+  const codePart = typeof code === 'string' && TRACE_CODES.has(code) ? ` code=${code}` : ''
+  try {
+    writeFileSync(traceFd, `${process.hrtime.bigint()} pid=${process.pid} phase=${phase}${codePart}\n`)
+  } catch {
+    // 打点失败不阻断退出；这条路径本身也不再重试。
+  }
+}
+
+/**
+ * stdio 断开守卫（见 probe-exit.mjs 的 guardProbeStdio）。
+ *
+ * 2026-10-21 串行对照读数：不挂监听时 stdout-only 臂 120030ms 被父侧 SIGKILL；
+ * 挂上后 6150ms 正常以 0 退出。
+ *
+ * 这是**修复**不是观测。它注册 'error' 监听后，该事件不再走 Electron runtime 默认的
+ * `uncaughtException` handler（内嵌 `browser_init.js` 会弹 `showErrorBox`），
+ * 因此也不会再有那个同步模态框。**这是有意的行为改变**——监听器不重抛，
+ * 把这条错误从「未处理」变成「已处理」。
+ *
+ * 边界：两轮对照是本机串行观测，不是同源严格 A/B（探针摘要与旗标未同时记录）。
+ * 「异步 'error' → 默认错误框 → 永久挂起」的**同刻**因果仍未被取证。
+ *
+ * SAGE_PROBE_NO_STDIO_ERROR_LISTENER=1 只为做反证而保留，默认不设。
+ */
+if (process.env.SAGE_PROBE_NO_STDIO_ERROR_LISTENER !== '1') {
+  guardProbeStdio({ onError: (stream, code) => { trace(`stream:${stream}-error`, code) } })
+}
 
 const delay = (ms) => new Promise((resolve) => setTimeout(resolve, ms))
 const evaluate = (source) => window.webContents.executeJavaScript(source)
@@ -415,10 +472,17 @@ async function send() {
 }
 
 async function run() {
+  trace('run:enter')
   installDialogStub()
+  trace('run:import-before')
   await import('../../lib/main/index.js')
+  trace('run:import-after')
+  trace('run:whenready-before')
   await app.whenReady()
+  trace('run:whenready-after')
+  trace('run:window-before')
   const target = await waitForWindow(60_000)
+  trace('run:window-after')
   if (target === undefined) throw new Error('the Sage window did not appear')
   window = target
   evidence.renderer = { console: [], gone: null, failedLoad: null }
@@ -428,13 +492,20 @@ async function run() {
   })
   target.webContents.on('render-process-gone', (_event, details) => { evidence.renderer.gone = details })
   target.webContents.on('did-fail-load', (_event, code, description, url) => { evidence.renderer.failedLoad = { code, description, url } })
+  trace('run:loaded-before')
   if (!await waitForLoaded(target)) throw new Error('the desktop composer did not mount')
+  trace('run:loaded-after')
   evidence.booted = true
   window.webContents.debugger.attach('1.3')
+  trace('run:recorder-before')
   await installRecorder()
+  trace('run:recorder-after')
   await installErrorRecorder()
+  trace('run:errorrecorder-after')
 
+  trace('run:bootstrap-before')
   const bootstrap = await route('/.sage/bootstrap')
+  trace('run:bootstrap-after')
   evidence.bootstrap = bootstrap.body
   if (bootstrap.body?.auth?.status !== 'signed-in') {
     stopAt('identity', `identity-${String(bootstrap.body?.auth?.status ?? 'unavailable')}`, bootstrap.body)
@@ -442,11 +513,17 @@ async function run() {
   }
   evidence.steps.ready = { composer: true, auth: bootstrap.body?.auth?.status ?? null }
 
+  trace('run:adopt-before')
   const workspaceId = await adoptWorkspace()
+  trace('run:adopt-after')
   if (workspaceId === undefined) return
+  trace('run:create-before')
   const matterRef = await createMatter()
+  trace('run:create-after')
   if (matterRef === undefined) return
-  if (!await waitForAutoBind()) return
+  trace('run:autobind-before')
+  if (!await waitForAutoBind()) { trace('run:autobind-failed'); return }
+  trace('run:autobind-after')
 
   const after = await readState()
   evidence.steps.stateAfterBind = after === null ? null : {
@@ -461,12 +538,16 @@ async function run() {
   // wait for it explicitly before sending; zero keeps the default first-run timing.
   const sendDelayMs = Number(process.env.SAGE_FIRST_RUN_SEND_DELAY_MS ?? '0')
   if (Number.isFinite(sendDelayMs) && sendDelayMs > 0) await delay(sendDelayMs)
+  trace('run:send-before')
   await send()
+  trace('run:send-after')
+  trace('run:return')
 }
 
 function finish(error) {
   if (finished) return
   finished = true
+  trace('finish:enter')
   clearTimeout(watchdog)
   if (error) evidence.fatal = `${error?.name ?? 'Error'}: ${String(error?.message ?? error).slice(0, 300)}`
   try { if (window !== undefined && !window.isDestroyed()) window.webContents.debugger.detach() } catch { /* already detached */ }
@@ -477,14 +558,46 @@ function finish(error) {
   // forceExit 在 exitProbe **之前**装上：退出链可能挂住（app.exit 在真实 Electron 下
   // 未必立即生效），保险必须在风险点之前就位，而不是之后（2026-10-20 泄漏票：
   // 76678 在修复后仍存活 20 分钟，就是因为保险装在退出一条之后）。
-  forceExit = setTimeout(() => { evidence.cleanup.forceExitUsed = true; app.exit(2) }, 10_000)
+  forceExit = setTimeout(() => {
+    trace('finish:forceexit-fired')
+    evidence.cleanup.forceExitUsed = true
+    app.exit(2)
+    trace('finish:forceexit-exit-returned')
+  }, 10_000)
   forceExit.unref?.()
   const exited = exitProbe({
-    writeStdout: () => { writeFileSync(1, `${RESULT_PREFIX}${JSON.stringify(evidence)}\n`) },
-    destroy: () => { if (window !== undefined && !window.isDestroyed()) window.destroy() },
-    exit: (code) => { app.exit(code) },
+    writeStdout: () => {
+      trace('finish:result-write-before')
+      try {
+        writeFileSync(1, `${RESULT_PREFIX}${JSON.stringify(evidence)}\n`)
+      } catch (writeError) {
+        // 只记允许表内的 code；传播仍交给 exitProbe（不在这里吞掉）。
+        trace('finish:result-write-failed', String(writeError?.code ?? ''))
+        throw writeError
+      }
+      trace('finish:result-write-after')
+    },
+    destroy: () => {
+      trace('finish:destroy-before')
+      if (window !== undefined && !window.isDestroyed()) window.destroy()
+      trace('finish:destroy-after')
+    },
+    exit: (code) => {
+      // 判别三态：抛错 / 返回但未退出 / 调用边界内未返回。
+      // 只记允许表内的 code，不记 message；异常原样 rethrow 交 exitProbe 处理，
+      // 不改变现有捕获与退出语义。
+      trace('finish:exit-call-before')
+      try {
+        app.exit(code)
+      } catch (exitError) {
+        trace('finish:exit-call-threw', String(exitError?.code ?? ''))
+        throw exitError
+      }
+      trace('finish:exit-call-returned')
+    },
     code: error ? 1 : 0,
   })
+  trace('finish:helper-returned')
   for (const failure of exited.failures) evidence.cleanup.resultWriteFailures = [...(evidence.cleanup.resultWriteFailures ?? []), failure]
 }
 

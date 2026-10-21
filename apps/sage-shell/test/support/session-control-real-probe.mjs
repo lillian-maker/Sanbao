@@ -13,7 +13,7 @@ import { mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
-import { exitProbe } from './probe-exit.mjs'
+import { exitProbe, guardProbeStdio } from './probe-exit.mjs'
 
 const root = process.env.SAGE_SESSION_CONTROL_PROBE_ROOT
 if (root === undefined || root.length === 0) throw new Error('SAGE_SESSION_CONTROL_PROBE_ROOT is required')
@@ -28,6 +28,13 @@ app.setPath('crashDumps', paths.crashDumpsDir)
 app.setAppLogsPath(paths.logsDir)
 app.disableHardwareAcceleration()
 app.on('window-all-closed', () => {})
+
+// stdio 断开守卫：探针的 stdout/stderr 被父进程断开时（pipe 读端消失），
+// 写入会产生异步 'error'。没有监听时它走 Electron runtime 默认的
+// uncaughtException handler（内嵌 browser_init.js 会弹 showErrorBox），
+// 主线程被同步模态框占住，进程不退（2026-10-21 串行对照：不挂 120030ms 被父侧
+// SIGKILL，挂上 6150ms code=0）。注册监听即有意的行为改变：错误不再走默认框。
+guardProbeStdio()
 
 const RESULT_PREFIX = 'SAGE_SESSION_CONTROL_RESULT '
 const WATCHDOG_MS = 90_000

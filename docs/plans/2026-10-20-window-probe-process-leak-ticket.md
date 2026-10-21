@@ -5,7 +5,7 @@ module: sage-shell
 topic: window-probe-process-leak
 status: review
 created: 2026-10-20
-updated: 2026-10-20
+updated: 2026-10-21
 owner: self
 source: human+ai
 ---
@@ -14,6 +14,7 @@ source: human+ai
 
 - 来源：2026-10-20 对 `desktop-send.spec.ts` 间歇失败的巡检中，观察到长期存活的孤儿进程。
 - 根因已定位并修复（H1 成立：写结果 EPIPE 跳过退出链）。Decision 段记录两臂实验读数与验收判据。
+- 2026-10-21 追加：stdio 异步 `'error'` 守卫。A/B 读数支持该路径，但当前 WIP 未提交、未绑定源码，见 Decision 末节。
 - 证据口径：标「sage-7a 观测」的读数为本会话第一手执行；标「推断」的未经受控实验。
 
 ## Problem
@@ -293,6 +294,50 @@ exitProbe({ …, exit: (code) => { app.exit(code) } })   // 直接 exit，不给
 **这次清理发生在验证之前，因此不会让修复「看起来生效」**：上面两次干净基线运行（单跑 + 全量）都在清理之后，任何新增泄漏都会是真实且可归因的。
 
 本会话自己创建的两个实验进程（82789 / 82572）早前已用 `TaskStop` 停掉，未使用 `kill`。
+
+### 2026-10-21 补充：stdio 异步 `'error'` 守卫（WIP，未提交）
+
+原始 H1（同步 EPIPE 跳过退出链）已由 `exitProbe` 覆盖。剩余挂起路径：`probe-exit.mjs` 重抛写失败后，`child.stdout?.pipe(process.stdout)`（`apps/sage-shell/src/main/host-process.ts:198`）在目的流已销毁时触发**异步** `'error'`。**[更正]** 「`pipe()` 不给目的流加监听」这句不成立——从仓内 pinned Electron Framework 二进制只读提取的内嵌源码显示，`node:internal/streams/readable` 有 `prependListener(dest, 'error', onerror)`；onerror 先 unpipe、移除自身内部监听，若 dest 无**剩余**监听则 `errorOrDestroy` / 重新 emit，内嵌 `events.js` 在无 'error' 监听时 throw。
+正确表述：**pipe 挂了一个内部监听，但它不负责「应用已处理」——它会重新抛出。**
+
+Sage 没有注册应用层 `uncaughtException` / `unhandledRejection` 监听。**Electron runtime 自带默认 handler**（内嵌 `browser_init.js`）：`process.listenerCount('uncaughtException') > 1` 时什么都不做，否则 `dialog.showErrorBox("A JavaScript error occurred in the main process", …)`。Sage 的计数为 1，因此**默认框会走，且它不负责退出**。`apps/sage-shell/src/main/index.ts` 另有 11 处 `process.stdout.write`。以上是源码层事实，不是本 A/B 的同刻观测。
+
+第一手 A/B（sage-7a 执行，sage-71 只读核对原始 JSON 与 trace）：
+
+| 条件 | 探针 | 耗时 | OS 结果 |
+|---|---|---|---|
+| 注册 stdout error 监听 | first-run PID 84375 | 6150ms | code=0 |
+| 不注册监听 | first-run PID 85286 | 120030ms | 父侧 SIGKILL |
+
+trace 证据：监听臂在 `finish:helper-returned` 之后 3.8ms 记录 `stream:stdout-error code=EPIPE`；非监听臂到 `helper-returned` 即止，无 stream 行。stderr-only 两轮均正常退出（PID 84541 6415ms、PID 85894 5661ms）。
+
+**模态因果尚未同刻证明**：两份 native sample 都没有阶段 trace——PID 73233 属断管 positive 臂（trace 机制 23:47 才加入），PID 28376 是缺 profile 的 startup-failure 复现；没有在同一时刻把 `'error'`、Electron 默认 handler 与 `NSAlert runModal` 三者对上。因此只能记录「默认 handler 会弹框且不负责退出」这一源码事实，不能声称本 A/B 的挂起来自该框。
+
+样本归属（sage-7a 的 `sample-provenance.md`）：
+
+- PID 73233 属断管 positive 臂（4s 关双管道），见 `firstrun-twoarm-sample.json` 与 `sample-provenance.md`。该次没有阶段 trace（trace 机制 23:47 才加入），所以 sample 只能证明取样时刻主线程停在 `NSAlert runModal`，不能与 `finish` 阶段对齐。
+- PID 28376 是缺 profile 的手动实验样本（`materialize` 未跑），不是断管臂。
+
+#### 产品侧可达性：单次 LaunchServices 读数（sage-7a，未完整验收）
+
+sage-7a 的新证据是一次 packaged `Sage.app` 经 LaunchServices 启动的读数：`open -a packaging-sage/staging/Sage.app --env SAGE_ROOT=<临时根> --env SAGE_TRIAL_MODE=1`，`lsof -a -p <pid> -d 0,1,2` 显示 fd0/1/2 均为 `/dev/null`（CHR）。按 pinned Electron 内嵌 Node 的 `createWritableStdioStream`，`/dev/null` 走 FILE → `SyncWriteStream`，不产生异步 EPIPE。
+
+边界：这是一次读数，只说明该次启动的 fd 形态。它不证明所有启动方式都不可达，也不构成产品侧 `EPIPE → 模态` 链的复现。产品场景尚未完整验收。证据：`tmp/outputs/leak-acceptance-20261020/product-stdout-reachability.md`。
+
+证据边界（不得越过）：
+
+- 两臂 probe 摘要不同（`3f879386…` / `a3c22009…`）。装置只记录 probe 文件摘要，不记录 `probe-exit.mjs` 摘要，也不记录 `SAGE_PROBE_NO_STDIO_ERROR_LISTENER` 是否设置；未留源码副本。现有 A/B 不能证明「唯一差异是监听开关」。
+- 当前 WIP `probe-exit.mjs` 摘要 `58158f85…`，不等于任一实验版本；当前代码没有 A/B 覆盖。
+- guard 只在 `desktop-first-run-probe.mjs` 被调用。`desktop-send` 与 `session-control-real` 仅 import；`desktop-experts-window` 不 import `lib/main/index.js`、0 处 console，无异步 stdout 写入，其 import 是死引用。
+- `probe-exit.spec.ts` 当前运行时用例数 22（新增 guard 3 条）。巡检 161 的 19 passed 对应更早版本。
+- 证据目录 `tmp/outputs/leak-acceptance-20261020/` 与装置 `tmp/probes/tmp-probe-firstrun-arm-20261020.mjs` 均为临时产物。
+
+待办（代码文件归当前 WIP 单 writer，不在本轮文档改动内）：
+
+1. `probe-exit.mjs` 注释「只记录、不 swallow 也不 preventDefault」与 Node 语义不符：注册 `'error'` 监听即阻止默认抛出，handler 不 rethrow 即吞掉。改为准确表述。
+2. `desktop-send` / `session-control-real` 接入 guard；`desktop-experts-window` 删除死引用或写明不需要的理由。
+3. spec 增加机制型不变量：凡 import `lib/main/index.js` 的 probe 必须调用 `guardProbeStdio`。
+4. 用同一份源码重跑 A/B，记录 probe 与 `probe-exit.mjs` 两个摘要、旗标值，并归档源码副本。
 
 ## Alternatives considered
 

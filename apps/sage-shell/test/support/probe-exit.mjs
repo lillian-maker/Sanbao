@@ -59,3 +59,55 @@ export function exitProbe({ writeStdout, writeFiles, destroy, exit, code = 0 }) 
   }
   return { failures }
 }
+
+/**
+ * 让探针的 stdio 在被父进程断开时仍能退出。
+ *
+ * 观测（2026-10-21，两轮不同源码版本的串行对照；**不是同源的严格 A/B**，
+ * 因为两轮的探针摘要与旗标未同时记录，见票据的降级说明）：
+ *
+ * | 条件 | stdout-only 臂耗时 | 结果 |
+ * |---|---|---|
+ * | 挂监听   |   6150ms | code=0 正常退出 |
+ * | 不挂监听 | 120030ms | 父侧 SIGKILL，未退出 |
+ *
+ * 机制（每条都有出处，不含训练记忆）：
+ * 1. `writeFileSync(1, …)` 抛的是**同步** EPIPE——已被 exitProbe 接住。
+ * 2. `child.stdout.pipe(process.stdout)`（src/main/host-process.ts:198）在目的流被
+ *    destroy 后，会触发**异步** `'error'`。
+ * 3. **`pipe()` 确实会注册内部 error 监听**（仓内 pinned Electron Framework 内嵌
+ *    `node:internal/streams/readable`：`prependListener(dest, 'error', onerror)`）。
+ *    但 onerror 先 unpipe、移除自身；dest 无**剩余**监听时 `errorOrDestroy` / 重新
+ *    emit，内嵌 `events.js` 在无 'error' 监听时 throw。所以它不负责「应用已处理」。
+ * 4. Electron runtime **自带**默认 `uncaughtException` handler（内嵌
+ *    `browser_init.js`）：`listenerCount('uncaughtException') > 1` 时什么都不做，
+ *    否则 `dialog.showErrorBox("A JavaScript error occurred in the main process", …)`。
+ *    它弹框但**不负责退出**。
+ *
+ * 所以这不是「观测」而是**修复**：探针的 stdio 断了，探针仍应退出。
+ *
+ * **它确实改变了错误处理路径，必须如实说**：注册 'error' 监听后，该事件不再走
+ * Electron 默认 handler 的 `showErrorBox`，也就不会再有那个同步模态框。这不是
+ * 「不 swallow」——监听器本身不重抛，它就是让这条错误从「未处理」变成「已处理」。
+ * 这是有意的行为改变，不是纯观测。
+ *
+ * @param {{ onError?: (stream: 'stdout' | 'stderr', code: string) => void }} [options]
+ * @returns {() => void} 卸载函数（测试用）
+ */
+export function guardProbeStdio({ onError } = {}) {
+  const removers = []
+  for (const name of ['stdout', 'stderr']) {
+    const stream = process[name]
+    if (stream === undefined || typeof stream.on !== 'function') continue
+    const handler = (error) => {
+      try {
+        onError?.(name, String(error?.code ?? 'unknown'))
+      } catch {
+        // 记录本身失败不影响退出。
+      }
+    }
+    stream.on('error', handler)
+    removers.push(() => { try { stream.off('error', handler) } catch { /* 已移除 */ } })
+  }
+  return () => { for (const remove of removers) remove() }
+}

@@ -1,20 +1,13 @@
 /**
  * 探针退出链的反向自测（窗口探针泄漏，2026-10-20）。
- *
- * 这条测试只证明一件事：**写结果失败时，销毁窗口与退出仍然发生。**
- *
- * 为什么必须有它：修完之后「正常情况还能跑」不能证明修复有效——原来的代码在
- * 正常情况下也完全正常，泄漏只在管道已断时出现。没有这条，改完只能证明「没改坏」。
- *
- * 为什么 import 真实模块而不是内联复制逻辑（P-74）：判据的执行路径必须是探针
- * 实际走的路径。四个探针都 import `probe-exit.mjs`，测试检的也是它，因此
- * 「测试绿」与「探针真的走了这条链」是同一个事实。
+ * 只证明：写结果失败时，销毁窗口与退出仍然发生；判据必须走探针实际 import 的模块（P-74）。
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import ts from 'typescript'
 
-import { exitProbe } from './support/probe-exit.mjs'
+import { exitProbe, guardProbeStdio } from './support/probe-exit.mjs'
 
 const PROBES = [
   'test/support/desktop-send-probe.mjs',
@@ -22,6 +15,232 @@ const PROBES = [
   'test/support/desktop-experts-window-probe.mjs',
   'test/support/session-control-real-probe.mjs',
 ]
+
+/**
+ * 真正**调用** guardProbeStdio 的探针。
+ *
+ * experts 不在其列：它不 import `lib/main/index.js`，因此没有
+ * `child.stdout.pipe(process.stdout)`（host-process.ts:198）这条路径，
+ * 不需要守卫。给它加 import 而不调用是死代码，已移除。
+ */
+const GUARDED_PROBES = [
+  'test/support/desktop-send-probe.mjs',
+  'test/support/desktop-first-run-probe.mjs',
+  'test/support/session-control-real-probe.mjs',
+]
+
+/**
+ * 判据：finish() 触达的所有 fd-1 / stdout / stderr 写，必须在 exitProbe 的
+ * writeStdout 回调内。前几版都窄于断言范围（P-74）：字符串、行首、文本先后、
+ * 只扫 finish 体。本版覆盖：writeFileSync 及别名/fs.x/fs['x']、常量 fd、
+ * process.stdout/stderr.write、console.*、模块级 helper（≤2 跳）、
+ * writeStdout 用标识符传入。不覆盖跨模块函数与任意表达式 fd。
+ */
+type FdValue = number | 'other' | 'path'
+
+function fd1WritesInsideWriteStdout(source: string) {
+  const file = ts.createSourceFile('probe.mjs', source, ts.ScriptTarget.ESNext, true, ts.ScriptKind.JS)
+
+  const functions = new Map<string, ts.FunctionLikeDeclaration>()
+  const variableValues = new Map<string, ts.Expression[]>()
+  const aliases = new Set<string>(['writeFileSync'])
+  const aliasCandidates: Array<{ readonly name: string, readonly init: ts.Expression }> = []
+
+  const addFunction = (name: string | undefined, node: ts.FunctionLikeDeclaration): void => {
+    if (name !== undefined && name.length > 0 && !functions.has(name)) functions.set(name, node)
+  }
+  const addValue = (name: string | undefined, value: ts.Expression | undefined): void => {
+    if (name === undefined || value === undefined) return
+    const list = variableValues.get(name) ?? []
+    list.push(value)
+    variableValues.set(name, list)
+  }
+
+  const collect = (node: ts.Node): void => {
+    if (ts.isFunctionDeclaration(node)) addFunction(node.name?.text, node)
+    if (ts.isVariableDeclaration(node) && ts.isIdentifier(node.name)) {
+      const init = node.initializer
+      if (init !== undefined && (ts.isArrowFunction(init) || ts.isFunctionExpression(init))) addFunction(node.name.text, init)
+      addValue(node.name.text, init)
+      if (init !== undefined) aliasCandidates.push({ name: node.name.text, init })
+    }
+    if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.EqualsToken
+      && ts.isIdentifier(node.left)) addValue(node.left.text, node.right)
+    if (ts.isImportDeclaration(node) && ts.isStringLiteral(node.moduleSpecifier)
+      && (node.moduleSpecifier.text === 'node:fs' || node.moduleSpecifier.text === 'fs')) {
+      const bindings = node.importClause?.namedBindings
+      if (bindings !== undefined && ts.isNamedImports(bindings)) {
+        for (const el of bindings.elements) {
+          if (el.propertyName?.text === 'writeFileSync' || el.name.text === 'writeFileSync') aliases.add(el.name.text)
+        }
+      }
+    }
+    ts.forEachChild(node, collect)
+  }
+  collect(file)
+
+  const isWriteFileSyncRef = (expr: ts.Expression): boolean => {
+    if (ts.isIdentifier(expr)) return aliases.has(expr.text)
+    if (ts.isPropertyAccessExpression(expr)) return expr.name.text === 'writeFileSync'
+    return ts.isElementAccessExpression(expr) && ts.isStringLiteral(expr.argumentExpression)
+      && expr.argumentExpression.text === 'writeFileSync'
+  }
+  // 别名链最多展开三轮；本仓探针只有一跳。
+  for (let pass = 0; pass < 3; pass++) {
+    let changed = false
+    for (const candidate of aliasCandidates) {
+      if (!aliases.has(candidate.name) && isWriteFileSyncRef(candidate.init)) {
+        aliases.add(candidate.name)
+        changed = true
+      }
+    }
+    if (!changed) break
+  }
+
+  const isProcessStream = (expr: ts.Expression, stream: 'stdout' | 'stderr'): boolean =>
+    ts.isPropertyAccessExpression(expr) && expr.name.text === stream
+    && ts.isIdentifier(expr.expression) && expr.expression.text === 'process'
+
+  const resolveFd = (expr: ts.Expression | undefined, depth = 0): FdValue => {
+    if (expr === undefined || depth > 3) return 'path'
+    if (ts.isNumericLiteral(expr)) return Number(expr.text)
+    if (ts.isParenthesizedExpression(expr)) return resolveFd(expr.expression, depth + 1)
+    if (ts.isIdentifier(expr)) {
+      const values = variableValues.get(expr.text)
+      if (values === undefined) return 'path'
+      const resolved = values.map((value) => resolveFd(value, depth + 1))
+      if (resolved.includes(1)) return 1
+      const numeric = resolved.find((value): value is number => typeof value === 'number')
+      if (numeric !== undefined) return numeric
+      return resolved.includes('other') ? 'other' : 'path'
+    }
+    if (ts.isPropertyAccessExpression(expr)) {
+      if (expr.name.text === 'fd' && isProcessStream(expr.expression, 'stdout')) return 1
+      if (expr.name.text === 'fd' && isProcessStream(expr.expression, 'stderr')) return 2
+      return 'path'
+    }
+    if (ts.isCallExpression(expr)) {
+      const callee = expr.expression
+      const opens = (ts.isIdentifier(callee) && (callee.text === 'openSync' || callee.text === 'open'))
+        || (ts.isPropertyAccessExpression(callee) && (callee.name.text === 'openSync' || callee.name.text === 'open'))
+      return opens ? 'other' : 'path'
+    }
+    return 'path'
+  }
+
+  const calleeName = (expr: ts.Expression): string | null => {
+    if (ts.isIdentifier(expr)) return expr.text
+    if (ts.isPropertyAccessExpression(expr)) return expr.name.text
+    if (ts.isElementAccessExpression(expr) && ts.isStringLiteral(expr.argumentExpression)) return expr.argumentExpression.text
+    return null
+  }
+
+  const isWriteFileSyncCall = (callee: ts.Expression): boolean =>
+    ts.isIdentifier(callee) ? aliases.has(callee.text) : calleeName(callee) === 'writeFileSync'
+
+  const isStdioWrite = (node: ts.CallExpression): boolean => {
+    const callee = node.expression
+    if (isWriteFileSyncCall(callee)) return resolveFd(node.arguments[0]) === 1
+    if (ts.isPropertyAccessExpression(callee) && callee.name.text === 'write'
+      && (isProcessStream(callee.expression, 'stdout') || isProcessStream(callee.expression, 'stderr'))) return true
+    return ts.isPropertyAccessExpression(callee) && ts.isIdentifier(callee.expression)
+      && callee.expression.text === 'console'
+      && ['log', 'info', 'warn', 'error', 'debug'].includes(callee.name.text)
+  }
+
+  const finish = (() => {
+    let found: ts.FunctionDeclaration | undefined
+    const walk = (node: ts.Node): void => {
+      if (found !== undefined) return
+      if (ts.isFunctionDeclaration(node) && node.name?.text === 'finish') { found = node; return }
+      ts.forEachChild(node, walk)
+    }
+    walk(file)
+    return found
+  })()
+  const finishFound = finish !== undefined
+
+  const propertyName = (name: ts.PropertyName): string => {
+    if (ts.isIdentifier(name)) return name.text
+    if (ts.isStringLiteral(name)) return name.text
+    if (ts.isComputedPropertyName(name) && ts.isStringLiteral(name.expression)) return name.expression.text
+    return ''
+  }
+
+  const callbacks: ts.Node[] = []
+  let helperFound = false
+  const collectCallbacks = (node: ts.Node): void => {
+    if (ts.isCallExpression(node)) {
+      const callee = node.expression
+      if (ts.isIdentifier(callee) && callee.text === 'exitProbe') {
+        helperFound = true
+        const arg = node.arguments[0]
+        if (arg !== undefined && ts.isObjectLiteralExpression(arg)) {
+          for (const prop of arg.properties) {
+            if (!ts.isPropertyAssignment(prop) || propertyName(prop.name) !== 'writeStdout') continue
+            const init = prop.initializer
+            if (ts.isArrowFunction(init) || ts.isFunctionExpression(init)) callbacks.push(init)
+            else if (ts.isIdentifier(init)) {
+              const resolved = functions.get(init.text)
+              if (resolved !== undefined) callbacks.push(resolved)
+            }
+          }
+        }
+      }
+    }
+    ts.forEachChild(node, collectCallbacks)
+  }
+  if (finish?.body !== undefined) collectCallbacks(finish.body)
+
+  const insideCallback = (node: ts.Node): boolean => callbacks.some((callback) => {
+    const start = callback.getStart(file)
+    const end = callback.getEnd()
+    return node.getStart(file) >= start && node.getEnd() <= end
+  })
+
+  const stray = new Set<number>()
+  const legit = new Set<number>()
+
+  /**
+   * `applyInline` is false when we descend into a resolved function body: the
+   * call path, not the body's own range, decides whether the write is inside
+   * the writeStdout callback. Otherwise a callback also called outside would
+   * be misclassified as legit on the outside path.
+   */
+  const analyze = (node: ts.Node, inCallback: boolean, depth: number, path: ReadonlySet<ts.Node>, applyInline: boolean): void => {
+    const here = inCallback || (applyInline && insideCallback(node))
+    if (ts.isCallExpression(node) && isStdioWrite(node)) {
+      const at = node.getStart(file)
+      if (here) legit.add(at)
+      else stray.add(at)
+    }
+    if (ts.isCallExpression(node) && depth < 2 && ts.isIdentifier(node.expression)) {
+      const target = functions.get(node.expression.text)
+      if (target !== undefined && target.body !== undefined && !path.has(target)) {
+        const next = new Set(path)
+        next.add(target)
+        analyze(target.body, here, depth + 1, next, false)
+      }
+    }
+    ts.forEachChild(node, (child) => analyze(child, here, depth, path, applyInline))
+  }
+  if (finish?.body !== undefined) analyze(finish.body, false, 0, new Set(), true)
+  for (const callback of callbacks) {
+    const body = (callback as ts.FunctionLikeDeclaration).body
+    if (body !== undefined) analyze(body, true, 0, new Set(), false)
+  }
+  for (const position of stray) legit.delete(position)
+
+  return {
+    finishFound,
+    helperFound,
+    strayWrites: [...stray].sort((left, right) => left - right),
+    legitWrites: [...legit].sort((left, right) => left - right),
+  }
+}
+
+const hasTextAt = (source: string, positions: readonly number[], text: string): boolean =>
+  positions.some((position) => source.startsWith(text, position))
 
 describe('probe exit chain survives a dead pipe', () => {
   it('still destroys the window and exits when writing stdout throws EPIPE', () => {
@@ -31,7 +250,6 @@ describe('probe exit chain survives a dead pipe', () => {
       destroy: () => { calls.push('destroy') },
       exit: () => { calls.push('exit') },
     })
-    // 顺序是要求的：先尝试写（可能失败），再无条件收尾。
     expect(calls).toEqual(['write', 'destroy', 'exit'])
     expect(result.failures).toEqual(['stdout: EPIPE'])
   })
@@ -55,7 +273,6 @@ describe('probe exit chain survives a dead pipe', () => {
       destroy: () => { throw new Error('window already gone') },
       exit: () => { calls.push('exit') },
     })
-    // destroy 失败不是退出失败——它只说明窗口已经没了。
     expect(calls).toEqual(['write', 'exit'])
   })
 
@@ -77,9 +294,6 @@ describe('probe exit chain survives a dead pipe', () => {
 })
 
 describe('every window probe routes its exit through probe-exit', () => {
-  // 这条检的是「探针真的用上了」。四个探针各自内联一份 finish() 时，
-  // 上面五条测试全绿也说明不了它们的退出链有问题——这正是 P-74 的第二种形态：
-  // 仪器看着的是逻辑等价物，不是被断言的那条路径。
   for (const path of PROBES) {
     it(`${path} imports exitProbe`, () => {
       const text = readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8')
@@ -87,20 +301,187 @@ describe('every window probe routes its exit through probe-exit', () => {
         .toMatch(/import\s*\{[^}]*exitProbe[^}]*\}\s*from\s*['"]\.\/probe-exit\.mjs['"]/u)
     })
 
-    it(`${path} routes the result write through exitProbe`, () => {
+    it(`${path} routes every stdio write inside finish() through the writeStdout callback`, () => {
       const text = readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8')
-      const finishAt = text.indexOf('function finish(')
-      expect(finishAt, `${path} must still have a finish()`).toBeGreaterThan(-1)
-      const body = text.slice(finishAt, finishAt + 1600)
-      // 必须真的走共用退出链。
-      expect(body, `${path} finish() must call exitProbe`).toMatch(/exitProbe\(\{/u)
-      // 缺陷形状是「writeFileSync(1, …) 作为 finish() 的直接语句」——
-      // 行首即 writeFileSync，后面才 destroy/quit/forceExit，写抛就全跳过。
-      // 修复后它出现在 `writeStdout: () => { … }` 里，行首是 writeStdout。
-      // 按行首判断，不按「字符串是否出现」判断：后者在修复后仍然匹配
-      //（本测试第一版就是这么错的——仪器比断言粗，P-74）。
-      expect(body, `${path} finish() must not write to fd 1 as a bare statement`)
-        .not.toMatch(/^\s*writeFileSync\(\s*1\s*,/mu)
+      const result = fd1WritesInsideWriteStdout(text)
+      expect(result.finishFound, `${path} must still have finish()`).toBe(true)
+      expect(result.helperFound, `${path} finish() must call exitProbe`).toBe(true)
+      expect(result.strayWrites, `${path} must not write fd 1 outside the writeStdout callback`).toEqual([])
     })
   }
+})
+
+type Fixture = Readonly<{
+  readonly name: string
+  readonly source: string
+  readonly accept: boolean
+  readonly strayText?: string
+  readonly legitText?: string
+}>
+
+const wrap = (body: string): string => `function finish(error) {\n${body}\n}\n`
+const helper = `
+const exited = exitProbe({
+  writeStdout: () => { writeFileSync(1, 'callback') },
+  destroy: () => {},
+  exit: (code) => { app.exit(code) },
+})`
+
+const fixtures: readonly Fixture[] = [
+  { name: 'normal callback', source: wrap(helper), accept: true, legitText: "writeFileSync(1, 'callback')" },
+  {
+    name: 'bare write before the helper pins membership',
+    source: wrap(`writeFileSync(1, 'bare')\n${helper}`),
+    accept: false,
+    strayText: "writeFileSync(1, 'bare')",
+    legitText: "writeFileSync(1, 'callback')",
+  },
+  {
+    name: 'write only in a module-level unrelated function',
+    source: `function unrelated(result) { writeFileSync(1, 'unrelated') }
+function finish(error) {
+  unrelated(result)
+  ${helper}
+}
+`,
+    accept: false,
+    strayText: "writeFileSync(1, 'unrelated')",
+    legitText: "writeFileSync(1, 'callback')",
+  },
+  {
+    name: 'write inside the destroy callback',
+    source: wrap(`
+const exited = exitProbe({
+  writeStdout: () => { writeFileSync(1, 'callback') },
+  destroy: () => { writeFileSync(1, 'destroy') },
+  exit: (code) => { app.exit(code) },
+})`),
+    accept: false,
+    strayText: "writeFileSync(1, 'destroy')",
+    legitText: "writeFileSync(1, 'callback')",
+  },
+  {
+    name: 'two-hop module-level helper',
+    source: `function inner(result) { writeFileSync(1, 'inner') }
+function outer(result) { inner(result) }
+function finish(error) {
+  outer(result)
+  ${helper}
+}
+`,
+    accept: false,
+    strayText: "writeFileSync(1, 'inner')",
+  },
+  { name: 'fs namespace call', source: `import fs from 'node:fs'\n${wrap(`fs.writeFileSync(1, 'namespace')\n${helper}`)}`, accept: false, strayText: "fs.writeFileSync(1, 'namespace')" },
+  { name: 'fs bracket call', source: `import fs from 'node:fs'\n${wrap(`fs['writeFileSync'](1, 'bracket')\n${helper}`)}`, accept: false, strayText: "fs['writeFileSync'](1, 'bracket')" },
+  { name: 'import writeFileSync alias', source: `import { writeFileSync as writeAll } from 'node:fs'\n${wrap(`writeAll(1, 'alias')\n${helper}`)}`, accept: false, strayText: "writeAll(1, 'alias')" },
+  { name: 'process.stdout.write', source: wrap(`process.stdout.write('out')\n${helper}`), accept: false, strayText: "process.stdout.write('out')" },
+  { name: 'process.stderr.write', source: wrap(`process.stderr.write('err')\n${helper}`), accept: false, strayText: "process.stderr.write('err')" },
+  { name: 'non-literal fd constant 1', source: wrap(`const FD = 1\nwriteFileSync(FD, 'fd')\n${helper}`), accept: false, strayText: "writeFileSync(FD, 'fd')" },
+  { name: 'hex fd 0x1', source: wrap(`writeFileSync(0x1, 'hex')\n${helper}`), accept: false, strayText: "writeFileSync(0x1, 'hex')" },
+  { name: 'console.log', source: wrap(`console.log('log')\n${helper}`), accept: false, strayText: "console.log('log')" },
+  {
+    name: 'writeStdout by module-level function identifier',
+    source: `function writeResult() { writeFileSync(1, 'identifier') }
+function finish(error) {
+  exitProbe({ writeStdout: writeResult, destroy: () => {}, exit: (code) => app.exit(code) })
+}
+`,
+    accept: true,
+    legitText: "writeFileSync(1, 'identifier')",
+  },
+  {
+    name: 'helper called only from inside writeStdout',
+    source: `function writeResult() { writeFileSync(1, 'called-inside') }
+function finish(error) {
+  exitProbe({ writeStdout: () => writeResult(), destroy: () => {}, exit: (code) => app.exit(code) })
+}
+`,
+    accept: true,
+    legitText: "writeFileSync(1, 'called-inside')",
+  },
+]
+
+describe('the scope judgement itself (fixtures)', () => {
+  for (const fixture of fixtures) {
+    it(`${fixture.accept ? 'accepts' : 'rejects'}: ${fixture.name}`, () => {
+      const result = fd1WritesInsideWriteStdout(fixture.source)
+      expect(result.finishFound, fixture.name).toBe(true)
+      expect(result.helperFound, fixture.name).toBe(true)
+      if (fixture.accept) {
+        expect(result.strayWrites, `${fixture.name} must be accepted`).toEqual([])
+        if (fixture.legitText !== undefined) {
+          expect(hasTextAt(fixture.source, result.legitWrites, fixture.legitText), `${fixture.name} must route the write`).toBe(true)
+        }
+      } else {
+        expect(result.strayWrites.length, `${fixture.name} must be rejected`).toBeGreaterThan(0)
+        if (fixture.strayText !== undefined) {
+          expect(hasTextAt(fixture.source, result.strayWrites, fixture.strayText), `${fixture.name} must name the stray write`).toBe(true)
+        }
+        if (fixture.legitText !== undefined) {
+          expect(hasTextAt(fixture.source, result.legitWrites, fixture.legitText), `${fixture.name} must keep the callback write legit`).toBe(true)
+        }
+      }
+    })
+  }
+})
+
+describe('guardProbeStdio keeps the probe alive on a dead stdio pipe', () => {
+  it('reports both stream names and the allowed code', () => {
+    const seen: string[] = []
+    const unguard = guardProbeStdio({ onError: (stream, code) => { seen.push(`${stream}:${code}`) } })
+    try {
+      process.stdout.emit('error', Object.assign(new Error('broken pipe'), { code: 'EPIPE' }))
+      process.stderr.emit('error', Object.assign(new Error('broken pipe'), { code: 'EPIPE' }))
+      expect(seen).toEqual(['stdout:EPIPE', 'stderr:EPIPE'])
+    } finally { unguard() }
+  })
+
+  it('does not throw when the reporter itself throws, on either stream', () => {
+    const unguard = guardProbeStdio({ onError: () => { throw new Error('reporter blew up') } })
+    try {
+      const error = Object.assign(new Error('x'), { code: 'EPIPE' })
+      expect(() => process.stdout.emit('error', error)).not.toThrow()
+      expect(() => process.stderr.emit('error', error)).not.toThrow()
+    } finally { unguard() }
+  })
+
+  it('removes both listeners and leaves no recording residue', () => {
+    const before = {
+      stdout: process.stdout.listenerCount('error'),
+      stderr: process.stderr.listenerCount('error'),
+    }
+    const seen: string[] = []
+    const unguard = guardProbeStdio({ onError: (stream) => { seen.push(stream) } })
+    expect(process.stdout.listenerCount('error')).toBe(before.stdout + 1)
+    expect(process.stderr.listenerCount('error')).toBe(before.stderr + 1)
+    unguard()
+    expect(process.stdout.listenerCount('error')).toBe(before.stdout)
+    expect(process.stderr.listenerCount('error')).toBe(before.stderr)
+    expect(seen).toEqual([])
+    const emitsThrow = (stream: NodeJS.WriteStream): boolean => {
+      try { stream.emit('error', Object.assign(new Error('x'), { code: 'EPIPE' })); return false }
+      catch { return true }
+    }
+    if (before.stdout === 0) expect(emitsThrow(process.stdout), 'stdout must be listener-free').toBe(true)
+    if (before.stderr === 0) expect(emitsThrow(process.stderr), 'stderr must be listener-free').toBe(true)
+  })
+})
+
+describe('every probe that owns a host stdout pipe actually calls guardProbeStdio', () => {
+  for (const path of GUARDED_PROBES) {
+    it(`${path} calls guardProbeStdio()`, () => {
+      const text = readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8')
+      expect(text, `${path} must import guardProbeStdio`)
+        .toMatch(/import\s*\{[^}]*guardProbeStdio[^}]*\}\s*from\s*['"]\.\/probe-exit\.mjs['"]/u)
+      const callSites = text.split('\n')
+        .filter((line) => /^\s*guardProbeStdio\s*\(/u.test(line) && !/^\s*\*/u.test(line))
+      expect(callSites.length, `${path} must actually call guardProbeStdio(), not just import it`).toBeGreaterThan(0)
+    })
+  }
+
+  it('the experts probe does not carry a dead guardProbeStdio import', () => {
+    const text = readFileSync(fileURLToPath(new URL('../test/support/desktop-experts-window-probe.mjs', import.meta.url)), 'utf8')
+    expect(text).not.toMatch(/guardProbeStdio/u)
+  })
 })
