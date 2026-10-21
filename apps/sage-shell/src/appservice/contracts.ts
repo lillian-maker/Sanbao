@@ -927,12 +927,76 @@ export const VOICE_SETTINGS_DEFAULTS: VoiceSettingsValues = {
   recordingMaxMinutes: 30,
 }
 
-/** The family whitelist of the settings route. New families land here with their own parser. */
-export const SETTINGS_FAMILIES = ['voice'] as const
+/** Wave general (2026-10-21): the second locally stored settings family.
+ *
+ *  Read-only by design. The general pane has no control and no verified save path, so this family
+ *  carries only the observed on/off rows. `null` means "no local choice recorded" — the observed
+ *  reference defaults were never captured in this repository, so this contract invents no value.
+ *  A write parser lands only when a general row has a behaviour worth persisting. */
+export interface GeneralSettingsValues {
+  readonly qaAutoSkip: boolean | null
+  readonly promptSuggestions: boolean | null
+  readonly keepReadingAnchor: boolean | null
+  readonly showToolCallCount: boolean | null
+  readonly expandToolCalls: boolean | null
+  readonly foldReplyProcess: boolean | null
+  readonly notifyPermissionRequest: boolean | null
+  readonly notifyWaitingAnswer: boolean | null
+  readonly showMenuBarIcon: boolean | null
+}
+
+export const GENERAL_SETTINGS_KEYS = [
+  'qaAutoSkip',
+  'promptSuggestions',
+  'keepReadingAnchor',
+  'showToolCallCount',
+  'expandToolCalls',
+  'foldReplyProcess',
+  'notifyPermissionRequest',
+  'notifyWaitingAnswer',
+  'showMenuBarIcon',
+] as const satisfies readonly (keyof GeneralSettingsValues)[]
+
+export const GENERAL_SETTINGS_DEFAULTS: GeneralSettingsValues = {
+  qaAutoSkip: null,
+  promptSuggestions: null,
+  keepReadingAnchor: null,
+  showToolCallCount: null,
+  expandToolCalls: null,
+  foldReplyProcess: null,
+  notifyPermissionRequest: null,
+  notifyWaitingAnswer: null,
+  showMenuBarIcon: null,
+}
+
+/** Read side: per-key fallback to `null`, so a stale or hand-edited record never half-adopts.
+ *  This family is never written by the product, so a stored value can only come from a hand edit. */
+export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return GENERAL_SETTINGS_DEFAULTS
+  const record = value as Record<string, unknown>
+  const pick = (key: keyof GeneralSettingsValues): boolean | null =>
+    typeof record[key] === 'boolean' ? record[key] as boolean : null
+  return {
+    qaAutoSkip: pick('qaAutoSkip'),
+    promptSuggestions: pick('promptSuggestions'),
+    keepReadingAnchor: pick('keepReadingAnchor'),
+    showToolCallCount: pick('showToolCallCount'),
+    expandToolCalls: pick('expandToolCalls'),
+    foldReplyProcess: pick('foldReplyProcess'),
+    notifyPermissionRequest: pick('notifyPermissionRequest'),
+    notifyWaitingAnswer: pick('notifyWaitingAnswer'),
+    showMenuBarIcon: pick('showMenuBarIcon'),
+  }
+}
+
+/** The read families of the settings document. Writes are per-family: only `voice` has a write
+ *  parser today, so a POST for any other family stays a 400 at the route boundary. */
+export const SETTINGS_FAMILIES = ['voice', 'general'] as const
 export type SettingsFamily = (typeof SETTINGS_FAMILIES)[number]
 
 export interface SettingsFamilies {
   readonly voice: VoiceSettingsValues
+  readonly general: GeneralSettingsValues
 }
 
 /** The store's snapshot and the GET DTO's values half. savedAt is null until the first save. */
@@ -1004,6 +1068,34 @@ export function readVoiceSettingsValues(value: unknown): VoiceSettingsValues {
       ? record.recordingMaxMinutes
       : VOICE_SETTINGS_DEFAULTS.recordingMaxMinutes,
   }
+}
+
+/** P04 wave (2026-10-21): the extensions store — each category carries its own closed state,
+ *  so "read: nothing installed" and "this home does not exist" can never render as the same
+ *  thing. Wave 1 reads only the instance-local plugin-declaration layer; the other three
+ *  categories answer `extensions-home-absent` until their own homes and writers exist. */
+export interface ExtensionEntry {
+  readonly id: string
+  readonly displayName: string
+  readonly version: string
+  readonly origin: 'user' | 'local-upload'
+}
+
+export type ExtensionsCategoryState =
+  | { readonly state: 'read', readonly items: readonly ExtensionEntry[] }
+  | { readonly state: 'unavailable', readonly code: string }
+
+export interface ExtensionsEntries {
+  readonly plugins: ExtensionsCategoryState
+  readonly skills: ExtensionsCategoryState
+  readonly connectors: ExtensionsCategoryState
+  readonly agents: ExtensionsCategoryState
+}
+
+/** The main-owned extensions store snapshot: one capture instant plus the four category states. */
+export interface ExtensionsStoreStatus {
+  readonly capturedAt: string
+  readonly entries: ExtensionsEntries
 }
 
 /** T02 local-system bootstrap: the device facts the default desktop may read before any login or
@@ -2030,6 +2122,9 @@ export interface ServiceProviders {
    *  their own exact DTO and the route-specific settings-unavailable code. */
   readonly settingsRead: () => Promise<Response>
   readonly settingsWrite: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => Promise<Response>
+  /** P04: the local extensions store read — the user-layer plugin declarations as a closed
+   *  per-category state; categories without a home answer their own named unavailable. */
+  readonly extensionsRead: () => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
   readonly selectActiveMatter: (request: ActiveMatterSelectionRequest) => Promise<Response>
   /** Ticket 010: pick an existing directory and adopt it; never creates a directory. */

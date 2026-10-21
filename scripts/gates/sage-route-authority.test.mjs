@@ -91,7 +91,7 @@ const cancelCheck = (patch = {}) => checkSageRouteAuthority({
 })
 const expectNamedFailure = (result, needle) => {
   assert.equal(result.status, 'fail', JSON.stringify(result))
-  assert.equal(result.expected, 65)
+  assert.equal(result.expected, 66)
   assert.equal(result.expected, result.checked + result.skipped + result.failed)
   assert.ok(result.violations.some((violation) => violation.includes(needle)), JSON.stringify(result.violations))
 }
@@ -136,16 +136,16 @@ test('missing or false protectedAdmission on the conversion-pipeline routes fail
   }
 })
 
-test('current 65-path registry (66 method records) matches source without claiming product availability', () => {
+test('current 66-path registry (67 method records) matches source without claiming product availability', () => {
   const result = check()
   assert.equal(result.status, 'pass', JSON.stringify(result))
   assert.deepEqual(
     { expected: result.expected, discovered: result.discovered, checked: result.checked, skipped: result.skipped, failed: result.failed },
-    { expected: 65, discovered: 65, checked: 65, skipped: 0, failed: 0 },
+    { expected: 66, discovered: 66, checked: 66, skipped: 0, failed: 0 },
   )
-  assert.match(result.reason, /65 Sage routes match/)
+  assert.match(result.reason, /66 Sage routes match/)
   assert.match(result.note, /15 read-only routes enter projection-read admission/)
-  assert.match(result.note, /4 local-system route records enter device-local admission/)
+  assert.match(result.note, /5 local-system route records enter device-local admission/)
   assert.match(result.note, /21 protected-effect routes enter unavailable-first admission/)
   assert.match(result.note, /17 protected-effect bypasses remain registered as violations/)
   assert.match(result.note, /11 direct-provider bypasses/)
@@ -612,6 +612,47 @@ test('the settings local-system route cannot drift from its exact read/write con
   const methodDrift = JSON.parse(baseline.matrixText)
   methodDrift.routes.find((route) => route.path === '/.sage/settings' && route.method === 'POST').method = 'GET'
   expectNamedFailure(check({ matrixText: JSON.stringify(methodDrift) }), '/.sage/settings')
+})
+
+test('the extensions local-system route cannot drift from its exact read contract', () => {
+  const bypassed = baseline.mainAppServiceText.replace(
+    "admitLocalSystemRead<{ readonly state: 'read', readonly capturedAt: string, readonly entries: ExtensionsEntries }>({",
+    "bypassLocalSystemRead<{ readonly state: 'read', readonly capturedAt: string, readonly entries: ExtensionsEntries }>({",
+  )
+  assert.notEqual(bypassed, baseline.mainAppServiceText)
+  expectNamedFailure(check({ mainAppServiceText: bypassed }), '/.sage/extensions')
+
+  const droppedAssembly = baseline.mainAppServiceText.replace(
+    'extensionsRead: createExtensionsReadRunner(options),',
+    'extensionsRead: droppedByAssembly(options),',
+  )
+  assert.notEqual(droppedAssembly, baseline.mainAppServiceText)
+  expectNamedFailure(check({ mainAppServiceText: droppedAssembly }), '/.sage/extensions')
+
+  const sharedDenial = baseline.mainAppServiceText.replace(
+    "unavailableCode: 'extensions-store-unavailable',",
+    "unavailableCode: 'bootstrap-unavailable',",
+  )
+  assert.notEqual(sharedDenial, baseline.mainAppServiceText)
+  expectNamedFailure(check({ mainAppServiceText: sharedDenial }), '/.sage/extensions')
+
+  const droppedValidator = baseline.mainAppServiceText.replace(
+    'validatesReadValue: isExtensionsStoredRead,',
+    'validatesReadValue: () => true,',
+  )
+  assert.notEqual(droppedValidator, baseline.mainAppServiceText)
+  expectNamedFailure(check({ mainAppServiceText: droppedValidator }), '/.sage/extensions')
+
+  const mutationPort = baseline.mainAppServiceText.replace(
+    'const extensions = options.extensions?.()',
+    'const extensions = await options.settingsSave?.({ family: "voice", patch: {} })',
+  )
+  assert.notEqual(mutationPort, baseline.mainAppServiceText)
+  expectNamedFailure(check({ mainAppServiceText: mutationPort }), '/.sage/extensions')
+
+  const providerDrift = JSON.parse(baseline.matrixText)
+  providerDrift.routes.find((route) => route.path === '/.sage/extensions').providers = ['settingsRead']
+  expectNamedFailure(check({ matrixText: JSON.stringify(providerDrift) }), '/.sage/extensions')
 })
 
 test('device-preferences method, operation and provider facts stay immutable under coordinated drift', () => {

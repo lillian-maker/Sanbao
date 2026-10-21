@@ -70,6 +70,8 @@ export interface ServiceOptions {
    *  the local-system admission family with its own route-specific unavailable code. */
   readonly settingsRead?: () => Promise<Response>
   readonly settingsWrite?: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => Promise<Response>
+  /** P04: the local extensions store read; absent keeps the stable extensions-store denial. */
+  readonly extensionsRead?: () => Promise<Response>
   /** Explicit fixture-mode matter projection (WT-02D.1): injected by main only under its fixture switch; absent keeps the slot null. */
   readonly fixtureProjection?: () => SageMatterViewState
   /** WT-02D.2A: composed command ports (real step-2 over fail-closed defaults); absent keeps every port fail-closed. */
@@ -623,6 +625,12 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     }, 200)),
     settingsWrite: options.settingsWrite ?? (async (): Promise<Response> => serviceJson({
       code: 'settings-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    extensionsRead: options.extensionsRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'extensions-store-unavailable',
       stage: 'local-system',
       retryable: true,
       correlation: randomUUID(),

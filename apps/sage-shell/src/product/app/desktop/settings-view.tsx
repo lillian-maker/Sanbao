@@ -230,17 +230,37 @@ function AppearancePane({ controller: suppliedController, leaves }: {
 /** R17-A (wave 1): one observed page reproduced as structure. Every row carries its observed
  *  label and description verbatim; a row with no Sage machinery answers the honest 未接线 state
  *  and offers no action entry — the write path lands in its own named batch (T13 sub-batches). */
-function ObservedGroupsPane({ heading, note, groups, extraRows }: {
+function ObservedGroupsPane({ heading, note, groups, extraRows, settings }: {
   readonly heading: string
   readonly note: string
   readonly groups: readonly SettingsObservedGroup[]
   readonly extraRows?: readonly { readonly group: string, readonly label: string }[]
+  readonly settings?: SettingsController
 }): ReactNode {
   const extras = extraRows ?? []
+  // The general family is read-only: this pane consumes the read so the family has a real owner,
+  // but it renders no control and offers no save. The copy states that outcome instead of the
+  // former blanket "does not save anything", which stopped being true once the read was wired.
+  const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
+  useEffect(() => {
+    if (settings === undefined) return
+    const unsubscribe = settings.subscribe((snapshot) => {
+      setReadKind(snapshot.read.kind === 'read' ? 'read' : 'unavailable')
+    })
+    void settings.refresh()
+    return unsubscribe
+  }, [settings])
+  const copy = settings === undefined
+    ? note
+    : readKind === 'pending'
+      ? '设置项与说明来自产品观察记录。正在读取本机设置…'
+      : readKind === 'read'
+        ? '设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。'
+        : '设置项与说明来自产品观察记录。本机设置读取不可用。'
   return <section className="settings-observed" aria-label={heading}>
     <header>
       <h2>{heading}</h2>
-      <p>{note}</p>
+      <p>{copy}</p>
     </header>
     {groups.map((group) => <section className="settings-observed-group" key={group.group} aria-label={group.group}>
       <h3>{group.group}</h3>
@@ -1300,6 +1320,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
           ? <ProfilePane account={account} />
           : pane === 'general'
             ? <ObservedGroupsPane heading="常规" groups={GENERAL_GROUPS}
+              {...(settings === undefined ? {} : { settings })}
               note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
             : pane === 'mode'
               ? <ObservedGroupsPane heading="模式配置" groups={MODE_GROUPS}

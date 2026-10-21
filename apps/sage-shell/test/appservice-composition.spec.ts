@@ -160,6 +160,7 @@ describe('matter projection slot (WT-02D.1)', () => {
       'diffEditDraft',
       'dispatch',
       'executePlanStep',
+      'extensionsRead',
       'feedbackSubmit',
       'feedbackVerify',
       'fullscreenArtifact',

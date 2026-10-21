@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 65,
+    "expected": 66,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -161,6 +161,36 @@
       ],
       "persistence": "saves one closed family patch into the sealed local settings document preferences/settings.v1 (0600, atomic rename)",
       "runtimeLevel": "L4 device-local settings write behind the local-system write admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_EXTENSIONS_PATH",
+      "path": "/.sage/extensions",
+      "method": "GET",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "read"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local extensions store (the instance-local plugin-declaration layer; the skills, connectors and agents homes do not exist yet); no matter, session, workspace or business object",
+      "providers": [
+        "extensionsRead"
+      ],
+      "persistence": "reads the instance-local patch layer cordis.local.patch.yml under the Sage root; this route performs no write",
+      "runtimeLevel": "L4 device-local extensions projection behind local-system admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false

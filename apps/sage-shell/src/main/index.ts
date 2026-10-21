@@ -76,6 +76,7 @@ import { createFeedback } from './feedback.js'
 import { createPendingInputs } from './pending-inputs.js'
 import { createPreferences } from './preferences.js'
 import { createSettings } from './settings.js'
+import { readExtensionsUserLayer } from './extensions.js'
 import type { PreferenceValues } from './preferences.js'
 import { createDisplayThemeAdapter } from './display-theme.js'
 import { listSettingsLeaves } from './settings-leaves.js'
@@ -1508,6 +1509,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...preferenceWiring,
         // Wave voice: the local settings store (voice family read + write).
         ...settingsWiring,
+        // P04: the local extensions store (user-layer plugin declarations).
+        extensions: () => readExtensionsUserLayer(paths),
         // ADR-0334: the instance credential surface. Signed-out sessions are refused by the port
         // itself; the value crosses route → port → host without ever being read back.
         credentials: createCredentials(

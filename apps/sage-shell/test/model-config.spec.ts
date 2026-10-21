@@ -60,14 +60,17 @@ const describeAnswer = {
 
 describe('ADR-0339: the model-config port', () => {
   it('refuses a signed-out session by name without any bridge call', async () => {
-    const callBridge = vi.fn()
+    const callBridge = vi.fn(async () => ({ ok: true, result: {} }))
     const port = createModelConfig(callBridge, () => null)
+    const outcomes: ModelConfigOutcome[] = []
     for (const action of ['list', 'save-route', 'remove-route', 'test-connection'] as const) {
-      await expect(port({ action, route: 'r' })).resolves.toEqual({
-        state: 'refused', code: 'model-config-identity-unavailable', retryable: true,
-      })
+      outcomes.push(await port({ action, route: 'r' }))
     }
-    expect(callBridge).not.toHaveBeenCalled()
+    // Batch 2 instrument: the object is the bridge call count, not the result shape.
+    expect(callBridge).toHaveBeenCalledTimes(0)
+    for (const outcome of outcomes) {
+      expect(outcome).toEqual({ state: 'refused', code: 'model-config-identity-unavailable', retryable: true })
+    }
   })
 
   it('lists saved routes with credential presence and the namespace revision', async () => {

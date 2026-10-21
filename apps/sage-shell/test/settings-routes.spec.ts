@@ -18,15 +18,20 @@
  *  (`dictationEnabled` / `dictationPolish` / `dictationVoiceprint` / `dictationAutoSend` /
  *  `realtimeVoiceprint` / `screenContext` cover the remaining observed voice rows.) */
 import { randomBytes } from 'node:crypto'
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm, stat } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { DEFAULT_DISPLAY_PREFERENCE_VALUES } from '../src/appservice/contracts.js'
+import {
+  DEFAULT_DISPLAY_PREFERENCE_VALUES,
+  GENERAL_SETTINGS_DEFAULTS,
+  GENERAL_SETTINGS_KEYS,
+} from '../src/appservice/contracts.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
+import { createDeviceSealer } from '../src/main/draft-store.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
 import { createSettings } from '../src/main/settings.js'
 
@@ -186,6 +191,14 @@ describe('the voice family stores and reads back its 12 keys', () => {
     expect(response.status).toBe(400)
   })
 
+  // General is a read family with no write parser. If this ever returns 200 the write face has
+  // been opened without a decision, which is exactly what "read-only" rules out.
+  it('rejects a general write even though general is a read family', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    const response = await post(providers, { family: 'general', patch: { promptSuggestions: true } })
+    expect(response.status).toBe(400)
+  })
+
   it('rejects an unknown key inside a known family', async () => {
     const providers = assembleSettingsProviders(await freshRoot())
     const response = await post(providers, { family: 'voice', patch: { sanbaoUnknownKey: 1 } })
@@ -218,5 +231,64 @@ describe('the voice family stores and reads back its 12 keys', () => {
     expect(existsSync(file)).toBe(true)
     expect((await stat(file)).mode & 0o777).toBe(0o600)
     expect(readFileSync(file, 'utf8')).not.toContain('sanbao-fixture')
+  })
+})
+
+/** Seed a sealed settings document exactly as an older build would have written it. The sealer
+ *  reuses `.device-key` when the file already exists, so the store under test opens it with the
+ *  same key. */
+function seedSettingsDocument(root: string, document: unknown): void {
+  const directory = join(root, 'preferences')
+  mkdirSync(directory, { recursive: true, mode: 0o700 })
+  const sealer = createDeviceSealer({
+    keyFile: join(directory, '.device-key'),
+    directory,
+    randomKey: () => randomBytes(32),
+  })
+  writeFileSync(join(directory, 'settings.v1'), sealer.seal(document), { mode: 0o600 })
+}
+
+describe('settings families — general is read-only and old files stay readable', () => {
+  it('reads general defaults from a settings file that only carries voice', async () => {
+    const root = await freshRoot()
+    seedSettingsDocument(root, {
+      schemaVersion: 'sage.settings.v1',
+      families: { voice: VOICE_PATCH },
+      savedAt: '2026-10-21T00:00:00.000Z',
+    })
+
+    const snapshot = createSettings({
+      file: join(root, 'preferences', 'settings.v1'),
+      now: () => new Date().toISOString(),
+      randomKey: () => randomBytes(32),
+    }).snapshot()
+
+    // The whole point: a pre-general file reads, and it does not collapse to the empty snapshot.
+    expect(snapshot.savedAt).toBe('2026-10-21T00:00:00.000Z')
+    expect(snapshot.families.general).toEqual(GENERAL_SETTINGS_DEFAULTS)
+    expect(Object.keys(snapshot.families.general).sort()).toEqual([...GENERAL_SETTINGS_KEYS].sort())
+    expect(snapshot.families.voice.correctionWords).toEqual(['sanbao-fixture', 'Sage'])
+  })
+
+  it('exposes the general family on GET /.sage/settings', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    const body = await (await call(providers)).json() as { families?: Record<string, unknown> }
+    expect(body.families?.general).toEqual(GENERAL_SETTINGS_DEFAULTS)
+  })
+
+  it('keeps a stored general section when a voice save rewrites the document', async () => {
+    const root = await freshRoot()
+    seedSettingsDocument(root, {
+      schemaVersion: 'sage.settings.v1',
+      families: { voice: VOICE_PATCH, general: { promptSuggestions: true } },
+      savedAt: '2026-10-21T00:00:00.000Z',
+    })
+
+    const providers = assembleSettingsProviders(root)
+    expect((await post(providers, { family: 'voice', patch: { recordingMaxMinutes: 45 } })).status).toBe(200)
+
+    const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(body.families?.general?.promptSuggestions).toBe(true)
+    expect(body.families?.voice?.recordingMaxMinutes).toBe(45)
   })
 })

@@ -7,6 +7,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
+import { GENERAL_SETTINGS_DEFAULTS } from '../../src/appservice/contracts.js'
 import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
 import type { SettingsController, SettingsRead } from '../../src/product/app/desktop/settings-controller.js'
@@ -140,7 +141,7 @@ describe('R17-C: the voice page (QDR.P06.settings.voice)', () => {
   it('reads the voice family on open and saves the draft word through the settings controller', async () => {
     const read: SettingsRead = {
       kind: 'read',
-      value: { correctionWords: ['已有词'] },
+      value: { correctionWords: ['已有词'], general: GENERAL_SETTINGS_DEFAULTS },
       savedAt: '2026-10-21T00:00:00.000Z',
     }
     const refresh = vi.fn(async () => read)

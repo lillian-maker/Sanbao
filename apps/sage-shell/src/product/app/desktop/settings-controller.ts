@@ -3,12 +3,15 @@
  * Same serialized discipline as the device-preferences controller: POST receipts never update
  * the UI — every save, including a refusal or a timeout, finishes with a fresh GET and only
  * that read may publish. This controller reads the voice family's `correctionWords` (the only
- * value the voice pane consumes) and saves one closed patch through the family route.
+ * value the voice pane consumes), reads the general family read-only, and saves one closed voice
+ * patch through the family route. The general family has no save path.
  */
+import { readGeneralSettingsValues, type GeneralSettingsValues } from '../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SETTINGS_PATH } from '../../contracts.js'
 
 export interface SettingsVoiceState {
   readonly correctionWords: readonly string[]
+  readonly general: GeneralSettingsValues
 }
 
 export type SettingsRead =
@@ -73,7 +76,14 @@ export function classifySettingsRead(input: unknown): SettingsRead {
   if (words === undefined || !Array.isArray(words) || !words.every(word => typeof word === 'string')) {
     return { kind: 'unavailable', code: null }
   }
-  return { kind: 'read', value: { correctionWords: [...words] as string[] }, savedAt }
+  // The general family is read-only. A payload from before it existed falls back to the family's
+  // own defaults through the shared reader — this reader never restates the key table.
+  const general = isRecord(families) ? families.general : undefined
+  return {
+    kind: 'read',
+    value: { correctionWords: [...words] as string[], general: readGeneralSettingsValues(general) },
+    savedAt,
+  }
 }
 
 export async function readSettings(

@@ -1,0 +1,94 @@
+/** P04 wave (2026-10-21): the local extensions store read.
+ *
+ * Wave 1 reads exactly one home — the instance-local patch layer
+ * `<Sage root>/cordis.local.patch.yml` (ADR-0162 D3). The materialized generation's own
+ * `cordis.patch.yml` is seed-copied and receipt-sealed: one written byte drifts its per-file
+ * hashes, so user declarations can never live there. The three other categories
+ * (skills / connectors / agents) have no home yet and answer their own named unavailable —
+ * never a fabricated empty. This module never creates files or directories.
+ *
+ * Semantics (empty is a fact, unavailable must be a fact):
+ * - layer missing / comments-only / `[]` -> read with zero items;
+ * - content that parses into the documented declaration shape (ADR-0162 D4: `{id, …}` entries,
+ *   optionally `insert:`-wrapped) -> read with those items;
+ * - anything else fails closed under a code that names the exact shape it did not understand.
+ */
+import { existsSync, readFileSync } from 'node:fs'
+import { join } from 'node:path'
+
+import type { ExtensionEntry, ExtensionsCategoryState, ExtensionsStoreStatus } from '../appservice/contracts.js'
+
+import { LOCAL_PATCH_FILE, type SagePaths } from '../profile/paths.js'
+
+const HOME_ABSENT: ExtensionsCategoryState = { state: 'unavailable', code: 'extensions-home-absent' }
+const PLUGINS_EMPTY: ExtensionsCategoryState = { state: 'read', items: [] }
+
+function isRecordValue(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+/** Extract the declared plugins of one patch element: a bare `{id, …}` entry, or the
+ *  `insert:`-wrapped list ADR-0162 D4 requires (a wrapper-less entry is treated as an override
+ *  by the host and silently dropped, so the declared shape is exactly these two). Returns
+ *  undefined when the element does not carry readable declarations at all. */
+function declaredEntries(element: unknown): ExtensionEntry[] | undefined {
+  if (!isRecordValue(element)) return undefined
+  const candidates = Object.hasOwn(element, 'insert') ? element.insert : [element]
+  if (!Array.isArray(candidates)) return undefined
+  const items: ExtensionEntry[] = []
+  for (const candidate of candidates) {
+    if (!isRecordValue(candidate) || typeof candidate.id !== 'string' || candidate.id === '') return undefined
+    items.push({
+      id: candidate.id,
+      displayName: typeof candidate.name === 'string' && candidate.name !== '' ? candidate.name : candidate.id,
+      version: typeof candidate.version === 'string' ? candidate.version : '',
+      origin: 'user',
+    })
+  }
+  return items
+}
+
+function readPluginsLayer(root: string): ExtensionsCategoryState {
+  const file = join(root, LOCAL_PATCH_FILE)
+  if (!existsSync(file)) return PLUGINS_EMPTY
+  let content: string
+  try {
+    content = readFileSync(file, 'utf8')
+  } catch {
+    return { state: 'unavailable', code: 'extensions-plugins-unreadable' }
+  }
+  const stripped = content
+    .split('\n')
+    .map((line) => line.replace(/#.*$/u, '').trim())
+    .filter((line) => line !== '')
+    .join('')
+  if (stripped === '' || stripped === '[]') return PLUGINS_EMPTY
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(stripped)
+  } catch {
+    // Main has no YAML parser; the concrete file serialization is the writer's to define. It
+    // reads only once its shape is understood — never as a guessed empty and never as fake items.
+    return { state: 'unavailable', code: 'extensions-plugins-unparseable' }
+  }
+  if (!Array.isArray(parsed)) return { state: 'unavailable', code: 'extensions-plugins-unsupported-shape' }
+  const items: ExtensionEntry[] = []
+  for (const element of parsed) {
+    const declared = declaredEntries(element)
+    if (declared === undefined) return { state: 'unavailable', code: 'extensions-plugins-unsupported-shape' }
+    items.push(...declared)
+  }
+  return { state: 'read', items }
+}
+
+export function readExtensionsUserLayer(paths: SagePaths): ExtensionsStoreStatus {
+  return {
+    capturedAt: new Date().toISOString(),
+    entries: {
+      plugins: readPluginsLayer(paths.root),
+      skills: HOME_ABSENT,
+      connectors: HOME_ABSENT,
+      agents: HOME_ABSENT,
+    },
+  }
+}

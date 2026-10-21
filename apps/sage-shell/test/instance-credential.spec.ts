@@ -20,15 +20,14 @@ function signedIn(): { identitySession: () => { readonly sessionRef: string } | 
 
 describe('ADR-0334: the instance credential port', () => {
   it('refuses a signed-out session by name without any bridge call', async () => {
-    const callBridge = vi.fn()
+    const callBridge = vi.fn(async () => ({ ok: true, result: { configured: false, writable: true } }))
     const port = createCredentials(callBridge, () => null)
-    await expect(port({ action: 'describe', name: 'DEEPSEEK_API_KEY' })).resolves.toEqual({
-      state: 'refused', code: 'credential-identity-unavailable', retryable: true,
-    })
-    await expect(port({ action: 'set', name: 'DEEPSEEK_API_KEY', value: SECRET })).resolves.toEqual({
-      state: 'refused', code: 'credential-identity-unavailable', retryable: true,
-    })
-    expect(callBridge).not.toHaveBeenCalled()
+    const describeOutcome: CredentialOutcome = await port({ action: 'describe', name: 'DEEPSEEK_API_KEY' })
+    const setOutcome: CredentialOutcome = await port({ action: 'set', name: 'DEEPSEEK_API_KEY', value: SECRET })
+    // Batch 2 instrument: the object is the bridge call count, not the result shape.
+    expect(callBridge).toHaveBeenCalledTimes(0)
+    expect(describeOutcome).toEqual({ state: 'refused', code: 'credential-identity-unavailable', retryable: true })
+    expect(setOutcome).toEqual({ state: 'refused', code: 'credential-identity-unavailable', retryable: true })
   })
 
   it('forwards any grammar-valid name to the host — the semantic allowlist lives there (018 close-out)', async () => {

@@ -10,6 +10,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSyn
 import { join } from 'node:path'
 
 import {
+  readGeneralSettingsValues,
   readVoiceSettingsValues,
   type SettingsStatus,
   type VoiceSettingsValues,
@@ -44,7 +45,10 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
   })
 
   const read = (): SettingsStatus => {
-    const empty: SettingsStatus = { families: { voice: readVoiceSettingsValues(null) }, savedAt: null }
+    const empty: SettingsStatus = {
+      families: { voice: readVoiceSettingsValues(null), general: readGeneralSettingsValues(null) },
+      savedAt: null,
+    }
     if (!existsSync(deps.file)) return empty
     try {
       if (statSync(deps.file).size > 64 * 1024) return empty
@@ -52,11 +56,19 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
       if (opened === null || typeof opened !== 'object' || Array.isArray(opened)) return empty
       const record = opened as Record<string, unknown>
       if (record.schemaVersion !== FILE_VERSION || typeof record.savedAt !== 'string') return empty
-      const families = record.families
-      const voice = families !== null && typeof families === 'object' && !Array.isArray(families)
-        ? (families as Record<string, unknown>).voice
+      const families = record.families !== null && typeof record.families === 'object' && !Array.isArray(record.families)
+        ? record.families as Record<string, unknown>
         : null
-      return { families: { voice: readVoiceSettingsValues(voice) }, savedAt: record.savedAt }
+      // A file written before the general family existed has no `general` key. It must still read:
+      // the family falls back per key to its defaults, and the document keeps its savedAt. Treating
+      // that file as unavailable would turn every old root into a read failure.
+      return {
+        families: {
+          voice: readVoiceSettingsValues(families?.voice),
+          general: readGeneralSettingsValues(families?.general),
+        },
+        savedAt: record.savedAt,
+      }
     } catch {
       return empty
     }
@@ -76,14 +88,15 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
         const temporary = `${deps.file}.tmp`
         writeFileSync(temporary, sealer.seal({
           schemaVersion: FILE_VERSION,
-          families: { voice: values },
+          // A voice save must not erase a general section it did not write.
+          families: { voice: values, general: current.families.general },
           savedAt,
         }), { mode: 0o600 })
         renameSync(temporary, deps.file)
       } catch {
         return undefined
       }
-      return { families: { voice: values }, savedAt }
+      return { families: { voice: values, general: current.families.general }, savedAt }
     },
   }
 }

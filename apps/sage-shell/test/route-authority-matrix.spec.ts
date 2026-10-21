@@ -37,21 +37,21 @@ interface RouteAuthorityMatrix {
 const matrix = JSON.parse(readFileSync(new URL('../src/appservice/route-authority-matrix.json', import.meta.url), 'utf8')) as RouteAuthorityMatrix
 
 describe('route authority truth matrix', () => {
-  it('pins the full 65-path denominator (66 method records) and five policy classes', () => {
+  it('pins the full 66-path denominator (67 method records) and five policy classes', () => {
     expect(matrix.schemaVersion).toBe(1)
     expect(matrix.sourceCommit).toBe('eeff8967190815c7b5018f7d11b748818d487d37')
     expect(matrix.denominator).toEqual({
-      expected: 65,
+      expected: 66,
       sourcePath: 'apps/sage-shell/src/appservice/route-skeleton.ts',
       constantPattern: '^const SAGE_.*_PATH',
     })
-    expect(matrix.routes).toHaveLength(66)
-    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(65)
-    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(65)
+    expect(matrix.routes).toHaveLength(67)
+    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(66)
+    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(66)
     expect(Object.fromEntries(['read-only', 'local-preference', 'local-system', 'protected-effect', 'unsupported'].map((classification) => [
       classification,
       matrix.routes.filter((route) => route.classification === classification).length,
-    ]))).toEqual({ 'read-only': 15, 'local-preference': 5, 'local-system': 4, 'protected-effect': 40, unsupported: 2 })
+    ]))).toEqual({ 'read-only': 15, 'local-preference': 5, 'local-system': 5, 'protected-effect': 40, unsupported: 2 })
   })
 
   it('records every authority dimension instead of treating route presence as authority', () => {

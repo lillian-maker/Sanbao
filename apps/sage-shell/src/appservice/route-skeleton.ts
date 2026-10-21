@@ -19,6 +19,8 @@ const SAGE_BOOTSTRAP_PATH = '/.sage/bootstrap'
 const SAGE_DEVICE_PREFERENCES_PATH = '/.sage/device-preferences'
 /** Wave voice: one route, two method records — GET reads the local settings families, POST saves one. */
 const SAGE_SETTINGS_PATH = '/.sage/settings'
+/** P04: the local extensions store — GET reads the user-layer plugin declarations. */
+const SAGE_EXTENSIONS_PATH = '/.sage/extensions'
 /** CTX-01B: the only product route allowed to select/replace the main-owned active matter. */
 const SAGE_CONTEXT_SELECT_PATH = '/.sage/context/select'
 const SAGE_ACTIONS_PATH = '/.sage/actions'
@@ -226,6 +228,11 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-settings-write', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.settingsWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_EXTENSIONS_PATH) {
+    if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
+    return deps.providers.extensionsRead()
   }
 
   if (url.pathname === SAGE_CONTEXT_SELECT_PATH) {

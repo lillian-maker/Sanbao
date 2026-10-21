@@ -10,6 +10,7 @@ import { createDevicePreferencesController, type DevicePreferencesController } f
 import { createInstanceCredentialController } from './instance-credential.js'
 import { createModelRoutesController } from './model-routes.js'
 import { createSettingsController } from './settings-controller.js'
+import { createExtensionsController, type ExtensionsController, type ExtensionsControllerSnapshot } from './extensions-controller.js'
 import { ModelSelector } from './model-selector.js'
 import type { ModelRoutesController } from './model-routes.js'
 import { archiveDesktopMatter, renameDesktopMatter, restoreDesktopMatter, type MatterAdminActionResult } from './matter-admin-actions.js'
@@ -627,13 +628,24 @@ const EXTENSION_ADD_NOTE = '创建/上传尚未接通：扩展安装治理链未
  *  and form are preserved inside the connector tab; the form is a local unsaved draft (see
  *  mcp-form.tsx). The market button switches to the observed market shell (see
  *  extensions-market.tsx); 刷新 is local only — no provider is polled, no text changes. */
-export function ExtensionsPage(): ReactNode {
+export function ExtensionsPage({ controller }: { readonly controller?: ExtensionsController } = {}): ReactNode {
   const [kind, setKind] = useState<ExtensionKind>('插件')
   const [market, setMarket] = useState(false)
   const [adding, setAdding] = useState(false)
   const [query, setQuery] = useState('')
   const [addMenuOpen, setAddMenuOpen] = useState(false)
   const [addNote, setAddNote] = useState('')
+  const [snapshot, setSnapshot] = useState<ExtensionsControllerSnapshot | null>(controller?.snapshot() ?? null)
+  useEffect(() => {
+    if (controller === undefined) return
+    const unsubscribe = controller.subscribe(setSnapshot)
+    void controller.refresh()
+    return unsubscribe
+  }, [controller])
+  // The plugins tab's count is a real reading only when the store read it; every other tab
+  // keeps the honest dash because its home does not exist yet.
+  const pluginsCategory = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories.plugins : null
+  const pluginsCount = pluginsCategory?.state === 'read' ? pluginsCategory.count : null
   const setMarketKind = (next: ExtensionKind) => { setKind(next); setAdding(false); setAddMenuOpen(false); setAddNote('') }
   if (market) {
     return <section className="extensions-page" aria-label="扩展市场">
@@ -657,11 +669,11 @@ export function ExtensionsPage(): ReactNode {
         {EXTENSION_KINDS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
           aria-selected={kind === label} className={kind === label ? 'active' : ''}
           onClick={() => { setKind(label); setAdding(false); setAddMenuOpen(false); setAddNote('') }}>{label}
-          <span className="extensions-count">—</span></button>)}
+          <span className="extensions-count">{label === '插件' && pluginsCount !== null ? String(pluginsCount) : '—'}</span></button>)}
       </div>
       <div className="extensions-install-tools">
         <button type="button" className="text-button" aria-label="刷新已安装项"
-          onClick={() => setAddNote('刷新尚未接通；暂时没有可显示的读数。')}>刷新</button>
+          onClick={() => { if (controller === undefined) setAddNote('刷新尚未接通；暂时没有可显示的读数。'); else void controller.refresh() }}>刷新</button>
         <input aria-label="搜索已安装项" placeholder="搜索已安装项" value={query}
           onChange={(event) => setQuery(event.target.value)} />
         {(EXTENSION_ADD_MENUS[kind] !== undefined) && <div className="page-tools" aria-label={`${kind}添加工具`}>
@@ -685,7 +697,9 @@ export function ExtensionsPage(): ReactNode {
     </div>
     <p className="page-note extensions-section-label">已安装项</p>
     {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
-    <div className="extensions-empty" role="status">扩展服务未接通（extensions-store-unavailable）</div>
+    {kind === '插件' && pluginsCategory?.state === 'read'
+      ? <div className="extensions-empty" role="status"><strong>暂无已安装扩展</strong><small>从市场安装或本地上传的扩展会显示在这里。</small></div>
+      : <div className="extensions-empty" role="status">扩展服务未接通（extensions-store-unavailable）</div>}
     {kind === '连接器' && adding
       ? <McpForm onClose={() => setAdding(false)} />
       : null}
@@ -1677,6 +1691,8 @@ export function DesktopPage({
   const [modelRoutesController] = useState(() => createModelRoutesController())
   // Wave voice: the local settings controller behind the voice pane's word-draft save.
   const [settingsController] = useState(() => createSettingsController())
+  // P04: the extensions store controller behind the installed-plugins tab.
+  const [extensionsController] = useState(() => createExtensionsController())
   const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, streamingText, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
   // ADR-0300: one action path for the artifact rail — the route answers, then the projection
   // is re-read; a refusal leaves the surface as-is (the card state still tells the truth).
@@ -1834,7 +1850,7 @@ export function DesktopPage({
           : page === '专家'
             ? <ExpertsPage />
           : page === '扩展'
-            ? <ExtensionsPage />
+            ? <ExtensionsPage controller={extensionsController} />
           : page === '知识中心'
             ? <KnowledgePage
               {...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {})}

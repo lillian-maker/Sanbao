@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ExtensionsPage } from '../../src/product/app/desktop/page.js'
+import type { ExtensionsController, ExtensionsRead } from '../../src/product/app/desktop/extensions-controller.js'
 
 beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
 const cleanups: Array<() => void> = []
@@ -190,5 +191,55 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     expect(container.textContent).not.toContain('暂无')
     expect([...container.querySelectorAll('button')].filter((button) => button.textContent?.includes('安装'))
       .map((button) => button.textContent)).toEqual(['已安装'])
+  })
+})
+
+describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () => {
+  function stubController(read: ExtensionsRead) {
+    const refresh = vi.fn(async () => read)
+    const controller: ExtensionsController = {
+      snapshot: () => ({ read }),
+      subscribe: () => () => undefined,
+      refresh,
+    }
+    return { controller, refresh }
+  }
+
+  const READ_EMPTY: ExtensionsRead = {
+    kind: 'read',
+    capturedAt: '2026-10-21T00:00:00.000Z',
+    categories: {
+      plugins: { state: 'read', count: 0, code: null },
+      skills: { state: 'unavailable', count: null, code: 'extensions-home-absent' },
+      connectors: { state: 'unavailable', count: null, code: 'extensions-home-absent' },
+      agents: { state: 'unavailable', count: null, code: 'extensions-home-absent' },
+    },
+  }
+
+  it('reads on mount and renders the observed empty copy with a real zero on the plugins tab only', async () => {
+    const { controller, refresh } = stubController(READ_EMPTY)
+    const container = await mount(createElement(ExtensionsPage, { controller }))
+    expect(refresh).toHaveBeenCalledTimes(1)
+    // The plugins tab carries the real count; the other three keep the honest dash.
+    expect(tab(container, '插件').textContent).toContain('0')
+    expect(tab(container, '技能').textContent).toContain('—')
+    expect(tab(container, '连接器').textContent).toContain('—')
+    expect(tab(container, '智能体').textContent).toContain('—')
+    // The observed empty wording from QDR.P04.installed.plugins.empty (source.notes).
+    expect(container.textContent).toContain('暂无已安装扩展')
+    expect(container.textContent).toContain('从市场安装或本地上传的扩展会显示在这里。')
+    // The other tabs never borrow the plugins empty copy.
+    await click(tab(container, '技能'))
+    expect(container.textContent).not.toContain('暂无已安装扩展')
+    expect(statusNote(container).textContent).toBe('扩展服务未接通（extensions-store-unavailable）')
+  })
+
+  it('never renders the observed empty copy while the store is unavailable', async () => {
+    const { controller } = stubController({ kind: 'unavailable', code: 'extensions-store-unavailable' })
+    const container = await mount(createElement(ExtensionsPage, { controller }))
+    expect(tab(container, '插件').textContent).toContain('—')
+    expect(container.textContent).not.toContain('暂无已安装扩展')
+    expect(container.textContent).not.toContain('从市场安装或本地上传的扩展会显示在这里')
+    expect(statusNote(container).textContent).toBe('扩展服务未接通（extensions-store-unavailable）')
   })
 })

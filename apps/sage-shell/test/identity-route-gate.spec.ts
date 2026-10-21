@@ -22,12 +22,13 @@ describe('identity route gate (A3)', () => {
   })
 
   it('never gates the identity recovery and local-status routes', () => {
-    // Login/logout must stay reachable from a signed-out state; bootstrap, device preferences
-    // and the local settings families are local projections that must never trigger a network
-    // refresh.
+    // Login/logout must stay reachable from a signed-out state; bootstrap, device preferences,
+    // the local settings families and the local extensions store are local projections that
+    // must never trigger a network refresh.
     expect([...IDENTITY_EXEMPT_PATHS].sort()).toEqual([
       '/.sage/bootstrap',
       '/.sage/device-preferences',
+      '/.sage/extensions',
       '/.sage/login',
       '/.sage/logout',
       '/.sage/settings',
