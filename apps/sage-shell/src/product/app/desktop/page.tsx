@@ -21,7 +21,7 @@ import { useDesktopSession, type DesktopReadState } from './session-controller.j
 import { NewMatterPanel } from './new-matter.js'
 import type { DesktopClarificationAnswer, DesktopPlans, DesktopSession } from './session.js'
 import type { DesktopArtifacts } from './client.js'
-import { createDesktopFileReference, listDesktopFileCandidates, type DesktopFileCandidate } from './files.js'
+import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference, type DesktopFileCandidate } from './files.js'
 import { McpForm } from './mcp-form.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { ExpertsPage } from './experts.js'
@@ -1652,6 +1652,14 @@ function ContextMenu({ notice, workspaceRoot, matterRef }: {
   // a promise that the file's contents are now attached.
   const [referenceBusy, setReferenceBusy] = useState<string | null>(null)
   const [referenceNote, setReferenceNote] = useState<string | null>(null)
+  /**
+   * The last reference this menu minted, plus what reading it produced. Kept so `/use` has a
+   * subject: a reference is a run-local handle, and its whole purpose is that one later read
+   * can pull the file's text through main without the renderer ever holding a path.
+   */
+  const [reference, setReference] = useState<{ readonly referenceId: string; readonly name: string } | null>(null)
+  const [useNote, setUseNote] = useState<string | null>(null)
+  const [useBusy, setUseBusy] = useState(false)
   const filesItem = useRef<HTMLButtonElement>(null)
   const filesInput = useRef<HTMLInputElement>(null)
   const filesEpoch = useRef(0)
@@ -1689,6 +1697,8 @@ function ContextMenu({ notice, workspaceRoot, matterRef }: {
     try {
       const outcome = await createDesktopFileReference(workspaceRoot, entry.path)
       if (outcome.kind === 'created') {
+        setReference({ referenceId: outcome.reference.referenceId, name: entry.name })
+        setUseNote(null)
         setReferenceNote(`已引用：${entry.name}（引用只在本次运行有效，重启后失效）。`)
       } else if (outcome.kind === 'unknown') {
         setReferenceNote('引用未完成（网络或超时）——未附加任何内容，草稿已保留。')
@@ -1697,6 +1707,36 @@ function ContextMenu({ notice, workspaceRoot, matterRef }: {
       }
     } finally {
       setReferenceBusy(null)
+    }
+  }
+  /**
+   * Read the file's current text through the reference.
+   *
+   * `stale` is the case this route exists for: the source changed since the reference was
+   * minted, so the service answers `stale` with **no text**. The note therefore never keeps a
+   * previous read on screen next to a stale badge — it replaces it, because showing the old
+   * text beside "源已变更" is how a user copies yesterday's file into today's draft.
+   */
+  const useReference = async () => {
+    if (reference === null || useBusy) return
+    setUseBusy(true)
+    setUseNote(null)
+    try {
+      const outcome = await useDesktopFileReference(reference.referenceId)
+      if (outcome.kind === 'live') {
+        setUseNote(outcome.text === null
+          ? '引用仍有效，但服务未返回文本内容（该文件不是文本）。'
+          : `已读取 ${String(outcome.text.length)} 个字符。`)
+      } else if (outcome.kind === 'stale') {
+        setUseNote(`源已变更（${outcome.code}）——旧内容已作废，请重新引用后再读。`)
+        setReference(null)
+      } else if (outcome.kind === 'unknown') {
+        setUseNote('读取未完成（网络或超时）——内容未核验。')
+      } else {
+        setUseNote(`读取被拒绝（${outcome.code}）——引用可能已随重启失效。`)
+      }
+    } finally {
+      setUseBusy(false)
     }
   }
   useEffect(() => {
@@ -1773,6 +1813,15 @@ function ContextMenu({ notice, workspaceRoot, matterRef }: {
                     </div>}
                   {files.truncated ? <p className="context-files-note">仅显示前 {files.entries.length} 项。</p> : null}
                   {referenceNote !== null ? <p className="context-files-note" role="status">{referenceNote}</p> : null}
+                  {reference !== null
+                    ? <div className="context-files-use">
+                      <button type="button" className="text-button" aria-label={`读取引用内容 ${reference.name}`}
+                        disabled={useBusy} onClick={() => { void useReference() }}>
+                        {useBusy ? '读取中…' : `读取「${reference.name}」的内容`}
+                      </button>
+                      {useNote !== null ? <p className="context-files-note" role="status">{useNote}</p> : null}
+                    </div>
+                    : null}
                 </>
               })()
               : null}

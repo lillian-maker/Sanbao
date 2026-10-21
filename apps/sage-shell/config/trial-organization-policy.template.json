@@ -56,6 +56,20 @@
     },
     {
       "roleRef": "role:owner",
+      "operation": "draft.cancel",
+      "actionScope": "draft.custody",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "draft.reconcile",
+      "actionScope": "draft.custody",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
       "operation": "draft.prepare-confirm",
       "actionScope": "draft.confirm",
       "effectClass": "local-write",
