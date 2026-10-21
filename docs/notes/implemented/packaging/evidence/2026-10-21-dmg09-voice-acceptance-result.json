@@ -1,0 +1,360 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.packaged-acceptance.v1",
+  "passed": true,
+  "startedAt": "2026-10-21T10:52:10.554Z",
+  "artifact": {
+    "dmg": "packaging-sage/release/Sage-0.1.0-internal-arm64.dmg",
+    "sha256": "2f2ba27196e1d4f1e14407d1412532029d3a87ce1f0b302619a85cb6f2950ee5",
+    "manifest": "packaging-sage/release/Sage-0.1.0-internal-arm64.dmg.manifest.json",
+    "mountedDevice": "/dev/disk9s1",
+    "mountpoint": "mount",
+    "rootEntries": [
+      "Applications",
+      "Sage.app"
+    ],
+    "installedApp": "installed/Sage.app",
+    "mountedTreeSha256": "01733b35de30c11413dd222d90807a2823103f94bd931d8911c54863e4da1e9f",
+    "installedTreeSha256": "01733b35de30c11413dd222d90807a2823103f94bd931d8911c54863e4da1e9f",
+    "volume": {
+      "name": "Sage 0.1.0 Internal",
+      "readOnly": true,
+      "entries": [
+        {
+          "path": "Applications",
+          "type": "symlink",
+          "mode": "755",
+          "target": "/Applications"
+        },
+        {
+          "path": "Sage.app",
+          "type": "directory",
+          "mode": "755",
+          "treeSha256": "01733b35de30c11413dd222d90807a2823103f94bd931d8911c54863e4da1e9f"
+        }
+      ],
+      "treeSha256": "a42c53886c6292e844e7d46c5bd24d786bfc50a999f73f915022e497e7ec634a"
+    },
+    "signing": {
+      "certificateSha256": "a54f4b1b9ce7ad4795703d659d408feb79c9be2425a9dc1895f8004eed9b03c7",
+      "certificateSha1": "fcad5b696335bd684973992bcb7e70b80149d88a",
+      "identityCommonName": "Sage Local Code Signing"
+    },
+    "codesignVerified": true,
+    "bundleVerified": true,
+    "relocatable": true,
+    "architecture": "arm64",
+    "dmgDetached": true
+  },
+  "root": {
+    "path": "runtime/sage-root",
+    "freshBeforeFirstLaunch": true,
+    "sameRootUsedForRestart": true
+  },
+  "firstLaunch": {
+    "cdpPort": 51700,
+    "ready": {
+      "profileMarker": "sage shell: bundled profile installed",
+      "hostReady": true,
+      "productUrl": "dsh-app://app/index.html"
+    },
+    "desktopLiveResult": "first-launch/desktop-live-result.json",
+    "cleanup": {
+      "pgid": 31460,
+      "groupVerified": true,
+      "termSent": true,
+      "before": [
+        {
+          "pid": 31460,
+          "pgid": 31460,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/MacOS/Sage --remote-debugging-port=51700"
+        },
+        {
+          "pid": 31467,
+          "pgid": 31460,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/Frameworks/Sage Helper.app/Contents/MacOS/Sage Helper --type=gpu-process --user-data-dir=<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/electron/user-data --gpu-preferences=UAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAAOAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAABgAAAAAAAAAGAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA= --shared-files --field-trial-handle=1718379636,r,9444083031632869839,6522204004545655276,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,12531570575902978406,4143233561039598262,4 --trace-process-track-uuid=3190708988185955192 --seatbelt-client=30"
+        },
+        {
+          "pid": 31468,
+          "pgid": 31460,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/Frameworks/Sage Helper.app/Contents/MacOS/Sage Helper --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=network --user-data-dir=<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/electron/user-data --standard-schemes=dsh-app,sage-sanbao --secure-schemes=dsh-app,sage-sanbao --fetch-schemes=dsh-app,sage-sanbao --streaming-schemes=dsh-app,sage-sanbao --code-cache-schemes=dsh-app,sage-sanbao --shared-files --field-trial-handle=1718379636,r,9444083031632869839,6522204004545655276,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,12531570575902978406,4143233561039598262,4 --trace-process-track-uuid=3190708989122997041 --seatbelt-client=32"
+        },
+        {
+          "pid": 31526,
+          "pgid": 31460,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/MacOS/Sage <repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/harness/profiles/.sage-generations/sage-0-1-0-build-1-arm64/sage-host/host/index.js <repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root <repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/harness/profiles/.sage-generations/sage-0-1-0-build-1-arm64"
+        },
+        {
+          "pid": 31528,
+          "pgid": 31460,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/Frameworks/Sage Helper (Renderer).app/Contents/MacOS/Sage Helper (Renderer) --type=renderer --user-data-dir=<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/electron/user-data --standard-schemes=dsh-app,sage-sanbao --secure-schemes=dsh-app,sage-sanbao --fetch-schemes=dsh-app,sage-sanbao --streaming-schemes=dsh-app,sage-sanbao --code-cache-schemes=dsh-app,sage-sanbao --app-path=<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/Resources/app --enable-sandbox --remote-debugging-port=51700 --lang=zh-CN --num-raster-threads=4 --enable-zero-copy --enable-gpu-memory-buffer-compositor-resources --enable-main-frame-before-activation --renderer-client-id=4 --time-ticks-at-unix-epoch=-1791541245623388 --launch-time-ticks=1038740601572 --shared-files --field-trial-handle=1718379636,r,9444083031632869839,6522204004545655276,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,12531570575902978406,4143233561039598262,4 --trace-process-track-uuid=3190708990060038890 --seatbelt-client=60"
+        }
+      ],
+      "after": [],
+      "leaderClose": {
+        "code": 0,
+        "signal": null
+      },
+      "cdpPortClosed": true
+    },
+    "profile": {
+      "generation": "sage-0-1-0-build-1-arm64",
+      "manifestSha256": "aa0c09541459629fb4ec3aff8c9d6e27d8c590b83a9fbe3e24a5413a9eedc0d6",
+      "activatedAt": "2026-10-21T10:52:55.530Z",
+      "pointerSha256": "9ad4775755c13ecf48f74049419800faa6e1b5644813e51176cb5a62da7b4cfe"
+    },
+    "preferencesFile": {
+      "path": "preferences/display.prefs",
+      "sha256": "4b72eaf1466184d4b429dc9ad0b3c8d00c23b8735d0bc38cbfd174cd2a569488"
+    },
+    "authoritativeDevicePreferences": {
+      "requested": {
+        "theme": "dark",
+        "language": "en",
+        "density": "compact",
+        "fontStyle": "serif",
+        "contentWidth": "wide",
+        "terminalTheme": "manual",
+        "fileIcons": "material",
+        "iconAppearance": "dark"
+      },
+      "savedAt": "2026-10-21T10:53:06.562Z",
+      "effectiveTheme": "dark"
+    },
+    "screenshots": [
+      "first-launch/desktop-settings-first-save-1440-dark-compact.png",
+      "first-launch/desktop-settings-first-save-660-dark-compact.png",
+      "first-launch/desktop-settings-first-save-320-dark-compact.png"
+    ]
+  },
+  "restart": {
+    "cdpPort": 51755,
+    "ready": {
+      "profileMarker": "sage shell: bundled profile existing",
+      "hostReady": true,
+      "productUrl": "dsh-app://app/index.html"
+    },
+    "desktopLiveResult": "restart/desktop-live-result.json",
+    "cleanup": {
+      "pgid": 31540,
+      "groupVerified": true,
+      "termSent": true,
+      "before": [
+        {
+          "pid": 31540,
+          "pgid": 31540,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/MacOS/Sage --remote-debugging-port=51755"
+        },
+        {
+          "pid": 31551,
+          "pgid": 31540,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/Frameworks/Sage Helper.app/Contents/MacOS/Sage Helper --type=gpu-process --user-data-dir=<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/electron/user-data --gpu-preferences=UAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAAOAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAABgAAAAAAAAAGAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA= --shared-files --field-trial-handle=1718379636,r,16553185764048226144,9535971886331182955,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,14537223596142032618,754693328583280515,4 --trace-process-track-uuid=3190708988185955192 --seatbelt-client=30"
+        },
+        {
+          "pid": 31552,
+          "pgid": 31540,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/Frameworks/Sage Helper.app/Contents/MacOS/Sage Helper --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=network --user-data-dir=<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/electron/user-data --standard-schemes=dsh-app,sage-sanbao --secure-schemes=dsh-app,sage-sanbao --fetch-schemes=dsh-app,sage-sanbao --streaming-schemes=dsh-app,sage-sanbao --code-cache-schemes=dsh-app,sage-sanbao --shared-files --field-trial-handle=1718379636,r,16553185764048226144,9535971886331182955,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,14537223596142032618,754693328583280515,4 --trace-process-track-uuid=3190708989122997041 --seatbelt-client=33"
+        },
+        {
+          "pid": 31553,
+          "pgid": 31540,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/MacOS/Sage <repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/harness/profiles/.sage-generations/sage-0-1-0-build-1-arm64/sage-host/host/index.js <repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root <repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/harness/profiles/.sage-generations/sage-0-1-0-build-1-arm64"
+        },
+        {
+          "pid": 31566,
+          "pgid": 31540,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/Frameworks/Sage Helper (Renderer).app/Contents/MacOS/Sage Helper (Renderer) --type=renderer --user-data-dir=<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/electron/user-data --standard-schemes=dsh-app,sage-sanbao --secure-schemes=dsh-app,sage-sanbao --fetch-schemes=dsh-app,sage-sanbao --streaming-schemes=dsh-app,sage-sanbao --code-cache-schemes=dsh-app,sage-sanbao --app-path=<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/Resources/app --enable-sandbox --remote-debugging-port=51755 --lang=zh-CN --num-raster-threads=4 --enable-zero-copy --enable-gpu-memory-buffer-compositor-resources --enable-main-frame-before-activation --renderer-client-id=4 --time-ticks-at-unix-epoch=-1791541245623393 --launch-time-ticks=1038742798195 --shared-files --field-trial-handle=1718379636,r,16553185764048226144,9535971886331182955,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,14537223596142032618,754693328583280515,4 --trace-process-track-uuid=3190708990060038890 --seatbelt-client=61"
+        }
+      ],
+      "after": [],
+      "leaderClose": {
+        "code": 0,
+        "signal": null
+      },
+      "cdpPortClosed": true
+    },
+    "profile": {
+      "generation": "sage-0-1-0-build-1-arm64",
+      "manifestSha256": "aa0c09541459629fb4ec3aff8c9d6e27d8c590b83a9fbe3e24a5413a9eedc0d6",
+      "activatedAt": "2026-10-21T10:52:55.530Z",
+      "pointerSha256": "9ad4775755c13ecf48f74049419800faa6e1b5644813e51176cb5a62da7b4cfe"
+    },
+    "preferencesFile": {
+      "path": "preferences/display.prefs",
+      "sha256": "4b72eaf1466184d4b429dc9ad0b3c8d00c23b8735d0bc38cbfd174cd2a569488"
+    },
+    "authoritativeDevicePreferences": {
+      "requested": {
+        "theme": "dark",
+        "language": "en",
+        "density": "compact",
+        "fontStyle": "serif",
+        "contentWidth": "wide",
+        "terminalTheme": "manual",
+        "fileIcons": "material",
+        "iconAppearance": "dark"
+      },
+      "savedAt": "2026-10-21T10:53:06.562Z",
+      "effectiveTheme": "dark"
+    },
+    "preferencePosts": 0,
+    "screenshots": [
+      "restart/desktop-settings-restart-1440-dark-compact.png",
+      "restart/desktop-settings-restart-660-dark-compact.png",
+      "restart/desktop-settings-restart-320-dark-compact.png"
+    ],
+    "preferencesEqual": true,
+    "savedAtEqual": true
+  },
+  "voice": {
+    "cdpPort": 51766,
+    "ready": {
+      "profileMarker": "sage shell: bundled profile existing",
+      "hostReady": true,
+      "productUrl": "dsh-app://app/index.html"
+    },
+    "desktopLiveResult": "voice/desktop-live-result.json",
+    "read": {
+      "status": 200,
+      "body": {
+        "state": "read",
+        "savedAt": null,
+        "families": {
+          "voice": {
+            "inputDevice": "auto",
+            "dictationEnabled": false,
+            "dictationPolish": false,
+            "dictationVoiceprint": false,
+            "dictationAutoSend": false,
+            "correctionWords": [],
+            "realtimeShortcut": "",
+            "speakVoice": "default",
+            "speakSpeed": "normal",
+            "realtimeVoiceprint": false,
+            "screenContext": false,
+            "recordingMaxMinutes": 30
+          },
+          "general": {
+            "qaAutoSkip": null,
+            "promptSuggestions": null,
+            "keepReadingAnchor": null,
+            "showToolCallCount": null,
+            "expandToolCalls": null,
+            "foldReplyProcess": null,
+            "notifyPermissionRequest": null,
+            "notifyWaitingAnswer": null,
+            "showMenuBarIcon": null
+          }
+        }
+      }
+    },
+    "pane": {
+      "heading": "语音",
+      "copy": "语音输入与实时语音设置。录音尚未接入；常用词草稿由本机设置保存。",
+      "groups": [
+        "通用",
+        "语音输入",
+        "实时语音",
+        "录音纪要"
+      ],
+      "rowCount": 13,
+      "correctionRowState": "本机保存",
+      "shortcutRowState": "未接线",
+      "shortcutButton": true,
+      "addInput": true,
+      "addButton": true
+    },
+    "write": {
+      "marker": 10,
+      "postSequence": 11,
+      "getSequence": 12,
+      "addedWord": "acceptance-word",
+      "authoritative": {
+        "state": "read",
+        "savedAt": "2026-10-21T10:53:10.676Z",
+        "families": {
+          "voice": {
+            "inputDevice": "auto",
+            "dictationEnabled": false,
+            "dictationPolish": false,
+            "dictationVoiceprint": false,
+            "dictationAutoSend": false,
+            "correctionWords": [
+              "acceptance-word"
+            ],
+            "realtimeShortcut": "",
+            "speakVoice": "default",
+            "speakSpeed": "normal",
+            "realtimeVoiceprint": false,
+            "screenContext": false,
+            "recordingMaxMinutes": 30
+          },
+          "general": {
+            "qaAutoSkip": null,
+            "promptSuggestions": null,
+            "keepReadingAnchor": null,
+            "showToolCallCount": null,
+            "expandToolCalls": null,
+            "foldReplyProcess": null,
+            "notifyPermissionRequest": null,
+            "notifyWaitingAnswer": null,
+            "showMenuBarIcon": null
+          }
+        }
+      }
+    },
+    "screenshots": [
+      "voice/desktop-settings-voice-1440-dark-compact.png",
+      "voice/desktop-settings-voice-660-dark-compact.png",
+      "voice/desktop-settings-voice-320-dark-compact.png"
+    ],
+    "cleanup": {
+      "pgid": 31577,
+      "groupVerified": true,
+      "termSent": true,
+      "before": [
+        {
+          "pid": 31577,
+          "pgid": 31577,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/MacOS/Sage --remote-debugging-port=51766"
+        },
+        {
+          "pid": 31579,
+          "pgid": 31577,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/Frameworks/Sage Helper.app/Contents/MacOS/Sage Helper --type=gpu-process --user-data-dir=<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/electron/user-data --gpu-preferences=UAAAAAAAAAAgAQAEAAAAAAAAAAAAAGAAOAAAAAAAAAADAAAAAAAAAAAAAAAAAAAAAgAAAAAAAAAAAAAAAAAAABgAAAAAAAAAGAAAAAAAAAAIAAAAAAAAAAgAAAAAAAAACAAAAAAAAAA= --shared-files --field-trial-handle=1718379636,r,8662917907756636545,13572249090051287663,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,17908658858339768145,1015446756589853698,4 --trace-process-track-uuid=3190708988185955192 --seatbelt-client=24"
+        },
+        {
+          "pid": 31580,
+          "pgid": 31577,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/Frameworks/Sage Helper.app/Contents/MacOS/Sage Helper --type=utility --utility-sub-type=network.mojom.NetworkService --lang=zh-CN --service-sandbox-type=network --user-data-dir=<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/electron/user-data --standard-schemes=dsh-app,sage-sanbao --secure-schemes=dsh-app,sage-sanbao --fetch-schemes=dsh-app,sage-sanbao --streaming-schemes=dsh-app,sage-sanbao --code-cache-schemes=dsh-app,sage-sanbao --shared-files --field-trial-handle=1718379636,r,8662917907756636545,13572249090051287663,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,17908658858339768145,1015446756589853698,4 --trace-process-track-uuid=3190708989122997041 --seatbelt-client=33"
+        },
+        {
+          "pid": 31581,
+          "pgid": 31577,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/MacOS/Sage <repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/harness/profiles/.sage-generations/sage-0-1-0-build-1-arm64/sage-host/host/index.js <repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root <repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/harness/profiles/.sage-generations/sage-0-1-0-build-1-arm64"
+        },
+        {
+          "pid": 31586,
+          "pgid": 31577,
+          "command": "<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/Frameworks/Sage Helper (Renderer).app/Contents/MacOS/Sage Helper (Renderer) --type=renderer --user-data-dir=<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/runtime/sage-root/electron/user-data --standard-schemes=dsh-app,sage-sanbao --secure-schemes=dsh-app,sage-sanbao --fetch-schemes=dsh-app,sage-sanbao --streaming-schemes=dsh-app,sage-sanbao --code-cache-schemes=dsh-app,sage-sanbao --app-path=<repo>/packaging-sage/staging/dmg-06-acceptance-20261021-185210/installed/Sage.app/Contents/Resources/app --enable-sandbox --remote-debugging-port=51766 --lang=zh-CN --num-raster-threads=4 --enable-zero-copy --enable-gpu-memory-buffer-compositor-resources --enable-main-frame-before-activation --renderer-client-id=4 --time-ticks-at-unix-epoch=-1791541245623399 --launch-time-ticks=1038744661343 --shared-files --field-trial-handle=1718379636,r,8662917907756636545,13572249090051287663,262144 --enable-features=PdfUseShowSaveFilePicker,ScreenCaptureKitPickerScreen,ScreenCaptureKitStreamPickerSonoma --disable-features=DropInputEventsWhilePaintHolding,LocalNetworkAccessChecks,ScreenAIOCREnabled,SpareRendererForSitePerProcess,TimeoutHangingVideoCaptureStarts,TraceSiteInstanceGetProcessCreation --variations-seed-version --pseudonymization-salt-handle=1935764596,r,17908658858339768145,1015446756589853698,4 --trace-process-track-uuid=3190708990060038890 --seatbelt-client=60"
+        }
+      ],
+      "after": [],
+      "leaderClose": {
+        "code": 0,
+        "signal": null
+      },
+      "cdpPortClosed": true
+    }
+  },
+  "cleanup": {
+    "firstProcessGroupEmpty": true,
+    "restartProcessGroupEmpty": true,
+    "voiceProcessGroupEmpty": true,
+    "firstCdpPortClosed": true,
+    "restartCdpPortClosed": true,
+    "voiceCdpPortClosed": true,
+    "dmgDetached": true
+  },
+  "finishedAt": "2026-10-21T10:53:11.186Z"
+}

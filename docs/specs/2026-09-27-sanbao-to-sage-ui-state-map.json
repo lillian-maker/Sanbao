@@ -125,8 +125,8 @@
       },
       "electronAcceptance": {
         "not-applicable": 3,
-        "pending": 184,
-        "verified": 19
+        "pending": 181,
+        "verified": 22
       },
       "visualAcceptance": {
         "pending": 198,
@@ -2789,8 +2789,14 @@
           "notApplicableRationale": "voice 入口只经 GET /.sage/settings，两条 route 在 route-authority-matrix 均为 local-system / local-preference 的 main-owned 本地投影，settings.ts 对 Host 与 capability 的调用为零（grep host./HostPort/capability 零命中）。该状态不存在需要认证的 Host 执行连接。"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-21-dmg09-voice-acceptance-result.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -2798,7 +2804,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "入口经 R17-C 设置导航到达语音页，页面经 settings controller 读 GET /.sage/settings 的 voice family（12 键）。旧 blocker 记的「write path is not assembled」已被 GET/POST /.sage/settings 取代。"
+          "Packaged acceptance 2026-10-21 (dmg09): a signed DMG was installed and launched on a fresh root, the settings entry opened, and the voice pane was reached by the real navigation (账号与设置 → 设置项 语音) — pane heading 语音, four observed groups, 13 rows. The same run restarted on the same root and read the same preferences. visualAcceptance stays pending until owner signoff."
         ]
       }
     },
@@ -14976,8 +14982,14 @@
           "notApplicableRationale": "voice 12 键偏好只经 GET /.sage/settings，两条 route 在 route-authority-matrix 均为 local-system / local-preference 的 main-owned 本地投影，settings.ts 对 Host 与 capability 的调用为零（grep host./HostPort/capability 零命中）。该状态不存在需要认证的 Host 执行连接。"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-21-dmg09-voice-acceptance-result.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -14985,7 +14997,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "语音默认页的 12 个偏好键经 GET /.sage/settings 读取、经 POST /.sage/settings 保存（closed parser 拒未知键与越界值）。录音/播报/权限提示仍不接线（各自具名）。"
+          "Packaged acceptance 2026-10-21 (dmg09): the voice pane rendered all four observed groups and 13 rows from GET /.sage/settings in a real default BrowserWindow, with the header copy stating the draft is saved by the local settings store. Geometry was captured at 1440/660/320 with no horizontal reflow at any width. visualAcceptance stays pending until owner signoff."
         ]
       }
     },
@@ -15469,8 +15481,14 @@
           "notApplicableRationale": "常用词草稿只经 GET /.sage/settings/POST /.sage/settings，两条 route 在 route-authority-matrix 均为 local-system / local-preference 的 main-owned 本地投影，settings.ts 对 Host 与 capability 的调用为零（grep host./HostPort/capability 零命中）。该状态不存在需要认证的 Host 执行连接。"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-21-dmg09-voice-acceptance-result.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -15478,7 +15496,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "常用词草稿接 voice.correctionWords：非空时「添加」可用（QB19-03 观测态），点击后 POST voice patch 追加并经 GET 读回验证，成功清空草稿。添加动作的落库效果未在观测中发生；实现依据是 QB19-03 的「输入后添加按钮可用」语义。"
+          "Packaged acceptance 2026-10-21 (dmg09): typing acceptance-word and pressing 添加 issued exactly one POST /.sage/settings followed by one authoritative GET, the receipt showed 已保存到本机设置, the input cleared, and the authoritative read came back with correctionWords [\"acceptance-word\"]. The row's correction state reads 本机保存 while the twelve unwired rows keep 未接线. visualAcceptance stays pending until owner signoff."
         ]
       }
     },
