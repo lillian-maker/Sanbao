@@ -129,11 +129,13 @@
         "verified": 19
       },
       "visualAcceptance": {
-        "pending": 206
+        "pending": 198,
+        "verified": 8
       },
       "integration": {
+        "integrated": 8,
         "not-applicable": 3,
-        "pending": 203
+        "pending": 195
       }
     }
   },
@@ -8819,12 +8821,23 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "Sage 入口=账号菜单 → 外观与显示；ui/applicationService/electronAcceptance 依 live 读数与 tracked 证据核验；visualAcceptance 仍 pending。"
+          "已 integrated：五维闭合（ui / applicationService / electronAcceptance 三维 verified，hostIntegration 按 ADR-0379 D2 记 not-applicable，visualAcceptance 由 owner 按 D3 签字）。视觉边界：default 态七项全查：布局（2540×1810 真实窗口截图 + Qoder 2540×1838 基线，14 CSS px 高度差已声明）、主题（effective=light）、density（comfortable）、焦点（8 控件真实键盘焦点 + focus ring）、键盘（Tab 34 停点）、320px（无横向溢出）、可访问性（AX 296 节点 8 combobox）。"
         ]
       }
     },
@@ -8923,12 +8936,23 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
+          "已 integrated：五维闭合（ui / applicationService / electronAcceptance 三维 verified，hostIntegration 按 ADR-0379 D2 记 not-applicable，visualAcceptance 由 owner 按 D3 签字）。视觉边界：color-mode 弹层：关闭态焦点/320/可访问性已查；开态为 macOS 原生弹层，CDP 不可驱动不可截，Qoder 侧亦无该状态基线 PNG。"
         ]
       }
     },
@@ -9027,12 +9051,23 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
+          "已 integrated：五维闭合（ui / applicationService / electronAcceptance 三维 verified，hostIntegration 按 ADR-0379 D2 记 not-applicable，visualAcceptance 由 owner 按 D3 签字）。视觉边界：terminal-theme 弹层：关闭态焦点/320/可访问性已查；开态不可截；选项集 follow/manual 与 Qoder 结构对齐（标签措辞不同）。"
         ]
       }
     },
@@ -9131,12 +9166,23 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
+          "已 integrated：五维闭合（ui / applicationService / electronAcceptance 三维 verified，hostIntegration 按 ADR-0379 D2 记 not-applicable，visualAcceptance 由 owner 按 D3 签字）。视觉边界：language 弹层：关闭态焦点/320/可访问性已查；开态不可截；选项集 zh/en 结构对齐。"
         ]
       }
     },
@@ -9235,12 +9281,23 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
+          "已 integrated：五维闭合（ui / applicationService / electronAcceptance 三维 verified，hostIntegration 按 ADR-0379 D2 记 not-applicable，visualAcceptance 由 owner 按 D3 签字）。视觉边界：font-style 弹层：关闭态焦点/320/可访问性已查；开态不可截；选项集 sans/serif 与 Qoder 完全一致。"
         ]
       }
     },
@@ -9339,12 +9396,23 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
+          "已 integrated：五维闭合（ui / applicationService / electronAcceptance 三维 verified，hostIntegration 按 ADR-0379 D2 记 not-applicable，visualAcceptance 由 owner 按 D3 签字）。视觉边界：content-width 弹层：关闭态焦点/320/可访问性已查；开态不可截；选项集 standard/wide 结构对齐。"
         ]
       }
     },
@@ -9443,12 +9511,23 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
+          "已 integrated：五维闭合（ui / applicationService / electronAcceptance 三维 verified，hostIntegration 按 ADR-0379 D2 记 not-applicable，visualAcceptance 由 owner 按 D3 签字）。视觉边界：file-icons 弹层：关闭态焦点/320/可访问性已查；开态不可截；选项集 product/material 结构对齐。"
         ]
       }
     },
@@ -9547,12 +9626,23 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-appearance-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
+          "已 integrated：五维闭合（ui / applicationService / electronAcceptance 三维 verified，hostIntegration 按 ADR-0379 D2 记 not-applicable，visualAcceptance 由 owner 按 D3 签字）。视觉边界：icon-appearance 弹层：关闭态焦点/320/可访问性已查；开态不可截；选项集 system/light/dark 结构对齐。"
         ]
       }
     },

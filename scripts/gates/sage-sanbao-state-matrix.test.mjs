@@ -47,10 +47,30 @@ const trackedEvidence = dimension => [{
   countsAsVerification: true,
 }]
 
-test('tracked baseline is exactly 206 rows with zero integrated states', () => {
-  assert.deepEqual(validateMatrix(baseline, { ...options, requireInitialZero: true }), [])
+// The baseline used to carry `integrated: 0`; that stopped being true on 2026-10-21 when the
+// first 8 P06 appearance rows completed all five dimensions (ADR-0379 D3 owner signoff). The
+// invariant worth pinning is narrower and still strict: the tracked matrix validates, and the
+// only integrated rows are the signed-off appearance ones — an appearance.entry slipping in
+// would mean a row was integrated without its applicationService/electronAcceptance.
+const INTEGRATED_BASELINE = [
+  'QDR.P06.settings.appearance.default',
+  'QDR.P06.settings.appearance.color-mode.open',
+  'QDR.P06.settings.appearance.terminal-theme.open',
+  'QDR.P06.settings.appearance.language.open',
+  'QDR.P06.settings.appearance.font-style.open',
+  'QDR.P06.settings.appearance.content-width.open',
+  'QDR.P06.settings.appearance.file-icons.open',
+  'QDR.P06.settings.appearance.icon-appearance.open',
+]
+
+test('tracked baseline is exactly 206 rows and the only integrated rows are the signed-off appearance ones', () => {
+  assert.deepEqual(validateMatrix(baseline, options), [])
   assert.equal(baseline.summary.rows, 206)
-  assert.equal(baseline.summary.delivery.integration.integrated ?? 0, 0)
+  const integrated = baseline.states
+    .filter(row => row.delivery.integrationStatus === 'integrated')
+    .map(row => row.sourceStateId)
+    .sort()
+  assert.deepEqual(integrated, [...INTEGRATED_BASELINE].sort())
 })
 
 test('rejects a deleted row', () => {
