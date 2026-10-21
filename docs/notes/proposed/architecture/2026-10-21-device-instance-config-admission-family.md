@@ -64,9 +64,11 @@ source: human+ai
    `POST /.sage/model-config` 与 `POST /.sage/credentials`。
 2. 把两条路由的 bespoke admission 抽成一个具名契约
    `admitDeviceInstanceConfig`；两条路由共用，拒绝时零 bridge 调用，不留第二份实现。
-3. 契约检查 caller binding、identity session、credentials 名称/ref/值语法、
-   model-config action allowlist 与 saved-route-only connectivity test；credential
-   值只写不读回。
+3. 契约拥有 identity admission：两个方向都要求会话，为空时按 operation 返回具名拒绝，
+   拒绝时零 bridge 调用。caller binding 留在 `route-skeleton.ts:190`；grammar 与
+   action allowlist 留在 `parseCredentialRequest` / `parseModelConfigRequest` 与
+   host 的 name allowlist，不搬进契约。credential 值只写不读回；connectivity test
+   只针对已保存 route。
 4. 代码批把两条 path 加入 `DEVICE_INSTANCE_CONFIG_ADMISSION_PATHS`，
    `authorityFor()` 返回
    `compliant / device-instance-config-admission-unavailable-first`；矩阵两条记录同步；

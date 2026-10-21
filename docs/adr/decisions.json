@@ -13494,15 +13494,18 @@
           "text": "把两条路由的 bespoke admission 抽成一个具名契约 admitDeviceInstanceConfig，两条路由都走它，不留第二份实现。",
           "constraints": [
             "single admission entry",
-            "reuse existing pure parsers",
+            "parsers stay at the route boundary",
             "no parallel identity gate"
           ]
         },
         {
           "id": "D3",
-          "text": "契约在拒绝时零 bridge 调用；credentials 与 model-config 的语法、身份与 caller 绑定检查都在契约内完成。",
+          "text": "契约拥有 identity admission：两个方向都要求会话，为空时按 operation 返回具名拒绝，拒绝时零 bridge 调用；caller binding 留在 route-skeleton.ts:190，grammar 与 action allowlist 留在路由 parser 与 host name allowlist，不搬进契约。",
           "constraints": [
             "zero bridge on refusal",
+            "identity admission only",
+            "caller binding stays at route boundary",
+            "grammar stays at route parser",
             "no credential value read-back",
             "saved-route-only connectivity test"
           ]
