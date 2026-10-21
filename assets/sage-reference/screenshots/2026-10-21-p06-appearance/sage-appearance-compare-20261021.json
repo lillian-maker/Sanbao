@@ -1,0 +1,146 @@
+{
+ "summary": {
+  "sage": {
+   "width": 2540,
+   "height": 1810
+  },
+  "qoder": {
+   "width": 2540,
+   "height": 1810
+  },
+  "grid": 4,
+  "regionsMatched": 16,
+  "regionsTotal": 16,
+  "alignmentRatio": 1
+ },
+ "perRegion": [
+  {
+   "region": "0,0",
+   "sage": "13,15,14",
+   "qoder": "13,15,14",
+   "channelDistance": 0,
+   "edgeDelta": 0.011,
+   "match": true
+  },
+  {
+   "region": "1,0",
+   "sage": "15,15,15",
+   "qoder": "15,15,15",
+   "channelDistance": 0,
+   "edgeDelta": 0.015,
+   "match": true
+  },
+  {
+   "region": "2,0",
+   "sage": "15,15,15",
+   "qoder": "15,15,15",
+   "channelDistance": 0,
+   "edgeDelta": 0.022,
+   "match": true
+  },
+  {
+   "region": "3,0",
+   "sage": "15,15,15",
+   "qoder": "15,15,15",
+   "channelDistance": 0,
+   "edgeDelta": 0.027,
+   "match": true
+  },
+  {
+   "region": "0,1",
+   "sage": "13,15,14",
+   "qoder": "13,15,14",
+   "channelDistance": 0,
+   "edgeDelta": 0.015,
+   "match": true
+  },
+  {
+   "region": "1,1",
+   "sage": "15,15,15",
+   "qoder": "15,15,15",
+   "channelDistance": 0,
+   "edgeDelta": 0.029,
+   "match": true
+  },
+  {
+   "region": "2,1",
+   "sage": "15,15,15",
+   "qoder": "15,15,15",
+   "channelDistance": 0,
+   "edgeDelta": 0.013,
+   "match": true
+  },
+  {
+   "region": "3,1",
+   "sage": "15,15,15",
+   "qoder": "15,15,15",
+   "channelDistance": 0,
+   "edgeDelta": 0.03,
+   "match": true
+  },
+  {
+   "region": "0,2",
+   "sage": "13,15,14",
+   "qoder": "13,15,14",
+   "channelDistance": 0,
+   "edgeDelta": 0.014,
+   "match": true
+  },
+  {
+   "region": "1,2",
+   "sage": "15,15,15",
+   "qoder": "15,15,15",
+   "channelDistance": 0,
+   "edgeDelta": 0.047,
+   "match": true
+  },
+  {
+   "region": "2,2",
+   "sage": "15,15,15",
+   "qoder": "15,15,15",
+   "channelDistance": 0,
+   "edgeDelta": 0.007,
+   "match": true
+  },
+  {
+   "region": "3,2",
+   "sage": "15,15,15",
+   "qoder": "15,15,15",
+   "channelDistance": 0,
+   "edgeDelta": 0.028,
+   "match": true
+  },
+  {
+   "region": "0,3",
+   "sage": "13,15,14",
+   "qoder": "13,15,14",
+   "channelDistance": 0,
+   "edgeDelta": 0.005,
+   "match": true
+  },
+  {
+   "region": "1,3",
+   "sage": "15,15,15",
+   "qoder": "15,15,15",
+   "channelDistance": 0,
+   "edgeDelta": 0.061,
+   "match": true
+  },
+  {
+   "region": "2,3",
+   "sage": "15,15,15",
+   "qoder": "15,15,15",
+   "channelDistance": 0,
+   "edgeDelta": 0.009,
+   "match": true
+  },
+  {
+   "region": "3,3",
+   "sage": "15,15,15",
+   "qoder": "15,15,15",
+   "channelDistance": 0,
+   "edgeDelta": 0.037,
+   "match": true
+  }
+ ]
+}

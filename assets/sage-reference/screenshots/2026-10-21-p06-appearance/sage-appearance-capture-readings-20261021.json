@@ -1,0 +1,787 @@
+{
+ "capturedAt": "2026-10-21T04:09:39.723Z",
+ "port": 9463,
+ "target": {
+  "url": "dsh-app://app/index.html",
+  "id": "AE1087020774DE3E5A0E1116478EFC0D"
+ },
+ "window": {
+  "requested": {
+   "width": 1270,
+   "height": 919
+  },
+  "requestedByMain": {
+   "width": 1270,
+   "height": 905
+  },
+  "workArea": {
+   "width": 1680,
+   "height": 937
+  },
+  "frame": {
+   "width": 0,
+   "height": 32
+  },
+  "achieved": [
+   1270,
+   905
+  ],
+  "measured": {
+   "iw": 1270,
+   "ih": 905,
+   "dpr": 2
+  }
+ },
+ "settings": {
+  "heading": "外观与显示",
+  "copy": "主题与密度在保存并完成权威回读后立即生效；其余六项仅保存，尚未接入产品显示。",
+  "selectCount": 8,
+  "saveButton": {
+   "label": "保存到本设备",
+   "disabled": false
+  },
+  "status": "本设备还没有成功保存过。 当前实际主题：浅色。"
+ },
+ "controls": [
+  {
+   "id": "device-preferences-theme",
+   "name": "theme",
+   "value": "system",
+   "disabled": false,
+   "options": [
+    {
+     "value": "light",
+     "label": "浅色"
+    },
+    {
+     "value": "dark",
+     "label": "深色"
+    },
+    {
+     "value": "system",
+     "label": "跟随系统"
+    }
+   ],
+   "rect": {
+    "x": 832.5,
+    "y": 179.59375,
+    "width": 316.109375,
+    "height": 29.59375
+   }
+  },
+  {
+   "id": "device-preferences-language",
+   "name": "language",
+   "value": "zh",
+   "disabled": false,
+   "options": [
+    {
+     "value": "zh",
+     "label": "中文"
+    },
+    {
+     "value": "en",
+     "label": "English"
+    }
+   ],
+   "rect": {
+    "x": 832.5,
+    "y": 230.1875,
+    "width": 316.109375,
+    "height": 29.59375
+   }
+  },
+  {
+   "id": "device-preferences-density",
+   "name": "density",
+   "value": "comfortable",
+   "disabled": false,
+   "options": [
+    {
+     "value": "comfortable",
+     "label": "舒适"
+    },
+    {
+     "value": "compact",
+     "label": "紧凑"
+    }
+   ],
+   "rect": {
+    "x": 832.5,
+    "y": 280.78125,
+    "width": 316.109375,
+    "height": 29.59375
+   }
+  },
+  {
+   "id": "device-preferences-font-style",
+   "name": "fontStyle",
+   "value": "sans",
+   "disabled": false,
+   "options": [
+    {
+     "value": "sans",
+     "label": "无衬线"
+    },
+    {
+     "value": "serif",
+     "label": "衬线"
+    }
+   ],
+   "rect": {
+    "x": 832.5,
+    "y": 331.375,
+    "width": 316.109375,
+    "height": 29.59375
+   }
+  },
+  {
+   "id": "device-preferences-content-width",
+   "name": "contentWidth",
+   "value": "standard",
+   "disabled": false,
+   "options": [
+    {
+     "value": "standard",
+     "label": "标准"
+    },
+    {
+     "value": "wide",
+     "label": "宽"
+    }
+   ],
+   "rect": {
+    "x": 832.5,
+    "y": 381.96875,
+    "width": 316.109375,
+    "height": 29.59375
+   }
+  },
+  {
+   "id": "device-preferences-terminal-theme",
+   "name": "terminalTheme",
+   "value": "follow",
+   "disabled": false,
+   "options": [
+    {
+     "value": "follow",
+     "label": "跟随应用"
+    },
+    {
+     "value": "manual",
+     "label": "手动"
+    }
+   ],
+   "rect": {
+    "x": 832.5,
+    "y": 432.5625,
+    "width": 316.109375,
+    "height": 29.59375
+   }
+  },
+  {
+   "id": "device-preferences-file-icons",
+   "name": "fileIcons",
+   "value": "product",
+   "disabled": false,
+   "options": [
+    {
+     "value": "product",
+     "label": "Sage"
+    },
+    {
+     "value": "material",
+     "label": "Material"
+    }
+   ],
+   "rect": {
+    "x": 832.5,
+    "y": 483.15625,
+    "width": 316.109375,
+    "height": 29.59375
+   }
+  },
+  {
+   "id": "device-preferences-icon-appearance",
+   "name": "iconAppearance",
+   "value": "system",
+   "disabled": false,
+   "options": [
+    {
+     "value": "system",
+     "label": "跟随系统"
+    },
+    {
+     "value": "light",
+     "label": "浅色"
+    },
+    {
+     "value": "dark",
+     "label": "深色"
+    }
+   ],
+   "rect": {
+    "x": 832.5,
+    "y": 533.75,
+    "width": 316.109375,
+    "height": 29.59375
+   }
+  }
+ ],
+ "focusOrder": [
+  {
+   "tag": "SELECT",
+   "id": "device-preferences-theme",
+   "name": "theme",
+   "aria": null,
+   "value": "system",
+   "outline": "solid 2px rgb(59, 129, 233)",
+   "boxShadow": "none"
+  },
+  {
+   "tag": "SELECT",
+   "id": "device-preferences-language",
+   "name": "language",
+   "aria": null,
+   "value": "zh",
+   "outline": "solid 2px rgb(59, 129, 233)",
+   "boxShadow": "none"
+  },
+  {
+   "tag": "SELECT",
+   "id": "device-preferences-density",
+   "name": "density",
+   "aria": null,
+   "value": "comfortable",
+   "outline": "solid 2px rgb(59, 129, 233)",
+   "boxShadow": "none"
+  },
+  {
+   "tag": "SELECT",
+   "id": "device-preferences-font-style",
+   "name": "fontStyle",
+   "aria": null,
+   "value": "sans",
+   "outline": "solid 2px rgb(59, 129, 233)",
+   "boxShadow": "none"
+  },
+  {
+   "tag": "SELECT",
+   "id": "device-preferences-content-width",
+   "name": "contentWidth",
+   "aria": null,
+   "value": "standard",
+   "outline": "solid 2px rgb(59, 129, 233)",
+   "boxShadow": "none"
+  },
+  {
+   "tag": "SELECT",
+   "id": "device-preferences-terminal-theme",
+   "name": "terminalTheme",
+   "aria": null,
+   "value": "follow",
+   "outline": "solid 2px rgb(59, 129, 233)",
+   "boxShadow": "none"
+  },
+  {
+   "tag": "SELECT",
+   "id": "device-preferences-file-icons",
+   "name": "fileIcons",
+   "aria": null,
+   "value": "product",
+   "outline": "solid 2px rgb(59, 129, 233)",
+   "boxShadow": "none"
+  },
+  {
+   "tag": "SELECT",
+   "id": "device-preferences-icon-appearance",
+   "name": "iconAppearance",
+   "aria": null,
+   "value": "system",
+   "outline": "solid 2px rgb(59, 129, 233)",
+   "boxShadow": "none"
+  }
+ ],
+ "focusStates": [
+  {
+   "key": "iconAppearance",
+   "focused": true,
+   "screenshot": "sage-settings-appearance-focus-iconAppearance-1270x905@2x.png",
+   "valueBefore": "system",
+   "valueAfterArrowDown": "system",
+   "arrowChangedValue": false,
+   "liveFocus": {
+    "activeElementId": "device-preferences-icon-appearance",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   },
+   "computed": {
+    "tag": "SELECT",
+    "id": "device-preferences-icon-appearance",
+    "name": "iconAppearance",
+    "aria": null,
+    "value": "system",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   }
+  },
+  {
+   "key": "fileIcons",
+   "focused": true,
+   "screenshot": "sage-settings-appearance-focus-fileIcons-1270x905@2x.png",
+   "valueBefore": "product",
+   "valueAfterArrowDown": "product",
+   "arrowChangedValue": false,
+   "liveFocus": {
+    "activeElementId": "device-preferences-file-icons",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   },
+   "computed": {
+    "tag": "SELECT",
+    "id": "device-preferences-file-icons",
+    "name": "fileIcons",
+    "aria": null,
+    "value": "product",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   }
+  },
+  {
+   "key": "terminalTheme",
+   "focused": true,
+   "screenshot": "sage-settings-appearance-focus-terminalTheme-1270x905@2x.png",
+   "valueBefore": "follow",
+   "valueAfterArrowDown": "follow",
+   "arrowChangedValue": false,
+   "liveFocus": {
+    "activeElementId": "device-preferences-terminal-theme",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   },
+   "computed": {
+    "tag": "SELECT",
+    "id": "device-preferences-terminal-theme",
+    "name": "terminalTheme",
+    "aria": null,
+    "value": "follow",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   }
+  },
+  {
+   "key": "contentWidth",
+   "focused": true,
+   "screenshot": "sage-settings-appearance-focus-contentWidth-1270x905@2x.png",
+   "valueBefore": "standard",
+   "valueAfterArrowDown": "standard",
+   "arrowChangedValue": false,
+   "liveFocus": {
+    "activeElementId": "device-preferences-content-width",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   },
+   "computed": {
+    "tag": "SELECT",
+    "id": "device-preferences-content-width",
+    "name": "contentWidth",
+    "aria": null,
+    "value": "standard",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   }
+  },
+  {
+   "key": "fontStyle",
+   "focused": true,
+   "screenshot": "sage-settings-appearance-focus-fontStyle-1270x905@2x.png",
+   "valueBefore": "sans",
+   "valueAfterArrowDown": "sans",
+   "arrowChangedValue": false,
+   "liveFocus": {
+    "activeElementId": "device-preferences-font-style",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   },
+   "computed": {
+    "tag": "SELECT",
+    "id": "device-preferences-font-style",
+    "name": "fontStyle",
+    "aria": null,
+    "value": "sans",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   }
+  },
+  {
+   "key": "density",
+   "focused": true,
+   "screenshot": "sage-settings-appearance-focus-density-1270x905@2x.png",
+   "valueBefore": "comfortable",
+   "valueAfterArrowDown": "comfortable",
+   "arrowChangedValue": false,
+   "liveFocus": {
+    "activeElementId": "device-preferences-density",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   },
+   "computed": {
+    "tag": "SELECT",
+    "id": "device-preferences-density",
+    "name": "density",
+    "aria": null,
+    "value": "comfortable",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   }
+  },
+  {
+   "key": "language",
+   "focused": true,
+   "screenshot": "sage-settings-appearance-focus-language-1270x905@2x.png",
+   "valueBefore": "zh",
+   "valueAfterArrowDown": "zh",
+   "arrowChangedValue": false,
+   "liveFocus": {
+    "activeElementId": "device-preferences-language",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   },
+   "computed": {
+    "tag": "SELECT",
+    "id": "device-preferences-language",
+    "name": "language",
+    "aria": null,
+    "value": "zh",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   }
+  },
+  {
+   "key": "theme",
+   "focused": true,
+   "screenshot": "sage-settings-appearance-focus-theme-1270x905@2x.png",
+   "valueBefore": "system",
+   "valueAfterArrowDown": "system",
+   "arrowChangedValue": false,
+   "liveFocus": {
+    "activeElementId": "device-preferences-theme",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   },
+   "computed": {
+    "tag": "SELECT",
+    "id": "device-preferences-theme",
+    "name": "theme",
+    "aria": null,
+    "value": "system",
+    "outline": "solid 2px rgb(59, 129, 233)",
+    "boxShadow": "none"
+   }
+  }
+ ],
+ "keyboard": {
+  "escapeOnClosedSelectKeptValue": true,
+  "escapeBefore": "system",
+  "escapeAfter": "system",
+  "nativePopupNote": "macOS 原生 select 弹出层是 OS 窗口：CDP 既不能驱动选项，也不能把它收进 Page.captureScreenshot。"
+ },
+ "ax": [
+  {
+   "role": "button",
+   "name": "设置项 外观与显示",
+   "value": null,
+   "disabled": null,
+   "focused": null
+  },
+  {
+   "role": "button",
+   "name": "保存到本设备",
+   "value": null,
+   "disabled": null,
+   "focused": null
+  },
+  {
+   "role": "combobox",
+   "name": "颜色模式",
+   "value": "跟随系统",
+   "disabled": null,
+   "focused": null
+  },
+  {
+   "role": "combobox",
+   "name": "语言",
+   "value": "中文",
+   "disabled": null,
+   "focused": null
+  },
+  {
+   "role": "combobox",
+   "name": "界面密度",
+   "value": "舒适",
+   "disabled": null,
+   "focused": null
+  },
+  {
+   "role": "combobox",
+   "name": "字体风格",
+   "value": "无衬线",
+   "disabled": null,
+   "focused": null
+  },
+  {
+   "role": "combobox",
+   "name": "内容宽度",
+   "value": "标准",
+   "disabled": null,
+   "focused": null
+  },
+  {
+   "role": "combobox",
+   "name": "终端主题",
+   "value": "跟随应用",
+   "disabled": null,
+   "focused": null
+  },
+  {
+   "role": "combobox",
+   "name": "文件图标",
+   "value": "Sage",
+   "disabled": null,
+   "focused": null
+  },
+  {
+   "role": "combobox",
+   "name": "图标外观",
+   "value": "跟随系统",
+   "disabled": null,
+   "focused": null
+  }
+ ],
+ "reflow": {
+  "width": 320,
+  "htmlScrollWidth": 320,
+  "bodyScrollWidth": 320,
+  "section": {
+   "x": 45,
+   "right": 255,
+   "width": 210
+  },
+  "controls": [
+   {
+    "name": "theme",
+    "visible": true,
+    "disabled": false,
+    "rect": {
+     "x": 66.59375,
+     "right": 233.40625,
+     "width": 166.8125
+    }
+   },
+   {
+    "name": "language",
+    "visible": true,
+    "disabled": false,
+    "rect": {
+     "x": 66.59375,
+     "right": 233.40625,
+     "width": 166.8125
+    }
+   },
+   {
+    "name": "density",
+    "visible": true,
+    "disabled": false,
+    "rect": {
+     "x": 66.59375,
+     "right": 233.40625,
+     "width": 166.8125
+    }
+   },
+   {
+    "name": "fontStyle",
+    "visible": true,
+    "disabled": false,
+    "rect": {
+     "x": 66.59375,
+     "right": 233.40625,
+     "width": 166.8125
+    }
+   },
+   {
+    "name": "contentWidth",
+    "visible": true,
+    "disabled": false,
+    "rect": {
+     "x": 66.59375,
+     "right": 233.40625,
+     "width": 166.8125
+    }
+   },
+   {
+    "name": "terminalTheme",
+    "visible": true,
+    "disabled": false,
+    "rect": {
+     "x": 66.59375,
+     "right": 233.40625,
+     "width": 166.8125
+    }
+   },
+   {
+    "name": "fileIcons",
+    "visible": true,
+    "disabled": false,
+    "rect": {
+     "x": 66.59375,
+     "right": 233.40625,
+     "width": 166.8125
+    }
+   },
+   {
+    "name": "iconAppearance",
+    "visible": true,
+    "disabled": false,
+    "rect": {
+     "x": 66.59375,
+     "right": 233.40625,
+     "width": 166.8125
+    }
+   }
+  ],
+  "saveButton": {
+   "visible": true,
+   "disabled": false,
+   "rect": {
+    "x": 135.40625,
+    "right": 233.40625,
+    "width": 98
+   }
+  },
+  "screenshot": "sage-settings-appearance-reflow-320x900@1x.png"
+ },
+ "screenshots": [
+  {
+   "name": "sage-settings-appearance-default-1270x905@2x.png",
+   "width": 2540,
+   "height": 1810
+  },
+  {
+   "name": "sage-settings-appearance-focus-iconAppearance-1270x905@2x.png",
+   "width": 2540,
+   "height": 1810
+  },
+  {
+   "name": "sage-settings-appearance-focus-fileIcons-1270x905@2x.png",
+   "width": 2540,
+   "height": 1810
+  },
+  {
+   "name": "sage-settings-appearance-focus-terminalTheme-1270x905@2x.png",
+   "width": 2540,
+   "height": 1810
+  },
+  {
+   "name": "sage-settings-appearance-focus-contentWidth-1270x905@2x.png",
+   "width": 2540,
+   "height": 1810
+  },
+  {
+   "name": "sage-settings-appearance-focus-fontStyle-1270x905@2x.png",
+   "width": 2540,
+   "height": 1810
+  },
+  {
+   "name": "sage-settings-appearance-focus-density-1270x905@2x.png",
+   "width": 2540,
+   "height": 1810
+  },
+  {
+   "name": "sage-settings-appearance-focus-language-1270x905@2x.png",
+   "width": 2540,
+   "height": 1810
+  },
+  {
+   "name": "sage-settings-appearance-focus-theme-1270x905@2x.png",
+   "width": 2540,
+   "height": 1810
+  },
+  {
+   "name": "sage-settings-appearance-after-reflow-restore-1270x905@2x.png",
+   "width": 2540,
+   "height": 1810
+  }
+ ],
+ "assertions": [
+  {
+   "id": "window-content-width-1270",
+   "ok": true,
+   "detail": "inner width 1270 (dpr 2)"
+  },
+  {
+   "id": "window-content-height-919",
+   "ok": false,
+   "detail": "inner height 905; work area 937, frame 32, max content 905"
+  },
+  {
+   "id": "default-screenshot-native-scale",
+   "ok": true,
+   "detail": "2540×1810 (content 1270×905 @2x)"
+  },
+  {
+   "id": "ax-controls-present",
+   "ok": true,
+   "detail": "ax combobox/popUpButton matched 8/8; total AX nodes 296"
+  },
+  {
+   "id": "tab-order-reaches-all-controls",
+   "ok": true,
+   "detail": "reached 8/8: theme,language,density,fontStyle,contentWidth,terminalTheme,fileIcons,iconAppearance"
+  },
+  {
+   "id": "tab-order-follows-dom-order",
+   "ok": true,
+   "detail": "theme,language,density,fontStyle,contentWidth,terminalTheme,fileIcons,iconAppearance"
+  },
+  {
+   "id": "320px-no-horizontal-overflow",
+   "ok": true,
+   "detail": "html 320, body 320"
+  },
+  {
+   "id": "320px-controls-visible",
+   "ok": true,
+   "detail": "theme:167 language:167 density:167 fontStyle:167 contentWidth:167 terminalTheme:167 fileIcons:167 iconAppearance:167"
+  }
+ ],
+ "axAll": {
+  "roles": {
+   "RootWebArea": 1,
+   "none": 41,
+   "generic": 7,
+   "complementary": 1,
+   "main": 1,
+   "button": 40,
+   "navigation": 2,
+   "region": 1,
+   "StaticText": 58,
+   "LabelText": 9,
+   "paragraph": 6,
+   "list": 5,
+   "sectionheader": 1,
+   "form": 1,
+   "status": 1,
+   "InlineTextBox": 58,
+   "searchbox": 1,
+   "listitem": 24,
+   "heading": 1,
+   "group": 1,
+   "strong": 1,
+   "Legend": 1,
+   "combobox": 8,
+   "MenuListPopup": 8,
+   "option": 18
+  },
+  "nodes": 296
+ }
+}

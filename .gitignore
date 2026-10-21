@@ -37,6 +37,7 @@
 !assets/sanbao-logo-kit/**
 !assets/qoder-reference/**
 !assets/experts/**
+!assets/sage-reference/**
 
 # —— vendor 嵌套仓库：源码不入库，仅 pin 文件入库 ——
 !vendor/
