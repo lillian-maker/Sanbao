@@ -679,12 +679,34 @@ export interface ReadoutDiagnostics {
   readonly lastError: { readonly code: string, readonly correlation: string } | null
 }
 
-/** Ticket 026 (US-131/132): the knowledge family has no provider; its references half is the
- *  ticket-013 slot. An unwired store is said to be unwired — never "published" or "retired". */
-export interface ReadoutKnowledge {
-  readonly state: 'not-wired'
-  readonly reason: 'knowledge-store-unavailable'
+/** Ticket 026 / T09 knowledge family: a real local readout or a named unavailable state.
+ *  `bases` is read from $SAGE_ROOT/knowledge/bases/index.json; an absent/empty index is an
+ *  honest empty list. Repo Wiki projects are ungenerated workspace rows until generation lands
+ *  (C: model call); their zero counts are real counts, not placeholders. */
+export interface KnowledgeBaseSummary {
+  readonly baseId: string
+  readonly name: string
+  readonly scope: 'user' | 'workspace'
+  readonly workspaceRefs: readonly string[]
+  readonly documentCount: number
+  readonly updatedAt: string
 }
+
+export interface RepoWikiProjectSummary {
+  readonly workspaceId: string
+  readonly title: string
+  readonly status: 'ungenerated' | 'generated' | 'failed'
+  readonly pageCount: number
+  readonly cardCount: number
+}
+
+export type ReadoutKnowledge =
+  | {
+    readonly state: 'read'
+    readonly bases: readonly KnowledgeBaseSummary[]
+    readonly repoWiki: { readonly projects: readonly RepoWikiProjectSummary[] }
+  }
+  | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' }
 
 /** Ticket 002 (US-007/009/010): one draft as the surface sees it. `complete` is computed here so
  *  the confirm entry has exactly one source of truth. */

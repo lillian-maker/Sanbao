@@ -569,6 +569,22 @@ function capabilityStatus(observation: RuntimeEffectiveObservation | undefined):
   }
 }
 
+/** T09: Repo Wiki projects are a projection of the real workspace read. A workspace with no
+ *  generated wiki is `ungenerated` with real zero counts; no fabricated example rows. */
+function withRepoWikiProjects(readout: ReadoutState, workspaces: WorkspaceListStatus): ReadoutState {
+  if (readout.knowledge.state !== 'read') return readout
+  const projects = workspaces.state === 'read'
+    ? workspaces.entries.map((entry) => ({
+      workspaceId: entry.workspaceId,
+      title: entry.title,
+      status: 'ungenerated' as const,
+      pageCount: 0,
+      cardCount: 0,
+    }))
+    : []
+  return { ...readout, knowledge: { ...readout.knowledge, repoWiki: { projects } } }
+}
+
 export function createUnavailableFirstService(runtime: SageViewState | null, options: ServiceOptions = {}): ServiceProviders {
   const snapshot = options.authSnapshot ?? (() => ({ status: 'signed-out' as const, displayName: null }))
   let lastCommand: ServiceCommandStatus | null = null
@@ -580,7 +596,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
   const fallbackReadout: ReadoutState = {
     visibility: { organizationRef: null, organizationNote: 'policy-unreadable', responsiblePartyRoleRef: null, matterNote: 'projection-absent' },
     plugins: { state: 'unavailable', code: 'inventory-not-read', components: [], observation: { loaderPhase: null, runtimeGeneration: null, bootIdShort: null } },
-    knowledge: { state: 'not-wired', reason: 'knowledge-store-unavailable' },
+    knowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
     diagnostics: { harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
   }
   return {
@@ -636,6 +652,12 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const modelConfig = modelConfigRead === undefined
         ? { source: 'settings-describe' as const, state: 'unavailable' as const, reason: 'not-read' as const, writable: null, hasDocument: null, namespaces: [], connectivityTest: 'untested' as const }
         : await modelConfigRead
+      const workspaces = await (options.workspaceList?.() ?? Promise.resolve({
+        source: 'workspace-follow' as const, state: 'unavailable' as const, reason: 'not-read' as const,
+        entries: [], order: [], archivedSessions: 0, frames: 0, unapplied: 0,
+      }))
+      const rawReadout = options.readout?.({ lastCommand }) ?? fallbackReadout
+      const readout = withRepoWikiProjects(rawReadout, workspaces)
       const state: SageServiceState = {
         service: {
           status: 'unavailable',
@@ -650,15 +672,12 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         capability: capabilityStatus(options.runtimeEffective?.()),
         modelConfig,
         workspaceAdoption: lastAdoption,
-        workspaces: await (options.workspaceList?.() ?? Promise.resolve({
-          source: 'workspace-follow' as const, state: 'unavailable' as const, reason: 'not-read' as const,
-          entries: [], order: [], archivedSessions: 0, frames: 0, unapplied: 0,
-        })),
+        workspaces,
         workspaceMutation: lastMutation,
         fileCandidates: lastCandidates,
         fileReferences: options.fileReferences?.() ?? [],
         fileReferenceUse: lastReferenceUse,
-        readout: options.readout?.({ lastCommand }) ?? fallbackReadout,
+        readout,
         draft: options.draftList?.() ?? { state: 'unavailable' as const, drafts: [] },
         matterLinks: options.matterLinks?.() ?? { state: 'unavailable' as const, links: [], trail: [] },
         settingsLeaves: options.settingsLeaves?.() ?? [],

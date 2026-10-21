@@ -37,20 +37,88 @@ export interface DesktopSettingsLeaf {
   readonly note: string
 }
 
-/** Loop-Q R9: the knowledge readout as the knowledge page displays it — the honest named
- *  state/reason pair; the slot is omitted entirely when the envelope carries nothing usable. */
-export interface DesktopReadoutKnowledge {
-  readonly state: string
-  readonly reason: string
+/** T09: the knowledge readout as the desktop renders it. `read` carries the local bases and the
+ *  Repo Wiki project rows; `unavailable` keeps the named reason. An absent/empty index is a
+ *  real empty list, never a not-wired note. */
+export interface DesktopKnowledgeBase {
+  readonly baseId: string
+  readonly name: string
+  readonly scope: 'user' | 'workspace'
+  readonly workspaceRefs: readonly string[]
+  readonly documentCount: number
+  readonly updatedAt: string
 }
 
-// Loop-Q R9: tolerant like parseMonitor — a present {state, reason} pair of nonempty strings is
-// carried; anything missing or malformed omits the slot instead of failing the read.
+export interface DesktopRepoWikiProject {
+  readonly workspaceId: string
+  readonly title: string
+  readonly status: 'ungenerated' | 'generated' | 'failed'
+  readonly pageCount: number
+  readonly cardCount: number
+}
+
+export type DesktopReadoutKnowledge =
+  | {
+    readonly state: 'read'
+    readonly bases: readonly DesktopKnowledgeBase[]
+    readonly repoWiki: { readonly projects: readonly DesktopRepoWikiProject[] }
+  }
+  | { readonly state: 'unavailable'; readonly reason: string }
+
+const parseKnowledgeBase = (input: unknown): DesktopKnowledgeBase | null => {
+  if (!isRecord(input)) return null
+  const { baseId, name, scope, workspaceRefs, documentCount, updatedAt } = input
+  if (typeof baseId !== 'string' || baseId === '') return null
+  if (typeof name !== 'string' || name === '') return null
+  if (scope !== 'user' && scope !== 'workspace') return null
+  if (!Array.isArray(workspaceRefs) || workspaceRefs.some((ref) => typeof ref !== 'string')) return null
+  if (typeof documentCount !== 'number' || !Number.isSafeInteger(documentCount) || documentCount < 0) return null
+  if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
+  return {
+    baseId,
+    name,
+    scope,
+    workspaceRefs: workspaceRefs as string[],
+    documentCount,
+    updatedAt,
+  }
+}
+
+const parseRepoWikiProject = (input: unknown): DesktopRepoWikiProject | null => {
+  if (!isRecord(input)) return null
+  const { workspaceId, title, status, pageCount, cardCount } = input
+  if (typeof workspaceId !== 'string' || workspaceId === '') return null
+  if (typeof title !== 'string') return null
+  if (status !== 'ungenerated' && status !== 'generated' && status !== 'failed') return null
+  if (typeof pageCount !== 'number' || !Number.isSafeInteger(pageCount) || pageCount < 0) return null
+  if (typeof cardCount !== 'number' || !Number.isSafeInteger(cardCount) || cardCount < 0) return null
+  return { workspaceId, title, status, pageCount, cardCount }
+}
+
 function parseReadoutKnowledge(input: unknown): DesktopReadoutKnowledge | null {
   if (!isRecord(input)) return null
-  return typeof input.state === 'string' && input.state !== '' && typeof input.reason === 'string' && input.reason !== ''
-    ? { state: input.state, reason: input.reason }
-    : null
+  if (input.state === 'unavailable') {
+    return typeof input.reason === 'string' && input.reason !== ''
+      ? { state: 'unavailable', reason: input.reason }
+      : null
+  }
+  if (input.state !== 'read') return null
+  if (!Array.isArray(input.bases)) return null
+  const bases: DesktopKnowledgeBase[] = []
+  for (const entry of input.bases) {
+    const base = parseKnowledgeBase(entry)
+    if (base === null) return null
+    bases.push(base)
+  }
+  const repoWiki = isRecord(input.repoWiki) ? input.repoWiki : null
+  if (repoWiki === null || !Array.isArray(repoWiki.projects)) return null
+  const projects: DesktopRepoWikiProject[] = []
+  for (const entry of repoWiki.projects) {
+    const project = parseRepoWikiProject(entry)
+    if (project === null) return null
+    projects.push(project)
+  }
+  return { state: 'read', bases, repoWiki: { projects } }
 }
 
 /** ADR-0304: the run monitor as the desktop displays it — the steps axis plus honest

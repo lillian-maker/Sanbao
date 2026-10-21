@@ -38,7 +38,7 @@ describe('desktop service response classification', () => {
       matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
       matterAdmin: { state: 'unavailable', entries: [], trail: [], rename: null, batch: null },
       matterGroups: { state: 'unavailable', code: 'matter-groups-unavailable', groups: [], trail: [], rename: null, batch: null },
-      readoutKnowledge: { state: 'not-wired', reason: 'knowledge-store-unavailable' },
+      readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       monitor: {
         state: 'unavailable',
         steps: { state: 'unavailable', lastTurnEnd: null, observedRecords: 0, reason: 'monitor-not-read' },
@@ -51,6 +51,61 @@ describe('desktop service response classification', () => {
       },
     })
     expect(JSON.stringify(result)).not.toContain('private-runtime-canary')
+  })
+
+  it('projects local knowledge bases and ungenerated Repo Wiki rows from the state read', async () => {
+    const providers = createUnavailableFirstService(
+      { status: 'ready', message: 'ready', retryable: false },
+      {
+        readout: () => ({
+          visibility: { organizationRef: null, organizationNote: 'policy-unreadable', responsiblePartyRoleRef: null, matterNote: 'projection-absent' },
+          plugins: { state: 'unavailable', code: 'inventory-not-read', components: [], observation: { loaderPhase: null, runtimeGeneration: null, bootIdShort: null } },
+          knowledge: {
+            state: 'read',
+            bases: [{ baseId: 'kb-1', name: '工程手册', scope: 'workspace', workspaceRefs: ['w1'], documentCount: 2, updatedAt: '2026-10-21T00:00:00.000Z' }],
+            repoWiki: { projects: [] },
+          },
+          diagnostics: { harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
+        }),
+        workspaceList: async () => ({
+          source: 'workspace-follow', state: 'read', reason: null,
+          entries: [{ workspaceId: 'w1', path: '/w1', title: '示例项目', sessionCount: 0, createdAt: '2026-10-21T00:00:00.000Z', updatedAt: '2026-10-21T00:00:00.000Z' }],
+          order: ['w1'], archivedSessions: 0, frames: 0, unapplied: 0,
+        }),
+      },
+    )
+    const payload = await providers.readState().then((response) => response.json())
+    const result = classifyDesktopState(payload)
+    expect(result.kind).toBe('read')
+    if (result.kind !== 'read') return
+    expect(result.readoutKnowledge).toEqual({
+      state: 'read',
+      bases: [{ baseId: 'kb-1', name: '工程手册', scope: 'workspace', workspaceRefs: ['w1'], documentCount: 2, updatedAt: '2026-10-21T00:00:00.000Z' }],
+      repoWiki: { projects: [{ workspaceId: 'w1', title: '示例项目', status: 'ungenerated', pageCount: 0, cardCount: 0 }] },
+    })
+  })
+
+  it('omits a malformed knowledge readout instead of inventing rows', async () => {
+    const providers = createUnavailableFirstService(
+      { status: 'ready', message: 'ready', retryable: false },
+      {
+        readout: () => ({
+          visibility: { organizationRef: null, organizationNote: 'policy-unreadable', responsiblePartyRoleRef: null, matterNote: 'projection-absent' },
+          plugins: { state: 'unavailable', code: 'inventory-not-read', components: [], observation: { loaderPhase: null, runtimeGeneration: null, bootIdShort: null } },
+          knowledge: {
+            state: 'read',
+            bases: [{ baseId: 'kb-1', name: '工程手册', scope: 'workspace', workspaceRefs: ['w1'], documentCount: -1, updatedAt: '2026-10-21T00:00:00.000Z' }],
+            repoWiki: { projects: [] },
+          },
+          diagnostics: { harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
+        }),
+      },
+    )
+    const payload = await providers.readState().then((response) => response.json())
+    const result = classifyDesktopState(payload)
+    expect(result.kind).toBe('read')
+    if (result.kind !== 'read') return
+    expect(result.readoutKnowledge).toBeUndefined()
   })
 
   it('consumes the production route denial without reading protected projection providers', async () => {
@@ -101,7 +156,7 @@ describe('desktop service response classification', () => {
       matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
       matterAdmin: { state: 'unavailable', entries: [], trail: [], rename: null, batch: null },
       matterGroups: { state: 'unavailable', code: 'matter-groups-unavailable', groups: [], trail: [], rename: null, batch: null },
-      readoutKnowledge: { state: 'not-wired', reason: 'knowledge-store-unavailable' },
+      readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       monitor: {
         state: 'unavailable',
         steps: { state: 'unavailable', lastTurnEnd: null, observedRecords: 0, reason: 'monitor-not-read' },

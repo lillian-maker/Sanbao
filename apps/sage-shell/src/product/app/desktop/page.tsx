@@ -853,7 +853,8 @@ function SearchPage({ navigate, restoreFocus }: { readonly navigate: (page: Page
 // never an empty-list phrase — "no provider" is not "empty list". The tabs, view toggles and the
 // search input structure the page only; nothing here posts, creates or generates.
 function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason: string): ReactNode {
-  const reason = slot !== undefined && slot.state === 'not-wired' ? slot.reason : fallbackReason
+  if (slot !== undefined && slot.state === 'read') return null
+  const reason = slot !== undefined && slot.state === 'unavailable' ? slot.reason : fallbackReason
   return <div className="empty-card"><p className="page-note" role="status">{`知识库服务未接通（${reason}）`}</p></div>
 }
 

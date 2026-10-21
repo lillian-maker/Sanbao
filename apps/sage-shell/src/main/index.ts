@@ -122,6 +122,7 @@ import { selectActiveMatter as selectActiveMatterContext } from './active-matter
 import { projectionReadScope } from './projection-read-scope.js'
 import { SANBAO_SCHEME_REGISTRATION } from './sanbao-surface.js'
 import { assertDesktopBundleAvailable, serveDesktopDocument } from './desktop-document.js'
+import { readKnowledgeBases } from './knowledge-store.js'
 
 const SCHEME = 'dsh-app'
 
@@ -1561,6 +1562,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           const snapshot = host.readSnapshot()
           const readiness = runtimeInventoryReadiness.snapshot()
           const policy = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) })
+          const knowledge = readKnowledgeBases(paths.root)
           return {
             visibility: classifyVisibility({
               policy: policy.kind === 'loaded'
@@ -1571,7 +1573,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
             plugins: classifyPlugins(readiness.state === 'settled' ? readiness.result : undefined, snapshot.kind === 'active'
               ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase }
               : { kind: 'unavailable' }),
-            knowledge: { state: 'not-wired', reason: 'knowledge-store-unavailable' },
+            knowledge: knowledge.state === 'read'
+              ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: [] } }
+              : knowledge,
             diagnostics: classifyDiagnostics({
               snapshot: snapshot.kind === 'active'
                 ? {

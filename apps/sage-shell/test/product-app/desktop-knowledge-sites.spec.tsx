@@ -126,7 +126,7 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
   })
 
   it('carries the wired readout reason from the state envelope into the note', async () => {
-    const wired = classifyDesktopState({ ...desktopSessionPayload(), readout: { knowledge: { state: 'not-wired', reason: 'knowledge-store-unavailable' } } })
+    const wired = classifyDesktopState({ ...desktopSessionPayload(), readout: { knowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' } } })
     expect(wired.kind === 'read' && wired.readoutKnowledge?.reason).toBe('knowledge-store-unavailable')
     const container = await mount(async () => wired)
     await click(control(container, '知识中心'))
