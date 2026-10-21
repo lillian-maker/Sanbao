@@ -4,8 +4,10 @@ import type {
   ProjectionReadCandidate,
   ProjectionReadValue,
   ServiceDeps,
+  VoiceSettingsValues,
   WorkspaceMutationRequest,
 } from './contracts.js'
+import { parseVoiceSettingsPatch } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -15,6 +17,8 @@ import type { ProjectionReadOperation, ProjectionReadScope } from './projection-
 const SAGE_STATE_PATH = '/.sage/state'
 const SAGE_BOOTSTRAP_PATH = '/.sage/bootstrap'
 const SAGE_DEVICE_PREFERENCES_PATH = '/.sage/device-preferences'
+/** Wave voice: one route, two method records — GET reads the local settings families, POST saves one. */
+const SAGE_SETTINGS_PATH = '/.sage/settings'
 /** CTX-01B: the only product route allowed to select/replace the main-owned active matter. */
 const SAGE_CONTEXT_SELECT_PATH = '/.sage/context/select'
 const SAGE_ACTIONS_PATH = '/.sage/actions'
@@ -208,6 +212,20 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
   if (url.pathname === SAGE_DEVICE_PREFERENCES_PATH) {
     if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
     return deps.providers.devicePreferencesRead()
+  }
+
+  if (url.pathname === SAGE_SETTINGS_PATH) {
+    if (request.method === 'GET') return deps.providers.settingsRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseSettingsWrite(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-settings-write', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.settingsWrite(parsed)
   }
 
   if (url.pathname === SAGE_CONTEXT_SELECT_PATH) {
@@ -950,6 +968,20 @@ function parsePreferencesPatch(body: string): Partial<DisplayPreferenceValues> |
     ...(record.fileIcons === undefined ? {} : { fileIcons: record.fileIcons as DisplayPreferenceValues['fileIcons'] }),
     ...(record.iconAppearance === undefined ? {} : { iconAppearance: record.iconAppearance as DisplayPreferenceValues['iconAppearance'] }),
   }
+}
+
+/** One closed settings write: `{family, patch}` — the family whitelist plus the family's own
+ *  closed parser; unknown keys and out-of-range values are rejected whole at this boundary. */
+function parseSettingsWrite(body: string): { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> } | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (Object.keys(record).sort().join() !== 'family,patch') return undefined
+  if (record.family !== 'voice') return undefined
+  const patch = parseVoiceSettingsPatch(record.patch)
+  if (patch === undefined) return undefined
+  return { family: 'voice', patch }
 }
 
 /** `{action:'describe'|'set', name, value?}` — the credential names stay host-allowlisted; this

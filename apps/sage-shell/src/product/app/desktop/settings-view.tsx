@@ -12,6 +12,7 @@ import {
   type DevicePreferencesController,
   type DevicePreferencesControllerSnapshot,
 } from './device-preferences.js'
+import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
 import {
   INSTANCE_CREDENTIAL_NAME,
   type InstanceCredentialController,
@@ -61,6 +62,10 @@ export interface DesktopSettingsViewProps {
   /** ADR-0339: the saved-model-routes controller. Supplying it makes the compatible-provider
    *  flow real (record/save/test/list); absent keeps the pane shell only. */
   readonly modelRoutes?: ModelRoutesController
+  /** Wave voice: the local settings controller. Supplying it makes the voice pane's word-draft
+   *  save real (GET/POST /.sage/settings) and reads the family on open; absent keeps the pane a
+   *  display-only shell with the honest disabled state. */
+  readonly settings?: SettingsController
   /** R17-A (wave 1): the real account facts and the one real account action (login/logout).
    *  Absent keeps the profile pane read-only — display-only consumers never get a dead control. */
   readonly account?: {
@@ -382,16 +387,45 @@ function ShortcutsPane(): ReactNode {
   </section>
 }
 
-/** R17-C: the 语音 page — the 4 observed groups / 13 rows. The 实时语音快捷键 row opens the same
- *  modal shell; the 常用词纠正 row offers a REAL local draft input whose 添加 stays disabled
- *  (QB19-03: the observation never added a word — nothing here adds or persists either). */
-function VoicePane(): ReactNode {
+/** R17-C / wave voice: the 语音 page — the 4 observed groups / 13 rows. The 实时语音快捷键 row
+ *  opens the same modal shell (recording/saving stay disabled by their own batch). The 常用词纠正
+ *  row keeps the REAL local draft input and the OBSERVED enable/disable dynamics (QB19-03:
+ *  输入后添加按钮可用; Backspace 清空后重新禁用). With the settings controller supplied, 添加 saves
+ *  the word into the voice family's `correctionWords` through POST /.sage/settings, and the pane
+ *  reads the family on open; without it the button stays disabled and nothing adds or persists. */
+function VoicePane({ settings }: { readonly settings?: SettingsController }): ReactNode {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState('')
+  const [snapshot, setSnapshot] = useState<SettingsControllerSnapshot | null>(settings?.snapshot() ?? null)
+  const [notice, setNotice] = useState<string | null>(null)
+  useEffect(() => {
+    if (settings === undefined) return
+    const unsubscribe = settings.subscribe(setSnapshot)
+    void settings.refresh()
+    return unsubscribe
+  }, [settings])
+  const words = snapshot?.read.kind === 'read' ? snapshot.read.value.correctionWords : null
+  const saving = snapshot?.saving ?? false
+  const canAdd = settings !== undefined && draft.trim() !== '' && !saving
+  const add = (): void => {
+    if (settings === undefined || !canAdd) return
+    const word = draft.trim()
+    setNotice(null)
+    void settings.save({ correctionWords: [...(words ?? []), word] }).then((result) => {
+      if (result.outcome === 'saved') {
+        setDraft('')
+        setNotice('已保存到本机设置')
+      } else {
+        setNotice('保存未生效，请稍后再试')
+      }
+    })
+  }
   return <section className="settings-observed" aria-label="语音">
     <header>
       <h2>语音</h2>
-      <p>语音输入与实时语音设置。本机尚未接入录音与偏好保存。</p>
+      <p>{settings === undefined
+        ? '语音输入与实时语音设置。本机尚未接入录音与偏好保存。'
+        : '语音输入与实时语音设置。录音尚未接入；常用词草稿由本机设置保存。'}</p>
     </header>
     {VOICE_GROUPS.map((group) => <section className="settings-observed-group" key={group.group} aria-label={group.group}>
       <h3 className="settings-group-label">{group.group}</h3>
@@ -410,13 +444,14 @@ function VoicePane(): ReactNode {
             ? <label className="settings-inline-input">
               <input type="text" value={draft} aria-label="添加词汇" placeholder="添加词汇"
                 onChange={event => setDraft(event.currentTarget.value)} />
-              <button type="button" className="text-button" disabled aria-label="添加词汇按钮">添加</button>
+              <button type="button" className="text-button" disabled={!canAdd} aria-label="添加词汇按钮" onClick={add}>添加</button>
             </label>
             : null}
-          <span className="settings-observed-state">未接线</span>
+          <span className="settings-observed-state">{row.label === '常用词纠正' && settings !== undefined ? '本机保存' : '未接线'}</span>
         </li>)}
       </ul>
     </section>)}
+    {notice !== null ? <p role="status" className="settings-observed-note">{notice}</p> : null}
     {editing ? <ShortcutEditModal title={'修改“实时语音快捷键”快捷键'} onClose={() => setEditing(false)} /> : null}
   </section>
 }
@@ -1226,7 +1261,7 @@ const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '
 /** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
  *  24 个分组导航项) over the reproduced pages. The default pane stays 外观与显示 so every existing
  *  appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, onBack }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, settings, onBack }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
   const [query, setQuery] = useState('')
   const visible = PANES.filter((entry) => entry.label.includes(query.trim()))
@@ -1280,12 +1315,12 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
                         {...(credential === undefined ? {} : { credential })}
                         {...(modelRoutes === undefined ? {} : { modelRoutes })} />
                     : pane === 'voice'
-                      ? <VoicePane />
+                      ? <VoicePane {...(settings === undefined ? {} : { settings })} />
                       : pane === 'mobile'
                         ? <MobilePage onBack={() => setPane('appearance')} />
                         : extraPage !== undefined
                           ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups} note={extraPage.note} />
-                          : <VoicePane />}
+                          : <VoicePane {...(settings === undefined ? {} : { settings })} />}
     </div>
   </div>
 }

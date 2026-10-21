@@ -9,11 +9,11 @@ import type { SageMatterViewState } from '../product/view-state.js'
 import { createSageFixtureViewState, parseSageFixtureStage } from '../product/view-state.js'
 import { createUnavailableFirstService, PRODUCTION_FAIL_CLOSED_PORTS } from '../appservice/composition.js'
 import { serviceJson } from '../appservice/errors.js'
-import type { ModelConfigStatus, ServiceProviders, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, ReadoutProvider, ReadoutState, DraftConversionRequest, DraftStatus, MatterLinkState, PreferencesStatus, SessionChannelStatus, SessionControlOutcome, SessionSendOutcome, SessionAttemptStatus, QueueItemOutcome, SessionHistoryStatus, ClarificationStatus, ClarificationAnswerOutcome, SessionAnchorsStatus, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionEditsStatus, SessionEditSaveOutcome, SessionEditResendOutcome, SessionEditVerifyOutcome, InputSelectionsStatus, InputSelectionOutcome, SessionPlanModeStatus, PlanModeSwitchReceipt, SiteTemplatesStatus, ApprovalStatus, ApprovalAnswerOutcome, ApprovalWithdrawOutcome, ModelQueueStatus, TerminalStatus, TerminalReadOutcome, FeedbackStatus, FeedbackReceiptView, SessionRunDetailOutcome, SessionRunListOutcome, SettingsLeaf, EditDraftStatus, EditDraftUpdateOutcome, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftWritebackOutcome, ActionItemsStatus, ActionItemOutcome, CorrectionOutcome, ProjectsStatus, ProjectOutcome, MatterAdminStatus, MatterAdminOutcome, MatterBatchResult, MatterRenameResult, MatterGroupsStatus, MatterGroupsOutcome, RunMonitorView, RunLogOutcome, PlansStatus, PlanOutcome, PlanStepOutcome, PlanStepExecuteOutcome, AttachmentStatus, AttachmentPickOutcome, AttachmentUploadOutcome, AttachmentControlOutcome, ArtifactStatus, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactWindowOutcome, ExternalLinkOutcome, SearchOutcome, MatterListState, SideChatsStatus, SideChatCreateOutcome, SideChatSendOutcome, SideChatReadOutcome, SideChatReturnOutcome, ToolResultsStatus, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
+import type { ModelConfigStatus, ServiceProviders, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, ReadoutProvider, ReadoutState, DraftConversionRequest, DraftStatus, MatterLinkState, PreferencesStatus, SessionChannelStatus, SessionControlOutcome, SessionSendOutcome, SessionAttemptStatus, QueueItemOutcome, SessionHistoryStatus, ClarificationStatus, ClarificationAnswerOutcome, SessionAnchorsStatus, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionEditsStatus, SessionEditSaveOutcome, SessionEditResendOutcome, SessionEditVerifyOutcome, InputSelectionsStatus, InputSelectionOutcome, SessionPlanModeStatus, PlanModeSwitchReceipt, SiteTemplatesStatus, ApprovalStatus, ApprovalAnswerOutcome, ApprovalWithdrawOutcome, ModelQueueStatus, TerminalStatus, TerminalReadOutcome, FeedbackStatus, FeedbackReceiptView, SessionRunDetailOutcome, SessionRunListOutcome, SettingsFamilies, SettingsLeaf, SettingsStatus, EditDraftStatus, EditDraftUpdateOutcome, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftWritebackOutcome, ActionItemsStatus, ActionItemOutcome, CorrectionOutcome, ProjectsStatus, ProjectOutcome, MatterAdminStatus, MatterAdminOutcome, MatterBatchResult, MatterRenameResult, MatterGroupsStatus, MatterGroupsOutcome, RunMonitorView, RunLogOutcome, PlansStatus, PlanOutcome, PlanStepOutcome, PlanStepExecuteOutcome, AttachmentStatus, AttachmentPickOutcome, AttachmentUploadOutcome, AttachmentControlOutcome, ArtifactStatus, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactWindowOutcome, ExternalLinkOutcome, SearchOutcome, MatterListState, SideChatsStatus, SideChatCreateOutcome, SideChatSendOutcome, SideChatReadOutcome, SideChatReturnOutcome, ToolResultsStatus, VoiceSettingsValues, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
 import type { CredentialOutcome, DevicePreferencesState, EditDraftCreatePreparation, ModelConfigOutcome, PreparedEditDraftResponse, ProjectionReadValue } from '../appservice/contracts.js'
 import { admitDeviceAggregateRead, admitProjectionRead } from '../appservice/projection-read-admission.js'
 import type { ProjectionReadOperation, ProjectionReadScope } from '../appservice/projection-read-admission.js'
-import { admitLocalSystemRead } from '../appservice/local-system-admission.js'
+import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'
 import type { CommandPipelinePorts, SageDispatchIntent } from '../appservice/command-contracts.js'
 import type { ActionConfirmationsWiring } from '../appservice/action-confirmations.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
@@ -196,6 +196,9 @@ export interface SageAppServiceOptions {
   /** Ticket 020: the device preferences read + save halves. */
   readonly preferences?: () => PreferencesStatus
   readonly preferencesSave?: (request: Partial<PreferencesStatus['requested']>) => PreferencesStatus | undefined
+  /** Wave voice: the local settings store halves behind `/.sage/settings`. */
+  readonly settings?: () => SettingsStatus
+  readonly settingsSave?: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => SettingsStatus | undefined
   /** ADR-0334: the instance credential port (`describe` / `set` / `unset`); values are write-only. */
   readonly credentials?: (request: { readonly action: 'describe' | 'set' | 'unset', readonly name: string, readonly value?: string }) => Promise<CredentialOutcome>
   /** ADR-0339: the saved-model-routes port (list / save-route / remove-route / test-connection). */
@@ -804,6 +807,93 @@ function createDevicePreferencesRunner(options: SageAppServiceOptions): () => Pr
   }
 }
 
+/** Wave voice: the local settings read. Same admission family as the device preferences — a
+ *  verified caller plus one ready, uncontaminated, unmoved frame — with its own exact DTO
+ *  ({state:'read', savedAt, families}) and its own route-specific unavailable code. */
+function createSettingsReadRunner(options: SageAppServiceOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<{ readonly state: 'read', readonly savedAt: string | null, readonly families: SettingsFamilies }>({
+      correlation,
+      unavailableCode: 'settings-unavailable',
+      validatesReadValue: isSettingsStoredRead,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const beforeStatus = options.vault.status()
+          const settings = options.settings?.()
+          if (settings === undefined || options.vault.status() !== beforeStatus) {
+            return { state: 'unavailable' as const }
+          }
+          return { state: 'allowed' as const, value: { state: 'read' as const, savedAt: settings.savedAt, families: settings.families } }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+/** The write half of the same family: caller + frame admission, then the main-owned save port,
+ *  with the post-write freshness re-check deciding whether the receipt may stand. */
+function createSettingsWriteRunner(options: SageAppServiceOptions): (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice', readonly savedAt: string | null }>({
+      correlation,
+      unavailableCode: 'settings-unavailable',
+      validatesWriteValue: isSettingsSavedReceipt,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const beforeStatus = options.vault.status()
+          const saved = options.settingsSave?.(request)
+          if (saved === undefined || options.vault.status() !== beforeStatus) {
+            return { state: 'unavailable' as const }
+          }
+          return { state: 'allowed' as const, value: { state: 'saved' as const, family: request.family, savedAt: saved.savedAt } }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
 /** The DTO is closed: three exact sub-objects, no name, credential, session, configuration,
  *  workspace or business field can slip through validation. */
 function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
@@ -860,6 +950,29 @@ function isDevicePreferencesState(value: unknown): value is DevicePreferencesSta
     && (fields.iconAppearance === 'system' || fields.iconAppearance === 'light' || fields.iconAppearance === 'dark')
     && (record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt))
     && (record.effectiveTheme === null || record.effectiveTheme === 'light' || record.effectiveTheme === 'dark')
+}
+
+/** Wave voice: the closed settings read value — the families record, the confirmed savedAt and
+ *  the wire's own read marker; nothing else may ride this DTO. */
+function isSettingsStoredRead(value: unknown): value is { readonly state: 'read', readonly savedAt: string | null, readonly families: SettingsFamilies } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (!hasExactKeys(record, ['families', 'savedAt', 'state'])) return false
+  if (record.state !== 'read') return false
+  if (record.savedAt !== null && !isCanonicalIsoTimestamp(record.savedAt)) return false
+  const families = record.families
+  return families !== null && typeof families === 'object' && !Array.isArray(families)
+    && Object.hasOwn(families, 'voice')
+}
+
+/** The closed save receipt: one exact family, the confirmed timestamp, the saved marker. */
+function isSettingsSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly family: 'voice', readonly savedAt: string | null } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (!hasExactKeys(record, ['family', 'savedAt', 'state'])) return false
+  return record.state === 'saved'
+    && record.family === 'voice'
+    && (record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt))
 }
 
 /** AUTH-02A/02B assemble caller/context/candidate checks for the admitted session family. Later
@@ -1309,6 +1422,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     runProjectionRead: createProjectionReadRunner(options),
     bootstrapRead: createLocalSystemBootstrapRunner(options),
     devicePreferencesRead: createDevicePreferencesRunner(options),
+    settingsRead: createSettingsReadRunner(options),
+    settingsWrite: createSettingsWriteRunner(options),
     protectedEffectPorts: sessionCoreAssembly.ports,
     matterGovernancePorts: sessionCoreAssembly.matterPorts,
     draftCustodyPorts: sessionCoreAssembly.draftPorts,

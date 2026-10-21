@@ -1,0 +1,222 @@
+/** The `/.sage/settings` local settings chain — wave 1: the voice family's 12 keys.
+ *
+ *  The contract for the settings write chain: a main-owned GET/POST over a sealed
+ *  `<SAGE_ROOT>/preferences/settings.v1` document (`createDeviceSealer`, 0600, schema
+ *  `sage.settings.v1`), with a family whitelist and per-family closed parsers. This file
+ *  started red (8 failed / 1 passed, the route absent) and is the closure evidence for the
+ *  voice rows: the full 12-key round-trip, the 400 family/key/value discipline, the restart
+ *  semantics and the sealed store file.
+ *
+ *  Row evidence map (state map QDR.P06.settings.voice.*):
+ *  - voice.default / voice.entry      -> the GET contract and the full 12-key round-trip
+ *  - voice.word.draft                 -> `correctionWords` (+ the r17c draft-wiring update)
+ *  - voice.shortcut.edit              -> `realtimeShortcut`
+ *  - voice.tone.open                  -> `speakVoice`
+ *  - voice.speed.open                 -> `speakSpeed`
+ *  - voice.duration.open              -> `recordingMaxMinutes`
+ *  - voice.input-device.open          -> `inputDevice`
+ *  (`dictationEnabled` / `dictationPolish` / `dictationVoiceprint` / `dictationAutoSend` /
+ *  `realtimeVoiceprint` / `screenContext` cover the remaining observed voice rows.) */
+import { randomBytes } from 'node:crypto'
+import { existsSync, readFileSync } from 'node:fs'
+import { mkdtemp, rm, stat } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { DEFAULT_DISPLAY_PREFERENCE_VALUES } from '../src/appservice/contracts.js'
+import { createUnavailableFirstService } from '../src/appservice/composition.js'
+import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
+import { createSageAppServiceProviders } from '../src/main/app-service.js'
+import { createSettings } from '../src/main/settings.js'
+
+const caller = { correlation: 'settings:one' } as const
+
+const cleanups: Array<() => Promise<void>> = []
+afterEach(async () => {
+  let cleanup = cleanups.pop()
+  while (cleanup !== undefined) {
+    await cleanup()
+    cleanup = cleanups.pop()
+  }
+})
+
+/** A 0700 settings root; the store will live at `<root>/preferences/settings.v1`. */
+async function freshRoot(): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), 'sage-settings-'))
+  cleanups.push(() => rm(root, { recursive: true, force: true }))
+  return root
+}
+
+/** The settings store rides the same sealed device store family as the display preferences
+ *  (one shared `.device-key` under `<root>/preferences`), with its own document and schema. */
+function assembleSettingsProviders(root: string): ReturnType<typeof createUnavailableFirstService> {
+  const settings = createSettings({
+    file: join(root, 'preferences', 'settings.v1'),
+    now: () => new Date().toISOString(),
+    randomKey: () => randomBytes(32),
+  })
+  return createSageAppServiceProviders({
+    settings: () => settings.snapshot(),
+    settingsSave: (request) => settings.save(request),
+    viewState: { status: 'ready', message: 'private-runtime-message', retryable: false },
+    vault: {
+      status: () => 'signed-out',
+      snapshot: () => ({ status: 'signed-out' as const, displayName: null }),
+      identitySession: () => null,
+      signOut: () => undefined,
+    } as never,
+    adapter: { startLogin: async () => ({ ok: false as const, code: 'probe' }) } as never,
+    callerBinding: caller,
+    framePolicySnapshot: () => ({ ready: true, contaminated: false, generation: 7 }) as never,
+    preferences: vi.fn(() => ({
+      requested: { ...DEFAULT_DISPLAY_PREFERENCE_VALUES },
+      savedAt: null,
+      effectiveTheme: null,
+      systemDark: false,
+      applies: 'live' as const,
+    })),
+  })
+}
+
+function call(
+  providers: ReturnType<typeof createUnavailableFirstService>,
+  init: RequestInit = {},
+  callerBinding: typeof caller | null = caller,
+) {
+  return handleSageServiceRequest(
+    new Request('dsh-app://app/.sage/settings', init),
+    { callerBinding, providers },
+  )
+}
+
+function post(providers: ReturnType<typeof createUnavailableFirstService>, body: unknown, callerBinding: typeof caller | null = caller) {
+  return call(providers, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(body),
+  }, callerBinding)
+}
+
+/** The closed `VoiceSettingsV1` patch: every one of the 12 observed voice keys, once. */
+const VOICE_PATCH = {
+  inputDevice: 'auto',
+  dictationEnabled: true,
+  dictationPolish: true,
+  dictationVoiceprint: true,
+  dictationAutoSend: true,
+  correctionWords: ['sanbao-fixture', 'Sage'],
+  realtimeShortcut: 'Meta+Shift+V',
+  speakVoice: 'default',
+  speakSpeed: 'normal',
+  realtimeVoiceprint: true,
+  screenContext: true,
+  recordingMaxMinutes: 30,
+} as const
+
+describe('GET/POST /.sage/settings — admission and method discipline', () => {
+  it('denies an unverified caller', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    const response = await call(providers, {}, null)
+    expect(response.status).toBe(403)
+  })
+
+  it('rejects methods outside GET and POST', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    const response = await call(providers, { method: 'PUT' })
+    expect(response.status).toBe(405)
+    const allow = response.headers.get('allow') ?? ''
+    expect(allow).toContain('GET')
+    expect(allow).toContain('POST')
+  })
+
+  it('answers the route-specific stable denial while the store is absent', async () => {
+    const response = await call(createUnavailableFirstService(null))
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    const body = await response.json() as Record<string, unknown>
+    expect(Object.keys(body).sort()).toEqual(['code', 'correlation', 'retryable', 'stage'])
+    expect(body).toMatchObject({
+      code: 'settings-unavailable',
+      stage: 'local-system',
+      retryable: true,
+    })
+    expect(typeof body.correlation).toBe('string')
+  })
+})
+
+describe('the voice family stores and reads back its 12 keys', () => {
+  it('round-trips every key of a voice patch through POST and GET', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+
+    const saved = await post(providers, { family: 'voice', patch: VOICE_PATCH })
+    expect(saved.status).toBe(200)
+    const savedBody = await saved.json() as Record<string, unknown>
+    expect(savedBody.state).toBe('saved')
+    expect(savedBody.family).toBe('voice')
+    expect(typeof savedBody.savedAt).toBe('string')
+
+    const read = await call(providers)
+    expect(read.status).toBe(200)
+    const body = await read.json() as {
+      state?: string
+      savedAt?: string
+      families?: Record<string, Record<string, unknown>>
+    }
+    expect(body.state).toBe('read')
+    expect(body.savedAt).toBe(savedBody.savedAt)
+    const voice = body.families?.voice ?? {}
+    expect(voice.inputDevice).toBe('auto')
+    expect(voice.dictationEnabled).toBe(true)
+    expect(voice.dictationPolish).toBe(true)
+    expect(voice.dictationVoiceprint).toBe(true)
+    expect(voice.dictationAutoSend).toBe(true)
+    expect(voice.correctionWords).toEqual(['sanbao-fixture', 'Sage'])
+    expect(voice.realtimeShortcut).toBe('Meta+Shift+V')
+    expect(voice.speakVoice).toBe('default')
+    expect(voice.speakSpeed).toBe('normal')
+    expect(voice.realtimeVoiceprint).toBe(true)
+    expect(voice.screenContext).toBe(true)
+    expect(voice.recordingMaxMinutes).toBe(30)
+  })
+
+  it('rejects an unknown family', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    const response = await post(providers, { family: 'sanbao-fixture', patch: {} })
+    expect(response.status).toBe(400)
+  })
+
+  it('rejects an unknown key inside a known family', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    const response = await post(providers, { family: 'voice', patch: { sanbaoUnknownKey: 1 } })
+    expect(response.status).toBe(400)
+  })
+
+  it('rejects a value outside the closed parser of a known key', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    const response = await post(providers, { family: 'voice', patch: { speakSpeed: 'ultra' } })
+    expect(response.status).toBe(400)
+  })
+
+  it('persists across a fresh assembly over the same root', async () => {
+    const root = await freshRoot()
+    const first = assembleSettingsProviders(root)
+    expect((await post(first, { family: 'voice', patch: VOICE_PATCH })).status).toBe(200)
+
+    const second = assembleSettingsProviders(root)
+    const body = await (await call(second)).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(body.families?.voice?.realtimeShortcut).toBe('Meta+Shift+V')
+    expect(body.families?.voice?.correctionWords).toEqual(['sanbao-fixture', 'Sage'])
+  })
+
+  it('seals the store at preferences/settings.v1 with mode 0600 and no plaintext', async () => {
+    const root = await freshRoot()
+    const providers = assembleSettingsProviders(root)
+    expect((await post(providers, { family: 'voice', patch: VOICE_PATCH })).status).toBe(200)
+
+    const file = join(root, 'preferences', 'settings.v1')
+    expect(existsSync(file)).toBe(true)
+    expect((await stat(file)).mode & 0o777).toBe(0o600)
+    expect(readFileSync(file, 'utf8')).not.toContain('sanbao-fixture')
+  })
+})

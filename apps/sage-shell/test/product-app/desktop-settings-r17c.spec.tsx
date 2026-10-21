@@ -1,13 +1,15 @@
 /** @vitest-environment jsdom */
-/** R17-C (wave C, QDR.P06): the 快捷键 and 语音 pages — observed structure verbatim, the REAL
- *  local shortcut search (QB18-01/02), the modal shell (QB18-04 / QB19-02) and the local word
- *  draft (QB19-03). Nothing records, saves or persists. */
+/** R17-C (wave C, QDR.P06) / wave voice: the 快捷键 and 语音 pages — observed structure verbatim,
+ *  the REAL local shortcut search (QB18-01/02), the modal shell (QB18-04 / QB19-02) and the word
+ *  draft (QB19-03, including its observed enable/disable dynamics). The shortcuts stay local;
+ *  the voice word draft saves through the supplied settings controller (POST /.sage/settings). */
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 
 import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import type { SettingsController, SettingsRead } from '../../src/product/app/desktop/settings-controller.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -31,11 +33,16 @@ const inertController: DevicePreferencesController = {
   save: async () => ({ outcome: 'refused', read: unavailablePreferences }),
 }
 
-function mount() {
+function mount(options: { readonly settings?: SettingsController } = {}) {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
-  act(() => { root.render(createElement(DesktopSettingsView, { controller: inertController })) })
+  act(() => {
+    root.render(createElement(DesktopSettingsView, {
+      controller: inertController,
+      ...(options.settings === undefined ? {} : { settings: options.settings }),
+    }))
+  })
   cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
   return { container }
 }
@@ -102,7 +109,7 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
 })
 
 describe('R17-C: the voice page (QDR.P06.settings.voice)', () => {
-  it('reproduces the four groups with the modal shell and the honest word draft', () => {
+  it('reproduces the four groups with the modal shell and the honest word draft without a controller', () => {
     const { container } = mount()
     click(button(container, '设置项 语音'))
     const pane = container.querySelector('[aria-label="语音"]')!
@@ -120,12 +127,50 @@ describe('R17-C: the voice page (QDR.P06.settings.voice)', () => {
     click(button(container, '取消修改'))
     expect(container.querySelector('[role="dialog"]')).toBeNull()
 
-    // The word draft takes local input; 添加 stays disabled and nothing is added (QB19-03).
+    // Display-only consumers keep the honest disabled state: the draft still takes local input,
+    // but 添加 stays disabled and nothing is added or persisted (QB19-03).
     const draft = pane.querySelector<HTMLInputElement>('input[aria-label="添加词汇"]')!
     typeInto(draft, 'sanbao-fixture')
     expect(draft.value).toBe('sanbao-fixture')
     expect(button(pane, '添加词汇按钮').disabled).toBe(true)
     typeInto(draft, '')
     expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(13)
+  })
+
+  it('reads the voice family on open and saves the draft word through the settings controller', async () => {
+    const read: SettingsRead = {
+      kind: 'read',
+      value: { correctionWords: ['已有词'] },
+      savedAt: '2026-10-21T00:00:00.000Z',
+    }
+    const refresh = vi.fn(async () => read)
+    const save = vi.fn(async () => ({ outcome: 'saved' as const, read }))
+    const controller: SettingsController = {
+      snapshot: () => ({ read, saving: false, lastSave: 'idle' }),
+      subscribe: () => () => undefined,
+      refresh,
+      save,
+    }
+    const { container } = mount({ settings: controller })
+    click(button(container, '设置项 语音'))
+    // Opening the entry reads the family through the route-backed controller (voice.entry/default).
+    expect(refresh).toHaveBeenCalledTimes(1)
+
+    const pane = container.querySelector('[aria-label="语音"]')!
+    expect(pane.textContent).toContain('常用词草稿由本机设置保存')
+
+    // The observed draft dynamics (QB19-03): 输入后添加按钮可用; 清空后重新禁用.
+    const draft = pane.querySelector<HTMLInputElement>('input[aria-label="添加词汇"]')!
+    expect(button(pane, '添加词汇按钮').disabled).toBe(true)
+    typeInto(draft, 'sanbao-fixture')
+    expect(button(pane, '添加词汇按钮').disabled).toBe(false)
+    click(button(pane, '添加词汇按钮'))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+
+    // The word is appended to the stored list through the settings route, then the draft clears.
+    expect(save).toHaveBeenCalledWith({ correctionWords: ['已有词', 'sanbao-fixture'] })
+    expect(draft.value).toBe('')
+    expect(button(pane, '添加词汇按钮').disabled).toBe(true)
+    expect(pane.textContent).toContain('已保存到本机设置')
   })
 })

@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 64,
+    "expected": 65,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -101,6 +101,66 @@
       ],
       "persistence": "reads sealed device preferences; this route performs no write",
       "runtimeLevel": "L4 device-local preference projection behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_SETTINGS_PATH",
+      "path": "/.sage/settings",
+      "method": "GET",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "read"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local settings families (wave voice: the closed voice family); no matter, session, workspace or business object",
+      "providers": [
+        "settingsRead"
+      ],
+      "persistence": "reads the sealed local settings document preferences/settings.v1; this route record performs no write",
+      "runtimeLevel": "L4 device-local settings projection behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_SETTINGS_PATH",
+      "path": "/.sage/settings",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "save"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local settings families (wave voice: the closed voice family); the patch is a candidate bound to the family's closed parser, no matter, session, workspace or business authority",
+      "providers": [
+        "settingsWrite"
+      ],
+      "persistence": "saves one closed family patch into the sealed local settings document preferences/settings.v1 (0600, atomic rename)",
+      "runtimeLevel": "L4 device-local settings write behind the local-system write admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false

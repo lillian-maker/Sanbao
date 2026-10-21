@@ -1,0 +1,183 @@
+/** Wave voice (2026-10-21): the renderer-side controller for `/.sage/settings`.
+ *
+ * Same serialized discipline as the device-preferences controller: POST receipts never update
+ * the UI — every save, including a refusal or a timeout, finishes with a fresh GET and only
+ * that read may publish. This controller reads the voice family's `correctionWords` (the only
+ * value the voice pane consumes) and saves one closed patch through the family route.
+ */
+import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SETTINGS_PATH } from '../../contracts.js'
+
+export interface SettingsVoiceState {
+  readonly correctionWords: readonly string[]
+}
+
+export type SettingsRead =
+  | { readonly kind: 'read'; readonly value: SettingsVoiceState; readonly savedAt: string | null }
+  | { readonly kind: 'unavailable'; readonly code: 'settings-unavailable' | null }
+
+export interface SettingsControllerSnapshot {
+  readonly read: SettingsRead
+  readonly saving: boolean
+  readonly lastSave: 'idle' | 'saved' | 'refused'
+}
+
+export interface SettingsSaveResult {
+  readonly outcome: 'saved' | 'refused'
+  readonly read: SettingsRead
+}
+
+export interface SettingsController {
+  readonly snapshot: () => SettingsControllerSnapshot
+  readonly subscribe: (listener: (snapshot: SettingsControllerSnapshot) => void) => () => void
+  readonly refresh: () => Promise<SettingsRead>
+  readonly save: (patch: Partial<SettingsVoiceState>) => Promise<SettingsSaveResult>
+}
+
+type SettingsFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
+  const actual = Object.keys(value).sort()
+  const wanted = [...expected].sort()
+  return actual.length === wanted.length && actual.every((key, index) => key === wanted[index])
+}
+
+function timeoutSignal(): AbortSignal {
+  return AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS)
+}
+
+/** Parse the closed GET DTO. Only the voice family's `correctionWords` is consumed here; the
+ *  other family keys stay opaque to this reader so a later wave can extend them without
+ *  breaking the pane. */
+export function classifySettingsRead(input: unknown): SettingsRead {
+  if (!isRecord(input)) return { kind: 'unavailable', code: null }
+  if (hasExactKeys(input, ['code', 'correlation', 'retryable', 'stage'])
+    && input.code === 'settings-unavailable'
+    && input.stage === 'local-system'
+    && input.retryable === true
+    && typeof input.correlation === 'string'
+    && input.correlation.length > 0) {
+    return { kind: 'unavailable', code: 'settings-unavailable' }
+  }
+  if (!hasExactKeys(input, ['families', 'savedAt', 'state']) || input.state !== 'read') {
+    return { kind: 'unavailable', code: null }
+  }
+  const savedAt = input.savedAt
+  if (savedAt !== null && typeof savedAt !== 'string') return { kind: 'unavailable', code: null }
+  const families = input.families
+  const voice = isRecord(families) && isRecord(families.voice) ? families.voice : null
+  const words = voice?.correctionWords
+  if (words === undefined || !Array.isArray(words) || !words.every(word => typeof word === 'string')) {
+    return { kind: 'unavailable', code: null }
+  }
+  return { kind: 'read', value: { correctionWords: [...words] as string[] }, savedAt }
+}
+
+export async function readSettings(
+  fetcher: SettingsFetch = fetch,
+  createSignal: () => AbortSignal = timeoutSignal,
+): Promise<SettingsRead> {
+  try {
+    const response = await fetcher(SAGE_SETTINGS_PATH, {
+      method: 'GET',
+      cache: 'no-store',
+      signal: createSignal(),
+    })
+    if (!response.ok) return { kind: 'unavailable', code: null }
+    return classifySettingsRead(await response.json())
+  } catch {
+    return { kind: 'unavailable', code: null }
+  }
+}
+
+function normalizePatch(patch: Partial<SettingsVoiceState>): { readonly correctionWords: readonly string[] } | null {
+  if (!isRecord(patch)) return null
+  const keys = Object.keys(patch)
+  if (keys.length !== 1 || keys[0] !== 'correctionWords') return null
+  const words = patch.correctionWords
+  if (!Array.isArray(words) || !words.every(word => typeof word === 'string' && word.length > 0)) return null
+  return { correctionWords: words }
+}
+
+async function postSettingsPatch(
+  patch: Partial<SettingsVoiceState>,
+  fetcher: SettingsFetch,
+  createSignal: () => AbortSignal,
+): Promise<boolean> {
+  const normalized = normalizePatch(patch)
+  if (normalized === null) return false
+  try {
+    const response = await fetcher(SAGE_SETTINGS_PATH, {
+      method: 'POST',
+      cache: 'no-store',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ family: 'voice', patch: normalized }),
+      signal: createSignal(),
+    })
+    if (!response.ok) return false
+    const receipt: unknown = await response.json()
+    return isRecord(receipt) && receipt.state === 'saved'
+  } catch {
+    return false
+  }
+}
+
+export function createSettingsController(options: {
+  readonly fetcher?: SettingsFetch
+  readonly createSignal?: () => AbortSignal
+} = {}): SettingsController {
+  const fetcher = options.fetcher ?? fetch
+  const createSignal = options.createSignal ?? timeoutSignal
+  const listeners = new Set<(snapshot: SettingsControllerSnapshot) => void>()
+  let current: SettingsControllerSnapshot = {
+    read: { kind: 'unavailable', code: null },
+    saving: false,
+    lastSave: 'idle',
+  }
+  let tail: Promise<void> = Promise.resolve()
+  let saveInFlight: Promise<SettingsSaveResult> | null = null
+
+  const publish = (snapshot: SettingsControllerSnapshot): void => {
+    current = snapshot
+    for (const listener of listeners) listener(snapshot)
+  }
+  const authoritativeRead = async (): Promise<SettingsRead> => {
+    const read = await readSettings(fetcher, createSignal)
+    publish({ ...current, read })
+    return read
+  }
+  const enqueue = <Result>(operation: () => Promise<Result>): Promise<Result> => {
+    const result = tail.then(operation, operation)
+    tail = result.then(() => undefined, () => undefined)
+    return result
+  }
+
+  return {
+    snapshot: () => current,
+    subscribe(listener) {
+      listeners.add(listener)
+      return () => listeners.delete(listener)
+    },
+    refresh: () => enqueue(authoritativeRead),
+    save: (patch) => {
+      if (saveInFlight !== null) return saveInFlight
+      const operation = enqueue(async (): Promise<SettingsSaveResult> => {
+        publish({ ...current, saving: true, lastSave: 'idle' })
+        const confirmed = await postSettingsPatch(patch, fetcher, createSignal)
+        const read = await authoritativeRead()
+        const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
+        publish({ read, saving: false, lastSave: outcome })
+        return { outcome, read }
+      })
+      saveInFlight = operation
+      const clear = (): void => {
+        if (saveInFlight === operation) saveInFlight = null
+      }
+      void operation.then(clear, clear)
+      return operation
+    },
+  }
+}

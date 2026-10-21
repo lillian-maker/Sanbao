@@ -9,6 +9,7 @@ import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, 
 import { createDevicePreferencesController, type DevicePreferencesController } from './device-preferences.js'
 import { createInstanceCredentialController } from './instance-credential.js'
 import { createModelRoutesController } from './model-routes.js'
+import { createSettingsController } from './settings-controller.js'
 import { ModelSelector } from './model-selector.js'
 import type { ModelRoutesController } from './model-routes.js'
 import { archiveDesktopMatter, renameDesktopMatter, restoreDesktopMatter, type MatterAdminActionResult } from './matter-admin-actions.js'
@@ -1656,6 +1657,8 @@ export function DesktopPage({
   const [credentialController] = useState(() => createInstanceCredentialController())
   // ADR-0339: and the saved-model-routes controller for the compatible-provider flow.
   const [modelRoutesController] = useState(() => createModelRoutesController())
+  // Wave voice: the local settings controller behind the voice pane's word-draft save.
+  const [settingsController] = useState(() => createSettingsController())
   const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, streamingText, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
   // ADR-0300: one action path for the artifact rail — the route answers, then the projection
   // is re-read; a refusal leaves the surface as-is (the card state still tells the truth).
@@ -1837,7 +1840,7 @@ export function DesktopPage({
             : page === '搜索'
               ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} />
               : page === '账号与设置'
-                ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController}
+                ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController} settings={settingsController}
                   {...(state.kind === 'read' && state.settingsLeaves !== undefined ? { leaves: state.settingsLeaves } : {})}
                   onBack={() => navigate('新任务')}
                   {...(accountRead.kind === 'read'

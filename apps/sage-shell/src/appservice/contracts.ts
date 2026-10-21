@@ -852,6 +852,136 @@ export type PreferencesSaveOutcome =
   | { readonly state: 'saved', readonly preferences: PreferencesStatus }
   | { readonly state: 'refused', readonly code: string }
 
+/** Wave voice (2026-10-21): the locally stored settings families behind `/.sage/settings`.
+ *  Wave 1 ships exactly one closed family — the 12 observed voice keys. One parser serves both
+ *  the route boundary (400 on any unknown key or out-of-range value) and the main-owned store,
+ *  so the wire shape and the file shape can never drift apart. */
+export type VoiceSpeakSpeed = 'slow' | 'normal' | 'fast'
+
+export interface VoiceSettingsValues {
+  readonly inputDevice: string
+  readonly dictationEnabled: boolean
+  readonly dictationPolish: boolean
+  readonly dictationVoiceprint: boolean
+  readonly dictationAutoSend: boolean
+  readonly correctionWords: readonly string[]
+  readonly realtimeShortcut: string
+  readonly speakVoice: string
+  readonly speakSpeed: VoiceSpeakSpeed
+  readonly realtimeVoiceprint: boolean
+  readonly screenContext: boolean
+  readonly recordingMaxMinutes: number
+}
+
+export const VOICE_SETTINGS_KEYS = [
+  'inputDevice',
+  'dictationEnabled',
+  'dictationPolish',
+  'dictationVoiceprint',
+  'dictationAutoSend',
+  'correctionWords',
+  'realtimeShortcut',
+  'speakVoice',
+  'speakSpeed',
+  'realtimeVoiceprint',
+  'screenContext',
+  'recordingMaxMinutes',
+] as const satisfies readonly (keyof VoiceSettingsValues)[]
+
+export const VOICE_SETTINGS_DEFAULTS: VoiceSettingsValues = {
+  inputDevice: 'auto',
+  dictationEnabled: false,
+  dictationPolish: false,
+  dictationVoiceprint: false,
+  dictationAutoSend: false,
+  correctionWords: [],
+  realtimeShortcut: '',
+  speakVoice: 'default',
+  speakSpeed: 'normal',
+  realtimeVoiceprint: false,
+  screenContext: false,
+  recordingMaxMinutes: 30,
+}
+
+/** The family whitelist of the settings route. New families land here with their own parser. */
+export const SETTINGS_FAMILIES = ['voice'] as const
+export type SettingsFamily = (typeof SETTINGS_FAMILIES)[number]
+
+export interface SettingsFamilies {
+  readonly voice: VoiceSettingsValues
+}
+
+/** The store's snapshot and the GET DTO's values half. savedAt is null until the first save. */
+export interface SettingsStatus {
+  readonly families: SettingsFamilies
+  readonly savedAt: string | null
+}
+
+function isVoiceString(value: unknown, maxLength: number, allowEmpty = false): value is string {
+  return typeof value === 'string' && value.length <= maxLength && (allowEmpty || value.length > 0)
+}
+
+function isVoiceWordList(value: unknown): value is readonly string[] {
+  return Array.isArray(value) && value.length <= 200
+    && value.every(word => typeof word === 'string' && word.length > 0 && word.length <= 64)
+}
+
+function isVoiceSettingsValue(key: keyof VoiceSettingsValues, value: unknown): boolean {
+  switch (key) {
+    case 'inputDevice': return isVoiceString(value, 120)
+    case 'correctionWords': return isVoiceWordList(value)
+    case 'realtimeShortcut': return isVoiceString(value, 80, true)
+    case 'speakVoice': return isVoiceString(value, 40)
+    case 'speakSpeed': return value === 'slow' || value === 'normal' || value === 'fast'
+    case 'recordingMaxMinutes': return typeof value === 'number' && Number.isInteger(value) && value >= 1 && value <= 600
+    default: return typeof value === 'boolean'
+  }
+}
+
+/** Closed patch parser: unknown keys and out-of-range values are rejected whole, never partially. */
+export function parseVoiceSettingsPatch(value: unknown): Partial<VoiceSettingsValues> | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length === 0) return undefined
+  for (const key of keys) {
+    if (!(VOICE_SETTINGS_KEYS as readonly string[]).includes(key)) return undefined
+    if (!isVoiceSettingsValue(key as keyof VoiceSettingsValues, record[key])) return undefined
+  }
+  return record as Partial<VoiceSettingsValues>
+}
+
+/** Read side: per-key fallback to defaults, so a stale or hand-edited record never half-adopts. */
+export function readVoiceSettingsValues(value: unknown): VoiceSettingsValues {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return VOICE_SETTINGS_DEFAULTS
+  const record = value as Record<string, unknown>
+  const bool = (key: keyof VoiceSettingsValues, fallback: boolean): boolean =>
+    typeof record[key] === 'boolean' ? record[key] as boolean : fallback
+  return {
+    inputDevice: isVoiceString(record.inputDevice, 120) ? record.inputDevice : VOICE_SETTINGS_DEFAULTS.inputDevice,
+    dictationEnabled: bool('dictationEnabled', VOICE_SETTINGS_DEFAULTS.dictationEnabled),
+    dictationPolish: bool('dictationPolish', VOICE_SETTINGS_DEFAULTS.dictationPolish),
+    dictationVoiceprint: bool('dictationVoiceprint', VOICE_SETTINGS_DEFAULTS.dictationVoiceprint),
+    dictationAutoSend: bool('dictationAutoSend', VOICE_SETTINGS_DEFAULTS.dictationAutoSend),
+    correctionWords: isVoiceWordList(record.correctionWords)
+      ? [...record.correctionWords]
+      : VOICE_SETTINGS_DEFAULTS.correctionWords,
+    realtimeShortcut: isVoiceString(record.realtimeShortcut, 80, true) ? record.realtimeShortcut : VOICE_SETTINGS_DEFAULTS.realtimeShortcut,
+    speakVoice: isVoiceString(record.speakVoice, 40) ? record.speakVoice : VOICE_SETTINGS_DEFAULTS.speakVoice,
+    speakSpeed: record.speakSpeed === 'slow' || record.speakSpeed === 'normal' || record.speakSpeed === 'fast'
+      ? record.speakSpeed
+      : VOICE_SETTINGS_DEFAULTS.speakSpeed,
+    realtimeVoiceprint: bool('realtimeVoiceprint', VOICE_SETTINGS_DEFAULTS.realtimeVoiceprint),
+    screenContext: bool('screenContext', VOICE_SETTINGS_DEFAULTS.screenContext),
+    recordingMaxMinutes: typeof record.recordingMaxMinutes === 'number'
+      && Number.isInteger(record.recordingMaxMinutes)
+      && record.recordingMaxMinutes >= 1
+      && record.recordingMaxMinutes <= 600
+      ? record.recordingMaxMinutes
+      : VOICE_SETTINGS_DEFAULTS.recordingMaxMinutes,
+  }
+}
+
 /** T02 local-system bootstrap: the device facts the default desktop may read before any login or
  *  matter context exists. Exact closed shape — no name, credential, session ref, configuration
  *  value, workspace or business content may enter this DTO. */
@@ -1871,6 +2001,11 @@ export interface ServiceProviders {
   /** Device-local preferences use the same local-system admission family, but keep their own
    *  exact DTO and route-specific unavailable code. */
   readonly devicePreferencesRead: () => Promise<Response>
+  /** Wave voice: the local settings families — one path, two method records. The read half rides
+   *  the local-system read admission; the write half rides the write-side admission; both keep
+   *  their own exact DTO and the route-specific settings-unavailable code. */
+  readonly settingsRead: () => Promise<Response>
+  readonly settingsWrite: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
   readonly selectActiveMatter: (request: ActiveMatterSelectionRequest) => Promise<Response>
   /** Ticket 010: pick an existing directory and adopt it; never creates a directory. */

@@ -14,7 +14,7 @@ import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './startup-failure.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { DraftRecord } from './draft-store.js'
-import type { DraftConversionRequest, DraftStatus, WorkspaceListStatus } from '../appservice/contracts.js'
+import type { DraftConversionRequest, DraftStatus, VoiceSettingsValues, WorkspaceListStatus } from '../appservice/contracts.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
 import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'
 import { ShellHostProcess, type ShellHostRuntimeSnapshot } from './host-process.js'
@@ -75,6 +75,7 @@ import { createToolResults } from './tool-results.js'
 import { createFeedback } from './feedback.js'
 import { createPendingInputs } from './pending-inputs.js'
 import { createPreferences } from './preferences.js'
+import { createSettings } from './settings.js'
 import type { PreferenceValues } from './preferences.js'
 import { createDisplayThemeAdapter } from './display-theme.js'
 import { listSettingsLeaves } from './settings-leaves.js'
@@ -498,6 +499,18 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       if (applied.state !== 'applied') return undefined
       return preferences.snapshot(observedSystemDark())
     },
+  }
+
+  // Wave voice: the local settings families behind `/.sage/settings`. Same sealed device store
+  // family as the display preferences (one shared `.device-key`), its own document and schema.
+  const settings = createSettings({
+    file: join(paths.root, 'preferences', 'settings.v1'),
+    now: () => new Date().toISOString(),
+    randomKey: () => randomBytes(32),
+  })
+  const settingsWiring = {
+    settings: () => settings.snapshot(),
+    settingsSave: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => settings.save(request),
   }
 
   const pendingInputs = createPendingInputs({
@@ -1492,6 +1505,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         },
         // Ticket 020: the display preferences (both entries read this one slot).
         ...preferenceWiring,
+        // Wave voice: the local settings store (voice family read + write).
+        ...settingsWiring,
         // ADR-0334: the instance credential surface. Signed-out sessions are refused by the port
         // itself; the value crosses route → port → host without ever being read back.
         credentials: createCredentials(

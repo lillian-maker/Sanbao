@@ -24,7 +24,7 @@ export interface LocalSystemReadPorts {
   >
 }
 
-export type LocalSystemUnavailableCode = 'bootstrap-unavailable' | 'device-preferences-unavailable'
+export type LocalSystemUnavailableCode = 'bootstrap-unavailable' | 'device-preferences-unavailable' | 'settings-unavailable'
 
 export type LocalSystemReadResult<T> =
   | { readonly state: 'read', readonly correlation: string, readonly value: T }
@@ -60,6 +60,69 @@ export async function admitLocalSystemRead<T>(input: {
     if (freshness.state !== 'allowed') return unavailable()
     if (!input.validatesReadValue(read.value)) return unavailable()
     return { state: 'read', correlation: input.correlation, value: read.value }
+  } catch {
+    return unavailable()
+  }
+}
+
+/** Wave voice (2026-10-21): the write half of the same admission family — a device-local save
+ *  (the settings families) binds no matter or session either. Caller + ready, uncontaminated
+ *  frame with a generation that is re-checked AFTER the write decide whether the receipt may be
+ *  presented; a torn or moved write is discarded, never confirmed. */
+export interface LocalSystemWritePorts {
+  readonly verifyCaller: () => Promise<
+    | { readonly state: 'allowed', readonly value: { readonly bindingRef: string } }
+    | { readonly state: 'unavailable' }
+  >
+  readonly verifyFrame: () => Promise<
+    | { readonly state: 'allowed', readonly value: { readonly frameGeneration: number } }
+    | { readonly state: 'unavailable' }
+  >
+  readonly write: (frameGeneration: number) => Promise<
+    | { readonly state: 'allowed', readonly value: unknown }
+    | { readonly state: 'unavailable' }
+  >
+  readonly checkPostWriteFreshness: (frameGeneration: number) => Promise<
+    | { readonly state: 'allowed' }
+    | { readonly state: 'stale' }
+    | { readonly state: 'unavailable' }
+  >
+}
+
+export type LocalSystemWriteResult<T> =
+  | { readonly state: 'saved', readonly correlation: string, readonly value: T }
+  | {
+      readonly state: 'unavailable'
+      readonly code: LocalSystemUnavailableCode
+      readonly stage: 'local-system'
+      readonly retryable: true
+      readonly correlation: string
+    }
+
+export async function admitLocalSystemWrite<T>(input: {
+  readonly correlation: string
+  readonly ports: LocalSystemWritePorts
+  readonly validatesWriteValue: (value: unknown) => value is T
+  readonly unavailableCode?: LocalSystemUnavailableCode
+}): Promise<LocalSystemWriteResult<T>> {
+  const unavailable = (): LocalSystemWriteResult<T> => ({
+    state: 'unavailable',
+    code: input.unavailableCode ?? 'bootstrap-unavailable',
+    stage: 'local-system',
+    retryable: true,
+    correlation: input.correlation,
+  })
+  try {
+    const caller = await input.ports.verifyCaller()
+    if (caller.state !== 'allowed' || caller.value.bindingRef !== input.correlation) return unavailable()
+    const frame = await input.ports.verifyFrame()
+    if (frame.state !== 'allowed') return unavailable()
+    const written = await input.ports.write(frame.value.frameGeneration)
+    if (written.state !== 'allowed') return unavailable()
+    const freshness = await input.ports.checkPostWriteFreshness(frame.value.frameGeneration)
+    if (freshness.state !== 'allowed') return unavailable()
+    if (!input.validatesWriteValue(written.value)) return unavailable()
+    return { state: 'saved', correlation: input.correlation, value: written.value }
   } catch {
     return unavailable()
   }
