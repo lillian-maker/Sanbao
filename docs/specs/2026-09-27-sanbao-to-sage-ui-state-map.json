@@ -111,8 +111,8 @@
       },
       "ui": {
         "not-applicable": 3,
-        "pending": 65,
-        "verified": 138
+        "pending": 71,
+        "verified": 132
       },
       "applicationService": {
         "blocked": 177,
@@ -813,12 +813,12 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
+              "ref": "apps/sage-shell/test/clarifications.spec.ts",
               "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/clarifications.spec.ts",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
               "countsAsVerification": true
             }
           ]
@@ -842,6 +842,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "ui re-evidenced on the reachable desktop renderer: desktop-session.spec.tsx:483 renders the clarification wait card from the state read and asserts the pending question, the deferred question and the honest paused refusal. The previous session-region ref was unreachable — session-region.spec.tsx mounts SessionRegion from product/app/main.tsx, whose bundle (SAGE_APP_BUNDLE) is unreachable in the shipped window: serveDesktopDocument returns the SAGE_DESKTOP_BUNDLE document for /index.html, the dsh-app scheme handler consumes /.sage/* before the host.fetch fallback, and every other path 404s.",
           "澄清卡待答态已由 tracked 测试句级覆盖（待答卡渲染、选项/自定义答案提交、收据只写一次与回读）；回答写路径需 T05/T06 后端与登录会话，hostIntegration/visualAcceptance 仍 pending。"
         ]
       }
@@ -887,19 +888,8 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t07",
         "applicability": "required",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/clarifications.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "pending",
+          "evidenceRefs": []
         },
         "applicationService": {
           "status": "blocked",
@@ -920,7 +910,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "自定义答案随同一回答写入（custom 字段同权）已由 tracked 测试句级覆盖；真实回答生效需 T05/T06 后端与登录会话，hostIntegration/visualAcceptance 仍 pending。"
+          "The desktop renderer does implement custom answer drafts (session-view.tsx:328-351 toggles customOpen and stores the text), but no reachable test asserts that path — desktop-session.spec.tsx:483 only selects a preset option. ui needs one test that types a custom answer and asserts it rides the same answer POST. The previous session-region ref was unreachable — session-region.spec.tsx mounts SessionRegion from product/app/main.tsx, whose bundle (SAGE_APP_BUNDLE) is unreachable in the shipped window: serveDesktopDocument returns the SAGE_DESKTOP_BUNDLE document for /index.html, the dsh-app scheme handler consumes /.sage/* before the host.fetch fallback, and every other path 404s."
         ]
       }
     },
@@ -977,6 +967,11 @@
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/clarifications.spec.ts",
               "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
             }
           ]
         },
@@ -999,6 +994,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "ui re-evidenced on the reachable desktop renderer: desktop-session.spec.tsx:483 asserts the submitted receipt line (的结果未知（已记录，待核对，不自动重试）) and the answer POST carrying the selected option. The previous session-region ref was unreachable — session-region.spec.tsx mounts SessionRegion from product/app/main.tsx, whose bundle (SAGE_APP_BUNDLE) is unreachable in the shipped window: serveDesktopDocument returns the SAGE_DESKTOP_BUNDLE document for /index.html, the dsh-app scheme handler consumes /.sage/* before the host.fetch fallback, and every other path 404s.",
           "回答与选项/自定义文本进入运行历史的只读回读已由 tracked 测试句级覆盖（US-180）；输入区恢复等交互瞬态未单独核验，真实问答链需 T05/T06 后端与登录会话，hostIntegration/visualAcceptance 仍 pending。"
         ]
       }
@@ -2138,19 +2134,8 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t01",
         "applicability": "required",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-anchors.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "pending",
+          "evidenceRefs": []
         },
         "applicationService": {
           "status": "blocked",
@@ -2171,7 +2156,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "锚点短预览与显式定位（一次具名读取、收起浮层）已由 tracked 测试句级覆盖（US-183/184）；原产品浮层视觉形态未对照，真实历史链需 T04/T05 后端与登录会话，hostIntegration/visualAcceptance 仍 pending。"
+          "The default desktop renderer has no anchor surface: grep over product/app/desktop/ finds no anchor control (the only atSeq mention at session-view.tsx:670 is a derived tool-result caption, not the preview row). The observed float-preview/定位 state exists only in the legacy renderer, whose bundle is unreachable in the shipped window — session-region.spec.tsx mounts SessionRegion from product/app/main.tsx, whose bundle (SAGE_APP_BUNDLE) is unreachable in the shipped window: serveDesktopDocument returns the SAGE_DESKTOP_BUNDLE document for /index.html, the dsh-app scheme handler consumes /.sage/* before the host.fetch fallback, and every other path 404s. Precondition: implement the anchor preview in the desktop renderer, then re-evidence."
         ]
       }
     },
@@ -6522,17 +6507,17 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
               "ref": "apps/sage-shell/test/clarifications.spec.ts",
               "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/session-history.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
               "countsAsVerification": true
             }
           ]
@@ -6556,6 +6541,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "umbrella row; ui re-evidenced on the reachable desktop renderer through desktop-session.spec.tsx:483, which drives the clarification wait/submit/receipt path end to end. The previous session-region ref was unreachable — session-region.spec.tsx mounts SessionRegion from product/app/main.tsx, whose bundle (SAGE_APP_BUNDLE) is unreachable in the shipped window: serveDesktopDocument returns the SAGE_DESKTOP_BUNDLE document for /index.html, the dsh-app scheme handler consumes /.sage/* before the host.fetch fallback, and every other path 404s.",
           "group expanded 3/3 leaves implementing (clarification waiting/custom/submitted); the SwitchMode confirmation leaf is not observed yet",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
@@ -8642,19 +8628,8 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
         "applicability": "required",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-region-bridge.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "pending",
+          "evidenceRefs": []
         },
         "applicationService": {
           "status": "blocked",
@@ -8675,7 +8650,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "Sage 工作台的终端清单与有界输出打开/关闭已由 tracked 测试句级覆盖（只读运行观察、关闭纯本地）；原观察仅证入口按钮可见，面板布局、标签与错误状态未核验，hostIntegration/visualAcceptance 仍 pending。"
+          "The observed state is a terminal button on the home workbench. The desktop home navigation (page.tsx:43-52) has no terminal entry, and the run-mode page (page.tsx:1866) renders MonitorPage, not a terminal entry. A read-only terminal section exists inside a session (session-view.tsx:594-644) but the row own note assigns that surface to M03, not to this entry. The previous session-region ref was unreachable — session-region.spec.tsx mounts SessionRegion from product/app/main.tsx, whose bundle (SAGE_APP_BUNDLE) is unreachable in the shipped window: serveDesktopDocument returns the SAGE_DESKTOP_BUNDLE document for /index.html, the dsh-app scheme handler consumes /.sage/* before the host.fetch fallback, and every other path 404s."
         ]
       }
     },
@@ -10359,19 +10334,8 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
         "applicability": "required",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/plan-mode.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "pending",
+          "evidenceRefs": []
         },
         "applicationService": {
           "status": "blocked",
@@ -10392,7 +10356,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "目标模式激活标记与模式投影读取已由 tracked 测试句级覆盖（当前标记、切换经单一名请求、投影不可用措辞）；真实模式切换需登录会话与 T05/T06 后端，hostIntegration/visualAcceptance 仍 pending。"
+          "The observed state is the goal-mode chip appearing in the composer after clicking 目标. The desktop renderer has no goal mode at all: grep over product/app/desktop/ for goalMode/目标模式 returns zero hits, and the context-menu items 目标/计划/站点/插件/技能 all answer 尚未接通 (page.tsx:1595-1597). The previous session-region ref was unreachable — session-region.spec.tsx mounts SessionRegion from product/app/main.tsx, whose bundle (SAGE_APP_BUNDLE) is unreachable in the shipped window: serveDesktopDocument returns the SAGE_DESKTOP_BUNDLE document for /index.html, the dsh-app scheme handler consumes /.sage/* before the host.fetch fallback, and every other path 404s. Precondition: implement goal mode in the desktop composer."
         ]
       }
     },
@@ -10437,19 +10401,8 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
         "applicability": "required",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/plan-mode.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "pending",
+          "evidenceRefs": []
         },
         "applicationService": {
           "status": "blocked",
@@ -10470,7 +10423,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "计划模式激活/待生效标记与切换请求已由 tracked 测试句级覆盖（计划模式（当前）/（下一步生效）两级标记）；只出方案不执行的边界同步核验；真实切换需登录会话与 T05/T06 后端，hostIntegration/visualAcceptance 仍 pending。"
+          "The observed state is the plan-mode chip appearing in the composer after clicking 计划. The desktop renderer has no plan mode: grep over product/app/desktop/ for planMode/计划模式 returns zero hits, and clicking 计划 only answers 尚未接通 (page.tsx:1595-1597). The previous session-region ref was unreachable — session-region.spec.tsx mounts SessionRegion from product/app/main.tsx, whose bundle (SAGE_APP_BUNDLE) is unreachable in the shipped window: serveDesktopDocument returns the SAGE_DESKTOP_BUNDLE document for /index.html, the dsh-app scheme handler consumes /.sage/* before the host.fetch fallback, and every other path 404s. Precondition: implement plan mode in the desktop composer."
         ]
       }
     },
@@ -10515,19 +10468,8 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
         "applicability": "required",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/draft-region.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/site-templates.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "pending",
+          "evidenceRefs": []
         },
         "applicationService": {
           "status": "blocked",
@@ -10548,8 +10490,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "站点起步模板面板已实现：draft-region 断言目录条目渲染（来源/版本）、使用只填草案输入（零 down-bridge 调用、不建站）、目录不可用/空态如实说明；site-templates.spec 断言目录投影、条目校验与无站点创建面（协议级结构断言）。",
-          "原产品「6 分类 tab+每类 10 项」分类面未实现（Sage 为平铺只读清单）；插入站点 chip 的原产品形态无对应断言；真实服务链（applicationService）仍 blocked，hostIntegration/visualAcceptance 仍 pending。"
+          "The site templates catalogue read exists (site-templates.spec.ts proves the projection and validation) but its only ui evidence was draft-region.spec.tsx, which mounts the legacy DraftRegion from product/app/main.tsx — the same unreachable bundle. In the desktop renderer the context menu item 站点 answers 尚未接通 (page.tsx:1595-1597) and no templates panel is rendered. Precondition: render the catalogue in the desktop composer, then re-evidence with a desktop test."
         ]
       }
     },
