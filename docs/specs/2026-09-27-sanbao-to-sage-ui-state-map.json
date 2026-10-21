@@ -120,8 +120,8 @@
         "verified": 11
       },
       "hostIntegration": {
-        "not-applicable": 8,
-        "pending": 198
+        "not-applicable": 11,
+        "pending": 195
       },
       "electronAcceptance": {
         "not-applicable": 3,
@@ -2744,8 +2744,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "voice 入口只经 GET /.sage/settings，两条 route 在 route-authority-matrix 均为 local-system / local-preference 的 main-owned 本地投影，settings.ts 对 Host 与 capability 的调用为零（grep host./HostPort/capability 零命中）。该状态不存在需要认证的 Host 执行连接。"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -14933,8 +14935,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "voice 12 键偏好只经 GET /.sage/settings，两条 route 在 route-authority-matrix 均为 local-system / local-preference 的 main-owned 本地投影，settings.ts 对 Host 与 capability 的调用为零（grep host./HostPort/capability 零命中）。该状态不存在需要认证的 Host 执行连接。"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -15424,8 +15428,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "常用词草稿只经 GET /.sage/settings/POST /.sage/settings，两条 route 在 route-authority-matrix 均为 local-system / local-preference 的 main-owned 本地投影，settings.ts 对 Host 与 capability 的调用为零（grep host./HostPort/capability 零命中）。该状态不存在需要认证的 Host 执行连接。"
         },
         "electronAcceptance": {
           "status": "pending",
