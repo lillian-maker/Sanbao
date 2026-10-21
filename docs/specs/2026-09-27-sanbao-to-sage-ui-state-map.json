@@ -129,13 +129,13 @@
         "verified": 22
       },
       "visualAcceptance": {
-        "pending": 198,
-        "verified": 8
+        "pending": 195,
+        "verified": 11
       },
       "integration": {
-        "integrated": 8,
+        "integrated": 11,
         "not-applicable": 3,
-        "pending": 195
+        "pending": 192
       }
     }
   },
@@ -2755,12 +2755,23 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-voice-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-voice-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "The route is used by the shipped UI, proven by the packaged acceptance run rather than by the injected-controller test previously cited: dmg09 navigated 账号与设置 → 设置项 语音 in a real window and the pane then served itself from GET /.sage/settings. The unit test still proves the read happens on open, but it injects a fake controller (ADR-0383 D1#3), so the acceptance reading is the verification evidence. Blocked only on visualAcceptance."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-21 against a real-window evidence pack produced from the signed packaged build (11 assertions, 1270x911@2x plus a synthetic 320px reflow pass). The signoff scope excludes pixel comparison with the original product: there is no Qoder baseline PNG for the voice pane, so it certifies internal consistency, keyboard operability and no narrow-width overflow — not visual identity. The eleven read-only rows carry focus and keyboard as structurally-not-applicable per ADR-0385 (no focusable element exists in those rows). Prior state: The route is used by the shipped UI, proven by the packaged acceptance run rather than by the injected-controller test previously cited: dmg09 navigated 账号与设置 → 设置项 语音 in a real window and the pane then served itself from GET /.sage/settings. The unit test still proves the read happens on open, but it injects a fake controller (ADR-0383 D1#3), so the acceptance reading is the verification evidence. Blocked only on visualAcceptance."
         ]
       }
     },
@@ -14912,12 +14923,23 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-voice-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-voice-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "The route is used by the shipped UI, proven by dmg09: the voice pane rendered its four groups and 13 rows in a real window while the header copy moved to the read state, and the run recorded the authoritative family over GET /.sage/settings. The previously cited render test injects a fake controller (ADR-0383 D1#3) and cannot carry this dimension alone. Blocked only on visualAcceptance."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-21 against a real-window evidence pack produced from the signed packaged build (11 assertions, 1270x911@2x plus a synthetic 320px reflow pass). The signoff scope excludes pixel comparison with the original product: there is no Qoder baseline PNG for the voice pane, so it certifies internal consistency, keyboard operability and no narrow-width overflow — not visual identity. The eleven read-only rows carry focus and keyboard as structurally-not-applicable per ADR-0385 (no focusable element exists in those rows). Prior state: The route is used by the shipped UI, proven by dmg09: the voice pane rendered its four groups and 13 rows in a real window while the header copy moved to the read state, and the run recorded the authoritative family over GET /.sage/settings. The previously cited render test injects a fake controller (ADR-0383 D1#3) and cannot carry this dimension alone. Blocked only on visualAcceptance."
         ]
       }
     },
@@ -15401,12 +15423,23 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-voice-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-21-p06-voice-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "The route is used by the shipped UI, proven by dmg09 end to end in the real product: typing acceptance-word and pressing 添加 issued exactly one POST /.sage/settings followed by one authoritative GET, and the read came back with correctionWords [\"acceptance-word\"]. This is stronger than the injected-controller test previously cited. Blocked only on visualAcceptance."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-21 against a real-window evidence pack produced from the signed packaged build (11 assertions, 1270x911@2x plus a synthetic 320px reflow pass). The signoff scope excludes pixel comparison with the original product: there is no Qoder baseline PNG for the voice pane, so it certifies internal consistency, keyboard operability and no narrow-width overflow — not visual identity. The eleven read-only rows carry focus and keyboard as structurally-not-applicable per ADR-0385 (no focusable element exists in those rows). Prior state: The route is used by the shipped UI, proven by dmg09 end to end in the real product: typing acceptance-word and pressing 添加 issued exactly one POST /.sage/settings followed by one authoritative GET, and the read came back with correctionWords [\"acceptance-word\"]. This is stronger than the injected-controller test previously cited. Blocked only on visualAcceptance."
         ]
       }
     },

@@ -13657,6 +13657,20 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0384",
+      "title": "ADR-0384 · `/.sage/preferences` 纳入身份门禁豁免集",
+      "status": "accepted（2026-10-21，owner 口头批准「做 1」）",
+      "date": "2026-10-21",
+      "decisions": []
+    },
+    {
+      "id": "ADR-0385",
+      "title": "ADR-0385 · 视觉验收中「结构性不适用」的计数规则",
+      "status": "accepted（2026-10-21，owner 口头裁定「接受」）",
+      "date": "2026-10-21",
+      "decisions": []
     }
   ]
 }
