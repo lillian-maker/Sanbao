@@ -1,0 +1,105 @@
+{
+  "batch": "batch21",
+  "date": "2026-09-22",
+  "scope": "Native compatible-provider forms; capture only, no prototype implementation",
+  "qoder": {
+    "version": "0.3.4",
+    "nativeURL": "qoder-app://renderer/index.html?workbenchScope=primary#/settings?section=models",
+    "windowBoundsPoints": {"width": 1680, "height": 1050},
+    "screenshotPixels": {"width": 3360, "height": 2100},
+    "language": "Simplified Chinese",
+    "themeAndApplicationZoom": "not independently verified this batch",
+    "accessibilityTrusted": true,
+    "screenCaptureAllowed": true,
+    "temporaryAXManualAccessibility": "enabled for native tree capture, then restored to initial false",
+    "priorChannelFailure": "batch21-evidence/channel-check.json"
+  },
+  "evidenceMethod": {
+    "structure": "ApplicationServices AX, restricted to native qoder-app settings web area; text input values never read",
+    "images": "screencapture restricted to Qoder window; six original PNG files saved and locally decoded",
+    "textCrossCheck": "offline Tesseract chi_sim+eng; matching supplier names, field labels and API options",
+    "visualReview": "not completed: Read returned no visible image to this reviewer; OCR is not a visual or pixel-fidelity verdict",
+    "excluded": "embedded localhost/127.0.0.1 pages; private conversation contents; credentials; external model inference"
+  },
+  "observations": [
+    {
+      "observationId": "QB21-01",
+      "proposedStateId": "QDR.P06.settings.models.add.openai-compatible",
+      "catalogRegistered": false,
+      "title": "OpenAI Compatible 未保存表单",
+      "trigger": "原生设置→模型→添加模型→供应商→OpenAI Compatible",
+      "fields": ["供应商=OpenAI Compatible", "API 类型=Chat Completions API", "接口地址（Base URL）", "API Key", "Model ID"],
+      "placeholders": ["https://api.example.com/v1", "请输入 API Key", "例如 qwen3.8-max"],
+      "controls": {"添加 Model ID": "enabled", "移除 Model ID": "disabled", "下一步": "disabled", "取消": "enabled"},
+      "evidence": ["batch21-evidence/openai-compatible.ax.log", "batch21-evidence/openai-compatible.png", "batch21-evidence/openai-compatible.ocr.txt"],
+      "limits": "未读输入值；未添加或删除Model ID、输入端点或密钥、进入下一步。占位地址未访问。"
+    },
+    {
+      "observationId": "QB21-02",
+      "proposedStateId": "QDR.P06.settings.models.openai-compatible.api-type.open",
+      "catalogRegistered": false,
+      "title": "OpenAI Compatible API 类型菜单",
+      "trigger": "QB21-01→API 类型",
+      "options": ["Chat Completions API", "Responses API"],
+      "exit": "Escape返回OpenAI Compatible表单，组合框仍为Chat Completions API；未选择Responses API",
+      "evidence": ["batch21-evidence/openai-api-menu.ax.log", "batch21-evidence/openai-api-menu.png", "batch21-evidence/openai-api-menu.ocr.txt", "batch21-evidence/openai-api-escape.ax.log"]
+    },
+    {
+      "observationId": "QB21-03",
+      "proposedStateId": "QDR.P06.settings.models.add.anthropic-compatible",
+      "catalogRegistered": false,
+      "title": "Anthropic Compatible 未保存表单",
+      "trigger": "关闭API菜单→供应商→Anthropic Compatible",
+      "fields": ["供应商=Anthropic Compatible", "接口地址（Base URL）", "API Key", "Model ID"],
+      "differenceFromOpenAI": "没有API类型字段；其余所列字段和下一步禁用状态相同",
+      "controls": {"添加 Model ID": "enabled", "移除 Model ID": "disabled", "下一步": "disabled", "取消": "enabled"},
+      "evidence": ["batch21-evidence/anthropic-compatible.ax.log", "batch21-evidence/anthropic-compatible.png", "batch21-evidence/anthropic-compatible.ocr.txt"],
+      "limits": "只切换供应商；未填字段、添加Model ID或进入下一步。"
+    }
+  ],
+  "supplementedTransitions": [
+    {
+      "from": "QB21-03",
+      "action": "取消",
+      "result": "出现放弃未保存的模型配置确认，与QB20-07相同文案，不另算新叶",
+      "evidence": ["batch21-evidence/compatible-discard.ax.log", "batch21-evidence/compatible-discard.png", "batch21-evidence/compatible-discard.ocr.txt"]
+    },
+    {
+      "from": "compatible discard confirmation",
+      "action": "继续编辑",
+      "result": "回到Anthropic Compatible，下一步仍禁用；返回截图与之前Anthropic截图逐字节相同",
+      "evidence": ["batch21-evidence/anthropic-continue.ax.log", "batch21-evidence/anthropic-continue.png"]
+    },
+    {
+      "from": "QB21-03",
+      "action": "取消→放弃更改",
+      "result": "返回本轮已有模型列表，不是Batch20的空列表；四项原有可见模型及显示勾选状态前后一致",
+      "evidence": ["batch21-evidence/models-default.ax.log", "batch21-evidence/models-after-discard.ax.log", "batch21-evidence/final-models.ax.log"],
+      "limits": "只比较AX可见名称与勾选值，不读取配置文件、不推断磁盘或服务端完全不变"
+    },
+    {
+      "from": "current model list",
+      "action": "重新添加→取消",
+      "result": "重开回阿里云百炼 - 中国／Token plan默认表单；未修改直接取消回原有列表，无残留添加弹窗",
+      "evidence": ["batch21-evidence/reopen-default.ax.log", "batch21-evidence/reopen-default.png", "batch21-evidence/final-models.ax.log"]
+    }
+  ],
+  "boundaries": {
+    "newNativeFormStates": 3,
+    "maximumNewLeaves": 8,
+    "credentialsReadOrEntered": false,
+    "endpointEntered": false,
+    "modelIDsEnteredOrSelected": false,
+    "existingModelsEdited": false,
+    "validationNextSaveInvoked": false,
+    "newQoderModelMessages": 0,
+    "qoderBudget": "6/6",
+    "externalVisionOrModelCalls": 0,
+    "dependenciesInstalled": false,
+    "prototypeSourceChanged": false,
+    "prototypeCatalogRecords": 203,
+    "figmaOrHostVerified": false
+  },
+  "currentResult": "所列原生表单结构、协议菜单和退出路径已取证并有原图与离线文字核对；视觉目视、像素与源码实现不据此通过。",
+  "next": "先完成三项新状态的截图视觉审阅与目录登记，再按既有八叶上限实施本地原型；Responses选择、动态Model ID及下一步模型能力未采，不根据确认文案推断。默认供应商菜单与其他设置仍待后续。"
+}

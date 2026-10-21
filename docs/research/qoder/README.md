@@ -82,6 +82,22 @@ source: human+ai
 19241 字节（后者多一段 2026-10-07 状态注记）。矩阵把它们当两个不同路径引用
 （24 次 / 7 次），所以两个版本各放各的位置。
 
+
+## 补漏：batch21-capture.json（2026-10-21 二次随附）
+
+首次随附只收了 18 份 `.md`，漏掉一份 `.json`。矩阵另有 3 条模型行引用它：
+
+| 文件 | 字节 | sha256 |
+|---|---|---|
+| `batch21-capture.json` | 6320 | `9ea6bb92a0d17cab0fa43c5d4ebe56e8bf296865621a49b6263ae7a19b9c6415` |
+
+引用它的 3 行：`QDR.P06.settings.models.add.openai-compatible`、
+`QDR.P06.settings.models.openai-compatible.api-type.open`、
+`QDR.P06.settings.models.add.anthropic-compatible`（QB21-01/02/03）。
+
+源目录同批还有 `batch21-evidence/`（30 个 AX 日志 / OCR / PNG）与
+`batch21-implementation-receipt.json`，矩阵未引用，未随附。
+
 ## 没随附的文件（不在本条范围）
 
 - `batch01`：原始采集正文名为 `docs/qoder-capture-batch01.md`，矩阵未引用它，未随附。
