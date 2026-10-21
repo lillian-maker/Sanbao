@@ -13448,6 +13448,32 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0380",
+      "title": "ADR-0380 · 未保存草稿状态不是 applicationService 维——11 条 MCP 表单行记 not-applicable",
+      "status": "accepted（2026-10-21，owner 授权编排器裁定）",
+      "date": "2026-10-21",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "11 条 QDR.O08.mcp.* 行的 applicationService 记 not-applicable：其状态定义是未保存草稿，不使用任何 /.sage/* 路由。不建 /.sage/mcp/draft。",
+          "constraints": [
+            "per-row check required",
+            "source.notes must show unsaved semantics",
+            "no write call in mcp-form.tsx for that state",
+            "a row that starts persisting no longer qualifies"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Add MCP 的保存与安装属 T10 capability governance，不在本 ADR 范围。",
+          "constraints": [
+            "does not close any integrated row",
+            "hostIntegration and visualAcceptance untouched"
+          ]
+        }
+      ]
     }
   ]
 }
