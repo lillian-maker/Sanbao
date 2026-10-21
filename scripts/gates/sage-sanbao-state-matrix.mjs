@@ -114,6 +114,48 @@ function forbiddenEvidenceRef(ref) {
   return null
 }
 
+// Evidence JSON declares its own schema; the gate reads that declaration instead of guessing from
+// the ref's kind or extension. Guessing by extension would red the route authority registry, and
+// guessing by the citing row's kind would check how the citer labelled the file rather than what
+// the file says. A schema absent from this table is not judged here.
+const EVIDENCE_VERDICT_SCHEMAS = new Map([
+  ['sage.packaged-acceptance.v1', 'passed'],
+])
+
+let cachedRepoRoot
+function moduleRepoRoot() {
+  if (cachedRepoRoot === undefined) {
+    cachedRepoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
+  }
+  return cachedRepoRoot
+}
+
+function defaultEvidenceJsonReader(ref) {
+  try {
+    return JSON.parse(readFileSync(join(moduleRepoRoot(), ref), 'utf8'))
+  } catch {
+    return undefined
+  }
+}
+
+function validateEvidenceFileVerdict(issues, stateId, dimension, evidence, options) {
+  if (evidence.countsAsVerification !== true) return
+  if (typeof evidence.ref !== 'string' || !evidence.ref.endsWith('.json')) return
+  // A forbidden ref already has its own named failure; do not open it to add a second one.
+  if (forbiddenEvidenceRef(evidence.ref)) return
+  const read = typeof options.readEvidenceJson === 'function' ? options.readEvidenceJson : defaultEvidenceJsonReader
+  const parsed = read(evidence.ref)
+  if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
+    push(issues, 'unreadable-evidence-json', stateId, `${dimension}:${evidence.ref}`)
+    return
+  }
+  const verdictField = EVIDENCE_VERDICT_SCHEMAS.get(parsed.kind)
+  if (verdictField === undefined) return
+  if (parsed[verdictField] !== true) {
+    push(issues, 'acceptance-evidence-not-passed', stateId, `${dimension}:${parsed.kind}:${evidence.ref}`)
+  }
+}
+
 function validateEvidence(issues, row, dimension, options) {
   const stateId = row.sourceStateId
   const value = row.delivery?.[dimension]
@@ -144,6 +186,7 @@ function validateEvidence(issues, row, dimension, options) {
     if (evidence.countsAsVerification === true && typeof options.isTrackedEvidence === 'function' && !options.isTrackedEvidence(evidence.ref)) {
       push(issues, 'untracked-verification-evidence', stateId, `${dimension}:${evidence.ref}`)
     }
+    validateEvidenceFileVerdict(issues, stateId, dimension, evidence, options)
   }
 }
 

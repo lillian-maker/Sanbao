@@ -239,6 +239,53 @@ test('D5: a not-applicable dimension with an empty rationale fails', () => {
   assertIssue(matrix, 'integrated-with-unverified-dimension')
 })
 
+// Evidence JSON declares its own schema. These fixtures inject the reader so the negative cases
+// stay in memory: committing a failed acceptance result into the evidence directory to test the
+// gate would plant exactly the artefact the rule exists to reject.
+const EVIDENCE_JSON_REF = 'docs/notes/implemented/packaging/evidence/2099-01-01-dmg99-acceptance-result.json'
+
+function rowWithEvidenceJsonRef() {
+  const matrix = clone()
+  const row = matrix.states.find(item => item.delivery.electronAcceptance.status === 'verified')
+  assert.ok(row, 'the tracked matrix must carry a verified electronAcceptance row for these fixtures')
+  row.delivery.electronAcceptance = {
+    status: 'verified',
+    evidenceRefs: [{ kind: 'live-readings', ref: EVIDENCE_JSON_REF, countsAsVerification: true }],
+  }
+  refreshSummary(matrix)
+  return { matrix, stateId: row.sourceStateId }
+}
+
+test('a failed acceptance result cannot serve as verification evidence', () => {
+  const { matrix } = rowWithEvidenceJsonRef()
+  assertIssue(matrix, 'acceptance-evidence-not-passed', {
+    readEvidenceJson: () => ({ kind: 'sage.packaged-acceptance.v1', passed: false }),
+  })
+})
+
+test('a passed acceptance result is accepted as verification evidence', () => {
+  const { matrix, stateId } = rowWithEvidenceJsonRef()
+  const issues = validateMatrix(matrix, {
+    ...options,
+    readEvidenceJson: () => ({ kind: 'sage.packaged-acceptance.v1', passed: true }),
+  })
+  assert.deepEqual(issues.filter(issue => issue.stateId === stateId), [])
+})
+
+test('evidence JSON with an unrecognized schema is not judged by the verdict rule', () => {
+  const { matrix, stateId } = rowWithEvidenceJsonRef()
+  const issues = validateMatrix(matrix, {
+    ...options,
+    readEvidenceJson: () => ({ kind: 'some.other.evidence.v9', passed: false }),
+  })
+  assert.deepEqual(issues.filter(issue => issue.stateId === stateId), [])
+})
+
+test('an unreadable evidence JSON fails by its own named code', () => {
+  const { matrix } = rowWithEvidenceJsonRef()
+  assertIssue(matrix, 'unreadable-evidence-json', { readEvidenceJson: () => undefined })
+})
+
 // T4 (2026-10-20): the delivery matrix and the route authority matrix contradicted each
 // other while both gates were green. A verified Application Service may not rest on a route
 // the authority matrix calls a violation.
