@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { classifyBootstrapState, classifyDesktopState, readDesktopBootstrapState, readDesktopState } from '../src/product/app/desktop/client.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
+import { desktopSessionPayload } from './support/desktop-session-fixture.js'
 
 const denial = { code: 'projection-read-unavailable', stage: 'read-policy', retryable: true, correlation: 'request-1' }
 
@@ -117,6 +118,98 @@ describe('desktop service response classification', () => {
     ))
     expect(await readDesktopState()).toEqual({ kind: 'blocked', code: 'projection-read-unavailable' })
     expect(workspaceList).not.toHaveBeenCalled()
+  })
+
+  it('drives the state read for an executing session and rejects idle as executing', async () => {
+    const base = desktopSessionPayload()
+    const executing = {
+      ...base,
+      sessionChannel: { ...base.sessionChannel, execution: 'executing', lastTurnEnd: null },
+    }
+    const fetcher = vi.fn(async () => Response.json(executing))
+    vi.stubGlobal('fetch', fetcher)
+    const read = await readDesktopState()
+    expect(fetcher.mock.calls.some(([url]) => url === '/.sage/state')).toBe(true)
+    expect(read.kind).toBe('read')
+    if (read.kind !== 'read') return
+    expect(read.session?.execution).toBe('executing')
+
+    // Negative control: an idle read must not be reported as executing.
+    const idle = { ...base, sessionChannel: { ...base.sessionChannel, execution: 'idle' } }
+    vi.stubGlobal('fetch', async () => Response.json(idle))
+    const idleRead = await readDesktopState()
+    expect(idleRead.kind).toBe('read')
+    if (idleRead.kind !== 'read') return
+    expect(idleRead.session?.execution).not.toBe('executing')
+  })
+
+  it('drives the state read for a pending clarification and rejects an empty read as pending', async () => {
+    const base = desktopSessionPayload()
+    const pending = {
+      ...base,
+      sessionClarifications: {
+        state: 'read', code: null,
+        pending: [{
+          requestId: 'clar:1',
+          questions: [{
+            questionId: 'q1', question: '这次优先验证哪一部分？', header: '范围确认', detail: '仅影响当前回合',
+            options: [{ label: '小型示例', description: '最小闭环' }],
+            multiSelect: false, intentKind: null, approveLabel: '确认选择',
+          }],
+          run: { runSeq: 1, turn: 1 },
+          raisedAt: '2026-10-16T00:00:00Z',
+        }],
+        deferred: [], receipts: [],
+      },
+    }
+    const fetcher = vi.fn(async () => Response.json(pending))
+    vi.stubGlobal('fetch', fetcher)
+    const read = await readDesktopState()
+    expect(fetcher.mock.calls.some(([url]) => url === '/.sage/state')).toBe(true)
+    expect(read.kind).toBe('read')
+    if (read.kind !== 'read') return
+    expect(read.session?.clarifications?.pending).toHaveLength(1)
+    expect(read.session?.clarifications?.pending[0]?.requestId).toBe('clar:1')
+
+    // Negative control: an empty pending read must not be reported as waiting.
+    const empty = { ...base, sessionClarifications: { state: 'read', code: null, pending: [], deferred: [], receipts: [] } }
+    vi.stubGlobal('fetch', async () => Response.json(empty))
+    const emptyRead = await readDesktopState()
+    expect(emptyRead.kind).toBe('read')
+    if (emptyRead.kind !== 'read') return
+    expect(emptyRead.session?.clarifications?.pending ?? []).toHaveLength(0)
+  })
+
+  it('drives the state read for a completed turn and rejects an aborted turn as completed', async () => {
+    const base = desktopSessionPayload()
+    const completed = {
+      ...base,
+      sessionChannel: {
+        ...base.sessionChannel,
+        execution: 'idle', lastTurnEnd: 'completed',
+        turnProcess: { durationMs: 12000, endedAt: null, iterations: 3, fileWrites: [] },
+      },
+    }
+    const fetcher = vi.fn(async () => Response.json(completed))
+    vi.stubGlobal('fetch', fetcher)
+    const read = await readDesktopState()
+    expect(fetcher.mock.calls.some(([url]) => url === '/.sage/state')).toBe(true)
+    expect(read.kind).toBe('read')
+    if (read.kind !== 'read') return
+    expect(read.session?.lastTurnEnd).toBe('completed')
+    expect(read.session?.turnProcess?.durationMs).toBe(12000)
+    expect(read.session?.turnProcess?.iterations).toBe(3)
+
+    // Negative control: an aborted turn must not be reported as completed.
+    const aborted = {
+      ...base,
+      sessionChannel: { ...base.sessionChannel, execution: 'idle', lastTurnEnd: 'aborted' },
+    }
+    vi.stubGlobal('fetch', async () => Response.json(aborted))
+    const abortedRead = await readDesktopState()
+    expect(abortedRead.kind).toBe('read')
+    if (abortedRead.kind !== 'read') return
+    expect(abortedRead.session?.lastTurnEnd).not.toBe('completed')
   })
 
   it('rejects malformed runtime data even when the service envelope exists', async () => {

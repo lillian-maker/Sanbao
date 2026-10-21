@@ -553,6 +553,59 @@ describe('default desktop session submission lifecycle', () => {
     expect(section?.textContent).toContain('会话已暂停：停止可能已中止该提问——回答不会送达；继续会话后再回答。')
   })
 
+  it('posts the custom clarification draft and omits the custom field when only presets are chosen (QDR.S02.clarification.custom)', async () => {
+    const fetcher = vi.fn(async () => ack())
+    vi.stubGlobal('fetch', fetcher)
+    const withClarifications = classifyDesktopState({
+      ...desktopSessionPayload(),
+      sessionClarifications: {
+        state: 'read', code: null,
+        pending: [{
+          requestId: 'clar:1',
+          questions: [{
+            questionId: 'q1',
+            question: '这次优先验证哪一部分？',
+            header: '范围确认',
+            detail: '仅影响当前回合',
+            options: [
+              { label: '小型示例', description: '最小闭环' },
+              { label: '完整流程', description: '端到端' },
+            ],
+            multiSelect: false,
+            intentKind: null,
+            approveLabel: '确认选择',
+          }],
+          run: { runSeq: 1, turn: 1 },
+          raisedAt: '2026-10-16T00:00:00Z',
+        }],
+        deferred: [],
+        receipts: [],
+      },
+    })
+
+    // Negative control first: preset only — the body must not carry a custom field at all.
+    const presetOnly = await mount(async () => withClarifications)
+    await click(control(presetOnly.container, '选择 小型示例'))
+    await click(control(presetOnly.container, '确认选择'))
+    const presetCall = fetcher.mock.calls.find(([url]) => url === '/.sage/session/clarification-answer')
+    const presetBody = JSON.parse(String(presetCall?.[1]?.body)) as { answers: Array<Record<string, unknown>> }
+    expect(presetBody.answers).toEqual([{ questionId: 'q1', selected: ['小型示例'] }])
+    expect(Object.hasOwn(presetBody.answers[0]!, 'custom')).toBe(false)
+
+    // Positive: open the custom draft, type, submit — the body carries the trimmed custom value.
+    fetcher.mockClear()
+    const withCustom = await mount(async () => withClarifications)
+    await click(control(withCustom.container, '自定义答案 这次优先验证哪一部分？'))
+    const customArea = withCustom.container.querySelector<HTMLTextAreaElement>('textarea[aria-label="输入自定义答案 这次优先验证哪一部分？"]')
+    expect(customArea).not.toBeNull()
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(customArea, '  补充：仅验证澄清卡  ')
+    await act(async () => { customArea!.dispatchEvent(new Event('input', { bubbles: true })) })
+    await click(control(withCustom.container, '确认选择'))
+    const customCall = fetcher.mock.calls.find(([url]) => url === '/.sage/session/clarification-answer')
+    const customBody = JSON.parse(String(customCall?.[1]?.body)) as { answers: Array<Record<string, unknown>> }
+    expect(customBody.answers).toEqual([{ questionId: 'q1', selected: [], custom: '补充：仅验证澄清卡' }])
+  })
+
   it('derives the control refusal families from the code set alone (ADR-0317 stage 7)', () => {
     // The route body stays {state, code}: retryability and wording are the code's own meaning.
     expect(retryableForRefusal('protected-effect-unavailable')).toBe(true)

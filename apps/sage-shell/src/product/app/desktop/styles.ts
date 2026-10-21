@@ -606,5 +606,14 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
   .sage-desktop .session-header { padding: 12px 10px; }
   .sage-desktop .message-scroll { padding: 20px 13px; }
   .sage-desktop .settings-appearance label { grid-template-columns: 1fr; }
+  /* Voice pane at narrow widths (measured 2026-10-21 on the packaged build: 320px viewport,
+     document scrollWidth 354). The 常用词纠正 row is a 4-column grid whose third column is the
+     draft input (fixed 160px) and whose fourth is the nowrap state badge — together they exceed
+     the pane, and the badge lands at right=354. Stacking the row gives the input the full width
+     and lets the badge wrap under it. */
+  .sage-desktop .settings-observed-row { grid-template-columns: 26px minmax(0, 1fr); }
+  .sage-desktop .settings-observed-row > .settings-inline-input,
+  .sage-desktop .settings-observed-row > .settings-observed-state { grid-column: 1 / -1; justify-self: start; }
+  .sage-desktop .settings-inline-input input { width: 100%; }
 }
 `

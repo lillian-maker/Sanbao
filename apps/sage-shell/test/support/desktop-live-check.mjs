@@ -506,16 +506,21 @@ try {
   }
 
   if (phase === 'voice') {
-    // The voice pane is reachable on a fresh root without a session: /.sage/settings sits in the
-    // identity-exempt set next to bootstrap and device-preferences.
-    await waitFor("document.querySelector('#sage-desktop-root')?.dataset.sageDesktopMounted === 'true'")
-    await waitFor("document.querySelector('[data-desktop-read]')?.dataset.desktopRead === 'blocked'")
+    // The shared prefix has already opened 账号与设置 and landed on the appearance pane. Do NOT
+    // re-wait for `[data-desktop-read]` here: that node only renders on the composer surfaces
+    // (page.tsx:1786 gates it on composerSurface), so once the prefix navigates into settings the
+    // wait can never be satisfied. Measured on the packaged build 2026-10-21: the first-run page
+    // is 外观与显示 and `[data-desktop-read]` is absent, which made this phase hang for 8s.
+    await waitFor("!!document.querySelector('.settings-nav')")
     // Read half first: the whole 12-key family, so the pane assertions below compare against the
     // same authoritative values the product holds.
     evidence.reads.voiceSettings = await evaluate(`fetch('/.sage/settings',{cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))`)
     assert.equal(evidence.reads.voiceSettings.status, 200)
     assert.equal(evidence.reads.voiceSettings.body.state, 'read')
-    assert.deepEqual(Object.keys(evidence.reads.voiceSettings.body.families).sort(), ['voice'])
+    // The family whitelist is a product fact that grows: `general` landed beside `voice` on
+    // 2026-10-21. Pin the exact set the contract declares (contracts.ts SETTINGS_FAMILIES) so a
+    // silently added family still fails this, instead of asserting a historical list.
+    assert.deepEqual(Object.keys(evidence.reads.voiceSettings.body.families).sort(), ['general', 'voice'])
     assertVoiceSettings(evidence.reads.voiceSettings.body.families.voice)
     assert.ok(evidence.reads.voiceSettings.body.savedAt === null
       || (typeof evidence.reads.voiceSettings.body.savedAt === 'string'
