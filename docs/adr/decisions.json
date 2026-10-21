@@ -13393,6 +13393,61 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0379",
+      "title": "ADR-0379 · 交付维度的适用范围裁决——叶行 required、无 Host 状态记 N/A、视觉由 owner 签字",
+      "status": "accepted（2026-10-21，owner 三项裁定）",
+      "date": "2026-10-21",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "151 个叶行置 applicability=required（其中 3 条 ADR-0283 N/A 保持 not-applicable，实际 148 条）；55 条 *.scope.unexpanded 伞行维持 unreviewed，不进 required 分母。",
+          "constraints": [
+            "leaf rows only",
+            "umbrella rows never enter the required denominator before expansion",
+            "ui=verified is the positive evidence for a leaf row",
+            "no per-row review is required since the gate sets no evidence bar for required"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "hostIntegration 是条件句：当某状态在正常交付路径上不触发任何 Host/capability 调用时，该维记 not-applicable，并按 ADR-0283 门槛提供 tracked decisionRef 与逐行 rationale。",
+          "constraints": [
+            "only rows whose routeRefs are all identity-exempt main-owned local projections qualify",
+            "must be judged per row, never inherited from a group",
+            "N/A is not verified and must not raise integrated",
+            "rows touching session/artifact/matter/capability still require real Host evidence"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "visualAcceptance 由 owner 逐行签字；AI 会话只产出 pending-user-review 证据包，不自行置 verified。",
+          "constraints": [
+            "evidence pack covers layout/theme/density/focus/keyboard/320px reflow/accessibility",
+            "includes Sage screenshot, Qoder baseline, compare.mjs output",
+            "no self-signing"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "首个 integrated 候选是 8 条 P06 外观行，它们已具备 ui + applicationService + electronAcceptance 三维 verified。",
+          "constraints": [
+            "integrated stays 0 until D3 signing completes and D5 gate change lands",
+            "the zero is structural, not a progress deficit"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "完成公式接受 not-applicable 维：某维满足条件当且仅当 status=verified，或 status=not-applicable 且该行有 tracked notApplicableDecisionRef 与非空 notApplicableRationale。",
+          "constraints": [
+            "closes the contradiction between D2 and the integrated dimension check at sage-sanbao-state-matrix.mjs:262-266",
+            "does not loosen the ADR-0283 bar for not-applicable",
+            "verified rows still need tracked verification evidence",
+            "only affects the integrationStatus=integrated computation"
+          ]
+        }
+      ]
     }
   ]
 }
