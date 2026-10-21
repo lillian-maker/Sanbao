@@ -115,8 +115,8 @@
         "verified": 139
       },
       "applicationService": {
-        "blocked": 192,
-        "not-applicable": 3,
+        "blocked": 181,
+        "not-applicable": 14,
         "verified": 11
       },
       "hostIntegration": {
@@ -12663,9 +12663,11 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
-          "evidenceRefs": []
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0380.md",
+          "notApplicableRationale": "empty 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
           "status": "pending",
@@ -12742,9 +12744,11 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
-          "evidenceRefs": []
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0380.md",
+          "notApplicableRationale": "default 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
           "status": "pending",
@@ -12821,9 +12825,11 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
-          "evidenceRefs": []
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0380.md",
+          "notApplicableRationale": "open 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
           "status": "pending",
@@ -12900,9 +12906,11 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
-          "evidenceRefs": []
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0380.md",
+          "notApplicableRationale": "stdio 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
           "status": "pending",
@@ -12979,9 +12987,11 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
-          "evidenceRefs": []
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0380.md",
+          "notApplicableRationale": "http 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
           "status": "pending",
@@ -13058,9 +13068,11 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
-          "evidenceRefs": []
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0380.md",
+          "notApplicableRationale": "header-row 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
           "status": "pending",
@@ -13137,9 +13149,11 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
-          "evidenceRefs": []
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0380.md",
+          "notApplicableRationale": "sse 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
           "status": "pending",
@@ -13216,9 +13230,11 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
-          "evidenceRefs": []
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0380.md",
+          "notApplicableRationale": "preview 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
           "status": "pending",
@@ -13295,9 +13311,11 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
-          "evidenceRefs": []
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0380.md",
+          "notApplicableRationale": "open 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
           "status": "pending",
@@ -13374,9 +13392,11 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
-          "evidenceRefs": []
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0380.md",
+          "notApplicableRationale": "argument-row 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
           "status": "pending",
@@ -13453,9 +13473,11 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
-          "evidenceRefs": []
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0380.md",
+          "notApplicableRationale": "environment-row 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
           "status": "pending",
