@@ -13671,6 +13671,13 @@
       "status": "accepted（2026-10-21，owner 口头裁定「接受」）",
       "date": "2026-10-21",
       "decisions": []
+    },
+    {
+      "id": "ADR-0386",
+      "title": "ADR-0386 · 「逐行确认」的含义：审查粒度，不是签字文件的写法",
+      "status": "accepted（2026-10-21，owner 裁定「同意建议」）",
+      "date": "2026-10-21",
+      "decisions": []
     }
   ]
 }
