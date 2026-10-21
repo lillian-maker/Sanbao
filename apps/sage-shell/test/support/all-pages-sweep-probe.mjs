@@ -25,7 +25,7 @@
  *
  * Exit code: 0 only when every page is `ok`. Any other outcome exits 1.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
@@ -91,6 +91,34 @@ function record(pathname, status) {
 }
 
 /**
+ * Progress to a file, not stderr: the vitest worker captures the child's stderr and only prints
+ * it on failure, and the failure we are chasing here IS the hang — so the trace has to survive
+ * without an exception. Append is synchronous and cheap; the sweep writes at most a few dozen
+ * lines.
+ */
+function trace(line) {
+  try {
+    appendFileSync(join(outDir, 'sweep-trace.log'), `${new Date().toISOString()} ${line}\n`)
+  } catch {
+    // A trace that cannot be written must never change the probe's verdict.
+  }
+}
+
+/**
+ * Bound one await so a wedged renderer call cannot eat the whole watchdog. Without it a single
+ * `executeJavaScript` that never settles hangs the sweep and the operator learns nothing about
+ * which page did it.
+ */
+function withTimeout(promise, ms, label) {
+  return Promise.race([
+    promise,
+    new Promise((_resolve, reject) => {
+      setTimeout(() => { reject(new Error(`timeout:${label}:${String(ms)}ms`)) }, ms)
+    }),
+  ])
+}
+
+/**
  * Wait for the window `lib/main/index.js` creates. This probe never makes its own window: the
  * whole point is to walk the shipped product surface, and a window this file created would be
  * a fixture wearing the product's clothes.
@@ -106,16 +134,45 @@ async function waitForProductWindow(deadlineMs) {
 }
 
 let window
-let finish = (code, extra) => ({ failures: [`no-window:${String(code)}`], ...extra })
+
+/**
+ * Report and leave — always.
+ *
+ * This used to start as a stub that returned an object without writing stdout or calling exit,
+ * and only became real once `observe()` installed it. So the one path that matters most — the
+ * window never appearing — called the stub, printed nothing, and hung until the parent
+ * SIGKILLed it 300 s later. A report function that can silently do nothing is worse than none:
+ * the probe looked like it ran and left no verdict.
+ *
+ * `target` stays mutable so the window can be wired later; `destroy` tolerates it being absent.
+ */
+let target
+function finish(code, extra) {
+  Object.assign(evidence, extra)
+  evidence.finishedAt = new Date().toISOString()
+  evidence.outcome = code === 0 ? 'ok' : 'not-ok'
+  return exitProbe({
+    writeStdout: () => process.stdout.write(RESULT_PREFIX + JSON.stringify(evidence) + '\n'),
+    writeFiles: () => {
+      writeFileSync(join(outDir, 'all-pages-sweep-result.json'), JSON.stringify(evidence, null, 2))
+    },
+    destroy: () => {
+      if (target !== undefined && !target.isDestroyed()) target.destroy()
+    },
+    exit: (value) => app.exit(value),
+    code,
+  })
+}
 
 /**
  * Wire the observers onto the product window. Kept separate from the walk so that a window that
  * never appears reports `window-missing` instead of hanging until the watchdog.
  */
-function observe(target) {
+function observe(productWindow) {
+  target = productWindow
   // Read every `/.sage/*` response the renderer issues without altering any of them. The
   // listener reads the request URL and the status only; it never rewrites a body.
-  target.webContents.session.webRequest.onCompleted({ urls: ['*://*/*'] }, (details) => {
+  productWindow.webContents.session.webRequest.onCompleted({ urls: ['*://*/*'] }, (details) => {
     try {
       const url = new URL(details.url)
       if (!url.pathname.startsWith('/.sage/')) return
@@ -125,26 +182,9 @@ function observe(target) {
     }
   })
 
-  target.webContents.on('console-message', (_event, level, message) => {
+  productWindow.webContents.on('console-message', (_event, level, message) => {
     if (level >= 2) evidence.consoleErrors.push(message)
   })
-
-  finish = (code, extra) => {
-    Object.assign(evidence, extra)
-    evidence.finishedAt = new Date().toISOString()
-    evidence.outcome = code === 0 ? 'ok' : 'not-ok'
-    const stdout = () => process.stdout.write(RESULT_PREFIX + JSON.stringify(evidence) + '\n')
-    const files = () => {
-      writeFileSync(join(outDir, 'all-pages-sweep-result.json'), JSON.stringify(evidence, null, 2))
-    }
-    return exitProbe({
-      writeStdout: stdout,
-      writeFiles: files,
-      destroy: () => { if (!target.isDestroyed()) target.destroy() },
-      exit: (value) => app.exit(value),
-      code,
-    })
-  }
 }
 
 /**
@@ -154,22 +194,84 @@ function observe(target) {
  */
 async function visit(page) {
   const before = evidence.routeLog.length
+  const startedAt = new Date().toISOString()
+  trace(`visit:${page.label}:start`)
   const selector = page.group === 'account'
     ? '[aria-label="账号菜单"], [aria-label="账号与设置页"]'
     : `[aria-label="${page.label}"]`
-  const outcome = await window.webContents.executeJavaScript(`(async () => {
-    const selector = ${JSON.stringify(selector)}
-    const node = document.querySelector(selector)
-    if (node === null) return { kind: 'unreached', reason: 'control-missing' }
+  /**
+   * The two mode tabs carry no `aria-label`: their accessible name is their text content
+   * ("编程" / "通用"), which is valid HTML. A label-only lookup found nothing and the sweep
+   * called a working page `unreached`. Match them by trimmed text inside `.mode-tabs` instead.
+   */
+  const finder = page.group === 'mode'
+    ? `[...document.querySelectorAll('.mode-tabs button')].find((node) => node.textContent?.trim() === ${JSON.stringify(page.label)}) ?? null`
+    : `document.querySelector(${JSON.stringify(selector)})`
+  /**
+   * Pages reached from *inside* another surface need that surface open first.
+   *
+   *   - 账号与设置 lives in the account menu, which only exists after the account entry opens.
+   *   - 运行模式 is a button in the composer toolbar (`page.tsx:1937`), and the composer only
+   *     renders on 新任务 / 通用 / 工作区. Arriving here after the settings page means the
+   *     composer is already unmounted, so go back to a page that carries it.
+   *
+   * Both were reported as `unreached` — a working page called broken because the sweep clicked
+   * before the control could exist.
+   */
+  if (page.group === 'account') {
+    await withTimeout(
+      window.webContents.executeJavaScript(`(() => {
+        const entry = document.querySelector('[aria-label="账号菜单"], .account-root [aria-expanded], .account-root button')
+        if (entry === null) return false
+        entry.click()
+        return true
+      })()`),
+      15_000,
+      'open-account-menu',
+    ).catch(() => false)
+    await new Promise((resolve) => setTimeout(resolve, 300))
+  }
+  if (page.group === 'settings-section') {
+    await withTimeout(
+      window.webContents.executeJavaScript(`(() => {
+        const back = document.querySelector('[aria-label="新任务"]')
+        if (back === null) return false
+        back.click()
+        return true
+      })()`),
+      15_000,
+      'return-to-composer',
+    ).catch(() => false)
+    await new Promise((resolve) => setTimeout(resolve, 500))
+  }
+  // Click, then settle **here** rather than inside the page. Electron throttles timers in a
+  // window that is not visible, so `await setTimeout(900)` inside the renderer can stretch to a
+  // minute and the sweep hits its watchdog before finishing eleven pages. A Node timer in this
+  // process is not throttled.
+  const clicked = await withTimeout(
+    window.webContents.executeJavaScript(`(() => {
+    const node = ${finder}
+    if (node === null || node === undefined) return { kind: 'unreached', reason: 'control-missing' }
     node.click()
-    await new Promise(resolve => setTimeout(resolve, ${PAGE_SETTLE_MS}))
+    return { kind: 'clicked' }
+  })()`),
+    15_000,
+    'click',
+  ).catch((error) => ({ kind: 'threw', reason: String(error) }))
+  trace(`visit:${page.label}:clicked=${clicked.kind}`)
+
+  if (clicked.kind !== 'clicked') {
+    return { page: page.label, group: page.group, ...clicked, startedAt, routes: [], failedRoutes: [] }
+  }
+  await new Promise((resolve) => setTimeout(resolve, PAGE_SETTLE_MS))
+
+  const outcome = await window.webContents.executeJavaScript(`(() => {
     // The shipped page container is \`main.product-surface[aria-label="Sage 桌面"]\` (page.tsx).
     // Reading its innerText distinguishes "the page rendered something" from "the shell is up
     // but the page is blank" — the second is the failure this probe exists to catch.
     const main = document.querySelector('main.product-surface') ?? document.querySelector('main')
     const text = (main ?? document.body).innerText ?? ''
     return {
-      kind: 'reached',
       chars: text.length,
       empty: text.trim().length === 0,
       // The renderer's own honesty markers: a page that renders a refusal or an unavailable
@@ -180,57 +282,87 @@ async function visit(page) {
 
   const routes = evidence.routeLog.slice(before)
   const failures = routes.filter((entry) => entry.status >= 400)
-  return { page: page.label, group: page.group, ...outcome, routes, failedRoutes: failures }
+  return {
+    page: page.label,
+    group: page.group,
+    kind: outcome.kind ?? 'reached',
+    ...outcome,
+    startedAt,
+    routes,
+    failedRoutes: failures,
+  }
 }
 
 const watchdog = setTimeout(() => {
+  trace('watchdog:fired')
   finish(1, { watchdog: true })
 }, WATCHDOG_MS)
 
-try {
-  // Boot the real product main process. It creates the real window and serves the real document.
+/**
+ * The walk, as a function rather than top-level awaits.
+ *
+ * Electron starts its event loop only after the entry module finishes evaluating. A top-level
+ * `await app.whenReady()` therefore deadlocks against itself: the module waits for ready, and
+ * ready waits for the module. Measured directly — a two-line probe that awaits `whenReady()` at
+ * top level logs `imported` and never `ready`, and the sweep's own trace stopped at
+ * `boot:import-after` for the full 240 s watchdog.
+ *
+ * `desktop-first-run-probe.mjs` uses the same shape for the same reason: call an async function
+ * and let the module finish.
+ */
+async function run() {
+  trace('boot:import-before')
   await import('../../lib/main/index.js')
-  window = await waitForProductWindow(30_000)
+  trace('boot:import-after')
+  await app.whenReady()
+  trace('boot:ready')
+  window = await waitForProductWindow(60_000)
+  trace(`boot:window=${window === undefined ? 'missing' : 'found'}`)
   if (window === undefined) {
     clearTimeout(watchdog)
     finish(1, { error: 'window-missing' })
-  } else {
-    observe(window)
-    if (window.webContents.isLoading()) {
-      await new Promise((resolve) => window.webContents.once('did-finish-load', resolve))
-    }
-    // Wait for the shell to mount before the first click; clicking a sidebar row that does not
-    // exist yet would report `unreached` for a page that is merely slow to appear.
-    const mounted = await (async () => {
-      const end = Date.now() + 30_000
-      while (Date.now() < end) {
-        const ready = await window.webContents
-          .executeJavaScript(`document.querySelector('[aria-label="新任务"]') !== null`)
-          .catch(() => false)
-        if (ready) return true
-        await new Promise((resolve) => setTimeout(resolve, 100))
-      }
-      return false
-    })()
-    if (!mounted) {
-      clearTimeout(watchdog)
-      finish(1, { error: 'shell-not-mounted' })
-    } else {
-      for (const page of PAGES) {
-        evidence.pages.push(await visit(page))
-      }
-
-      const bad = evidence.pages.filter(
-        (entry) => entry.kind !== 'reached' || entry.empty === true || entry.refused === true
-          || entry.failedRoutes.length > 0,
-      )
-      clearTimeout(watchdog)
-      finish(bad.length === 0 ? 0 : 1, { badPages: bad.map((entry) => entry.page) })
-    }
+    return
   }
-} catch (error) {
+  observe(window)
+  trace('boot:observed')
+  if (window.webContents.isLoading()) {
+    await new Promise((resolve) => window.webContents.once('did-finish-load', resolve))
+  }
+  // Wait for the shell to mount before the first click; clicking a sidebar row that does not
+  // exist yet would report `unreached` for a page that is merely slow to appear.
+  const mounted = await (async () => {
+    const end = Date.now() + 30_000
+    while (Date.now() < end) {
+      const ready = await window.webContents
+        .executeJavaScript(`document.querySelector('[aria-label="新任务"]') !== null`)
+        .catch(() => false)
+      if (ready) return true
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    return false
+  })()
+  trace(`boot:mounted=${String(mounted)}`)
+  if (!mounted) {
+    clearTimeout(watchdog)
+    finish(1, { error: 'shell-not-mounted' })
+    return
+  }
+  for (const page of PAGES) {
+    evidence.pages.push(await visit(page))
+  }
+  trace(`walk:done=${String(evidence.pages.length)}`)
+
+  const bad = evidence.pages.filter(
+    (entry) => entry.kind !== 'reached' || entry.empty === true || entry.refused === true
+      || entry.failedRoutes.length > 0,
+  )
+  clearTimeout(watchdog)
+  finish(bad.length === 0 ? 0 : 1, { badPages: bad.map((entry) => entry.page) })
+}
+
+void run().catch((error) => {
   clearTimeout(watchdog)
   finish(1, { error: String(error?.stack ?? error) })
-}
+})
 
 guardProbeStdio()
