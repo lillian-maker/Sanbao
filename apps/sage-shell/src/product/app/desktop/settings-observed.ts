@@ -1,10 +1,23 @@
 /** R17-A (ADR-0317 之后壳批延续): the observed settings-page structures, reproduced as data.
  *
- *  Every label and description below is verbatim from the in-repo observation captures
- *  (vendor/sanbao-prototype/dist/research/batch07/15/16-capture.md, QB7-01/QB15-01/QB15-02/
- *  QB16-01). The structures are read-only reproductions: a row with no Sage machinery renders
- *  its observed label and description with an honest 未接线 state — no fabricated values, no
- *  action entry. Write paths land in their own named batches (T13 sub-batches).
+ * Every label below matches its observation record exactly. Descriptions match too, with eight
+ * known differences across four panes, each deliberate and each named here so nobody has to
+ * re-derive them:
+ *
+ * - brand words were removed or replaced (Qoder is not this product): 系统通知设置, 显示菜单栏图标,
+ *   and the 设置 / 新建窗口 rows of the shortcut catalogue;
+ * - four descriptions were truncated: mode 运行位置入口 dropped "编程默认展示，通用默认收起。",
+ *   general 数据共享模式 dropped the privacy-policy tail, task-monitor 任务回顾 dropped the
+ *   model-selection and billing sentences and gained "设置入口见右侧按钮。" instead.
+ *
+ * Records live at docs/research/qoder/batch15-capture.md (QB15-01/QB15-02),
+ * batch16-capture.md (QB16-01) and batch17-capture.md (QB17-01). The earlier reference to
+ * vendor/sanbao-prototype/dist/research/ was wrong: that directory does not exist, and the
+ * records were vendored into this repo on 2026-10-21.
+ *
+ * The structures are read-only reproductions: a row with no Sage machinery renders its observed
+ * label and description with an honest 未接线 state — no fabricated values, no action entry.
+ * Write paths land in their own named batches (T13 sub-batches).
  */
 
 export interface SettingsObservedRow {

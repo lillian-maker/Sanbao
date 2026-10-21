@@ -14354,7 +14354,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the observed default page (QB15-02) is reproduced as structure inside the R17-A settings shell — groups, labels and descriptions verbatim, controls carry the honest 未接线 state and no fabricated value is shown; save/persistence owner not yet assembled (T13 sub-batches), so nothing is written; real-window visual/electron acceptance stays pending; the eventual writes are local-preference class (no protected-effect admission batch)."
+          "the observed default page is reproduced as structure inside the settings shell. Compared 2026-10-21 against the observation record with an exact string match: labels match 6/6, descriptions match 5/6. Known differences (1): 运行位置入口: the observation ends \"编程默认展示，通用默认收起。\" and Sage omits that sentence. The differences are deliberate — brand words cannot survive in a product that is not Qoder, and the truncations drop product behaviour Sage does not implement. Owner signoff may accept or reject them; \"verbatim\" would be false. controls carry the honest 未接线 state and no fabricated value is shown; save/persistence owner not yet assembled (T13 sub-batches), so nothing is written; real-window visual/electron acceptance stays pending; the eventual writes are local-preference class (no protected-effect admission batch)."
         ]
       }
     },
@@ -14432,7 +14432,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the observed default page (QB16-01 + B15 AX 下半) is reproduced as structure inside the R17-A settings shell — groups, labels and descriptions verbatim, controls carry the honest 未接线 state and no fabricated value is shown; save/persistence owner not yet assembled (T13 sub-batches), so nothing is written; real-window visual/electron acceptance stays pending; the eventual writes are local-preference class (no protected-effect admission batch)."
+          "the observed default page is reproduced as structure inside the settings shell. Compared 2026-10-21 against the observation record with an exact string match: labels match 14/14, descriptions match 13/14. Known differences (1): 任务回顾: Sage drops the observation's model-selection and billing sentences and adds \"设置入口见右侧按钮。\" instead. The differences are deliberate — brand words cannot survive in a product that is not Qoder, and the truncations drop product behaviour Sage does not implement. Owner signoff may accept or reject them; \"verbatim\" would be false. controls carry the honest 未接线 state and no fabricated value is shown; save/persistence owner not yet assembled (T13 sub-batches), so nothing is written; real-window visual/electron acceptance stays pending; the eventual writes are local-preference class (no protected-effect admission batch)."
         ]
       }
     },
@@ -14510,7 +14510,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the 快捷键 default page is reproduced in the R17-C settings shell — five observed groups / sixteen commands with descriptions verbatim and the REAL local search (filter + no-match + clear, QB18-01/02); every binding carries the honest 未接线 state (no local shortcut store — nothing records or saves, T13 sub-batch 4: save/apply separated); real-window visual/electron acceptance stays pending; the eventual store is local-preference class (no admission batch)."
+          "the 快捷键 default page is reproduced in the R17-C settings shell. Compared 2026-10-21 against the observation record with an exact string match: labels match 16/16, descriptions match 14/16. Known differences (2): 设置: observation says \"打开 Qoder 设置。\", Sage says \"打开设置。\"; 新建窗口: observation says \"在桌面端打开一个新的 Qoder 窗口。\", Sage says \"在桌面端打开一个新的窗口。\". The differences are deliberate — brand words cannot survive in a product that is not Qoder, and the truncations drop product behaviour Sage does not implement. Owner signoff may accept or reject them; \"verbatim\" would be false. five observed groups / sixteen commands with descriptions verbatim and the REAL local search (filter + no-match + clear, QB18-01/02); every binding carries the honest 未接线 state (no local shortcut store — nothing records or saves, T13 sub-batch 4: save/apply separated); real-window visual/electron acceptance stays pending; the eventual store is local-preference class (no admission batch)."
         ]
       }
     },
