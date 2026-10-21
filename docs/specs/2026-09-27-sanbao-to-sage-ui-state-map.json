@@ -115,13 +115,13 @@
         "verified": 139
       },
       "applicationService": {
-        "blocked": 178,
+        "blocked": 177,
         "not-applicable": 14,
-        "verified": 14
+        "verified": 15
       },
       "hostIntegration": {
-        "not-applicable": 14,
-        "pending": 192
+        "not-applicable": 15,
+        "pending": 191
       },
       "electronAcceptance": {
         "not-applicable": 3,
@@ -2660,13 +2660,28 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/device-preferences"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-entries.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "the appearance entry navigates to a pane backed by a main-owned local-system projection: GET /.sage/device-preferences terminates in Electron main; the entry itself issues no request and no Host, capability, matter or session port participates"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -2678,7 +2693,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "入口已按 Sage 真实形态实现：账号菜单 → 外观与显示表单，两级交互均有 tracked 测试与打包 live 读数句级证据；hostIntegration/visualAcceptance 仍 pending。"
+          "the appearance nav entry renders in the R17-A shell and lands on the appearance pane, whose read is GET /.sage/device-preferences; the entry itself issues no request — this evidence is the pane registered route, per the voice.entry precedent. The eight appearance rows behind it are already integrated; electronAcceptance/visualAcceptance for the entry stay pending."
         ]
       }
     },
