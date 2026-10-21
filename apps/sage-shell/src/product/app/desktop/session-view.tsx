@@ -69,6 +69,8 @@ export interface DesktopSessionViewProps {
   readonly onObserve?: () => Promise<DesktopObserveOutcome>
   readonly observeBusy?: boolean
   readonly observeNote?: string | null
+  /** Main owns the one external-link path and its scheme allowlist; links are buttons. */
+  readonly onOpenExternal?: (url: string) => void
 }
 
 function formatDuration(ms: number): string {
@@ -948,7 +950,7 @@ export function DesktopSessionView({
   onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
   onReadAnchors, onLocateAnchor, onSelectInput, onClearInput,
-  onObserve, observeBusy, observeNote,
+  onObserve, observeBusy, observeNote, onOpenExternal,
 }: DesktopSessionViewProps): ReactNode {
   // ADR-0309 + WP-3e: the four-section right rail is open by default on wide viewports and collapses
   // into a drawer when the viewport is narrow (≤950px); the header button toggles it at any width.
@@ -1007,13 +1009,13 @@ export function DesktopSessionView({
               ? <div className="user-message" key={index}><span>{message.text}</span></div>
               : <div className="assistant-message" key={index}>
                 <div className="assistant-heading"><strong>Sage</strong></div>
-                <div className="reply-body"><MarkdownText text={message.text} /></div>
+                <div className="reply-body"><MarkdownText text={message.text} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} /></div>
               </div>)}
           {runningWrite !== undefined ? <LiveProcessRow item={runningWrite} key={runningWrite.file ?? runningWrite.name} /> : null}
           {streaming !== null && streaming !== ''
             ? <div className="assistant-message streaming-message" aria-label="正在生成">
               <div className="assistant-heading"><strong>Sage</strong></div>
-              <div className="reply-body"><MarkdownText text={streaming} /></div>
+              <div className="reply-body"><MarkdownText text={streaming} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} /></div>
             </div>
             : null}
           {turnProcess !== undefined && (lastTurnEnd !== null || (execution === 'executing' && (turnProcess.fileWrites.length > 0 || turnProcess.iterations !== null)))

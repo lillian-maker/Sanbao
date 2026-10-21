@@ -32,6 +32,7 @@ import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDes
 import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
 import { readDesktopTerminal } from './terminal.js'
 import { observeDesktopArtifacts, type DesktopObserveOutcome } from './run-log.js'
+import { openDesktopExternalLink } from './governance.js'
 import {
   clearDesktopInput,
   locateDesktopAnchor,
@@ -1809,6 +1810,18 @@ export function DesktopPage({
     onSelectInput: (kind: 'skill' | 'plugin', ref: string) => selectDesktopInput({ kind, ref }),
     onClearInput: (kind: 'skill' | 'plugin', ref?: string) => clearDesktopInput(kind, ref),
   }
+  /**
+   * Open one external link through main's controlled path. The renderer never decides whether a
+   * scheme is safe: it submits the string and reports whatever main answers. A refusal keeps its
+   * own code, so a blocked scheme reads differently from a network failure.
+   */
+  const runOpenExternal = (url: string) => {
+    void openDesktopExternalLink(url).then((outcome) => {
+      if (outcome.kind === 'opened') setNotice(`已在系统浏览器打开 ${outcome.target.scheme}://${outcome.target.host}`)
+      else if (outcome.kind === 'unknown') setNotice('打开链接未完成（网络或超时）——未确认是否已打开。')
+      else setNotice(`打开链接被拒绝（${outcome.code}）`)
+    })
+  }
   const [accountRead, setAccountRead] = useState<DesktopBootstrapRead | { readonly kind: 'loading' }>({ kind: 'loading' })
   const [accountBusy, setAccountBusy] = useState(false)
   const [loginConverging, setLoginConverging] = useState(false)
@@ -1959,6 +1972,7 @@ export function DesktopPage({
               {...(boundWorkspace.bound
                 ? { onObserve: () => runObserve(session.context.matterRef, boundWorkspace.path) }
                 : {})}
+              onOpenExternal={(url) => runOpenExternal(url)}
               {...archive} />)
           : page === '专家'
             ? <ExpertsPage />
