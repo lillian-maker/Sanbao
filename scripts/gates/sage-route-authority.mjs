@@ -6,11 +6,14 @@
  * are safe, accepted, or exempted.
  */
 
-const EXPECTED_ROUTES = 64
+// Unique route paths / source constants. A path may register one record per method — the
+// settings route carries GET (read) and POST (save) records — so `routes.length` may exceed
+// this denominator while the unique-path count must match it exactly.
+const EXPECTED_ROUTES = 65
 const CLASSIFICATION_COUNTS = Object.freeze({
   'read-only': 15,
   'local-preference': 5,
-  'local-system': 2,
+  'local-system': 4,
   'protected-effect': 40,
   unsupported: 2,
 })
@@ -49,11 +52,17 @@ const UNSUPPORTED_PATHS = new Set([
 const LOCAL_SYSTEM_PATHS = new Set([
   '/.sage/bootstrap',
   '/.sage/device-preferences',
+  // Wave voice: one path, two method records — both ride the local-system admission family.
+  '/.sage/settings',
 ])
 
 const LOCAL_SYSTEM_ROUTE_FACTS = new Map([
-  ['/.sage/bootstrap', { method: 'GET', operations: ['read'], providers: ['bootstrapRead'] }],
-  ['/.sage/device-preferences', { method: 'GET', operations: ['read'], providers: ['devicePreferencesRead'] }],
+  ['/.sage/bootstrap', [{ method: 'GET', operations: ['read'], providers: ['bootstrapRead'] }]],
+  ['/.sage/device-preferences', [{ method: 'GET', operations: ['read'], providers: ['devicePreferencesRead'] }]],
+  ['/.sage/settings', [
+    { method: 'GET', operations: ['read'], providers: ['settingsRead'] },
+    { method: 'POST', operations: ['save'], providers: ['settingsWrite'] },
+  ]],
 ])
 
 const RUN_COMMAND_PATHS = new Set([
@@ -247,9 +256,13 @@ function discoverRouteBranches(text) {
     const end = starts[index + 1] ?? handlerText.length
     const source = handlerText.slice(start, end)
     const constants = unique([...source.matchAll(/url\.pathname === (SAGE_[A-Z0-9_]+_PATH)/gu)].map((match) => match[1]))
-    const method = source.match(/request\.method !== '(GET|POST)'/u)?.[1] ?? null
+    // One branch may admit more than one method (the settings route): `=== 'M'` early returns
+    // name an admitted method, and a lone `!== 'M'` guard admits exactly the remaining one.
+    const admitted = unique([...source.matchAll(/request\.method === '(GET|POST)'/gu)].map((match) => match[1]))
+    const guarded = unique([...source.matchAll(/request\.method !== '(GET|POST)'/gu)].map((match) => match[1]))
+    const methods = admitted.length > 0 ? unique([...admitted, ...guarded]) : guarded
     const providers = unique([...source.matchAll(/deps\.providers\.([A-Za-z0-9_]+)/gu)].map((match) => match[1]))
-    return { constants, method, providers, projectionRead: source.includes('runProjectionRead(') }
+    return { constants, methods, providers, projectionRead: source.includes('runProjectionRead(') }
   }).filter((branch) => branch.constants.length > 0)
 }
 
@@ -1505,7 +1518,7 @@ function extractFunctionBlock(text, functionName) {
 
 function bootstrapLocalSystemAdmissionViolations(mainAppServiceText) {
   const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead } from '../appservice/local-system-admission.js'")) {
+  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
     violations.push('the local-system runner must import the admitted kernel from appservice/local-system-admission.ts')
   }
   if (!mainAppServiceText.includes('bootstrapRead: createLocalSystemBootstrapRunner(options)')) {
@@ -1558,7 +1571,7 @@ function bootstrapLocalSystemAdmissionViolations(mainAppServiceText) {
 
 function devicePreferencesAdmissionViolations(mainAppServiceText) {
   const violations = []
-  if (!mainAppServiceText.includes("import { admitLocalSystemRead } from '../appservice/local-system-admission.js'")) {
+  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
     violations.push('the device-preferences runner must import the admitted local-system kernel')
   }
   if (!mainAppServiceText.includes('devicePreferencesRead: createDevicePreferencesRunner(options)')) {
@@ -1619,12 +1632,108 @@ function devicePreferencesAdmissionViolations(mainAppServiceText) {
   if (/\bsystemDark\b|\bapplies\b|\bdisplayName\b|\bidentitySession\b|\bmatterRef\b|\bworkspaceRoot\b/u.test(block)) {
     violations.push('the device-preferences runner must not widen its exact device-only DTO or authority')
   }
-  if (!mainAppServiceText.includes("hasExactKeys(record, ['effectiveTheme', 'requested', 'savedAt'])")
-    || !mainAppServiceText.includes("hasExactKeys(fields, ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'terminalTheme', 'theme'])")) {
+  // The validator pins are scoped to the validator's own function: another guard carrying the
+  // same idiom must never stand in for the device DTO contract.
+  const validatorBlock = extractFunctionBlock(mainAppServiceText, 'isDevicePreferencesState') ?? ''
+  if (!validatorBlock.includes("hasExactKeys(record, ['effectiveTheme', 'requested', 'savedAt'])")
+    || !validatorBlock.includes("hasExactKeys(fields, ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'terminalTheme', 'theme'])")) {
     violations.push('the device-preferences validator must keep both DTO levels exact')
   }
-  if (!mainAppServiceText.includes('record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt)')) {
+  if (!validatorBlock.includes('record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt)')) {
     violations.push('the device-preferences validator must require canonical ISO savedAt values')
+  }
+  return violations
+}
+
+/** Wave voice: the settings route's exact read + write source contract. One path, two method
+ *  records, both behind the local-system admission family — the read half over the sealed
+ *  families document, the write half over the same admission with the save port as its kernel. */
+function settingsAdmissionViolations(mainAppServiceText) {
+  const violations = []
+  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
+    violations.push('the settings runners must import the admitted local-system kernels')
+  }
+  if (!mainAppServiceText.includes('settingsRead: createSettingsReadRunner(options)')) {
+    violations.push('the service assembly must forward settingsRead: createSettingsReadRunner(options)')
+  }
+  if (!mainAppServiceText.includes('settingsWrite: createSettingsWriteRunner(options)')) {
+    violations.push('the service assembly must forward settingsWrite: createSettingsWriteRunner(options)')
+  }
+  const readBlock = extractFunctionBlock(mainAppServiceText, 'createSettingsReadRunner')
+  if (readBlock === null) return [...violations, 'createSettingsReadRunner is missing from the main app-service assembly']
+  if (!readBlock.includes("admitLocalSystemRead<{ readonly state: 'read', readonly savedAt: string | null, readonly families: SettingsFamilies }>({")) {
+    violations.push('the settings read runner must enter admitLocalSystemRead with its exact DTO type')
+  }
+  if (!readBlock.includes("unavailableCode: 'settings-unavailable'")) {
+    violations.push('the settings read runner must use its route-specific unavailable code')
+  }
+  if (!readBlock.includes('validatesReadValue: isSettingsStoredRead')) {
+    violations.push('the settings read runner must validate the exact stored DTO')
+  }
+  const readServiceJsonCalls = [...readBlock.matchAll(/serviceJson\(/gu)].length
+  if (readServiceJsonCalls !== 2) {
+    violations.push('the settings read runner must answer with exactly two serviceJson exits')
+  }
+  if (!readBlock.includes('serviceJson(result.value, 200)')) {
+    violations.push('the settings read success exit must be the admitted kernel value')
+  }
+  if (!readBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
+    violations.push('the settings read denial exit must derive every field from the kernel result')
+  }
+  if (!readBlock.includes('options.callerBinding')) {
+    violations.push('the settings read runner must derive its caller fact from the request-scoped binding')
+  }
+  if (!readBlock.includes('return frame === undefined || !frame.ready || frame.contaminated')) {
+    violations.push('the settings read runner must verify a ready, uncontaminated frame before the read')
+  }
+  if (!readBlock.includes('frame.generation === frameGeneration')) {
+    violations.push('the settings read runner must re-check the frame generation after the read')
+  }
+  if (!readBlock.includes('options.vault.status() !== beforeStatus')) {
+    violations.push('the settings read runner must discard a read that raced an identity change')
+  }
+  if (!readBlock.includes('const settings = options.settings?.()')) {
+    violations.push('the settings read runner must read the main-owned settings projection')
+  }
+  for (const projection of ["state: 'read' as const", 'savedAt: settings.savedAt', 'families: settings.families']) {
+    if (!readBlock.includes(projection)) violations.push(`the settings read DTO must project ${projection}`)
+  }
+  if (readBlock.includes('options.settingsSave')) {
+    violations.push('the settings read runner must not call the settings write port')
+  }
+  const writeBlock = extractFunctionBlock(mainAppServiceText, 'createSettingsWriteRunner')
+  if (writeBlock === null) return [...violations, 'createSettingsWriteRunner is missing from the main app-service assembly']
+  if (!writeBlock.includes("admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice', readonly savedAt: string | null }>({")) {
+    violations.push('the settings write runner must enter admitLocalSystemWrite with its exact receipt type')
+  }
+  if (!writeBlock.includes("unavailableCode: 'settings-unavailable'")) {
+    violations.push('the settings write runner must use its route-specific unavailable code')
+  }
+  if (!writeBlock.includes('validatesWriteValue: isSettingsSavedReceipt')) {
+    violations.push('the settings write runner must validate the exact save receipt')
+  }
+  const writeServiceJsonCalls = [...writeBlock.matchAll(/serviceJson\(/gu)].length
+  if (writeServiceJsonCalls !== 2) {
+    violations.push('the settings write runner must answer with exactly two serviceJson exits')
+  }
+  if (!writeBlock.includes('serviceJson(result.value, 200)')) {
+    violations.push('the settings write success exit must be the admitted kernel value')
+  }
+  if (!writeBlock.includes('serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)')) {
+    violations.push('the settings write denial exit must derive every field from the kernel result')
+  }
+  if (!writeBlock.includes('const saved = options.settingsSave?.(request)')) {
+    violations.push('the settings write runner must save through the main-owned settings port')
+  }
+  if (!writeBlock.includes('options.vault.status() !== beforeStatus')) {
+    violations.push('the settings write runner must discard a write that raced an identity change')
+  }
+  if (!writeBlock.includes('frame.generation === frameGeneration')) {
+    violations.push('the settings write runner must re-check the frame generation after the write')
+  }
+  const readGuard = extractFunctionBlock(mainAppServiceText, 'isSettingsStoredRead')
+  if (readGuard === null || !readGuard.includes('record.savedAt !== null && !isCanonicalIsoTimestamp(record.savedAt)')) {
+    violations.push('the settings read validator must require canonical ISO savedAt values')
   }
   return violations
 }
@@ -1632,6 +1741,7 @@ function devicePreferencesAdmissionViolations(mainAppServiceText) {
 function localSystemAdmissionViolations(path, mainAppServiceText) {
   if (path === '/.sage/bootstrap') return bootstrapLocalSystemAdmissionViolations(mainAppServiceText)
   if (path === '/.sage/device-preferences') return devicePreferencesAdmissionViolations(mainAppServiceText)
+  if (path === '/.sage/settings') return settingsAdmissionViolations(mainAppServiceText)
   return ['registered local-system route has no exact source contract']
 }
 
@@ -1777,8 +1887,10 @@ export function checkSageRouteAuthority(input) {
   if (discovered !== EXPECTED_ROUTES) {
     failGlobal(`route denominator expected ${EXPECTED_ROUTES}, discovered ${discovered}`)
   }
-  if (matrix.routes.length !== EXPECTED_ROUTES) {
-    failGlobal(`matrix route denominator expected ${EXPECTED_ROUTES}, registered ${matrix.routes.length}`)
+  const uniqueMatrixPaths = new Set(matrix.routes.map((route) =>
+    (isRecord(route) && typeof route.path === 'string' ? route.path : '<missing-path>')))
+  if (uniqueMatrixPaths.size !== EXPECTED_ROUTES) {
+    failGlobal(`matrix route denominator expected ${EXPECTED_ROUTES} unique paths, registered ${uniqueMatrixPaths.size}`)
   }
 
   const sourceByConstant = new Map(sourceRoutes.map((route) => [route.sourceConstant, route]))
@@ -1797,7 +1909,9 @@ export function checkSageRouteAuthority(input) {
   }
 
   const registeredPaths = new Set()
+  const registeredRegistrations = new Set()
   const registeredConstants = new Set()
+  const registeredConstantMethods = new Map()
   const classCounts = Object.fromEntries(Object.keys(CLASSIFICATION_COUNTS).map((key) => [key, 0]))
 
   for (const rawRoute of matrix.routes) {
@@ -1806,11 +1920,18 @@ export function checkSageRouteAuthority(input) {
       continue
     }
     const path = typeof rawRoute.path === 'string' ? rawRoute.path : '<missing-path>'
-    if (registeredPaths.has(path)) failRoute(path, 'duplicate matrix path')
+    const registrationKey = `${path} ${String(rawRoute.method)}`
+    if (registeredRegistrations.has(registrationKey)) failRoute(path, 'duplicate matrix path+method')
+    registeredRegistrations.add(registrationKey)
     registeredPaths.add(path)
     if (typeof rawRoute.sourceConstant !== 'string') failRoute(path, 'sourceConstant is required')
     else {
-      if (registeredConstants.has(rawRoute.sourceConstant)) failRoute(path, 'duplicate sourceConstant')
+      // One constant may back several method records (the settings route) — but never the same
+      // method twice.
+      const methods = registeredConstantMethods.get(rawRoute.sourceConstant) ?? new Set()
+      if (methods.has(rawRoute.method)) failRoute(path, 'duplicate sourceConstant')
+      methods.add(rawRoute.method)
+      registeredConstantMethods.set(rawRoute.sourceConstant, methods)
       registeredConstants.add(rawRoute.sourceConstant)
     }
 
@@ -1863,7 +1984,9 @@ export function checkSageRouteAuthority(input) {
     const branch = typeof rawRoute.sourceConstant === 'string' ? branchByConstant.get(rawRoute.sourceConstant) : undefined
     if (branch === undefined) failRoute(path, 'route branch could not be discovered')
     else {
-      if (rawRoute.method !== branch.method) failRoute(path, `method must match source ${branch.method ?? '<missing>'}`)
+      if (!branch.methods.includes(rawRoute.method)) {
+        failRoute(path, `method must be one of source ${branch.methods.join('/') || '<missing>'}`)
+      }
       if (Array.isArray(rawRoute.providers)) {
         for (const provider of rawRoute.providers) {
           if (!branch.providers.includes(provider)) failRoute(path, `provider ${provider} is not called by its source branch`)
@@ -1954,16 +2077,20 @@ export function checkSageRouteAuthority(input) {
     }
     const expectedLocalSystem = LOCAL_SYSTEM_PATHS.has(path)
     if (expectedLocalSystem) {
-      const fact = LOCAL_SYSTEM_ROUTE_FACTS.get(path)
-      if (fact === undefined) {
+      const facts = LOCAL_SYSTEM_ROUTE_FACTS.get(path)
+      if (facts === undefined) {
         failRoute(path, 'registered local-system route has no immutable method/operation/provider fact')
       } else {
-        if (rawRoute.method !== fact.method) failRoute(path, 'local-system route method must remain GET')
-        if (!sameStrings(rawRoute.operations, fact.operations)) {
-          failRoute(path, 'local-system route operations must remain [read]')
-        }
-        if (!sameStrings(rawRoute.providers, fact.providers)) {
-          failRoute(path, `local-system route providers must remain [${fact.providers.join(', ')}]`)
+        const fact = facts.find((candidate) => candidate.method === rawRoute.method)
+        if (fact === undefined) {
+          failRoute(path, `local-system route method must be one of [${facts.map((candidate) => candidate.method).join(', ')}]`)
+        } else {
+          if (!sameStrings(rawRoute.operations, fact.operations)) {
+            failRoute(path, `local-system route operations must remain [${fact.operations.join(', ')}]`)
+          }
+          if (!sameStrings(rawRoute.providers, fact.providers)) {
+            failRoute(path, `local-system route providers must remain [${fact.providers.join(', ')}]`)
+          }
         }
       }
       if (!isRecord(rawRoute.localSystemAdmission)) {
@@ -2249,8 +2376,8 @@ export function checkSageRouteAuthority(input) {
       skipped: 0,
       failed: 0,
       typedSkips: [],
-      reason: '64 Sage routes match the checked-in authority truth matrix',
-      note: '15 read-only routes enter projection-read admission; projection reads evaluate the main-owned read policy (identity session + instance-local organization policy grants, local-read only) and stay unavailable without a session, grants or a bound selection; the device state collection rides the active-matter grant (T03/A), file-reference is the only admitted opaque resolver for edit-drafts/create source reads, and search plus other opaque-object reads still need their own main-owned object resolvers. CTX-01C (ADR-0324): while the context is inactive, exactly one read is admitted session-scoped — the device aggregation (`state.read`), how the renderer learns the matter roster and the CAS generation that activate the first matter — gated on the request-scoped caller, a signed-in identity session and a ready, uncontaminated frame, carrying no matter fact and echoing identity/frame after the read; the typed admission failure rides the wire with its real stage instead of the former generic collapse. 2 local-system routes enter device-local admission: bootstrap exposes only the runtime enum, auth status and requested theme/density; device-preferences exposes only the eight requested values, savedAt and observed effectiveTheme. Each remains unavailable-first without its own main-owned runner. The home-page creation branch rides the real custodian over the Sage-owned authoritative store (T04): appendId idempotent per attempt, formal identity derived from the service-issued correlation, and a receipt only from a proven commit. The session family evaluates the real Identity / Policy step for the registered session.send (T05 first cut): an unregistered operation answers not-ready before any policy read, a missing grant is a denial, and the chain now also passes the real target step over the shipped requirement bundle (T05 mid, ADR-0282) and the real compatibility step over the shipped matrix publication at the last trusted observation instant (T05 mid step 6, ADR-0284) and the real registry step (T05 mid step 7, ADR-0286) — which resolves the approved first-party capability of the operation from the same published-snapshot provider the inventory observed, binding snapshot generation, requirement declaration and approval state — the real preflight step over the live runtime-effective observation of the Host epoch (T05 mid step 8, ADR-0287) and the real persistence step — pre-write re-verification plus the atomic attempt and evaluation-evidence append over the Sage-owned store (T05 mid step 9, ADR-0288) — the real dispatch step — shared re-verification, cheap port re-runs, then the sole channel call with its own outcome detail (T05 mid step 10, ADR-0289) — the governed first-revision prepare over the same front ports (T05 prepare, ADR-0290) — where the selection kernel ensures the runnable revision before its CAS, so the bound context names the revision that runs (ADR-0291) — the turn-end closure that completes the attempt, light `attempt-succeeded` for completed turns and the existing `attempt-failed` for error kinds, keyed on the cursor-edged turn end (ADR-0293), and the send-path reconcile that heals a stuck attempt from the observable fold before the next admission (ADR-0293 alternative C). The admission-visible inventory observation is served only while the live Host snapshot still names the same active epoch (ADR-0294), and the plugin readout lists rows only for that same epoch (ADR-0295). Completed turns on decision-demanding scopes stay open for the review path (ADR-0295). The runtime inventory composition carries the Capability Registry at its kernel-sealed published face (C2D.2A; first-party publication, ADR-0285): a shipped first-party snapshot — admitted only through the kernel parse plus re-seal round trip — supersedes the bundled empty default, releasing the descriptor stage end to end. The first session-prompt target publication (T05 mid): owner-approved policy statements and plan constants compose through the candidate line into a sealed requirement over a freshly re-observed descriptor (strict exact model face), the sealed snapshot ships in the shell-owned publications tree and is kernel-parsed once at startup. 21 protected-effect routes enter unavailable-first admission; 17 protected-effect bypasses remain registered as violations, including 11 direct-provider bypasses and one protected route with an admitted source read. Matter link (ADR-0348): link/default writes use an independent matter-read grant, exact local-write grant, formal current Matter, fresh workspace/follow fold and a final main-owned recheck before the durable trail append; link may precede active context selection, but never activates it. L1-A (ADR-0320): the matter-governance family is the second protected-effect family — its five-step profile (caller/context/candidate/identity/dispatch) admits the four matter.admin writes over the real identity policy, the renderer matterRef is only a candidate paired against the active context, and each dispatched receipt carries the provider-owned read-back status. L1-B (ADR-0321): the matter-groups route joins the same family — the four named group commands (create/rename/remove/membership) ride the five-step profile, membership stays row-by-row, and the route pairs each receipt identity before answering. L1-C (ADR-0323/ADR-0351): the draft-custody family is the third — the four custody commands (create/update/cancel/reconcile) ride the same five-step profile over the Sage-owned draft store, the reconcile verdict (settled/failed/unknown) is the custodian-owned determinate answer, and the two confirmation-pipeline routes (prepare-confirm and convert) run the same-source device precheck (admitDraftConversionPrecheck) before touching the store; convert adds the layered creation grant (D2b, ADR-0351). ADR-0370: stop/resume ride the session-family front authority chain (caller/context/candidate/identity) and then the main-injected channel port; they have no published target/registry entry, and the resume cwd comes from the main-owned default link. B batch stage 3 (ADR-0317): the dispatch step serves all seven registered session-control operations through their own real handlers — each success carries a per-operation receipt, the approval receipt is shape-checked and identity-paired across the kernel seam, and an unwired handler keeps exactly its own operation not-dispatched (retryable admission-unavailable). B batch stage 4: a control operation closes its attempt synchronously with the proven outcome — succeeded or failed through the domain kernel, outcome-unknown keeps the durable marker and the attempt stays open fail-closed. ADR-0339 adds the device-local saved-model-routes surface (/.sage/model-config): identity-gated in the main-owned port, path-addressed settings writes into the llm-pi-ai user layer, and a connectivity test that interrogates only the SAVED route (renderer never supplies an endpoint) with no business content — registered as a protected-effect bypass like its credential sibling. ADR-0334 adds the device-local instance credential surface (/.sage/credentials): caller-bound, identity-session-gated, name-allowlisted and value-grammar-checked in the main-owned port before the bridge hop; the value is write-only and the read half cannot carry it — registered as a protected-effect bypass because its bespoke admission is not a member of any registered family. Gate pass is registry/source agreement, not full product availability.',
+      reason: '65 Sage routes match the checked-in authority truth matrix',
+      note: '15 read-only routes enter projection-read admission; projection reads evaluate the main-owned read policy (identity session + instance-local organization policy grants, local-read only) and stay unavailable without a session, grants or a bound selection; the device state collection rides the active-matter grant (T03/A), file-reference is the only admitted opaque resolver for edit-drafts/create source reads, and search plus other opaque-object reads still need their own main-owned object resolvers. CTX-01C (ADR-0324): while the context is inactive, exactly one read is admitted session-scoped — the device aggregation (`state.read`), how the renderer learns the matter roster and the CAS generation that activate the first matter — gated on the request-scoped caller, a signed-in identity session and a ready, uncontaminated frame, carrying no matter fact and echoing identity/frame after the read; the typed admission failure rides the wire with its real stage instead of the former generic collapse. 4 local-system route records enter device-local admission: bootstrap exposes only the runtime enum, auth status and requested theme/density; device-preferences exposes only the eight requested values, savedAt and observed effectiveTheme; the settings route serves the closed voice family through its read and write halves — GET reads the sealed families document, POST saves one closed family patch through the write-side admission. Each remains unavailable-first without its own main-owned runner. The home-page creation branch rides the real custodian over the Sage-owned authoritative store (T04): appendId idempotent per attempt, formal identity derived from the service-issued correlation, and a receipt only from a proven commit. The session family evaluates the real Identity / Policy step for the registered session.send (T05 first cut): an unregistered operation answers not-ready before any policy read, a missing grant is a denial, and the chain now also passes the real target step over the shipped requirement bundle (T05 mid, ADR-0282) and the real compatibility step over the shipped matrix publication at the last trusted observation instant (T05 mid step 6, ADR-0284) and the real registry step (T05 mid step 7, ADR-0286) — which resolves the approved first-party capability of the operation from the same published-snapshot provider the inventory observed, binding snapshot generation, requirement declaration and approval state — the real preflight step over the live runtime-effective observation of the Host epoch (T05 mid step 8, ADR-0287) and the real persistence step — pre-write re-verification plus the atomic attempt and evaluation-evidence append over the Sage-owned store (T05 mid step 9, ADR-0288) — the real dispatch step — shared re-verification, cheap port re-runs, then the sole channel call with its own outcome detail (T05 mid step 10, ADR-0289) — the governed first-revision prepare over the same front ports (T05 prepare, ADR-0290) — where the selection kernel ensures the runnable revision before its CAS, so the bound context names the revision that runs (ADR-0291) — the turn-end closure that completes the attempt, light `attempt-succeeded` for completed turns and the existing `attempt-failed` for error kinds, keyed on the cursor-edged turn end (ADR-0293), and the send-path reconcile that heals a stuck attempt from the observable fold before the next admission (ADR-0293 alternative C). The admission-visible inventory observation is served only while the live Host snapshot still names the same active epoch (ADR-0294), and the plugin readout lists rows only for that same epoch (ADR-0295). Completed turns on decision-demanding scopes stay open for the review path (ADR-0295). The runtime inventory composition carries the Capability Registry at its kernel-sealed published face (C2D.2A; first-party publication, ADR-0285): a shipped first-party snapshot — admitted only through the kernel parse plus re-seal round trip — supersedes the bundled empty default, releasing the descriptor stage end to end. The first session-prompt target publication (T05 mid): owner-approved policy statements and plan constants compose through the candidate line into a sealed requirement over a freshly re-observed descriptor (strict exact model face), the sealed snapshot ships in the shell-owned publications tree and is kernel-parsed once at startup. 21 protected-effect routes enter unavailable-first admission; 17 protected-effect bypasses remain registered as violations, including 11 direct-provider bypasses and one protected route with an admitted source read. Matter link (ADR-0348): link/default writes use an independent matter-read grant, exact local-write grant, formal current Matter, fresh workspace/follow fold and a final main-owned recheck before the durable trail append; link may precede active context selection, but never activates it. L1-A (ADR-0320): the matter-governance family is the second protected-effect family — its five-step profile (caller/context/candidate/identity/dispatch) admits the four matter.admin writes over the real identity policy, the renderer matterRef is only a candidate paired against the active context, and each dispatched receipt carries the provider-owned read-back status. L1-B (ADR-0321): the matter-groups route joins the same family — the four named group commands (create/rename/remove/membership) ride the five-step profile, membership stays row-by-row, and the route pairs each receipt identity before answering. L1-C (ADR-0323/ADR-0351): the draft-custody family is the third — the four custody commands (create/update/cancel/reconcile) ride the same five-step profile over the Sage-owned draft store, the reconcile verdict (settled/failed/unknown) is the custodian-owned determinate answer, and the two confirmation-pipeline routes (prepare-confirm and convert) run the same-source device precheck (admitDraftConversionPrecheck) before touching the store; convert adds the layered creation grant (D2b, ADR-0351). ADR-0370: stop/resume ride the session-family front authority chain (caller/context/candidate/identity) and then the main-injected channel port; they have no published target/registry entry, and the resume cwd comes from the main-owned default link. B batch stage 3 (ADR-0317): the dispatch step serves all seven registered session-control operations through their own real handlers — each success carries a per-operation receipt, the approval receipt is shape-checked and identity-paired across the kernel seam, and an unwired handler keeps exactly its own operation not-dispatched (retryable admission-unavailable). B batch stage 4: a control operation closes its attempt synchronously with the proven outcome — succeeded or failed through the domain kernel, outcome-unknown keeps the durable marker and the attempt stays open fail-closed. ADR-0339 adds the device-local saved-model-routes surface (/.sage/model-config): identity-gated in the main-owned port, path-addressed settings writes into the llm-pi-ai user layer, and a connectivity test that interrogates only the SAVED route (renderer never supplies an endpoint) with no business content — registered as a protected-effect bypass like its credential sibling. ADR-0334 adds the device-local instance credential surface (/.sage/credentials): caller-bound, identity-session-gated, name-allowlisted and value-grammar-checked in the main-owned port before the bridge hop; the value is write-only and the read half cannot carry it — registered as a protected-effect bypass because its bespoke admission is not a member of any registered family. Gate pass is registry/source agreement, not full product availability.',
       violations: [],
     }
   }
