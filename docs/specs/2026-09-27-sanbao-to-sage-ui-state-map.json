@@ -106,12 +106,13 @@
       },
       "applicability": {
         "not-applicable": 3,
-        "unreviewed": 203
+        "required": 148,
+        "unreviewed": 55
       },
       "ui": {
         "not-applicable": 3,
-        "pending": 36,
-        "verified": 167
+        "pending": 48,
+        "verified": 155
       },
       "applicationService": {
         "blocked": 195,
@@ -119,7 +120,8 @@
         "verified": 8
       },
       "hostIntegration": {
-        "pending": 206
+        "not-applicable": 8,
+        "pending": 198
       },
       "electronAcceptance": {
         "not-applicable": 3,
@@ -175,7 +177,7 @@
       "delivery": {
         "ownerTicket": "T11",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t11",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -248,7 +250,7 @@
       "delivery": {
         "ownerTicket": "T11",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t11",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -321,7 +323,7 @@
       "delivery": {
         "ownerTicket": "T03",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t03",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -394,7 +396,7 @@
       "delivery": {
         "ownerTicket": "T03",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t03",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -472,7 +474,7 @@
       "delivery": {
         "ownerTicket": "T03",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t03",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -546,7 +548,7 @@
       "delivery": {
         "ownerTicket": "T01",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t01",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -631,7 +633,7 @@
       "delivery": {
         "ownerTicket": "T01",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t01",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -715,7 +717,7 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -803,7 +805,7 @@
       "delivery": {
         "ownerTicket": "T07",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t07",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -881,7 +883,7 @@
       "delivery": {
         "ownerTicket": "T07",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t07",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -960,7 +962,7 @@
       "delivery": {
         "ownerTicket": "T07",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t07",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -1038,7 +1040,7 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -1116,7 +1118,7 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -1189,7 +1191,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -1267,7 +1269,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -1345,7 +1347,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -1420,7 +1422,7 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -1498,7 +1500,7 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -1576,7 +1578,7 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -1655,7 +1657,7 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -1734,7 +1736,7 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -1812,7 +1814,7 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -1890,7 +1892,7 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -1969,7 +1971,7 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -2053,7 +2055,7 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -2138,7 +2140,7 @@
       "delivery": {
         "ownerTicket": "T01",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t01",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -2214,7 +2216,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -2295,7 +2297,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -2376,7 +2378,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -2457,7 +2459,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -2538,7 +2540,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -2619,7 +2621,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -2700,7 +2702,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -2781,7 +2783,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -2882,7 +2884,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -2963,7 +2965,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -3044,7 +3046,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -3125,7 +3127,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -3196,7 +3198,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -3277,7 +3279,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -3358,7 +3360,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -3439,7 +3441,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -3510,7 +3512,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -3581,7 +3583,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -3662,7 +3664,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -3743,7 +3745,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -3824,7 +3826,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -3895,7 +3897,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -3966,7 +3968,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -4047,7 +4049,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -4163,7 +4165,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 2/2 leaves implementing (home workspace/anchor preview); designated-agent and search-hit leaves are not observed yet"
+          "group expanded 2/2 leaves implementing (home workspace/anchor preview); designated-agent and search-hit leaves are not observed yet",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -4234,7 +4237,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 1/1 leaf implementing (search empty); the leaf evidence is candidate-untracked (.birdview) per its row — group coverage cites the tracked desktop search spec; result and cross-task leaves are not observed yet"
+          "group expanded 1/1 leaf implementing (search empty); the leaf evidence is candidate-untracked (.birdview) per its row — group coverage cites the tracked desktop search spec; result and cross-task leaves are not observed yet",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -4305,7 +4309,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级行：组内 2 个叶全部 verified/not-applicable，本行状态由叶状态派生；证据引用为组内叶的验证 spec 去重集合"
+          "组级行：组内 2 个叶全部 verified/not-applicable，本行状态由叶状态派生；证据引用为组内叶的验证 spec 去重集合",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -4371,7 +4376,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P04：扩展市场与已安装内容（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -4437,7 +4443,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P05：应用插件页面与插件设置页（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -4558,7 +4565,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级行：组内 59 个叶全部 verified/not-applicable，本行状态由叶状态派生；证据引用为组内叶的验证 spec 去重集合"
+          "组级行：组内 59 个叶全部 verified/not-applicable，本行状态由叶状态派生；证据引用为组内叶的验证 spec 去重集合",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -4624,7 +4632,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P07：项目、项目详情及 Issue（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -4690,7 +4699,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P08：讨论及参与者、状态（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -4756,7 +4766,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P09：我的工作、待处理、澄清、动态（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -4822,7 +4833,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P10：Agent 与 Squad 配置（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -4888,7 +4900,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P11：Runtime 配置与环境创建（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -4931,17 +4944,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/artifact-window.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/artifact-preview.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -4964,7 +4977,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组未展开（账本无叶）；逆向（Qoder 0.4.4 static-bundle）证实其预览窗=全权 renderer（挂全量 IPC 面）+多实例去重注册表——Sage 刻意不迁（保持非特权容器与单窗）；本批只装 chrome 平台化（darwin titleBarStyle/trafficLightPosition + 自绘文档头预留，HTML/PDF 不注入）；caller-binding 补全（独立批）前 window/fullscreen/close 三 route 保持 partial；真实窗口观感留 electronAcceptance"
+          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
+          "组未展开（账本无叶）；逆向（Qoder 0.4.4 static-bundle）证实其预览窗=全权 renderer（挂全量 IPC 面）+多实例去重注册表——Sage 刻意不迁（保持非特权容器与单窗）；本批只装 chrome 平台化（darwin titleBarStyle/trafficLightPosition + 自绘文档头预留，HTML/PDF 不注入）；caller-binding 补全（独立批）前 window/fullscreen/close 三 route 保持 partial；真实窗口观感留 electronAcceptance",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -5040,7 +5055,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级行：组内 2 个叶全部 verified/not-applicable，本行状态由叶状态派生；证据引用为组内叶的验证 spec 去重集合"
+          "组级行：组内 2 个叶全部 verified/not-applicable，本行状态由叶状态派生；证据引用为组内叶的验证 spec 去重集合",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -5131,7 +5147,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 3/3 leaves implementing (preview.html / terminal.entry / sidepanel.entry); desktop-labelling and layout/tab behaviors of the workbench were not observed and stay registered; the side-panel click path remains unverified"
+          "group expanded 3/3 leaves implementing (preview.html / terminal.entry / sidepanel.entry); desktop-labelling and layout/tab behaviors of the workbench were not observed and stay registered; the side-panel click path remains unverified",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -5174,12 +5191,12 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-side-chats.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -5202,7 +5219,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组未展开（账本无叶）；壳已装配——侧聊名册消费 /.sage/state sideChats 投影（读侧行+状态+派生/锚点）；新建/发送/带回/回看骑 violation 路由，壳内具名未接通零接线；会话多窗格仓内无机器（static-only）不装配；admission 收口具名独立批"
+          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
+          "组未展开（账本无叶）；壳已装配——侧聊名册消费 /.sage/state sideChats 投影（读侧行+状态+派生/锚点）；新建/发送/带回/回看骑 violation 路由，壳内具名未接通零接线；会话多窗格仓内无机器（static-only）不装配；admission 收口具名独立批",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -5278,7 +5297,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 1/1 leaf implementing (review summary); pinned/floating and per-group expansion leaves are not observed yet"
+          "group expanded 1/1 leaf implementing (review summary); pinned/floating and per-group expansion leaves are not observed yet",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -5344,7 +5364,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P17：QQQ／实验游乐场及新手引导（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -5415,7 +5436,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 1/1 leaf implementing (context menu); keyboard selection, detail and empty-search leaves are not observed yet"
+          "group expanded 1/1 leaf implementing (context menu); keyboard selection, detail and empty-search leaves are not observed yet",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -5491,7 +5513,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 6/6 leaves implementing (skills/goal/plan/sites-templates/plugins/files menus); the group remains non-exhaustive — the trigger list also names 权限/模型 menus with no observed leaves yet"
+          "group expanded 6/6 leaves implementing (skills/goal/plan/sites-templates/plugins/files menus); the group remains non-exhaustive — the trigger list also names 权限/模型 menus with no observed leaves yet",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -5557,7 +5580,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O03：输入区调整大小、规格模式、语音与录音便签（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -5600,17 +5624,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-matter-admin.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -5633,7 +5657,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组未展开（账本无叶）；壳已装配——事项名册与管理读回（entries/trail/rename/batch）消费 /.sage/state projection；归档/恢复/批量/重命名骑 direct-provider-bypass violation 路由，零动作入口+具名说明行（选择态随 admission 批）；admission 收口具名独立批（16 条 bypass 家族共用）"
+          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
+          "组未展开（账本无叶）；壳已装配——事项名册与管理读回（entries/trail/rename/batch）消费 /.sage/state projection；归档/恢复/批量/重命名骑 direct-provider-bypass violation 路由，零动作入口+具名说明行（选择态随 admission 批）；admission 收口具名独立批（16 条 bypass 家族共用）",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -5699,7 +5725,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O05：文件夹与全部访问权限（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -5765,7 +5792,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O06：SSH 连接／认证与任务交接（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -5831,7 +5859,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O07：Git 分支与发布（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -5906,7 +5935,9 @@
           "evidenceRefs": []
         },
         "integrationStatus": "pending",
-        "blockers": []
+        "blockers": [
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+        ]
       }
     },
     {
@@ -5971,7 +6002,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O09：扩展深链安装确认（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6037,7 +6069,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O10：图片预览、生成图、批注（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6103,7 +6136,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O11：Mermaid 全屏与链接预览（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6169,7 +6203,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O12：编辑重发、Issue 执行记录（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6235,7 +6270,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O13：登录、组织域名、反馈、关于、架构提示（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6301,7 +6337,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O14：退出／更新时的运行与未保存提示（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6392,7 +6429,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 2/2 leaves implementing (session running/streaming); process folding and thinking-detail leaves are not observed yet"
+          "group expanded 2/2 leaves implementing (session running/streaming); process folding and thinking-detail leaves are not observed yet",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6473,7 +6511,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 3/3 leaves implementing (clarification waiting/custom/submitted); the SwitchMode confirmation leaf is not observed yet"
+          "group expanded 3/3 leaves implementing (clarification waiting/custom/submitted); the SwitchMode confirmation leaf is not observed yet",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6516,17 +6555,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t07",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -6549,7 +6588,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组未展开（账本无叶）；壳已装配——授权等待卡消费 sessionApprovals 投影，允许一次／拒绝／撤回 post 真实 protected-effect route（body 精确）且每个拒绝具名（protected-effect-unavailable 专用文案、receipt 逐字回显、unknown 记结果未知）；写路径生效注册为独立批次（具名推迟）——lapsed/排队态仅自然出现验证"
+          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
+          "组未展开（账本无叶）；壳已装配——授权等待卡消费 sessionApprovals 投影，允许一次／拒绝／撤回 post 真实 protected-effect route（body 精确）且每个拒绝具名（protected-effect-unavailable 专用文案、receipt 逐字回显、unknown 记结果未知）；写路径生效注册为独立批次（具名推迟）——lapsed/排队态仅自然出现验证",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6615,7 +6656,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 S04：计划预览、展开、确认、退出计划及未执行结果（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6658,17 +6700,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t07",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -6691,7 +6733,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组未展开（账本无叶）；壳已装配——五态判定卡只渲染服务事实（计划延迟精确显示不倒数、核对=权威重读、unknown 具名）；waiting/retrying/ready 仅自然出现验证"
+          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
+          "组未展开（账本无叶）；壳已装配——五态判定卡只渲染服务事实（计划延迟精确显示不倒数、核对=权威重读、unknown 具名）；waiting/retrying/ready 仅自然出现验证",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6734,17 +6778,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t07",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -6767,7 +6811,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组未展开（账本无叶）；壳已装配——blocked 回合标签 + 已接受计划 roster（就绪/未就绪（阻断——不派发）/未知、零 action、草稿计数不判读、读取不可用具名不冒称无计划）；blocked/步骤运行态仅自然出现验证"
+          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
+          "组未展开（账本无叶）；壳已装配——blocked 回合标签 + 已接受计划 roster（就绪/未就绪（阻断——不派发）/未知、零 action、草稿计数不判读、读取不可用具名不冒称无计划）；blocked/步骤运行态仅自然出现验证",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6810,17 +6856,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -6843,7 +6889,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组未展开（账本无叶）；壳已装配——待继续/队列列表 post 精确 {action,itemId[,text]}，每个结果具名（受理与 protected-effect-unavailable/queue-item-not-found/queue-edit-invalid 等拒绝），每次应答后重读权威面；queued 以外位置不提供内联编辑；consumed/竞态仅自然出现验证"
+          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
+          "组未展开（账本无叶）；壳已装配——待继续/队列列表 post 精确 {action,itemId[,text]}，每个结果具名（受理与 protected-effect-unavailable/queue-item-not-found/queue-edit-invalid 等拒绝），每次应答后重读权威面；queued 以外位置不提供内联编辑；consumed/竞态仅自然出现验证",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6924,7 +6972,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 2/2 leaves implementing (interrupted/continued); the real failure branch leaf is not observed yet"
+          "group expanded 2/2 leaves implementing (interrupted/continued); the real failure branch leaf is not observed yet",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -6967,12 +7016,12 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-side-chats.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -6995,7 +7044,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组未展开（账本无叶）；侧聊半随 P15 装配；后台 Agent/进程展开面仓内无机器——runMonitor.background 轴维持 named unknown 不制造；瞬态仅自然出现验证；admission 收口具名独立批"
+          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
+          "组未展开（账本无叶）；侧聊半随 P15 装配；后台 Agent/进程展开面仓内无机器——runMonitor.background 轴维持 named unknown 不制造；瞬态仅自然出现验证；admission 收口具名独立批",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7071,7 +7122,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 1/1 leaf implementing (context usage); compaction and side-chat inheritance leaves are not observed yet"
+          "group expanded 1/1 leaf implementing (context usage); compaction and side-chat inheritance leaves are not observed yet",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7137,7 +7189,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 S11：工作区失效与历史缺失（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7203,7 +7256,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 S12：额度、模型、许可证、网络错误（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7269,7 +7323,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 S13：分区错误与局部恢复（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7350,7 +7405,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 2/2 leaves implementing (reply completed/actions); thinking detail and process grouping are not observed leaves yet"
+          "group expanded 2/2 leaves implementing (reply completed/actions); thinking detail and process grouping are not observed leaves yet",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7426,7 +7482,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 2/2 leaves implementing (file writing/edit expanded)"
+          "group expanded 2/2 leaves implementing (file writing/edit expanded)",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7469,17 +7526,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/terminal.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -7502,7 +7559,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组未展开（账本无叶）；desktop 终端只读面板落地（清单+有界页+exitCode；POST body 精确 {terminalId}；区内零输入控件）；PTY 双向不装（ADR-0243 只读口径，用户 2026-10-11 确认维持）；网络半边=工具名归一（映射表仅对到达 item 生效，无预造条目）；外链卡 hover 预览属 D-036 排除面（不可迁）"
+          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
+          "组未展开（账本无叶）；desktop 终端只读面板落地（清单+有界页+exitCode；POST body 精确 {terminalId}；区内零输入控件）；PTY 双向不装（ADR-0243 只读口径，用户 2026-10-11 确认维持）；网络半边=工具名归一（映射表仅对到达 item 生效，无预造条目）；外链卡 hover 预览属 D-036 排除面（不可迁）",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7568,7 +7627,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 M04：专用结果 UI（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7611,22 +7671,22 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/tool-results.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/app-service-wiring.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -7649,7 +7709,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组未展开（账本无叶）；session-log 半边装配落地（用户裁定 2a）：非 write 工具结果文本进 typed 视图（write 族事实家=turnProcess 不重复；32 条/8192 字符有界、截断带标记）；composition 同请求求值收敛；desktop 工具结果区消费（图片→既有版本化 artifact open）；图片网格待 READY image artifact（自然条件）；插件 declarations 源头不采用（不引 Compatibility/Registry 链）"
+          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
+          "组未展开（账本无叶）；session-log 半边装配落地（用户裁定 2a）：非 write 工具结果文本进 typed 视图（write 族事实家=turnProcess 不重复；32 条/8192 字符有界、截断带标记）；composition 同请求求值收敛；desktop 工具结果区消费（图片→既有版本化 artifact open）；图片网格待 READY image artifact（自然条件）；插件 declarations 源头不采用（不引 Compatibility/Registry 链）",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7725,7 +7787,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 3/3 leaves implementing (changes/diff created/modified); large-diff and loading states are not observed leaves yet"
+          "group expanded 3/3 leaves implementing (changes/diff created/modified); large-diff and loading states are not observed leaves yet",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7801,7 +7864,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 1/1 leaf implementing (output.html); grouping, hover preview and plan-file de-dup were not observed as leaves — the group stays non-exhaustive"
+          "group expanded 1/1 leaf implementing (output.html); grouping, hover preview and plan-file de-dup were not observed as leaves — the group stays non-exhaustive",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7844,12 +7908,12 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/artifact-preview.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -7872,7 +7936,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组未展开（账本无叶）；表格/文档/不可用预览三形态与 A04 同机器落地（csv 表格、office 拒绝具名、binary 不支持具名+卡标签）；缩略图三形态无 provider（自然条件）"
+          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
+          "组未展开（账本无叶）；表格/文档/不可用预览三形态与 A04 同机器落地（csv 表格、office 拒绝具名、binary 不支持具名+卡标签）；缩略图三形态无 provider（自然条件）",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7948,7 +8014,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组未展开（账本无叶）；逆向 8-格式描述符表对照落装：office/binary 拒绝具名且卡上标签「原格式预览尚未接通／不支持预览」；文本族 too-large 具名 artifact-too-large（不泄漏 bridge 码）；工作区文件/图片字节显示随真实产物自然验证；批注流无 provider（不装）"
+          "组未展开（账本无叶）；逆向 8-格式描述符表对照落装：office/binary 拒绝具名且卡上标签「原格式预览尚未接通／不支持预览」；文本族 too-large 具名 artifact-too-large（不泄漏 bridge 码）；工作区文件/图片字节显示随真实产物自然验证；批注流无 provider（不装）",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -7991,17 +8058,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/artifact-preview.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -8023,7 +8090,10 @@
           "evidenceRefs": []
         },
         "integrationStatus": "pending",
-        "blockers": []
+        "blockers": [
+          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：（本组无叶，无组内壳事实可保留）",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+        ]
       }
     },
     {
@@ -8088,7 +8158,8 @@
         "integrationStatus": "pending",
         "blockers": [
           "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 A06：语音讨论摘要与便签（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。"
+          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
       }
     },
@@ -8131,7 +8202,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -8209,7 +8280,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -8288,7 +8359,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -8367,7 +8438,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -8446,7 +8517,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -8519,7 +8590,7 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -8597,7 +8668,7 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -8670,7 +8741,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -8700,8 +8771,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "默认态渲染八项设备偏好的权威值：读走 GET /.sage/device-preferences（identity-exempt、local-system 投影），存走 POST /.sage/preferences（main-owned local-preference 写）。两条路径都不调用 Host 或 capability。"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -8772,7 +8845,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -8802,8 +8875,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "主题（theme）弹层只切换本地 display 偏好：选项来自本地投影，保存只写加密本地偏好（POST /.sage/preferences）。无 Host 会话、能力或外部调用路径。"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -8874,7 +8949,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -8904,8 +8979,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "终端配色（terminalTheme）弹层：候选项由本地偏好投影给出，保存走本地偏好写。不产生 Host 请求，也不触发 capability 连接。"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -8976,7 +9053,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -9006,8 +9083,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "语言（language）弹层：语种列表与当前值都来自设备偏好投影，选择只写本地偏好。整个状态不经过 Host。"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -9078,7 +9157,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -9108,8 +9187,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "字体样式（fontStyle）弹层：只读本地投影并写本地偏好。没有 Host 侧执行连接或 admission 参与。"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -9180,7 +9261,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -9210,8 +9291,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "内容宽度（contentWidth）弹层：取值与保存都在设备偏好面内完成，不派生 matter、session 或 workspace。不触达 Host。"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -9282,7 +9365,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -9312,8 +9395,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "文件图标（fileIcons）弹层：选项集来自本地投影，保存写本地偏好。路径上不存在 Host 或 capability 调用。"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -9384,7 +9469,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -9414,8 +9499,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "图标外观（iconAppearance）弹层：仅本地设备偏好的读与写。没有 Host 执行连接、没有 capability 面。"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -9486,7 +9573,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -9560,7 +9647,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -9633,7 +9720,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -9706,7 +9793,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -9848,7 +9935,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -10059,7 +10146,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -10132,7 +10219,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -10210,7 +10297,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -10288,7 +10375,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -10367,7 +10454,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -10445,7 +10532,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -10523,7 +10610,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -10596,7 +10683,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -10674,7 +10761,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -10753,7 +10840,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -10826,7 +10913,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -10899,7 +10986,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -10977,7 +11064,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -11050,7 +11137,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -11123,7 +11210,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -11201,7 +11288,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "pending",
           "evidenceRefs": []
@@ -11269,7 +11356,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -11351,7 +11438,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -11430,7 +11517,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -11509,7 +11596,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -11588,7 +11675,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -11667,7 +11754,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -11746,7 +11833,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -11824,7 +11911,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -11902,7 +11989,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -11980,7 +12067,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "pending",
           "evidenceRefs": []
@@ -12048,7 +12135,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "pending",
           "evidenceRefs": []
@@ -12116,7 +12203,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "pending",
           "evidenceRefs": []
@@ -12184,7 +12271,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "pending",
           "evidenceRefs": []
@@ -12252,7 +12339,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "pending",
           "evidenceRefs": []
@@ -12320,7 +12407,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "pending",
           "evidenceRefs": []
@@ -12388,7 +12475,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -12466,7 +12553,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "pending",
           "evidenceRefs": []
@@ -12535,7 +12622,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -12614,7 +12701,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -12693,7 +12780,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -12772,7 +12859,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -12851,7 +12938,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -12930,7 +13017,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -13009,7 +13096,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -13088,7 +13175,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -13167,7 +13254,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -13246,7 +13333,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -13325,7 +13412,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -13403,7 +13490,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "pending",
           "evidenceRefs": []
@@ -13471,7 +13558,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "pending",
           "evidenceRefs": []
@@ -13539,7 +13626,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "pending",
           "evidenceRefs": []
@@ -13607,7 +13694,7 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "pending",
           "evidenceRefs": []
@@ -13675,7 +13762,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -13748,7 +13835,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -13821,7 +13908,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -13899,7 +13986,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -13972,7 +14059,7 @@
       "delivery": {
         "ownerTicket": "T12",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -14045,7 +14132,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -14123,7 +14210,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -14201,7 +14288,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -14279,7 +14366,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -14357,7 +14444,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -14435,7 +14522,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -14513,7 +14600,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -14591,7 +14678,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -14669,7 +14756,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -14747,7 +14834,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -14825,7 +14912,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -14903,7 +14990,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -14981,7 +15068,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -15059,7 +15146,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -15137,7 +15224,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -15215,7 +15302,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -15318,7 +15405,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -15427,7 +15514,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -15530,7 +15617,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -15639,7 +15726,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -15748,7 +15835,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -15857,7 +15944,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -15960,7 +16047,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -16069,7 +16156,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
@@ -16172,7 +16259,7 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "required",
         "ui": {
           "status": "verified",
           "evidenceRefs": [
