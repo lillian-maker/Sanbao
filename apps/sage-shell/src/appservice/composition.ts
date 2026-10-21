@@ -705,7 +705,10 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         feedback: options.feedback?.() ?? { state: 'read' as const, receipts: [] },
         matterList: options.matterList?.() ?? { state: 'unavailable' as const, code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
         sideChats: scopedOr(options.sideChats, { state: 'unavailable' as const, code: 'side-chat-unavailable', items: [] }),
-        editDrafts: options.editDrafts?.() ?? { state: 'unavailable' as const, drafts: [] },
+        // Matter-scoped like its siblings. Without the guard this slot answered every matter's
+        // drafts while the context was inactive — the view carries `matterRef` and
+        // `proposedText`, so the state read was a cross-matter content leak, not a listing.
+        editDrafts: scopedOr(options.editDrafts, { state: 'unavailable' as const, drafts: [] }),
         actionItems: options.actionItems?.() ?? { state: 'unavailable' as const, items: [], corrections: [] },
         projects: options.projects?.() ?? { state: 'unavailable' as const, projects: [], trail: [] },
         matterAdmin: options.matterAdmin?.() ?? { state: 'unavailable' as const, entries: [], trail: [], rename: null, batch: null },
