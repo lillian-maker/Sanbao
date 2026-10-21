@@ -13,8 +13,8 @@ while (arguments_.length > 0) {
   else if (argument === '--expected') expectedPath = arguments_.shift()
   else throw new Error(`Unknown argument: ${argument}`)
 }
-if (!out || !['baseline', 'first-save', 'restart'].includes(phase)) {
-  throw new Error('Usage: node desktop-live-check.mjs <evidence-dir> [cdp-port] [--phase baseline|first-save|restart] [--expected <first-save-result.json>]')
+if (!out || !['baseline', 'first-save', 'restart', 'voice'].includes(phase)) {
+  throw new Error('Usage: node desktop-live-check.mjs <evidence-dir> [cdp-port] [--phase baseline|first-save|restart|voice] [--expected <first-save-result.json>]')
 }
 if (phase === 'restart' && expectedPath === undefined) throw new Error('--expected is required for restart')
 if (phase !== 'restart' && expectedPath !== undefined) throw new Error('--expected is only valid for restart')
@@ -28,6 +28,31 @@ const settingsControlIds = {
   terminalTheme: 'device-preferences-terminal-theme',
   fileIcons: 'device-preferences-file-icons',
   iconAppearance: 'device-preferences-icon-appearance',
+}
+// Voice slice (2026-10-21): the first non-appearance settings family. This probe is a plain .mjs
+// and cannot import the TypeScript contract, so the closed key list and value grammar are restated
+// here — the same way the eight device preference controls already are.
+const voiceSettingKeys = [
+  'inputDevice',
+  'dictationEnabled',
+  'dictationPolish',
+  'dictationVoiceprint',
+  'dictationAutoSend',
+  'correctionWords',
+  'realtimeShortcut',
+  'speakVoice',
+  'speakSpeed',
+  'realtimeVoiceprint',
+  'screenContext',
+  'recordingMaxMinutes',
+]
+const voicePaneSelector = 'section.settings-observed[aria-label="语音"]'
+// Write-shaped requests each phase may legitimately observe. The list is per phase on purpose: a
+// phase that does not drive a write path must not tolerate it, so adding the voice phase does not
+// loosen the baseline budget.
+const phaseWritePaths = {
+  baseline: ['/.sage/search'],
+  voice: ['/.sage/settings'],
 }
 mkdirSync(out, { recursive: true })
 const pages = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) }).then(response => response.json())
@@ -176,18 +201,40 @@ function assertDevicePreferences(value) {
   assert.equal('systemDark' in value, false)
   assert.equal('applies' in value, false)
 }
+function assertVoiceSettings(values) {
+  assert.deepEqual(Object.keys(values).sort(), [...voiceSettingKeys].sort())
+  assert.ok(typeof values.inputDevice === 'string' && values.inputDevice.length > 0 && values.inputDevice.length <= 120)
+  for (const key of ['dictationEnabled', 'dictationPolish', 'dictationVoiceprint', 'dictationAutoSend', 'realtimeVoiceprint', 'screenContext']) {
+    assert.equal(typeof values[key], 'boolean', `${key} must be a boolean`)
+  }
+  assert.ok(Array.isArray(values.correctionWords) && values.correctionWords.length <= 200)
+  assert.ok(values.correctionWords.every(word => typeof word === 'string' && word.length > 0 && word.length <= 64))
+  assert.ok(typeof values.realtimeShortcut === 'string' && values.realtimeShortcut.length <= 80)
+  assert.ok(typeof values.speakVoice === 'string' && values.speakVoice.length > 0 && values.speakVoice.length <= 40)
+  assert.ok(['slow', 'normal', 'fast'].includes(values.speakSpeed))
+  assert.ok(Number.isInteger(values.recordingMaxMinutes) && values.recordingMaxMinutes >= 1 && values.recordingMaxMinutes <= 600)
+}
 async function settingsValues() {
   return evaluate(`Object.fromEntries([...document.querySelectorAll('.settings-appearance select')].map(control => [control.name, control.value]))`)
 }
-async function captureSettingsGeometry(prefix, expected) {
+async function captureSettingsGeometry(prefix, spec) {
+  const {
+    section: sectionSelector = '.settings-appearance',
+    fieldset: fieldsetSelector = 'fieldset',
+    control: controlSelector = 'select',
+    expectedControlCount = 8,
+    expectedValues,
+    saveButton = 'button[type="submit"]',
+    status = '[role="status"]',
+  } = spec
   const rows = []
   for (const width of [1440, 660, 320]) {
     await viewport(width, 'dark')
     const geometry = await evaluate(`(() => {
-      const section = document.querySelector('.settings-appearance')
-      const fieldset = section?.querySelector('fieldset')
-      const button = section?.querySelector('button[type="submit"]')
-      const status = section?.querySelector('[role="status"]')
+      const section = document.querySelector(${JSON.stringify(sectionSelector)})
+      const fieldset = ${fieldsetSelector === null ? 'null' : `section?.querySelector(${JSON.stringify(fieldsetSelector)})`}
+      const button = ${saveButton === null ? 'null' : `section?.querySelector(${JSON.stringify(saveButton)})`}
+      const statusNode = ${status === null ? 'null' : `section?.querySelector(${JSON.stringify(status)})`}
       const rect = node => { const value = node?.getBoundingClientRect(); return value === undefined ? null : { left:value.left, right:value.right, top:value.top, bottom:value.bottom, width:value.width, height:value.height } }
       return {
         width: innerWidth,
@@ -195,9 +242,9 @@ async function captureSettingsGeometry(prefix, expected) {
         bodyScroll: document.body.scrollWidth,
         section: rect(section),
         fieldset: rect(fieldset),
-        controls: [...section.querySelectorAll('select')].map(control => ({ name:control.name, value:control.value, disabled:control.disabled, visible:control.getClientRects().length > 0, rect:rect(control) })),
-        button: { disabled:button?.disabled, visible:button?.getClientRects().length > 0, rect:rect(button) },
-        status: { visible:status?.getClientRects().length > 0, rect:rect(status) },
+        controls: [...(section?.querySelectorAll(${JSON.stringify(controlSelector)}) ?? [])].map(control => ({ name:control.name ?? control.getAttribute('aria-label'), value:control.value, disabled:control.disabled, visible:control.getClientRects().length > 0, rect:rect(control) })),
+        button: ${saveButton === null ? 'null' : '{ disabled:button?.disabled, visible:button?.getClientRects().length > 0, rect:rect(button) }'},
+        status: ${status === null ? 'null' : '{ visible:statusNode?.getClientRects().length > 0, rect:rect(statusNode) }'},
       }
     })()`)
     rows.push(geometry)
@@ -205,12 +252,14 @@ async function captureSettingsGeometry(prefix, expected) {
     assert.ok(geometry.htmlScroll <= width + 1, `settings html horizontal reflow at ${width}`)
     assert.ok(geometry.bodyScroll <= width + 1, `settings body horizontal reflow at ${width}`)
     assert.ok(geometry.section.left >= -1 && geometry.section.right <= width + 1, `settings section remains inside viewport at ${width}`)
-    assert.ok(geometry.fieldset.width > 120, `settings fieldset remains readable at ${width}`)
-    assert.equal(geometry.controls.length, 8, `settings control count at ${width}`)
-    assert.ok(geometry.controls.every(control => control.visible && !control.disabled && control.rect.width > 80 && control.rect.left >= -1 && control.rect.right <= width + 1), `settings controls remain usable at ${width}`)
-    assert.deepEqual(Object.fromEntries(geometry.controls.map(control => [control.name, control.value])), expected, `settings values remain authoritative at ${width}`)
-    assert.ok(geometry.button.visible && !geometry.button.disabled && geometry.button.rect.left >= -1 && geometry.button.rect.right <= width + 1, `settings save remains usable at ${width}`)
-    assert.ok(geometry.status.visible && geometry.status.rect.left >= -1 && geometry.status.rect.right <= width + 1, `settings status remains visible at ${width}`)
+    if (fieldsetSelector !== null) assert.ok(geometry.fieldset.width > 120, `settings fieldset remains readable at ${width}`)
+    assert.equal(geometry.controls.length, expectedControlCount, `settings control count at ${width}`)
+    if (expectedValues !== undefined) {
+      assert.ok(geometry.controls.every(control => control.visible && !control.disabled && control.rect.width > 80 && control.rect.left >= -1 && control.rect.right <= width + 1), `settings controls remain usable at ${width}`)
+      assert.deepEqual(Object.fromEntries(geometry.controls.map(control => [control.name, control.value])), expectedValues, `settings values remain authoritative at ${width}`)
+    }
+    if (saveButton !== null) assert.ok(geometry.button.visible && !geometry.button.disabled && geometry.button.rect.left >= -1 && geometry.button.rect.right <= width + 1, `settings save remains usable at ${width}`)
+    if (status !== null) assert.ok(geometry.status.visible && geometry.status.rect.left >= -1 && geometry.status.rect.right <= width + 1, `settings status remains visible at ${width}`)
     await screenshot(`desktop-settings-${prefix}-${width}-dark-compact.png`, true)
   }
   return rows
@@ -355,7 +404,7 @@ try {
     assert.ok(history.some(item => item.busy === 'true' || item.status?.includes('正在保存')), 'settings must expose an observed saving state')
     evidence.reads.preferenceTransaction = { marker: transactionMarker, postSequence: post.sequence, getSequence: read.sequence }
     evidence.reads.authoritativeDevicePreferences = authoritative
-    evidence.reads.settingsGeometry = await captureSettingsGeometry('first-save', authoritative.requested)
+    evidence.reads.settingsGeometry = await captureSettingsGeometry('first-save', { expectedValues: authoritative.requested })
   } else if (phase === 'restart') {
     const expected = expectedResult?.reads?.authoritativeDevicePreferences
     assertDevicePreferences(expected)
@@ -365,7 +414,7 @@ try {
     assert.equal(await evaluate('document.documentElement.dataset.sageThemeEffective'), expected.effectiveTheme ?? 'unknown')
     assert.equal(await evaluate('document.documentElement.dataset.sageDensity'), expected.requested.density)
     evidence.reads.authoritativeDevicePreferences = evidence.reads.devicePreferences.body
-    evidence.reads.settingsGeometry = await captureSettingsGeometry('restart', expected.requested)
+    evidence.reads.settingsGeometry = await captureSettingsGeometry('restart', { expectedValues: expected.requested })
     assert.equal(requests.filter(request => request.method === 'POST' && request.pathname === '/.sage/preferences').length, 0, 'restart must not POST device preferences')
   }
 
@@ -440,9 +489,10 @@ try {
   assert.equal(await evaluate("document.querySelector('textarea').value"), '请保留这份未发送的草稿')
   // T03-D: the search POST is the one expected write-shaped request of this phase; every other
   // non-GET/HEAD request would still be an unplanned business write.
-  const searchPosts = requests.filter(request => request.method === 'POST' && request.url.endsWith('/.sage/search'))
+  const allowedWrites = phaseWritePaths[phase]
+  const searchPosts = requests.filter(request => request.method === 'POST' && request.pathname === '/.sage/search')
   assert.equal(searchPosts.length, 1)
-  assert.equal(requests.filter(request => request.method !== 'GET' && request.method !== 'HEAD' && !request.url.endsWith('/.sage/search')).length, 0)
+  assert.equal(requests.filter(request => request.method !== 'GET' && request.method !== 'HEAD' && !allowedWrites.includes(request.pathname)).length, 0)
   evidence.reads.interactions = { settingsMounted: true, draftRetained: true, enterDidNotDispatch: true, navigationRetained: true, escapeReturnedFocus: true, retryReadObserved: true, searchRefused: true, searchPosts: searchPosts.length }
   evidence.reads.geometry = []
   for (const [width, theme] of [[1440, 'dark'], [660, 'light'], [320, 'light']]) {
@@ -454,6 +504,118 @@ try {
     await screenshot(`desktop-${width}-${theme}.png`)
   }
   }
+
+  if (phase === 'voice') {
+    // The voice pane is reachable on a fresh root without a session: /.sage/settings sits in the
+    // identity-exempt set next to bootstrap and device-preferences.
+    await waitFor("document.querySelector('#sage-desktop-root')?.dataset.sageDesktopMounted === 'true'")
+    await waitFor("document.querySelector('[data-desktop-read]')?.dataset.desktopRead === 'blocked'")
+    // Read half first: the whole 12-key family, so the pane assertions below compare against the
+    // same authoritative values the product holds.
+    evidence.reads.voiceSettings = await evaluate(`fetch('/.sage/settings',{cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))`)
+    assert.equal(evidence.reads.voiceSettings.status, 200)
+    assert.equal(evidence.reads.voiceSettings.body.state, 'read')
+    assert.deepEqual(Object.keys(evidence.reads.voiceSettings.body.families).sort(), ['voice'])
+    assertVoiceSettings(evidence.reads.voiceSettings.body.families.voice)
+    assert.ok(evidence.reads.voiceSettings.body.savedAt === null
+      || (typeof evidence.reads.voiceSettings.body.savedAt === 'string'
+        && new Date(evidence.reads.voiceSettings.body.savedAt).toISOString() === evidence.reads.voiceSettings.body.savedAt))
+    const storedWords = evidence.reads.voiceSettings.body.families.voice.correctionWords
+
+    await click('button[aria-label="账号与设置"]')
+    await waitFor("!!document.querySelector('[role=menu][aria-label=\"账号菜单\"]')")
+    await click('button[aria-label="账号与设置页"]')
+    await waitFor("!!document.querySelector('input[aria-label=\"搜索设置\"]')")
+    // The nav filters by the search box, and a non-empty query removes the other entries from the
+    // DOM entirely — clear it before selecting a pane.
+    await evaluate(`(() => {
+      const search = document.querySelector('input[aria-label="搜索设置"]')
+      if (search.value === '') return
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set
+      set.call(search, '')
+      search.dispatchEvent(new Event('input', { bubbles: true }))
+    })()`)
+    await waitFor("!!document.querySelector('button[aria-label=\"设置项 语音\"]')")
+    await click('button[aria-label="设置项 语音"]')
+    await waitFor(`!!document.querySelector(${JSON.stringify(voicePaneSelector)})`)
+    await waitFor(`document.querySelector('input[aria-label="添加词汇"]')?.disabled === false`)
+
+    evidence.reads.voicePane = await evaluate(`(() => {
+      const pane = document.querySelector(${JSON.stringify(voicePaneSelector)})
+      const rowState = label => [...pane.querySelectorAll('li.settings-observed-row')]
+        .find(row => row.querySelector('strong')?.textContent === label)
+        ?.querySelector('.settings-observed-state')?.textContent ?? null
+      return {
+        heading: pane.querySelector('h2')?.textContent,
+        copy: pane.querySelector('header p')?.textContent,
+        groups: [...pane.querySelectorAll('section.settings-observed-group')].map(group => group.getAttribute('aria-label')),
+        rowCount: pane.querySelectorAll('li.settings-observed-row').length,
+        correctionRowState: rowState('常用词纠正'),
+        shortcutRowState: rowState('实时语音快捷键'),
+        shortcutButton: !!pane.querySelector('button[aria-label="修改 实时语音快捷键 快捷键"]'),
+        addInput: !!pane.querySelector('input[aria-label="添加词汇"]'),
+        addButton: !!pane.querySelector('button[aria-label="添加词汇按钮"]'),
+      }
+    })()`)
+    assert.equal(evidence.reads.voicePane.heading, '语音')
+    assert.match(evidence.reads.voicePane.copy, /常用词草稿由本机设置保存/)
+    assert.deepEqual(evidence.reads.voicePane.groups, ['通用', '语音输入', '实时语音', '录音纪要'])
+    assert.equal(evidence.reads.voicePane.rowCount, 13)
+    // Only the correctionWords row has a wired save path; the other twelve rows are observed rows
+    // with no control, which is why the other eleven keys are read-only in this slice.
+    assert.equal(evidence.reads.voicePane.correctionRowState, '本机保存')
+    assert.equal(evidence.reads.voicePane.shortcutRowState, '未接线')
+    assert.equal(evidence.reads.voicePane.shortcutButton, true)
+    assert.equal(evidence.reads.voicePane.addInput, true)
+    assert.equal(evidence.reads.voicePane.addButton, true)
+
+    const addedWord = 'acceptance-word'
+    const writeMarker = requestSequence
+    await click('input[aria-label="添加词汇"]')
+    await send('Input.insertText', { text: addedWord })
+    await waitFor(`document.querySelector('input[aria-label="添加词汇"]').value === ${JSON.stringify(addedWord)}`)
+    await click('button[aria-label="添加词汇按钮"]')
+    await waitFor("document.querySelector('p[role=status].settings-observed-note')?.textContent.includes('已保存到本机设置')")
+    await waitUntil(() => {
+      const transaction = requests.filter(request => request.sequence > writeMarker && request.pathname === '/.sage/settings')
+      return transaction.length >= 2 && transaction.every(request => request.finished)
+    }, 'settings POST followed by authoritative GET')
+    const voiceTransaction = requests.filter(request => request.sequence > writeMarker && request.pathname === '/.sage/settings')
+    assert.equal(voiceTransaction.length, 2, 'voice save must issue exactly one POST and one authoritative GET')
+    const [voicePost, voiceRead] = voiceTransaction
+    assert.equal(voicePost.method, 'POST')
+    assert.equal(voicePost.status, 200)
+    assert.deepEqual(JSON.parse(voicePost.postData), { family: 'voice', patch: { correctionWords: [...storedWords, addedWord] } })
+    assert.equal(voiceRead.method, 'GET')
+    assert.equal(voiceRead.status, 200)
+    assert.ok(voiceRead.sequence > voicePost.sequence, 'authoritative GET must follow the settings POST')
+    const voiceResponse = await send('Network.getResponseBody', { requestId: voiceRead.requestId })
+    assert.equal(voiceResponse.base64Encoded, false, 'settings response must be JSON text')
+    const authoritativeVoice = JSON.parse(voiceResponse.body)
+    assert.equal(authoritativeVoice.state, 'read')
+    assertVoiceSettings(authoritativeVoice.families.voice)
+    assert.deepEqual(authoritativeVoice.families.voice.correctionWords, [...storedWords, addedWord])
+    assert.equal(await evaluate('document.querySelector(\'input[aria-label="添加词汇"]\').value'), '')
+    evidence.reads.voiceWrite = {
+      marker: writeMarker,
+      postSequence: voicePost.sequence,
+      getSequence: voiceRead.sequence,
+      addedWord,
+      authoritative: authoritativeVoice,
+    }
+    evidence.reads.voiceGeometry = await captureSettingsGeometry('voice', {
+      section: voicePaneSelector,
+      fieldset: null,
+      control: 'li.settings-observed-row',
+      expectedControlCount: 13,
+      saveButton: null,
+      status: '[role="status"]',
+    })
+    const allowedVoiceWrites = phaseWritePaths.voice
+    assert.equal(requests.filter(request => request.method !== 'GET' && request.method !== 'HEAD'
+      && !allowedVoiceWrites.includes(request.pathname)).length, 0, 'voice phase must not issue unplanned non-GET requests')
+  }
+
   assert.deepEqual(exceptions, [])
   assert.deepEqual(consoleErrors, [])
   evidence.passed = true
