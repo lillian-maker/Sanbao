@@ -55,7 +55,7 @@ source: human+ai
 - `sage-settings-voice-reflow-320x900@1x.png`（320px 合成视口）
 - 读数原件：`sage-settings-voice-capture-readings-20261021.json`
 
-## 3. 断言结果（11 项，全 ok）
+## 3. 断言结果（12 项，全 ok）
 
 ```
 ok window-content-width-1270 : inner width 1270 (dpr 2)
@@ -80,7 +80,7 @@ ok 320px-all-rows-visible-inside-viewport : all inside
 
 ## 4. 逐行检查表（13 行 × 7 项）
 
-12 行纯观察行的七项读数相同（同一 `settings-observed-row` 模板），差异只有文本。
+11 行纯观察行的七项读数相同（同一 `settings-observed-row` 模板），差异只有文本。
 `常用词纠正` 单列，因为它有活控件。
 
 | 行 | 布局 | 主题 | density | 焦点 | 键盘 | 320px | 可访问性 | 状态 |
@@ -91,25 +91,35 @@ ok 320px-all-rows-visible-inside-viewport : all inside
 
 **「不适用」的口径**：这 11 行的焦点与键盘两项是**结构性不存在**（行内没有可聚焦元素），
 不是「没查」。这不是证据不足，是该页没有交互面。
+源码依据（ADR-0385 D1#2 要求）：这些行由 `settings-view.tsx:268-278` 的同一模板渲染，
+行内只有 `span.settings-row-tile`（`aria-hidden`）、`span.settings-row-text` 与
+`span.settings-observed-state` 三个非交互 `span`；`input` / `button` 只在 `常用词纠正`
+（`:463-468`）与 `实时语音快捷键`（`:459-461`）两行按 `row.label` 条件渲染。
 
 ## 5. 与 P06 外观包的形状差异（供签收时对照）
 
 | | 外观包 | 本包 |
 |---|---|---|
 | 控件数 | 8 个 select | 1 个 text + 1 个 button |
-| 可查项 | 7 项都能落「已查 / 不可查+原因」 | 12 行有 2 项结构性「不适用」 |
-| Qoder 基线 PNG | 有（`settings-appearance-mint-light-1270x919.png`） | **无**：`assets/qoder-reference/screenshots/base-20261013/` 下没有语音页基线 |
-| `compare.mjs` | 有读数（但阴性对照证明无区分度） | **未跑**：没有基线可比 |
+| 可查项 | 7 项都能落「已查 / 不可查+原因」 | 11 行有 2 项结构性「不适用」 |
+| Qoder 基线 PNG | 有（`settings-appearance-mint-light-1270x919.png`） | **有**：`settings-voice-mint-light-1270x919.png`（2540×1838，`e3306319` 起已跟踪） |
+| `compare.mjs` | 有读数（但阴性对照证明无区分度） | **已跑**：alignment 1.000（16/16），但见下条的仪器边界 |
 
 ## 6. 边界与未证
 
-1. **没有 Qoder 语音页基线 PNG**，所以本包**不做**与原产品的像素或布局比对。
-   它只证明「Sage 语音页在真实窗口里是这个样子，内部一致、可键盘操作、无 320px 溢出」。
+1. **基线 PNG 存在，`compare.mjs` 已跑，但它的读数不能当判据。**
+   基线：`settings-voice-mint-light-1270x919.png`（2540×1838）。Sage 侧：2540×1822（内容区 1270×911
+   @2x，比基线矮 16 物理 px ≈ 8 CSS px，是工作区高度上限所致，属显示约束）。
+   `compare.mjs` 读数 alignment 1.000（16/16）。**但这个数字没有区分度**：
+   4×4 粗网格在两侧大片面板背景上都取到同一组 RGB（`13,15,14` / `15,15,15`，`d=0`），
+   而 P06 外观包已用阴性对照证明同一仪器分不出同族页面（Sage 外观页 vs Qoder **常规页**同样 1.000）。
+   所以本包**存档该读数、不作通过依据**。
+   **未做**：与基线的逐区域人眼比对、布局尺寸对齐（两侧高度不同，直接叠图会比错位）。
 2. **开态弹层未查**：「修改实时语音快捷键」打开的弹窗（`ShortcutEditModal`）里两个按钮
    都是 disabled（页面自己写「录制与保存未接线」）。本包只证明按钮可达，未逐项走查弹窗。
 3. **录音、语音输入、实时语音、播报、屏幕上下文全部未接线**，本包不证明它们可用。
    页面文案自己写着「录音尚未接入」。
-4. **12 行纯观察行的「未接线」徽标是正确的产品状态**，不是缺陷。
+4. **11 行纯观察行的「未接线」徽标是正确的产品状态**，不是缺陷。（13 行里有 2 行带控件：`常用词纠正`、`实时语音快捷键`，所以纯观察行是 11 不是 12。）
 5. 内容高度 911 ≠ 请求的 919：工作区 943 − frame 32 的上限，已按次记录。
 6. 未测：真实语音设备、真实 TTS、跨重启后 correctionWords 的保留
    （后者由 DMG-09 验收的 `restart` 相位覆盖，不在本包）。

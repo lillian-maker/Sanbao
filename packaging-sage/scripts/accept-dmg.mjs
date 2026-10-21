@@ -502,6 +502,25 @@ function runLiveCheck(phase, phaseRoot, port, expectedPath) {
   return { result, resultPath }
 }
 
+/** The live check writes screenshots into its phase root; the acceptance result lives one level
+ *  up. Prefix the VA screenshot paths so every reading in the summary resolves from the evidence
+ *  directory, including the first-save before/after pair. */
+function prefixVisualScreenshots(visual, prefix) {
+  if (visual === null || typeof visual !== 'object') return visual
+  if (visual.beforeSave !== undefined || visual.afterSave !== undefined) {
+    return {
+      ...visual,
+      ...(visual.beforeSave === undefined ? {} : { beforeSave: prefixVisualScreenshots(visual.beforeSave, prefix) }),
+      ...(visual.afterSave === undefined ? {} : { afterSave: prefixVisualScreenshots(visual.afterSave, prefix) }),
+    }
+  }
+  if (!Array.isArray(visual.screenshots)) return visual
+  return {
+    ...visual,
+    screenshots: visual.screenshots.map(shot => ({ ...shot, file: `${prefix}/${shot.file}` })),
+  }
+}
+
 function verifyDmgInput(path) {
   const config = loadConfig()
   const file = realpathSync(assertRegularFile(path, 'release DMG'))
@@ -669,7 +688,9 @@ async function accept(options, result) {
   const firstResult = readJson(firstResultPath)
   const saved = firstResult.reads?.authoritativeDevicePreferences
   assert.ok(saved !== null && typeof saved === 'object', 'first-save live result must contain authoritative device preferences')
+  assert.ok(firstResult.reads?.visual !== undefined, 'first-save live result must contain the VA readings')
   result.firstLaunch.authoritativeDevicePreferences = saved
+  result.firstLaunch.visual = prefixVisualScreenshots(firstResult.reads.visual, 'first-launch')
   result.firstLaunch.screenshots = [1440, 660, 320].map(width => `first-launch/desktop-settings-first-save-${width}-dark-compact.png`)
 
   const restartRoot = join(options.evidence, 'restart')
@@ -715,6 +736,8 @@ async function accept(options, result) {
   result.restart.authoritativeDevicePreferences = restored
   result.restart.preferencePosts = restartPreferencePosts.length
   result.restart.screenshots = [1440, 660, 320].map(width => `restart/desktop-settings-restart-${width}-dark-compact.png`)
+  assert.ok(restartLiveResult.reads?.visual !== undefined, 'restart live result must carry the VA readings')
+  result.restart.visual = prefixVisualScreenshots(restartLiveResult.reads.visual, 'restart')
   result.restart.preferencesEqual = true
   result.restart.savedAtEqual = restored.savedAt === saved.savedAt
 
@@ -732,15 +755,17 @@ async function accept(options, result) {
   let voiceFailure
   try {
     const ready = await waitForPackagedReady(voiceLaunch, 'existing', options.timeoutMs)
-    const live = runLiveCheck('voice', voiceRoot, voicePort)
+    const live = runLiveCheck('voice', voiceRoot, voicePort, firstResultPath)
     Object.assign(result.voice, { ready, desktopLiveResult: relative(options.evidence, live.resultPath) })
     const voiceResult = live.result
     assert.ok(voiceResult.reads?.voiceSettings !== undefined, 'voice phase must carry the settings read')
     assert.ok(voiceResult.reads?.voiceWrite !== undefined, 'voice phase must carry the correctionWords write transaction')
     assert.ok(voiceResult.reads?.voicePane !== undefined, 'voice phase must carry the pane reading')
+    assert.ok(voiceResult.reads?.visual !== undefined, 'voice phase must carry the VA readings')
     result.voice.read = voiceResult.reads.voiceSettings
     result.voice.pane = voiceResult.reads.voicePane
     result.voice.write = voiceResult.reads.voiceWrite
+    result.voice.visual = prefixVisualScreenshots(voiceResult.reads.visual, 'voice')
     result.voice.screenshots = [1440, 660, 320].map(width => `voice/desktop-settings-voice-${width}-dark-compact.png`)
   } catch (error) {
     voiceFailure = error
@@ -756,13 +781,83 @@ async function accept(options, result) {
   if (voiceFailure !== undefined) throw voiceFailure
   if (interruptedSignal !== undefined) throw new Error(`acceptance interrupted by ${interruptedSignal}`)
 
+  // Knowledge slice: a fourth launch on the same root, after the display-preference and voice
+  // fingerprints, so the knowledge read cannot disturb what the earlier phases asserted. The
+  // phase reads `/.sage/state`; on the signed-out acceptance path that route is identity-gated,
+  // so a denial is recorded as a named blocker in result.knowledge rather than masked as an
+  // empty store.
+  const knowledgeRoot = join(options.evidence, 'knowledge')
+  let knowledgePort
+  do knowledgePort = await allocatePort()
+  while (knowledgePort === firstPort || knowledgePort === restartPort || knowledgePort === voicePort)
+  const knowledgeLaunch = await startPackagedApp(installedApp, sageRoot, knowledgeRoot, knowledgePort)
+  activeLaunch = knowledgeLaunch
+  result.knowledge = { cdpPort: knowledgePort }
+  let knowledgeCleanup
+  let knowledgeFailure
+  try {
+    const ready = await waitForPackagedReady(knowledgeLaunch, 'existing', options.timeoutMs)
+    const live = runLiveCheck('knowledge', knowledgeRoot, knowledgePort)
+    Object.assign(result.knowledge, { ready, desktopLiveResult: relative(options.evidence, live.resultPath) })
+    const knowledgeResult = live.result
+    assert.ok(knowledgeResult.reads?.knowledgeState !== undefined, 'knowledge phase must carry the state read')
+    assert.ok(knowledgeResult.reads?.knowledgePane !== undefined, 'knowledge phase must carry the pane reading')
+    assert.ok(knowledgeResult.reads?.knowledgeRows !== undefined, 'knowledge phase must carry the four local row readings')
+    for (const row of ['knowledge.create.open', 'knowledge.create.workspace', 'knowledge.create.ready', 'knowledge.workspace-filter.open']) {
+      assert.ok(knowledgeResult.reads.knowledgeRows[row] !== undefined, `knowledge phase must carry ${row}`)
+    }
+    assert.deepEqual(Object.keys(knowledgeResult.reads.knowledgeRows).sort(), [
+      'knowledge.create.open', 'knowledge.create.ready', 'knowledge.create.workspace', 'knowledge.workspace-filter.open',
+    ].sort(), 'knowledge EA batch must cover exactly the four state-independent rows')
+    const knowledgePending = knowledgeResult.reads.knowledgePending
+    if (knowledgePending !== undefined) {
+      assert.deepEqual(knowledgePending, ['knowledge.entry', 'knowledge.empty'], 'knowledge pending rows must be entry and empty')
+      assert.ok(knowledgeResult.reads.knowledgeBlockers?.['knowledge.entry'] !== undefined, 'knowledge.entry must carry its blocker')
+      assert.ok(knowledgeResult.reads.knowledgeBlockers?.['knowledge.empty'] !== undefined, 'knowledge.empty must carry its blocker')
+    }
+    result.knowledge.read = knowledgeResult.reads.knowledgeState
+    result.knowledge.pane = knowledgeResult.reads.knowledgePane
+    result.knowledge.rows = knowledgeResult.reads.knowledgeRows
+    result.knowledge.pending = knowledgePending
+    result.knowledge.blockers = knowledgeResult.reads.knowledgeBlockers
+    result.knowledge.repoWiki = knowledgeResult.reads.knowledgeRepoWiki
+    result.knowledge.geometry = knowledgeResult.reads.knowledgeGeometry
+    result.knowledge.screenshots = [1440, 660, 320].map(width => `knowledge/knowledge-${width}.png`)
+  } catch (error) {
+    // runLiveCheck throws on a red phase before returning its result; keep the blocker visible
+    // in acceptance-result.json by lifting the live result that was already written.
+    const livePath = join(knowledgeRoot, 'desktop-live-result.json')
+    if (existsSync(livePath)) {
+      const liveResult = readJson(livePath)
+      result.knowledge.live = {
+        passed: liveResult.passed,
+        error: liveResult.error,
+        reads: liveResult.reads,
+        requests: liveResult.requests,
+      }
+    }
+    knowledgeFailure = error
+  } finally {
+    try {
+      knowledgeCleanup = await cleanupLaunch(knowledgeLaunch)
+      result.knowledge.cleanup = knowledgeCleanup
+    } catch (cleanupError) {
+      knowledgeFailure = knowledgeFailure === undefined ? cleanupError : new AggregateError([knowledgeFailure, cleanupError], 'knowledge launch and cleanup both failed')
+    }
+    activeLaunch = undefined
+  }
+  if (knowledgeFailure !== undefined) throw knowledgeFailure
+  if (interruptedSignal !== undefined) throw new Error(`acceptance interrupted by ${interruptedSignal}`)
+
   result.cleanup = {
     firstProcessGroupEmpty: firstCleanup.after.length === 0,
     restartProcessGroupEmpty: restartCleanup.after.length === 0,
     voiceProcessGroupEmpty: voiceCleanup.after.length === 0,
+    knowledgeProcessGroupEmpty: knowledgeCleanup.after.length === 0,
     firstCdpPortClosed: firstCleanup.cdpPortClosed,
     restartCdpPortClosed: restartCleanup.cdpPortClosed,
     voiceCdpPortClosed: voiceCleanup.cdpPortClosed,
+    knowledgeCdpPortClosed: knowledgeCleanup.cdpPortClosed,
     dmgDetached: result.artifact.dmgDetached,
   }
 }

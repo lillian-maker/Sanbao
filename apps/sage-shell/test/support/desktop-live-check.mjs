@@ -165,7 +165,9 @@ async function screenshot(name, fullPage = false) {
     parameters.clip = { x: 0, y: 0, width: cssContentSize.width, height: cssContentSize.height, scale: 1 }
   }
   const { data } = await send('Page.captureScreenshot', parameters)
-  writeFileSync(join(out, name), Buffer.from(data, 'base64'))
+  const buffer = Buffer.from(data, 'base64')
+  writeFileSync(join(out, name), buffer)
+  return { name, width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20), bytes: buffer.length }
 }
 async function chooseNativeSelect(selector, value) {
   // macOS Chromium ignores arrow keys on a CLOSED native select (probe, 2026-10-10: Home and
@@ -218,6 +220,193 @@ function assertVoiceSettings(values) {
 async function settingsValues() {
   return evaluate(`Object.fromEntries([...document.querySelectorAll('.settings-appearance select')].map(control => [control.name, control.value]))`)
 }
+async function captureFocusOrder(sectionSelector, focusSpec) {
+  const sentinelId = 'va-focus-negative-control'
+  // Start inside the pane, not at document.body: the settings nav precedes the pane in DOM order,
+  // so a body walk would spend most of its budget on the shell and never reach the pane controls.
+  await evaluate(`(() => {
+    const section = document.querySelector(${JSON.stringify(sectionSelector)})
+    if (section === null) throw new Error('Missing VA section')
+    const first = section.querySelector('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])')
+    if (first === null) throw new Error('Missing focusable control in VA section')
+    const sentinel = document.createElement('button')
+    sentinel.id = ${JSON.stringify(sentinelId)}
+    sentinel.type = 'button'
+    sentinel.disabled = true
+    sentinel.textContent = 'va focus negative control'
+    sentinel.setAttribute('aria-label', 'va-focus-negative-control')
+    first.insertAdjacentElement('afterend', sentinel)
+    first.focus()
+  })()`)
+  const readActive = () => evaluate(`(() => {
+    const node = document.activeElement
+    const section = document.querySelector(${JSON.stringify(sectionSelector)})
+    return {
+      inSection: node !== null && section !== null && section.contains(node),
+      id: node?.id ?? null,
+      tag: node?.tagName ?? null,
+      aria: node?.getAttribute('aria-label') ?? null,
+      name: node?.getAttribute('name') ?? null,
+      type: node?.getAttribute('type') ?? null,
+      text: (node?.textContent ?? '').trim().slice(0, 60),
+      disabled: node?.disabled ?? null,
+    }
+  })()`)
+  const order = [await readActive()]
+  assert.equal(order[0].inSection, true, 'the focus walk must start inside the VA section')
+  for (let step = 0; step < 60; step += 1) {
+    await key('Tab', 9)
+    const active = await readActive()
+    if (!active.inSection) break
+    order.push(active)
+  }
+  await evaluate(`document.getElementById(${JSON.stringify(sentinelId)})?.remove()`)
+  assert.equal(order.some(node => node.id === sentinelId || node.aria === 'va-focus-negative-control'), false,
+    'a disabled sentinel must never enter the Tab order')
+  assert.ok(order.length >= (focusSpec.minControls ?? 2), 'the focus walk must reach more than the first control')
+  if (focusSpec.selectCount !== undefined) {
+    assert.equal(order.filter(node => node.tag === 'SELECT').length, focusSpec.selectCount, 'every expected select must be tab-reachable')
+  }
+  if (focusSpec.submit === true) {
+    assert.equal(order.some(node => node.tag === 'BUTTON' && node.type === 'submit'), true, 'the save button must be tab-reachable')
+  }
+  for (const aria of focusSpec.present ?? []) {
+    assert.equal(order.some(node => node.aria === aria), true, `${aria} must be tab-reachable`)
+  }
+  for (const aria of focusSpec.absent ?? []) {
+    assert.equal(order.some(node => node.aria === aria), false, `${aria} must stay out of the Tab order`)
+  }
+  return {
+    order,
+    sentinelReachable: false,
+    coverage: 'partial',
+    coverageNote: 'Tab order only; macOS native <select> popup, OS-global shortcuts and IME composition are not CDP-observable',
+  }
+}
+
+async function captureAccessibility() {
+  const sentinelName = 'va-ax-negative-control'
+  // The sentinel is one live button on both sides of the collection: present when the tree is
+  // read, absent after removal. That is the instrument control the AX distribution otherwise lacks.
+  await evaluate(`(() => {
+    document.querySelector('[data-va-ax-sentinel]')?.remove()
+    const sentinel = document.createElement('button')
+    sentinel.type = 'button'
+    sentinel.textContent = 'va ax negative control'
+    sentinel.setAttribute('aria-label', ${JSON.stringify(sentinelName)})
+    sentinel.setAttribute('data-va-ax-sentinel', '')
+    sentinel.style.cssText = 'position:fixed;left:0;top:0;z-index:2147483647;width:120px;height:24px'
+    document.body.appendChild(sentinel)
+  })()`)
+  await send('Accessibility.enable')
+  const withSentinel = await send('Accessibility.getFullAXTree', {})
+  const present = withSentinel.nodes.some(node => node.name?.value === sentinelName)
+  assert.equal(present, true, 'the AX collector must observe a live sentinel button')
+  await evaluate(`document.querySelector('[data-va-ax-sentinel]')?.remove()`)
+  const clean = await send('Accessibility.getFullAXTree', {})
+  assert.equal(clean.nodes.some(node => node.name?.value === sentinelName), false, 'the AX collector must not keep a removed sentinel')
+  const roles = {}
+  for (const node of clean.nodes) {
+    const role = node.role?.value ?? 'unknown'
+    roles[role] = (roles[role] ?? 0) + 1
+  }
+  assert.ok(clean.nodes.length > 0, 'the AX tree must not be empty')
+  assert.ok((roles.button ?? 0) > 0, 'the AX tree must expose buttons')
+  // The appearance pane's selects surface as combobox; the settings search is searchbox; the voice
+  // draft input is textbox. Require at least one text-entry/select role, not one exact role name.
+  assert.ok((roles.textbox ?? 0) + (roles.searchbox ?? 0) + (roles.combobox ?? 0) > 0, 'the AX tree must expose a text-entry or select control')
+  return { nodes: clean.nodes.length, roles, sentinel: { present, absent: true } }
+}
+
+async function captureSettingsVisual(prefix, spec, rows) {
+  const {
+    section: sectionSelector = '.settings-appearance',
+    expectedTheme,
+    expectedDensity,
+    theme = 'dark',
+    systemDark,
+    systemDarkSource = 'renderer matchMedia (prefers-color-scheme: dark) before this phase applied emulation',
+    expectSystemEffective = false,
+    focus = {},
+  } = spec
+  const root = await evaluate(`(() => {
+    const dataset = document.documentElement.dataset
+    return {
+      requestedTheme: dataset.sageThemeRequested ?? null,
+      effectiveTheme: dataset.sageThemeEffective ?? null,
+      density: dataset.sageDensity ?? null,
+      wrongThemeKey: dataset.sageTheme ?? null,
+      dpr: devicePixelRatio,
+      reducedMotion: matchMedia('(prefers-reduced-motion: reduce)').matches,
+      noPreference: matchMedia('(prefers-reduced-motion: no-preference)').matches,
+      mediaDark: matchMedia('(prefers-color-scheme: dark)').matches,
+    }
+  })()`)
+  assert.ok(['light', 'dark'].includes(root.effectiveTheme), 'sageThemeEffective must be a measured light/dark value')
+  assert.ok(['comfortable', 'compact'].includes(root.density), 'sageDensity must be a measured density value')
+  assert.equal(root.wrongThemeKey, null, 'the VA reader must key on sageThemeEffective, not a guessed dataset key')
+  if (expectedTheme !== undefined) {
+    assert.equal(root.effectiveTheme, expectedTheme, 'effective theme must match the authoritative preferences')
+    assert.notEqual(root.effectiveTheme, expectedTheme === 'dark' ? 'light' : 'dark', 'the other theme must not be read')
+  }
+  if (expectedDensity !== undefined) {
+    assert.equal(root.density, expectedDensity, 'density must match the authoritative preferences')
+    assert.notEqual(root.density, expectedDensity === 'compact' ? 'comfortable' : 'compact', 'the other density must not be read')
+  }
+  assert.equal(root.mediaDark, theme === 'dark', 'the VA harness must apply the requested media emulation')
+  assert.equal(root.reducedMotion, true, 'the VA harness must apply reduced motion')
+  assert.equal(root.noPreference, false, 'no-preference must not be reported while reduce is applied')
+  assert.equal(typeof systemDark, 'boolean', 'systemDark must be read before the media emulation and carried into the evidence')
+  if (expectSystemEffective === true) {
+    assert.equal(root.effectiveTheme, systemDark ? 'dark' : 'light', 'the fresh-root effective theme must follow the observed systemDark')
+  }
+  const screenshots = rows.map(row => ({
+    file: row.screenshot?.name ?? `desktop-settings-${prefix}-${row.width}-${theme}-${expectedDensity ?? 'unknown'}.png`,
+    cssWidth: row.width,
+    dpr: row.dpr,
+    pngWidth: row.screenshot?.width ?? null,
+    pngHeight: row.screenshot?.height ?? null,
+    synthetic: row.synthetic,
+    syntheticLabel: row.syntheticLabel,
+  }))
+  assert.equal(new Set(screenshots.map(shot => shot.pngWidth)).size, screenshots.length, 'each width must produce a distinct screenshot width')
+  for (const shot of screenshots) {
+    assert.equal(shot.dpr, 1, 'the VA harness must pin devicePixelRatio to 1')
+    assert.equal(shot.pngWidth, Math.round(shot.cssWidth * shot.dpr), 'screenshot width must match css width * dpr')
+    assert.ok(shot.pngHeight > 0, 'screenshot must have a measured height')
+    assert.notEqual(shot.pngWidth, shot.cssWidth * 2, 'a dpr=1 capture must not be doubled')
+  }
+  const accessibility = await captureAccessibility()
+  const focusResult = await captureFocusOrder(sectionSelector, focus)
+  return {
+    schema: 'sage.va.settings.v1',
+    prefix,
+    geometry: rows,
+    theme: {
+      requested: root.requestedTheme,
+      effective: root.effectiveTheme,
+      expected: expectedTheme ?? null,
+      emulated: theme,
+      mediaDark: root.mediaDark,
+      systemDark,
+      systemDarkSource,
+      systemEffective: expectSystemEffective,
+      wrongKeyAbsent: root.wrongThemeKey === null,
+    },
+    density: { observed: root.density, expected: expectedDensity ?? null },
+    focus: focusResult,
+    accessibility,
+    screenshots,
+    reducedMotion: { reduce: root.reducedMotion, noPreference: root.noPreference },
+    viewportNote: 'The real window minWidth is 880 (main/window.ts:81); widths below 880 are synthetic viewports',
+    stateFallback: {
+      stateDependent: false,
+      label: null,
+      note: 'Settings VA reads identity-exempt /.sage/device-preferences and /.sage/settings; no unauthenticated /.sage/state fallback is involved',
+    },
+  }
+}
+
 async function captureSettingsGeometry(prefix, spec) {
   const {
     section: sectionSelector = '.settings-appearance',
@@ -227,10 +416,12 @@ async function captureSettingsGeometry(prefix, spec) {
     expectedValues,
     saveButton = 'button[type="submit"]',
     status = '[role="status"]',
+    theme = 'dark',
+    visual = true,
   } = spec
   const rows = []
   for (const width of [1440, 660, 320]) {
-    await viewport(width, 'dark')
+    await viewport(width, theme)
     const geometry = await evaluate(`(() => {
       const section = document.querySelector(${JSON.stringify(sectionSelector)})
       const fieldset = ${fieldsetSelector === null ? 'null' : `section?.querySelector(${JSON.stringify(fieldsetSelector)})`}
@@ -248,6 +439,12 @@ async function captureSettingsGeometry(prefix, spec) {
         status: ${status === null ? 'null' : '{ visible:statusNode?.getClientRects().length > 0, rect:rect(statusNode) }'},
       }
     })()`)
+    const dpr = await evaluate('devicePixelRatio')
+    geometry.synthetic = width < 880
+    geometry.syntheticLabel = width < 880 ? `合成视口 @${width}` : `窗口兼容视口 @${width}`
+    const shot = await screenshot(`desktop-settings-${prefix}-${width}-${theme}-${expectedDensity ?? 'unknown'}.png`, true)
+    geometry.dpr = dpr
+    geometry.screenshot = shot
     rows.push(geometry)
     assert.equal(geometry.width, width, `settings viewport width at ${width}`)
     assert.ok(geometry.htmlScroll <= width + 1, `settings html horizontal reflow at ${width}`)
@@ -261,9 +458,8 @@ async function captureSettingsGeometry(prefix, spec) {
     }
     if (saveButton !== null) assert.ok(geometry.button.visible && !geometry.button.disabled && geometry.button.rect.left >= -1 && geometry.button.rect.right <= width + 1, `settings save remains usable at ${width}`)
     if (status !== null) assert.ok(geometry.status.visible && geometry.status.rect.left >= -1 && geometry.status.rect.right <= width + 1, `settings status remains visible at ${width}`)
-    await screenshot(`desktop-settings-${prefix}-${width}-dark-compact.png`, true)
   }
-  return rows
+  return { rows, visual: visual ? await captureSettingsVisual(prefix, spec, rows) : null }
 }
 const evidence = { phase, productWindows: productPages.map(({ url, title }) => ({ url, title })), reads: {}, requests, exceptions, consoleErrors }
 try {
@@ -356,6 +552,22 @@ try {
     }
     assert.deepEqual(evidence.reads.devicePreferences.body.requested, freshDefaults)
     assert.equal(evidence.reads.devicePreferences.body.savedAt, null)
+    // Read the OS appearance before this phase applies any media emulation. The fresh-root
+    // effectiveTheme depends on it, so the reading is not reproducible without this fact.
+    const systemDark = await evaluate(`matchMedia('(prefers-color-scheme: dark)').matches`)
+    assert.equal(typeof systemDark, 'boolean')
+    // Pre-save capture: the same pane under the opposite media emulation and the fresh comfortable
+    // density. The post-save capture below is dark/compact, so the pair shows the persist transition.
+    const beforeSave = await captureSettingsGeometry('first-save-before', {
+      expectedValues: freshDefaults,
+      expectedTheme: evidence.reads.devicePreferences.body.effectiveTheme ?? undefined,
+      expectedDensity: freshDefaults.density,
+      theme: 'light',
+      systemDark,
+      systemDarkSource: 'renderer matchMedia (prefers-color-scheme: dark) on the fresh root before this phase applied emulation; themeSource is still system',
+      expectSystemEffective: true,
+      focus: { selectCount: 8, submit: true },
+    })
     await evaluate(`(() => {
       window.__sagePreferenceAcceptance = []
       const form = document.querySelector('.settings-appearance form')
@@ -405,7 +617,17 @@ try {
     assert.ok(history.some(item => item.busy === 'true' || item.status?.includes('正在保存')), 'settings must expose an observed saving state')
     evidence.reads.preferenceTransaction = { marker: transactionMarker, postSequence: post.sequence, getSequence: read.sequence }
     evidence.reads.authoritativeDevicePreferences = authoritative
-    evidence.reads.settingsGeometry = await captureSettingsGeometry('first-save', { expectedValues: authoritative.requested })
+    const firstCapture = await captureSettingsGeometry('first-save', {
+      expectedValues: authoritative.requested,
+      expectedTheme: authoritative.effectiveTheme,
+      expectedDensity: authoritative.requested.density,
+      theme: 'dark',
+      systemDark,
+      systemDarkSource: 'carried from the pre-save fresh-root capture; the requested theme is now dark, so renderer matchMedia no longer carries the OS fact',
+      focus: { selectCount: 8, submit: true },
+    })
+    evidence.reads.settingsGeometry = firstCapture.rows
+    evidence.reads.visual = { schema: 'sage.va.settings-pair.v1', beforeSave: beforeSave.visual, afterSave: firstCapture.visual }
   } else if (phase === 'restart') {
     const expected = expectedResult?.reads?.authoritativeDevicePreferences
     assertDevicePreferences(expected)
@@ -415,7 +637,19 @@ try {
     assert.equal(await evaluate('document.documentElement.dataset.sageThemeEffective'), expected.effectiveTheme ?? 'unknown')
     assert.equal(await evaluate('document.documentElement.dataset.sageDensity'), expected.requested.density)
     evidence.reads.authoritativeDevicePreferences = evidence.reads.devicePreferences.body
-    evidence.reads.settingsGeometry = await captureSettingsGeometry('restart', { expectedValues: expected.requested })
+    const systemDark = expectedResult?.reads?.visual?.beforeSave?.theme?.systemDark
+    assert.equal(typeof systemDark, 'boolean', 'restart VA requires the fresh-root systemDark from the first-save capture')
+    const restartCapture = await captureSettingsGeometry('restart', {
+      expectedValues: expected.requested,
+      expectedTheme: expected.effectiveTheme ?? undefined,
+      expectedDensity: expected.requested.density,
+      theme: 'dark',
+      systemDark,
+      systemDarkSource: 'carried from the fresh-root first-save capture (native appearance before the requested theme was applied)',
+      focus: { selectCount: 8, submit: true },
+    })
+    evidence.reads.settingsGeometry = restartCapture.rows
+    evidence.reads.visual = restartCapture.visual
     assert.equal(requests.filter(request => request.method === 'POST' && request.pathname === '/.sage/preferences').length, 0, 'restart must not POST device preferences')
   }
 
@@ -609,14 +843,24 @@ try {
       addedWord,
       authoritative: authoritativeVoice,
     }
-    evidence.reads.voiceGeometry = await captureSettingsGeometry('voice', {
+    const systemDark = expectedResult?.reads?.visual?.beforeSave?.theme?.systemDark
+    assert.equal(typeof systemDark, 'boolean', 'voice VA requires the fresh-root systemDark from the first-save capture; pass --expected <first-save-result.json>')
+    const voiceCapture = await captureSettingsGeometry('voice', {
       section: voicePaneSelector,
       fieldset: null,
       control: 'li.settings-observed-row',
       expectedControlCount: 13,
       saveButton: null,
       status: '[role="status"]',
+      expectedTheme: evidence.reads.devicePreferences.body.effectiveTheme ?? undefined,
+      expectedDensity: evidence.reads.devicePreferences.body.requested.density,
+      theme: 'dark',
+      systemDark,
+      systemDarkSource: 'carried from the fresh-root first-save capture (native appearance before the requested theme was applied)',
+      focus: { present: ['添加词汇'], absent: ['添加词汇按钮'] },
     })
+    evidence.reads.voiceGeometry = voiceCapture.rows
+    evidence.reads.visual = voiceCapture.visual
     const allowedVoiceWrites = phaseWritePaths.voice
     assert.equal(requests.filter(request => request.method !== 'GET' && request.method !== 'HEAD'
       && !allowedVoiceWrites.includes(request.pathname)).length, 0, 'voice phase must not issue unplanned non-GET requests')
@@ -628,28 +872,193 @@ try {
     // composer-only (page.tsx gates it on composerSurface), so it never appears inside settings.
     await click('button[aria-label="知识中心"]')
     await waitFor("!!document.querySelector('section[aria-label=\"知识中心\"]')")
+    await waitFor("document.querySelector('section[aria-label=\"知识中心\"] h1')?.textContent === '知识中心'")
 
-    // Authoritative read first. On the packaged acceptance path the app is signed out and
-    // `/.sage/state` is identity-gated (`identity-route-gate.ts` exempts only login/logout/
-    // bootstrap/device-preferences; ADR-0384 added preferences). The knowledge readout rides the
-    // state envelope, so a denial here is an acceptance blocker — not a knowledge-store failure.
+    // The four QDR.OBS02 row controls below are local UI state; none of them needs the state
+    // read. Collect them before `/.sage/state` is touched, so the signed-out acceptance root can
+    // still produce their evidence.
+    const shell = await evaluate(`(() => {
+      const page = document.querySelector('section[aria-label="知识中心"]')
+      return {
+        heading: page.querySelector('h1')?.textContent ?? null,
+        tablist: !!page.querySelector('[role=tablist][aria-label="知识视图"]'),
+        tabs: [...page.querySelectorAll('[role=tab][aria-label]')].map(tab => tab.getAttribute('aria-label')),
+        refresh: !!page.querySelector('button[aria-label="刷新"]'),
+        feedback: !!page.querySelector('button[aria-label="问题反馈"]'),
+        search: !!page.querySelector('input[aria-label="搜索知识库"]'),
+        tools: !!page.querySelector('.page-tools[aria-label="知识库工具"]'),
+        createButton: !!page.querySelector('button[aria-label="创建知识库"]'),
+        filterButton: !!page.querySelector('button[aria-label="全部工作区"]'),
+      }
+    })()`)
+    assert.equal(shell.heading, '知识中心')
+    assert.equal(shell.tablist, true)
+    assert.deepEqual(shell.tabs, ['知识库', 'Repo Wiki'])
+    assert.equal(shell.refresh, true)
+    assert.equal(shell.feedback, true)
+    assert.equal(shell.search, true)
+    assert.equal(shell.tools, true)
+    assert.equal(shell.createButton, true)
+    assert.equal(shell.filterButton, true)
+    evidence.reads.knowledgeShell = shell
+
+    // knowledge.create.open: the button is always present; it opens a local dialog.
+    await click('button[aria-label="创建知识库"]')
+    await waitFor("!!document.querySelector('[role=dialog][aria-label=\"创建知识库\"]')")
+    const createShell = await evaluate(`(() => {
+      const dialog = document.querySelector('[role=dialog][aria-label="创建知识库"]')
+      return {
+        heading: dialog.querySelector('header strong')?.textContent ?? null,
+        nameInput: !!dialog.querySelector('input[aria-label="知识库名称"]'),
+        scopes: [...dialog.querySelectorAll('input[type=radio]')].map(input => input.getAttribute('aria-label')),
+        close: !!dialog.querySelector('button[aria-label="关闭"]'),
+        cancel: !!dialog.querySelector('button[aria-label="取消"]'),
+        create: !!dialog.querySelector('button[aria-label="创建"]'),
+        createDisabled: dialog.querySelector('button[aria-label="创建"]')?.disabled ?? null,
+      }
+    })()`)
+    assert.equal(createShell.heading, '创建知识库')
+    assert.equal(createShell.nameInput, true)
+    assert.deepEqual(createShell.scopes, ['用户', '工作区'])
+    assert.equal(createShell.close, true)
+    assert.equal(createShell.cancel, true)
+    assert.equal(createShell.create, true)
+    assert.equal(createShell.createDisabled, true)
+
+    // knowledge.create.workspace: the workspace scope opens a local menu. On the signed-out
+    // acceptance root the workspaces prop is `[]` (it rides the same state read), so the named
+    // empty note is the observable branch; a read state must instead list every workspace.
+    await click('[role=dialog][aria-label="创建知识库"] input[aria-label="工作区"]')
+    await waitFor("document.querySelector('[role=dialog][aria-label=\"创建知识库\"] button[aria-label=\"选择工作区\"]') !== null")
+    await click('[role=dialog][aria-label="创建知识库"] button[aria-label="选择工作区"]')
+    await waitFor("!!document.querySelector('[role=dialog][aria-label=\"创建知识库\"] [role=menu][aria-label=\"工作区列表\"]')")
+    const workspaceMenu = await evaluate(`(() => {
+      const dialog = document.querySelector('[role=dialog][aria-label="创建知识库"]')
+      const menu = dialog.querySelector('[role=menu][aria-label="工作区列表"]')
+      return {
+        scopeWorkspace: dialog.querySelector('input[aria-label="工作区"]')?.checked ?? null,
+        menuOpen: !!menu,
+        empty: menu?.textContent.includes('暂无工作区') ?? null,
+        options: menu ? [...menu.querySelectorAll('[role=menuitemcheckbox]')].map(item => item.getAttribute('aria-label')) : [],
+        createDisabled: dialog.querySelector('button[aria-label="创建"]')?.disabled ?? null,
+      }
+    })()`)
+    assert.equal(workspaceMenu.scopeWorkspace, true)
+    assert.equal(workspaceMenu.menuOpen, true)
+    assert.equal(workspaceMenu.createDisabled, true, 'workspace scope without a selection must keep 创建 disabled')
+    assert.equal(workspaceMenu.empty === true ? workspaceMenu.options.length === 0 : workspaceMenu.options.length > 0, true)
+
+    // knowledge.create.ready: a name in user scope turns the local create button on; the click
+    // stops at the named not-wired notice (no store provider, no network write).
+    await click('[role=dialog][aria-label="创建知识库"] input[aria-label="用户"]')
+    await waitFor("!document.querySelector('[role=dialog][aria-label=\"创建知识库\"] [role=menu][aria-label=\"工作区列表\"]')")
+    await click('[role=dialog][aria-label="创建知识库"] input[aria-label="知识库名称"]')
+    const knowledgeName = 'acceptance-knowledge'
+    await send('Input.insertText', { text: knowledgeName })
+    await waitFor(`document.querySelector('[role=dialog][aria-label="创建知识库"] input[aria-label="知识库名称"]').value === ${JSON.stringify(knowledgeName)}`)
+    const ready = await evaluate(`(() => {
+      const dialog = document.querySelector('[role=dialog][aria-label="创建知识库"]')
+      return {
+        userScope: dialog.querySelector('input[aria-label="用户"]')?.checked ?? null,
+        name: dialog.querySelector('input[aria-label="知识库名称"]')?.value ?? null,
+        createDisabled: dialog.querySelector('button[aria-label="创建"]')?.disabled ?? null,
+      }
+    })()`)
+    assert.equal(ready.userScope, true)
+    assert.equal(ready.name, knowledgeName)
+    assert.equal(ready.createDisabled, false)
+    await click('[role=dialog][aria-label="创建知识库"] button[aria-label="创建"]')
+    await waitFor("document.querySelector('[role=dialog][aria-label=\"创建知识库\"] p[role=status].knowledge-dialog-notice')?.textContent.includes('创建尚未接通')")
+    const createNotice = await evaluate("document.querySelector('[role=dialog][aria-label=\"创建知识库\"] p[role=status].knowledge-dialog-notice')?.textContent ?? null")
+    assert.match(createNotice, /创建尚未接通/)
+    evidence.reads.knowledgeRows = {
+      'knowledge.create.open': createShell,
+      'knowledge.create.workspace': workspaceMenu,
+      'knowledge.create.ready': { ...ready, notice: createNotice },
+    }
+    await click('[role=dialog][aria-label="创建知识库"] button[aria-label="关闭"]')
+    await waitFor("!document.querySelector('[role=dialog][aria-label=\"创建知识库\"]')")
+
+    // knowledge.workspace-filter.open: the page-level filter menu is local; it opens with the
+    // default option and closes on selection.
+    await click('button[aria-label="全部工作区"]')
+    await waitFor("!!document.querySelector('[role=menu][aria-label=\"工作区筛选\"]')")
+    const filterMenu = await evaluate(`(() => {
+      const menu = document.querySelector('[role=menu][aria-label="工作区筛选"]')
+      return {
+        menuOpen: !!menu,
+        options: menu ? [...menu.querySelectorAll('[role=menuitemradio]')].map(item => item.textContent) : [],
+        selected: menu ? [...menu.querySelectorAll('[role=menuitemradio]')].filter(item => item.getAttribute('aria-checked') === 'true').map(item => item.textContent) : [],
+      }
+    })()`)
+    assert.equal(filterMenu.menuOpen, true)
+    assert.equal(filterMenu.options[0], '全部工作区')
+    assert.deepEqual(filterMenu.selected, ['全部工作区'])
+    await click('[role=menu][aria-label="工作区筛选"] [role=menuitemradio]')
+    await waitFor("!document.querySelector('[role=menu][aria-label=\"工作区筛选\"]')")
+    evidence.reads.knowledgeRows['knowledge.workspace-filter.open'] = { ...filterMenu, closed: true }
+
+    // Last: the authoritative state read. The knowledge readout rides `/.sage/state`; on the
+    // signed-out acceptance root that route is identity-gated (`index.ts` exempts only login/
+    // logout/bootstrap/device-preferences; ADR-0384 added preferences). A denial is recorded as
+    // a known condition, not a phase failure: the four rows above do not need it.
     const fetched = await evaluate(`fetch('/.sage/state',{cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))`)
     assert.equal(fetched.status, 200)
     const body = fetched.body
-    const readout = body !== null && typeof body === 'object'
+    const denial = body !== null && typeof body === 'object'
+      && typeof body.code === 'string' && body.stage === 'identity'
+    const knowledgeSlot = body !== null && typeof body === 'object'
       && body.readout !== null && typeof body.readout === 'object'
       && body.readout.knowledge !== undefined
       ? body.readout.knowledge
       : undefined
-    evidence.reads.knowledgeState = readout === undefined
+    const readout = knowledgeSlot !== null && typeof knowledgeSlot === 'object'
+      && (knowledgeSlot.state === 'read' || knowledgeSlot.state === 'unavailable')
+      ? knowledgeSlot
+      : undefined
+    const knowledgeMalformed = knowledgeSlot !== undefined && readout === undefined
+    const stateWorkspaces = body !== null && typeof body === 'object'
+      && body.workspaces !== null && typeof body.workspaces === 'object'
+      && body.workspaces.state === 'read'
+      ? body.workspaces.entries.map(entry => entry.title)
+      : null
+    evidence.reads.knowledgeState = knowledgeSlot === undefined
       ? {
         status: fetched.status,
+        identityBlocked: denial,
+        noKnowledgeSlot: !denial,
         code: typeof body?.code === 'string' ? body.code : null,
         stage: typeof body?.stage === 'string' ? body.stage : null,
       }
-      : { status: fetched.status, knowledge: readout }
+      : knowledgeMalformed
+        ? { status: fetched.status, identityBlocked: denial, malformed: true, value: knowledgeSlot }
+        : { status: fetched.status, identityBlocked: denial, knowledge: readout }
+    if (knowledgeMalformed) throw new Error('state read carried a malformed knowledge slot')
 
-    // Read the pane only after the authoritative DTO, so a state mismatch is visible as data.
+    // Only the four state-independent rows belong to this EA batch. `entry` and `empty` need a
+    // readable `readout.knowledge`; record them as pending with the actual blocker instead of
+    // letting a green phase imply they were verified.
+    const readoutReadable = readout !== undefined && readout.state === 'read'
+    if (!readoutReadable) {
+      const why = denial
+        ? '需要 /.sage/state 可读；验收链无登录步骤。'
+        : `需要 knowledge readout 为 read；当前为 ${readout === undefined ? 'absent' : readout.state}${readout?.reason ? `（${readout.reason}）` : ''}。`
+      evidence.reads.knowledgePending = ['knowledge.entry', 'knowledge.empty']
+      evidence.reads.knowledgeBlockers = {
+        'knowledge.entry': why,
+        'knowledge.empty': why,
+      }
+    }
+    if (stateWorkspaces === null) {
+      evidence.reads.knowledgeRows['knowledge.create.workspace'].blocker = denial
+        ? 'workspace 选项需要 /.sage/state 可读；验收链无登录步骤，本次只观察到「暂无工作区」支路。'
+        : 'workspace 选项需要 workspaces 可读；本次未观察到完整列表。'
+    } else {
+      assert.deepEqual(workspaceMenu.options, stateWorkspaces.map(title => `工作区选项 ${title}`))
+      assert.deepEqual(filterMenu.options, ['全部工作区', ...stateWorkspaces])
+      evidence.reads.knowledgeRows['knowledge.create.workspace'].workspacesObserved = stateWorkspaces
+    }
+
     const pane = await evaluate(`(() => {
       const page = document.querySelector('section[aria-label="知识中心"]')
       if (!page) return null
@@ -664,46 +1073,40 @@ try {
         hasEmpty: page.textContent.includes('暂无知识库'),
         hasUnavailable: page.textContent.includes('知识库服务未接通'),
         statusText: page.querySelector('.empty-card p[role="status"]')?.textContent ?? null,
-        tabs: [...page.querySelectorAll('[role="tab"]')].map(tab => tab.getAttribute('aria-label')),
-        repoWikiConfig: page.querySelector('section.repo-wiki-config') !== null,
       }
     })()`)
     evidence.reads.knowledgePane = pane
     assert.notEqual(pane, null, 'knowledge centre section must render')
 
     if (readout === undefined) {
-      // The state route answered a denial or carried no knowledge slot. Record the exact refusal
-      // and the pane's actual fallback; do not pretend the empty store was observed.
-      assert.equal(pane.hasUnavailable, true, 'a blocked state must render the named fallback')
-      assert.equal(pane.hasEmpty, false, 'a blocked state must not be worded as an empty store')
-      throw new Error(
-        `knowledge read is unavailable on the acceptance path: ${evidence.reads.knowledgeState.code ?? 'no-readout'}`
-        + `/${evidence.reads.knowledgeState.stage ?? 'unknown'} — the empty/base states cannot be verified until the state read is admitted`,
-      )
-    }
-
-    assert.ok(readout.state === 'read' || readout.state === 'unavailable', 'readout.knowledge must be read or unavailable')
-    if (readout.state === 'unavailable') {
-      assert.equal(pane.hasUnavailable, true, 'store-unavailable must render the named reason')
-      assert.equal(pane.hasEmpty, false, 'store-unavailable must not be worded as an empty store')
-      assert.equal(pane.rows.length, 0)
-      assert.equal(pane.hasList, false)
-    } else if (readout.bases.length === 0) {
-      assert.equal(pane.hasEmpty, true, 'an empty index must render 暂无知识库')
-      assert.equal(pane.hasUnavailable, false, 'an empty index must not render 未接通')
-      assert.equal(pane.rows.length, 0)
-      assert.equal(pane.hasList, false)
+      // Known condition: the state read is denied. Record the pane's fallback wording; do not
+      // assert it. Labelling an identity denial as store-unavailable is a separate product defect.
+      assert.equal(pane.hasEmpty, false, 'an identity-blocked state must not be worded as an empty store')
+      if (!denial) throw new Error('state read carried no knowledge slot without an identity denial')
     } else {
-      assert.equal(pane.hasEmpty, false, 'a populated index must not render 暂无知识库')
-      assert.equal(pane.hasUnavailable, false, 'a populated index must not render 未接通')
-      assert.equal(pane.rows.length, readout.bases.length)
-      assert.deepEqual(pane.rows.map(row => row.id), readout.bases.map(base => base.baseId))
-      assert.deepEqual(pane.rows.map(row => row.name), readout.bases.map(base => base.name))
-      assert.deepEqual(pane.rows.map(row => row.path), readout.bases.map(base => base.path))
+      assert.ok(readout.state === 'read' || readout.state === 'unavailable', 'readout.knowledge must be read or unavailable')
+      if (readout.state === 'unavailable') {
+        assert.equal(pane.hasUnavailable, true, 'store-unavailable must render the named reason')
+        assert.equal(pane.hasEmpty, false, 'store-unavailable must not be worded as an empty store')
+        assert.equal(pane.rows.length, 0)
+        assert.equal(pane.hasList, false)
+      } else if (readout.bases.length === 0) {
+        assert.equal(pane.hasEmpty, true, 'an empty index must render 暂无知识库')
+        assert.equal(pane.hasUnavailable, false, 'an empty index must not render 未接通')
+        assert.equal(pane.rows.length, 0)
+        assert.equal(pane.hasList, false)
+      } else {
+        assert.equal(pane.hasEmpty, false, 'a populated index must not render 暂无知识库')
+        assert.equal(pane.hasUnavailable, false, 'a populated index must not render 未接通')
+        assert.equal(pane.rows.length, readout.bases.length)
+        assert.deepEqual(pane.rows.map(row => row.id), readout.bases.map(base => base.baseId))
+        assert.deepEqual(pane.rows.map(row => row.name), readout.bases.map(base => base.name))
+        assert.deepEqual(pane.rows.map(row => row.path), readout.bases.map(base => base.path))
+      }
     }
 
-    // Repo Wiki half: the shell and the DTO projection. The current UI does not render the
-    // project rows, so this phase asserts the shell, not an invented project list.
+    // Repo Wiki half: the shell is local and renders in every state. The DTO projection is
+    // recorded only when the state read produced one; the current UI does not render project rows.
     await click('button[role="tab"][aria-label="Repo Wiki"]')
     await waitFor("document.querySelector('section.repo-wiki-config') !== null")
     evidence.reads.knowledgeRepoWiki = await evaluate(`(() => {
@@ -711,13 +1114,15 @@ try {
       return {
         config: !!page.querySelector('section.repo-wiki-config'),
         directory: !!page.querySelector('aside.repo-wiki-directory'),
-        filters: [...page.querySelectorAll('[aria-label="Repo Wiki 筛选"] button')].map(node => node.textContent),
+        filters: [...page.querySelectorAll('[aria-label="Repo Wiki 筛选"] > button')].map(node => node.textContent),
       }
     })()`)
     assert.equal(evidence.reads.knowledgeRepoWiki.config, true)
     assert.equal(evidence.reads.knowledgeRepoWiki.directory, true)
     assert.deepEqual(evidence.reads.knowledgeRepoWiki.filters, ['全部', '已生成', '未生成'])
-    evidence.reads.knowledgeRepoWiki.projects = readout.repoWiki?.projects ?? []
+    evidence.reads.knowledgeRepoWiki.projects = readout !== undefined && readout.state === 'read'
+      ? readout.repoWiki.projects
+      : null
 
     // Restore the knowledge tab and capture the three acceptance widths.
     await click('button[role="tab"][aria-label="知识库"]')
