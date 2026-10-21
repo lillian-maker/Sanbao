@@ -8802,7 +8802,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "Sage 入口=账号菜单 → 外观与显示；ui/applicationService/electronAcceptance 依 live 读数与 tracked 证据核验；hostIntegration/visualAcceptance 仍 pending。"
+          "Sage 入口=账号菜单 → 外观与显示；ui/applicationService/electronAcceptance 依 live 读数与 tracked 证据核验；visualAcceptance 仍 pending。"
         ]
       }
     },
@@ -8906,7 +8906,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。hostIntegration/visualAcceptance 仍 pending。"
+          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
         ]
       }
     },
@@ -9010,7 +9010,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。hostIntegration/visualAcceptance 仍 pending。"
+          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
         ]
       }
     },
@@ -9114,7 +9114,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。hostIntegration/visualAcceptance 仍 pending。"
+          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
         ]
       }
     },
@@ -9218,7 +9218,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。hostIntegration/visualAcceptance 仍 pending。"
+          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
         ]
       }
     },
@@ -9322,7 +9322,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。hostIntegration/visualAcceptance 仍 pending。"
+          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
         ]
       }
     },
@@ -9426,7 +9426,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。hostIntegration/visualAcceptance 仍 pending。"
+          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
         ]
       }
     },
@@ -9530,7 +9530,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。hostIntegration/visualAcceptance 仍 pending。"
+          "弹层观察按 Sage 真实形态重述（ADR-0283 D2/D3）：控件存在 + 选项集 + 权威值 + 保存/回读；macOS 原生 select 弹层无法被 CDP 驱动（DMG note 十二追加）。visualAcceptance 仍 pending。"
         ]
       }
     },

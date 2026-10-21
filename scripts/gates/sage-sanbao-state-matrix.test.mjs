@@ -7,6 +7,7 @@ import {
   MATRIX_REL_PATH,
   ROUTE_MATRIX_REL_PATH,
   deriveSummary,
+  gitTrackedEvidenceChecker,
   routeKeysFromAuthorityMatrix,
   validateMatrix,
 } from './sage-sanbao-state-matrix.mjs'
@@ -189,6 +190,53 @@ test('allows integrated only after all five dimensions have tracked evidence', (
   refreshSummary(matrix)
   assert.deepEqual(validateMatrix(matrix, options), [])
   assertIssue(matrix, 'initial-integrated-count', { requireInitialZero: true })
+})
+
+// ADR-0379 D5. The fixtures start from a real tracked row whose hostIntegration is
+// not-applicable, so the positive case exercises the same shape the matrix actually carries —
+// a fixture-only shape could be green while the real row still fails.
+function integratedRowWithHostNotApplicable(mutate = () => {}) {
+  const matrix = clone()
+  const row = matrix.states.find(item => item.delivery.hostIntegration.status === 'not-applicable')
+  assert.ok(row, 'the tracked matrix must carry a not-applicable dimension for these fixtures')
+  row.delivery.applicability = 'required'
+  row.delivery.ui = { status: 'verified', evidenceRefs: trackedEvidence('ui') }
+  row.delivery.applicationService = {
+    status: 'verified',
+    routeRefs: [routeKeys.values().next().value],
+    evidenceRefs: trackedEvidence('application-service'),
+  }
+  row.delivery.hostIntegration = structuredClone(row.delivery.hostIntegration)
+  mutate(row.delivery.hostIntegration)
+  row.delivery.electronAcceptance = { status: 'verified', evidenceRefs: trackedEvidence('electron') }
+  row.delivery.visualAcceptance = { status: 'verified', evidenceRefs: trackedEvidence('visual') }
+  row.delivery.integrationStatus = 'integrated'
+  row.delivery.blockers = []
+  refreshSummary(matrix)
+  return { matrix, stateId: row.sourceStateId }
+}
+
+test('D5: a not-applicable dimension with a tracked ref and rationale passes', () => {
+  const { matrix, stateId } = integratedRowWithHostNotApplicable()
+  const issues = validateMatrix(matrix, { ...options, isTrackedEvidence: gitTrackedEvidenceChecker(repoRoot) })
+  assert.deepEqual(issues.filter(issue => issue.stateId === stateId), [])
+})
+
+test('D5: a not-applicable dimension without a decision ref fails', () => {
+  const { matrix } = integratedRowWithHostNotApplicable(host => { delete host.notApplicableDecisionRef })
+  assertIssue(matrix, 'integrated-with-unverified-dimension')
+})
+
+test('D5: a not-applicable dimension with an untracked decision ref fails', () => {
+  const { matrix } = integratedRowWithHostNotApplicable(host => {
+    host.notApplicableDecisionRef = 'docs/adr/ADR-0000-untracked-negative-fixture.md'
+  })
+  assertIssue(matrix, 'integrated-with-unverified-dimension', { isTrackedEvidence: gitTrackedEvidenceChecker(repoRoot) })
+})
+
+test('D5: a not-applicable dimension with an empty rationale fails', () => {
+  const { matrix } = integratedRowWithHostNotApplicable(host => { host.notApplicableRationale = '' })
+  assertIssue(matrix, 'integrated-with-unverified-dimension')
 })
 
 // T4 (2026-10-20): the delivery matrix and the route authority matrix contradicted each

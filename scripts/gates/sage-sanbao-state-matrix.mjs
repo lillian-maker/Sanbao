@@ -155,6 +155,18 @@ function expectedPrototypeStatus(rawStatus) {
   return null
 }
 
+// ADR-0379 D5: a dimension satisfies the completion formula when it is verified, or when it is
+// not-applicable with its own tracked decision ref and a non-empty rationale. The ref lives on
+// the dimension, not on delivery: delivery.notApplicableDecisionRef belongs to
+// applicability=not-applicable rows (ADR-0283), and an integrated row must be required.
+function dimensionSatisfiesCompletion(value, options) {
+  if (value?.status === 'verified') return true
+  if (value?.status !== 'not-applicable') return false
+  if (typeof value.notApplicableDecisionRef !== 'string' || !value.notApplicableDecisionRef) return false
+  if (typeof options.isTrackedEvidence === 'function' && !options.isTrackedEvidence(value.notApplicableDecisionRef)) return false
+  return typeof value.notApplicableRationale === 'string' && value.notApplicableRationale.length > 0
+}
+
 export function validateMatrix(matrix, options = {}) {
   const issues = []
   if (!matrix || typeof matrix !== 'object') return [{ code: 'invalid-matrix', detail: 'matrix must be an object' }]
@@ -262,7 +274,7 @@ export function validateMatrix(matrix, options = {}) {
     if (delivery.integrationStatus === 'integrated') {
       if (delivery.applicability !== 'required') push(issues, 'integrated-not-required', stateId, `${delivery.applicability}`)
       for (const dimension of REQUIRED_DIMENSIONS) {
-        if (delivery[dimension]?.status !== 'verified') push(issues, 'integrated-with-unverified-dimension', stateId, `${dimension}:${delivery[dimension]?.status}`)
+        if (!dimensionSatisfiesCompletion(delivery[dimension], options)) push(issues, 'integrated-with-unverified-dimension', stateId, `${dimension}:${delivery[dimension]?.status}`)
       }
     }
     if (delivery.applicationService?.status === 'blocked' && delivery.integrationStatus === 'integrated') {

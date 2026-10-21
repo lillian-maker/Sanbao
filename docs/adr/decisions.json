@@ -13439,7 +13439,7 @@
         },
         {
           "id": "D5",
-          "text": "完成公式接受 not-applicable 维：某维满足条件当且仅当 status=verified，或 status=not-applicable 且该行有 tracked notApplicableDecisionRef 与非空 notApplicableRationale。",
+          "text": "完成公式接受 not-applicable 维：某维满足条件当且仅当 status=verified，或 status=not-applicable 且该维度的 notApplicableDecisionRef 是 tracked 文件、notApplicableRationale 非空。ref 落在维度上（delivery.<dimension>），不落在 delivery 级——integrated 行必为 required，delivery 级 ref 描述的是该行并不处于的状态，且一行可有多个 N/A 维、决策可能不同。",
           "constraints": [
             "closes the contradiction between D2 and the integrated dimension check at sage-sanbao-state-matrix.mjs:262-266",
             "does not loosen the ADR-0283 bar for not-applicable",
