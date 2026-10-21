@@ -111,8 +111,8 @@
       },
       "ui": {
         "not-applicable": 3,
-        "pending": 48,
-        "verified": 155
+        "pending": 64,
+        "verified": 139
       },
       "applicationService": {
         "blocked": 195,
@@ -5022,17 +5022,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t03",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-workspace-form.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "test",
               "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -5055,6 +5055,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "组级行：组内 2 个叶全部 verified/not-applicable，本行状态由叶状态派生；证据引用为组内叶的验证 spec 去重集合",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
@@ -5099,32 +5100,32 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/session-region-bridge.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -5147,6 +5148,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "group expanded 3/3 leaves implementing (preview.html / terminal.entry / sidepanel.entry); desktop-labelling and layout/tab behaviors of the workbench were not observed and stay registered; the side-panel click path remains unverified",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
@@ -5264,17 +5266,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -5297,6 +5299,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "group expanded 1/1 leaf implementing (review summary); pinned/floating and per-group expansion leaves are not observed yet",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
@@ -5408,12 +5411,12 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -5436,6 +5439,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "group expanded 1/1 leaf implementing (context menu); keyboard selection, detail and empty-search leaves are not observed yet",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
@@ -7089,17 +7093,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/session-channel.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -7122,6 +7126,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "group expanded 1/1 leaf implementing (context usage); compaction and side-chat inheritance leaves are not observed yet",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
@@ -7367,22 +7372,22 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/session-channel.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -7405,6 +7410,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "group expanded 2/2 leaves implementing (reply completed/actions); thinking detail and process grouping are not observed leaves yet",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
@@ -7831,17 +7837,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -7864,6 +7870,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "group expanded 1/1 leaf implementing (output.html); grouping, hover preview and plan-file de-dup were not observed as leaves — the group stays non-exhaustive",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
@@ -7981,17 +7988,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
         "applicability": "unreviewed",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/artifact-preview.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "test",
               "ref": "apps/sage-shell/test/artifact-window.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -8014,6 +8021,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "组未展开（账本无叶）；逆向 8-格式描述符表对照落装：office/binary 拒绝具名且卡上标签「原格式预览尚未接通／不支持预览」；文本族 too-large 具名 artifact-too-large（不泄漏 bridge 码）；工作区文件/图片字节显示随真实产物自然验证；批注流无 provider（不装）",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
         ]
@@ -8440,17 +8448,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
         "applicability": "required",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/input-selections.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -8473,6 +8481,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "技能入口已实现：session-region 断言只读技能清单渲染（来源/可选用或仅模型可调用标签）与 select/clear 经 bridge 精确载荷；input-selections.spec 断言挂载清单投影、选择校验与单请求携带。",
           "原产品「搜索框+子菜单」形态未复刻（Sage 为清单+chip）；搜索过滤、执行、禁用态无断言；真实服务链（applicationService）仍 blocked，hostIntegration/visualAcceptance 仍 pending。"
         ]
@@ -10763,17 +10772,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
         "applicability": "required",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/input-selections.spec.ts",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -10796,6 +10805,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "插件入口已实现：session-region 断言只读插件清单渲染（已挂载·版本）与 select/clear 经 bridge；未接线组合时以单行如实说明、不以空列表冒充；input-selections.spec 断言插件行的挂载投影。",
           "原产品「搜索框+四项+管理/探索入口」形态未复刻；搜索过滤与市场入口无实现断言；真实服务链（applicationService）仍 blocked，hostIntegration/visualAcceptance 仍 pending。"
         ]
@@ -10988,17 +10998,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t12",
         "applicability": "required",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -11021,6 +11031,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "the Repo Wiki tab renders the 全部/已生成 filter pair; the data area stays the named not-wired note (no fabricated generated-empty); no knowledge/sites provider exists — the data area shows the named not-wired state (never an empty list); the real store/publish chain needs its own provider ticket; applicationService/hostIntegration/visualAcceptance still pending"
         ]
       }
@@ -14602,17 +14613,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "required",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -14635,6 +14646,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "the 发送消息 row reproduces the observed command and description; the combo-menu state (Enter selected / ⌘ Enter, QB18-03) is not rendered — the local key-binding store is unassembled (T13 sub-batch 4), so the row carries the honest 未接线 state."
         ]
       }
@@ -14836,17 +14848,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "required",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -14869,6 +14881,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "the observed 音色 menu enumeration (QB18-06, seven voices) is recorded in the capture; the menu itself is not rendered — the local voice-preference store is unassembled, so the row carries the honest 未接线 state."
         ]
       }
@@ -14914,17 +14927,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "required",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -14947,6 +14960,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "the observed 速度 menu (QB18-07) is recorded; not rendered — voice-preference store unassembled (named)."
         ]
       }
@@ -14992,17 +15006,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "required",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -15025,6 +15039,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "the observed 纪要时长 menu (QB18-08) is recorded; not rendered — voice-preference store unassembled (named)."
         ]
       }
@@ -15070,17 +15085,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
         "applicability": "required",
         "ui": {
-          "status": "verified",
+          "status": "pending",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
+              "countsAsVerification": false
             }
           ]
         },
@@ -15103,6 +15118,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
           "the observed 输入设备 menu (QB19-01) is a machine-local snapshot by nature; no device selection is offered — the voice-preference store is unassembled (named)."
         ]
       }

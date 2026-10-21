@@ -83,6 +83,29 @@ describe('desktop settings appearance view', () => {
     expect(container.querySelector('[role="status"]')?.textContent).toContain(initial.savedAt)
   })
 
+  it('renders the real option sets for the three D3 open rows (theme / language / iconAppearance)', async () => {
+    // Option sets of record: DEVICE_PREFERENCE_OPTIONS (device-preferences.ts:64) rendered with
+    // OPTION_LABELS (settings-view.tsx:100). Rendering order follows the options tuple, so
+    // `theme` is light/dark/system — not the Qoder observation order (auto/light/dark).
+    const controller = createDevicePreferencesController({
+      root: null,
+      createSignal: signal,
+      fetcher: async () => Response.json(initial),
+    })
+    const container = await mount(controller)
+    const optionsOf = (name: string): { readonly values: readonly string[], readonly labels: readonly string[] } => {
+      const select = container.querySelector<HTMLSelectElement>(`select[name="${name}"]`)
+      if (select === null) throw new Error(`missing select ${name}`)
+      return {
+        values: [...select.options].map(option => option.value),
+        labels: [...select.options].map(option => option.textContent),
+      }
+    }
+    expect(optionsOf('theme')).toEqual({ values: ['light', 'dark', 'system'], labels: ['浅色', '深色', '跟随系统'] })
+    expect(optionsOf('language')).toEqual({ values: ['zh', 'en'], labels: ['中文', 'English'] })
+    expect(optionsOf('iconAppearance')).toEqual({ values: ['system', 'light', 'dark'], labels: ['跟随系统', '浅色', '深色'] })
+  })
+
   it('submits all eight values, then displays only the GET readback', async () => {
     let authority = initial
     const posts: DevicePreferenceValues[] = []
