@@ -22,6 +22,7 @@ import {
   type CopyPlan,
   type ProfileManifest,
 } from './layout.js'
+import { normalizeInstalledProfile } from './installed-profile-normalization.js'
 import {
   RUNTIME_ARTIFACT_ATTESTATION_FILE,
   createRuntimeArtifactAttestation,
@@ -360,9 +361,24 @@ export async function writeActivePointer(paths: SagePaths, input: {
 }
 
 /** Install profile dependencies with pnpm inside a stage, never an active generation. */
+/**
+ * The developer path's install. It must produce the SAME installed bytes as the packaging chain,
+ * because those bytes feed `artifactSetDigest` → `runtimeDescriptorDigest`, which is half of the
+ * exact pair the shipped compatibility matrix pins.
+ *
+ * Two flags are load-bearing, not stylistic:
+ * - `--prod`: the packaging chain installs production dependencies only; a dev root that also
+ *   carries devDependencies observes a different digest.
+ * - `--ignore-scripts`: `@deepseek-ai/dsh-subprocess-local`'s postinstall creates a
+ *   package-local `.bin` link that the packaging chain never has. (The spawn-helper it would
+ *   chmod is already 0755 in the prebuilt payload.)
+ *
+ * Skipping scripts for every dependency is the packaging chain's existing, shipped behaviour —
+ * this makes the dev path agree with it rather than introducing a new policy.
+ */
 export function defaultInstall(profileDir: string): Promise<void> {
   return new Promise((resolve, reject) => {
-    const child = spawn('pnpm', ['install', '--dir', profileDir, '--frozen-lockfile'], {
+    const child = spawn('pnpm', ['install', '--dir', profileDir, '--prod', '--frozen-lockfile', '--ignore-scripts'], {
       cwd: profileDir,
       // stdout 直通终端：数分钟的 install 必须可观测，「在干活」与「卡住」不得同形。
       stdio: ['ignore', 'inherit', 'pipe'],
@@ -374,8 +390,19 @@ export function defaultInstall(profileDir: string): Promise<void> {
       reject(new Error(`sage shell: pnpm install failed to start: ${error.message}`))
     })
     child.once('close', (code) => {
-      if (code === 0) resolve()
-      else reject(new Error(`sage shell: pnpm install failed with ${String(code)}: ${stderr.trim()}`))
+      if (code !== 0) {
+        reject(new Error(`sage shell: pnpm install failed with ${String(code)}: ${stderr.trim()}`))
+        return
+      }
+      // Normalize in the same step as the install: a profile that was normalized later could be
+      // observed (and attested) in between, and the digest would then describe bytes nobody
+      // ships.
+      try {
+        normalizeInstalledProfile(join(profileDir, 'node_modules'))
+        resolve()
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)))
+      }
     })
   })
 }

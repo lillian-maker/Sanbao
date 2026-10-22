@@ -229,7 +229,10 @@ describe('materializeProfile', () => {
 
     expect(spawn).toHaveBeenCalledTimes(1)
     const [, firstArgs, firstOptions] = spawn.mock.calls[0] as [string, string[], { cwd: string }]
-    expect(firstArgs).toEqual(['install', '--dir', firstOptions.cwd, '--frozen-lockfile'])
+    // `--prod --ignore-scripts` are load-bearing, not cosmetic: they make the developer install
+    // produce the same installed bytes as the packaging chain, which is what keeps
+    // artifactSetDigest (and therefore the pinned compatibility pair) identical across both roots.
+    expect(firstArgs).toEqual(['install', '--dir', firstOptions.cwd, '--prod', '--frozen-lockfile', '--ignore-scripts'])
     expect(firstOptions.cwd).toMatch(new RegExp(`^${firstPaths.stagingDir.replace(/[.*+?^${}()|[\]\\]/gu, '\\$&')}/`))
     expect(existsSync(firstPaths.activeProfileFile)).toBe(false)
     expect(existsSync(generationProfileDir(firstPaths, 'outdated-first-generation'))).toBe(false)
