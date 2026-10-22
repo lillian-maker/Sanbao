@@ -9,6 +9,7 @@
 import type { SagePaths } from '../profile/paths.js'
 import { projectBusinessMatter, type BusinessMatter } from '../domain/business-matter.js'
 import {
+  BusinessMatterEventStoreError,
   openBusinessMatterEventStore,
   type BusinessMatterAppendResult,
   type BusinessMatterEventStore,
@@ -21,6 +22,19 @@ import {
   MATTER_STORE_MAX_PAYLOAD_BYTES,
   MATTER_STORE_MAX_STREAM_EVENTS,
 } from './matter-rehydrate-port.js'
+
+/**
+ * The store error's own named cause, as one stable string, or undefined for anything else.
+ *
+ * The name matters: `storage-boundary-violation/non-canonical-root` tells the user their data
+ * root is wrong (fixable, not retryable), while a generic `io-unavailable` tells them to try
+ * again — which can never work. The message is deliberately NOT carried: it can contain an
+ * absolute path.
+ */
+function matterStoreFailureOf(error: unknown): string | undefined {
+  if (!(error instanceof BusinessMatterEventStoreError)) return undefined
+  return error.reason === undefined ? error.code : `${error.code}/${error.reason}`
+}
 
 export type SessionPromptAttemptRehydrate =
   | { readonly matter: BusinessMatter; readonly current: boolean; readonly version: number }
@@ -48,6 +62,8 @@ export interface SessionPromptAttemptStorePort {
     readonly revisionId: string
   }) => SessionPromptAttemptRehydrate
   readonly revisionDigest: (matterId: string, revisionId: string) => string | undefined
+  /** Named cause of a failed open (`storage-boundary-violation/non-canonical-root`, …). */
+  readonly openFailure: () => string | undefined
   readonly appendAttempt: (request: {
     readonly matterId: string
     readonly expectedVersion: ExpectedVersion
@@ -69,6 +85,17 @@ export function createSessionPromptAttemptStore(
   let store: BusinessMatterEventStore | undefined
   let closed = false
 
+  /**
+   * Why the store could not be opened, kept instead of discarded.
+   *
+   * The store's own error names the cause (`storage-boundary-violation / non-canonical-root`,
+   * `unsafe-mode`, `schema-mismatch`, …). A bare `catch { return undefined }` erased that and
+   * made every downstream answer say `io-unavailable` — a code that invites a retry which can
+   * never succeed. Only the store's named code/reason survives here; its message (which may
+   * carry a path) does not.
+   */
+  let openFailure: string | undefined
+
   const opened = (): BusinessMatterEventStore | undefined => {
     if (closed) return undefined
     if (store !== undefined) return store
@@ -81,7 +108,8 @@ export function createSessionPromptAttemptStore(
         clock: options.clock ?? (() => new Date().toISOString()),
       })
       return store
-    } catch {
+    } catch (error) {
+      openFailure = matterStoreFailureOf(error)
       return undefined
     }
   }
@@ -103,6 +131,9 @@ export function createSessionPromptAttemptStore(
     appendRevision: (request) => {
       const database = opened()
       if (database === undefined) {
+        // The result shape stays exactly as the store defines it; the named cause travels
+        // through `openFailure()` instead of being forced into a field with different
+        // semantics (diagnostic is a structured object, not a code string).
         return { kind: 'blocked', reason: 'io-unavailable' }
       }
       return database.append({
@@ -146,6 +177,9 @@ export function createSessionPromptAttemptStore(
     appendAttempt: (request) => {
       const database = opened()
       if (database === undefined) {
+        // The result shape stays exactly as the store defines it; the named cause travels
+        // through `openFailure()` instead of being forced into a field with different
+        // semantics (diagnostic is a structured object, not a code string).
         return { kind: 'blocked', reason: 'io-unavailable' }
       }
       return database.appendWithCompatibilityEvidence({
@@ -155,6 +189,8 @@ export function createSessionPromptAttemptStore(
         events: request.events,
       }, request.evidence)
     },
+    /** The named cause of a failed open, or undefined when the store opened. */
+    openFailure: () => openFailure,
     close: () => {
       closed = true
       store?.close()

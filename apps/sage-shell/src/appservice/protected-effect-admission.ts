@@ -606,7 +606,10 @@ export async function admitProtectedEffect(input: {
 
   const preflightRequest: PreflightBoundRequest = { ...registryRequest, preflight }
   const persistenceStep = await checkStep(ports.persist, preflightRequest, isPersistenceFact)
-  if (!persistenceStep.ok) return failure(persistenceStep.state, 'persistence', correlation)
+  // The persist step can carry its own named cause (e.g. a store that could not open for a
+  // fixable reason). Forwarding it keeps "your data root is wrong" from arriving as a generic
+  // retryable unavailable.
+  if (!persistenceStep.ok) return failure(persistenceStep.state, 'persistence', correlation, persistenceStep.code)
   const persistence: ProtectedEffectPersistenceFact = {
     operationRef: persistenceStep.value.operationRef,
     dispatchRef: persistenceStep.value.dispatchRef,
