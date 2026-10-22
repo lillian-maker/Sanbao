@@ -14049,6 +14049,61 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0392",
+      "title": "ADR-0392 · 读取失败不得伪造事实：三态读取、fail-closed 写入与具名原因到达用户面",
+      "status": "accepted（2026-10-23）",
+      "date": "2026-10-23",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "读取区分 absent / read / unreadable 三态；只有文件不存在可以映射为空值，unreadable 折叠成空值是数据销毁的第一步。",
+          "constraints": [
+            "a read that succeeded but decoded lossily is unreadable, not read",
+            "byte-level round-trip verification is required before trusting decoded content"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "读取不可信时写路径 fail closed：拒绝写、不落盘、保留原文件；写失败本身要作为独立结果报出而非静默成功。",
+          "constraints": [
+            "do not warn-and-continue over an unreadable record",
+            "archive failure keeps the operation fail closed"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "损坏文件原字节不动，另存 0600 独立副本并按字节去重；rename 移走原路径本身就是数据损失。",
+          "constraints": [
+            "same corrupt bytes reuse one archive",
+            "different corrupt bytes each keep their own archive"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "「未确认」是独立状态而非失败，必须由类型承载；异常做控制流会让后续改动静默退回原缺陷。",
+          "constraints": [
+            "audit every consumer of a widened result union",
+            "a consumer that folds unknown into refused reintroduces double-send"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "步骤自带的具名原因必须一路转发到用户面，中间层不得压平。",
+          "constraints": [
+            "checkStep already carries the code; failure() must pass it on"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "retryable 按原因判定：同一组事实必得同答的为 false，等外部条件完成后会变的保留 true。",
+          "constraints": [
+            "policy-provider-unavailable stays retryable because provisioning completes on first sign-in",
+            "static matrix mismatches stay non-retryable"
+          ]
+        }
+      ]
     }
   ]
 }
