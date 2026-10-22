@@ -95,7 +95,10 @@ export function ActionItemsRegion({ store, container }: ActionItemsRegionProps):
     setPendingRow(actionId + ':' + action)
     void (async () => {
       try {
-        await window.__SAGE_LEGACY_ACTIONS__?.actionItemRowAction?.(actionId, action)
+        // The bridge returns the route's own refusal as text; a refused row action used to change
+        // nothing on screen, so the click looked lost.
+        const note = await window.__SAGE_LEGACY_ACTIONS__?.actionItemRowAction?.(actionId, action)
+        if (typeof note === 'string') setItemNotice(note)
       } finally {
         setPendingRow(null)
       }

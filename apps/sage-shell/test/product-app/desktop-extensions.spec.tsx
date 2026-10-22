@@ -228,10 +228,11 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     // The observed empty wording from QDR.P04.installed.plugins.empty (source.notes).
     expect(container.textContent).toContain('暂无已安装扩展')
     expect(container.textContent).toContain('从市场安装或本地上传的扩展会显示在这里。')
-    // The other tabs never borrow the plugins empty copy.
+    // The other tabs never borrow the plugins empty copy — and never the plugins tab's code:
+    // each tab answers with its OWN category's state.
     await click(tab(container, '技能'))
     expect(container.textContent).not.toContain('暂无已安装扩展')
-    expect(statusNote(container).textContent).toBe('扩展服务未接通（extensions-store-unavailable）')
+    expect(statusNote(container).textContent).toBe('这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败')
   })
 
   it('never renders the observed empty copy while the store is unavailable', async () => {
@@ -241,5 +242,41 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     expect(container.textContent).not.toContain('暂无已安装扩展')
     expect(container.textContent).not.toContain('从市场安装或本地上传的扩展会显示在这里')
     expect(statusNote(container).textContent).toBe('扩展服务未接通（extensions-store-unavailable）')
+    // A refused store read without its own code keeps the same generic sentence.
+    const nullCode = await mount(createElement(ExtensionsPage, { controller: stubController({ kind: 'unavailable', code: null }).controller }))
+    expect(statusNote(nullCode).textContent).toBe('扩展服务未接通（extensions-store-unavailable）')
+  })
+
+  it('speaks each wire code on its own tab: a broken declaration file is a file to fix, not a feature to wait for', async () => {
+    // The codes are exactly the set main can produce (main/extensions.ts + the local-system
+    // admission). The generic line read every one of them as "未接通" — the user waited for an
+    // update that could never fix a corrupt file. An unknown code keeps the generic sentence WITH
+    // the actual code echoed — never a manufactured one.
+    const readWith = (pluginsCode: string | null): ExtensionsRead => ({
+      kind: 'read',
+      capturedAt: '2026-10-21T00:00:00.000Z',
+      categories: {
+        plugins: pluginsCode === null
+          ? { state: 'read', count: 0, code: null }
+          : { state: 'unavailable', count: null, code: pluginsCode },
+        skills: { state: 'unavailable', count: null, code: 'extensions-home-absent' },
+        connectors: { state: 'unavailable', count: null, code: 'extensions-home-absent' },
+        agents: { state: 'unavailable', count: null, code: 'extensions-home-absent' },
+      },
+    })
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ['extensions-home-absent', '这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败'],
+      ['extensions-plugins-unreadable', '插件声明文件不可读（extensions-plugins-unreadable）——请检查文件权限后重试'],
+      ['extensions-plugins-unparseable', '插件声明文件解析失败（extensions-plugins-unparseable）——请修复或移除后重试'],
+      ['extensions-plugins-unsupported-shape', '插件声明结构不支持（extensions-plugins-unsupported-shape）——按 insert 声明形状修正文件'],
+      ['future-unknown-code', '扩展服务未接通（future-unknown-code）'],
+    ]
+    for (const [code, text] of cases) {
+      const container = await mount(createElement(ExtensionsPage, { controller: stubController(readWith(code)).controller }))
+      expect(statusNote(container).textContent, code).toBe(text)
+      // The plugins tab's code never bleeds into another tab's own answer.
+      await click(tab(container, '连接器'))
+      expect(statusNote(container).textContent, code).toBe('这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败')
+    }
   })
 })

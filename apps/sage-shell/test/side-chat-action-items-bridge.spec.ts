@@ -28,7 +28,7 @@ interface LegacyActionsShape {
   sendSideChat?: (sideChatId: string, text: string) => Promise<{ notice: string, transcript?: unknown[] | null }>
   returnSideChat?: (sideChatId: string, text: string) => Promise<string>
   createActionItem?: (title: string, note: string | null) => Promise<string | null>
-  actionItemRowAction?: (actionId: string, action: 'start' | 'complete') => Promise<void>
+  actionItemRowAction?: (actionId: string, action: 'start' | 'complete') => Promise<string | null | undefined>
   submitCorrection?: (original: { text: string, at: string | null } | null, text: string) => Promise<string | null>
   createProject?: (name: string) => Promise<string | null>
   assignProject?: (projectRef: string) => Promise<string | null>
@@ -283,5 +283,52 @@ describe('action-items region bridge (batch 18)', () => {
     expect(page.requests[4]).toEqual({ path: '/.sage/projects', body: { action: 'create', name: '增长专项' } })
     expect(page.requests[5]).toEqual({ path: '/.sage/projects', body: { action: 'assign', matterRef: 'matter:1', projectRef: 'prj-1' } })
     expect(page.requests[6]).toEqual({ path: '/.sage/projects', body: { action: 'unassign', matterRef: 'matter:1' } })
+  })
+
+  it('carries a refused write back to the caller as the route\'s own reason — the fire-and-forget no-op is the defect', async () => {
+    // Before this, a refused create/row-action/correction/project changed nothing on screen: the
+    // list did not gain a row and the click looked lost, so the user clicked again and again.
+    const page = await bootSagePage(statePayload({
+      workspaces,
+      actionItems: actionItemsRead,
+      projects: projectsRead,
+      sessionChannel,
+      matterLinks: { state: 'read', links: [{ matterRef: 'matter:1', workspaceRef: 'ws-1', workspacePath: '/Users/someone/project', linkedAt: 'x', isDefault: true }], trail: [] },
+    }), {
+      '/.sage/action-items': (request: unknown) => {
+        const body = request as { action?: string } | null
+        return body?.action === 'create'
+          ? { state: 'refused', code: 'item-title-invalid' }
+          : { state: 'refused', code: 'action-not-found' }
+      },
+      '/.sage/corrections': () => ({ state: 'refused', code: 'correction-text-invalid' }),
+      '/.sage/projects': () => ({ state: 'refused', code: 'project-name-invalid' }),
+      '/.sage/matter-groups': () => ({ state: 'refused', code: 'future-unknown-code' }),
+    })
+    const actions = legacyActions()
+    setLinkSelection('matter:1', 'ws-1')
+
+    expect(await actions.createActionItem!('补充渠道对比', null)).toBe('行动项标题需要 1–200 字。')
+    expect(await actions.actionItemRowAction!('act-1', 'start')).toBe('这项在服务记录里查不到——可能已被删除。')
+    setLinkSelection('matter:1', 'ws-1')
+    expect(await actions.submitCorrection!({ text: '把预算数字核对一下', at: null }, '更正后的要求')).toBe('更正正文为空或超长：未提交。')
+    expect(await actions.createProject!('增长专项')).toBe('项目名需要 1–100 字。')
+    // A code the table does not own still names itself — echoed, never replaced by an invented one.
+    expect(await (globalThis as unknown as { __SAGE_LEGACY_ACTIONS__: { renameGroup?: (groupId: string, name: string) => Promise<string | null> } }).__SAGE_LEGACY_ACTIONS__.renameGroup!('group-1', '新名字'))
+      .toBe('操作被拒绝（future-unknown-code）。')
+    await page.settle()
+  })
+
+  it('answers a transport failure with its own sentence, not silence', async () => {
+    const page = await bootSagePage(statePayload({
+      workspaces,
+      sessionChannel,
+      matterLinks: { state: 'read', links: [{ matterRef: 'matter:1', workspaceRef: 'ws-1', workspacePath: '/Users/someone/project', linkedAt: 'x', isDefault: true }], trail: [] },
+    }), {
+      '/.sage/action-items': () => { throw new Error('network down') },
+    })
+    setLinkSelection('matter:1', 'ws-1')
+    expect(await legacyActions().createActionItem!('补充渠道对比', null)).toBe('请求失败：这次请求没有完成。')
+    await page.settle()
   })
 })

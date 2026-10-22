@@ -451,7 +451,7 @@ export interface LegacyActions {
   sendSideChat?: (sideChatId: string, text: string) => Promise<{ readonly notice: string, readonly transcript: SideChatTranscriptResult | null }>
   returnSideChat?: (sideChatId: string, text: string) => Promise<string>
   createActionItem?: (title: string, note: string | null) => Promise<string | null>
-  actionItemRowAction?: (actionId: string, action: 'start' | 'complete') => Promise<void>
+  actionItemRowAction?: (actionId: string, action: 'start' | 'complete') => Promise<string | null | undefined>
   submitCorrection?: (original: { readonly text: string, readonly at: string | null } | null, text: string) => Promise<string | null>
   createProject?: (name: string) => Promise<string | null>
   assignProject?: (projectRef: string) => Promise<string | null>

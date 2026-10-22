@@ -789,6 +789,27 @@ const EXTENSION_ADD_MENUS: Partial<Record<ExtensionKind, { readonly trigger: str
   },
 }
 const EXTENSION_ADD_NOTE = '创建/上传尚未接通：扩展安装治理链未建立；不会创建或安装。'
+/** The pane tab → the wire's category key, so the unavailable line can speak the code the
+ *  category actually carried (extensions-controller keeps each category's code verbatim). */
+const EXTENSION_CATEGORY_KEY: Record<ExtensionKind, 'plugins' | 'skills' | 'connectors' | 'agents'> = {
+  插件: 'plugins', 技能: 'skills', 连接器: 'connectors', 智能体: 'agents',
+}
+/** P04 follow-up: the pane's unavailable line, per code. A broken plugin declaration FILE
+ *  (unreadable / unparseable / unsupported-shape) needs a file fixed; saying "未接通" made users
+ *  wait for an update that would never come. Unknown codes keep the generic sentence with the
+ *  actual code echoed — never a manufactured one. */
+const EXTENSIONS_UNAVAILABLE_TEXT: Readonly<Record<string, string>> = {
+  'extensions-home-absent': '这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败',
+  'extensions-plugins-unreadable': '插件声明文件不可读（extensions-plugins-unreadable）——请检查文件权限后重试',
+  'extensions-plugins-unparseable': '插件声明文件解析失败（extensions-plugins-unparseable）——请修复或移除后重试',
+  'extensions-plugins-unsupported-shape': '插件声明结构不支持（extensions-plugins-unsupported-shape）——按 insert 声明形状修正文件',
+  'extensions-store-unavailable': '扩展服务未接通（extensions-store-unavailable）',
+}
+
+function extensionsUnavailableText(code: string | null): string {
+  if (code !== null && EXTENSIONS_UNAVAILABLE_TEXT[code] !== undefined) return EXTENSIONS_UNAVAILABLE_TEXT[code]!
+  return `扩展服务未接通（${code ?? 'extensions-store-unavailable'}）`
+}
 
 /** ADR-0306 + Loop-Q R11 line A: the extension-management page. ADR-0306's add-custom-MCP entry
  *  and form are preserved inside the connector tab; the form is a local unsaved draft (see
@@ -812,6 +833,13 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
   // keeps the honest dash because its home does not exist yet.
   const pluginsCategory = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories.plugins : null
   const pluginsCount = pluginsCategory?.state === 'read' ? pluginsCategory.count : null
+  // The unavailable line's code comes from THIS tab's category first; only when the whole store
+  // read failed (no categories at all) does the store-level code apply. Null means "no read at
+  // all" and keeps the generic sentence.
+  const activeCategory = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories[EXTENSION_CATEGORY_KEY[kind]] : null
+  const unavailableCode = activeCategory !== null && activeCategory.state === 'unavailable'
+    ? activeCategory.code
+    : snapshot !== null && snapshot.read.kind === 'unavailable' ? snapshot.read.code : null
   const setMarketKind = (next: ExtensionKind) => { setKind(next); setAdding(false); setAddMenuOpen(false); setAddNote('') }
   if (market) {
     return <section className="extensions-page" aria-label="扩展市场">
@@ -865,7 +893,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
     {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
     {kind === '插件' && pluginsCategory?.state === 'read'
       ? <div className="extensions-empty" role="status"><strong>暂无已安装扩展</strong><small>从市场安装或本地上传的扩展会显示在这里。</small></div>
-      : <div className="extensions-empty" role="status">扩展服务未接通（extensions-store-unavailable）</div>}
+      : <div className="extensions-empty" role="status">{extensionsUnavailableText(unavailableCode)}</div>}
     {kind === '连接器' && adding
       ? <McpForm onClose={() => setAdding(false)} />
       : null}
