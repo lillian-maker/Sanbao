@@ -996,7 +996,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     store: createActionConfirmationStore({ now: () => new Date().toISOString() }),
     facts: (intent: SageActionIntentV2) => {
       const chosen = matterLinks.defaultOf(intent.matterId)
-      return { environmentRef: chosen.state === 'read' ? chosen.workspaceRef ?? null : null }
+      // An unreadable trail is not "no environment chosen": that would put a fact nobody
+      // established onto the card the user confirms against, and the fingerprint would hash it.
+      return chosen.state === 'read'
+        ? { environmentRef: chosen.workspaceRef ?? null }
+        : { environmentRef: null, environmentRead: 'unknown' as const }
     },
   }
   const matterLinkWiring = {

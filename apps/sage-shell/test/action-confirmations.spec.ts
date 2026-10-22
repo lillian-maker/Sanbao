@@ -61,6 +61,23 @@ describe('the action confirmation store (ticket 025, US-124~128)', () => {
     expect(card.prerequisites).toEqual([{ name: 'execution-environment', state: 'unknown', note: 'no-environment-chosen' }])
   })
 
+  /**
+   * "The trail could not be read" is not "the user chose no environment". Both used to land on
+   * `null` and render identically, so the card put a fact nobody established in front of the user
+   * — and the fingerprint hashed it, so the confirmation silently bound to the wrong premise.
+   */
+  it('says the environment could not be read rather than that none was chosen', () => {
+    const store = storeOf()
+    const unread = store.prepare(intent(), { environmentRef: null, environmentRead: 'unknown' })
+    expect(unread.resources).toEqual([{ kind: 'execution-environment', ref: null, state: 'unreadable' }])
+    expect(unread.prerequisites).toEqual([{ name: 'execution-environment', state: 'unknown', note: 'environment-unreadable' }])
+
+    // The two must also be distinct identities: a card prepared against "unreadable" must not be
+    // consumable once the trail becomes readable with no default chosen.
+    const prepared = store.prepare(intent(), { environmentRef: null, environmentRead: 'unknown' })
+    expect(store.consume(intent(), prepared.confirmationId, facts(null))).toEqual({ ok: false, code: 'confirmation-stale' })
+  })
+
   it('mints a fresh credential per prepare — two cards never share an id', () => {
     const store = storeOf()
     const first = store.prepare(intent(), facts())

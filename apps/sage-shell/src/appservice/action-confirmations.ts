@@ -14,8 +14,11 @@ import type { SageActionIntentV2 } from './command-contracts.js'
 
 /** The facts a card asserts beyond the intent itself; main re-reads them at consume time. */
 export interface ActionConfirmationFacts {
-  /** The execution environment main sees for this action now; null = none chosen (not "unknown"). */
+  /** The execution environment main sees for this action now; null = none chosen (not "unknown").
+   *  `unknown` is its own arm: a trail that could not be read proves nothing about a default, and
+   *  rendering it as "not selected" would state a fact nobody established. */
   readonly environmentRef: string | null
+  readonly environmentRead?: 'unknown'
   /** Draft content revision is checked at consumption, even if the fields return to old values. */
   readonly draftVersion?: number
 }
@@ -23,13 +26,13 @@ export interface ActionConfirmationFacts {
 export interface ActionConfirmationResource {
   readonly kind: 'execution-environment'
   readonly ref: string | null
-  readonly state: 'selected' | 'not-selected'
+  readonly state: 'selected' | 'not-selected' | 'unreadable'
 }
 
 export interface ActionConfirmationPrerequisite {
   readonly name: 'execution-environment'
   readonly state: 'met' | 'unknown'
-  readonly note: 'environment-chosen' | 'no-environment-chosen'
+  readonly note: 'environment-chosen' | 'no-environment-chosen' | 'environment-unreadable'
 }
 
 export interface ActionConfirmationCard {
@@ -89,7 +92,9 @@ export function createActionConfirmationStore(deps: { readonly now: () => string
   const records = new Map<string, ConfirmationRecord>()
   const nextId = deps.nextId ?? randomUUID
   const fingerprintOf = (intent: SageActionIntentV2, facts: ActionConfirmationFacts): string =>
-    createHash('sha256').update(`${canonicalIntent(intent)}|${JSON.stringify([facts.environmentRef, facts.draftVersion ?? null])}`).digest('hex')
+    createHash('sha256')
+      .update(`${canonicalIntent(intent)}|${JSON.stringify([facts.environmentRef, facts.environmentRead ?? null, facts.draftVersion ?? null])}`)
+      .digest('hex')
   return {
     prepare(intent, facts) {
       const confirmationId = nextId()
@@ -103,11 +108,17 @@ export function createActionConfirmationStore(deps: { readonly now: () => string
         preparedAt: deps.now(),
         target: { matterRef: intent.matterId, revisionRef: intent.revisionId },
         action: { type: intent.actionType, scope: intent.actionScope },
-        resources: [{ kind: 'execution-environment', ref: facts.environmentRef, state: facts.environmentRef === null ? 'not-selected' : 'selected' }],
+        resources: [{
+          kind: 'execution-environment',
+          ref: facts.environmentRef,
+          state: facts.environmentRead === 'unknown' ? 'unreadable'
+            : facts.environmentRef === null ? 'not-selected' : 'selected',
+        }],
         prerequisites: [{
           name: 'execution-environment',
           state: facts.environmentRef === null ? 'unknown' : 'met',
-          note: facts.environmentRef === null ? 'no-environment-chosen' : 'environment-chosen',
+          note: facts.environmentRead === 'unknown' ? 'environment-unreadable'
+            : facts.environmentRef === null ? 'no-environment-chosen' : 'environment-chosen',
         }],
         costEstimate: { state: 'unavailable', note: 'estimate-unavailable' },
         effect: 'not-yet-happened',
