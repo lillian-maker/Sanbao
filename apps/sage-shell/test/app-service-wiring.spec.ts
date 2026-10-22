@@ -549,7 +549,7 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     expect(defaulted.state).toBe('read')
     expect(defaulted.links[0]).toMatchObject({ workspaceRef: 'ws-one', isDefault: true })
     expect(defaulted.trail.map((record) => record.action)).toEqual(['linked', 'default-set'])
-    expect(store.defaultOf('matter:one')).toBe('ws-one')
+    expect(store.defaultOf('matter:one')).toEqual({ state: 'read', workspaceRef: 'ws-one' })
 
     // `clear-default` is spelled as `set-default` without a workspace: one action, one meaning.
     const cleared = await (await service.linkWorkspace({ action: 'set-default', matterRef: 'matter:one' })).json() as LinkOutcomeShape
@@ -557,7 +557,7 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     expect(cleared.links[0]).toMatchObject({ workspaceRef: 'ws-one', isDefault: false })
     expect(cleared.trail.map((record) => record.action)).toEqual(['linked', 'default-set', 'default-cleared'])
     expect(cleared.trail[2]).not.toHaveProperty('workspaceRef')
-    expect(store.defaultOf('matter:one')).toBeUndefined()
+    expect(store.defaultOf('matter:one')).toEqual({ state: 'read', workspaceRef: undefined })
 
     // The three operations each reached the synchronous write, named, with the resolved actor ref.
     expect(write).toHaveBeenCalledTimes(3)
