@@ -1,5 +1,5 @@
 import { readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdir, mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -55,6 +55,49 @@ const forkOk = async (endpoint: string) => {
   if (endpoint === 'session/prompt') return { ok: true, result: { accepted: true } }
   return { ok: false, code: 'bridge-endpoint-unsupported' }
 }
+
+describe('side-chat ownership is an opaque resolver, not a list side effect (ADR-0389)', () => {
+  it('answers the owning matter for a live id and never leaks sessionId', async () => {
+    const { instance } = await tempStore(forkOk)
+    const created = await instance.create('matter-a')
+    if (created.state !== 'created') throw new Error('expected a created side chat')
+
+    expect(instance.scopeOf(created.item.sideChatId)).toEqual({ matterRef: 'matter-a' })
+    // Ownership only: the resolver's answer must not carry the child session.
+    expect(Object.keys(instance.scopeOf(created.item.sideChatId) ?? {})).toEqual(['matterRef'])
+  })
+
+  it('collapses an unknown id and a corrupt store to the same undefined answer', async () => {
+    const { instance } = await tempStore(forkOk)
+    const created = await instance.create('matter-a')
+    if (created.state !== 'created') throw new Error('expected a created side chat')
+    expect(instance.scopeOf('no-such-id')).toBeUndefined()
+
+    // A corrupt file must not turn into "id exists, owner unknown" or an empty-matter allow.
+    // The bytes are planted before the store is constructed so the very first load() fails.
+    const dir = await mkdtemp(join(tmpdir(), 'sage-side-corrupt-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const file = join(dir, 'sessions', 'side-chats.json')
+    await mkdir(join(dir, 'sessions'), { recursive: true })
+    writeFileSync(file, 'not json at all')
+    const broken = store(forkOk, { file })
+    expect(broken.instance.scopeOf(created.item.sideChatId)).toBeUndefined()
+  })
+
+  it('still answers the original matter after a restart reloads from disk', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-side-scope-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const file = join(dir, 'sessions', 'side-chats.json')
+
+    const first = store(forkOk, { file })
+    const created = await first.instance.create('matter-b')
+    if (created.state !== 'created') throw new Error('expected a created side chat')
+
+    // A second store instance over the same file is the restart: ownership must come back.
+    const second = store(forkOk, { file })
+    expect(second.instance.scopeOf(created.item.sideChatId)).toEqual({ matterRef: 'matter-b' })
+  })
+})
 
 describe('side chats fork the main session and stay separate (US-102~104)', () => {
   it('creates a child from the main session, persists the record, and lists it', async () => {

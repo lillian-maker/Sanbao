@@ -1426,7 +1426,7 @@
         "return"
       ],
       "callerBinding": "CB1",
-      "activeContext": "create carries a caller matterRef matched against main-owned active context; send/read/return carry only an opaque sideChatId, which the admission treats as a clue and never as authority",
+      "activeContext": "create carries a caller matterRef matched against main-owned active context; send/read/return carry an opaque sideChatId that the main-owned side-chat store resolves to its owning matter, and the candidate step compares that owner with the matter the kernel already bound (ADR-0389)",
       "providers": [
         "createSideChat",
         "sendSideChat",

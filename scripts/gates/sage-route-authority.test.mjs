@@ -157,6 +157,7 @@ test('current 66-path registry (67 method records) matches source without claimi
   assert.match(result.note, /carries the Capability Registry at its kernel-sealed published face \(C2D\.2A; first-party publication, ADR-0285\)/)
   assert.match(result.note, /The first session-prompt target publication \(T05 mid\)/)
   assert.match(result.note, /Ticket 024 side chats joined the admission/)
+  assert.match(result.note, /the main-owned side-chat store resolves to its owning matter/)
   assert.match(result.note, /stop\/resume ride the session-family front authority chain/)
 })
 

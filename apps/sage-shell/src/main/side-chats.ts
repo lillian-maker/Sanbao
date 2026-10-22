@@ -74,12 +74,23 @@ export interface SideChatsDeps {
   readonly file: string
 }
 
+/** The only ownership fact a side chat exposes outward: which matter it belongs to (ADR-0389). */
+export interface SideChatScope {
+  readonly matterRef: string
+}
+
 export interface SideChats {
   readonly create: (matterRef: string) => Promise<SideChatCreateOutcome>
   readonly send: (input: { readonly sideChatId: string, readonly text: string }) => Promise<SideChatSendOutcome>
   readonly read: (input: { readonly sideChatId: string }) => Promise<SideChatReadOutcome>
   readonly returnToMain: (input: { readonly sideChatId: string, readonly text: string }) => Promise<SideChatReturnOutcome>
   readonly list: (matterRef: string) => SideChatsStatus
+  /**
+   * ADR-0389: the admission's opaque resolver. Returns ownership or undefined — never the
+   * sessionId or the transcript. Unreadable store, unknown id and an empty matter all collapse to
+   * undefined so the answer cannot become an existence oracle.
+   */
+  readonly scopeOf: (sideChatId: string) => SideChatScope | undefined
   /** Test seam for the projection: the store never merges side content anywhere by itself. */
 }
 
@@ -319,6 +330,14 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
         code: null,
         items: records.filter((record) => record.matterRef === matterRef).map(project),
       }
+    },
+
+    /** ADR-0389: ownership only. `load()` is lazy on first call, so this works before any list. */
+    scopeOf(sideChatId) {
+      if (!load()) return undefined
+      const record = find(sideChatId)
+      if (record === undefined || record.matterRef === '') return undefined
+      return { matterRef: record.matterRef }
     },
   }
 }

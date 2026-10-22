@@ -190,6 +190,70 @@ describe('admitProtectedEffect', () => {
     expect(dispatchSpy).toHaveBeenCalledTimes(1)
   })
 
+  it('admits a side-chat candidate whose id agrees with the executed payload id', async () => {
+    const { ports, calls, dispatchSpy } = recordingPorts()
+    const result = await admitProtectedEffect({
+      intent: {
+        ...intent,
+        operation: 'session.side-chat.read',
+        candidate: { kind: 'side-chat', sideChatId: 'sc-1' },
+        payload: { sideChatId: 'sc-1' },
+      },
+      correlation: 'correlation-side-chat',
+      ports,
+    })
+
+    expect(result).toMatchObject({ state: 'dispatched', receiptRef: 'receipt-1' })
+    expect(calls).toContain('candidate-match')
+    expect(dispatchSpy).toHaveBeenCalledTimes(1)
+  })
+
+  it('marks a side-chat candidate stale when the payload runs a different id than the one checked', async () => {
+    // The check would otherwise pass on `sc-1` while the effect operates on `sc-2`.
+    const { ports, calls, dispatchSpy } = recordingPorts()
+    const result = await admitProtectedEffect({
+      intent: {
+        ...intent,
+        operation: 'session.side-chat.send',
+        candidate: { kind: 'side-chat', sideChatId: 'sc-1' },
+        payload: { sideChatId: 'sc-2', text: 'hello' },
+      },
+      correlation: 'correlation-side-chat-mismatch',
+      ports,
+    })
+
+    expect(result).toEqual({
+      state: 'stale',
+      code: 'protected-effect-stale',
+      stage: 'candidate-match',
+      retryable: false,
+      correlation: 'correlation-side-chat-mismatch',
+    })
+    expect(calls).toEqual(['caller', 'context'])
+    expect(dispatchSpy).not.toHaveBeenCalled()
+  })
+
+  it('marks a side-chat candidate stale when the id is missing or empty', async () => {
+    for (const candidate of [
+      { kind: 'side-chat' as const },
+      { kind: 'side-chat' as const, sideChatId: '' },
+    ]) {
+      const { ports, dispatchSpy } = recordingPorts()
+      const result = await admitProtectedEffect({
+        intent: {
+          ...intent,
+          operation: 'session.side-chat.read',
+          candidate: candidate as never,
+          payload: { sideChatId: 'sc-1' },
+        },
+        correlation: 'correlation-side-chat-shape',
+        ports,
+      })
+      expect(result).toMatchObject({ state: 'stale', stage: 'candidate-match' })
+      expect(dispatchSpy).not.toHaveBeenCalled()
+    }
+  })
+
   const requiredPorts: readonly [keyof ProtectedEffectAdmissionPorts, ProtectedEffectAdmissionStep][] = [
     ['verifyCaller', 'caller'],
     ['resolveActiveContext', 'context'],

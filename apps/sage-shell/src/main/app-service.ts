@@ -294,6 +294,15 @@ export interface SageAppServiceOptions {
    * scope. It returns ownership only: never text, never a path, never the source snapshot.
    */
   readonly editDraftScope?: (draftId: string) => { readonly matterRef: string, readonly workspaceRoot: string } | undefined
+  /**
+   * ADR-0389: ownership facts for one side-chat id — `{matterRef}` or undefined.
+   *
+   * `send` / `read` / `return` used the `active-session` candidate, which asserts nothing about
+   * which session: a caller holding any active session could address another matter's side chat.
+   * This port is what lets the candidate step compare the id's owner against the fresh scope.
+   * Ownership only: never sessionId, never the transcript.
+   */
+  readonly sideChatScope?: (sideChatId: string) => { readonly matterRef: string } | undefined
   /** Ticket 028: action items + corrections + the project grouping; absent keeps each act at
    *  its own honest refusal rather than a fabricated empty shelf. */
   readonly actionItems?: () => ActionItemsStatus
@@ -1216,7 +1225,7 @@ function createSessionCoreProtectedEffectPorts(
         },
       }
   }
-  const candidatePort: NonNullable<ProtectedEffectAdmissionPorts['matchCandidate']> = async ({ context }) => {
+  const candidatePort: NonNullable<ProtectedEffectAdmissionPorts['matchCandidate']> = async ({ intent, context }) => {
       const active = options.activeMatterContext
       const frame = options.framePolicySnapshot?.()
       const snapshot = active?.snapshot()
@@ -1240,6 +1249,18 @@ function createSessionCoreProtectedEffectPorts(
         frameGeneration: snapshot.frameGeneration,
       })
       if (!matched.ok) return { state: 'stale' as const }
+      // ADR-0389: a side-chat id carries no matter, so the thing being authorised is the id
+      // itself. Resolve its owner from the Sage-owned store and pair it with the matter the
+      // kernel already bound — one fact source, no second active-context read. A missing
+      // resolver, an unknown id and another matter's id all answer `unavailable`: the caller
+      // must not be able to tell "not yours" from "does not exist".
+      const candidate = intent.candidate
+      if (candidate.kind === 'side-chat') {
+        const owned = options.sideChatScope?.(candidate.sideChatId)
+        return owned !== undefined && owned.matterRef === context.matterRef
+          ? { state: 'allowed' as const, value: { candidateRef: `side-chat:${candidate.sideChatId}` } }
+          : { state: 'unavailable' as const }
+      }
       return {
         state: 'allowed' as const,
         value: { candidateRef: `active:${context.matterRef}:${context.revisionRef}:${context.generation}` },

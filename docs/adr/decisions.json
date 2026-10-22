@@ -13900,6 +13900,59 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0389",
+      "title": "ADR-0389 · side-chat 归属解析：新增 side-chat 候选，归属事实只由 main 解析",
+      "status": "accepted（2026-10-22，闭合 ADR-0388 D4 登记的缺口）",
+      "date": "2026-10-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "SessionCoreProtectedEffectCandidate 新增 {kind:'side-chat', sideChatId}，因为 active-session 不断言主体、matter 候选在三条 id 命令的请求体里不存在。",
+          "constraints": [
+            "the union is session-core only; matter-governance and draft-custody keep their own candidate unions"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "kernel 只证明 id 形状与 candidate/payload 同名两件事，任一不成立答 stale 于 candidate-match；kernel 不判归属因为 store 在 main。",
+          "constraints": [
+            "payload equality is mandatory so a check on one id cannot authorise an effect on another",
+            "both admission entry points must carry the same rule"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "归属比对在 main-owned 的 candidate 端口完成：注入的 sideChatScope 解析 owner，与 kernel 已绑定的 context.matterRef 相等才 allowed。",
+          "constraints": [
+            "do not re-read active context in the port; the bound context is the one fact source",
+            "missing resolver, unknown id and foreign id all answer unavailable (non-enumerating)"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "scopeOf 只返回 {matterRef}；不返回 sessionId、不返回正文；store 不可读 / 未知 id / 空 matter 全部收敛为 undefined。",
+          "constraints": [
+            "the resolver must not become an existence oracle"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "门禁钉 resolver 自身契约三条：provider 不得回退 active-session、main 端口必须应答 side-chat 并比对 owner、main 必须注入 sideChatScope。",
+          "constraints": [
+            "each assertion must be mutation-verified to fail on its own regression",
+            "do not keep any assertion whose meaning is 'the resolver does not exist'"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "四条 operation 仍不入 ACTION_AUTHORITY_TABLE，恒答 protected-effect-unavailable；resolver 落地不等于产品可用。",
+          "constraints": [
+            "entering the table and executing the effect remain a separate decision"
+          ]
+        }
+      ]
     }
   ]
 }

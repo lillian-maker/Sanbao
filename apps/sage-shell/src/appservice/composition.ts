@@ -1479,7 +1479,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.side-chat.send',
-        { kind: 'active-session' },
+        { kind: 'side-chat', sideChatId: request.sideChatId },
         { sideChatId: request.sideChatId, text: request.text },
       )
       const outcome: SideChatSendOutcome = {
@@ -1492,7 +1492,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.side-chat.read',
-        { kind: 'active-session' },
+        { kind: 'side-chat', sideChatId: request.sideChatId },
         { sideChatId: request.sideChatId },
       )
       const outcome: SideChatReadOutcome = {
@@ -1505,7 +1505,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.side-chat.return',
-        { kind: 'active-session' },
+        { kind: 'side-chat', sideChatId: request.sideChatId },
         { sideChatId: request.sideChatId, text: request.text },
       )
       const outcome: SideChatReturnOutcome = {

@@ -163,6 +163,96 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     expect(ret).not.toHaveBeenCalled()
   })
 
+  it('ADR-0389: the side-chat owner resolver sits inside the admission chain, not beside it', async () => {
+    // The wire answer alone cannot distinguish "resolver said no" from "resolver never ran", so
+    // this pins both halves: with a full front the candidate step consults the resolver, and the
+    // create command's matter candidate produces an observable refusal when it disagrees.
+    const container = await mkdtemp(join(tmpdir(), 'sage-side-scope-wiring-'))
+    cleanups.push(() => rm(container, { recursive: true, force: true }))
+    const home = join(container, 'home')
+    await mkdir(home, { recursive: true })
+    const paths = resolveSagePaths({ home, platform: 'darwin', root: join(container, 'Sage') })
+    await mkdir(paths.root, { recursive: true })
+    await writeFile(paths.organizationPolicyFile, JSON.stringify({
+      schemaVersion: 'sage.organization-policy.v1',
+      organizationId: 'organization:sage',
+      policy: { identity: 'policy:local', version: '1' },
+      validFrom: '2026-10-01T00:00:00Z',
+      expiresAt: '2027-10-01T00:00:00Z',
+      membership: { mode: 'instance-operator', roleRefs: ['role:owner'] },
+      grants: [],
+    }), 'utf8')
+    const context = createActiveMatterContext()
+    expect(context.activate({
+      expectedContextGeneration: 0,
+      next: {
+        actorScopeRef: 'actor:local',
+        matterId: 'm-1',
+        revisionId: 'revision:1',
+        workspaceRef: 'w-1',
+        trustedWorkspaceRoot: '/workspace',
+        sessionRef: 'session:scope-1',
+        frameGeneration: 7,
+      },
+    }).ok).toBe(true)
+
+    const scope = vi.fn((sideChatId: string) => (sideChatId === 'sc-mine' ? { matterRef: 'm-1' } : undefined))
+    const front = {
+      callerBinding: { correlation: 'caller-scope' },
+      activeMatterContext: context,
+      framePolicySnapshot: () => ({ generation: 7, ready: true, contaminated: false, contaminationReasons: [] }),
+      matterRehydrate: (() => ({ matter: {} as never, current: true })) as never,
+      matterLinks: () => ({
+        state: 'read',
+        links: [{ matterRef: 'm-1', workspaceRef: 'w-1', workspacePath: '/workspace', linkedAt: 't', isDefault: true }],
+        trail: [],
+      }),
+      workspaceList: async () => ({
+        source: 'workspace-follow', state: 'read', reason: null,
+        entries: [{ workspaceId: 'w-1', path: '/workspace', title: 'W', sessionCount: 0, createdAt: 't', updatedAt: 't' }],
+        order: ['w-1'], archivedSessions: 0, frames: 1, unapplied: 0,
+      }),
+      vault: {
+        ...vault,
+        identitySession: () => ({
+          sessionRef: 'session:scope-1',
+          identityHandle: 'actor:local',
+          issuer: 'https://issuer.invalid',
+          authenticatedAt: '2026-10-03T00:00:00.000Z',
+          expiresAt: '2026-10-03T01:00:00.000Z',
+        }),
+      },
+      authority: {
+        policyPath: paths.organizationPolicyFile,
+        readFileBytes: (path: string) => readFileSync(path),
+        now: () => '2026-10-03T00:30:00.000Z',
+      },
+      sideChatScope: scope,
+      sideChats: () => ({ state: 'read' as const, code: null, items: [] }),
+    }
+
+    // With the full front the command reaches the candidate step, which asks the resolver.
+    const wired = assemble(front)
+    expect(await (await wired.readSideChat({ sideChatId: 'sc-mine' })).json())
+      .toMatchObject({ state: 'refused', code: 'protected-effect-unavailable' })
+    expect(scope).toHaveBeenCalledWith('sc-mine')
+
+    // create carries a matter candidate, so a disagreement is visible on the wire: the kernel
+    // marks it stale before any identity read. The matching matter gets past that step instead.
+    expect(await (await wired.createSideChat({ matterRef: 'm-other' })).json())
+      .toMatchObject({ state: 'refused', code: 'protected-effect-stale' })
+    expect(await (await wired.createSideChat({ matterRef: 'm-1' })).json())
+      .toMatchObject({ state: 'refused', code: 'protected-effect-unavailable' })
+
+    // Contrast: without an active context the chain stops before the candidate step, so the
+    // resolver must stay untouched. That is what makes the call above evidence of the wiring.
+    scope.mockClear()
+    const unwired = assemble({ ...front, activeMatterContext: undefined })
+    expect(await (await unwired.readSideChat({ sideChatId: 'sc-mine' })).json())
+      .toMatchObject({ state: 'refused', code: 'protected-effect-unavailable' })
+    expect(scope).not.toHaveBeenCalled()
+  })
+
   it('ticket 033 entries: the external-link port and the tool-results slot reach the service', async () => {
     const service = assemble({
       externalLinkOpen: async () => ({ state: 'opened', target: { scheme: 'https', host: 'example.com' } }),

@@ -18,9 +18,16 @@ export interface SessionCoreProtectedEffectIntent {
   readonly payload: Readonly<Record<string, unknown>>
 }
 
+/**
+ * What the request claims the effect is about. The kernel can only prove shape and agreement; it
+ * cannot resolve ownership, because the stores live in main. `active-session` therefore asserts
+ * nothing about *which* session, and `side-chat` names its subject so main's candidate port can
+ * answer the ownership question against the fresh scope (ADR-0389).
+ */
 export type SessionCoreProtectedEffectCandidate =
   | { readonly kind: 'active-session' }
   | { readonly kind: 'matter'; readonly matterRef: string }
+  | { readonly kind: 'side-chat'; readonly sideChatId: string }
 
 export interface RequestScopedActiveContext {
   readonly scope: 'request'
@@ -456,6 +463,13 @@ export async function admitSessionCorePrecheck(input: {
     if (!isRef(intentCandidate.matterRef) || intentCandidate.matterRef !== context.matterRef) {
       return failure('stale', 'candidate-match', correlation)
     }
+  } else if (intentCandidate.kind === 'side-chat') {
+    // ADR-0389: the kernel cannot resolve ownership (the store lives in main), so it proves only
+    // that the candidate names a real id AND that the payload executes the same id. Without the
+    // equality a check could pass on one id while the effect uses another.
+    if (!isRef(intentCandidate.sideChatId) || intent.payload.sideChatId !== intentCandidate.sideChatId) {
+      return failure('stale', 'candidate-match', correlation)
+    }
   } else if (intentCandidate.kind !== 'active-session') {
     return failure('stale', 'candidate-match', correlation)
   }
@@ -509,6 +523,13 @@ export async function admitProtectedEffect(input: {
   }
   if (intentCandidate.kind === 'matter') {
     if (!isRef(intentCandidate.matterRef) || intentCandidate.matterRef !== context.matterRef) {
+      return failure('stale', 'candidate-match', correlation)
+    }
+  } else if (intentCandidate.kind === 'side-chat') {
+    // ADR-0389: the kernel cannot resolve ownership (the store lives in main), so it proves only
+    // that the candidate names a real id AND that the payload executes the same id. Without the
+    // equality a check could pass on one id while the effect uses another.
+    if (!isRef(intentCandidate.sideChatId) || intent.payload.sideChatId !== intentCandidate.sideChatId) {
       return failure('stale', 'candidate-match', correlation)
     }
   } else if (intentCandidate.kind !== 'active-session') {

@@ -704,6 +704,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     sideChatSend: (request: { readonly sideChatId: string, readonly text: string }) => sideChats.send(request),
     sideChatRead: (request: { readonly sideChatId: string }) => sideChats.read(request),
     sideChatReturn: (request: { readonly sideChatId: string, readonly text: string }) => sideChats.returnToMain(request),
+    // ADR-0389: the admission's opaque resolver for side-chat ids. The store instance lives for
+    // the whole main lifetime, so handing out its closure is safe.
+    sideChatScope: sideChats.scopeOf,
   }
   // Ticket 029: the Sage-owned matter administration — recoverable archive (a fact source for
   // the list's archived lifecycle), service-adjudicated rename (port left unwired: the formal
