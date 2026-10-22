@@ -38,7 +38,14 @@ export interface PendingInput {
   readonly note?: 'drained-at-stop' | 'consumed-by-race'
 }
 
-export interface PendingInputsSnapshot {
+/** A discriminated union on `state`: narrowing on it turns `code` into the named cause. Both arms
+ *  carry the same field names, so readers that only touch shared fields (items/paused/revision)
+ *  do not need to branch. */
+export type PendingInputsSnapshot = PendingInputsReadableSnapshot | PendingInputsUnreadableSnapshot
+
+export interface PendingInputsReadableSnapshot {
+  readonly state: 'read'
+  readonly code: null
   readonly paused: boolean
   readonly items: readonly PendingInput[]
   /** The state the UI offers: editing is only meaningful for `pending` items. */
@@ -49,15 +56,30 @@ export interface PendingInputsSnapshot {
   readonly revision: number
 }
 
+/** The file exists but could not be trusted (see `code`). The remaining fields are inert defaults,
+ *  NOT facts — `paused: false` here means "unknown", which is why `state` exists — and every
+ *  mutation refuses so the file is preserved byte-for-byte. */
+export interface PendingInputsUnreadableSnapshot {
+  readonly state: 'unreadable'
+  readonly code: PendingStoreReadCode
+  readonly paused: boolean
+  readonly items: readonly PendingInput[]
+  readonly editable: readonly string[]
+  readonly revision: number
+}
+
 export interface PendingInputsStore {
   readonly snapshot: (matterRef: string) => PendingInputsSnapshot
   readonly isPaused: (matterRef: string) => boolean
   readonly pause: (matterRef: string) => PendingInputsSnapshot
   readonly resume: (matterRef: string) => PendingInputsSnapshot
+  /** Throws `PendingStoreUnreadableError` (with a named code) when the record exists but cannot
+   *  be read: nothing is queued and the file is preserved. */
   readonly enqueue: (matterRef: string, text: string) => PendingInput
-  /** Refuses a non-pending item: an already-accepted input is not rewritten. */
-  readonly edit: (matterRef: string, itemId: string, text: string) => { readonly ok: true, readonly item: PendingInput } | { readonly ok: false, readonly code: 'item-frozen' | 'item-unknown' }
-  readonly remove: (matterRef: string, itemId: string) => { readonly ok: true } | { readonly ok: false, readonly code: 'item-frozen' | 'item-unknown' }
+  /** Refuses a non-pending item: an already-accepted input is not rewritten. An unreadable record
+   *  refuses too, with its own read code — the file is left untouched. */
+  readonly edit: (matterRef: string, itemId: string, text: string) => { readonly ok: true, readonly item: PendingInput } | { readonly ok: false, readonly code: 'item-frozen' | 'item-unknown' | PendingStoreReadCode }
+  readonly remove: (matterRef: string, itemId: string) => { readonly ok: true } | { readonly ok: false, readonly code: 'item-frozen' | 'item-unknown' | PendingStoreReadCode }
   /** Ticket 007: freeze one item while its prompt is in flight — dispatched text == recorded text.
    *  P1-T11: the pre-minted request identity is persisted with the freeze, so an outcome-unknown
    *  item keeps the key the authoritative queue can be matched against. */
@@ -84,6 +106,41 @@ export interface PendingInputsDeps {
 const FILE_VERSION = 'sage.pending-inputs.v1'
 const MAX_ITEMS = 128
 const MAX_TEXT = 16_384
+
+/** Why a record that EXISTS could not be read. Four facts that used to collapse into the same
+ *  fabricated empty record — which was byte-identical to "no queued inputs", so the next mutation
+ *  overwrote the file with it (irreversible). The code is the fact the caller acts on. */
+export type PendingStoreReadCode =
+  | 'pending-store-unreadable' // the file could not be read at all (fs error)
+  | 'pending-store-oversize' // larger than any record this store can legally write
+  | 'pending-store-auth-failed' // the sealer refused it (tampered, truncated, wrong key)
+  | 'pending-store-schema-invalid' // opened, but not the record shape this store writes
+
+/** Thrown by `enqueue` when the record exists but cannot be read: nothing is queued and the file
+ *  is left untouched. A destruction-class refusal must not be silently ignorable at the one call
+ *  site that turns it into a route answer (session-channel's paused-send guard), so this one
+ *  carries the same named codes the other mutations return. */
+export class PendingStoreUnreadableError extends Error {
+  readonly code: PendingStoreReadCode
+  constructor(code: PendingStoreReadCode) {
+    super(code)
+    this.name = 'PendingStoreUnreadableError'
+    this.code = code
+  }
+}
+
+/** The read guard is the store's OWN legal ceiling, derived from the same bounds the write side
+ *  enforces (MAX_ITEMS items, MAX_TEXT chars each) — not an independent number. The old 4 MiB
+ *  guard was smaller than the store's own maximum: 128 × 16,384 CJK chars ≈ 6.3 MB of JSON,
+ *  sealed ≈ 8.4 MB, so a record this store can legally write tripped its own read guard, and the
+ *  next mutation overwrote it with the empty record. Widening the guard (not trimming or refusing
+ *  writes) is the choice that loses nothing: trimming would drop the user's text — the very loss
+ *  this fix removes — and refusing writes would break the documented 128-full-items allowance.
+ *  Above the derived ceiling the guard still fails closed: no legal writer can produce that file. */
+const MAX_TEXT_BYTES = MAX_TEXT * 3 // worst case per UTF-16 unit: 3 UTF-8 bytes (CJK)
+const ITEM_OVERHEAD_BYTES = 512 // keys, ids, timestamps, quotes/colons, with headroom
+const MAX_RECORD_BYTES = MAX_ITEMS * (MAX_TEXT_BYTES + ITEM_OVERHEAD_BYTES)
+const MAX_SEALED_BYTES = Math.ceil(MAX_RECORD_BYTES / 3) * 4 + 1024 // base64 expansion + envelope
 
 function slug(matterRef: string): string {
   return matterRef.replace(/[^A-Za-z0-9_-]/gu, '_').slice(0, 96)
@@ -145,17 +202,29 @@ export function createPendingInputs(deps: PendingInputsDeps): PendingInputsStore
     randomKey: deps.randomKey,
   })
 
-  const read = (matterRef: string): RecordShape => {
+  const emptyRecord = (): RecordShape => ({ schemaVersion: FILE_VERSION, paused: false, revision: 0, items: [] })
+
+  /** The failure classes stay apart. A record that exists but cannot be read is a fact about the
+   *  FILE, not "no queued inputs": folding the two together is what let the next mutation
+   *  overwrite it with a fabricated empty record. */
+  const read = (matterRef: string): { readonly state: 'read', readonly record: RecordShape } | { readonly state: 'unreadable', readonly code: PendingStoreReadCode } => {
     const path = fileOf(matterRef)
-    if (!existsSync(path)) return { schemaVersion: FILE_VERSION, paused: false, revision: 0, items: [] }
+    if (!existsSync(path)) return { state: 'read', record: emptyRecord() }
+    let bytes: Buffer
     try {
-      if (statSync(path).size > 4 * 1024 * 1024) return { schemaVersion: FILE_VERSION, paused: false, revision: 0, items: [] }
-      // A record we cannot open is treated as absent: a half-read pending list could silently
-      // drop an item the user is still waiting to resume.
-      return parseRecord(sealer.open(readFileSync(path))) ?? { schemaVersion: FILE_VERSION, paused: false, revision: 0, items: [] }
+      if (statSync(path).size > MAX_SEALED_BYTES) return { state: 'unreadable', code: 'pending-store-oversize' }
+      bytes = readFileSync(path)
     } catch {
-      return { schemaVersion: FILE_VERSION, paused: false, revision: 0, items: [] }
+      return { state: 'unreadable', code: 'pending-store-unreadable' }
     }
+    // Each refusal keeps its own name: a tampered record is not a schema drift, and neither is
+    // "the file is gone". A half-read pending list could silently drop an item the user is still
+    // waiting to resume — so an unopenable record is refused, never partially adopted.
+    const opened = sealer.open(bytes)
+    if (opened === undefined) return { state: 'unreadable', code: 'pending-store-auth-failed' }
+    const record = parseRecord(opened)
+    if (record === undefined) return { state: 'unreadable', code: 'pending-store-schema-invalid' }
+    return { state: 'read', record }
   }
 
   const write = (matterRef: string, record: RecordShape): void => {
@@ -167,11 +236,32 @@ export function createPendingInputs(deps: PendingInputsDeps): PendingInputsStore
   }
 
   const snapshotOf = (record: RecordShape): PendingInputsSnapshot => ({
+    state: 'read',
+    code: null,
     paused: record.paused,
     items: record.items,
     editable: record.items.filter((item) => item.state === 'pending').map((item) => item.itemId),
     revision: record.revision,
   })
+
+  const unreadableSnapshot = (code: PendingStoreReadCode): PendingInputsSnapshot => ({
+    state: 'unreadable',
+    code,
+    // Inert defaults, not facts: when state==='unreadable' the file's paused/revision/items are
+    // unknown, and this shape says so through `state`/`code`.
+    paused: false,
+    items: [],
+    editable: [],
+    revision: 0,
+  })
+
+  /** Every mutation goes through this. An unreadable record refuses with its own code and the
+   *  file is never written — this is the exact spot the old code destroyed data: a failed read
+   *  became an empty record, and the next write atomically replaced the original with it. */
+  const withRecord = <T>(matterRef: string, use: (record: RecordShape) => T, refused: (code: PendingStoreReadCode) => T): T => {
+    const result = read(matterRef)
+    return result.state === 'read' ? use(result.record) : refused(result.code)
+  }
 
   const replace = (record: RecordShape, itemId: string, mutate: (item: PendingInput) => PendingInput): RecordShape => ({
     ...record,
@@ -179,22 +269,32 @@ export function createPendingInputs(deps: PendingInputsDeps): PendingInputsStore
   })
 
   return {
-    snapshot: (matterRef) => snapshotOf(read(matterRef)),
-    isPaused: (matterRef) => read(matterRef).paused,
+    snapshot: (matterRef) => withRecord(matterRef, snapshotOf, unreadableSnapshot),
+    /** An unreadable store is NOT the same fact as "not paused": this boolean stays false there
+     *  because its consumers use it only as "is the pause act in force"; callers that must
+     *  distinguish use `snapshot().state`. */
+    isPaused: (matterRef) => {
+      const result = read(matterRef)
+      return result.state === 'read' && result.record.paused
+    },
     pause(matterRef) {
-      const record = read(matterRef)
-      const next = { ...record, paused: true, revision: record.revision + 1 }
-      write(matterRef, next)
-      return snapshotOf(next)
+      return withRecord(matterRef, (record) => {
+        const next = { ...record, paused: true, revision: record.revision + 1 }
+        write(matterRef, next)
+        return snapshotOf(next)
+      }, unreadableSnapshot)
     },
     resume(matterRef) {
-      const record = read(matterRef)
-      const next = { ...record, paused: false, revision: record.revision + 1 }
-      write(matterRef, next)
-      return snapshotOf(next)
+      return withRecord(matterRef, (record) => {
+        const next = { ...record, paused: false, revision: record.revision + 1 }
+        write(matterRef, next)
+        return snapshotOf(next)
+      }, unreadableSnapshot)
     },
     enqueue(matterRef, text) {
-      const record = read(matterRef)
+      const opened = read(matterRef)
+      if (opened.state === 'unreadable') throw new PendingStoreUnreadableError(opened.code)
+      const record = opened.record
       const timestamp = deps.now()
       const item: PendingInput = {
         itemId: `pending-${deps.nextId()}`,
@@ -208,7 +308,9 @@ export function createPendingInputs(deps: PendingInputsDeps): PendingInputsStore
       return item
     },
     edit(matterRef, itemId, text) {
-      const record = read(matterRef)
+      const opened = read(matterRef)
+      if (opened.state === 'unreadable') return { ok: false, code: opened.code }
+      const record = opened.record
       const item = record.items.find((entry) => entry.itemId === itemId)
       if (item === undefined) return { ok: false, code: 'item-unknown' }
       // US-018: an input the base already accepted is frozen — editing it would rewrite what was
@@ -219,7 +321,9 @@ export function createPendingInputs(deps: PendingInputsDeps): PendingInputsStore
       return { ok: true, item: updated }
     },
     remove(matterRef, itemId) {
-      const record = read(matterRef)
+      const opened = read(matterRef)
+      if (opened.state === 'unreadable') return { ok: false, code: opened.code }
+      const record = opened.record
       const item = record.items.find((entry) => entry.itemId === itemId)
       if (item === undefined) return { ok: false, code: 'item-unknown' }
       if (item.state !== 'pending') return { ok: false, code: 'item-frozen' }
@@ -227,36 +331,42 @@ export function createPendingInputs(deps: PendingInputsDeps): PendingInputsStore
       return { ok: true }
     },
     returnToPending(matterRef, itemId, note) {
-      const record = read(matterRef)
-      const next = replace(record, itemId, (item) => ({ ...item, state: 'pending', note, updatedAt: deps.now() }))
-      write(matterRef, { ...next, revision: record.revision + 1 })
-      return snapshotOf(next)
+      return withRecord(matterRef, (record) => {
+        const next = replace(record, itemId, (item) => ({ ...item, state: 'pending', note, updatedAt: deps.now() }))
+        write(matterRef, { ...next, revision: record.revision + 1 })
+        return snapshotOf(next)
+      }, unreadableSnapshot)
     },
     beginDispatch(matterRef, itemId, requestId) {
-      const record = read(matterRef)
-      const next = replace(record, itemId, (item) => (item.state !== 'pending' ? item : {
-        ...item,
-        state: 'dispatching',
-        ...(requestId === undefined ? {} : { dispatchRequestId: requestId }),
-        updatedAt: deps.now(),
-      }))
-      write(matterRef, { ...next, revision: record.revision + 1 })
-      return snapshotOf({ ...next, revision: record.revision + 1 })
+      return withRecord(matterRef, (record) => {
+        const next = replace(record, itemId, (item) => (item.state !== 'pending' ? item : {
+          ...item,
+          state: 'dispatching',
+          ...(requestId === undefined ? {} : { dispatchRequestId: requestId }),
+          updatedAt: deps.now(),
+        }))
+        write(matterRef, { ...next, revision: record.revision + 1 })
+        return snapshotOf({ ...next, revision: record.revision + 1 })
+      }, unreadableSnapshot)
     },
     revertDispatch(matterRef, itemId) {
-      const record = read(matterRef)
-      const next = replace(record, itemId, (item) => (item.state !== 'dispatching' ? item : { ...item, state: 'pending', updatedAt: deps.now() }))
-      write(matterRef, { ...next, revision: record.revision + 1 })
-      return snapshotOf({ ...next, revision: record.revision + 1 })
+      return withRecord(matterRef, (record) => {
+        const next = replace(record, itemId, (item) => (item.state !== 'dispatching' ? item : { ...item, state: 'pending', updatedAt: deps.now() }))
+        write(matterRef, { ...next, revision: record.revision + 1 })
+        return snapshotOf({ ...next, revision: record.revision + 1 })
+      }, unreadableSnapshot)
     },
     markSubmitted(matterRef, itemId, requestId) {
-      const record = read(matterRef)
-      const next = replace(record, itemId, (item) => ({ ...item, state: 'submitted', requestId, updatedAt: deps.now() }))
-      write(matterRef, { ...next, revision: record.revision + 1 })
-      return snapshotOf(next)
+      return withRecord(matterRef, (record) => {
+        const next = replace(record, itemId, (item) => ({ ...item, state: 'submitted', requestId, updatedAt: deps.now() }))
+        write(matterRef, { ...next, revision: record.revision + 1 })
+        return snapshotOf(next)
+      }, unreadableSnapshot)
     },
     foldQueue(matterRef, occurrences, note, options) {
-      const record = read(matterRef)
+      const opened = read(matterRef)
+      if (opened.state === 'unreadable') return unreadableSnapshot(opened.code)
+      const record = opened.record
       const byRequest = new Map<string, { queueItemId: string, requestId?: string }>()
       for (const occurrence of occurrences) {
         if (occurrence.requestId !== undefined) byRequest.set(occurrence.requestId, occurrence)

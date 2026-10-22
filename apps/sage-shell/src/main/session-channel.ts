@@ -17,7 +17,7 @@ import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { QueueItemOutcome, SessionChannelEntry, SessionChannelStatus, SessionControlOutcome, SessionReplyView, SessionSendOutcome } from '../appservice/contracts.js'
-import type { PendingInput, PendingInputsStore } from './pending-inputs.js'
+import { PendingStoreUnreadableError, type PendingInput, type PendingInputsStore } from './pending-inputs.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 
 const MAX_TEXT = 16_384
@@ -701,10 +701,25 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       // consumed by a later turn, so the text stays in Sage's own record until an explicit resume.
       // An attachment has no place in that text-only record: its receipt would expire with this run
       // while the pending item outlives it, so a paused attachment send is refused, not half-kept.
-      if (deps.pending?.isPaused(input.matterRef) === true) {
-        if (attachments.length > 0) return { state: 'refused', code: 'session-paused-attachments' }
-        const item = deps.pending.enqueue(input.matterRef, input.text)
-        return { state: 'deferred', itemId: item.itemId }
+      if (deps.pending !== undefined) {
+        // The pause fact comes from the store's own read. An unreadable record is its own answer:
+        // neither "paused" nor "not paused" may be invented, and enqueueing into it would replace
+        // the file with an empty record.
+        const pauseState = deps.pending.snapshot(input.matterRef)
+        if (pauseState.state === 'unreadable') return { state: 'refused', code: pauseState.code }
+        if (pauseState.paused) {
+          if (attachments.length > 0) return { state: 'refused', code: 'session-paused-attachments' }
+          let item: PendingInput
+          try {
+            item = deps.pending.enqueue(input.matterRef, input.text)
+          } catch (error) {
+            // The record flipped unreadable between the snapshot above and this write: the store
+            // refused and preserved it, and that refusal is the route's answer.
+            if (error instanceof PendingStoreUnreadableError) return { state: 'refused', code: error.code }
+            throw error
+          }
+          return { state: 'deferred', itemId: item.itemId }
+        }
       }
       const session = await ensureSession(input.matterRef, input.workspaceRoot)
       if (!session.ok) return { state: 'refused', code: session.code }
@@ -740,15 +755,21 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       if (sessionId === undefined) {
         // Nothing was ever sent for this matter: no session exists, and reading must not create one.
         lastToolResults = { matterRef: input.matterRef, declarations: [] }
+        // The paused fact has no second source in this repo: an unreadable store must be able to
+        // say so, so its code occupies the status's code slot and the boolean fields degrade to
+        // inert defaults instead of inventing "not paused, nothing queued".
+        const pendingState = deps.pending?.snapshot(input.matterRef)
         return {
           state: 'no-session', sessionId: null, execution: 'idle', lastTurnEnd: null, lastTurnEndEdge: null,
           turnProcess: turnProcessView(EMPTY_TURN_PROCESS),
           contextUsage: null,
           reply: { text: null, endKind: null, failed: false, actions: [] },
           transcript: [],
-          reconciled: false, streamBroken: false, code: null, records: 0, unapplied: 0,
-          paused: deps.pending?.isPaused(input.matterRef) === true,
-          pending: (deps.pending?.snapshot(input.matterRef).items ?? []).map((item) => ({
+          reconciled: false, streamBroken: false,
+          code: pendingState?.state === 'unreadable' ? pendingState.code : null,
+          records: 0, unapplied: 0,
+          paused: pendingState?.state === 'read' ? pendingState.paused : false,
+          pending: (pendingState?.state === 'read' ? pendingState.items : []).map((item) => ({
             itemId: item.itemId, text: item.text, state: item.state, note: item.note ?? null, editable: item.state === 'pending',
           })),
           queue: { state: 'unavailable' as const, occurrences: [] },
@@ -888,11 +909,14 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         transcript,
         reconciled,
         streamBroken,
-        code,
+        // An unreadable pending record wins the code slot: it is the actionable data-safety fact,
+        // while a reconcile code only describes presentation freshness (both can be true at once,
+        // and one field can carry one fact).
+        code: pendingSnapshot?.state === 'unreadable' ? pendingSnapshot.code : code,
         records: fold.records,
         unapplied: fold.unapplied,
-        paused: pendingSnapshot?.paused ?? false,
-        pending: (pendingSnapshot?.items ?? []).map((item) => ({
+        paused: pendingSnapshot?.state === 'read' ? pendingSnapshot.paused : false,
+        pending: (pendingSnapshot?.state === 'read' ? pendingSnapshot.items : []).map((item) => ({
           itemId: item.itemId,
           text: item.text,
           state: item.state,
@@ -977,8 +1001,13 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       const pending = deps.pending
       const sessionId = readBindings()[input.matterRef]
       if (pending === undefined) return { state: 'refused', code: 'pending-store-unavailable', paused: false, drained: [], consumed: [], dispatched: [] }
-      // 1) Pause first: from here on nothing new can enter the inbox.
-      pending.pause(input.matterRef)
+      // 1) Pause first: from here on nothing new can enter the inbox. An unreadable record refuses
+      //    the pause — and refuses the whole stop with its own name: continuing would report
+      //    `paused: true` for a file this act could not even read.
+      const pauseResult = pending.pause(input.matterRef)
+      if (pauseResult.state === 'unreadable') {
+        return { state: 'refused', code: pauseResult.code, paused: false, drained: [], consumed: [], dispatched: [] }
+      }
       if (sessionId === undefined) return { state: 'stopped', paused: true, drained: [], consumed: [], dispatched: [], code: null }
       // 2) Cancel the active turn. The base keeps its pending inbox, which is exactly why step 3 exists.
       const cancelled = asAnswer(await callBridge('session/cancel', [{ sessionId }]))
@@ -1026,7 +1055,10 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         if (!created.ok) return { state: 'refused', code: created.code, paused: true, drained: [], consumed: [], dispatched: [] }
         target = created.sessionId
       }
-      pending.resume(input.matterRef)
+      const resumeResult = pending.resume(input.matterRef)
+      if (resumeResult.state === 'unreadable') {
+        return { state: 'refused', code: resumeResult.code, paused: false, drained: [], consumed: [], dispatched: [] }
+      }
       // P1-T11: an outcome-unknown prompt keeps its item frozen in `dispatching` — it is never
       // auto-replayed. This explicit resume is the only reconciliation act. The authoritative
       // queue snapshot says whether the earlier prompt is real: a present occurrence settles the
@@ -1059,8 +1091,14 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       const dispatched: string[] = []
       let interrupted = false
       for (;;) {
-        if (pending.isPaused(input.matterRef)) { interrupted = true; break }
-        const next = pending.snapshot(input.matterRef).items.find((entry) => entry.state === 'pending')
+        const live = pending.snapshot(input.matterRef)
+        // A record that flipped unreadable mid-resume stops the loop by name: dispatching out of
+        // an unreadable list would be dispatching from nothing.
+        if (live.state === 'unreadable') {
+          return { state: 'refused', code: live.code, paused: false, drained: [], consumed: [], dispatched, revision: live.revision }
+        }
+        if (live.paused) { interrupted = true; break }
+        const next = live.items.find((entry) => entry.state === 'pending')
         if (next === undefined) break
         // Freeze before the prompt: the dispatched text is exactly the recorded text — an edit
         // racing this dispatch is refused (`item-frozen`) instead of rewriting what was sent.

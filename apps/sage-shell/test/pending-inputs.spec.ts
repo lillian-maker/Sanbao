@@ -1,10 +1,11 @@
 import { randomBytes } from 'node:crypto'
-import { readFileSync } from 'node:fs'
+import { readFileSync, statSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { createDeviceSealer } from '../src/main/draft-store.js'
 import { createPendingInputs } from '../src/main/pending-inputs.js'
 import { createSessionChannel } from '../src/main/session-channel.js'
 
@@ -84,37 +85,39 @@ describe('the pending store', () => {
   })
 })
 
-describe('stop: cancel, drain, and report the race honestly', () => {
-  async function channelWith(answers: Record<string, unknown>, controlQueues: readonly unknown[][] = []) {
-    const { store, dir } = await fresh()
-    const calls: string[] = []
-    let controlIndex = 0
-    let ids = 0
-    const channel = createSessionChannel(
-      async (endpoint, payload = []) => {
-        calls.push(`${endpoint}:${JSON.stringify(payload)}`)
+/** One channel over its own fresh store; shared by the stop/resume describes and the
+ *  unreadable-record cases (which corrupt the store's file after this returns). */
+async function channelWith(answers: Record<string, unknown>, controlQueues: readonly unknown[][] = []) {
+  const { store, dir } = await fresh()
+  const calls: string[] = []
+  let controlIndex = 0
+  let ids = 0
+  const channel = createSessionChannel(
+    async (endpoint, payload = []) => {
+      calls.push(`${endpoint}:${JSON.stringify(payload)}`)
+      return answers[endpoint]
+    },
+    {
+      bindingsFile: join(dir, 'sessions', 'bindings.json'),
+      now: () => '2026-10-02T12:00:00.000Z',
+      nextId: () => `id-${String(++ids)}`,
+      pending: store,
+      streamCall: async (endpoint, payload, onFrame) => {
+        calls.push(endpoint)
+        if (endpoint === 'session/control') {
+          const queues = controlQueues[Math.min(controlIndex, controlQueues.length - 1)] ?? []
+          controlIndex += 1
+          onFrame({ type: 'baseline', value: { queues: { 'session-1': queues }, jobs: {}, projections: {} } })
+          return { ok: true, result: { frames: 1 } }
+        }
         return answers[endpoint]
       },
-      {
-        bindingsFile: join(dir, 'sessions', 'bindings.json'),
-        now: () => '2026-10-02T12:00:00.000Z',
-        nextId: () => `id-${String(++ids)}`,
-        pending: store,
-        streamCall: async (endpoint, payload, onFrame) => {
-          calls.push(endpoint)
-          if (endpoint === 'session/control') {
-            const queues = controlQueues[Math.min(controlIndex, controlQueues.length - 1)] ?? []
-            controlIndex += 1
-            onFrame({ type: 'baseline', value: { queues: { 'session-1': queues }, jobs: {}, projections: {} } })
-            return { ok: true, result: { frames: 1 } }
-          }
-          return answers[endpoint]
-        },
-      },
-    )
-    return { channel, store, calls }
-  }
+    },
+  )
+  return { channel, store, calls, dir }
+}
 
+describe('stop: cancel, drain, and report the race honestly', () => {
   it('never lets a paused send reach the inbox: it is stored as a pending item', async () => {
     const { channel, store, calls } = await channelWith({})
     store.pause('receipt:1')
@@ -406,5 +409,143 @@ describe('resume: the only path that dispatches, and it goes in order', () => {
     expect(calls).toEqual([])
     expect(store.isPaused('receipt:1')).toBe(true)
     expect(store.snapshot('receipt:1').items[0]?.state).toBe('pending')
+  })
+})
+
+/**
+ * A record that exists but cannot be read is a different fact from "no queued inputs". Folding the
+ * two together let the next mutation atomically overwrite the original with a fabricated empty
+ * record — and one of the mutations is the 「停止」 button (session-channel's stop pauses first).
+ * The criterion these cases exist for: **the unreadable file must stay byte-identical.**
+ */
+describe('an unreadable record refuses every mutation and is preserved, never burned', () => {
+  const fileOf = (dir: string, matterRef: string): string =>
+    join(dir, `${matterRef.replace(/[^A-Za-z0-9_-]/gu, '_').slice(0, 96)}.pending`)
+
+  it('a corrupted record: every mutation refuses by name and the bytes are untouched', async () => {
+    const { store, dir } = await fresh()
+    store.enqueue('receipt:1', '先有一条合法记录')
+    const path = fileOf(dir, 'receipt:1')
+    const before = readFileSync(path)
+    // Corrupt the sealed bytes: the GCM tag can no longer verify.
+    writeFileSync(path, Buffer.concat([before.subarray(0, 20), Buffer.from('corrupted')]))
+    const corrupted = readFileSync(path)
+
+    const snapshot = store.snapshot('receipt:1')
+    expect(snapshot.state).toBe('unreadable')
+    expect(snapshot).toMatchObject({ code: 'pending-store-auth-failed', items: [] })
+    expect(store.isPaused('receipt:1')).toBe(false)
+
+    expect(store.pause('receipt:1')).toMatchObject({ state: 'unreadable', code: 'pending-store-auth-failed' })
+    expect(store.resume('receipt:1')).toMatchObject({ state: 'unreadable', code: 'pending-store-auth-failed' })
+    expect(() => store.enqueue('receipt:1', '不该写进去')).toThrowError(/pending-store-auth-failed/)
+    expect(store.edit('receipt:1', 'pending-x', '改')).toEqual({ ok: false, code: 'pending-store-auth-failed' })
+    expect(store.remove('receipt:1', 'pending-x')).toEqual({ ok: false, code: 'pending-store-auth-failed' })
+    expect(store.beginDispatch('receipt:1', 'pending-x')).toMatchObject({ state: 'unreadable' })
+    expect(store.revertDispatch('receipt:1', 'pending-x')).toMatchObject({ state: 'unreadable' })
+    expect(store.markSubmitted('receipt:1', 'pending-x', 'req-9')).toMatchObject({ state: 'unreadable' })
+    expect(store.returnToPending('receipt:1', 'pending-x', 'drained-at-stop')).toMatchObject({ state: 'unreadable' })
+    expect(store.foldQueue('receipt:1', [])).toMatchObject({ state: 'unreadable' })
+
+    // The whole point: the corrupted bytes are exactly what they were — nothing repaired them,
+    // and nothing replaced them with a fabricated empty record.
+    expect(readFileSync(path).equals(corrupted)).toBe(true)
+  })
+
+  it('a schema-drifted record is its own refusal, not an authentication failure', async () => {
+    const { store, dir } = await fresh()
+    store.enqueue('receipt:1', 'x') // creates the device key
+    const path = fileOf(dir, 'receipt:1')
+    // A VALID envelope carrying a record this store never writes: only the schema check can tell
+    // this from tampering, and the two need different fixes.
+    const sealer = createDeviceSealer({ keyFile: join(dir, '.device-key'), directory: dir, randomKey: () => randomBytes(32) })
+    writeFileSync(path, sealer.seal({ schemaVersion: 'sage.pending-inputs.v0', paused: false, revision: 0, items: [] }))
+    const drifted = readFileSync(path)
+
+    expect(store.snapshot('receipt:1')).toMatchObject({ state: 'unreadable', code: 'pending-store-schema-invalid' })
+    expect(store.pause('receipt:1')).toMatchObject({ state: 'unreadable', code: 'pending-store-schema-invalid' })
+    expect(() => store.enqueue('receipt:1', 'y')).toThrowError(/pending-store-schema-invalid/)
+    expect(readFileSync(path).equals(drifted)).toBe(true)
+  })
+
+  it('refuses a file past the derived legal ceiling by size, before any parse, and preserves it', async () => {
+    const { store, dir } = await fresh()
+    const path = fileOf(dir, 'receipt:1')
+    // ~9 MiB of garbage: larger than any record this store can legally write, so the size guard
+    // refuses before spending a parse on it.
+    writeFileSync(path, Buffer.alloc(9 * 1024 * 1024, 0x41))
+    const oversize = readFileSync(path)
+
+    expect(store.snapshot('receipt:1')).toMatchObject({ state: 'unreadable', code: 'pending-store-oversize' })
+    expect(() => store.enqueue('receipt:1', 'x')).toThrowError(/pending-store-oversize/)
+    expect(readFileSync(path).equals(oversize)).toBe(true)
+  })
+
+  it('reads a legal record larger than the old 4 MiB guard instead of burning it (the self-trigger path)', async () => {
+    // The store's own write allowance (128 items × 16,384 CJK chars) seals to ~8.4 MB. The old
+    // read guard was 4 MiB — smaller than the store's own maximum — so a full record tripped its
+    // own guard: the UI showed 未暂停/空队列, and the next mutation burned the file. This is that
+    // exact record, produced by the store's own writes.
+    const { store, dir } = await fresh()
+    store.pause('receipt:1')
+    const text = '汉'.repeat(16_384)
+    for (let index = 0; index < 128; index += 1) store.enqueue('receipt:1', text)
+    const path = fileOf(dir, 'receipt:1')
+    expect(statSync(path).size).toBeGreaterThan(4 * 1024 * 1024)
+
+    const snapshot = store.snapshot('receipt:1')
+    expect(snapshot.state).toBe('read') // NOT read as empty
+    expect(snapshot.paused).toBe(true) // the paused fact survives
+    expect(snapshot.items).toHaveLength(128) // every item survives
+
+    // And a further mutation keeps them: the self-burn path is closed.
+    store.resume('receipt:1')
+    const after = store.snapshot('receipt:1')
+    expect(after.state).toBe('read')
+    expect(after.items).toHaveLength(128)
+    expect(after.items[0]?.text).toHaveLength(16_384)
+    expect(store.isPaused('receipt:1')).toBe(false)
+  }, 30_000)
+
+  it('stop refuses by name on an unreadable record — the 停止 button no longer completes the burn', async () => {
+    const { channel, store, dir } = await channelWith({})
+    store.enqueue('receipt:1', 'x')
+    const path = fileOf(dir, 'receipt:1')
+    writeFileSync(path, Buffer.from('not a sealed record'))
+    const corrupted = readFileSync(path)
+
+    const outcome = await channel.stop({ matterRef: 'receipt:1' })
+    expect(outcome).toMatchObject({ state: 'refused', code: 'pending-store-auth-failed' })
+    expect(readFileSync(path).equals(corrupted)).toBe(true)
+  })
+
+  it('send and read carry the unreadable code to the caller instead of inventing not-paused/empty', async () => {
+    const { channel, store, dir, calls } = await channelWith({})
+    store.enqueue('receipt:1', 'x')
+    const path = fileOf(dir, 'receipt:1')
+    writeFileSync(path, Buffer.from('not a sealed record'))
+    const corrupted = readFileSync(path)
+
+    expect(await channel.send({ matterRef: 'receipt:1', workspaceRoot: '/w', text: '你好' }))
+      .toEqual({ state: 'refused', code: 'pending-store-auth-failed' })
+    expect(calls).toEqual([]) // the bridge was never reached
+    const read = await channel.read({ matterRef: 'receipt:1' })
+    expect(read).toMatchObject({ paused: false, code: 'pending-store-auth-failed', pending: [] })
+    expect(readFileSync(path).equals(corrupted)).toBe(true)
+  })
+
+  it('resume refuses by name on an unreadable record and dispatching never starts', async () => {
+    // `session/create` is answered so the run reaches the pending store: the refusal under test is
+    // the store's, not the bridge's.
+    const { channel, store, dir, calls } = await channelWith({ 'session/create': { ok: true, result: { sessionId: 'session-1' } } })
+    store.enqueue('receipt:1', 'x')
+    const path = fileOf(dir, 'receipt:1')
+    writeFileSync(path, Buffer.from('not a sealed record'))
+    const corrupted = readFileSync(path)
+
+    const outcome = await channel.resume({ matterRef: 'receipt:1', workspaceRoot: '/w' })
+    expect(outcome).toMatchObject({ state: 'refused', code: 'pending-store-auth-failed' })
+    expect(calls.filter((entry) => entry.startsWith('session/prompt:'))).toEqual([])
+    expect(readFileSync(path).equals(corrupted)).toBe(true)
   })
 })
