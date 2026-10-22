@@ -269,6 +269,24 @@ describe('corrupt session bindings fail closed without replacing another matter 
     expect(readFileSync(file)).toEqual(raw)
   })
 
+  it('reads a valid Chinese matter and session without archiving it as corrupt', async () => {
+    const { root, file, calls, channel } = await fixture()
+    writeFileSync(file, JSON.stringify({ 'matter:第一': 'session:一' }), { mode: 0o600 })
+
+    expect(await channel.read({ matterRef: 'matter:第一' })).toMatchObject({ state: 'read', sessionId: 'session:一' })
+    expect(calls).not.toContain('session/create')
+    expect(readdirSync(join(root, 'sessions')).filter((entry) => entry.startsWith('bindings.json.corrupt-'))).toEqual([])
+  })
+
+  it('reads valid replacement character and emoji bytes without archiving them as corrupt', async () => {
+    const { root, file, calls, channel } = await fixture()
+    writeFileSync(file, JSON.stringify({ 'matter:�🙂': 'session:�🙂' }), { mode: 0o600 })
+
+    expect(await channel.read({ matterRef: 'matter:�🙂' })).toMatchObject({ state: 'read', sessionId: 'session:�🙂' })
+    expect(calls).not.toContain('session/create')
+    expect(readdirSync(join(root, 'sessions')).filter((entry) => entry.startsWith('bindings.json.corrupt-'))).toEqual([])
+  })
+
   it('keeps an unrecorded Host creation unknown without creating a second session in this process', async () => {
     const { file, calls, channel } = await fixture(() => { mkdirSync(file) })
 
