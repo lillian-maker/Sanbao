@@ -1426,23 +1426,27 @@
         "return"
       ],
       "callerBinding": "CB1",
-      "activeContext": "caller matterRef or sideChatId",
+      "activeContext": "create carries a caller matterRef matched against main-owned active context; send/read/return carry only an opaque sideChatId, which the admission treats as a clue and never as authority",
       "providers": [
         "createSideChat",
         "sendSideChat",
         "readSideChat",
         "returnSideChat"
       ],
-      "persistence": "durable local side-chats.json plus host send",
-      "runtimeLevel": "L3/L4 mixed local and host seam",
+      "persistence": "none; production dispatch is withheld after admission",
+      "runtimeLevel": "L1 unavailable-first admission; the side-chat store still has no dispatched command path",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "direct-provider-bypass"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
       }
     },
     {

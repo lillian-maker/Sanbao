@@ -13853,6 +13853,53 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0388",
+      "title": "ADR-0388 · side-chats 接入 session-core 准入：opaque id 只作线索，不作 authority",
+      "status": "accepted（2026-10-22，本会话依用户「同意下一步你的倾向」授权执行）",
+      "date": "2026-10-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "side-chats 的四条命令进入 SessionCoreProtectedEffectOperation 并走 admitSessionCoreProtectedEffect，形态与兄弟 operation 相同：准入后恒拒，不接 dispatch。",
+          "constraints": [
+            "do not create an executable side-chat path while every sibling operation is unavailable-first",
+            "the provider port must not be called when admission fails"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "create 用 kind:'matter' 携带 matterRef，由 candidate-match 与 main-owned active context 相等比对；send/read/return 用 kind:'active-session' 并把 sideChatId 只放进 payload。",
+          "constraints": [
+            "sideChatId is a clue and never an authority field",
+            "the renderer must not supply matter facts for the id-addressed commands"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "四条 operation 本轮不登记进 ACTION_AUTHORITY_TABLE，因此 identity 步在读 policy 前返回 unavailable，路由恒答 protected-effect-unavailable；trial policy 与 grant 对账计数不变。",
+          "constraints": [
+            "registering any of the four in the table requires D4 to be closed first"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "已知缺口：三条 id 命令的 candidate 是 active-session，不含事项事实，持有活跃会话者仍可用其他事项的 sideChatId 通过准入；闭合需要 main-owned sideChatScope resolver，属于下一轮。",
+          "constraints": [
+            "the three id commands must not be enabled in the table before the resolver exists",
+            "ADR-0387's edit-draft resolver is the shape reference"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "门禁以源码事实集合 PROTECTED_ADMISSION_PATHS 判定 authority，不由矩阵声明；side-chats 加入后三处硬计数变为 22/16/10，且 runCommand.required 必须为 false。",
+          "constraints": [
+            "matrix edits alone cannot turn a route green",
+            "runCommand.required true and membership in the admission set are mutually exclusive"
+          ]
+        }
+      ]
     }
   ]
 }

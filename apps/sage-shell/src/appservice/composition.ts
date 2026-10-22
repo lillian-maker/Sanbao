@@ -366,6 +366,14 @@ type SessionCoreProtectedEffectOperation =
   | 'session.correction.submit'
   | 'session.attachment.upload'
   | 'session.attachment.cancel'
+  // Ticket 024's side chats had no admission at all: the four providers called `options.sideChat*`
+  // directly, so any frame-bearing caller could create a side chat under any `matterRef` and read
+  // or write any `sideChatId`. They now ride this union like every sibling; none is registered in
+  // ACTION_AUTHORITY_TABLE yet, so each answers `protected-effect-unavailable` before its port.
+  | 'session.side-chat.create'
+  | 'session.side-chat.send'
+  | 'session.side-chat.read'
+  | 'session.side-chat.return'
 
 async function admitSessionCoreProtectedEffect(
   options: ServiceOptions,
@@ -1453,31 +1461,57 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async createSideChat(request: { readonly matterRef: string }): Promise<Response> {
-      const run = options.sideChatCreate
-      const outcome: SideChatCreateOutcome = run === undefined
-        ? { state: 'refused', code: 'side-chat-unavailable' }
-        : await run(request).catch((): SideChatCreateOutcome => ({ state: 'refused', code: 'side-chat-create-failed' }))
+      // The one side-chat command that carries a matter: the renderer's ref is only a candidate,
+      // matched against main-owned active context by the candidate-match step.
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'session.side-chat.create',
+        { kind: 'matter', matterRef: request.matterRef },
+        {},
+      )
+      const outcome: SideChatCreateOutcome = {
+        state: 'refused',
+        code: protectedEffectFailureCode(admission),
+      }
       return serviceJson(outcome, 200)
     },
     async sendSideChat(request: { readonly sideChatId: string, readonly text: string }): Promise<Response> {
-      const run = options.sideChatSend
-      const outcome: SideChatSendOutcome = run === undefined
-        ? { state: 'refused', code: 'side-chat-unavailable' }
-        : await run(request).catch((): SideChatSendOutcome => ({ state: 'refused', code: 'side-chat-send-failed' }))
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'session.side-chat.send',
+        { kind: 'active-session' },
+        { sideChatId: request.sideChatId, text: request.text },
+      )
+      const outcome: SideChatSendOutcome = {
+        state: 'refused',
+        code: protectedEffectFailureCode(admission),
+      }
       return serviceJson(outcome, 200)
     },
     async readSideChat(request: { readonly sideChatId: string }): Promise<Response> {
-      const run = options.sideChatRead
-      const outcome: SideChatReadOutcome = run === undefined
-        ? { state: 'refused', code: 'side-chat-unavailable' }
-        : await run(request).catch((): SideChatReadOutcome => ({ state: 'refused', code: 'side-chat-read-failed' }))
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'session.side-chat.read',
+        { kind: 'active-session' },
+        { sideChatId: request.sideChatId },
+      )
+      const outcome: SideChatReadOutcome = {
+        state: 'refused',
+        code: protectedEffectFailureCode(admission),
+      }
       return serviceJson(outcome, 200)
     },
     async returnSideChat(request: { readonly sideChatId: string, readonly text: string }): Promise<Response> {
-      const run = options.sideChatReturn
-      const outcome: SideChatReturnOutcome = run === undefined
-        ? { state: 'refused', code: 'side-chat-unavailable' }
-        : await run(request).catch((): SideChatReturnOutcome => ({ state: 'refused', code: 'side-chat-return-failed' }))
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'session.side-chat.return',
+        { kind: 'active-session' },
+        { sideChatId: request.sideChatId, text: request.text },
+      )
+      const outcome: SideChatReturnOutcome = {
+        state: 'refused',
+        code: protectedEffectFailureCode(admission),
+      }
       return serviceJson(outcome, 200)
     },
     async prepareEditDraftCreate(request: { readonly referenceId: string, readonly matterRef: string }): Promise<ProjectionReadValue> {

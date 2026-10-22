@@ -128,24 +128,39 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     expect(cancel).not.toHaveBeenCalled()
   })
 
-  it('search, matterList and side chats reach their ports (the other dropped families)', async () => {
+  it('search and matterList reach their ports; side chats cannot bypass admission', async () => {
+    const create = vi.fn(marker('m-side-create'))
+    const send = vi.fn(marker('m-side-send'))
+    const read = vi.fn(marker('m-side-read'))
+    const ret = vi.fn(marker('m-side-return'))
     const service = assemble({
       search: marker('m-search'),
       matterList: () => ({ state: 'read', code: null, items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } }),
       sideChats: () => ({ state: 'read', code: null, items: [] }),
-      sideChatCreate: marker('m-side-create'),
-      sideChatSend: marker('m-side-send'),
-      sideChatRead: marker('m-side-read'),
-      sideChatReturn: marker('m-side-return'),
+      sideChatCreate: create,
+      sideChatSend: send,
+      sideChatRead: read,
+      sideChatReturn: ret,
     })
     expect(await (await service.search({ query: 'q' })).json()).toMatchObject({ code: 'm-search' })
     const state = await (await service.readState()).json() as { matterList: { state: string }, sideChats: { state: string } }
     expect(state.matterList.state).toBe('read')
     expect(state.sideChats.state).toBe('read')
-    expect(await (await service.createSideChat({ matterRef: 'm' })).json()).toMatchObject({ code: 'm-side-create' })
-    expect(await (await service.sendSideChat({ sideChatId: 's', text: 't' })).json()).toMatchObject({ code: 'm-side-send' })
-    expect(await (await service.readSideChat({ sideChatId: 's' })).json()).toMatchObject({ code: 'm-side-read' })
-    expect(await (await service.returnSideChat({ sideChatId: 's', text: 't' })).json()).toMatchObject({ code: 'm-side-return' })
+    // Ticket 024's four commands ride the session-core admission. None is registered in
+    // ACTION_AUTHORITY_TABLE, so each answers before its port runs — the same unavailable-first
+    // shape the attachment siblings have. The ports must stay uncalled.
+    expect(await (await service.createSideChat({ matterRef: 'm' })).json())
+      .toMatchObject({ state: 'refused', code: 'protected-effect-unavailable' })
+    expect(await (await service.sendSideChat({ sideChatId: 's', text: 't' })).json())
+      .toMatchObject({ state: 'refused', code: 'protected-effect-unavailable' })
+    expect(await (await service.readSideChat({ sideChatId: 's' })).json())
+      .toMatchObject({ state: 'refused', code: 'protected-effect-unavailable' })
+    expect(await (await service.returnSideChat({ sideChatId: 's', text: 't' })).json())
+      .toMatchObject({ state: 'refused', code: 'protected-effect-unavailable' })
+    expect(create).not.toHaveBeenCalled()
+    expect(send).not.toHaveBeenCalled()
+    expect(read).not.toHaveBeenCalled()
+    expect(ret).not.toHaveBeenCalled()
   })
 
   it('ticket 033 entries: the external-link port and the tool-results slot reach the service', async () => {
