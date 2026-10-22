@@ -1786,9 +1786,13 @@ export function renderSageDocument(): string {
         }
         const outcome = await postSideChat({ action: 'return', sideChatId, text: trimmed });
         const state = outcome !== null && typeof outcome === 'object' ? outcome.state : '';
-        return state === 'accepted'
-          ? '已把这段文本作为主对话输入发出（受理≠执行；侧聊历史未改动）。'
-          : '带回没有完成：' + String((outcome && outcome.code) ?? 'unknown') + '。';
+        if (state === 'accepted') return '已把这段文本作为主对话输入发出（受理≠执行；侧聊历史未改动）。';
+        // 'unknown' must not read as "it failed": the main session MAY already hold this text,
+        // and telling the user it did not arrive invites a retry that sends it twice.
+        if (state === 'unknown') {
+          return '带回未确认：主对话可能已收到这段文本。请先核对主对话，不要重复提交。';
+        }
+        return '带回没有完成：' + String((outcome && outcome.code) ?? 'unknown') + '。';
       })();
     }
 
@@ -2503,16 +2507,66 @@ export function renderSageDocument(): string {
       });
     }
 
+    /** The action-item / correction / project families' refusal text (codes from
+     *  main/action-items.ts and main/matter-projects.ts). Unknown codes — including the
+     *  protected-effect family the corrections route can answer with — echo the code, the same
+     *  fallback shape matterAdminRefusalText uses; the named code reaching the user is the point. */
+    function actionItemRefusalText(code) {
+      const notes = {
+        'item-title-invalid': '行动项标题需要 1–200 字。',
+        'item-note-too-large': '备注太长（上限 2,000 字）。',
+        'action-items-full': '行动项已达上限（128 条）——先删掉一些再建。',
+        'action-not-found': '这项在服务记录里查不到——可能已被删除。',
+        'item-update-empty': '没有要更新的字段：未提交。',
+        'action-done': '这项已完成，不能再改动。',
+        'action-items-unavailable': '行动项存储未接通：这一版还没有接上这条链。',
+        'correction-original-invalid': '原要求为空或超长：未提交更正。',
+        'correction-text-invalid': '更正正文为空或超长：未提交。',
+        'correction-send-failed': '更正发送失败：未确认送达，请核对。',
+        'project-name-invalid': '项目名需要 1–100 字。',
+        'project-not-found': '这个项目查不到——可能已被移除。',
+        'project-full': '项目的事项已达上限（128 个）——先移出一些。',
+        'assignment-not-found': '这项归属不在项目里——可能已被改过。',
+        'projects-unavailable': '项目存储未接通：这一版还没有接上这条链。',
+      };
+      return notes[code] ?? ('操作被拒绝（' + String(code) + '）。');
+    }
+
+    /** The task-groups commands' refusal text. Codes shared with the matter-admin batch keep
+     *  their one text up there ('batch-size-invalid'), so this table owns only the group-specific
+     *  ones and delegates the rest. */
+    function matterGroupsRefusalText(code) {
+      const notes = {
+        'group-name-invalid': '分组名称需要 1–120 字。',
+        'group-unknown': '这个分组查不到——操作不会隐式建组，也不做枚举。',
+        'matter-groups-unavailable': '这一版还没有接上任务分组存储。',
+      };
+      return notes[code] ?? matterAdminRefusalText(code);
+    }
+
     // 028 的动作：行动项、更正与项目归属。每个动作只走自己的路由，不旁路其他存储。
-    async function postActionItem(path, body) {
+    /** One POST for the action families below. Returns null when the route answered anything but
+     *  a refusal (the state poll stays the display's source of truth) — or the caller-facing
+     *  notice when it refused (mapped from the route's own code) or the transport failed.
+     *  Fire-and-forget was the defect: a refused write changed nothing on screen, so the user
+     *  clicked again and again. */
+    async function postActionItem(path, body, refusalText) {
+      let notice = null;
       try {
-        await fetchWithinDeadline(path, {
+        const response = await fetchWithinDeadline(path, {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
         });
-      } catch { /* state 轮询兜底 */ }
+        const payload = await response.json();
+        const code = payload !== null && typeof payload === 'object' && payload.state === 'refused' && typeof payload.code === 'string'
+          ? payload.code : null;
+        if (code !== null) notice = refusalText(code);
+      } catch {
+        notice = '请求失败：这次请求没有完成。';
+      }
       queueMicrotask(() => { void refresh(); });
+      return notice;
     }
 
     // Batch 18：行动项/更正/项目的具名动作留在 wire 侧（事项/工作区上下文经选择器簇上行桥读取）；
@@ -2523,15 +2577,14 @@ export function renderSageDocument(): string {
         const trimmedTitle = typeof title === 'string' ? title.trim() : '';
         if (matterRef === '') return '先在「事项 ↔ 工作区关联」里选好事项：行动项属于某个事项。';
         if (trimmedTitle === '') return '先写一个行动项标题（≤200 字）。';
-        await postActionItem('/.sage/action-items', { action: 'create', matterRef, title: trimmedTitle, ...(note === null || note === undefined ? {} : { note }) });
-        return null;
+        return await postActionItem('/.sage/action-items', { action: 'create', matterRef, title: trimmedTitle, ...(note === null || note === undefined ? {} : { note }) }, actionItemRefusalText);
       })();
     }
 
     function actionItemRowAction(actionId, action) {
       return (async () => {
         if (typeof actionId !== 'string' || actionId === '') return;
-        await postActionItem('/.sage/action-items', { action, actionId });
+        return await postActionItem('/.sage/action-items', { action, actionId }, actionItemRefusalText);
       })();
     }
 
@@ -2542,14 +2595,13 @@ export function renderSageDocument(): string {
         if (context === null) return '先选好事项与工作区：更正经主对话的同一发送路径发出。';
         if (original === null || original === undefined) return '先选一条原要求（已发送的消息）。';
         if (trimmed === '') return '更正副本还是空的——先写清要改什么。';
-        await postActionItem('/.sage/corrections', {
+        return await postActionItem('/.sage/corrections', {
           matterRef: context.matterRef,
           workspaceRoot: context.workspaceRoot,
           originalText: original.text,
           ...(original.at === null || original.at === undefined ? {} : { originalAt: original.at }),
           text: trimmed,
-        });
-        return null;
+        }, actionItemRefusalText);
       })();
     }
 
@@ -2557,8 +2609,7 @@ export function renderSageDocument(): string {
       return (async () => {
         const trimmed = typeof name === 'string' ? name.trim() : '';
         if (trimmed === '') return '先写一个项目名（≤100 字）。';
-        await postActionItem('/.sage/projects', { action: 'create', name: trimmed });
-        return null;
+        return await postActionItem('/.sage/projects', { action: 'create', name: trimmed }, actionItemRefusalText);
       })();
     }
 
@@ -2567,8 +2618,7 @@ export function renderSageDocument(): string {
         const matterRef = selectedMatterRef();
         if (matterRef === '') return '先在「事项 ↔ 工作区关联」里选好事项。';
         if (typeof projectRef !== 'string' || projectRef === '' || projectRef === 'none') return '先新建一个项目再归属。';
-        await postActionItem('/.sage/projects', { action: 'assign', matterRef, projectRef });
-        return null;
+        return await postActionItem('/.sage/projects', { action: 'assign', matterRef, projectRef }, actionItemRefusalText);
       })();
     }
 
@@ -2576,8 +2626,7 @@ export function renderSageDocument(): string {
       return (async () => {
         const matterRef = selectedMatterRef();
         if (matterRef === '') return '先在「事项 ↔ 工作区关联」里选好事项。';
-        await postActionItem('/.sage/projects', { action: 'unassign', matterRef });
-        return null;
+        return await postActionItem('/.sage/projects', { action: 'unassign', matterRef }, actionItemRefusalText);
       })();
     }
 
@@ -2588,15 +2637,13 @@ export function renderSageDocument(): string {
       const targetsList = targets.filter((ref) => typeof ref === 'string' && ref !== '');
       if (targetsList.length === 0) return '先勾选要归档的事项（可多选：批量逐项返回结果）。';
       const groundValue = ground === 'stopped' ? 'stopped' : 'completed';
-      await postActionItem('/.sage/matter-admin', { action: 'batch', operation: 'archive', targets: targetsList, ground: groundValue });
-      return null;
+      return await postActionItem('/.sage/matter-admin', { action: 'batch', operation: 'archive', targets: targetsList, ground: groundValue }, matterAdminRefusalText);
     }
 
     async function restoreMatters(targets) {
       const targetsList = Array.isArray(targets) ? targets.filter((ref) => typeof ref === 'string' && ref !== '') : [];
       if (targetsList.length === 0) return '先勾选要恢复的事项。';
-      await postActionItem('/.sage/matter-admin', { action: 'batch', operation: 'restore', targets: targetsList });
-      return null;
+      return await postActionItem('/.sage/matter-admin', { action: 'batch', operation: 'restore', targets: targetsList }, matterAdminRefusalText);
     }
 
     async function renameMatter(targets, title) {
@@ -2625,22 +2672,19 @@ export function renderSageDocument(): string {
       const groupName = typeof name === 'string' ? name.trim() : '';
       if (groupName === '') return '先给分组起一个名字（建立是具名命令，不会隐式产生）。';
       const targetsList = Array.isArray(targets) ? targets.filter((itemId) => typeof itemId === 'string' && itemId !== '') : [];
-      await postActionItem('/.sage/matter-groups', targetsList.length === 0 ? { action: 'create', name: groupName } : { action: 'create', name: groupName, targets: targetsList });
-      return null;
+      return await postActionItem('/.sage/matter-groups', targetsList.length === 0 ? { action: 'create', name: groupName } : { action: 'create', name: groupName, targets: targetsList }, matterGroupsRefusalText);
     }
 
     async function renameGroup(groupId, name) {
       if (typeof groupId !== 'string' || groupId === '') return '先在分组行勾选一个分组（改名／移除／成员批量都针对所选分组）。';
       const groupName = typeof name === 'string' ? name.trim() : '';
       if (groupName === '') return '先写好新的分组名称。';
-      await postActionItem('/.sage/matter-groups', { action: 'rename', groupId, name: groupName });
-      return null;
+      return await postActionItem('/.sage/matter-groups', { action: 'rename', groupId, name: groupName }, matterGroupsRefusalText);
     }
 
     async function removeGroup(groupId) {
       if (typeof groupId !== 'string' || groupId === '') return '先在分组行勾选一个分组（改名／移除／成员批量都针对所选分组）。';
-      await postActionItem('/.sage/matter-groups', { action: 'remove', groupId });
-      return null;
+      return await postActionItem('/.sage/matter-groups', { action: 'remove', groupId }, matterGroupsRefusalText);
     }
 
     async function assignGroupMembers(groupId, operation, targets) {
@@ -2649,8 +2693,7 @@ export function renderSageDocument(): string {
       if (targetsList.length === 0) {
         return operation === 'remove' ? '先勾选要移出的事项。' : '先勾选要入组的事项（可多选：批量逐项返回结果）。';
       }
-      await postActionItem('/.sage/matter-groups', { action: 'assign', groupId, operation: operation === 'remove' ? 'remove' : 'add', targets: targetsList });
-      return null;
+      return await postActionItem('/.sage/matter-groups', { action: 'assign', groupId, operation: operation === 'remove' ? 'remove' : 'add', targets: targetsList }, matterGroupsRefusalText);
     }
 
     // 032 的动作：方案与步骤执行、退出检查与引导。接受方案与引导均零派发。
