@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import { readDesktopBootstrapState, readDesktopState, postDesktopMatterLink, type DesktopBootstrapRead, type DesktopRead, type DesktopReadoutKnowledge } from './client.js'
+import { cancelDesktopDraft, readDesktopBootstrapState, readDesktopState, postDesktopMatterLink, type DesktopBootstrapRead, type DesktopDrafts, type DesktopRead, type DesktopReadoutKnowledge } from './client.js'
 import { adoptDesktopWorkspace } from './adopt.js'
 import { selectDesktopMatter } from './matter-selection.js'
 import { Icon, TreeStamp, type DesktopIconName } from './icons.js'
@@ -153,6 +153,78 @@ function MatterAdminActions({ matterRef, archived, refresh }: {
       </>}
     {note !== '' && <p className="workspace-note" role="status">{note}</p>}
   </div>
+}
+
+/**
+ * The device draft section: the drafts this machine holds, and the one legal cancel.
+ *
+ * What cancel does and does not do is the whole design of this block:
+ *
+ *   - it clears an *open, still-pending* creation attempt; the draft's content is untouched
+ *   - it is not available for `dispatching` (already in flight), `unknown` (may have landed —
+ *     ADR-0211 D5 forbids treating that as cancellable) or `failed`
+ *   - a draft with no attempt has nothing to cancel, so no button is drawn rather than a button
+ *     that answers a no-op
+ *
+ * `unavailable` from the admission is a refusal, never "cancelled": the outcome type keeps those
+ * apart so this block cannot render one as the other.
+ */
+function DraftSection({ drafts, onChanged }: {
+  readonly drafts?: DesktopDrafts
+  /** Background refresh — a cancel answer must not unmount this section. */
+  readonly onChanged?: () => void
+}): ReactNode {
+  const [busy, setBusy] = useState<string | null>(null)
+  const [note, setNote] = useState('')
+  const cancel = async (draftId: string) => {
+    if (busy !== null) return
+    setBusy(draftId); setNote('')
+    try {
+      const outcome = await cancelDesktopDraft(draftId)
+      if (outcome.kind === 'answered') {
+        setNote('已取消这次未提交的创建请求；草稿内容没有被删除。')
+        onChanged?.()
+      } else if (outcome.kind === 'unknown') {
+        setNote('取消未完成（网络或超时）——不要重复点击，先重新读取状态。')
+      } else {
+        setNote(`取消被拒绝（${outcome.code}）——草稿与请求都保持原样。`)
+      }
+    } finally { setBusy(null) }
+  }
+  if (drafts === undefined) {
+    return <section className="draft-section" aria-label="设备草案">
+      <h2>设备草案</h2>
+      <p className="workspace-note" role="status">草案尚未读取——不据此断言没有草案。</p>
+    </section>
+  }
+  if (drafts.state === 'unavailable') {
+    return <section className="draft-section" aria-label="设备草案">
+      <h2>设备草案</h2>
+      <p className="workspace-note" role="status">{`草案读取不可用${drafts.code === null ? '' : `（${drafts.code}）`}——不据此断言没有草案。`}</p>
+    </section>
+  }
+  return <section className="draft-section" aria-label="设备草案">
+    <h2>设备草案</h2>
+    {drafts.drafts.length === 0
+      ? <p className="workspace-note" role="status">这台设备还没有草案。</p>
+      : <ul className="draft-list" aria-label="草案列表">
+        {drafts.drafts.map((draft) => <li key={draft.draftId} className="draft-row" data-draft-attempt={draft.attempt?.state ?? 'none'}>
+          <strong>{draft.goal === '' ? '（未填写目标）' : draft.goal}</strong>
+          <span className="draft-status">{draft.status === 'converted' ? '已转为事项' : draft.complete ? '可编辑：没有未提交的创建请求' : '可编辑：内容未填完'}</span>
+          {draft.attempt === null
+            ? null
+            : <span className="draft-attempt">{({ pending: '创建请求待确认', dispatching: '创建请求派发中', unknown: '创建结果未知（可能已生效）', failed: '创建失败' } as const)[draft.attempt.state]}</span>}
+          {/* Only a `pending` attempt is cancellable; `unknown` may already have landed. */}
+          {draft.attempt?.state === 'pending'
+            ? <button type="button" className="text-button" aria-label={`取消未提交的确认 ${draft.draftId}`}
+              disabled={busy !== null} onClick={() => { void cancel(draft.draftId) }}>
+              {busy === draft.draftId ? '取消中…' : '取消未提交的确认'}
+            </button>
+            : null}
+        </li>)}
+      </ul>}
+    {note !== '' ? <p className="workspace-note" role="status">{note}</p> : null}
+  </section>
 }
 
 export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }: {
@@ -415,7 +487,13 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
   </section>
 }
 
-function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopReadState; readonly retry: () => void; readonly navigate: (page: Page) => void }): ReactNode {
+function WorkspacePage({ state, retry, refreshNow, navigate }: {
+  readonly state: DesktopReadState
+  readonly retry: () => void
+  /** Background refresh: the draft section must not unmount on a cancel answer. */
+  readonly refreshNow?: () => void
+  readonly navigate: (page: Page) => void
+}): ReactNode {
   const [adoptBusy, setAdoptBusy] = useState(false)
   // Workspace mutations. A settled answer changes the row; anything else leaves the list alone
   // and pulls a fresh read first — a delete that timed out may still have landed.
@@ -595,6 +673,9 @@ function WorkspacePage({ state, retry, navigate }: { readonly state: DesktopRead
       {...(state.kind === 'read' && state.session !== undefined ? { currentMatterRef: state.session.context.matterRef } : {})}
       {...(prefillWorkspaceId !== undefined ? { prefillWorkspaceId } : {})}
       refresh={retry} />
+    <DraftSection
+      {...(state.kind === 'read' && state.drafts !== undefined ? { drafts: state.drafts } : {})}
+      {...(refreshNow === undefined ? {} : { onChanged: refreshNow })} />
     {adoptNotice !== '' && <p className="workspace-note workspace-adopt-note" role="status">{adoptNotice}</p>}
     <button className="text-button" onClick={() => navigate('新任务')}>返回任务输入</button>
   </section>
@@ -2218,7 +2299,7 @@ export function DesktopPage({
               {...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {})}
               navigate={navigate} />
           : page === '工作区'
-            ? <WorkspacePage state={state} retry={retry} navigate={navigate} />
+            ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate} />
             : page === '搜索'
               ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} />
               : page === '账号与设置'

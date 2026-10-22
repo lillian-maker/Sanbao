@@ -25,6 +25,9 @@ export type DesktopRead =
       readonly matterList?: DesktopMatterList
       readonly matterAdmin?: DesktopMatterAdmin
       readonly matterGroups?: DesktopMatterGroups
+      /** Ticket 003: the device draft slot. Carried so the workspace page can list drafts and
+       *  offer the one legal cancel (an open, still-pending creation attempt). */
+      readonly drafts?: DesktopDrafts
     }
 
 /** ADR-0312: one settings leaf as the desktop renders it — title + honest state + where the fact
@@ -416,6 +419,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const settingsLeaves = parseSettingsLeaves(input.settingsLeaves)
   const matterAdmin = parseMatterAdmin(input.matterAdmin)
   const matterGroups = parseMatterGroups(input.matterGroups)
+  const drafts = parseDrafts(input.draft)
   const readout = isRecord(input.readout) ? input.readout : null
   const readoutKnowledge = parseReadoutKnowledge(readout === null ? null : readout.knowledge)
   return {
@@ -432,6 +436,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(matterList === null ? {} : { matterList }),
     ...(matterAdmin === null ? {} : { matterAdmin }),
     ...(matterGroups === null ? {} : { matterGroups }),
+    ...(drafts === null ? {} : { drafts }),
   }
 }
 
@@ -525,6 +530,75 @@ function parseArtifacts(input: unknown): DesktopArtifacts | null {
 
 /** ADR-0316 (R16): closed-world parsers — each validates the contract shape field by field and
  *  a malformed slot is omitted, never displayed half-read (the parseSettingsLeaves discipline). */
+/**
+ * The device draft slot (`/.sage/state.draft`).
+ *
+ * A draft is a device-local record: its fields are the user's own working copy, `attempt` is the
+ * one open creation request, and `matterRef` is stamped only from a custody receipt. The surface
+ * needs two facts from it — which drafts exist, and whether one of them has an open attempt that
+ * can still be cancelled. Everything else the renderer already sees through its own edit form.
+ */
+export interface DesktopDraftView {
+  readonly draftId: string
+  readonly goal: string
+  readonly status: 'editing' | 'converted'
+  readonly matterRef: string | null
+  /** The open creation attempt; `pending` is the only state an explicit cancel may clear. */
+  readonly attempt: { readonly correlation: string; readonly at: string; readonly state: 'pending' | 'dispatching' | 'unknown' | 'failed' } | null
+  readonly complete: boolean
+  readonly updatedAt: string
+}
+
+export interface DesktopDrafts {
+  readonly state: 'unlocked' | 'locked' | 'unavailable'
+  readonly drafts: readonly DesktopDraftView[]
+  readonly code: string | null
+}
+
+function parseDraftView(input: unknown): DesktopDraftView | null {
+  if (!isRecord(input)) return null
+  if (typeof input.draftId !== 'string' || input.draftId === '') return null
+  if (input.status !== 'editing' && input.status !== 'converted') return null
+  if (input.complete !== true && input.complete !== false) return null
+  if (typeof input.updatedAt !== 'string') return null
+  if (input.matterRef !== null && typeof input.matterRef !== 'string') return null
+  const fields = input.fields
+  if (!isRecord(fields) || typeof fields.goal !== 'string') return null
+  let attempt: DesktopDraftView['attempt'] = null
+  if (input.attempt !== null && input.attempt !== undefined) {
+    if (!isRecord(input.attempt) || typeof input.attempt.correlation !== 'string' || typeof input.attempt.at !== 'string') return null
+    const state = input.attempt.state
+    if (state !== 'pending' && state !== 'dispatching' && state !== 'unknown' && state !== 'failed') return null
+    attempt = { correlation: input.attempt.correlation, at: input.attempt.at, state }
+  }
+  return {
+    draftId: input.draftId,
+    goal: fields.goal,
+    status: input.status,
+    matterRef: input.matterRef,
+    attempt,
+    complete: input.complete,
+    updatedAt: input.updatedAt,
+  }
+}
+
+function parseDrafts(input: unknown): DesktopDrafts | null {
+  if (!isRecord(input)) return null
+  if (input.state !== 'unlocked' && input.state !== 'locked' && input.state !== 'unavailable') return null
+  if (!Array.isArray(input.drafts)) return null
+  const drafts: DesktopDraftView[] = []
+  for (const candidate of input.drafts) {
+    const parsed = parseDraftView(candidate)
+    if (parsed === null) return null
+    drafts.push(parsed)
+  }
+  const code = input.code === undefined || input.code === null
+    ? null
+    : (typeof input.code === 'string' ? input.code : undefined)
+  if (code === undefined) return null
+  return { state: input.state, drafts, code }
+}
+
 function parseMatterList(input: unknown): DesktopMatterList | null {
   if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
   if (input.code !== null && typeof input.code !== 'string') return null
@@ -650,6 +724,55 @@ function parseMatterGroups(input: unknown): DesktopMatterGroups | null {
     }
   }
   return { state: input.state, code: typeof input.code === 'string' ? input.code : null, groups, trail, rename, batch }
+}
+
+/**
+ * Cancel one draft's open creation attempt.
+ *
+ * What this route does NOT do (all three are easy to assume and all three are wrong):
+ *   - it does not delete the draft — the content is untouched
+ *   - it does not stop a dispatched creation — the store clears only a `pending` attempt, and
+ *     `unknown` explicitly may have already landed (ADR-0211 D5)
+ *   - it is not a no-op that failed — an attempt already gone answers with the unchanged status,
+ *     which is a legitimate `cancelled` outcome, not a refusal
+ *
+ * The answer is the refreshed `DraftStatus`, so the caller reads the new list from the response
+ * rather than assuming the row vanished.
+ */
+export type DesktopDraftCancelOutcome =
+  | { readonly kind: 'answered'; readonly drafts: DesktopDrafts }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unknown' }
+
+const DRAFT_CANCEL_PATH = '/.sage/draft/cancel'
+
+export async function cancelDesktopDraft(draftId: string): Promise<DesktopDraftCancelOutcome> {
+  if (draftId === '' || draftId.length > 256) return { kind: 'refused', code: 'invalid-draft-request' }
+  try {
+    const response = await fetch(DRAFT_CANCEL_PATH, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      // Exactly one key: the route rejects any extra member with 400.
+      body: JSON.stringify({ draftId }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    if (response.status === 400) return { kind: 'refused', code: 'invalid-draft-request' }
+    if (response.status === 403) return { kind: 'refused', code: 'caller-denied' }
+    // A protected-effect write: any other non-2xx may follow a dispatch.
+    if (!response.ok) return { kind: 'unknown' }
+    const body: unknown = await response.json()
+    const parsed = parseDrafts(body)
+    if (parsed === null) return { kind: 'refused', code: 'draft-result-unrecognised' }
+    // `unavailable` is the admission's own refusal face — it carries no code of its own, so the
+    // caller must say "not cancelled", never "cancelled".
+    if (parsed.state === 'unavailable') {
+      return { kind: 'refused', code: parsed.code ?? 'draft-cancel-unavailable' }
+    }
+    return { kind: 'answered', drafts: parsed }
+  } catch {
+    return { kind: 'unknown' }
+  }
 }
 
 export async function readDesktopState(): Promise<DesktopRead> {
