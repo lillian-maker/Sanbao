@@ -377,6 +377,14 @@ describe('the real persistence step (ADR-0288)', () => {
     }
     expect(await assemblePort({ ...base, readSendState: null })(requestWith(harness.evidence)))
       .toEqual({ state: 'unavailable' })
+    // ADR-0392 D5: a channel that failed with a name must not answer a bare `unavailable` — the
+    // route turns that into `retryable: true`, and a corrupt bindings table never becomes
+    // retryable. This is the exact cause session-channel's read now produces.
+    expect(await assemblePort({
+      ...base,
+      readSendState: () => ({ state: 'unavailable', code: 'session-bindings-unreadable' }),
+    })(requestWith(harness.evidence)))
+      .toEqual({ state: 'unavailable', code: 'session-bindings-unreadable' })
     const steer = requestWith(harness.evidence)
     steer.intent.payload = { text: 'run', mode: 'steer' }
     expect(await assemblePort(base)(steer)).toEqual({ state: 'unavailable' })

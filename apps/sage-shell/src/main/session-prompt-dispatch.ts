@@ -40,7 +40,15 @@ export type SessionSendPort = (
   },
 ) => Promise<SessionSendOutcome>
 
-export type SessionSendState = Pick<SessionChannelStatus, 'state' | 'execution' | 'paused' | 'pending' | 'queue'>
+/** The channel facts a send-admission decision needs, including the channel's own named cause.
+ *
+ *  `code` was missing here, so `readSendState` had nowhere to put the cause it had just read and
+ *  every downstream refusal answered a generic `unavailable` with `retryable: true` — for a
+ *  corrupt bindings table, which no retry can ever fix (ADR-0392 D5/D6). */
+export type SessionSendState = Pick<SessionChannelStatus, 'state' | 'execution' | 'paused' | 'pending' | 'queue'> & {
+  /** The channel's named read failure; null when the read succeeded. */
+  readonly code?: string | null
+}
 
 /** P0-A2 permits only an idle first queue send. A malformed or partial read is unavailable. */
 export function isIdleFirstSend(status: SessionSendState | undefined): boolean {

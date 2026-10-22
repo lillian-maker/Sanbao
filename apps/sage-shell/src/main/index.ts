@@ -219,6 +219,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         paused: status.paused,
         pending: status.pending,
         queue: status.queue,
+        // Forward the channel's own cause. Dropping it here made every downstream refusal say
+        // `unavailable`/retryable for a corrupt bindings table that no retry can repair.
+        code: status.code,
       }
     } catch {
       return undefined

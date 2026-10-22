@@ -49,6 +49,16 @@ export interface SessionPromptPersistenceOptions extends SessionPromptReverifyRe
   readonly now: () => string
 }
 
+/**
+ * ADR-0392 D5: a channel read that failed has a named cause, and that cause has to survive this
+ * step. Answering a bare `unavailable` let the route render `retryable: true` for a corrupt
+ * bindings table, which no retry can repair.
+ */
+function notIdle(sendState: SessionSendState | undefined): { readonly state: 'unavailable', readonly code?: string } {
+  const code = typeof sendState?.code === 'string' && sendState.code !== '' ? sendState.code : undefined
+  return code === undefined ? { state: 'unavailable' } : { state: 'unavailable', code }
+}
+
 export function createSessionPromptPersistencePort(
   options: SessionPromptPersistenceOptions,
 ): NonNullable<ProtectedEffectAdmissionPorts['persist']> {
@@ -74,7 +84,7 @@ export function createSessionPromptPersistencePort(
       } catch {
         return { state: 'unavailable' }
       }
-      if (!isIdleFirstSend(sendState)) return { state: 'unavailable' }
+      if (!isIdleFirstSend(sendState)) return notIdle(sendState)
     }
     const declaring = bundle.snapshot.entries.filter((candidate) => candidate.actionRequirements
       .some((action) => action.actionScope === table.actionScope))
@@ -111,7 +121,7 @@ export function createSessionPromptPersistencePort(
       } catch {
         return { state: 'unavailable' }
       }
-      if (!isIdleFirstSend(sendState)) return { state: 'unavailable' }
+      if (!isIdleFirstSend(sendState)) return notIdle(sendState)
     }
 
     // The domain kernel authors the event payload; anything it refuses stays unwritten.
