@@ -503,6 +503,28 @@ async function produce() {
       },
     })
     assertNotInterrupted()
+    // The packaged profile's installed artifact set must still be the one the shipped matrix was
+    // published against. The same comparison runs (as a warning) in the developer CLI; here it
+    // refuses, because this tree is what ships. Without it, a drifting install becomes
+    // `matrix-pair-not-found` on the first real send — the failure mode that recurred four times.
+    const recordingModule = await import(
+      pathToFileURL(join(shellRoot, 'lib', 'profile', 'artifact-set-recording.js')).href
+    )
+    const recorded = recordingModule.readRecordedArtifactSetDigest((relPath) => {
+      try {
+        return readFileSync(join(repoRoot, relPath), 'utf8')
+      } catch {
+        return null
+      }
+    })
+    if (recorded === undefined) {
+      throw new Error(
+        'the compatibility recording is missing; the packaged runtime pair cannot be verified against it',
+      )
+    }
+    const mismatch = recordingModule.compareArtifactSetDigest(materialized.artifactSetDigest, recorded)
+    if (mismatch !== null) throw new Error(mismatch)
+    assertNotInterrupted()
     const active = await pathsModule.readActiveProfile(paths)
     if (active === null || active.generation !== materialized.generation
       || active.runtimeArtifactAttestationSha256 === undefined) {
