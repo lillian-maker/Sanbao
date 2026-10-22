@@ -424,14 +424,19 @@ function VoicePane({ settings }: { readonly settings?: SettingsController }): Re
     void settings.refresh()
     return unsubscribe
   }, [settings])
+  // `correctionWords` is a WHOLE-LIST replacement key on the save side, so adding a word means
+  // sending the complete new list. Building that list on an unread family would send "one word"
+  // and silently delete every word the user had — the read failure would become data loss on the
+  // very next add. So a word may only be added from a list that was actually read.
   const words = snapshot?.read.kind === 'read' ? snapshot.read.value.correctionWords : null
   const saving = snapshot?.saving ?? false
-  const canAdd = settings !== undefined && draft.trim() !== '' && !saving
+  const wordsReadable = words !== null
+  const canAdd = settings !== undefined && draft.trim() !== '' && !saving && wordsReadable
   const add = (): void => {
-    if (settings === undefined || !canAdd) return
+    if (settings === undefined || !canAdd || words === null) return
     const word = draft.trim()
     setNotice(null)
-    void settings.save({ correctionWords: [...(words ?? []), word] }).then((result) => {
+    void settings.save({ correctionWords: [...words, word] }).then((result) => {
       if (result.outcome === 'saved') {
         setDraft('')
         setNotice('已保存到本机设置')

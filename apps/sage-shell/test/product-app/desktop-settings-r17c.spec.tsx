@@ -174,4 +174,29 @@ describe('R17-C: the voice page (QDR.P06.settings.voice)', () => {
     expect(button(pane, '添加词汇按钮').disabled).toBe(true)
     expect(pane.textContent).toContain('已保存到本机设置')
   })
+
+  it('refuses to add a word when the stored list could not be read', async () => {
+    // `correctionWords` is a whole-list replacement key: sending a list built from an unread
+    // family would persist ONLY the new word and delete every existing one. So an unread family
+    // must not open the add path at all — the read failure must not become data loss.
+    const read: SettingsRead = { kind: 'unavailable', code: 'settings-unavailable' }
+    const save = vi.fn(async () => ({ outcome: 'saved' as const, read }))
+    const controller: SettingsController = {
+      snapshot: () => ({ read, saving: false, lastSave: 'idle' }),
+      subscribe: () => () => undefined,
+      refresh: vi.fn(async () => read),
+      save,
+    }
+    const { container } = mount({ settings: controller })
+    click(button(container, '设置项 语音'))
+
+    const pane = container.querySelector('[aria-label="语音"]')!
+    const draft = pane.querySelector<HTMLInputElement>('input[aria-label="添加词汇"]')!
+    typeInto(draft, 'should-not-be-saved')
+    // Typing is still allowed (the input is not the hazard); the ADD is what must stay closed.
+    expect(button(pane, '添加词汇按钮').disabled).toBe(true)
+    click(button(pane, '添加词汇按钮'))
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(save).not.toHaveBeenCalled()
+  })
 })
