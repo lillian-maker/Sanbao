@@ -652,15 +652,17 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
   type BindingReadResult = { readonly ok: true, readonly bindings: Record<string, string> }
     | { readonly ok: false, readonly code: 'session-bindings-unreadable' | 'session-bindings-archive-failed' }
   const readBindings = (): BindingReadResult => {
-    let bytes: string
+    let bytes: Buffer
     try {
-      bytes = readFileSync(deps.bindingsFile, 'utf8')
+      bytes = readFileSync(deps.bindingsFile)
     } catch (error) {
       if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: true, bindings: {} }
       return { ok: false, code: 'session-bindings-unreadable' }
     }
     try {
-      const value = JSON.parse(bytes) as unknown
+      const decoded = bytes.toString('utf8')
+      if (!Buffer.from(decoded, 'utf8').equals(bytes)) throw new Error('session bindings are not valid UTF-8')
+      const value = JSON.parse(decoded) as unknown
       if (!isRecord(value) || Object.entries(value).some(([key, entry]) => key === '' || typeof entry !== 'string' || entry === '')) {
         throw new Error('session bindings have an invalid shape')
       }
@@ -669,7 +671,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       try {
         const directory = dirname(deps.bindingsFile)
         const backups = readdirSync(directory).filter((name) => name.startsWith(`${basename(deps.bindingsFile)}.corrupt-`))
-        if (!backups.some((name) => readFileSync(join(directory, name), 'utf8') === bytes)) {
+        if (!backups.some((name) => readFileSync(join(directory, name)).equals(bytes))) {
           const archive = `${deps.bindingsFile}.corrupt-${deps.now().replaceAll(':', '-')}-${randomUUID()}`
           writeFileSync(archive, bytes, { mode: 0o600, flag: 'wx' })
         }
@@ -704,7 +706,8 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
     readonly attachments: readonly { readonly attachmentId: string, readonly name: string, readonly bytes: number }[]
   }> = []
 
-  // An unrecorded Host creation is uncertain. This guard only survives this process; preventing a
+  // An unrecorded Host creation is uncertain. The prompt has not been sent yet, but the Attempt
+  // remains open with an unknown marker; this guard only survives this process. Preventing a
   // duplicate after restart needs a durable pending identity and a Host-side lookup contract.
   const unrecordedSessions = new Set<string>()
   const ensureSession = async (matterRef: string, workspaceRoot: string): Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }> => {

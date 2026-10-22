@@ -213,6 +213,62 @@ describe('corrupt session bindings fail closed without replacing another matter 
     })
   })
 
+  it('refuses invalid UTF-8 instead of replacing another matter binding', async () => {
+    const { file, calls, channel } = await fixture()
+    const raw = Buffer.concat([Buffer.from('{"matter:first":"session:'), Buffer.from([0xff]), Buffer.from('"}')])
+    writeFileSync(file, raw, { mode: 0o600 })
+
+    const result = await channel.send({ matterRef: 'matter:second', workspaceRoot: '/workspace', text: '发起消息' })
+
+    expect(result).toEqual({ state: 'refused', code: 'session-bindings-unreadable' })
+    expect(calls).toEqual([])
+    expect(readFileSync(file)).toEqual(raw)
+  })
+
+  it('archives invalid UTF-8 with the exact original bytes', async () => {
+    const { root, file, channel } = await fixture()
+    const raw = Buffer.concat([Buffer.from('{"matter:first":"session:'), Buffer.from([0xff]), Buffer.from('"}')])
+    writeFileSync(file, raw, { mode: 0o600 })
+
+    expect(await channel.read({ matterRef: 'matter:first' })).toMatchObject({ state: 'unavailable', code: 'session-bindings-unreadable' })
+    const backups = readdirSync(join(root, 'sessions')).filter((entry) => entry.startsWith('bindings.json.corrupt-'))
+    expect(backups).toHaveLength(1)
+    expect(readFileSync(join(root, 'sessions', backups[0]!))).toEqual(raw)
+    expect(readFileSync(file)).toEqual(raw)
+  })
+
+  it('does not deduplicate distinct invalid UTF-8 bytes that decode to the same replacement character', async () => {
+    const { root, file, channel } = await fixture()
+    const prefix = Buffer.from('{"matter:first":"session:')
+    const suffix = Buffer.from('"}')
+    const first = Buffer.concat([prefix, Buffer.from([0xff]), suffix])
+    const second = Buffer.concat([prefix, Buffer.from([0xfe]), suffix])
+    writeFileSync(file, first, { mode: 0o600 })
+    await channel.read({ matterRef: 'matter:first' })
+    writeFileSync(file, second, { mode: 0o600 })
+    await channel.read({ matterRef: 'matter:first' })
+
+    const backups = readdirSync(join(root, 'sessions')).filter((entry) => entry.startsWith('bindings.json.corrupt-'))
+    expect(backups).toHaveLength(2)
+    expect(backups.map((entry) => readFileSync(join(root, 'sessions', entry)).toString('hex')).sort())
+      .toEqual([first.toString('hex'), second.toString('hex')].sort())
+    expect(readFileSync(file)).toEqual(second)
+  })
+
+  it('deduplicates only identical corrupt bytes on repeated reads', async () => {
+    const { root, file, channel } = await fixture()
+    const raw = Buffer.concat([Buffer.from('{"matter:first":"session:'), Buffer.from([0xff]), Buffer.from('"}')])
+    writeFileSync(file, raw, { mode: 0o600 })
+
+    await channel.read({ matterRef: 'matter:first' })
+    await channel.read({ matterRef: 'matter:first' })
+
+    const backups = readdirSync(join(root, 'sessions')).filter((entry) => entry.startsWith('bindings.json.corrupt-'))
+    expect(backups).toHaveLength(1)
+    expect(readFileSync(join(root, 'sessions', backups[0]!))).toEqual(raw)
+    expect(readFileSync(file)).toEqual(raw)
+  })
+
   it('keeps an unrecorded Host creation unknown without creating a second session in this process', async () => {
     const { file, calls, channel } = await fixture(() => { mkdirSync(file) })
 
