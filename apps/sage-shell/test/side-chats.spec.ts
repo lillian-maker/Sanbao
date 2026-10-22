@@ -177,6 +177,20 @@ describe('side chats fork the main session and stay separate (US-102~104)', () =
     expect(calls.some((call) => call.endpoint === 'session/prompt')).toBe(false)
   })
 
+  it('does not report an unconfirmed bring-back as a definite refusal', async () => {
+    // The main session MAY already hold this text. Calling it `refused` invites a retry that
+    // sends the same text twice; `unknown` is the honest answer and the surface offers 核对.
+    const { instance } = await tempStore(forkOk, {
+      sendToMain: async () => ({ state: 'unknown' as const, code: 'session-binding-outcome-unknown' }),
+    })
+    const created = await instance.create('matter-unknown')
+    if (created.state !== 'created') throw new Error('expected a created side chat')
+
+    const outcome = await instance.returnToMain({ sideChatId: created.item.sideChatId, text: '带回这段' })
+    expect(outcome.state).toBe('unknown')
+    expect(outcome).toMatchObject({ code: 'session-binding-outcome-unknown' })
+  })
+
   it('refuses to fabricate anything from a corrupt record file', async () => {
     const dir = await mkdtemp(join(tmpdir(), 'sage-side-bad-'))
     cleanups.push(() => rm(dir, { recursive: true, force: true }))

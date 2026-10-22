@@ -691,6 +691,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const outcome = await sessionChannel.send({ matterRef, workspaceRoot: link?.workspacePath ?? '', text })
       if (outcome.state === 'accepted') return { state: 'accepted' as const }
       if (outcome.state === 'deferred') return { state: 'deferred' as const }
+      // `unknown` is NOT a refusal: the main session may already hold this text. Folding it into
+      // `refused` would tell the side-chat surface the bring-back definitely failed, and a retry
+      // would send it twice. It keeps its own state so the caller can say "not confirmed".
+      if (outcome.state === 'unknown') return { state: 'unknown' as const, code: outcome.code }
       return { state: 'refused' as const, code: outcome.code }
     },
     isPaused: (matterRef) => pendingInputs.isPaused(matterRef),

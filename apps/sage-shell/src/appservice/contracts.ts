@@ -1866,6 +1866,9 @@ export type SideChatReadOutcome =
 /** US-105: the explicit carries-back act — the text goes to the MAIN session as a normal prompt. */
 export type SideChatReturnOutcome =
   | { readonly state: 'accepted', readonly mainRequestId: string }
+  /** The main session MAY already hold this text (the send came back unknown). Not a refusal:
+   *  a retry would send it twice, so the surface must say "not confirmed" and offer 核对. */
+  | { readonly state: 'unknown', readonly code: string }
   | { readonly state: 'refused', readonly code: string }
 
 /** Ticket 022 (FW-015, US-090~096): the matter list as action-need partitions.

@@ -67,7 +67,8 @@ export interface SideChatsDeps {
   /** The matter's main session — created through the same explicit path everything else uses. */
   readonly ensureMainSession: (matterRef: string) => Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }>
   /** Sends carried-back text through the ONE main send path (echoes and pause semantics follow it). */
-  readonly sendToMain: (matterRef: string, text: string) => Promise<{ readonly state: 'accepted' | 'deferred' | 'refused', readonly code?: string }>
+  /** `unknown` = the main session MAY hold this text; never report it as a definite refusal. */
+  readonly sendToMain: (matterRef: string, text: string) => Promise<{ readonly state: 'accepted' | 'deferred' | 'unknown' | 'refused', readonly code?: string }>
   readonly isPaused: (matterRef: string) => boolean
   readonly now: () => string
   readonly nextId: () => string
@@ -319,6 +320,9 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       // The explicit act: the text enters the MAIN chat as a normal prompt through the one send
       // path. The side chat's own history is not touched, and nothing merges on its own (US-105).
       const sent = await deps.sendToMain(record.matterRef, text)
+      // "Not confirmed" is its own answer. Reporting it as `refused` would invite a retry that
+      // sends the same text twice.
+      if (sent.state === 'unknown') return { state: 'unknown', code: sent.code ?? 'side-return-unconfirmed' }
       if (sent.state !== 'accepted') return { state: 'refused', code: sent.code ?? 'side-return-failed' }
       return { state: 'accepted', mainRequestId: `side-${record.sideChatId}` }
     },
