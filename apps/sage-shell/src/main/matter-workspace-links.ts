@@ -251,12 +251,15 @@ export function createMatterLinkStore(deps: MatterLinkStoreDeps): MatterLinkStor
     snapshot,
     link(input) {
       const current = snapshot()
-      if (current.state !== 'read') throw new Error('sage shell: matter link history unavailable')
+      // A name, not a throw. The caller's port contract returns states, and its catch-all turns
+      // any exception into `matter-link-outcome-unknown` — a code that tells the user to read back
+      // and retry, when the truth is that nothing happened and the paths file needs repair.
+      if (current.state !== 'read') return current
       if (current.links.some((entry) => entry.matterRef === input.matterRef && entry.workspaceRef === input.workspaceRef)) return current
       // Fail closed before the trail append: a link whose path could not be recorded would leave
       // a trail record pointing at no path, which is worse than refusing the link.
       const recorded = rememberPath(input.workspaceRef, input.workspacePath)
-      if (!recorded.ok) throw new Error(`sage shell: matter link not recorded (${recorded.code})`)
+      if (!recorded.ok) return { state: 'unavailable', code: recorded.code, links: [], trail: [] }
       append({ linkId: `link-${deps.nextId()}`, at: deps.now(), action: 'linked', matterRef: input.matterRef, workspaceRef: input.workspaceRef, actorRef: input.actorRef })
       return snapshot()
     },

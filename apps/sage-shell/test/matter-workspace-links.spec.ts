@@ -114,7 +114,35 @@ describe('the trail is the store', () => {
     // Not `undefined`: an unreadable trail cannot prove there is no default. The old expectation
     // here locked in exactly the fail-open answer that let `verifyEnvironment` skip its check.
     expect(store.defaultOf('receipt:1')).toEqual({ state: 'unavailable', code: 'matter-link-trail-unreadable' })
-    expect(() => store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-2', workspacePath: '/b', actorRef: 'session:verified' })).toThrow()
+    // A state, not an exception: the caller's port contract answers states, and its catch-all
+    // would flatten a throw into `matter-link-outcome-unknown` — which tells the user to read back
+    // and retry, when the truth is that nothing happened and the trail needs repair.
+    expect(store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-2', workspacePath: '/b', actorRef: 'session:verified' }))
+      .toMatchObject({ state: 'unavailable', code: 'matter-link-trail-unreadable' })
+  })
+
+  /**
+   * A readable table in a directory that cannot be written. This is the ONLY case that reaches
+   * `rememberPath`'s failure branch: an unreadable table is refused earlier, by the snapshot
+   * guard, so a mutation there proves nothing about the write path.
+   */
+  it('refuses with the write-failure name when the paths table is readable but unwritable', async () => {
+    const { store, dir } = await freshStore()
+    const { readFileSync, writeFileSync, chmodSync } = await import('node:fs')
+    const pathsFile = join(dir, 'workspace-paths.json')
+    writeFileSync(pathsFile, JSON.stringify({ 'ws-1': '/a/one' }), { mode: 0o600 })
+    const before = readFileSync(pathsFile)
+    chmodSync(dir, 0o500)
+    try {
+      // The table reads fine, so the snapshot guard does not fire — the write is what fails.
+      expect(store.snapshot()).toMatchObject({ state: 'read' })
+      expect(store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-9', workspacePath: '/a/nine', actorRef: 'session:verified' }))
+        .toMatchObject({ state: 'unavailable', code: 'workspace-paths-write-failed' })
+    } finally {
+      chmodSync(dir, 0o700)
+    }
+    // Nothing was half-written: the table is exactly as it was.
+    expect(readFileSync(pathsFile)).toEqual(before)
   })
 
   /**
@@ -131,8 +159,8 @@ describe('the trail is the store', () => {
     const before = readFileSync(pathsFile)
 
     expect(store.snapshot()).toMatchObject({ state: 'unavailable', code: 'workspace-paths-unreadable' })
-    expect(() => store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-9', workspacePath: '/a/nine', actorRef: 'session:verified' }))
-      .toThrow(/matter link/u)
+    expect(store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-9', workspacePath: '/a/nine', actorRef: 'session:verified' }))
+      .toMatchObject({ state: 'unavailable', code: 'workspace-paths-unreadable' })
     // The original bytes are untouched — not repaired, not replaced, not renamed away.
     expect(readFileSync(pathsFile)).toEqual(before)
     // And exactly one 0600 archive holds them, so the file is recoverable.
