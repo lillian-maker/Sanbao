@@ -12,11 +12,26 @@ import { join } from 'node:path'
 import {
   readGeneralSettingsValues,
   readVoiceSettingsValues,
+  type SettingsFamilies,
   type SettingsStatus,
   type VoiceSettingsValues,
 } from '../appservice/contracts.js'
 
 import { createDeviceSealer } from './draft-store.js'
+
+/**
+ * ADR-0392 D1: three states, never two. This lives here rather than in appservice/contracts.ts
+ * on purpose — that file must not carry any second "unread" vocabulary (US-115, enforced by
+ * reminder-discipline.spec.ts). The wire DTO stays `SettingsStatus`; the extra state is a local
+ * fact the write path needs, not a new wire field.
+ */
+export type SettingsReadState = 'absent' | 'read' | 'unreadable'
+
+export interface SettingsSnapshot extends SettingsStatus {
+  readonly readState: SettingsReadState
+  /** Named cause when readState is 'unreadable'; null otherwise. */
+  readonly code: string | null
+}
 
 export interface SettingsStoreDeps {
   readonly file: string
@@ -30,9 +45,9 @@ export interface SettingsWriteRequest {
 }
 
 export interface SettingsStore {
-  readonly snapshot: () => SettingsStatus
+  readonly snapshot: () => SettingsSnapshot
   /** Merge one validated patch and return the new snapshot; undefined means the write failed. */
-  readonly save: (request: SettingsWriteRequest) => SettingsStatus | undefined
+  readonly save: (request: SettingsWriteRequest) => SettingsSnapshot | undefined
 }
 
 const FILE_VERSION = 'sage.settings.v1'
@@ -44,18 +59,26 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
     randomKey: deps.randomKey,
   })
 
-  const read = (): SettingsStatus => {
-    const empty: SettingsStatus = {
-      families: { voice: readVoiceSettingsValues(null), general: readGeneralSettingsValues(null) },
-      savedAt: null,
+  /**
+   * ADR-0392 D1. Only "the file does not exist" may fold to defaults. Every other failure —
+   * oversize, seal failure, schema mismatch, read error — is `unreadable`, and `save` refuses on
+   * it. Before this, `save` merged a one-key patch into the defaults and renamed that over the
+   * real file, permanently replacing every other voice key and the whole general family.
+   */
+  const read = (): SettingsSnapshot => {
+    const defaults: SettingsFamilies = {
+      voice: readVoiceSettingsValues(null),
+      general: readGeneralSettingsValues(null),
     }
-    if (!existsSync(deps.file)) return empty
+    const absent: SettingsSnapshot = { families: defaults, savedAt: null, readState: 'absent', code: null }
+    const unreadable = (code: string): SettingsSnapshot => ({ families: defaults, savedAt: null, readState: 'unreadable', code })
+    if (!existsSync(deps.file)) return absent
     try {
-      if (statSync(deps.file).size > 64 * 1024) return empty
+      if (statSync(deps.file).size > 64 * 1024) return unreadable('settings-oversize')
       const opened = sealer.open(readFileSync(deps.file))
-      if (opened === null || typeof opened !== 'object' || Array.isArray(opened)) return empty
+      if (opened === null || typeof opened !== 'object' || Array.isArray(opened)) return unreadable('settings-unreadable')
       const record = opened as Record<string, unknown>
-      if (record.schemaVersion !== FILE_VERSION || typeof record.savedAt !== 'string') return empty
+      if (record.schemaVersion !== FILE_VERSION || typeof record.savedAt !== 'string') return unreadable('settings-schema-invalid')
       const families = record.families !== null && typeof record.families === 'object' && !Array.isArray(record.families)
         ? record.families as Record<string, unknown>
         : null
@@ -68,9 +91,11 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
           general: readGeneralSettingsValues(families?.general),
         },
         savedAt: record.savedAt,
+        readState: 'read',
+        code: null,
       }
     } catch {
-      return empty
+      return unreadable('settings-unreadable')
     }
   }
 
@@ -78,6 +103,9 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
     snapshot: read,
     save(request) {
       const current = read()
+      // D2: refuse over an unreadable record. Merging a patch into defaults and renaming that over
+      // the file is silent destruction of everything the patch did not name.
+      if (current.readState === 'unreadable') return undefined
       const values = readVoiceSettingsValues({
         ...current.families.voice,
         ...request.patch,
@@ -96,7 +124,7 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
       } catch {
         return undefined
       }
-      return { families: { voice: values, general: current.families.general }, savedAt }
+      return { families: { voice: values, general: current.families.general }, savedAt, readState: 'read', code: null }
     },
   }
 }

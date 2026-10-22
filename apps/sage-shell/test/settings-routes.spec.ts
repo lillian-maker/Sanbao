@@ -248,6 +248,51 @@ function seedSettingsDocument(root: string, document: unknown): void {
   writeFileSync(join(directory, 'settings.v1'), sealer.seal(document), { mode: 0o600 })
 }
 
+describe('an unreadable settings document refuses every write (ADR-0392)', () => {
+  /**
+   * The defect: `read` folded oversize / seal failure / schema mismatch / read error into the same
+   * defaults as "no file", and `save` merged a one-key patch into those defaults and renamed the
+   * result over the real document. Measured shape before the fix: a voice save silently replaced
+   * every other voice key AND the whole general family with defaults.
+   */
+  it('reports unreadable instead of defaults, and refuses a save without touching the bytes', async () => {
+    const root = await freshRoot()
+    seedSettingsDocument(root, {
+      schemaVersion: 'sage.settings.v1',
+      families: { voice: VOICE_PATCH, general: { promptSuggestions: true } },
+      savedAt: '2026-10-21T00:00:00.000Z',
+    })
+    const file = join(root, 'preferences', 'settings.v1')
+    // Corrupt it the way a torn write would: valid header, broken envelope.
+    writeFileSync(file, 'not-a-sealed-envelope')
+    const before = readFileSync(file)
+
+    const store = createSettings({ file, now: () => new Date().toISOString(), randomKey: () => randomBytes(32) })
+    const snapshot = store.snapshot()
+    expect(snapshot).toMatchObject({ readState: 'unreadable', code: 'settings-unreadable', savedAt: null })
+
+    expect(store.save({ family: 'voice', patch: { recordingMaxMinutes: 45 } })).toBeUndefined()
+    // Fail closed means the file is exactly as it was — not repaired, not rewritten.
+    expect(readFileSync(file)).toEqual(before)
+  })
+
+  it('reports absent only when the file does not exist, and saves from there', async () => {
+    const root = await freshRoot()
+    const store = createSettings({ file: join(root, 'preferences', 'settings.v1'), now: () => new Date().toISOString(), randomKey: () => randomBytes(32) })
+    expect(store.snapshot()).toMatchObject({ readState: 'absent', code: null })
+    expect(store.save({ family: 'voice', patch: { recordingMaxMinutes: 45 } })).toMatchObject({ readState: 'read' })
+    expect(store.snapshot()).toMatchObject({ readState: 'read' })
+  })
+
+  it('reports a schema mismatch by its own name rather than as empty', async () => {
+    const root = await freshRoot()
+    seedSettingsDocument(root, { schemaVersion: 'sage.settings.v0', families: {}, savedAt: 't' })
+    const store = createSettings({ file: join(root, 'preferences', 'settings.v1'), now: () => new Date().toISOString(), randomKey: () => randomBytes(32) })
+    expect(store.snapshot()).toMatchObject({ readState: 'unreadable', code: 'settings-schema-invalid' })
+    expect(store.save({ family: 'voice', patch: { recordingMaxMinutes: 45 } })).toBeUndefined()
+  })
+})
+
 describe('settings families — general is read-only and old files stay readable', () => {
   it('reads general defaults from a settings file that only carries voice', async () => {
     const root = await freshRoot()
