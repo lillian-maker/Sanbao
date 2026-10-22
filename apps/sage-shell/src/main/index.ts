@@ -1,6 +1,7 @@
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, readFileSync } from 'node:fs'
+import { readSessionBindings } from './session-bindings.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'
 import { readdir, realpath, readFile, stat, access } from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'
@@ -199,15 +200,17 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   // ADR-0288: the persist step's own store handle; mirrors the rehydrate port's lazy-open shape.
   const sessionPromptAttempts = createSessionPromptAttemptStore({ sagePaths: paths })
   const sessionBindingsFile = join(paths.root, 'sessions', 'bindings.json')
+  /**
+   * ADR-0392 D7: this was the ninth byte-identical copy of the bindings read, and the only one
+   * outside the shared home. It also lacked the UTF-8 round-trip check, so a table whose invalid
+   * bytes happened to still parse could hand back a session id built out of U+FFFD. It now rides
+   * the shared read and answers `undefined` only for a genuinely absent table, a readable table
+   * without this matter, or an unreadable one — callers treat all three as "no session id to act
+   * with", which is the safe direction here since none of them writes.
+   */
   const readSessionId = (matterRef: string): string | undefined => {
-    try {
-      const value = JSON.parse(readFileSync(sessionBindingsFile, 'utf8')) as unknown
-      if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
-      const sessionId = (value as Record<string, unknown>)[matterRef]
-      return typeof sessionId === 'string' && sessionId !== '' ? sessionId : undefined
-    } catch {
-      return undefined
-    }
+    const read = readSessionBindings({ bindingsFile: sessionBindingsFile })
+    return read.state === 'read' ? read.bindings[matterRef] : undefined
   }
   const readSendState = async (matterRef: string): Promise<SessionSendState | undefined> => {
     try {
