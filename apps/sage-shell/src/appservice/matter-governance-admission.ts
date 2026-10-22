@@ -16,6 +16,7 @@
  *  itself authors (the matter's own store); this family writes no separate intent ledger yet
  *  (named as the follow-up in the batch record).
  */
+import { SAGE_STATIC_REFUSAL_CODES } from '../product/contracts.js'
 import type { MatterAdminStatus, MatterGroupsStatus } from './contracts.js'
 import {
   checkStep,
@@ -125,13 +126,24 @@ export type MatterGovernanceAdmissionResult =
 
 type PreDispatchFailureState = 'unavailable' | 'denied' | 'stale'
 
+/**
+ * Build a pre-dispatch failure.
+ *
+ * `code` is the step's OWN named cause when it gave one (`checkStep` already forwards it, e.g.
+ * `policy-provider-unavailable` for a missing policy file vs `policy-denied` for a real denial).
+ * Dropping it here would collapse both into `protected-effect-unavailable` + `retryable: true`,
+ * and the surface would tell the user to retry something that can never succeed — the same
+ * swallowed-cause shape this repo is fixing elsewhere.
+ */
 function failure(
   state: PreDispatchFailureState,
   stage: ProtectedEffectAdmissionStep,
   correlation: string,
+  code?: string,
 ): ProtectedEffectAdmissionFailure {
   if (state === 'unavailable') {
-    return { state, code: 'protected-effect-unavailable', stage, retryable: true, correlation }
+    const named = code ?? 'protected-effect-unavailable'
+    return { state, code: named, stage, retryable: !SAGE_STATIC_REFUSAL_CODES.has(named), correlation }
   }
   if (state === 'stale') {
     return { state, code: 'protected-effect-stale', stage, retryable: false, correlation }
@@ -168,7 +180,7 @@ export async function admitMatterGovernanceEffect(input: {
   const { intent, correlation, ports } = input
 
   const callerStep = await checkStep(ports.verifyCaller, { intent, correlation }, isCallerFact)
-  if (!callerStep.ok) return failure(callerStep.state, 'caller', correlation)
+  if (!callerStep.ok) return failure(callerStep.state, 'caller', correlation, callerStep.code)
   const caller: CallerAdmissionFact = { bindingRef: callerStep.value.bindingRef }
 
   const contextStep = await checkStep(
@@ -176,7 +188,7 @@ export async function admitMatterGovernanceEffect(input: {
     { intent, correlation, caller },
     isActiveContext,
   )
-  if (!contextStep.ok) return failure(contextStep.state, 'context', correlation)
+  if (!contextStep.ok) return failure(contextStep.state, 'context', correlation, contextStep.code)
   const context: RequestScopedActiveContext = contextStep.value
   if (context.callerBindingRef !== caller.bindingRef) return failure('denied', 'context', correlation)
 
@@ -199,7 +211,7 @@ export async function admitMatterGovernanceEffect(input: {
     { intent, correlation, caller, context },
     isMatchedCandidateFact,
   )
-  if (!candidateStep.ok) return failure(candidateStep.state, 'candidate-match', correlation)
+  if (!candidateStep.ok) return failure(candidateStep.state, 'candidate-match', correlation, candidateStep.code)
   const candidate: MatchedCandidateFact = { candidateRef: candidateStep.value.candidateRef }
 
   const identityStep = await checkStep(
@@ -207,7 +219,7 @@ export async function admitMatterGovernanceEffect(input: {
     { intent, correlation, caller, context, candidate },
     isIdentityPolicyFact,
   )
-  if (!identityStep.ok) return failure(identityStep.state, 'identity-policy', correlation)
+  if (!identityStep.ok) return failure(identityStep.state, 'identity-policy', correlation, identityStep.code)
   const identityPolicy: FreshIdentityPolicyFact = {
     decisionRef: identityStep.value.decisionRef,
     actorScopeRef: identityStep.value.actorScopeRef,

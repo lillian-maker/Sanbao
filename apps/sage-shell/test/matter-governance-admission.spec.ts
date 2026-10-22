@@ -97,6 +97,25 @@ describe('the matter-governance family (ADR-0320)', () => {
     }
   })
 
+  it('forwards the identity step\'s own named cause instead of a generic unavailable', async () => {
+    // `checkStep` already carries the step's named cause. Flattening it here would tell the user
+    // to retry something that can never succeed — a missing policy file is not a transient fault.
+    const result = await call({
+      resolveIdentityPolicy: async () => ({ state: 'unavailable', code: 'policy-provider-unavailable' }),
+    })
+    expect(result).toMatchObject({
+      state: 'unavailable',
+      // The step's own cause survives: the caller can tell "no policy file yet" from a real
+      // denial, instead of both arriving as `protected-effect-unavailable`.
+      code: 'policy-provider-unavailable',
+      stage: 'identity-policy',
+      // Deliberately still retryable: on a pristine root the policy file is written after the
+      // first sign-in (`fresh-root-policy-absent.spec.ts` guards that flow), so this IS a
+      // "try again once provisioning completes" cause — unlike the static matrix family.
+      retryable: true,
+    })
+  })
+
   it('keeps a missing dispatch port retryable and a thrown dispatch unknown', async () => {
     const noDispatch = await admitMatterGovernanceEffect({
       intent,
