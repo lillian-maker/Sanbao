@@ -368,13 +368,13 @@ describe('a draft id from another matter is not a handle for this one', () => {
     const callsBefore = f.calls.length
 
     // Every route answers `draft-not-found` — the same shape an unknown id produces.
-    expect(drafts.update({ draftId: 'draft-1', proposedText: 'hijacked\n', matterRef: 'matter:2' }))
+    expect(drafts.update({ draftId: 'draft-1', proposedText: 'hijacked\n', caller: { kind: 'matter', matterRef: 'matter:2' } }))
       .toMatchObject({ state: 'refused', code: 'draft-not-found' })
-    expect(await drafts.diff({ draftId: 'draft-1', matterRef: 'matter:2' }))
+    expect(await drafts.diff({ draftId: 'draft-1', caller: { kind: 'matter', matterRef: 'matter:2' } }))
       .toMatchObject({ state: 'refused', code: 'draft-not-found' })
-    expect(await drafts.prepareWriteback({ draftId: 'draft-1', matterRef: 'matter:2' }))
+    expect(await drafts.prepareWriteback({ draftId: 'draft-1', caller: { kind: 'matter', matterRef: 'matter:2' } }))
       .toMatchObject({ state: 'refused', code: 'draft-not-found' })
-    expect(await drafts.writeback({ draftId: 'draft-1', confirmationId: 'cf-1', matterRef: 'matter:2' }))
+    expect(await drafts.writeback({ draftId: 'draft-1', confirmationId: 'cf-1', caller: { kind: 'matter', matterRef: 'matter:2' } }))
       .toMatchObject({ state: 'refused', code: 'draft-not-found' })
 
     // A refused attempt must not have reached the filesystem at all.
@@ -389,9 +389,9 @@ describe('a draft id from another matter is not a handle for this one', () => {
     const drafts = await seeded(f)
 
     // The owner acts normally.
-    expect(drafts.update({ draftId: 'draft-1', proposedText: 'alpha\nbeta changed\n', matterRef: 'matter:1' }))
+    expect(drafts.update({ draftId: 'draft-1', proposedText: 'alpha\nbeta changed\n', caller: { kind: 'matter', matterRef: 'matter:1' } }))
       .toMatchObject({ state: 'updated' })
-    expect(await drafts.diff({ draftId: 'draft-1', matterRef: 'matter:1' })).toMatchObject({ state: 'read' })
+    expect(await drafts.diff({ draftId: 'draft-1', caller: { kind: 'matter', matterRef: 'matter:1' } })).toMatchObject({ state: 'read' })
 
     // No active context (fixture/test assemblies) keeps the pre-gate behaviour: the id alone
     // resolves. This is what every existing test in this file relies on, so the gate must not
@@ -399,6 +399,45 @@ describe('a draft id from another matter is not a handle for this one', () => {
     expect(drafts.update({ draftId: 'draft-1', proposedText: 'alpha\nbeta again\n' }))
       .toMatchObject({ state: 'updated' })
     expect(await drafts.diff({ draftId: 'draft-1' })).toMatchObject({ state: 'read' })
+  })
+
+  it('fails closed when the caller has a context but no matter selected', async () => {
+    // Regression: an adversarial review broke the first version of this gate. It collapsed
+    // "no context port at all" with "context exists but names no matter" into one
+    // `matterRef === undefined → allow` branch. The second case is reachable in production —
+    // a token refresh invalidates the active matter context before the same request reaches
+    // dispatch (main/index.ts), and these four routes never pass projection-read admission, so
+    // this gate is the only one they meet. Under that state `update` rewrote another matter's
+    // proposed text and `prepare-writeback` minted a card for it.
+    const f = fixture('alpha\nbeta\n')
+    const drafts = await seeded(f)
+    const before = bytesOf(f.absolute)
+    const callsBefore = f.calls.length
+
+    expect(drafts.update({ draftId: 'draft-1', proposedText: 'hijacked\n', caller: { kind: 'no-matter' } }))
+      .toMatchObject({ state: 'refused', code: 'draft-not-found' })
+    expect(await drafts.diff({ draftId: 'draft-1', caller: { kind: 'no-matter' } }))
+      .toMatchObject({ state: 'refused', code: 'draft-not-found' })
+    expect(await drafts.prepareWriteback({ draftId: 'draft-1', caller: { kind: 'no-matter' } }))
+      .toMatchObject({ state: 'refused', code: 'draft-not-found' })
+    expect(await drafts.writeback({ draftId: 'draft-1', confirmationId: 'cf-1', caller: { kind: 'no-matter' } }))
+      .toMatchObject({ state: 'refused', code: 'draft-not-found' })
+
+    expect(f.calls.length, 'a context without a matter issues no bridge call').toBe(callsBefore)
+    expect(bytesOf(f.absolute)).toBe(before)
+    expect(drafts.list().drafts[0]?.proposedText).toBe('alpha\nbeta')
+  })
+
+  it('only an assembly with no context concept at all resolves a bare id', async () => {
+    // `no-context` is the fixture/test wiring: those assemblies have no matter concept, so the
+    // id alone resolves exactly as it did before the gate existed. Keeping this distinction is
+    // what lets every pre-existing test in this file stay meaningful.
+    const f = fixture('alpha\nbeta\n')
+    const drafts = await seeded(f)
+    expect(drafts.update({ draftId: 'draft-1', proposedText: 'x\n', caller: { kind: 'no-context' } }))
+      .toMatchObject({ state: 'updated' })
+    // An omitted caller is the same fact as no-context, never the same as no-matter.
+    expect(drafts.update({ draftId: 'draft-1', proposedText: 'y\n' })).toMatchObject({ state: 'updated' })
   })
 
   it('exposes ownership facts only — never text, a path or the source snapshot', () => {

@@ -14,6 +14,7 @@ import type {
 } from './contracts.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
 import { serviceJson } from './errors.js'
+import type { DraftCallerScope } from '../main/edit-drafts.js'
 import { runCommand } from './command-pipeline.js'
 import type { CommandDenied, CommandPipelinePorts, CommandResult, SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
 import type { ActionConfirmationsWiring } from './action-confirmations.js'
@@ -209,10 +210,10 @@ export interface ServiceOptions {
   /** Ticket 027: matter edit drafts over adopted-workspace files — view + five acts. */
   readonly editDrafts?: () => EditDraftStatus
   readonly editDraftPrepareCreate?: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreatePreparation>
-  readonly editDraftUpdate?: (request: { readonly draftId: string, readonly proposedText: string }) => EditDraftUpdateOutcome
-  readonly editDraftDiff?: (request: { readonly draftId: string }) => Promise<EditDraftDiffOutcome>
-  readonly editDraftPrepareWriteback?: (request: { readonly draftId: string }) => Promise<EditDraftPrepareWritebackOutcome>
-  readonly editDraftWriteback?: (request: { readonly draftId: string, readonly confirmationId?: string }) => Promise<EditDraftWritebackOutcome>
+  readonly editDraftUpdate?: (request: { readonly draftId: string, readonly proposedText: string, readonly caller?: DraftCallerScope }) => EditDraftUpdateOutcome
+  readonly editDraftDiff?: (request: { readonly draftId: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftDiffOutcome>
+  readonly editDraftPrepareWriteback?: (request: { readonly draftId: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftPrepareWritebackOutcome>
+  readonly editDraftWriteback?: (request: { readonly draftId: string, readonly confirmationId?: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftWritebackOutcome>
   /** Ticket 028: action items, their records and the linked corrections (view + five acts). */
   readonly actionItems?: () => ActionItemsStatus
   readonly actionItemCreate?: (request: { readonly matterRef: string, readonly title: string, readonly note?: string }) => ActionItemOutcome
@@ -602,20 +603,27 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     diagnostics: { harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
   }
   /**
-   * The active matter, for the four id-addressed edit-draft routes.
+   * Who is calling, for the four id-addressed edit-draft routes.
    *
-   * Those routes take a bare `draftId`, and `/.sage/state` publishes every draft's `draftId`,
-   * `matterRef` and `proposedText`. Without this the caller could edit, diff, prepare and write
-   * back a draft owned by another matter. The store enforces the comparison; this is how the
-   * caller's own matter reaches it.
+   * Three distinct facts, and collapsing any two of them is the bug an adversarial review found:
    *
-   * Absent context (fixture and test assemblies have no context port) yields `{}`, which leaves
-   * every existing assembly behaving exactly as before — the gate only bites when an active
-   * context actually names a matter.
+   *   - no port at all      → `no-context`. Fixture and test assemblies have no context concept;
+   *                           the id alone resolves, exactly as before this gate existed.
+   *   - context says active → `matter`, the caller's own matter.
+   *   - context says inactive / unavailable → `no-matter`. This is reachable in production: a
+   *                           token refresh invalidates the active matter context (index.ts:1262)
+   *                           before the same request reaches dispatch, and clear-default does the
+   *                           same. These four routes never pass projection-read admission, so
+   *                           this gate is the only one they meet — and a request that cannot name
+   *                           its caller's matter must fail closed, not skip the gate.
    */
-  const callerMatter = (): { readonly matterRef?: string } => {
-    const active = options.activeMatterContext?.()
-    return active?.state === 'active' ? { matterRef: active.matterId } : {}
+  const callerScope = (): DraftCallerScope => {
+    const port = options.activeMatterContext
+    if (port === undefined) return { kind: 'no-context' }
+    const active = port()
+    return active.state === 'active'
+      ? { kind: 'matter', matterRef: active.matterId }
+      : { kind: 'no-matter' }
   }
   return {
     ...(options.runProjectionRead === undefined ? {} : { runProjectionRead: options.runProjectionRead }),
@@ -1480,28 +1488,28 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const run = options.editDraftUpdate
       const outcome: EditDraftUpdateOutcome = run === undefined
         ? { state: 'refused', code: 'edit-draft-unavailable' }
-        : run({ ...request, ...callerMatter() })
+        : run({ ...request, caller: callerScope() })
       return serviceJson(outcome, 200)
     },
     async diffEditDraft(request: { readonly draftId: string }): Promise<Response> {
       const run = options.editDraftDiff
       const outcome: EditDraftDiffOutcome = run === undefined
         ? { state: 'refused', code: 'edit-draft-unavailable' }
-        : await run({ ...request, ...callerMatter() }).catch((): EditDraftDiffOutcome => ({ state: 'refused', code: 'edit-draft-diff-failed' }))
+        : await run({ ...request, caller: callerScope() }).catch((): EditDraftDiffOutcome => ({ state: 'refused', code: 'edit-draft-diff-failed' }))
       return serviceJson(outcome, 200)
     },
     async prepareEditDraftWriteback(request: { readonly draftId: string }): Promise<Response> {
       const run = options.editDraftPrepareWriteback
       const outcome: EditDraftPrepareWritebackOutcome = run === undefined
         ? { state: 'refused', draftId: request.draftId, code: 'edit-draft-unavailable' }
-        : await run({ ...request, ...callerMatter() }).catch((): EditDraftPrepareWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-prepare-failed' }))
+        : await run({ ...request, caller: callerScope() }).catch((): EditDraftPrepareWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-prepare-failed' }))
       return serviceJson(outcome, 200)
     },
     async writebackEditDraft(request: { readonly draftId: string, readonly confirmationId?: string }): Promise<Response> {
       const run = options.editDraftWriteback
       const outcome: EditDraftWritebackOutcome = run === undefined
         ? { state: 'refused', draftId: request.draftId, code: 'edit-draft-unavailable' }
-        : await run({ ...request, ...callerMatter() }).catch((): EditDraftWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-writeback-failed' }))
+        : await run({ ...request, caller: callerScope() }).catch((): EditDraftWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-writeback-failed' }))
       return serviceJson(outcome, 200)
     },
     async createActionItem(request: { readonly matterRef: string, readonly title: string, readonly note?: string }): Promise<Response> {

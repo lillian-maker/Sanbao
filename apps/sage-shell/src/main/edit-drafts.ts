@@ -89,16 +89,28 @@ export interface EditDraftScope {
   readonly workspaceRoot: string
 }
 
+/**
+ * Who is calling, as three facts that must not be collapsed.
+ *
+ * `no-context` and `no-matter` look the same from a `string | undefined` parameter, and treating
+ * them alike is exactly the bug an adversarial review found: a token refresh flips the context to
+ * inactive mid-request, and "no matter named" was read as "no gate applies".
+ */
+export type DraftCallerScope =
+  | { readonly kind: 'no-context' }
+  | { readonly kind: 'no-matter' }
+  | { readonly kind: 'matter'; readonly matterRef: string }
+
 export interface EditDraftsStore {
   /** Ownership facts only — never text, never a path, never the source snapshot. */
   readonly scopeOf: (draftId: string) => EditDraftScope | undefined
   readonly list: () => EditDraftStatus
   readonly create: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreateOutcome>
   readonly prepareCreate: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreatePreparation>
-  readonly update: (request: { readonly draftId: string, readonly proposedText: string, readonly matterRef?: string }) => EditDraftUpdateOutcome
-  readonly diff: (request: { readonly draftId: string, readonly matterRef?: string }) => Promise<EditDraftDiffOutcome>
-  readonly prepareWriteback: (request: { readonly draftId: string, readonly matterRef?: string }) => Promise<EditDraftPrepareWritebackOutcome>
-  readonly writeback: (request: { readonly draftId: string, readonly confirmationId?: string, readonly matterRef?: string }) => Promise<EditDraftWritebackOutcome>
+  readonly update: (request: { readonly draftId: string, readonly proposedText: string, readonly caller?: DraftCallerScope }) => EditDraftUpdateOutcome
+  readonly diff: (request: { readonly draftId: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftDiffOutcome>
+  readonly prepareWriteback: (request: { readonly draftId: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftPrepareWritebackOutcome>
+  readonly writeback: (request: { readonly draftId: string, readonly confirmationId?: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftWritebackOutcome>
 }
 
 interface EditDraftRecord {
@@ -206,16 +218,29 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
   /**
    * The one ownership gate the four id-addressed routes share.
    *
-   * `requested` is the caller's active matter (absent when the assembly has no context port,
-   * which keeps every existing fixture assembly working exactly as before). When it IS present,
-   * a draft owned by a different matter is refused with `draft-not-found` — the same code an
-   * unknown id gets, deliberately: telling a caller "this draft exists but is not yours" would
-   * leak the existence of another matter's work.
+   * `caller` is the calling assembly's matter scope, as three distinct facts — and the
+   * distinction is the whole point:
+   *
+   *   - `no-context`  — the assembly has no context concept at all (fixture and test wiring).
+   *                     The id alone resolves, exactly as it did before this gate existed.
+   *   - `no-matter`   — the assembly HAS a context but no matter is selected right now. This is
+   *                     reachable in production: a token refresh invalidates the active matter
+   *                     context before the same request reaches dispatch (index.ts), and
+   *                     clear-default on the active matter does the same. These four routes do
+   *                     not pass through projection-read admission, so this gate is the only
+   *                     one they meet — and a route that cannot name its caller's matter must
+   *                     not act. It fails closed.
+   *   - `matter`      — compare against the draft's recorded owner.
+   *
+   * An earlier version collapsed `no-context` and `no-matter` into one "no matterRef → allow"
+   * branch. An adversarial review found it: with the context inactive, `update` rewrote another
+   * matter's proposed text and `prepare-writeback` minted a confirmation card for it.
    */
-  const ownsDraft = (draftId: string, requested: string | undefined): boolean => {
-    if (requested === undefined) return true
+  const ownsDraft = (draftId: string, caller: DraftCallerScope): boolean => {
+    if (caller.kind === 'no-context') return true
+    if (caller.kind === 'no-matter') return false
     const scope = scopeOf(draftId)
-    return scope !== undefined && scope.matterRef === requested
+    return scope !== undefined && scope.matterRef === caller.matterRef
   }
 
   const statOf = async (workspaceRoot: string, path: string): Promise<{ readonly ok: true, readonly version: string } | { readonly ok: false, readonly code: string }> => {
@@ -318,7 +343,7 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
       const index = indexOf(request.draftId)
       // An unknown id and another matter's id answer the same code: the caller must not be able
       // to tell "not yours" from "does not exist".
-      if (index === -1 || !ownsDraft(request.draftId, request.matterRef)) {
+      if (index === -1 || !ownsDraft(request.draftId, request.caller ?? { kind: 'no-context' })) {
         return { state: 'refused', code: 'draft-not-found' }
       }
       if (request.proposedText.length > EDIT_DRAFT_MAX_CHARACTERS) return { state: 'refused', code: 'draft-proposed-too-large' }
@@ -333,7 +358,7 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
 
     async diff(request) {
       const index = indexOf(request.draftId)
-      if (index === -1 || !ownsDraft(request.draftId, request.matterRef)) {
+      if (index === -1 || !ownsDraft(request.draftId, request.caller ?? { kind: 'no-context' })) {
         return { state: 'refused', code: 'draft-not-found' }
       }
       const record = records[index]!
@@ -364,7 +389,7 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
 
     async prepareWriteback(request) {
       const index = indexOf(request.draftId)
-      if (index === -1 || !ownsDraft(request.draftId, request.matterRef)) {
+      if (index === -1 || !ownsDraft(request.draftId, request.caller ?? { kind: 'no-context' })) {
         return { state: 'refused', draftId: request.draftId, code: 'draft-not-found' }
       }
       const record = records[index]!
@@ -415,7 +440,7 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
 
     async writeback(request) {
       const index = indexOf(request.draftId)
-      if (index === -1 || !ownsDraft(request.draftId, request.matterRef)) {
+      if (index === -1 || !ownsDraft(request.draftId, request.caller ?? { kind: 'no-context' })) {
         return { state: 'refused', draftId: request.draftId, code: 'draft-not-found' }
       }
       const record = records[index]!
