@@ -64,6 +64,25 @@ describe('the exit checklist, guide and environment cards (ticket 032)', () => {
     expect(harness.requests).toEqual([])
   })
 
+  /**
+   * The defect: an unreadable channel reports inert defaults (`pending: []`), and this dialog
+   * turned that into "no pending inputs" — a promise it cannot keep, because the queue is still
+   * on disk. The user exits believing nothing is at stake.
+   */
+  it('says the pending queue could not be read instead of asserting there is none', async () => {
+    const harness = await bootSagePage(payload(
+      { state: 'read', plans: [], lastStepRun: null },
+      { state: 'unavailable', sessionId: null, code: 'session-bindings-unreadable', pending: [] },
+    ))
+    harness.node('exit-check-open').dispatch('click')
+    await harness.settle()
+    const text = harness.node('exit-impact-rows').children.map((row) => row.textContent).join('\n')
+    expect(text).toContain('待继续输入读不出来')
+    expect(text).toContain('session-bindings-unreadable')
+    // The dangerous sentence must be absent: it would tell the user there is nothing to lose.
+    expect(text).not.toContain('没有进行中的任务、待继续输入或未保存改动')
+  })
+
   it('stop requests the session stop and never claims the remote outcome is known', async () => {
     const harness = await bootSagePage(payload({ state: 'read', plans: [], lastStepRun: null }, { execution: 'executing' }))
     harness.node('exit-check-open').dispatch('click')

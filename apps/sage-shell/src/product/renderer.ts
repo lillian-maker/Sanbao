@@ -1462,11 +1462,20 @@ export function renderSageDocument(): string {
       if (channel !== null && channel.execution === 'executing') {
         rows.push('进行中任务（会话 ' + String(channel.sessionId ?? '未知') + '）：停止并退出会停止派发新动作并对已知结果收口；已发出的外部操作不能承诺撤回，未确认的操作保留结果待核实。');
       }
-      const pendingCount = channel !== null && Array.isArray(channel.pending) ? channel.pending.filter((item) => item !== null && typeof item === 'object' && item.state !== 'consumed').length : 0;
-      if (pendingCount > 0) rows.push('待继续输入 ' + String(pendingCount) + ' 条：保留在设备上，续跑需重新打开并点「继续」（不会自动派发）。');
+      // A channel that could not be read reports inert defaults (pending: []), and this dialog
+      // used to turn that into "no pending inputs" — a promise the app cannot keep: the queue is
+      // still on disk. Say the read failed instead of asserting there is nothing to lose.
+      const channelUnreadable = channel !== null && channel.state === 'unavailable';
+      const pendingCount = channelUnreadable || channel === null || !Array.isArray(channel.pending)
+        ? null
+        : channel.pending.filter((item) => item !== null && typeof item === 'object' && item.state !== 'consumed').length;
+      if (pendingCount !== null && pendingCount > 0) rows.push('待继续输入 ' + String(pendingCount) + ' 条：保留在设备上，续跑需重新打开并点「继续」（不会自动派发）。');
+      if (pendingCount === null) rows.push('待继续输入读不出来（' + String(channel !== null && typeof channel.code === 'string' ? channel.code : 'session-channel-unavailable') + '）：退出前请先重新读取，不要据此认为没有待继续输入。');
       const unsaved = unsavedDraftFields();
       if (unsaved.length > 0) rows.push('草案有未保存的改动（' + unsaved.join('、') + '）：先保存再退出，否则这些改动会停留在输入框里（不会静默保存）。');
       if (rows.length === 0) rows.push('没有进行中的任务、待继续输入或未保存改动——退出不额外增加确认（D-014）。');
+      // (The line above can only be reached when the channel read succeeded — an unreadable one
+      // has already pushed its own row, so rows is never empty here.)
       if (exitImpactRows !== null) {
         exitImpactRows.textContent = '';
         for (const text of rows) {
