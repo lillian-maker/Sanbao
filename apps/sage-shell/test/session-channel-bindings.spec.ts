@@ -1,5 +1,5 @@
 import { randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
 import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -329,5 +329,26 @@ describe('corrupt session bindings fail closed without replacing another matter 
     expect(second).toEqual({ state: 'unknown', code: 'session-binding-outcome-unknown' })
     expect(calls).toEqual(['session/create'])
     expect(existsSync(file)).toBe(true)
+  })
+
+  /**
+   * The other half of the same defect: that guard was add-only, so one failed binding write locked
+   * the matter out of sending for the rest of the process. Nothing was in flight — the Host had
+   * already made the session and told us its id; only the local record was missing.
+   */
+  it('recovers once the write becomes possible, reusing the id the Host already gave', async () => {
+    const { file, calls, channel } = await fixture(() => { mkdirSync(file) })
+
+    expect(await channel.send({ matterRef: 'matter:third', workspaceRoot: '/workspace', text: '第一次消息' }))
+      .toEqual({ state: 'unknown', code: 'session-binding-outcome-unknown' })
+
+    // The obstacle goes away; the facts do not.
+    rmSync(file, { recursive: true, force: true })
+
+    const retried = await channel.send({ matterRef: 'matter:third', workspaceRoot: '/workspace', text: '重试' })
+    expect(retried.state).toBe('accepted')
+    // No second create: the recovered send rode the session the Host already created.
+    expect(calls.filter((endpoint) => endpoint === 'session/create')).toHaveLength(1)
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ 'matter:third': 'session:new' })
   })
 })

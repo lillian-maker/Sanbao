@@ -690,7 +690,14 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
   // An unrecorded Host creation is uncertain. The prompt has not been sent yet, but the Attempt
   // remains open with an unknown marker; this guard only survives this process. Preventing a
   // duplicate after restart needs a durable pending identity and a Host-side lookup contract.
+  //
+  // WHAT IT MUST NOT DO: it used to be add-only, so one failed binding write locked the matter out
+  // of sending for the rest of the process — every later send answered `outcome-unknown` even
+  // though nothing was in flight. It is now cleared once the write succeeds, and the send path
+  // retries the write with the id the Host already gave us instead of pretending we lost it.
   const unrecordedSessions = new Set<string>()
+  /** Host-created sessions whose binding write failed. We know the id; only the record is missing. */
+  const unrecordedSessionIds = new Map<string, string>()
   /**
    * One creation per matter at a time (ADR-0392 follow-up).
    *
@@ -716,6 +723,18 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
     }
   }
   const ensureSessionOnce = async (matterRef: string, workspaceRoot: string): Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }> => {
+    // A session the Host already created for this matter is reused, not re-created. Retrying the
+    // binding write is the only remaining step, and it is idempotent.
+    const known = unrecordedSessionIds.get(matterRef)
+    if (known !== undefined) {
+      const retried = writeBinding(matterRef, known)
+      if (retried.ok) {
+        unrecordedSessionIds.delete(matterRef)
+        unrecordedSessions.delete(matterRef)
+        return { ok: true, sessionId: known }
+      }
+      return { ok: false, code: 'session-binding-outcome-unknown' }
+    }
     if (unrecordedSessions.has(matterRef)) return { ok: false, code: 'session-binding-outcome-unknown' }
     const read = readBindings()
     if (!read.ok) return read
@@ -731,10 +750,14 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
     try {
       const written = writeBinding(matterRef, sessionId)
       if (!written.ok) {
+        // Keep the id: the Host made this session and it is the one this matter must keep using.
+        // Dropping it is what forced a wrong "we lost track" answer on every later send.
+        unrecordedSessionIds.set(matterRef, sessionId)
         unrecordedSessions.add(matterRef)
         return { ok: false, code: 'session-binding-outcome-unknown' }
       }
     } catch {
+      unrecordedSessionIds.set(matterRef, sessionId)
       unrecordedSessions.add(matterRef)
       return { ok: false, code: 'session-binding-outcome-unknown' }
     }
