@@ -282,8 +282,17 @@ export interface SageAppServiceOptions {
   readonly editDraftPrepareCreate?: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreatePreparation>
   readonly editDraftUpdate?: (request: { readonly draftId: string, readonly proposedText: string }) => EditDraftUpdateOutcome
   readonly editDraftDiff?: (request: { readonly draftId: string }) => Promise<EditDraftDiffOutcome>
-  readonly editDraftPrepareWriteback?: (request: { readonly draftId: string }) => Promise<EditDraftPrepareWritebackOutcome>
-  readonly editDraftWriteback?: (request: { readonly draftId: string, readonly confirmationId?: string }) => Promise<EditDraftWritebackOutcome>
+  readonly editDraftPrepareWriteback?: (request: { readonly draftId: string, readonly matterRef?: string }) => Promise<EditDraftPrepareWritebackOutcome>
+  readonly editDraftWriteback?: (request: { readonly draftId: string, readonly confirmationId?: string, readonly matterRef?: string }) => Promise<EditDraftWritebackOutcome>
+  /**
+   * Ticket 027: ownership facts for one draft id — `{matterRef, workspaceRoot}` or undefined.
+   *
+   * `diff` reads through the projection-read admission, whose opaque-candidate step had no
+   * resolver for `edit-draft` ids, so the route answered `projection-read-unavailable` on every
+   * call. This port is what lets the admission compare the draft's owner against the fresh
+   * scope. It returns ownership only: never text, never a path, never the source snapshot.
+   */
+  readonly editDraftScope?: (draftId: string) => { readonly matterRef: string, readonly workspaceRoot: string } | undefined
   /** Ticket 028: action items + corrections + the project grouping; absent keeps each act at
    *  its own honest refusal rather than a fabricated empty shelf. */
   readonly actionItems?: () => ActionItemsStatus
@@ -665,7 +674,20 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
               ? { state: 'allowed' as const, value: { candidateRef: `file-reference:${reference.referenceId}` } }
               : { state: 'unavailable' as const }
           }
-          // Artifact, current-artifact and edit-draft ids still need their own main-owned resolver.
+          if (candidate.resource === 'edit-draft' && candidate.id !== undefined) {
+            const owned = options.editDraftScope?.(candidate.id)
+            // Same conjunction as the file-reference case, and the same non-enumerating answer:
+            // an unknown id, another matter's id and a draft minted against a root that is no
+            // longer the trusted one all return `unavailable`. `diff` stats the draft's own
+            // recorded workspaceRoot (`edit-drafts.ts`), so comparing only the matter would keep
+            // a stale root readable after the matter moved on.
+            return owned !== undefined
+              && owned.matterRef === scope.matterRef
+              && owned.workspaceRoot === scope.trustedWorkspaceRoot
+              ? { state: 'allowed' as const, value: { candidateRef: `edit-draft:${candidate.id}` } }
+              : { state: 'unavailable' as const }
+          }
+          // Artifact and current-artifact ids still need their own main-owned resolver.
           return { state: 'unavailable' as const }
         },
         checkPreReadFreshness: async ({ scope }) => {
@@ -1620,6 +1642,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.editDraftDiff === undefined ? {} : { editDraftDiff: options.editDraftDiff }),
     ...(options.editDraftPrepareWriteback === undefined ? {} : { editDraftPrepareWriteback: options.editDraftPrepareWriteback }),
     ...(options.editDraftWriteback === undefined ? {} : { editDraftWriteback: options.editDraftWriteback }),
+    ...(options.editDraftScope === undefined ? {} : { editDraftScope: options.editDraftScope }),
     ...(options.actionItems === undefined ? {} : { actionItems: options.actionItems }),
     ...(options.actionItemCreate === undefined ? {} : { actionItemCreate: options.actionItemCreate }),
     ...(options.actionItemUpdate === undefined ? {} : { actionItemUpdate: options.actionItemUpdate }),

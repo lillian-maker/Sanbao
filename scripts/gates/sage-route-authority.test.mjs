@@ -151,6 +151,7 @@ test('current 66-path registry (67 method records) matches source without claimi
   assert.match(result.note, /11 direct-provider bypasses/)
   assert.match(result.note, /Matter link \(ADR-0348\)/)
   assert.match(result.note, /file-reference is the only admitted opaque resolver/)
+  assert.match(result.note, /the edit-draft resolver binds a draft id to the fresh matter and trusted root/)
   assert.match(result.note, /rides the real custodian over the Sage-owned authoritative store/)
   assert.match(result.note, /evaluates the real Identity \/ Policy step for the registered session\.send/)
   assert.match(result.note, /carries the Capability Registry at its kernel-sealed published face \(C2D\.2A; first-party publication, ADR-0285\)/)

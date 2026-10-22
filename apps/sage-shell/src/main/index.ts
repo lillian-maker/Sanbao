@@ -1079,6 +1079,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     editDraftDiff: editDrafts.diff,
     editDraftPrepareWriteback: editDrafts.prepareWriteback,
     editDraftWriteback: editDrafts.writeback,
+    // The projection-read admission's opaque resolver for `edit-draft` ids. Without this entry
+    // `diff` answered `projection-read-unavailable` on every call.
+    editDraftScope: editDrafts.scopeOf,
   }
 
   // Ticket 028: Sage-owned action items + the linked corrections. A correction rides the session

@@ -376,6 +376,61 @@ describe('production projection-read assembly', () => {
     expect(store.list()).toEqual({ state: 'read', drafts: [] })
   })
 
+  /**
+   * The edit-draft resolver: the diff route reads through the projection-read admission, and
+   * before this resolver existed every call answered `candidate-match` unavailable. These four
+   * cases pin the same contract the file-reference resolver has — bound to the fresh scope,
+   * conjunctive on both matter and root, and non-enumerating for anything that does not match.
+   */
+  it('admits a diff read for a draft whose matter and root both match the fresh scope', async () => {
+    const { options } = productionOptions({
+      editDraftScope: (draftId: string) => draftId === 'draft:mine'
+        ? { matterRef: ACTIVE_SCOPE.matterId, workspaceRoot: ACTIVE_SCOPE.trustedWorkspaceRoot }
+        : undefined,
+    })
+    const raw = vi.fn(async () => Response.json({ state: 'read' }))
+
+    const result = await run(options, {
+      operation: 'edit-drafts.diff',
+      candidate: { kind: 'opaque', resource: 'edit-draft', id: 'draft:mine' },
+    }, raw)
+
+    expect(result.state).toBe('read')
+    expect(raw).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    { label: 'an unknown draft id', draftId: 'draft:unknown', scope: undefined },
+    {
+      label: "another matter's draft",
+      draftId: 'draft:other-matter',
+      scope: { matterRef: 'matter:other', workspaceRoot: ACTIVE_SCOPE.trustedWorkspaceRoot },
+    },
+    {
+      label: 'a draft minted against another root',
+      draftId: 'draft:other-root',
+      scope: { matterRef: ACTIVE_SCOPE.matterId, workspaceRoot: '/trusted/other-workspace' },
+    },
+    { label: 'no resolver at all', draftId: 'draft:none', scope: null },
+  ])('refuses $label before the provider runs, without saying the draft exists', async ({ draftId, scope }) => {
+    const { options } = productionOptions(
+      scope === null ? {} : {
+        editDraftScope: (id: string) => (id === draftId ? scope : undefined),
+      },
+    )
+    const raw = vi.fn(async () => Response.json({ state: 'read' }))
+
+    const result = await run(options, {
+      operation: 'edit-drafts.diff',
+      candidate: { kind: 'opaque', resource: 'edit-draft', id: draftId },
+    }, raw)
+
+    // Every non-matching case answers the same way: the caller cannot tell "not yours" from
+    // "does not exist", which is the non-enumerating rule the file-reference resolver set.
+    expect(result).toMatchObject({ state: 'unavailable', stage: 'candidate-match' })
+    expect(raw).not.toHaveBeenCalled()
+  })
+
   it.each([
     { timing: 'during source read', state: 'unavailable' },
     { timing: 'after post-read freshness', state: 'unavailable' },
