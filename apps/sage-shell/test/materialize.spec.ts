@@ -23,13 +23,14 @@ import {
   SEED_FILES,
   composeProfileManifest,
 } from '../src/profile/layout.js'
+import { normalizeInstalledProfile, projectKnownPlatformNativePayloads } from '../src/profile/installed-profile-normalization.js'
 import { materializeProfile } from '../src/profile/materialize.js'
 import { PROFILE_MANIFEST_FILE, assertActiveProfile, generationProfileDir, readActiveProfile, resolveSagePaths } from '../src/profile/paths.js'
-import { RUNTIME_ARTIFACT_ATTESTATION_FILE } from '../src/profile/runtime-artifact-attestation.js'
+import { RUNTIME_ARTIFACT_ATTESTATION_FILE, inspectInstalledArtifactSet } from '../src/profile/runtime-artifact-attestation.js'
 
 const { spawn } = vi.hoisted(() => ({ spawn: vi.fn() }))
 
-vi.mock('node:child_process', () => ({ spawn }))
+vi.mock('node:child_process', async (importOriginal) => ({ ...await importOriginal<typeof import('node:child_process')>(), spawn }))
 
 const realShellRoot = join(import.meta.dirname, '..')
 const seedDir = join(realShellRoot, 'seed')
@@ -94,6 +95,25 @@ function failedPnpmInstall(stderrText: string) {
 afterEach(() => {
   spawn.mockReset()
   while (created.length > 0) rmSync(created.pop() as string, { recursive: true, force: true })
+})
+
+describe('post-install normalization results', () => {
+  it('reports skipped normalization when node_modules is absent without claiming an install', () => {
+    const missing = join(temporary('normalization-missing'), 'node_modules')
+    expect(normalizeInstalledProfile(missing, { platform: 'darwin', architecture: 'arm64' })).toEqual({ applied: false })
+    expect(existsSync(missing)).toBe(false)
+  })
+
+  it('reports flow applied without claiming native payload removal when node-pty is absent', () => {
+    const installed = join(temporary('normalization-empty'), 'node_modules')
+    mkdirSync(join(installed, 'package'), { recursive: true })
+    writeFileSync(join(installed, 'package', 'index.js'), 'export const kept = true\n')
+    expect(projectKnownPlatformNativePayloads(installed, { platform: 'darwin', architecture: 'arm64' }))
+      .toEqual({ applied: false, removed: [] })
+    expect(normalizeInstalledProfile(installed, { platform: 'darwin', architecture: 'arm64' }))
+      .toEqual({ applied: true })
+    expect(existsSync(join(installed, 'package', 'index.js'))).toBe(true)
+  })
 })
 
 describe('materializeProfile', () => {
@@ -166,6 +186,73 @@ describe('materializeProfile', () => {
     await expect(assertActiveProfile(paths, expectedProfile)).resolves.toMatchObject({ generation: 'first-generation' })
     await expect(assertActiveProfile(paths, join(paths.generationsDir, 'not-active'))).rejects.toThrow(/must match the active/u)
     expect(readdirSync(paths.stagingDir)).toEqual([])
+  })
+
+  it('normalizes an installed profile without node-pty but does not claim a native projection', async () => {
+    const shellRoot = stubShellRoot()
+    const paths = testPaths('no-node-pty')
+    const result = await materializeProfile({
+      seedDir, shellRoot, repoRoot: shellRoot, paths, generation: 'no-node-pty-generation', install: installProfileFixture,
+    })
+    expect(result.installed).toBe(true)
+    const installed = join(result.profileDir, 'node_modules')
+    expect(existsSync(join(installed, '.bin'))).toBe(false)
+    expect(existsSync(join(installed, '.modules.yaml'))).toBe(false)
+    expect(existsSync(join(installed, '.pnpm/fixture@1.0.0/node_modules/fixture/index.js'))).toBe(true)
+    expect((await inspectInstalledArtifactSet(result.profileDir)).artifactSetDigest).toBe(result.artifactSetDigest)
+    await expect(readActiveProfile(paths)).resolves.toMatchObject({ generation: result.generation })
+  })
+
+  it('projects known node-pty native payloads during materialization while retaining the arm64 artifact', async () => {
+    const shellRoot = stubShellRoot()
+    const paths = testPaths('native-projection')
+    const removedPaths = [
+      'prebuilds/darwin-x64', 'prebuilds/linux-arm64', 'prebuilds/linux-x64',
+      'prebuilds/win32-arm64', 'prebuilds/win32-x64', 'third_party/conpty',
+    ]
+    const result = await materializeProfile({
+      seedDir, shellRoot, repoRoot: shellRoot, paths, generation: 'native-projection-generation',
+      install: async (stage) => {
+        await installProfileFixture(stage)
+        const nativeRoot = join(stage, 'node_modules/node-pty')
+        const retained = join(nativeRoot, 'prebuilds/darwin-arm64/pty.node')
+        mkdirSync(dirname(retained), { recursive: true })
+        cpSync(join(realShellRoot, 'node_modules/electron/dist/Electron.app/Contents/MacOS/Electron'), retained)
+        writeFileSync(join(nativeRoot, 'package.json'), JSON.stringify({ name: 'node-pty', version: '1.2.0-beta.15' }))
+        for (const relative of removedPaths) {
+          const path = join(nativeRoot, relative)
+          mkdirSync(path, { recursive: true })
+          writeFileSync(join(path, 'payload.bin'), relative)
+        }
+      },
+    })
+    const nativeRoot = join(result.profileDir, 'node_modules/node-pty')
+    expect(removedPaths.length).toBeGreaterThan(0)
+    for (const relative of removedPaths) expect(existsSync(join(nativeRoot, relative)), relative).toBe(false)
+    expect(existsSync(join(nativeRoot, 'prebuilds/darwin-arm64/pty.node'))).toBe(true)
+    expect(existsSync(join(nativeRoot, 'package.json'))).toBe(true)
+    expect(existsSync(join(result.profileDir, 'node_modules/.pnpm/fixture@1.0.0/node_modules/fixture/index.js'))).toBe(true)
+    expect((await inspectInstalledArtifactSet(result.profileDir)).artifactSetDigest).toBe(result.artifactSetDigest)
+    await expect(readActiveProfile(paths)).resolves.toMatchObject({ generation: result.generation })
+  })
+
+  it('rejects an install without node_modules as artifact-root-missing without activating it', async () => {
+    const shellRoot = stubShellRoot()
+    const paths = testPaths('no-installed-root')
+    let stage = ''
+    await expect(materializeProfile({
+      seedDir, shellRoot, repoRoot: shellRoot, paths, generation: 'no-installed-root-generation',
+      install: async (profileDir) => {
+        stage = profileDir
+        const owned = join(profileDir, HOST_DIR_NAME, 'host', 'index.js')
+        writeFileSync(owned, readFileSync(owned))
+      },
+    })).rejects.toMatchObject({ code: 'artifact-root-missing' })
+    expect(stage).not.toBe('')
+    expect(existsSync(stage)).toBe(false)
+    expect(existsSync(paths.activeProfileFile)).toBe(false)
+    await expect(readActiveProfile(paths)).resolves.toBeNull()
+    expect(existsSync(generationProfileDir(paths, 'no-installed-root-generation'))).toBe(false)
   })
 
   it('keeps the previous immutable generation when a newer one activates', async () => {
