@@ -1223,6 +1223,7 @@ export type SessionSendOutcome =
   | { readonly state: 'accepted', readonly sessionId: string, readonly requestId: string, readonly mode: 'queue' | 'steer' }
   /** Ticket 006: paused — the text is kept as a 待继续 item and never reached the inbox. */
   | { readonly state: 'deferred', readonly itemId: string }
+  | { readonly state: 'unknown', readonly code: 'session-binding-outcome-unknown' }
   | { readonly state: 'refused', readonly code: string }
 
 /** ADR-0297: one read-only look at the active matter's attempt state — the reconciliation entry

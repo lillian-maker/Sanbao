@@ -13,8 +13,9 @@
  * - **Reopening never re-sends.** The matter's session binding is persisted; a read reuses the
  *   session and only reads. Sending is a separate, explicit act with its own client-minted id.
  */
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, dirname, join } from 'node:path'
 
 import type { QueueItemOutcome, SessionChannelEntry, SessionChannelStatus, SessionControlOutcome, SessionReplyView, SessionSendOutcome } from '../appservice/contracts.js'
 import { PendingStoreUnreadableError, type PendingInput, type PendingInputsStore } from './pending-inputs.js'
@@ -648,22 +649,49 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
   let lastTranscript: { matterRef: string, rows: readonly SessionChannelEntry[] } | null = null
   // ADR-0314: the latest read's tool-result declarations, keyed by matter (mirrors lastTranscript).
   let lastToolResults: { readonly matterRef: string, readonly declarations: readonly unknown[] } | null = null
-  const readBindings = (): Record<string, string> => {
+  type BindingReadResult = { readonly ok: true, readonly bindings: Record<string, string> }
+    | { readonly ok: false, readonly code: 'session-bindings-unreadable' | 'session-bindings-archive-failed' }
+  const readBindings = (): BindingReadResult => {
+    let bytes: string
     try {
-      const value = JSON.parse(readFileSync(deps.bindingsFile, 'utf8')) as unknown
-      if (!isRecord(value)) return {}
-      const out: Record<string, string> = {}
-      for (const [key, entry] of Object.entries(value)) if (typeof entry === 'string' && entry !== '') out[key] = entry
-      return out
+      bytes = readFileSync(deps.bindingsFile, 'utf8')
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: true, bindings: {} }
+      return { ok: false, code: 'session-bindings-unreadable' }
+    }
+    try {
+      const value = JSON.parse(bytes) as unknown
+      if (!isRecord(value) || Object.entries(value).some(([key, entry]) => key === '' || typeof entry !== 'string' || entry === '')) {
+        throw new Error('session bindings have an invalid shape')
+      }
+      return { ok: true, bindings: value as Record<string, string> }
     } catch {
-      return {}
+      try {
+        const directory = dirname(deps.bindingsFile)
+        const backups = readdirSync(directory).filter((name) => name.startsWith(`${basename(deps.bindingsFile)}.corrupt-`))
+        if (!backups.some((name) => readFileSync(join(directory, name), 'utf8') === bytes)) {
+          const archive = `${deps.bindingsFile}.corrupt-${deps.now().replaceAll(':', '-')}-${randomUUID()}`
+          writeFileSync(archive, bytes, { mode: 0o600, flag: 'wx' })
+        }
+      } catch {
+        return { ok: false, code: 'session-bindings-archive-failed' }
+      }
+      return { ok: false, code: 'session-bindings-unreadable' }
     }
   }
-  const writeBinding = (matterRef: string, sessionId: string): void => {
-    const bindings = readBindings()
-    bindings[matterRef] = sessionId
-    mkdirSync(join(deps.bindingsFile, '..'), { recursive: true, mode: 0o700 })
-    writeFileSync(deps.bindingsFile, JSON.stringify(bindings, null, 2), { mode: 0o600 })
+  const writeBinding = (matterRef: string, sessionId: string): BindingReadResult => {
+    const result = readBindings()
+    if (!result.ok) return result
+    const bindings = { ...result.bindings, [matterRef]: sessionId }
+    mkdirSync(dirname(deps.bindingsFile), { recursive: true, mode: 0o700 })
+    const temporary = `${deps.bindingsFile}.${randomUUID()}.tmp`
+    try {
+      writeFileSync(temporary, JSON.stringify(bindings, null, 2), { mode: 0o600, flag: 'wx' })
+      renameSync(temporary, deps.bindingsFile)
+      return { ok: true, bindings }
+    } finally {
+      rmSync(temporary, { force: true })
+    }
   }
   /** The local echo of what this device sent, so the transcript shows the user's own prompt even
    *  when the session was created before this run. */
@@ -676,8 +704,14 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
     readonly attachments: readonly { readonly attachmentId: string, readonly name: string, readonly bytes: number }[]
   }> = []
 
+  // An unrecorded Host creation is uncertain. This guard only survives this process; preventing a
+  // duplicate after restart needs a durable pending identity and a Host-side lookup contract.
+  const unrecordedSessions = new Set<string>()
   const ensureSession = async (matterRef: string, workspaceRoot: string): Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }> => {
-    const bound = readBindings()[matterRef]
+    if (unrecordedSessions.has(matterRef)) return { ok: false, code: 'session-binding-outcome-unknown' }
+    const read = readBindings()
+    if (!read.ok) return read
+    const bound = read.bindings[matterRef]
     if (bound !== undefined) return { ok: true, sessionId: bound }
     // "Create or idempotently adopt one ordinary Session": the base owns session identity.
     const answer = asAnswer(await callBridge('session/create', [{ cwd: workspaceRoot }]))
@@ -686,7 +720,16 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       ? answer.result.sessionId
       : undefined
     if (sessionId === undefined) return { ok: false, code: 'bridge-answer-unrecognised' }
-    writeBinding(matterRef, sessionId)
+    try {
+      const written = writeBinding(matterRef, sessionId)
+      if (!written.ok) {
+        unrecordedSessions.add(matterRef)
+        return { ok: false, code: 'session-binding-outcome-unknown' }
+      }
+    } catch {
+      unrecordedSessions.add(matterRef)
+      return { ok: false, code: 'session-binding-outcome-unknown' }
+    }
     return { ok: true, sessionId }
   }
 
@@ -722,7 +765,11 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         }
       }
       const session = await ensureSession(input.matterRef, input.workspaceRoot)
-      if (!session.ok) return { state: 'refused', code: session.code }
+      if (!session.ok) {
+        return session.code === 'session-binding-outcome-unknown'
+          ? { state: 'unknown', code: 'session-binding-outcome-unknown' }
+          : { state: 'refused', code: session.code }
+      }
       if (input.requestId !== undefined && (input.requestId.trim() !== input.requestId || input.requestId === '' || input.requestId.length > 160)) {
         return { state: 'refused', code: 'session-request-id-invalid' }
       }
@@ -751,7 +798,19 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       return { state: 'accepted', sessionId: session.sessionId, requestId, mode }
     },
     async read(input) {
-      const sessionId = readBindings()[input.matterRef]
+      const binding = readBindings()
+      if (!binding.ok) {
+        lastTranscript = null
+        lastToolResults = { matterRef: input.matterRef, declarations: [] }
+        return {
+          state: 'unavailable', sessionId: null, execution: 'idle', lastTurnEnd: null, lastTurnEndEdge: null,
+          turnProcess: turnProcessView(EMPTY_TURN_PROCESS), contextUsage: null,
+          reply: { text: null, endKind: null, failed: false, actions: [] }, transcript: [],
+          reconciled: false, streamBroken: false, code: binding.code, records: 0, unapplied: 0,
+          paused: false, pending: [], queue: { state: 'unavailable', occurrences: [] },
+        }
+      }
+      const sessionId = binding.bindings[input.matterRef]
       if (sessionId === undefined) {
         // Nothing was ever sent for this matter: no session exists, and reading must not create one.
         lastToolResults = { matterRef: input.matterRef, declarations: [] }
@@ -937,7 +996,9 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       }
     },
     async queueItem(input) {
-      const sessionId = readBindings()[input.matterRef]
+      const binding = readBindings()
+      if (!binding.ok) return { state: 'refused', code: binding.code }
+      const sessionId = binding.bindings[input.matterRef]
       if (sessionId === undefined) return { state: 'refused', code: 'queue-no-session' }
       const text = input.action === 'edit' ? (input.text ?? '').trim() : ''
       if (input.action === 'edit' && (text === '' || text.length > MAX_TEXT)) return { state: 'refused', code: 'queue-edit-invalid' }
@@ -957,7 +1018,9 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       // Chunk indexes guard against a re-subscribe replaying chunks the consumer already saw;
       // a turn/start resets the index for the next turn. The loop ends on the first turn/end
       // (the renderer then reads the durable fold) or on abort (window closed, matter switched).
-      const sessionId = readBindings()[input.matterRef]
+      const binding = readBindings()
+      if (!binding.ok) return
+      const sessionId = binding.bindings[input.matterRef]
       if (sessionId === undefined) return
       let lastChunkIndex = -1
       while (!input.signal.aborted) {
@@ -999,7 +1062,9 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
     },
     async stop(input) {
       const pending = deps.pending
-      const sessionId = readBindings()[input.matterRef]
+      const binding = readBindings()
+      if (!binding.ok) return { state: 'refused', code: binding.code, paused: false, drained: [], consumed: [], dispatched: [] }
+      const sessionId = binding.bindings[input.matterRef]
       if (pending === undefined) return { state: 'refused', code: 'pending-store-unavailable', paused: false, drained: [], consumed: [], dispatched: [] }
       // 1) Pause first: from here on nothing new can enter the inbox. An unreadable record refuses
       //    the pause — and refuses the whole stop with its own name: continuing would report
@@ -1045,7 +1110,9 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
     },
     async resume(input) {
       const pending = deps.pending
-      const sessionId = readBindings()[input.matterRef]
+      const binding = readBindings()
+      if (!binding.ok) return { state: 'refused', code: binding.code, paused: false, drained: [], consumed: [], dispatched: [] }
+      const sessionId = binding.bindings[input.matterRef]
       if (pending === undefined) return { state: 'refused', code: 'pending-store-unavailable', paused: false, drained: [], consumed: [], dispatched: [] }
       // Dispatch needs a session; with none bound yet, an explicit resume is the act that creates
       // it (unlike a read, which must not).

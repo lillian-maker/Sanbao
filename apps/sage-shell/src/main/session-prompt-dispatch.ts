@@ -309,6 +309,7 @@ export function createSessionPromptDispatchPort(
           },
         }
       }
+      if (outcome.state === 'unknown') return answerUnknownForRequest()
       if (outcome.state === 'deferred') return failSendForRequest('session-send-deferred')
       return failSendForRequest(outcome.code)
     }

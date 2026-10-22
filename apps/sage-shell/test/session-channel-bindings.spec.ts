@@ -1,0 +1,227 @@
+import { randomBytes } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { createPendingInputs } from '../src/main/pending-inputs.js'
+import { createSessionChannel } from '../src/main/session-channel.js'
+
+const cleanups: Array<() => Promise<void>> = []
+
+afterEach(async () => {
+  let cleanup = cleanups.pop()
+  while (cleanup !== undefined) {
+    await cleanup()
+    cleanup = cleanups.pop()
+  }
+})
+
+async function fixture(onCreate?: () => void) {
+  const root = await mkdtemp(join(await realpath(tmpdir()), 'sage-session-bindings-'))
+  cleanups.push(() => rm(root, { recursive: true, force: true }))
+  const file = join(root, 'sessions', 'bindings.json')
+  mkdirSync(join(root, 'sessions'), { mode: 0o700 })
+  const calls: string[] = []
+  let sequence = 0
+  const now = (): string => new Date(Date.UTC(2026, 9, 23, 0, 0, sequence++)).toISOString()
+  const nextId = (): string => `id-${String(++sequence)}`
+  const pending = createPendingInputs({
+    pendingDir: join(root, 'pending'),
+    now,
+    nextId,
+    randomKey: () => randomBytes(32),
+  })
+  const channel = createSessionChannel(async (endpoint) => {
+    calls.push(endpoint)
+    if (endpoint === 'session/create') {
+      onCreate?.()
+      return { ok: true, result: { sessionId: 'session:new' } }
+    }
+    return { ok: true, result: { accepted: true } }
+  }, {
+    bindingsFile: file,
+    now,
+    nextId,
+    pending,
+    streamCall: async (endpoint) => {
+      calls.push(endpoint)
+      return { ok: true, result: { frames: 0 } }
+    },
+  })
+  return { root, file, calls, pending, channel }
+}
+
+function corrupt(file: string): string {
+  const bytes = '{"matter:first":"session:one","matter:second":"session:two",'
+  writeFileSync(file, bytes, { mode: 0o600 })
+  return bytes
+}
+
+describe('corrupt session bindings fail closed without replacing another matter binding', () => {
+  it('reports an unavailable read rather than a fabricated no-session', async () => {
+    const { file, calls, channel } = await fixture()
+    const bytes = corrupt(file)
+
+    const result = await channel.read({ matterRef: 'matter:third' })
+
+    expect(result).toMatchObject({ state: 'unavailable', code: 'session-bindings-unreadable' })
+    expect(calls).toEqual([])
+    expect(readFileSync(file, 'utf8')).toBe(bytes)
+  })
+
+  it('refuses send without creating a new session or overwriting corrupt bytes', async () => {
+    const { file, calls, channel } = await fixture()
+    const bytes = corrupt(file)
+
+    const result = await channel.send({ matterRef: 'matter:third', workspaceRoot: '/workspace', text: '发起消息' })
+
+    expect(result).toMatchObject({ state: 'refused', code: 'session-bindings-unreadable' })
+    expect(calls).toEqual([])
+    expect(readFileSync(file, 'utf8')).toBe(bytes)
+  })
+
+  it('refuses resume before session creation and preserves every existing binding byte', async () => {
+    const { file, calls, pending, channel } = await fixture()
+    pending.pause('matter:third')
+    pending.enqueue('matter:third', '待继续的消息')
+    const bytes = corrupt(file)
+
+    const result = await channel.resume({ matterRef: 'matter:third', workspaceRoot: '/workspace' })
+
+    expect(result).toMatchObject({ state: 'refused', code: 'session-bindings-unreadable' })
+    expect(calls).toEqual([])
+    expect(pending.isPaused('matter:third')).toBe(true)
+    expect(readFileSync(file, 'utf8')).toBe(bytes)
+  })
+
+  it('refuses a queue edit instead of claiming there is no session', async () => {
+    const { file, calls, channel } = await fixture()
+    const bytes = corrupt(file)
+
+    const result = await channel.queueItem({ matterRef: 'matter:third', itemId: 'item-1', action: 'edit', text: '更新' })
+
+    expect(result).toMatchObject({ state: 'refused', code: 'session-bindings-unreadable' })
+    expect(calls).toEqual([])
+    expect(readFileSync(file, 'utf8')).toBe(bytes)
+  })
+
+  it('refuses stop rather than pausing a matter with an unknown session', async () => {
+    const { file, calls, pending, channel } = await fixture()
+    const bytes = corrupt(file)
+
+    const result = await channel.stop({ matterRef: 'matter:third' })
+
+    expect(result).toMatchObject({ state: 'refused', code: 'session-bindings-unreadable' })
+    expect(calls).toEqual([])
+    expect(pending.isPaused('matter:third')).toBe(false)
+    expect(readFileSync(file, 'utf8')).toBe(bytes)
+  })
+
+  it('stops live follow on an unreadable binding table without fabricating a session', async () => {
+    // This seam has no result channel: silence proves no bridge call or write, not a named refusal.
+    const { file, calls, channel } = await fixture()
+    const bytes = corrupt(file)
+    const deltas: string[] = []
+
+    await channel.followLive({ matterRef: 'matter:third', signal: new AbortController().signal, onDelta: (text) => deltas.push(text) })
+
+    expect(deltas).toEqual([])
+    expect(calls).toEqual([])
+    const backups = readdirSync(join(file, '..')).filter((entry) => entry.startsWith('bindings.json.corrupt-'))
+    expect(backups).toHaveLength(1)
+    expect(readFileSync(join(file, '..', backups[0]!), 'utf8')).toBe(bytes)
+    expect(readFileSync(file, 'utf8')).toBe(bytes)
+  })
+
+  it('does not create repeated corrupt backups for unchanged bytes', async () => {
+    const { root, file, channel } = await fixture()
+    const bytes = corrupt(file)
+
+    await channel.read({ matterRef: 'matter:third' })
+    await channel.read({ matterRef: 'matter:third' })
+
+    const backups = readdirSync(join(root, 'sessions')).filter((entry) => entry.startsWith('bindings.json.corrupt-'))
+    expect(backups).toHaveLength(1)
+    expect(readFileSync(join(root, 'sessions', backups[0]!), 'utf8')).toBe(bytes)
+    expect(readFileSync(file, 'utf8')).toBe(bytes)
+  })
+
+  it('archives changed corrupt bytes separately without touching the active file', async () => {
+    const { root, file, channel } = await fixture()
+    const first = corrupt(file)
+    await channel.read({ matterRef: 'matter:third' })
+    const second = '{"matter:first":42}'
+    writeFileSync(file, second, { mode: 0o600 })
+    await channel.read({ matterRef: 'matter:third' })
+
+    const backups = readdirSync(join(root, 'sessions')).filter((entry) => entry.startsWith('bindings.json.corrupt-'))
+    expect(backups).toHaveLength(2)
+    expect(backups.map((entry) => readFileSync(join(root, 'sessions', entry), 'utf8')).sort()).toEqual([first, second].sort())
+    expect(readFileSync(file, 'utf8')).toBe(second)
+  })
+
+  it('refuses well-formed JSON with a malformed binding instead of dropping the other matter', async () => {
+    const { file, calls, channel } = await fixture()
+    const bytes = '{"matter:first":42,"matter:second":"session:two"}'
+    writeFileSync(file, bytes, { mode: 0o600 })
+
+    const result = await channel.send({ matterRef: 'matter:third', workspaceRoot: '/workspace', text: '新的消息' })
+
+    expect(result).toMatchObject({ state: 'refused', code: 'session-bindings-unreadable' })
+    expect(calls).toEqual([])
+    expect(readFileSync(file, 'utf8')).toBe(bytes)
+  })
+
+  it('reuses the original session after damaged JSON is repaired', async () => {
+    const { file, calls, channel } = await fixture()
+    const broken = corrupt(file)
+    expect((await channel.read({ matterRef: 'matter:first' })).state).toBe('unavailable')
+    expect(readFileSync(file, 'utf8')).toBe(broken)
+
+    writeFileSync(file, JSON.stringify({ 'matter:first': 'session:one', 'matter:second': 'session:two' }), { mode: 0o600 })
+    const recovered = await channel.read({ matterRef: 'matter:first' })
+
+    expect(recovered).toMatchObject({ state: 'read', sessionId: 'session:one' })
+    expect(calls).not.toContain('session/create')
+  })
+
+  it('accepts a missing bindings file as the first-run empty table', async () => {
+    const { file, calls, channel } = await fixture()
+
+    expect((await channel.read({ matterRef: 'matter:first' })).state).toBe('no-session')
+    expect(existsSync(file)).toBe(false)
+    expect(calls).toEqual([])
+  })
+
+  it('preserves and extends both existing matters when adding a new binding', async () => {
+    const { root, file, calls, channel } = await fixture()
+    writeFileSync(file, JSON.stringify({ 'matter:first': 'session:one', 'matter:second': 'session:two' }), { mode: 0o600 })
+
+    const result = await channel.ensureSession('matter:third', '/workspace')
+
+    expect(result).toEqual({ ok: true, sessionId: 'session:new' })
+    expect(calls).toEqual(['session/create'])
+    expect(readdirSync(join(root, 'sessions')).filter((entry) => entry.endsWith('.tmp'))).toEqual([])
+    // The healthy table is extended only after it can be read; no matter loses its binding.
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({
+      'matter:first': 'session:one',
+      'matter:second': 'session:two',
+      'matter:third': 'session:new',
+    })
+  })
+
+  it('keeps an unrecorded Host creation unknown without creating a second session in this process', async () => {
+    const { file, calls, channel } = await fixture(() => { mkdirSync(file) })
+
+    const first = await channel.send({ matterRef: 'matter:third', workspaceRoot: '/workspace', text: '第一次消息' })
+    const second = await channel.send({ matterRef: 'matter:third', workspaceRoot: '/workspace', text: '再次点击' })
+
+    expect(first).toEqual({ state: 'unknown', code: 'session-binding-outcome-unknown' })
+    expect(second).toEqual({ state: 'unknown', code: 'session-binding-outcome-unknown' })
+    expect(calls).toEqual(['session/create'])
+    expect(existsSync(file)).toBe(true)
+  })
+})

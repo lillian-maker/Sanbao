@@ -255,6 +255,16 @@ describe('the real dispatch step (ADR-0289)', () => {
     expect(refused.recordDispatchUnknown).not.toHaveBeenCalled()
   })
 
+  it('keeps a created-but-unrecorded Session as a durable unknown instead of a failed Attempt', async () => {
+    const harness = dispatchHarness({
+      sessionSend: vi.fn(async () => ({ state: 'unknown' as const, code: 'session-binding-outcome-unknown' as const })),
+    })
+
+    expect(await harness.port(harness.request)).toEqual({ state: 'outcome-unknown' })
+    expect(harness.recordDispatchUnknown).toHaveBeenCalledWith({ matterRef: MATTER_ID, attemptId: EVIDENCE.attemptId })
+    expect(harness.appendRevision).not.toHaveBeenCalled()
+  })
+
   it('fails closed on a second idle read that is executing or paused before reaching the channel', async () => {
     for (const state of [
       { state: 'read', execution: 'executing', paused: false, pending: [], queue: { state: 'read', occurrences: [] } },
