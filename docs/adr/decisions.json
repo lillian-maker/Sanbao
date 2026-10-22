@@ -13796,6 +13796,63 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0387",
+      "title": "ADR-0387 · edit-drafts 的归属判定：三分调用方范围与 fail closed",
+      "status": "accepted（2026-10-22，本会话依用户「同意下一步建议」授权执行，并按仓库纪律留痕）",
+      "date": "2026-10-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "调用方范围是三分判别联合（no-context / no-matter / matter），不得合并成 string | undefined；no-matter 必须 fail closed。",
+          "constraints": [
+            "no-context resolves a bare id exactly as before the gate",
+            "no-matter always refuses",
+            "matter compares against the draft's recorded matterRef",
+            "collapsing no-context with no-matter is the measured bug this ADR closes"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "inactive 在生产中可达（令牌 refresh 成功即 invalidate；clear-default 命中 active matter 即 invalidate），且这四条路由不走投影读准入，因此归属校验是唯一的门，不能在该状态下放行。",
+          "constraints": [
+            "identity gate runs before dispatch so the same request sees the post-invalidate context",
+            "only diff passes projection-read admission; the other three have no second gate"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "state 的 editDrafts 槽按 active matter 过滤，采用与 D1 相同的三分规则；不是只在 inactive 时清空。",
+          "constraints": [
+            "the view carries matterRef and proposedText so an unfiltered list is a content leak",
+            "no-matter answers unavailable rather than the full list"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "diff 的 edit-draft opaque resolver 与 file-reference 同构且合取：记录存在、matterRef 匹配、workspaceRoot 匹配；不匹配返回 unavailable 不返回 denied。",
+          "constraints": [
+            "comparing only the matter leaves a stale-root read window because diff stats the draft's own workspaceRoot",
+            "non-enumerating: unknown id and another matter's id share one answer"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "四条路由的拒绝码不统一是可接受的（diff 经准入答 projection-read-unavailable，其余答 draft-not-found）；要求的是非枚举性，不是码的一致性。",
+          "constraints": [
+            "do not route the three write routes through projection-read admission just to unify the code"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "门禁跟随 resolver 变化：删除钉死「resolver 不存在」的旧断言，换成 resolver 自身的契约断言，并保留 artifact/current-artifact 仍无 resolver 的断言。",
+          "constraints": [
+            "the four new assertions must pin existence, matterRef binding, root binding and conjunction",
+            "if artifact or current-artifact gains a resolver without that assertion changing, the gate must fail"
+          ]
+        }
+      ]
     }
   ]
 }
