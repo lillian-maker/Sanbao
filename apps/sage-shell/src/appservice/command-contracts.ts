@@ -12,6 +12,23 @@ export interface SageActionIntentV2 {
   readonly origin: 'renderer-retry' | 'renderer-action'
 }
 
+export const MATTER_STORE_FAILURE_CODES = [
+  'matter-store-non-canonical-root',
+  'matter-store-unsafe-mode',
+  'matter-store-wrong-owner',
+  'matter-store-capability-unavailable',
+  'matter-store-invalid-config',
+  'matter-store-io-unavailable',
+  'matter-store-schema-mismatch',
+  'matter-store-storage-busy',
+] as const
+
+export type MatterStoreFailureCode = (typeof MATTER_STORE_FAILURE_CODES)[number]
+
+export function isMatterStoreFailureCode(value: unknown): value is MatterStoreFailureCode {
+  return typeof value === 'string' && (MATTER_STORE_FAILURE_CODES as readonly string[]).includes(value)
+}
+
 export type CommandErrorCode =
   | 'invalid-intent' | 'identity-unavailable' | 'policy-denied' | 'stale-revision'
   | 'decision-required' | 'compatibility-unknown' | 'requires-new-revision'
@@ -23,6 +40,7 @@ export type CommandErrorCode =
   // Ticket 025: the single pre-execution confirmation is the necessary condition of its dispatch.
   // Missing / changed / already-spent stay distinct so the surface can ask for the right redo.
   | 'confirmation-required' | 'confirmation-stale' | 'confirmation-consumed'
+  | MatterStoreFailureCode
 
 export interface CommandDenied {
   readonly code: CommandErrorCode
@@ -98,7 +116,7 @@ export interface CommandPipelinePorts {
     /** Ticket 003 (US-119): the custodian could not confirm the outcome; the truth is *unknown*
      *  and the only honest entry is a reconcile of the same request — never a replay. */
     | { readonly unknown: true }
-    | { readonly denied: 'custody-unavailable' }
+    | { readonly denied: 'custody-unavailable' | MatterStoreFailureCode }
     | undefined
   readonly resolveTarget: (req: { readonly matter: BusinessMatter }) =>
     | { readonly targetRequirement: unknown }
@@ -118,7 +136,7 @@ export interface CommandPipelinePorts {
     | undefined
   readonly persistPreparation: (req: { readonly mapping: CapabilityRegistryOperationMappingV1; readonly correlation: string }) =>
     | { readonly persisted: true }
-    | { readonly denied: 'persistence-unavailable' }
+    | { readonly denied: 'persistence-unavailable' | MatterStoreFailureCode }
     | undefined
   readonly dispatchOperation: (req: { readonly mapping: CapabilityRegistryOperationMappingV1 }) =>
     | { readonly receipt: { readonly receiptRef: string } }

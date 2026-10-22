@@ -157,14 +157,18 @@ export function createSessionPromptCompatibilityPort(
     })
     if (matrix.kind !== 'available') {
       probeBranch('matrix', {
-        code: matrix.kind === 'unavailable' ? matrix.code : null,
-        reason: matrix.kind === 'unavailable' ? matrix.reason : null,
+        code: matrix.code,
+        reason: matrix.reason,
         matrixId: publication.matrixId,
         targetSemanticDigest: targetSemantic.targetSemanticDigest,
         runtimeDescriptorDigest: observation.descriptor.runtimeDescriptorDigest,
         evaluatedAt,
       })
-      return { state: 'unavailable' }
+      // The provider's own named cause reaches the route. A static mismatch — e.g.
+      // `matrix-pair-not-found` when the observed runtime half differs from the published one —
+      // must not be flattened into the generic refusal: the caller's next step is a re-publish,
+      // never another identical attempt (the admission layer grades the retryability per code).
+      return { state: 'unavailable', code: matrix.code }
     }
 
     const issuedAt = options.now()

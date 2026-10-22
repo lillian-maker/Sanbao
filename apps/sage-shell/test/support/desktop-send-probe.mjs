@@ -204,16 +204,39 @@ async function adoptViaProduct() {
   return false
 }
 
+/** Mirror of the renderer's own submit gate (`parseDesktopSession` in
+ *  src/product/app/desktop/session.ts): an absent slot is not a claim, only an explicit
+ *  unverified/not-ready claim blocks, and the precedence is stream-broken -> capability ->
+ *  runtime -> matter. Mirroring the old `matter === null -> true` rule would stop this probe
+ *  from testing what the product actually does (the renderer blocks the send locally under an
+ *  unverified capability roster or a not-ready runtime). */
 function classify(state) {
   const matter = state?.matter ?? null
-  const canSubmit = matter === null ? true : (
+  const capability = state?.capability
+  const runtime = state?.runtime
+  const isPlainRecord = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+  const capabilityVerified = capability === undefined || (isPlainRecord(capability) && capability.observed === true)
+  const runtimeReady = runtime === undefined || (isPlainRecord(runtime) && runtime.status === 'ready')
+  const matterReady = matter === null || (
     matter.actionability === 'allowed'
     && matter.authorizationState === 'authorized'
     && matter.compatibilityOutcome === 'equivalent'
     && matter.availabilityState === 'available'
   )
+  const submitBlocked =
+    state?.sessionChannel?.streamBroken === true ? 'stream-broken'
+    : !capabilityVerified ? 'capability-unverified'
+    : !runtimeReady ? 'runtime-not-ready'
+    : !matterReady ? 'matter-not-ready'
+    : null
+  const canSubmit = submitBlocked === null
   evidence.canSubmit = {
     value: canSubmit,
+    submitBlocked,
+    capabilitySlot: capability === undefined ? 'absent'
+      : isPlainRecord(capability) ? { observed: capability.observed ?? null, reason: capability.reason ?? null } : 'malformed',
+    runtimeSlot: runtime === undefined ? 'absent'
+      : isPlainRecord(runtime) ? runtime.status ?? null : 'malformed',
     matterSlot: matter === null ? 'null' : 'present',
     ...(matter === null ? {} : {
       actionability: matter.actionability ?? null,
@@ -405,6 +428,56 @@ async function run() {
   evidence.classification = ['accepted', 'deferred', 'refused', 'unknown'].includes(receipt?.state)
     ? receipt.state
     : 'unrecognised'
+
+  // A receipt is only the send's acknowledgement. Host-turn evidence additionally needs the
+  // facts that prove the turn actually reached the Host and settled. Each is read through the
+  // product route, never inferred from the receipt:
+  //   - attempt-status carries the Host-side requestId the attempt is running under;
+  //   - /state's sessionChannel carries the turn-end verdict;
+  //   - /state's durable assistant text proves the transcript persisted.
+  // A send that is accepted but never observed to settle leaves these null; that is a named
+  // gap, not a pass.
+  if (evidence.classification === 'accepted') {
+    const attempt = await route('/.sage/session/attempt-status', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({}),
+    }).catch(() => null)
+    evidence.attemptStatus = attempt === null
+      ? null
+      : {
+          status: attempt.status,
+          state: attempt.body?.state ?? null,
+          code: attempt.body?.code ?? null,
+          activeRequestId: attempt.body?.active?.requestId ?? null,
+        }
+
+    // The turn settles asynchronously: poll the same state route the product polls.
+    const settleEnd = Date.now() + 60_000
+    let last = null
+    while (Date.now() < settleEnd) {
+      last = await readState()
+      const channel = last?.sessionChannel
+      if (channel?.lastTurnEnd !== null && channel?.lastTurnEnd !== undefined) break
+      await delay(250)
+    }
+    // Counts and lengths only: the transcript's own text never leaves the renderer here.
+    const transcript = Array.isArray(last?.sessionChannel?.transcript) ? last.sessionChannel.transcript : []
+    const assistantRows = transcript.filter((entry) => entry?.role === 'assistant')
+    evidence.turnEnd = last === null
+      ? null
+      : {
+          lastTurnEnd: last.sessionChannel?.lastTurnEnd ?? null,
+          lastTurnEndEdge: last.sessionChannel?.lastTurnEndEdge ?? null,
+          streamBroken: last.sessionChannel?.streamBroken ?? null,
+          reconciled: last.sessionChannel?.reconciled ?? null,
+          records: last.sessionChannel?.records ?? null,
+          transcriptRows: transcript.length,
+          assistantRows: assistantRows.length,
+          assistantTextLength: assistantRows.reduce((n, entry) => n + (typeof entry?.text === 'string' ? entry.text.length : 0), 0),
+          userMessageRefs: transcript.filter((entry) => entry?.role === 'user' && typeof entry?.messageRef === 'string' && entry.messageRef !== '').length,
+        }
+  }
 }
 
 function finish(error) {

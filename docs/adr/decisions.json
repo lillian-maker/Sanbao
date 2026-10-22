@@ -13953,6 +13953,62 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0390",
+      "title": "ADR-0390 · 拒绝原因必须到达用户面：具名拒绝码取代通用兜底",
+      "status": "accepted（2026-10-22）",
+      "date": "2026-10-22",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "产生确定性拒绝的每一层都必须把原因带到 wire；返回裸 unavailable 让上层补通用码是丢失事实，不是简化。",
+          "constraints": [
+            "the compatibility matrix branch must forward the provider code",
+            "the matter custody store failure must not be swallowed by a bare catch"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "retryable 是按码判定的事实，不是 unavailable 状态的常量属性；同一组事实只能得到同一答案的拒绝标 retryable:false。",
+          "constraints": [
+            "matrix-pair-not-found / matrix-not-found / matrix-ambiguous / matrix-request-invalid are static",
+            "runtime-inventory-pending stays retryable because the scan settles"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "静态拒绝码集合只有一个家：product/contracts.ts 的 SAGE_STATIC_REFUSAL_CODES，main 与 renderer 共同消费。",
+          "constraints": [
+            "do not write a second literal list in either consumer",
+            "the shared file already carries cross-side constants"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "UI 文案按确定性与暂时性分两类，确定性码不得出现「稍后重试」；失配与数据缺陷再细分两句。",
+          "constraints": [
+            "matrix pair/not-found says update or re-publish",
+            "ambiguous/request-invalid says the publication data needs repair"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "store 失败原因走 as const 白名单并派生类型，运行时守卫在 create/persist 入口精确校验；白名单外一律落回 persistence-unavailable。",
+          "constraints": [
+            "named codes come from local literals, never from error.message, paths, uid or owner",
+            "an injected unknown code must be proven to fall back"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "canSubmit 由 submitBlocked 派生，只读已有 state 槽；槽缺失不构成门，只有显式未核验/未就绪才拦；门控不是 authority。",
+          "constraints": [
+            "priority: stream-broken, capability-unverified, runtime-not-ready, matter-not-ready",
+            "an explicit test must pin that a missing slot does not block"
+          ]
+        }
+      ]
     }
   ]
 }

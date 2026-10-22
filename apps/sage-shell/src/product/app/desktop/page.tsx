@@ -19,7 +19,7 @@ import { describeControlRefusal } from './session-controls.js'
 import { DesktopSettingsView } from './settings-view.js'
 import { useDesktopSession, type DesktopReadState } from './session-controller.js'
 import { NewMatterPanel } from './new-matter.js'
-import type { DesktopClarificationAnswer, DesktopPlans, DesktopSession } from './session.js'
+import { SUBMIT_GATE_LABEL, type DesktopClarificationAnswer, type DesktopPlans, type DesktopSession, type DesktopSubmitGate } from './session.js'
 import type { DesktopArtifacts } from './client.js'
 import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference, type DesktopFileCandidate } from './files.js'
 import { McpForm } from './mcp-form.js'
@@ -1920,7 +1920,7 @@ function ContextMenu({ notice, workspaceRoot, matterRef }: {
   </div>
 }
 
-function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, matterRef }: {
+function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, matterRef, canSubmit, submitBlocked }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -1938,6 +1938,10 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   readonly catalogDefault?: string
   /** The active matter: main binds a file reference to it, so the renderer cannot invent one. */
   readonly matterRef?: string
+  /** The session's own submit gate (session.ts). Absent = no session slot; the click reaches the
+   *  controller, which answers '发送尚未接通'. `false` disables the button and names the reason. */
+  readonly canSubmit?: boolean
+  readonly submitBlocked?: DesktopSubmitGate | null
 }): ReactNode {
   const composing = useRef(false)
   const draftBytes = new TextEncoder().encode(draft).length
@@ -1977,12 +1981,15 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     void onAction('send')
   }
   // P7-O2: named send readiness — the reason the send button is blocked, for honest UX.
-  // `null` = sendable. The order is the precedence when several hold at once.
+  // `null` = sendable. The order is the precedence when several hold at once. A `false` submit
+  // gate is the session's own fact (capability roster unverified / runtime not ready / matter not
+  // ready / stream broken) and comes last so an in-flight turn still reads as 执行中.
   const sendBlocked: string | null =
     executing ? '执行中' :
     uncertain ? '结果未知' :
     !draft.trim() ? null :
     busy ? '正在处理' :
+    canSubmit === false ? SUBMIT_GATE_LABEL[submitBlocked ?? 'matter-not-ready'] :
     null
   return <div className="home-composer">
     <div className="composer composer-with-context">
@@ -2008,8 +2015,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       </div>
         {executing && <button className="text-button composer-stop-button" aria-label="停止生成" disabled={busy || uncertain} onClick={() => { void onAction('stop') }}>停止生成</button>}
         {paused && <button className="text-button" aria-label="继续会话" disabled={busy || uncertain} onClick={() => { void onAction('resume') }}>继续会话</button>}
-        {/* P7-O2: show named readiness on the send button's data attribute so tests and tools can see the reason without changing the accessible label. `disabled` consumes the same four conditions `submit` refuses on — previously it omitted `executing`, so a running turn left the button enabled and the click round-tripped to a backend `session-send-not-idle` refusal. */}
-        <button className="send-button" aria-label="发送任务" data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} disabled={!draft.trim() || busy || uncertain || executing} onClick={submit}><Icon name="arrow" size={18} /></button>
+        {/* P7-O2: show named readiness on the send button's data attribute so tests and tools can see the reason without changing the accessible label. `disabled` consumes the same conditions `submit` refuses on, plus the session's submit gate (`canSubmit === false`) — previously it omitted `executing`, so a running turn left the button enabled and the click round-tripped to a backend `session-send-not-idle` refusal. */}
+        <button className="send-button" aria-label="发送任务" data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} disabled={!draft.trim() || busy || uncertain || executing || canSubmit === false} onClick={submit}><Icon name="arrow" size={18} /></button>
       </div>
       {draftBytes > DRAFT_BYTE_NOTICE_AT && <p className="composer-byte-note" role="note" title="发送请求总上限含事项与工作区字段">
         草稿当前 {draftBytes} 字节；单次发送上限 4096 字节，超出会被本地拒绝，草稿保留。
@@ -2317,6 +2324,7 @@ export function DesktopPage({
                   <button className="text-button" onClick={() => navigate('新任务')}>返回任务输入</button></section>}
         {composerSurface ? <Composer draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
           busy={busy} uncertain={uncertain} hasSession={session !== undefined}
+          {...(session === undefined ? {} : { canSubmit: session.canSubmit, submitBlocked: session.submitBlocked ?? null })}
           executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} workspaceRoot={session?.context.workspaceRoot}
           workspaceTitle={boundWorkspaceTitle}
           runMode={(() => {

@@ -74,7 +74,15 @@ function nextStepOf(code: string): string {
     case 'confirmation-consumed': return '这张确认卡已使用过；请重新生成确认卡。'
     case 'outcome-unknown':
     case 'unknown': return '结果未知：只能核对同一操作，不要重复提交。'
-    default: return '本次未创建；请按原因码处理或稍后重试。'
+    case 'matter-store-non-canonical-root': return '修复数据根路径：当前路径未使用规范物理路径，修复后再创建。'
+    case 'matter-store-unsafe-mode': return '修复数据根权限：当前权限不符合安全要求，修复后再创建。'
+    case 'matter-store-wrong-owner': return '修复数据根属主：当前属主不符合安全要求，修复后再创建。'
+    case 'matter-store-capability-unavailable': return '当前运行环境不支持受控存储；请检查或更新应用运行环境。'
+    case 'matter-store-invalid-config': return '受控存储配置无效；请修复配置后再创建。'
+    case 'matter-store-io-unavailable': return '受控存储读写暂不可用；恢复后再创建。'
+    case 'matter-store-schema-mismatch': return '受控存储结构与当前版本不匹配；请检查数据或更新应用。'
+    case 'matter-store-storage-busy': return '受控存储正忙；请稍后重试。'
+    default: return '本次未创建；请按原因码处理。'
   }
 }
 

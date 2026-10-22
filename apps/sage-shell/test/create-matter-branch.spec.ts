@@ -99,6 +99,24 @@ describe('create-matter is a custody action, not a local write', () => {
     expect('receiptRef' in result).toBe(false)
   })
 
+  it('never copies an arbitrary custodian refusal into the action response', () => {
+    const result = runCommand({
+      intent: createIntent,
+      correlation: 'c-create-untrusted',
+      ports: {
+        ...PRODUCTION_FAIL_CLOSED_PORTS,
+        ...authorityAllows,
+        createMatter: () => ({ denied: 'some-arbitrary-code' as never }),
+      },
+    })
+    expect(result).toEqual({
+      code: 'persistence-unavailable',
+      stage: 'create',
+      retryable: true,
+      correlation: 'c-create-untrusted',
+    })
+  })
+
   it('never consults the local execution store for a creation', async () => {
     const physical = await realpath(tmpdir())
     const container = await mkdtemp(join(physical, 'sage-create-'))

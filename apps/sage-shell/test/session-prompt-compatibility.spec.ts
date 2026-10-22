@@ -75,6 +75,9 @@ function testPublication(
   // ADR-0326: the default window mirrors the shipped one and always COVERS the recorded
   // evidence instant; the pre-window behaviour is exercised explicitly with a late window.
   window: { readonly validFrom: string, readonly expiresAt: string } = { validFrom: '2026-10-11T00:00:00.000Z', expiresAt: '2027-10-11T00:00:00.000Z' },
+  // The rule's pair halves; the defaults pin the REAL recorded pair. A deliberately wrong half
+  // is how a static mismatch is constructed without touching the recorded support bytes.
+  rule: { readonly targetSemanticDigest?: string, readonly runtimeDescriptorDigest?: string } = {},
 ) {
   const matrix: CompatibilityMatrixV2 = {
     schemaVersion: 'sage.compatibility-matrix.v2',
@@ -87,8 +90,8 @@ function testPublication(
     expiresAt: window.expiresAt,
     rules: [{
       ruleId: 'rule:sage-session-prompt-v1',
-      targetSemanticDigest: TARGET_SEMANTIC_DIGEST,
-      runtimeDescriptorDigest: reobs.descriptor.runtimeDescriptorDigest,
+      targetSemanticDigest: rule.targetSemanticDigest ?? TARGET_SEMANTIC_DIGEST,
+      runtimeDescriptorDigest: rule.runtimeDescriptorDigest ?? reobs.descriptor.runtimeDescriptorDigest,
       outcome,
       reasonCode: 'owner-approved-exact-pair',
       reason: 'test window covering the observed evidence instant',
@@ -300,6 +303,19 @@ describe('the real compatibility port', () => {
     })
     expect(await withStaleObservation(request('session.send')))
       .toEqual({ state: 'unavailable', code: 'runtime-inventory-unavailable' })
+  })
+
+  it('forwards the provider\'s named static mismatch instead of a bare unavailable', async () => {
+    // A publication whose rule pairs a DIFFERENT target half: the requested pair is not declared,
+    // so the provider answers `matrix-pair-not-found`. Returning a bare {state:'unavailable'} made
+    // the route report the generic protected-effect-unavailable with retryable:true — a retry that
+    // can never change the answer. The name is the fact that tells the owner to re-publish.
+    const mismatched = await port({
+      matrixPublication: testPublication('equivalent', undefined, {
+        targetSemanticDigest: `urn:sage:target-semantic:sha256:${'0'.repeat(64)}`,
+      }),
+    })(request('session.send'))
+    expect(mismatched).toEqual({ state: 'unavailable', code: 'matrix-pair-not-found' })
   })
 
   it('keeps the shipped publication honest about its owner window (ADR-0326 re-anchored)', async () => {

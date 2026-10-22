@@ -1,8 +1,15 @@
 /** WT-02D.0.2 command pipeline: strict sequential orchestration of steps 2-10 (spec §4). */
-import type { CommandDenied, CommandPipelinePorts, CommandResult, SageActionIntentV2 } from './command-contracts.js'
+import { isMatterStoreFailureCode } from './command-contracts.js'
+import type { CommandDenied, CommandPipelinePorts, CommandResult, MatterStoreFailureCode, SageActionIntentV2 } from './command-contracts.js'
 
 function denied(correlation: string, stage: string, code: CommandDenied['code'], extra: Partial<CommandDenied> = {}): CommandDenied {
   return { code, stage, retryable: false, correlation, ...extra }
+}
+
+function storeFailure(correlation: string, stage: 'create' | 'persist', code: MatterStoreFailureCode): CommandDenied {
+  return denied(correlation, stage, code, {
+    retryable: code === 'matter-store-io-unavailable' || code === 'matter-store-storage-busy',
+  })
 }
 
 /**
@@ -38,8 +45,11 @@ export function runCommand(input: {
   // custodian the honest answer is "not ready yet", not a locally minted matter.
   if (intent.actionType === 'create-matter') {
     const created = ports.createMatter?.({ intent, correlation })
-    if (created === undefined || 'denied' in created) {
-      return denied(correlation, 'create', 'persistence-unavailable', { retryable: true })
+    if (created === undefined) return denied(correlation, 'create', 'persistence-unavailable', { retryable: true })
+    if ('denied' in created) {
+      return isMatterStoreFailureCode(created.denied)
+        ? storeFailure(correlation, 'create', created.denied)
+        : denied(correlation, 'create', 'persistence-unavailable', { retryable: true })
     }
     // US-119: an unconfirmed creation is `outcome-unknown`, and unknown is never retryable — the
     // surface offers 核对 for the same request instead of replaying it.
@@ -89,8 +99,11 @@ export function runCommand(input: {
 
   // Step 9: persist preparation facts (service-issued operation identity) before dispatch.
   const persisted = ports.persistPreparation({ mapping: registry.mapping, correlation })
-  if (persisted === undefined || 'denied' in persisted) {
-    return denied(correlation, 'persist', 'persistence-unavailable', { retryable: true })
+  if (persisted === undefined) return denied(correlation, 'persist', 'persistence-unavailable', { retryable: true })
+  if ('denied' in persisted) {
+    return isMatterStoreFailureCode(persisted.denied)
+      ? storeFailure(correlation, 'persist', persisted.denied)
+      : denied(correlation, 'persist', 'persistence-unavailable', { retryable: true })
   }
 
   // Step 10: real Adapter dispatch; results normalize to receipt or outcome-unknown.

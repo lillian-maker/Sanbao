@@ -1,17 +1,20 @@
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, symlinkSync, writeFileSync } from 'node:fs'
 import { mkdtemp, readFile, realpath, rm } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { runCommand } from '../src/appservice/command-pipeline.js'
+import { PRODUCTION_FAIL_CLOSED_PORTS } from '../src/appservice/composition.js'
 
 import type { SageDispatchIntent } from '../src/appservice/command-contracts.js'
 import { projectBusinessMatter } from '../src/domain/business-matter.js'
 import { createMatterCustody } from '../src/main/matter-custody.js'
-import { openBusinessMatterEventStore } from '../src/persistence/business-matter-event-store.js'
+import { BusinessMatterEventStoreError, openBusinessMatterEventStore } from '../src/persistence/business-matter-event-store.js'
 import { resolveSagePaths, type SagePaths } from '../src/profile/paths.js'
 
 /**
@@ -30,6 +33,7 @@ const APP_ROOT = dirname(dirname(SPEC_PATH))
 const cleanups: Array<() => void | Promise<void>> = []
 
 afterEach(async () => {
+  vi.restoreAllMocks()
   let cleanup = cleanups.pop()
   while (cleanup !== undefined) {
     await cleanup()
@@ -171,6 +175,156 @@ describe('the custody provider creates the first stream exactly once', () => {
     expect(store.load('matter:corr-bad-1').kind).toBe('not-found')
     expect(store.load('matter:corr-bad-2').kind).toBe('not-found')
     expect(store.load('matter:corr-bad-3').kind).toBe('not-found')
+  })
+})
+
+function runCreation(custody: ReturnType<typeof createMatterCustody>, correlation: string) {
+  return runCommand({
+    intent: creationIntent(),
+    correlation,
+    ports: {
+      ...PRODUCTION_FAIL_CLOSED_PORTS,
+      resolveIdentityPolicy: () => ({ kind: 'authorized', actor: {} as never, authoritySnapshot: {} as never }),
+      createMatter: custody.createMatter,
+    },
+  })
+}
+
+describe('storage boundary failures preserve a safe creation reason', () => {
+  it('reports a non-canonical root through the command without exposing its path or suggesting retry', async () => {
+    const paths = await temporaryPaths('noncanonical')
+    const aliasParent = join(dirname(paths.root), 'alias-parent')
+    symlinkSync(dirname(paths.root), aliasParent)
+    const rootAlias = join(aliasParent, 'Sage')
+    const custody = createMatterCustody({ sagePaths: { ...paths, root: rootAlias } })
+    cleanups.push(() => custody.close())
+
+    expect(runCreation(custody, 'corr-noncanonical')).toEqual({
+      code: 'matter-store-non-canonical-root',
+      stage: 'create',
+      retryable: false,
+      correlation: 'corr-noncanonical',
+    })
+    expect(existsSync(join(paths.root, 'data'))).toBe(false)
+  })
+
+  it('reports unsafe directory permissions without suggesting retry', async () => {
+    const paths = await temporaryPaths('unsafe-mode')
+    chmodSync(paths.root, 0o755)
+    cleanups.push(() => chmodSync(paths.root, 0o700))
+    const custody = createMatterCustody({ sagePaths: paths })
+    cleanups.push(() => custody.close())
+
+    expect(runCreation(custody, 'corr-unsafe-mode')).toEqual({
+      code: 'matter-store-unsafe-mode',
+      stage: 'create',
+      retryable: false,
+      correlation: 'corr-unsafe-mode',
+    })
+  })
+
+  it('reports an effective-owner mismatch without exposing uid or suggesting retry', async () => {
+    if (typeof process.geteuid !== 'function') return
+    const paths = await temporaryPaths('wrong-owner')
+    const actualUid = process.geteuid()
+    vi.spyOn(process, 'geteuid').mockReturnValue(actualUid + 1)
+    const custody = createMatterCustody({ sagePaths: paths })
+    cleanups.push(() => custody.close())
+
+    expect(runCreation(custody, 'corr-wrong-owner')).toEqual({
+      code: 'matter-store-wrong-owner',
+      stage: 'create',
+      retryable: false,
+      correlation: 'corr-wrong-owner',
+    })
+  })
+
+  it.each([
+    ['capability-unavailable', 'matter-store-capability-unavailable', false],
+    ['invalid-config', 'matter-store-invalid-config', false],
+    ['io-unavailable', 'matter-store-io-unavailable', true],
+    ['schema-mismatch', 'matter-store-schema-mismatch', false],
+    ['storage-busy', 'matter-store-storage-busy', true],
+  ] as const)('safely reports typed open failure %s without exposing details', async (storeCode, publicCode, retryable) => {
+    const paths = await temporaryPaths(`open-${storeCode}`)
+    const secret = `path ${paths.root} owner uid 12345`
+    vi.spyOn(process, 'geteuid').mockImplementation(() => {
+      throw new BusinessMatterEventStoreError(storeCode, secret)
+    })
+    const custody = createMatterCustody({ sagePaths: paths })
+    cleanups.push(() => custody.close())
+
+    expect(runCreation(custody, `corr-${storeCode}`)).toEqual({
+      code: publicCode,
+      stage: 'create',
+      retryable,
+      correlation: `corr-${storeCode}`,
+    })
+  })
+
+  it('keeps open-time storage refusal separate from uncertain reconciliation', async () => {
+    const paths = await temporaryPaths('reconcile-unsafe')
+    chmodSync(paths.root, 0o755)
+    cleanups.push(() => chmodSync(paths.root, 0o700))
+    const custody = createMatterCustody({ sagePaths: paths })
+    cleanups.push(() => custody.close())
+
+    expect(runCreation(custody, 'corr-reconcile-unsafe')).toMatchObject({ code: 'matter-store-unsafe-mode', retryable: false })
+    expect(custody.reconcileCreation({ draftId: 'draft-1', correlation: 'corr-reconcile-unsafe' }))
+      .toEqual({ state: 'unknown', code: 'custodian-query-unavailable' })
+  })
+
+  it('does not expose error codes outside the renderer whitelist', async () => {
+    const paths = await temporaryPaths('unexpected-error')
+    const message = `private path ${paths.root} and uid 12345`
+    vi.spyOn(process, 'geteuid').mockImplementation(() => {
+      throw new BusinessMatterEventStoreError('future-store-code' as never, message)
+    })
+    const custody = createMatterCustody({ sagePaths: paths })
+    cleanups.push(() => custody.close())
+
+    expect(custody.createMatter({ intent: creationIntent(), correlation: 'corr-unknown-code' })).toBeUndefined()
+    expect(runCreation(custody, 'corr-unknown-code')).toEqual({
+      code: 'persistence-unavailable',
+      stage: 'create',
+      retryable: true,
+      correlation: 'corr-unknown-code',
+    })
+  })
+
+  it('keeps a known store code outside the renderer whitelist private', async () => {
+    const paths = await temporaryPaths('private-code')
+    vi.spyOn(process, 'geteuid').mockImplementation(() => {
+      throw new BusinessMatterEventStoreError('store-closed', `owner and path: ${paths.root}`)
+    })
+    const custody = createMatterCustody({ sagePaths: paths })
+    cleanups.push(() => custody.close())
+
+    expect(custody.createMatter({ intent: creationIntent(), correlation: 'corr-private-code' })).toBeUndefined()
+    expect(runCreation(custody, 'corr-private-code')).toEqual({
+      code: 'persistence-unavailable',
+      stage: 'create',
+      retryable: true,
+      correlation: 'corr-private-code',
+    })
+  })
+
+  it('does not expose an unexpected boundary reason from a typed store error', async () => {
+    const paths = await temporaryPaths('unexpected-reason')
+    const secret = `uid 12345 at ${paths.root}`
+    vi.spyOn(process, 'geteuid').mockImplementation(() => {
+      throw new BusinessMatterEventStoreError('storage-boundary-violation', secret, secret as never)
+    })
+    const custody = createMatterCustody({ sagePaths: paths })
+    cleanups.push(() => custody.close())
+
+    expect(custody.createMatter({ intent: creationIntent(), correlation: 'corr-unknown-reason' })).toBeUndefined()
+    expect(runCreation(custody, 'corr-unknown-reason')).toEqual({
+      code: 'persistence-unavailable',
+      stage: 'create',
+      retryable: true,
+      correlation: 'corr-unknown-reason',
+    })
   })
 })
 

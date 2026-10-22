@@ -82,6 +82,25 @@ describe('runCommand step mapping', () => {
     const ports = recordingPorts({ persistPreparation: () => ({ denied: 'persistence-unavailable' as const }) })
     expect(runCommand({ intent, correlation: 'c10', ports })).toMatchObject({ code: 'persistence-unavailable', stage: 'persist' })
   })
+  it('keeps an arbitrary preparation refusal out of the public command result', () => {
+    const ports = recordingPorts({ persistPreparation: () => ({ denied: 'some-arbitrary-code' as never }) })
+    expect(runCommand({ intent, correlation: 'c-persist-untrusted', ports })).toEqual({
+      code: 'persistence-unavailable',
+      stage: 'persist',
+      retryable: true,
+      correlation: 'c-persist-untrusted',
+    })
+  })
+  it('classifies a public store refusal at persist without dispatching', () => {
+    const ports = recordingPorts({ persistPreparation: () => ({ denied: 'matter-store-unsafe-mode' }) })
+    expect(runCommand({ intent, correlation: 'c-persist-unsafe-mode', ports })).toEqual({
+      code: 'matter-store-unsafe-mode',
+      stage: 'persist',
+      retryable: false,
+      correlation: 'c-persist-unsafe-mode',
+    })
+    expect(ports.calls).toEqual(['identity', 'rehydrate', 'target', 'compat', 'registry', 'preflight', 'persist'])
+  })
   it('outcome-unknown at step 10', () => {
     const ports = recordingPorts({ dispatchOperation: () => ({ outcome: 'outcome-unknown' as const }) })
     expect(runCommand({ intent, correlation: 'c11', ports })).toMatchObject({ code: 'outcome-unknown', stage: 'dispatch', retryable: false })

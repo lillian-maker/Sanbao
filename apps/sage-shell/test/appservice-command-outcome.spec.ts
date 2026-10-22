@@ -243,6 +243,35 @@ describe('three states pick three different entries', () => {
     expect(new Set([unknown, notReady, failed]).size).toBe(3)
   })
 
+  it.each([
+    ['matter-store-non-canonical-root', '规范物理路径'],
+    ['matter-store-unsafe-mode', '权限不符合安全要求'],
+    ['matter-store-wrong-owner', '属主不符合安全要求'],
+  ])('names the storage repair without offering retry for %s', async (code, guidance) => {
+    const nodes = await renderWith(servicePayload({
+      correlation: 'c-store', outcome: 'failed', code, retryable: false,
+    }))
+    expect(nodes['#retry']?.hidden).toBe(true)
+    expect(nodes['#command-note']?.textContent).toContain(guidance)
+    expect(nodes['#command-note']?.textContent).not.toContain('稍后重试')
+    expect(nodes['#command-note']?.textContent).not.toContain('uid')
+  })
+
+  it.each([
+    ['matter-store-capability-unavailable', '运行环境不支持受控存储', false],
+    ['matter-store-invalid-config', '存储配置无效', false],
+    ['matter-store-io-unavailable', '存储读写暂不可用', true],
+    ['matter-store-schema-mismatch', '存储结构与当前版本不匹配', false],
+    ['matter-store-storage-busy', '受控存储正忙', true],
+  ] as const)('shows the named store refusal for %s', async (code, guidance, retryable) => {
+    const nodes = await renderWith(servicePayload({
+      correlation: 'c-store', outcome: retryable ? 'not-ready' : 'failed', code, retryable,
+    }))
+    expect(nodes['#command-note']?.textContent).toContain(guidance)
+    expect(nodes['#command-note']?.textContent).not.toContain('uid')
+    if (!retryable) expect(nodes['#command-note']?.textContent).not.toContain('稍后重试')
+  })
+
   it('renders only the static wording table, never the code verbatim as a path or secret', async () => {
     const nodes = await renderWith(servicePayload({
       correlation: 'c-6', outcome: 'not-ready', code: 'compatibility-unknown', retryable: true,

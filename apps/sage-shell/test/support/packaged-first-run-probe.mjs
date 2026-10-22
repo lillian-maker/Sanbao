@@ -413,6 +413,36 @@ async function runChain(call, evaluate) {
   evidence.readinessWaitMs = Date.now() - readinessStarted
   if (readiness === undefined) return false
 
+  // 4c. Supply the model credential through the product's own write route.
+  //
+  // A `fresh` root cannot carry a credential a human typed through the app, so without this step
+  // the send is accepted and the turn dies at the model call — an accepted-then-error turn that
+  // says nothing about whether the product works. The value comes from this process's
+  // environment and is deliberately NEVER recorded: the evidence keeps only the route's answer
+  // (state + name), never the secret, so the JSON stays safe to commit.
+  const credentialSecret = process.env.DEEPSEEK_API_KEY
+  if (typeof credentialSecret === 'string' && credentialSecret !== '') {
+    const described = await call('/.sage/credentials', { action: 'describe', name: 'DEEPSEEK_API_KEY' })
+    const written = described.body?.state === 'present'
+      ? described
+      : await call('/.sage/credentials', { action: 'set', name: 'DEEPSEEK_API_KEY', value: credentialSecret })
+    evidence.steps.credential = {
+      describeState: described.body?.state ?? null,
+      wrote: described.body?.state !== 'present',
+      state: written.body?.state ?? null,
+      code: written.body?.code ?? null,
+      name: 'DEEPSEEK_API_KEY',
+    }
+    if (written.body?.state === 'refused') {
+      blocked('credential', `credential-refused:${failureCodeOf(written.body, 'credential-refused')}`, { state: written.body?.state, code: written.body?.code })
+      return false
+    }
+  } else {
+    evidence.steps.credential = { describeState: null, wrote: false, state: 'absent-from-environment', name: 'DEEPSEEK_API_KEY' }
+    blocked('credential', 'model-credential-absent')
+    return false
+  }
+
   // 5. Send once, idle queue mode. The request body is recorded verbatim.
   const send = await call('/.sage/session/send', {
     matterRef,

@@ -11,6 +11,30 @@ export interface DesktopSessionContext {
   readonly sessionId: string | null
 }
 
+/** The renderer-local submit gate: the named reason `canSubmit` is false. These are the facts the
+ *  renderer itself can observe (never an admission verdict — every operation still requires fresh
+ *  main-owned admission); each reason has exactly one sentence (the controller's notice) and one
+ *  short label (the send button's `data-send-readiness`). */
+export type DesktopSubmitGate =
+  | 'stream-broken'
+  | 'capability-unverified'
+  | 'runtime-not-ready'
+  | 'matter-not-ready'
+
+export const SUBMIT_GATE_SENTENCE: Readonly<Record<DesktopSubmitGate, string>> = {
+  'stream-broken': '会话流已中断：本次未发送，草稿已保留；请重新读取会话状态。',
+  'capability-unverified': '运行时能力清单未核验：本次未发送，草稿已保留。',
+  'runtime-not-ready': '运行时未就绪：本次未发送，草稿已保留。',
+  'matter-not-ready': '当前事项不满足提交条件：本次未发送，草稿已保留。',
+}
+
+export const SUBMIT_GATE_LABEL: Readonly<Record<DesktopSubmitGate, string>> = {
+  'stream-broken': '会话流中断',
+  'capability-unverified': '能力清单未核验',
+  'runtime-not-ready': '运行时未就绪',
+  'matter-not-ready': '事项未就绪',
+}
+
 export interface DesktopSession {
   readonly context: DesktopSessionContext
   readonly title: string
@@ -43,6 +67,9 @@ export interface DesktopSession {
   readonly streamBroken: boolean
   /** The renderer has a send candidate; each operation still requires fresh main-owned admission. */
   readonly canSubmit: boolean
+  /** The named reason `canSubmit` is false, for the surfaces that have to say why. Optional:
+   *  session objects built by hand outside the projection carry no gate claim. */
+  readonly submitBlocked?: DesktopSubmitGate | null
 }
 
 /** ADR-0301: the last turn's process facts — durations from the log's own stamps when present,
@@ -549,7 +576,7 @@ function parseSideChats(input: unknown): DesktopSideChats | null {
 
 export function parseDesktopSession(input: unknown, matterList: DesktopMatterList | null = null): DesktopSession | null {
   if (!isRecord(input)) return null
-  const { service, activeContext: active, matter, workspaces, matterLinks, sessionChannel: channel } = input
+  const { service, activeContext: active, matter, workspaces, matterLinks, sessionChannel: channel, capability, runtime } = input
   if (!isRecord(service) || service.reason !== 'authenticated'
     || !isRecord(service.auth) || service.auth.status !== 'signed-in'
     || !isRecord(active) || active.state !== 'active'
@@ -593,6 +620,24 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
   const title = matter === null
     ? rosterItem?.title ?? ''
     : (matter.matter as { readonly goal: string }).goal
+  // The renderer-local submit gate. Each fact is read from an existing state slot, and absence is
+  // deliberately NOT a "false" claim: a payload shape that predates a slot says nothing, so only
+  // an explicit unverified/not-ready claim blocks (pinned by session-compatibility-refusal.spec).
+  // A blocking gate is not authority — every operation still requires fresh main-owned admission;
+  // it only stops the renderer from round-tripping a send it can already see cannot be prepared.
+  const capabilityVerified = capability === undefined
+    || (isRecord(capability) && capability.observed === true)
+  const runtimeReady = runtime === undefined
+    || (isRecord(runtime) && runtime.status === 'ready')
+  const matterReady = matter === null || (matter.actionability === 'allowed'
+    && matter.authorizationState === 'authorized' && matter.compatibilityOutcome === 'equivalent'
+    && matter.availabilityState === 'available')
+  const submitBlocked: DesktopSubmitGate | null =
+    channel.streamBroken ? 'stream-broken'
+    : !capabilityVerified ? 'capability-unverified'
+    : !runtimeReady ? 'runtime-not-ready'
+    : !matterReady ? 'matter-not-ready'
+    : null
   return {
     context: {
       matterRef: active.matterId, revisionRef: active.revisionId, workspaceRef: active.workspaceRef,
@@ -613,9 +658,8 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
     toolResults: parseToolResults(input.toolResults),
     sideChats: parseSideChats(input.sideChats),
     paused: channel.paused, streamBroken: channel.streamBroken,
-    canSubmit: !channel.streamBroken && (matter === null || (matter.actionability === 'allowed'
-      && matter.authorizationState === 'authorized' && matter.compatibilityOutcome === 'equivalent'
-      && matter.availabilityState === 'available')),
+    canSubmit: submitBlocked === null,
+    submitBlocked,
   }
 }
 

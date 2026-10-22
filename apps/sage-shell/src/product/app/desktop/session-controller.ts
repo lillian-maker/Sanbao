@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DesktopRead } from './client.js'
-import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession, type DesktopSessionContext, type DesktopSessionAction } from './session.js'
+import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession, SUBMIT_GATE_SENTENCE, type DesktopSessionContext, type DesktopSessionAction } from './session.js'
 
 export type DesktopReadState = DesktopRead | { readonly kind: 'loading' }
 
@@ -146,7 +146,8 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       return
     }
     if (!current.canSubmit) {
-      setNotice('当前会话不可提交操作，草稿已保留。')
+      // The named gate reason, never one flat sentence: the user must be able to tell what to fix.
+      setNotice(SUBMIT_GATE_SENTENCE[current.submitBlocked ?? 'matter-not-ready'])
       return
     }
     const operation = Symbol(kind)
@@ -169,8 +170,14 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
       if (!mounted.current || startedEpoch !== epoch.current) return
       publish(freshRead)
       const fresh = freshRead?.kind === 'read' ? freshRead.session : undefined
-      if (fresh === undefined || !sameContext(current.context, fresh.context) || !fresh.canSubmit) {
+      if (fresh === undefined || !sameContext(current.context, fresh.context)) {
         setNotice('上下文已失效或发生变化，本次未提交，草稿已保留。')
+        return
+      }
+      // The context still matches, so a fresh gate refusal has its own named cause — reporting it
+      // as a changed context would send the user to inspect a context that did not move.
+      if (!fresh.canSubmit) {
+        setNotice(SUBMIT_GATE_SENTENCE[fresh.submitBlocked ?? 'matter-not-ready'])
         return
       }
       const action: DesktopSessionAction = kind === 'send' ? { kind, text: submitted.text } : { kind }

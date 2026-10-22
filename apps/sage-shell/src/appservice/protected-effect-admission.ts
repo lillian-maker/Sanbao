@@ -6,6 +6,7 @@
  * collapsed to stable product states; provider errors and authority objects never reach callers.
  */
 
+import { SAGE_STATIC_REFUSAL_CODES } from '../product/contracts.js'
 import type { ApprovalReceiptView } from './contracts.js'
 import type { CompatibilityEvaluationEvidenceV1 } from '../security/compatibility-evaluation-evidence.js'
 
@@ -224,7 +225,9 @@ export type ProtectedEffectAdmissionFailure =
        *  the generic `protected-effect-unavailable` otherwise. */
       readonly code: 'protected-effect-unavailable' | (string & {})
       readonly stage: ProtectedEffectAdmissionStep
-      readonly retryable: true
+      /** `true` for a missing prerequisite (ask again once it exists); `false` when the same
+       *  facts can only produce the same answer (see STATIC_REFUSAL_CODES). */
+      readonly retryable: boolean
       readonly correlation: string
     }
   | {
@@ -393,7 +396,8 @@ function failure(
   code?: string,
 ): ProtectedEffectAdmissionFailure {
   if (state === 'unavailable') {
-    return { state, code: code ?? 'protected-effect-unavailable', stage, retryable: true, correlation }
+    const named = code ?? 'protected-effect-unavailable'
+    return { state, code: named, stage, retryable: !SAGE_STATIC_REFUSAL_CODES.has(named), correlation }
   }
   if (state === 'stale') {
     return { state, code: 'protected-effect-stale', stage, retryable: false, correlation }

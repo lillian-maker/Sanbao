@@ -1,0 +1,247 @@
+{
+  "kind": "sage.packaged-first-run.diagnostic.v1",
+  "startedAt": "2026-10-22T11:36:37.605Z",
+  "inputs": {
+    "appPath": "<repo>/packaging-sage/staging/Sage.app",
+    "sageRoot": "<tmp>/sage-root",
+    "workspace": "<tmp>/workspace",
+    "port": 9342
+  },
+  "rootFreshness": {
+    "fresh": true,
+    "state": "empty-directory"
+  },
+  "launch": {
+    "pid": 18366,
+    "pgid": 18366,
+    "command": "<app>/Contents/MacOS/Sage",
+    "exit": {
+      "code": 0,
+      "signal": null
+    }
+  },
+  "bootstrap": {
+    "runtime": {
+      "status": "ready"
+    },
+    "auth": {
+      "status": "signed-in"
+    },
+    "display": {
+      "theme": "system",
+      "density": "comfortable"
+    },
+    "identityFailure": null
+  },
+  "steps": {
+    "adopt": {
+      "state": "adopted",
+      "workspaceId": "d5bf1dd3-5b30-4ec5-87f2-8f880feda2bb",
+      "path": "<tmp>/workspace",
+      "title": "sage-pkg2-ws-1792668997"
+    },
+    "draft": {
+      "create": {
+        "status": 200,
+        "state": "unlocked"
+      },
+      "draftId": "draft-a3b3edc8-3fb9-4a8f-a2b4-d1f3369a4ece",
+      "update": {
+        "status": 200,
+        "state": "unlocked"
+      },
+      "prepare": {
+        "status": 200,
+        "state": "prepared",
+        "confirmationId": "6e0a23d1-af2d-4121-a1cc-ea65a9a7f667"
+      },
+      "convert": {
+        "state": "converted",
+        "draftId": "draft-a3b3edc8-3fb9-4a8f-a2b4-d1f3369a4ece",
+        "matterRef": "matter:5755b0b5-9a6a-4eb2-8c35-6e3b3ae5f389"
+      }
+    },
+    "link": {
+      "link": {
+        "state": "read",
+        "links": [
+          {
+            "matterRef": "matter:5755b0b5-9a6a-4eb2-8c35-6e3b3ae5f389",
+            "workspaceRef": "d5bf1dd3-5b30-4ec5-87f2-8f880feda2bb",
+            "workspacePath": "<tmp>/workspace",
+            "linkedAt": "2026-10-22T11:37:04.162Z",
+            "isDefault": false
+          }
+        ],
+        "trail": [
+          {
+            "linkId": "link-cb1c7f0a-2307-4146-8a53-0d9622073a40",
+            "at": "2026-10-22T11:37:04.162Z",
+            "action": "linked",
+            "matterRef": "matter:5755b0b5-9a6a-4eb2-8c35-6e3b3ae5f389",
+            "workspaceRef": "d5bf1dd3-5b30-4ec5-87f2-8f880feda2bb",
+            "actorRef": "urn:sage:actor-scope:v1:1b0bbf83e6a8c60a6b1f604ee51cc823ad14421bd81f941256e78f53701622ce"
+          }
+        ]
+      },
+      "setDefault": {
+        "state": "read",
+        "links": [
+          {
+            "matterRef": "matter:5755b0b5-9a6a-4eb2-8c35-6e3b3ae5f389",
+            "workspaceRef": "d5bf1dd3-5b30-4ec5-87f2-8f880feda2bb",
+            "workspacePath": "<tmp>/workspace",
+            "linkedAt": "2026-10-22T11:37:04.162Z",
+            "isDefault": true
+          }
+        ],
+        "trail": [
+          {
+            "linkId": "link-cb1c7f0a-2307-4146-8a53-0d9622073a40",
+            "at": "2026-10-22T11:37:04.162Z",
+            "action": "linked",
+            "matterRef": "matter:5755b0b5-9a6a-4eb2-8c35-6e3b3ae5f389",
+            "workspaceRef": "d5bf1dd3-5b30-4ec5-87f2-8f880feda2bb",
+            "actorRef": "urn:sage:actor-scope:v1:1b0bbf83e6a8c60a6b1f604ee51cc823ad14421bd81f941256e78f53701622ce"
+          },
+          {
+            "linkId": "link-b9b103ac-1488-4f5e-ab18-5096d69c9475",
+            "at": "2026-10-22T11:37:04.472Z",
+            "action": "default-set",
+            "matterRef": "matter:5755b0b5-9a6a-4eb2-8c35-6e3b3ae5f389",
+            "workspaceRef": "d5bf1dd3-5b30-4ec5-87f2-8f880feda2bb",
+            "actorRef": "urn:sage:actor-scope:v1:1b0bbf83e6a8c60a6b1f604ee51cc823ad14421bd81f941256e78f53701622ce"
+          }
+        ]
+      }
+    },
+    "select": {
+      "state": "selected",
+      "context": {
+        "state": "active",
+        "matterId": "matter:5755b0b5-9a6a-4eb2-8c35-6e3b3ae5f389",
+        "revisionId": "revision:sage.7f4e6849-f028-4414-b5da-bbce30fd8506",
+        "workspaceRef": "d5bf1dd3-5b30-4ec5-87f2-8f880feda2bb",
+        "contextGeneration": 1,
+        "frameGeneration": 1
+      },
+      "contextGeneration": 1
+    },
+    "send": {
+      "status": 200,
+      "body": {
+        "state": "accepted",
+        "sessionId": "session-ef50ed76-3df0-4395-baf1-9cbf517d5c9e",
+        "requestId": "req-sage.b88c5252-bca2-4916-bd5e-9da9fbb76a80",
+        "mode": "queue"
+      }
+    },
+    "attempt": {
+      "state": "read",
+      "matterRef": "matter:5755b0b5-9a6a-4eb2-8c35-6e3b3ae5f389",
+      "active": null,
+      "last": {
+        "attemptId": "attempt:sage.b88c5252-bca2-4916-bd5e-9da9fbb76a80",
+        "status": "failed"
+      }
+    },
+    "history": {
+      "list": {
+        "state": "read",
+        "runs": [
+          {
+            "runSeq": 4,
+            "turn": 1,
+            "provider": "deepseek-official",
+            "model": "deepseek-flash",
+            "endSeq": 17,
+            "endReason": "error",
+            "messages": 3
+          }
+        ],
+        "hasMore": false,
+        "nextBeforeSeq": 4
+      },
+      "detail": {
+        "state": "read",
+        "runSeq": 4,
+        "provider": "deepseek-official",
+        "model": "deepseek-flash",
+        "endSeq": 17,
+        "endReason": "error",
+        "error": {
+          "code": "QUOTA",
+          "message": "Insufficient Balance (request_id: 173e18bd-55af-4fea-8df2-316daf988eeb)"
+        },
+        "outputPreview": null,
+        "outputTruncated": false,
+        "userTexts": [],
+        "clarifications": []
+      }
+    },
+    "credential": {
+      "describeState": "read",
+      "wrote": true,
+      "state": "saved",
+      "code": null,
+      "name": "DEEPSEEK_API_KEY"
+    }
+  },
+  "classification": "accepted",
+  "admissionStage": null,
+  "compatibilityBranch": null,
+  "probeReadout": "present",
+  "readinessWaitMs": 9579,
+  "closureTriggerReads": 2,
+  "code": null,
+  "requestId": "req-sage.b88c5252-bca2-4916-bd5e-9da9fbb76a80",
+  "sourceRpcId": "req-sage.b88c5252-bca2-4916-bd5e-9da9fbb76a80",
+  "turnEnd": "17:error",
+  "turnProcess": null,
+  "durable": {
+    "runReadable": true,
+    "runCompleted": false,
+    "assistantVisible": false
+  },
+  "attemptOutcome": "failed",
+  "blockers": [
+    {
+      "step": "turn",
+      "reason": "turn-end-not-completed:17:error",
+      "detail": null
+    },
+    {
+      "step": "history",
+      "reason": "run-not-completed:error",
+      "detail": null
+    },
+    {
+      "step": "history",
+      "reason": "durable-assistant-empty",
+      "detail": null
+    },
+    {
+      "step": "attempt",
+      "reason": "attempt-failed",
+      "detail": null
+    }
+  ],
+  "cleanup": {
+    "termSent": true,
+    "killSent": false,
+    "groupAlive": false,
+    "cdpClosed": true
+  },
+  "finishedAt": "2026-10-22T11:37:19.350Z",
+  "sanitization": {
+    "paths": "replaced with placeholders",
+    "secret": "DEEPSEEK_API_KEY value never recorded"
+  },
+  "diagnosis": {
+    "phase": "model-call",
+    "blocker": "external-credential-quota",
+    "code": "QUOTA",
+    "note": "准入全链通过（ADMISSION-PROBE state=dispatched）；回合因 DeepSeek 账户余额不足终止，不是产品缺陷。",
+    "countsAsVerification": false
+  }
+}

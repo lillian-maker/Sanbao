@@ -30,6 +30,25 @@ export const SAGE_PREVIEW_PANEL_WIDTH = 512
 export const SAGE_REQUEST_TIMEOUT_MS = 5_000
 
 /**
+ * Refusals whose answer is a pure function of the loaded publication and the observed runtime:
+ * re-asking with the same facts yields the same answer, so `retryable: true` would sell an
+ * ineffective retry (e.g. the published runtime half disagreeing with the running one — every
+ * attempt fails identically until a re-publish). The caller's next step is a re-publish or an
+ * update, never a retry.
+ *
+ * ONE home by contract: main grades retryability from this set on the admission failure, and the
+ * renderer grades the same codes in `retryableForRefusal`. Two consumers, one fact — a second
+ * literal list would drift silently, and the drift would show up as a user reading two different
+ * next steps for the same refusal.
+ */
+export const SAGE_STATIC_REFUSAL_CODES: ReadonlySet<string> = new Set([
+  'matrix-pair-not-found',
+  'matrix-not-found',
+  'matrix-ambiguous',
+  'matrix-request-invalid',
+])
+
+/**
  * Strict CSP for the privileged Sage document (ADR-0178): no frames, no objects, no
  * embeddable ancestors; inline script/style from the self-owned document and same-origin
  * fetch only. This is a defense-in-depth layer on top of the main-owned frame policy,

@@ -295,6 +295,27 @@ test('a passed acceptance result is accepted as verification evidence', () => {
   assert.deepEqual(issues.filter(issue => issue.stateId === stateId), [])
 })
 
+test('a failed host-turn evidence file cannot serve as hostIntegration verification (host-turn evidence verdict rule)', () => {
+  const { matrix, stateId } = rowWithEvidenceJsonRef()
+  const issues = validateMatrix(matrix, {
+    ...options,
+    readEvidenceJson: () => ({ kind: 'sage.host-turn-evidence.v2', passed: false }),
+  })
+  assert.ok(
+    issues.some(issue => issue.stateId === stateId && issue.code === 'acceptance-evidence-not-passed'),
+    'a host-turn evidence declaring passed=false must be rejected',
+  )
+})
+
+test('a passed host-turn evidence file is accepted as hostIntegration verification (host-turn evidence verdict rule)', () => {
+  const { matrix, stateId } = rowWithEvidenceJsonRef()
+  const issues = validateMatrix(matrix, {
+    ...options,
+    readEvidenceJson: () => ({ kind: 'sage.host-turn-evidence.v2', passed: true }),
+  })
+  assert.deepEqual(issues.filter(issue => issue.stateId === stateId), [])
+})
+
 test('evidence JSON with an unrecognized schema is not judged by the verdict rule', () => {
   const { matrix, stateId } = rowWithEvidenceJsonRef()
   const issues = validateMatrix(matrix, {

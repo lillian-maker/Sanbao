@@ -331,6 +331,12 @@ const NOT_READY_CODES: ReadonlySet<string> = new Set([
   // Ticket 011: the matter's chosen environment is gone or unlinked. The dispatch is blocked and
   // the surface prompts — nothing slides to another workspace.
   'environment-unavailable',
+  // ADR-0390 D5: the two store failures the user can only wait out. Their renderer copy says
+  // "not ready yet"; leaving them out of this set would project `failed` instead, so the same
+  // refusal would read as a hard failure on screen and as retryable in the body. One fact, one
+  // state.
+  'matter-store-io-unavailable',
+  'matter-store-storage-busy',
 ])
 
 /** Classify one pipeline result for the surface. Unknown is its own state because the shell cannot

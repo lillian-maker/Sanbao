@@ -131,6 +131,51 @@ describe('the first-matter creation panel (P1-T2)', () => {
     expect(container.querySelector('[aria-label="创建确认卡"]')).toBeNull()
   })
 
+  it.each([
+    ['matter-store-non-canonical-root', '修复数据根路径'],
+    ['matter-store-unsafe-mode', '修复数据根权限'],
+    ['matter-store-wrong-owner', '修复数据根属主'],
+  ])('shows a repair instruction without retry for %s', async (code, guidance) => {
+    chain({ '/.sage/draft/convert': { state: 'denied', draftId: 'draft-1', code, stage: 'create', retryable: false } })
+    const { container } = renderPanel()
+    fillRequired(container)
+    await click(control(container, '生成确认卡'))
+    await click(control(container, '确认创建事项'))
+
+    const note = container.querySelector('[role="status"]')?.textContent ?? ''
+    expect(note).toContain(guidance)
+    expect(note).not.toContain('稍后重试')
+    expect(note).not.toContain('可重试')
+  })
+
+  it('does not suggest retry for an unrecognised nonretryable refusal', async () => {
+    chain({ '/.sage/draft/convert': { state: 'denied', draftId: 'draft-1', code: 'future-store-code', stage: 'create', retryable: false } })
+    const { container } = renderPanel()
+    fillRequired(container)
+    await click(control(container, '生成确认卡'))
+    await click(control(container, '确认创建事项'))
+
+    expect(container.querySelector('[role="status"]')?.textContent).not.toContain('稍后重试')
+  })
+
+  it.each([
+    ['matter-store-capability-unavailable', '检查或更新应用运行环境', false],
+    ['matter-store-invalid-config', '修复配置', false],
+    ['matter-store-io-unavailable', '读写暂不可用', false],
+    ['matter-store-schema-mismatch', '检查数据或更新应用', false],
+    ['matter-store-storage-busy', '稍后重试', true],
+  ] as const)('gives the next action for %s on the real creation panel', async (code, guidance, retryText) => {
+    chain({ '/.sage/draft/convert': { state: 'denied', draftId: 'draft-1', code, stage: 'create', retryable: retryText } })
+    const { container } = renderPanel()
+    fillRequired(container)
+    await click(control(container, '生成确认卡'))
+    await click(control(container, '确认创建事项'))
+
+    const note = container.querySelector('[role="status"]')?.textContent ?? ''
+    expect(note).toContain(guidance)
+    if (!retryText) expect(note).not.toContain('稍后重试')
+  })
+
   it('treats an unknown convert as verify-only — no retry, only reconciliation', async () => {
     chain({ '/.sage/draft/convert': { state: 'unknown', draftId: 'draft-1', correlation: 'corr-1' } })
     const { container } = renderPanel()

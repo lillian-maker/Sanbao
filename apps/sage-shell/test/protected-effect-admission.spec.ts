@@ -337,6 +337,30 @@ describe('admitProtectedEffect', () => {
     }
   }
 
+  it('grades the static publication refusals as non-retryable, unlike the readiness family', async () => {
+    // These four codes answer identically for the same publication + observed runtime, so a
+    // retryable grading would invite an endless identical attempt (the packaged/dev runtime
+    // halves keep disagreeing until a re-publish). The pending-readiness case above pins the
+    // other half of the contract: a missing prerequisite stays retryable:true.
+    for (const code of ['matrix-pair-not-found', 'matrix-not-found', 'matrix-ambiguous', 'matrix-request-invalid']) {
+      const { ports, dispatchSpy } = recordingPorts()
+      const result = await admitProtectedEffect({
+        intent,
+        correlation: `correlation-static-${code}`,
+        ports: { ...ports, resolveCompatibility: async () => ({ state: 'unavailable', code }) },
+      })
+
+      expect(result).toEqual({
+        state: 'unavailable',
+        code,
+        stage: 'compatibility',
+        retryable: false,
+        correlation: `correlation-static-${code}`,
+      })
+      expect(dispatchSpy).not.toHaveBeenCalled()
+    }
+  })
+
   it('redacts a provider throw before dispatch and returns stable unavailable output', async () => {
     const { ports, dispatchSpy } = recordingPorts()
     const result = await admitProtectedEffect({

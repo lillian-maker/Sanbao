@@ -120,6 +120,10 @@ function forbiddenEvidenceRef(ref) {
 // the file says. A schema absent from this table is not judged here.
 const EVIDENCE_VERDICT_SCHEMAS = new Map([
   ['sage.packaged-acceptance.v1', 'passed'],
+  // host-turn evidence verdict rule: host-turn evidence declares its own verdict. Registering it here is what makes the
+  // gate judge the turn rather than merely accept a tracked file: until now any tracked,
+  // non-forbidden file with a non-empty kind satisfied hostIntegration.
+  ['sage.host-turn-evidence.v2', 'passed'],
 ])
 
 let cachedRepoRoot

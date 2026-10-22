@@ -1,4 +1,4 @@
-import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATIC_REFUSAL_CODES } from '../../contracts.js'
 import type { DesktopClarificationAnswer } from './session.js'
 
 /** ADR-0313: the session-control action posts — thin wrappers over the existing compliant
@@ -64,11 +64,18 @@ export const answerDesktopClarification = (matterRef: string, requestId: string,
   post(PATHS.clarificationAnswer, { matterRef, requestId, answers })
 
 /** ADR-0317 D4 (stage 7, code-set derivation): the ONE home of the retryable contract for a
- *  control refusal. Retryability is a property of the refusal code — the closed set the kernel
- *  itself emits (`protected-effect-unavailable` is exactly its retryable family); the route
+ *  protected-effect refusal. Retryability is a property of the refusal code — the closed set the
+ *  kernel itself emits (`protected-effect-unavailable` is exactly its retryable family); the route
  *  body stays {state, code} and no second field re-states this mapping. A null code (transport
- *  failure or an unowned refusal) stays retryable. */
+ *  failure or an unowned refusal) stays retryable.
+ *  The static family is the exception: its answer is a pure function of the loaded publication
+ *  and the observed runtime, so a retry can only repeat it. Mirrors STATIC_REFUSAL_CODES in the
+ *  admission layer — the same two homes by design (renderer vs main); each is pinned by its own
+ *  spec. */
 export function retryableForRefusal(code: string | null): boolean {
+  // The static family is one fact with two consumers: the admission layer grades the same set.
+  // Reading the shared constant here keeps a new code from being retryable on one side only.
+  if (code !== null && SAGE_STATIC_REFUSAL_CODES.has(code)) return false
   switch (code) {
     case 'protected-effect-unavailable': return true
     case 'protected-effect-denied':
@@ -81,9 +88,15 @@ export function retryableForRefusal(code: string | null): boolean {
 
 /** ADR-0317 (stage 7): the admission refusal family's own sentence. The control surfaces no
  *  longer say "not wired" — the routes are wired, and each refusal family is named with its
- *  own next step (retry later / authorization missing / refresh / no auto-retry). null for
- *  codes this home does not own (route-specific codes keep their own wording). */
+ *  own next step (retry later / authorization missing / refresh / re-publish / no auto-retry).
+ *  null for codes this home does not own (route-specific codes keep their own wording). */
 export function describeControlRefusal(code: string | null): string | null {
+  if (code === 'matrix-pair-not-found' || code === 'matrix-not-found') {
+    return '版本与运行时发布不匹配，需要更新或重发布。'
+  }
+  if (code === 'matrix-ambiguous' || code === 'matrix-request-invalid') {
+    return '发布数据异常，需要修复发布。'
+  }
   if (code === 'protected-effect-unavailable') {
     return retryableForRefusal(code)
       ? '控制操作暂不可用——可稍后重试。'

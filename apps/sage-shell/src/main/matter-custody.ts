@@ -13,10 +13,11 @@
  * attempt idempotent by construction (no second local record of the request). The renderer's
  * candidate ids (`draft:<draftId>`) never become formal identities.
  */
-import type { SageDispatchIntent } from '../appservice/command-contracts.js'
+import type { MatterStoreFailureCode, SageDispatchIntent } from '../appservice/command-contracts.js'
 import { createBusinessMatter, enterEvidence } from '../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../domain/business-matter-codec.js'
 import {
+  BusinessMatterEventStoreError,
   openBusinessMatterEventStore,
   type BusinessMatterEventStore,
   type EncodedNewBusinessMatterEvent,
@@ -33,7 +34,7 @@ import {
 export type MatterCreationAnswer =
   | { readonly receiptRef: string }
   | { readonly unknown: true }
-  | { readonly denied: 'custody-unavailable' }
+  | { readonly denied: 'custody-unavailable' | MatterStoreFailureCode }
   | undefined
 
 export type MatterReconcileAnswer =
@@ -60,6 +61,32 @@ const CREATION_PERMISSION_BOUNDARY = '创建时未声明额外权限边界'
 const CREATION_DATA_DESTINATION = '本机 Sage 数据根'
 const MAX_FIELD_CHARS = 4096
 const MAX_FRAGMENTS = 64
+
+const STORAGE_BOUNDARY_CODES = {
+  'non-canonical-root': 'matter-store-non-canonical-root',
+  'unsafe-mode': 'matter-store-unsafe-mode',
+  'wrong-owner': 'matter-store-wrong-owner',
+} as const satisfies Partial<Record<NonNullable<BusinessMatterEventStoreError['reason']>, MatterStoreFailureCode>>
+
+const STORAGE_OPEN_CODES = {
+  'capability-unavailable': 'matter-store-capability-unavailable',
+  'invalid-config': 'matter-store-invalid-config',
+  'io-unavailable': 'matter-store-io-unavailable',
+  'schema-mismatch': 'matter-store-schema-mismatch',
+  'storage-busy': 'matter-store-storage-busy',
+} as const satisfies Partial<Record<BusinessMatterEventStoreError['code'], MatterStoreFailureCode>>
+
+function publicStoreFailure(error: unknown): MatterStoreFailureCode | undefined {
+  if (!(error instanceof BusinessMatterEventStoreError)) return undefined
+  if (error.code === 'storage-boundary-violation') {
+    return Object.hasOwn(STORAGE_BOUNDARY_CODES, error.reason ?? '')
+      ? STORAGE_BOUNDARY_CODES[error.reason as keyof typeof STORAGE_BOUNDARY_CODES]
+      : undefined
+  }
+  return Object.hasOwn(STORAGE_OPEN_CODES, error.code)
+    ? STORAGE_OPEN_CODES[error.code as keyof typeof STORAGE_OPEN_CODES]
+    : undefined
+}
 
 interface CreationInput {
   readonly draftId: string
@@ -123,7 +150,7 @@ export function createMatterCustody(options: MatterCustodyOptions): MatterCustod
   let store: BusinessMatterEventStore | undefined
   let closed = false
 
-  const opened = (): BusinessMatterEventStore | undefined => {
+  const opened = (): BusinessMatterEventStore | { readonly denied: MatterStoreFailureCode } | undefined => {
     if (closed) return undefined
     if (store !== undefined) return store
     try {
@@ -135,9 +162,9 @@ export function createMatterCustody(options: MatterCustodyOptions): MatterCustod
         clock,
       })
       return store
-    } catch {
-      // An unopenable store is a missing provider, never a refused request.
-      return undefined
+    } catch (error) {
+      const code = publicStoreFailure(error)
+      return code === undefined ? undefined : { denied: code }
     }
   }
 
@@ -162,6 +189,7 @@ export function createMatterCustody(options: MatterCustodyOptions): MatterCustod
     createMatter(request) {
       const database = opened()
       if (database === undefined) return undefined
+      if ('denied' in database) return database
       const input = readCreationInput(request.intent, request.correlation)
       if (input === undefined) return { denied: 'custody-unavailable' }
       const matterId = `matter:${request.correlation}`
@@ -243,7 +271,7 @@ export function createMatterCustody(options: MatterCustodyOptions): MatterCustod
     },
     reconcileCreation(request) {
       const database = opened()
-      if (database === undefined) return { state: 'unknown', code: 'custodian-query-unavailable' }
+      if (database === undefined || 'denied' in database) return { state: 'unknown', code: 'custodian-query-unavailable' }
       const matterId = `matter:${request.correlation}`
       let loaded
       try {
