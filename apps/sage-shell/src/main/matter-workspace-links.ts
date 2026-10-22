@@ -50,8 +50,18 @@ export interface MatterLinkStore {
   readonly unlink: (input: { readonly matterRef: string, readonly workspaceRef: string, readonly actorRef: string }) => MatterLinkState
   readonly setDefault: (input: { readonly matterRef: string, readonly workspaceRef: string, readonly actorRef: string }) => MatterLinkState
   readonly clearDefault: (input: { readonly matterRef: string, readonly actorRef: string }) => MatterLinkState
-  /** The matter's default environment, or undefined when none was chosen. */
-  readonly defaultOf: (matterRef: string) => string | undefined
+  /**
+   * The matter's default environment, or why that question could not be answered.
+   *
+   * It used to answer a bare `string | undefined`, which made "this matter has no default" and
+   * "the trail cannot be read" the same value. Two consumers turned that into fail-open behaviour:
+   * `verifyEnvironment` skipped its dispatch check (`chosen === undefined` → ok), and the plans
+   * premises reported `environmentRef: null` with `state: 'read'`. The snapshot says `unavailable`
+   * for the same read — one fact, two answers.
+   */
+  readonly defaultOf: (matterRef: string) =>
+    | { readonly state: 'read', readonly workspaceRef: string | undefined }
+    | { readonly state: 'unavailable', readonly code: string }
 }
 
 export interface MatterLinkStoreDeps {
@@ -274,7 +284,10 @@ export function createMatterLinkStore(deps: MatterLinkStoreDeps): MatterLinkStor
     },
     defaultOf(matterRef) {
       const trail = readTrail()
-      return trail === undefined ? undefined : foldLinks(trail).defaults.get(matterRef)
+      // Same read, same answer as `snapshot`: an unreadable trail is `unavailable`, never "no
+      // default was chosen". Callers that skip a check on `undefined` would otherwise fail open.
+      if (trail === undefined) return { state: 'unavailable', code: 'matter-link-trail-unreadable' }
+      return { state: 'read', workspaceRef: foldLinks(trail).defaults.get(matterRef) }
     },
   }
 }

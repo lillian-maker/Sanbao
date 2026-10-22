@@ -62,7 +62,7 @@ describe('the trail is the store', () => {
     expect(state.links.map((link) => link.workspaceRef)).toEqual(['ws-1'])
     // Unlinking the default clears it rather than sliding to the remaining workspace.
     expect(state.links.some((link) => link.isDefault)).toBe(false)
-    expect(store.defaultOf('receipt:1')).toBeUndefined()
+    expect(store.defaultOf('receipt:1')).toEqual({ state: 'read', workspaceRef: undefined })
 
     // Every step is a record; the file is append-only JSONL with the actor named.
     expect(state.trail.map((record) => record.action)).toEqual(['linked', 'linked', 'default-set', 'unlinked'])
@@ -92,7 +92,7 @@ describe('the trail is the store', () => {
     const { store, dir } = await freshStore()
     store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-1', workspacePath: '/a', actorRef: 'session:verified' })
     store.setDefault({ matterRef: 'receipt:1', workspaceRef: 'ws-9', actorRef: 'session:verified' })
-    expect(store.defaultOf('receipt:1')).toBeUndefined()
+    expect(store.defaultOf('receipt:1')).toEqual({ state: 'read', workspaceRef: undefined })
 
     const { writeFileSync } = await import('node:fs')
     writeFileSync(join(dir, 'trail.jsonl'), '{"linkId":"x"\nnot json\n')
@@ -111,7 +111,9 @@ describe('the trail is the store', () => {
     const { writeFileSync } = await import('node:fs')
     writeFileSync(join(dir, 'trail.jsonl'), '{bad json\n')
     expect(store.snapshot()).toMatchObject({ state: 'unavailable', links: [], trail: [] })
-    expect(store.defaultOf('receipt:1')).toBeUndefined()
+    // Not `undefined`: an unreadable trail cannot prove there is no default. The old expectation
+    // here locked in exactly the fail-open answer that let `verifyEnvironment` skip its check.
+    expect(store.defaultOf('receipt:1')).toEqual({ state: 'unavailable', code: 'matter-link-trail-unreadable' })
     expect(() => store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-2', workspacePath: '/b', actorRef: 'session:verified' })).toThrow()
   })
 

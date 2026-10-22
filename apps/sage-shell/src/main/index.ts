@@ -987,7 +987,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   // drafts' writeback card; the facts home both read is the matter's chosen default environment.
   const actionConfirmations = {
     store: createActionConfirmationStore({ now: () => new Date().toISOString() }),
-    facts: (intent: SageActionIntentV2) => ({ environmentRef: matterLinks.defaultOf(intent.matterId) ?? null }),
+    facts: (intent: SageActionIntentV2) => {
+      const chosen = matterLinks.defaultOf(intent.matterId)
+      return { environmentRef: chosen.state === 'read' ? chosen.workspaceRef ?? null : null }
+    },
   }
   const matterLinkWiring = {
     matterLinks: () => matterLinks.snapshot(),
@@ -1032,7 +1035,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         const result = matterLinks.setDefault({ matterRef, workspaceRef, actorRef })
         if (result.state !== 'read') return result
         const active = activeMatterContext.snapshot()
-        if (active?.matterId === matterRef && matterLinks.defaultOf(matterRef) !== active.workspaceRef) invalidateActiveMatterContext()
+        const after = matterLinks.defaultOf(matterRef)
+        if (active?.matterId === matterRef && after.state === 'read' && after.workspaceRef !== active.workspaceRef) invalidateActiveMatterContext()
         return result
       },
     } satisfies Omit<MatterLinkAdmissionPorts, 'readCaller' | 'readIdentitySession' | 'readFrame' | 'authorizeAction'>,
@@ -1042,10 +1046,14 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const matterRef = 'matterId' in request.intent ? request.intent.matterId : undefined
       if (matterRef === undefined) return { ok: true as const }
       const chosen = matterLinks.defaultOf(matterRef)
-      if (chosen === undefined) return { ok: true as const }
+      // An unreadable trail cannot prove there is no default, so this is a refusal — not the
+      // "nothing to verify" pass. Skipping the check here would dispatch into an environment
+      // whose absence was never established.
+      if (chosen.state === 'unavailable') return { ok: false as const, code: 'environment-unavailable' as const }
+      if (chosen.workspaceRef === undefined) return { ok: true as const }
       const status = await foldWorkspaces()
       if (status.state !== 'read') return { ok: false as const, code: 'environment-unavailable' as const }
-      return status.entries.some((entry) => entry.workspaceId === chosen)
+      return status.entries.some((entry) => entry.workspaceId === chosen.workspaceRef)
         ? { ok: true as const }
         : { ok: false as const, code: 'environment-unavailable' as const }
     },
@@ -1120,7 +1128,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     premises: (matterRef) => {
-      const environmentRef = matterLinks.defaultOf(matterRef) ?? null
+      const chosen = matterLinks.defaultOf(matterRef)
+      // Same read as the snapshot: an unreadable trail is `unavailable`, not "no environment".
+      if (chosen.state === 'unavailable') return { state: 'unavailable' as const, environmentRef: null, environmentPresent: null, reason: 'matter-link-trail-unreadable' }
+      const environmentRef = chosen.workspaceRef ?? null
       if (environmentRef === null) return { state: 'read' as const, environmentRef, environmentPresent: null, reason: null }
       const fold = lastWorkspaceFold
       if (fold === undefined) return { state: 'read' as const, environmentRef, environmentPresent: null, reason: 'workspace-fold-not-read' }
@@ -1308,8 +1319,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
                   : { matterId, revisionId: current.currentRevisionId }
               },
               resolveDefaultWorkspace: ({ matterId }) => {
-                const workspaceRef = matterLinks.defaultOf(matterId)
-                return workspaceRef === undefined ? undefined : { matterId, workspaceRef }
+                const chosen = matterLinks.defaultOf(matterId)
+                // An unreadable trail answers "unknown", which this port already models as
+                // undefined — the same shape a caller gets when no default was chosen, but the
+                // callers that must DISTINGUISH them read the trail through defaultOf directly.
+                return chosen.state !== 'read' || chosen.workspaceRef === undefined
+                  ? undefined
+                  : { matterId, workspaceRef: chosen.workspaceRef }
               },
               readFreshWorkspaceFold: async () => {
                 const fold = await foldWorkspaces()
