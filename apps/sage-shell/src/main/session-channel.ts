@@ -691,7 +691,31 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
   // remains open with an unknown marker; this guard only survives this process. Preventing a
   // duplicate after restart needs a durable pending identity and a Host-side lookup contract.
   const unrecordedSessions = new Set<string>()
+  /**
+   * One creation per matter at a time (ADR-0392 follow-up).
+   *
+   * The read-then-create below spans an `await`: two sends for the SAME matter both saw no
+   * binding, both called `session/create`, and each sent its prompt to its own new session. The
+   * second write won the binding, so the first session's turns were stranded — the matter had two
+   * sessions and the user's transcript lived in the one nobody was bound to.
+   *
+   * Joining the in-flight promise closes this without a lock: the second caller gets the first
+   * caller's session id. `writeBinding` is synchronous, so its own read-modify-write cannot
+   * interleave and needs nothing here.
+   */
+  const creating = new Map<string, Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }>>()
   const ensureSession = async (matterRef: string, workspaceRoot: string): Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }> => {
+    const inFlight = creating.get(matterRef)
+    if (inFlight !== undefined) return inFlight
+    const attempt = ensureSessionOnce(matterRef, workspaceRoot)
+    creating.set(matterRef, attempt)
+    try {
+      return await attempt
+    } finally {
+      creating.delete(matterRef)
+    }
+  }
+  const ensureSessionOnce = async (matterRef: string, workspaceRoot: string): Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }> => {
     if (unrecordedSessions.has(matterRef)) return { ok: false, code: 'session-binding-outcome-unknown' }
     const read = readBindings()
     if (!read.ok) return read

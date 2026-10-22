@@ -60,6 +60,38 @@ function corrupt(file: string): string {
   return bytes
 }
 
+/**
+ * ADR-0392 follow-up: the read-then-create in `ensureSession` spans an `await`, so two sends for
+ * the SAME matter both saw no binding, both created a session, and each sent its prompt to its own.
+ * The second write won the binding; the first session's turns were stranded.
+ */
+describe('concurrent creation for one matter', () => {
+  it('creates one session and gives both callers the same id', async () => {
+    const { file, calls, channel } = await fixture()
+
+    const [first, second] = await Promise.all([
+      channel.send({ matterRef: 'matter:race', workspaceRoot: '/workspace', text: '第一条' }),
+      channel.send({ matterRef: 'matter:race', workspaceRoot: '/workspace', text: '第二条' }),
+    ])
+
+    expect(first.state).toBe('accepted')
+    expect(second.state).toBe('accepted')
+    // Exactly one create: the second caller joined the first one's in-flight promise.
+    expect(calls.filter((endpoint) => endpoint === 'session/create')).toHaveLength(1)
+    // One binding, and it is the only session either prompt could have gone to.
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ 'matter:race': 'session:new' })
+  })
+
+  it('does not serialise across different matters', async () => {
+    const { calls, channel } = await fixture()
+    await Promise.all([
+      channel.send({ matterRef: 'matter:a', workspaceRoot: '/workspace', text: '甲' }),
+      channel.send({ matterRef: 'matter:b', workspaceRoot: '/workspace', text: '乙' }),
+    ])
+    expect(calls.filter((endpoint) => endpoint === 'session/create')).toHaveLength(2)
+  })
+})
+
 describe('corrupt session bindings fail closed without replacing another matter binding', () => {
   it('reports an unavailable read rather than a fabricated no-session', async () => {
     const { file, calls, channel } = await fixture()
