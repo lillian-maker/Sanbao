@@ -26,6 +26,7 @@ const REQUIRED_SAGE_CHECKS = [
   'sage-base-path-hygiene-selftest',
   'test-probe-scope',
   'test-probe-scope-selftest',
+  'probe-observer-reachability',
   'sage-profile-normalization',
   'sage-profile-normalization-selftest',
   'sage-assets-generated',

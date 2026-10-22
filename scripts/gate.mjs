@@ -53,6 +53,7 @@ import {
 } from './gates/sage-packaging-contracts.mjs'
 import { checkSageDataIsolation, collectSageDataIsolationFiles } from './gates/sage-data-isolation.mjs'
 import { checkSageBasePathHygiene, collectSageBasePathFiles } from './gates/sage-base-path-hygiene.mjs'
+import { checkProbeObserverReachability, collectProbeObserverSources } from './gates/probe-observer-reachability.mjs'
 import { checkTestProbeScope } from './gates/test-probe-scope.mjs'
 import {
   NORMALIZATION_SCAN_ROOTS,
@@ -501,6 +502,15 @@ const CHECKS = [
       '跑 node --test scripts/gates/test-probe-scope.test.mjs；本项只断言「探针落进测试射程」这一件事，不检查探针的读写副作用，也不检查硬编码机器路径（那是 sage-base-path-hygiene 的射程）。',
     run() {
       return runTestProbeScopeSelftest()
+    },
+  },
+  {
+    name: 'probe-observer-reachability',
+    remediation: '支持探针注册 session.webRequest 观察器时，先确认回调写入的同一计数或事件集合被正向计数断言消费；零读数不得读成路由全绿。跑 node --test scripts/gates/probe-observer-reachability.test.mjs 核验无断言、无关计数、注释诱饵与事件别名的反向自测。此项仅守源码可达性，不证明 Electron 实际回调已执行（P-02）。',
+    run() {
+      const selftest = runNodeTestFile('scripts/gates/probe-observer-reachability.test.mjs', 'probe observer 判据反向自测失败')
+      if (!selftest.passed) return { passed: false, violations: selftest.violations }
+      return checkProbeObserverReachability({ files: collectProbeObserverSources(repoRoot) })
     },
   },
   {
@@ -2738,6 +2748,7 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-base-path-hygiene-selftest',
   'test-probe-scope',
   'test-probe-scope-selftest',
+  'probe-observer-reachability',
   'sage-profile-normalization',
   'sage-profile-normalization-selftest',
   'sage-assets-generated',
