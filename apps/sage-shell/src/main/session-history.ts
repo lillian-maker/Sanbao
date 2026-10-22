@@ -19,7 +19,7 @@ import type { RunClarificationView, SessionHistoryRunView, SessionHistoryStatus,
 import { turnEndError, turnEndKind } from './session-channel.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readRunList, readTargetRun } from './session-run-window.js'
-import { readFileSync } from 'node:fs'
+import { readSessionBindings } from './session-bindings.js'
 
 const PAGE_MESSAGES = 400
 const MAX_RUNS = 50
@@ -212,17 +212,6 @@ export interface SessionHistoryStore {
 }
 
 export function createSessionHistory(deps: SessionHistoryDeps): SessionHistoryStore {
-  const readBindings = (): Record<string, string> => {
-    try {
-      const value = JSON.parse(readFileSync(deps.bindingsFile, 'utf8')) as unknown
-      if (!isRecord(value)) return {}
-      const out: Record<string, string> = {}
-      for (const [key, entry] of Object.entries(value)) if (typeof entry === 'string' && entry !== '') out[key] = entry
-      return out
-    } catch {
-      return {}
-    }
-  }
 
   // Private chain state (A1b): the cut/ref are never rendered, and a continuation may only use the
   // exact cursor this store handed out last.
@@ -250,7 +239,9 @@ export function createSessionHistory(deps: SessionHistoryDeps): SessionHistorySt
 
   return {
     async list(input) {
-      const sessionId = readBindings()[input.matterRef]
+      const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+      if (bindings.state === 'unreadable') return { state: 'refused', code: 'session-bindings-unreadable' }
+      const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
       if (sessionId === undefined) return { state: 'no-session' }
       // 纯历史接点：只有 session/page；绝不 follow/prompt/attachment（读历史不激活执行）。
       // A1b: a cursor is only honored when it is exactly the one this store handed out for the
@@ -290,7 +281,9 @@ export function createSessionHistory(deps: SessionHistoryDeps): SessionHistorySt
     },
 
     async detail(input) {
-      const sessionId = readBindings()[input.matterRef]
+      const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+      if (bindings.state === 'unreadable') return { state: 'missing', runSeq: input.runSeq, code: 'session-bindings-unreadable' }
+      const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
       if (sessionId === undefined) return { state: 'no-session' }
       const missingOf = (code: string): SessionRunDetailOutcome => {
         const missing: SessionRunDetailOutcome = { state: 'missing', runSeq: input.runSeq, code }

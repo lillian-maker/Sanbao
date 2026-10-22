@@ -41,7 +41,7 @@ const question = (overrides: Record<string, unknown> = {}) => ({
   ...overrides,
 })
 
-async function harness(options: { readonly session?: boolean, readonly paused?: boolean } = {}) {
+async function harness(options: { readonly session?: boolean, readonly paused?: boolean, readonly corruptBindings?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-clarify-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -51,6 +51,11 @@ async function harness(options: { readonly session?: boolean, readonly paused?: 
       await mkdir(join(dir, 'sessions'), { recursive: true })
       await writeFile(bindingsFile, JSON.stringify({ 'matter:1': 'session-1', 'matter:2': 'session-2' }), { mode: 0o600 })
     })
+  }
+  // A table that exists but cannot be trusted (still JSON, wrong shape): the reader must answer
+  // "unreadable" by name, never "no session", and must not archive (read-only store).
+  if (options.corruptBindings === true) {
+    await writeFile(bindingsFile, '{"matter:1": 42}', { mode: 0o600 })
   }
   const calls: Array<{ endpoint: string, payload: unknown }> = []
   const questionsResponses: unknown[] = []
@@ -69,7 +74,7 @@ async function harness(options: { readonly session?: boolean, readonly paused?: 
     now: () => '2026-10-03T12:00:00.000Z',
     pending: { isPaused: () => paused.value },
   })
-  return { store, calls, questionsResponses, pageResponses, answerResponses, paused }
+  return { store, calls, questionsResponses, pageResponses, answerResponses, paused, dir }
 }
 
 const pendingAnswer = (requestId: string, questions: readonly unknown[], durableCallId: string | null = null) => ({
@@ -358,5 +363,15 @@ describe('the clarification answer route (ticket 034)', () => {
     )
     expect(await (await postUnwired({ matterRef: 'matter:1', requestId: 'req-1', answers: [{ questionId: 'q1', selected: ['A'] }] })).json())
       .toMatchObject({ state: 'refused', code: 'protected-effect-unavailable' })
+  })
+
+  it('an unreadable bindings table answers by name on read and answer, and archives nothing', async () => {
+    const h = await harness({ corruptBindings: true })
+    expect(await h.store.read({ matterRef: 'matter:1' }))
+      .toEqual({ state: 'unavailable', pending: [], deferred: [], receipts: [], code: 'session-bindings-unreadable', at: null })
+    expect(await h.store.answer({ matterRef: 'matter:1', requestId: 'clarify-1', answers: [{ questionId: 'q1', selected: ['a'] }] }))
+      .toEqual({ state: 'refused', code: 'session-bindings-unreadable' })
+    const { readdirSync } = await import('node:fs')
+    expect(readdirSync(join(h.dir, 'sessions')).filter((name) => name.includes('.corrupt-'))).toEqual([])
   })
 })

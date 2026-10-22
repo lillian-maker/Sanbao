@@ -28,7 +28,7 @@ afterEach(async () => {
   }
 })
 
-async function harness(options: { readonly sessions?: Record<string, string> } = {}) {
+async function harness(options: { readonly sessions?: Record<string, string>, readonly corruptBindings?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-terminal-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -36,6 +36,12 @@ async function harness(options: { readonly sessions?: Record<string, string> } =
   if (Object.keys(sessions).length > 0) {
     await mkdir(join(dir, 'sessions'), { recursive: true })
     await writeFile(bindingsFile, JSON.stringify(sessions), { mode: 0o600 })
+  }
+  // A table that exists but cannot be trusted (still JSON, wrong shape): the reader must answer
+  // "unreadable" by name, never "no session", and must not archive (read-only store).
+  if (options.corruptBindings === true) {
+    await mkdir(join(dir, 'sessions'), { recursive: true })
+    await writeFile(bindingsFile, '{"matter:1": 42}', { mode: 0o600 })
   }
   const calls: Array<{ endpoint: string, payload: unknown }> = []
   const listResponses: unknown[] = []
@@ -50,7 +56,7 @@ async function harness(options: { readonly sessions?: Record<string, string> } =
     bindingsFile,
     now: () => '2026-10-03T12:00:00.000Z',
   })
-  return { store, calls, listResponses, readResponses }
+  return { store, calls, listResponses, readResponses, dir }
 }
 
 const snapshot = (overrides: Record<string, unknown> = {}) => ({
@@ -147,5 +153,18 @@ describe('the terminal route (ticket 043)', () => {
 
     const unwired = withProjectionReadTestAdmission(createUnavailableFirstService(null, {}))
     expect(await (await post({ terminalId: 't-1' }, unwired)).json()).toMatchObject({ code: 'terminals-provider-unavailable' })
+  })
+
+  it('an unreadable bindings table answers by name on status and read, and archives nothing', async () => {
+    const h = await harness({ corruptBindings: true })
+    // Asserted FIRST on purpose: a mutated store that treats "unreadable" as "no session" must
+    // still leave no trace on disk — the failure output then shows "no archive" held while the
+    // status assertion caught the mutation.
+    const { readdirSync } = await import('node:fs')
+    expect(readdirSync(join(h.dir, 'sessions')).filter((name) => name.includes('.corrupt-'))).toEqual([])
+    expect(await h.store.status({ matterRef: 'matter:1' }))
+      .toEqual({ state: 'unavailable', reason: 'session-bindings-unreadable', terminals: [] })
+    expect(await h.store.read({ matterRef: 'matter:1', terminalId: 'terminal-1' }))
+      .toEqual({ state: 'unavailable', code: 'session-bindings-unreadable' })
   })
 })

@@ -16,10 +16,10 @@
  * - **Failure is not success** (US-192/193): a missing provider, a dead session, or an
  *   unrecognised result is a named refusal — the receipt never fabricates a settled outcome.
  */
-import { readFileSync } from 'node:fs'
 
 import type { PlanModeSwitchReceipt, SessionPlanModeStatus } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
+import { readSessionBindings } from './session-bindings.js'
 
 export interface PlanModeDeps {
   readonly callBridge: BridgeCaller
@@ -58,22 +58,13 @@ function viewOf(value: unknown): { readonly active: boolean, readonly pending: b
 }
 
 export function createPlanMode(deps: PlanModeDeps): PlanModeStore {
-  const readBindings = (): Record<string, string> => {
-    try {
-      const value = JSON.parse(readFileSync(deps.bindingsFile, 'utf8')) as unknown
-      if (!isRecord(value)) return {}
-      const out: Record<string, string> = {}
-      for (const [key, entry] of Object.entries(value)) if (typeof entry === 'string' && entry !== '') out[key] = entry
-      return out
-    } catch {
-      return {}
-    }
-  }
 
   const unavailable = (reason: string): SessionPlanModeStatus => ({ state: 'unavailable', reason, active: null, pending: false })
 
   const read = async (input: { readonly matterRef: string }): Promise<SessionPlanModeStatus> => {
-    const sessionId = readBindings()[input.matterRef]
+    const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+    if (bindings.state === 'unreadable') return unavailable('session-bindings-unreadable')
+    const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
     if (sessionId === undefined) return { state: 'no-session', reason: null, active: null, pending: false }
     const answer = unwrap(await Promise.resolve(deps.callBridge('session/plan-mode', [{ sessionId }])).catch(() => ({ ok: false, code: 'plan-mode-unavailable' })))
     if (!answer.ok) return unavailable(answer.code)
@@ -83,7 +74,9 @@ export function createPlanMode(deps: PlanModeDeps): PlanModeStore {
   }
 
   const switchMode = async (input: { readonly matterRef: string, readonly active: boolean }): Promise<PlanModeSwitchReceipt> => {
-    const sessionId = readBindings()[input.matterRef]
+    const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+    if (bindings.state === 'unreadable') return { state: 'refused', code: 'session-bindings-unreadable' }
+    const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
     if (sessionId === undefined) return { state: 'refused', code: 'plan-mode-no-session' }
     const answer = unwrap(await Promise.resolve(deps.callBridge('session/plan-mode-switch', [{ sessionId, active: input.active }])).catch(() => ({ ok: false, code: 'plan-mode-unavailable' })))
     if (!answer.ok) return { state: 'refused', code: answer.code }

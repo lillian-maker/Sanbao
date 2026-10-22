@@ -27,7 +27,7 @@ afterEach(async () => {
   }
 })
 
-async function harness(options: { readonly sessions?: Record<string, string> } = {}) {
+async function harness(options: { readonly sessions?: Record<string, string>, readonly corruptBindings?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-plan-mode-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -35,6 +35,12 @@ async function harness(options: { readonly sessions?: Record<string, string> } =
   if (Object.keys(sessions).length > 0) {
     await mkdir(join(dir, 'sessions'), { recursive: true })
     await writeFile(bindingsFile, JSON.stringify(sessions), { mode: 0o600 })
+  }
+  // A table that exists but cannot be trusted (still JSON, wrong shape): the reader must answer
+  // "unreadable" by name, never "no session", and must not archive (read-only store).
+  if (options.corruptBindings === true) {
+    await mkdir(join(dir, 'sessions'), { recursive: true })
+    await writeFile(bindingsFile, '{"matter:1": 42}', { mode: 0o600 })
   }
   const calls: Array<{ endpoint: string, payload: unknown }> = []
   const modeResponses: unknown[] = []
@@ -49,7 +55,7 @@ async function harness(options: { readonly sessions?: Record<string, string> } =
     bindingsFile,
     now: () => '2026-10-03T12:00:00.000Z',
   })
-  return { store, calls, modeResponses, switchResponses }
+  return { store, calls, modeResponses, switchResponses, dir }
 }
 
 describe('the plan-mode store (ticket 039)', () => {
@@ -180,5 +186,15 @@ describe('the plan-mode route (ticket 039)', () => {
 
     const unwired = createUnavailableFirstService(null, {})
     expect(await (await post({ active: true }, unwired)).json()).toEqual({ state: 'refused', code: 'protected-effect-unavailable' })
+  })
+
+  it('an unreadable bindings table is unavailable by name on read and switch, and archives nothing', async () => {
+    const h = await harness({ corruptBindings: true })
+    expect(await h.store.read({ matterRef: 'matter:1' }))
+      .toEqual({ state: 'unavailable', reason: 'session-bindings-unreadable', active: null, pending: false })
+    expect(await h.store.switch({ matterRef: 'matter:1', active: true }))
+      .toEqual({ state: 'refused', code: 'session-bindings-unreadable' })
+    const { readdirSync } = await import('node:fs')
+    expect(readdirSync(join(h.dir, 'sessions')).filter((name) => name.includes('.corrupt-'))).toEqual([])
   })
 })

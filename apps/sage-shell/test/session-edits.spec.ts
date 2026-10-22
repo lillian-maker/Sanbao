@@ -26,7 +26,7 @@ afterEach(async () => {
   }
 })
 
-async function harness(options: { readonly bindings?: boolean } = {}) {
+async function harness(options: { readonly bindings?: boolean, readonly corruptBindings?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-edits-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -36,6 +36,11 @@ async function harness(options: { readonly bindings?: boolean } = {}) {
       await mkdir(join(dir, 'sessions'), { recursive: true })
       await writeFile(bindingsFile, JSON.stringify({ 'matter:1': 'session-1' }), { mode: 0o600 })
     })
+  }
+  // A table that exists but cannot be trusted (still JSON, wrong shape): the reader must answer
+  // "unreadable" by name, never "no session", and must not archive (read-only store).
+  if (options.corruptBindings === true) {
+    await writeFile(bindingsFile, '{"matter:1": 42}', { mode: 0o600 })
   }
   const transcript = [
     { role: 'user' as const, text: '原来的要求', source: 'echo' as const, messageRef: 'req-original-1' },
@@ -60,7 +65,7 @@ async function harness(options: { readonly bindings?: boolean } = {}) {
     },
     bindingsFile,
   })
-  return { store, sends, sendResponses, bridgeCalls, pageResponses, transcript }
+  return { store, sends, sendResponses, bridgeCalls, pageResponses, transcript, dir }
 }
 
 const REF = 'D'.repeat(43)
@@ -243,5 +248,17 @@ describe('the edits route (ticket 036)', () => {
     expect(await (await postUnwired({ action: 'save', messageRef: 'r-1', text: 't' })).json()).toMatchObject({ code: 'protected-effect-unavailable' })
     expect(await (await postUnwired({ action: 'resend', editId: 'e-1' })).json()).toMatchObject({ code: 'protected-effect-unavailable' })
     expect(await (await postUnwired({ action: 'verify', editId: 'e-1' })).json()).toMatchObject({ code: 'protected-effect-unavailable' })
+  })
+
+  it('an unreadable bindings table refuses verify by name, and archives nothing (read-only store)', async () => {
+    const h = await harness({ corruptBindings: true })
+    h.store.save({ matterRef: 'matter:1', messageRef: 'req-original-1', text: 'v1' })
+    h.sendResponses.push({ state: 'refused', code: 'bridge-host-not-ready' })
+    expect(await h.store.resend({ matterRef: 'matter:1', editId: 'edit-id-1', workspaceRoot: '/w' }))
+      .toMatchObject({ state: 'recorded', version: { submission: 'unknown' } })
+    expect(await h.store.verify({ matterRef: 'matter:1', editId: 'edit-id-1' }))
+      .toEqual({ state: 'refused', code: 'session-bindings-unreadable' })
+    const { readdirSync } = await import('node:fs')
+    expect(readdirSync(join(h.dir, 'sessions')).filter((name) => name.includes('.corrupt-'))).toEqual([])
   })
 })

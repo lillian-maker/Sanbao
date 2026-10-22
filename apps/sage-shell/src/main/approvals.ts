@@ -20,7 +20,6 @@
  *   and `unknown` (verify-only) when the bridge never confirmed — never "approved" without
  *   evidence, and never silently converted.
  */
-import { readFileSync } from 'node:fs'
 
 import type {
   ApprovalAnswerOutcome,
@@ -34,6 +33,7 @@ import type {
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readSessionPages, type SessionPageChainEvent } from './session-page-chain.js'
 import { runWindows } from './session-run-window.js'
+import { readSessionBindings } from './session-bindings.js'
 
 const PAGE_MESSAGES = 200
 const MAX_CARDS = 8
@@ -154,17 +154,6 @@ function evidenceOf(events: readonly SessionPageChainEvent[]): ApprovalEvidence 
 }
 
 export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
-  const readBindings = (): Record<string, string> => {
-    try {
-      const value = JSON.parse(readFileSync(deps.bindingsFile, 'utf8')) as unknown
-      if (!isRecord(value)) return {}
-      const out: Record<string, string> = {}
-      for (const [key, entry] of Object.entries(value)) if (typeof entry === 'string' && entry !== '') out[key] = entry
-      return out
-    } catch {
-      return {}
-    }
-  }
 
   const matters = new Map<string, MatterState>()
 
@@ -227,7 +216,9 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
   return {
     async read(input) {
       const state = stateOf(input.matterRef)
-      const sessionId = readBindings()[input.matterRef]
+      const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+      if (bindings.state === 'unreadable') return emptyStatus('unavailable', 'session-bindings-unreadable', input.matterRef, null)
+      const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
       if (sessionId === undefined) return emptyStatus('no-session', null, input.matterRef, null)
 
       let answer: unknown
@@ -316,7 +307,9 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
 
     async answer(input) {
       const state = stateOf(input.matterRef)
-      const sessionId = readBindings()[input.matterRef]
+      const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+      if (bindings.state === 'unreadable') return { state: 'refused', code: 'session-bindings-unreadable' }
+      const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
       if (sessionId === undefined) return { state: 'refused', code: 'approval-no-session' }
       const key = `${sessionId}:${input.requestId}`
 
@@ -360,7 +353,9 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
 
     async withdraw(input) {
       const state = stateOf(input.matterRef)
-      const sessionId = readBindings()[input.matterRef]
+      const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+      if (bindings.state === 'unreadable') return { state: 'refused', code: 'session-bindings-unreadable' }
+      const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
       if (sessionId === undefined) return { state: 'refused', code: 'approval-no-session' }
       const key = `${sessionId}:${input.requestId}`
       const recorded = state.receipts.find((receipt) => `${sessionId}:${receipt.requestId}` === key)

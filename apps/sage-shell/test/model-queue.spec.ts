@@ -25,7 +25,7 @@ afterEach(async () => {
   }
 })
 
-async function harness(options: { readonly sessions?: Record<string, string> } = {}) {
+async function harness(options: { readonly sessions?: Record<string, string>, readonly corruptBindings?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-model-queue-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -33,6 +33,12 @@ async function harness(options: { readonly sessions?: Record<string, string> } =
   if (Object.keys(sessions).length > 0) {
     await mkdir(join(dir, 'sessions'), { recursive: true })
     await writeFile(bindingsFile, JSON.stringify(sessions), { mode: 0o600 })
+  }
+  // A table that exists but cannot be trusted: still JSON, wrong shape. The old nine-way reader
+  // skipped the bad entry and answered "no session".
+  if (options.corruptBindings === true) {
+    await mkdir(join(dir, 'sessions'), { recursive: true })
+    await writeFile(bindingsFile, '{"matter:1": 42}', { mode: 0o600 })
   }
   const calls: Array<{ endpoint: string, payload: unknown }> = []
   const pageResponses: unknown[] = []
@@ -45,7 +51,7 @@ async function harness(options: { readonly sessions?: Record<string, string> } =
     bindingsFile,
     now: () => '2026-10-03T12:00:00.000Z',
   })
-  return { store, calls, pageResponses }
+  return { store, calls, pageResponses, dir }
 }
 
 const REF = 'E'.repeat(43)
@@ -138,6 +144,16 @@ describe('the model-queue store (ticket 042)', () => {
     expect(await h.store.read({ matterRef: 'matter:1' })).toMatchObject({ state: 'unavailable', reason: 'bridge-host-not-ready' })
     h.pageResponses.push({ ok: true, result: { records: 'nope' } })
     expect(await h.store.read({ matterRef: 'matter:1' })).toMatchObject({ state: 'unavailable', reason: 'model-queue-unrecognised' })
+  })
+
+  it('an unreadable bindings table is its own answer, and nothing is archived (read-only store)', async () => {
+    // The table exists but cannot be trusted: "no session" would be a claim about the SESSION
+    // when the truth is a claim about the FILE. And a reader must not write: no .corrupt-* copy.
+    const h = await harness({ corruptBindings: true })
+    expect(await h.store.read({ matterRef: 'matter:1' }))
+      .toEqual({ state: 'unavailable', verdict: 'idle', retries: [], verifyOnly: false, reason: 'session-bindings-unreadable', at: null })
+    const { readdirSync } = await import('node:fs')
+    expect(readdirSync(join(h.dir, 'sessions')).filter((name) => name.includes('.corrupt-'))).toEqual([])
   })
 
   it('the unwired production default is a named unavailable, never a fabricated verdict', async () => {

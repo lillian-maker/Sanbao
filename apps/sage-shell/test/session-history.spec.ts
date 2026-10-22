@@ -34,7 +34,7 @@ const page = (records: readonly unknown[], hasMore = false, cut?: number) => {
   return { ok: true, result: { records, hasMore, resolvedThroughSeq: cut ?? Math.max(-1, ...seqs), sourceRef: REF } }
 }
 
-async function harness(options: { readonly session?: boolean, readonly pages?: Record<string, unknown>, readonly failPage?: boolean } = {}) {
+async function harness(options: { readonly session?: boolean, readonly pages?: Record<string, unknown>, readonly failPage?: boolean, readonly corruptBindings?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-history-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -44,6 +44,11 @@ async function harness(options: { readonly session?: boolean, readonly pages?: R
       await mkdir(join(dir, 'sessions'), { recursive: true })
       await writeFile(bindingsFile, JSON.stringify({ 'matter:1': 'session-1' }), { mode: 0o600 })
     })
+  }
+  // A table that exists but cannot be trusted (still JSON, wrong shape): the reader must answer
+  // "unreadable" by name, never "no session", and must not archive (read-only store).
+  if (options.corruptBindings === true) {
+    await writeFile(bindingsFile, '{"matter:1": 42}', { mode: 0o600 })
   }
   const calls: Array<{ endpoint: string, payload: unknown }> = []
   let pageIndex = 0
@@ -58,7 +63,7 @@ async function harness(options: { readonly session?: boolean, readonly pages?: R
     bindingsFile,
     now: () => '2026-10-03T12:00:00.000Z',
   })
-  return { store, calls }
+  return { store, calls, dir }
 }
 
 describe('the cold-history module (ticket 009)', () => {
@@ -234,5 +239,14 @@ describe('the history route (ticket 009)', () => {
     )
     expect(await (await postUnwired({ action: 'list' })).json()).toEqual({ state: 'refused', code: 'session-history-unavailable' })
     expect(await (await postUnwired({ action: 'detail', runSeq: 1 })).json()).toMatchObject({ state: 'missing', code: 'session-history-unavailable' })
+  })
+
+  it('an unreadable bindings table answers by name on list and detail, and archives nothing', async () => {
+    const h = await harness({ corruptBindings: true })
+    expect(await h.store.list({ matterRef: 'matter:1' })).toEqual({ state: 'refused', code: 'session-bindings-unreadable' })
+    expect(await h.store.detail({ matterRef: 'matter:1', runSeq: 0 }))
+      .toEqual({ state: 'missing', runSeq: 0, code: 'session-bindings-unreadable' })
+    const { readdirSync } = await import('node:fs')
+    expect(readdirSync(join(h.dir, 'sessions')).filter((name) => name.includes('.corrupt-'))).toEqual([])
   })
 })

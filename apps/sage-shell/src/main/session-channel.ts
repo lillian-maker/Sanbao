@@ -14,11 +14,12 @@
  *   session and only reads. Sending is a separate, explicit act with its own client-minted id.
  */
 import { randomUUID } from 'node:crypto'
-import { mkdirSync, readFileSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { basename, dirname, join } from 'node:path'
+import { mkdirSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 
 import type { QueueItemOutcome, SessionChannelEntry, SessionChannelStatus, SessionControlOutcome, SessionReplyView, SessionSendOutcome } from '../appservice/contracts.js'
 import { PendingStoreUnreadableError, type PendingInput, type PendingInputsStore } from './pending-inputs.js'
+import { readSessionBindings } from './session-bindings.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 
 const MAX_TEXT = 16_384
@@ -652,34 +653,14 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
   type BindingReadResult = { readonly ok: true, readonly bindings: Record<string, string> }
     | { readonly ok: false, readonly code: 'session-bindings-unreadable' | 'session-bindings-archive-failed' }
   const readBindings = (): BindingReadResult => {
-    let bytes: Buffer
-    try {
-      bytes = readFileSync(deps.bindingsFile)
-    } catch (error) {
-      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { ok: true, bindings: {} }
-      return { ok: false, code: 'session-bindings-unreadable' }
-    }
-    try {
-      const decoded = bytes.toString('utf8')
-      if (!Buffer.from(decoded, 'utf8').equals(bytes)) throw new Error('session bindings are not valid UTF-8')
-      const value = JSON.parse(decoded) as unknown
-      if (!isRecord(value) || Object.entries(value).some(([key, entry]) => key === '' || typeof entry !== 'string' || entry === '')) {
-        throw new Error('session bindings have an invalid shape')
-      }
-      return { ok: true, bindings: value as Record<string, string> }
-    } catch {
-      try {
-        const directory = dirname(deps.bindingsFile)
-        const backups = readdirSync(directory).filter((name) => name.startsWith(`${basename(deps.bindingsFile)}.corrupt-`))
-        if (!backups.some((name) => readFileSync(join(directory, name)).equals(bytes))) {
-          const archive = `${deps.bindingsFile}.corrupt-${deps.now().replaceAll(':', '-')}-${randomUUID()}`
-          writeFileSync(archive, bytes, { mode: 0o600, flag: 'wx' })
-        }
-      } catch {
-        return { ok: false, code: 'session-bindings-archive-failed' }
-      }
-      return { ok: false, code: 'session-bindings-unreadable' }
-    }
+    // ADR-0392 D7: the read itself is one shared home (session-bindings.ts). This store is the
+    // only WRITER, so it is the only caller that archives: the corrupt bytes are preserved aside
+    // exactly once before the write path may replace the table. The eight read-only consumers
+    // pass no archive option and touch nothing.
+    const read = readSessionBindings({ bindingsFile: deps.bindingsFile, archive: { now: deps.now } })
+    if (read.state === 'read') return { ok: true, bindings: read.bindings }
+    if (read.state === 'absent') return { ok: true, bindings: {} }
+    return { ok: false, code: read.code }
   }
   const writeBinding = (matterRef: string, sessionId: string): BindingReadResult => {
     const result = readBindings()

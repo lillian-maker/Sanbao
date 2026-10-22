@@ -18,7 +18,6 @@
  *   durable log (`effective`), keeps it `accepted` (admitted but not yet visible), or confirms it
  *   never landed (`not-delivered` — only that explicit check re-opens an explicit resend).
  */
-import { readFileSync } from 'node:fs'
 
 import type {
   SessionEditRecordView,
@@ -31,6 +30,7 @@ import type {
 } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readSessionPages } from './session-page-chain.js'
+import { readSessionBindings } from './session-bindings.js'
 
 const MAX_EDIT_TEXT = 16_384
 const MAX_TEXT_CHARS = 16_384
@@ -97,17 +97,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 }
 
 export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
-  const readBindings = (): Record<string, string> => {
-    try {
-      const value = JSON.parse(readFileSync(deps.bindingsFile, 'utf8')) as unknown
-      if (!isRecord(value)) return {}
-      const out: Record<string, string> = {}
-      for (const [key, entry] of Object.entries(value)) if (typeof entry === 'string' && entry !== '') out[key] = entry
-      return out
-    } catch {
-      return {}
-    }
-  }
 
   const matters = new Map<string, EditRecord[]>()
 
@@ -237,7 +226,9 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
       if (version.submission !== 'accepted' && version.submission !== 'unknown') {
         return { state: 'refused', code: 'edit-nothing-to-verify' }
       }
-      const sessionId = readBindings()[input.matterRef]
+      const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+      if (bindings.state === 'unreadable') return { state: 'refused', code: 'session-bindings-unreadable' }
+      const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
       if (sessionId === undefined) return { state: 'refused', code: 'edit-no-session' }
       // A1b: the negative conclusion needs a complete fixed-source walk. A budget, drift or
       // malformed-page refusal leaves the version exactly as it was — never `not-delivered`.

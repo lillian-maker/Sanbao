@@ -27,7 +27,7 @@ afterEach(async () => {
   }
 })
 
-async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean } = {}) {
+async function harness(options: { readonly sessions?: Record<string, string>, readonly paused?: boolean, readonly corruptBindings?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-approvals-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -35,6 +35,12 @@ async function harness(options: { readonly sessions?: Record<string, string>, re
   if (Object.keys(sessions).length > 0) {
     await mkdir(join(dir, 'sessions'), { recursive: true })
     await writeFile(bindingsFile, JSON.stringify(sessions), { mode: 0o600 })
+  }
+  // A table that exists but cannot be trusted (still JSON, wrong shape): the reader must answer
+  // "unreadable" by name, never "no session", and must not archive (read-only store).
+  if (options.corruptBindings === true) {
+    await mkdir(join(dir, 'sessions'), { recursive: true })
+    await writeFile(bindingsFile, '{"matter:1": 42}', { mode: 0o600 })
   }
   const calls: Array<{ endpoint: string, payload: unknown }> = []
   const approvalsResponses: unknown[] = []
@@ -55,7 +61,7 @@ async function harness(options: { readonly sessions?: Record<string, string>, re
     now: () => '2026-10-03T12:00:00.000Z',
     pending: { isPaused: () => paused.value },
   })
-  return { store, calls, approvalsResponses, pageResponses, approveResponses, withdrawResponses, paused }
+  return { store, calls, approvalsResponses, pageResponses, approveResponses, withdrawResponses, paused, dir }
 }
 
 const card = (overrides: Record<string, unknown> = {}) => ({
@@ -257,5 +263,17 @@ describe('the approval routes (ticket 041)', () => {
       .toMatchObject({ code: 'protected-effect-unavailable' })
     expect(await (await post('/.sage/session/approval-withdraw', { matterRef: 'matter:1', requestId: 'appr-1' }, unwired)).json())
       .toMatchObject({ code: 'protected-effect-unavailable' })
+  })
+
+  it('an unreadable bindings table answers by name on read, answer and withdraw, and archives nothing', async () => {
+    const h = await harness({ corruptBindings: true })
+    expect(await h.store.read({ matterRef: 'matter:1' }))
+      .toEqual({ state: 'unavailable', pending: [], lapsed: [], receipts: [], code: 'session-bindings-unreadable', at: null })
+    expect(await h.store.answer({ matterRef: 'matter:1', requestId: 'approval-1', outcome: 'allowed-once' }))
+      .toEqual({ state: 'refused', code: 'session-bindings-unreadable' })
+    expect(await h.store.withdraw({ matterRef: 'matter:1', requestId: 'approval-1' }))
+      .toEqual({ state: 'refused', code: 'session-bindings-unreadable' })
+    const { readdirSync } = await import('node:fs')
+    expect(readdirSync(join(h.dir, 'sessions')).filter((name) => name.includes('.corrupt-'))).toEqual([])
   })
 })

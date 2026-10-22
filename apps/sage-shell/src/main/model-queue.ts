@@ -16,12 +16,12 @@
  * - **排队与重试不重复提交** (US-202): this store is a pure read — its only bridge call is the
  *   bounded page read; retries belong to the base's own policy and are never re-submitted here.
  */
-import { readFileSync } from 'node:fs'
 
 import type { ModelQueueRetryView, ModelQueueStatus } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readSessionPages, type SessionPageChainEvent } from './session-page-chain.js'
 import { runWindows } from './session-run-window.js'
+import { readSessionBindings } from './session-bindings.js'
 
 const PAGE_MESSAGES = 200
 const MAX_RETRIES = 8
@@ -123,21 +123,12 @@ function foldWindow(records: readonly SessionPageChainEvent[]): { retries: Retry
 }
 
 export function createModelQueue(deps: ModelQueueDeps): ModelQueueStore {
-  const readBindings = (): Record<string, string> => {
-    try {
-      const value = JSON.parse(readFileSync(deps.bindingsFile, 'utf8')) as unknown
-      if (!isRecord(value)) return {}
-      const out: Record<string, string> = {}
-      for (const [key, entry] of Object.entries(value)) if (typeof entry === 'string' && entry !== '') out[key] = entry
-      return out
-    } catch {
-      return {}
-    }
-  }
 
   return {
     async read(input) {
-      const sessionId = readBindings()[input.matterRef]
+      const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+      if (bindings.state === 'unreadable') return { state: 'unavailable', verdict: 'idle', retries: [], verifyOnly: false, reason: 'session-bindings-unreadable', at: null }
+      const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
       const idle = (): ModelQueueStatus => ({ state: 'read', verdict: 'idle', retries: [], verifyOnly: false, reason: null, at: null })
       if (sessionId === undefined) return { state: 'no-session', verdict: 'idle', retries: [], verifyOnly: false, reason: null, at: null }
       // A1b: one fixed-source walk; a partial or drifting read never yields a verdict.

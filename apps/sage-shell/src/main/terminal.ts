@@ -16,10 +16,10 @@
  * - **Output is a bounded observation page**: `{text ≤ 64KiB, totalLines, lineBegin, lineEnd,
  *   truncated}` exactly as the base reports; offsets/counts validate at the route.
  */
-import { readFileSync } from 'node:fs'
 
 import type { TerminalReadOutcome, TerminalSessionView, TerminalStatus } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
+import { readSessionBindings } from './session-bindings.js'
 
 const MAX_TERMINALS = 16
 const MAX_OFFSET = 1_000_000
@@ -47,17 +47,6 @@ function bounded(value: unknown, max: number): string | null {
 }
 
 export function createTerminal(deps: TerminalDeps): TerminalStore {
-  const readBindings = (): Record<string, string> => {
-    try {
-      const value = JSON.parse(readFileSync(deps.bindingsFile, 'utf8')) as unknown
-      if (!isRecord(value)) return {}
-      const out: Record<string, string> = {}
-      for (const [key, entry] of Object.entries(value)) if (typeof entry === 'string' && entry !== '') out[key] = entry
-      return out
-    } catch {
-      return {}
-    }
-  }
 
   const cache = new Map<string, readonly TerminalSessionView[]>()
 
@@ -77,7 +66,9 @@ export function createTerminal(deps: TerminalDeps): TerminalStore {
 
   return {
     async status(input) {
-      const sessionId = readBindings()[input.matterRef]
+      const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+      if (bindings.state === 'unreadable') return { state: 'unavailable', reason: 'session-bindings-unreadable', terminals: [] }
+      const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
       if (sessionId === undefined) return { state: 'no-session', reason: null, terminals: [] }
       let answer: unknown
       try {
@@ -101,7 +92,9 @@ export function createTerminal(deps: TerminalDeps): TerminalStore {
     },
 
     async read(input) {
-      const sessionId = readBindings()[input.matterRef]
+      const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+      if (bindings.state === 'unreadable') return { state: 'unavailable', code: 'session-bindings-unreadable' }
+      const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
       if (sessionId === undefined) return { state: 'refused', code: 'terminal-no-session' }
       if (input.offset !== undefined && (!Number.isSafeInteger(input.offset) || input.offset < 0 || input.offset > MAX_OFFSET)) {
         return { state: 'refused', code: 'terminal-range-invalid' }

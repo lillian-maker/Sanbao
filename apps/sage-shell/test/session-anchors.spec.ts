@@ -33,7 +33,7 @@ const page = (records: readonly unknown[], hasMore = false, cut?: number) => {
   return { ok: true, result: { records, hasMore, resolvedThroughSeq: cut ?? Math.max(-1, ...seqs), sourceRef: REF } }
 }
 
-async function harness(options: { readonly session?: boolean, readonly pages?: Record<string, unknown> } = {}) {
+async function harness(options: { readonly session?: boolean, readonly pages?: Record<string, unknown>, readonly corruptBindings?: boolean } = {}) {
   const dir = await mkdtemp(join(tmpdir(), 'sage-anchors-'))
   cleanups.push(() => rm(dir, { recursive: true, force: true }))
   const bindingsFile = join(dir, 'sessions', 'bindings.json')
@@ -43,6 +43,11 @@ async function harness(options: { readonly session?: boolean, readonly pages?: R
       await mkdir(join(dir, 'sessions'), { recursive: true })
       await writeFile(bindingsFile, JSON.stringify({ 'matter:1': 'session-1' }), { mode: 0o600 })
     })
+  }
+  // A table that exists but cannot be trusted (still JSON, wrong shape): the reader must answer
+  // "unreadable" by name, never "no session", and must not archive (read-only store).
+  if (options.corruptBindings === true) {
+    await writeFile(bindingsFile, '{"matter:1": 42}', { mode: 0o600 })
   }
   const calls: Array<{ endpoint: string, payload: unknown }> = []
   let pageIndex = 0
@@ -56,7 +61,7 @@ async function harness(options: { readonly session?: boolean, readonly pages?: R
     bindingsFile,
     now: () => '2026-10-03T12:00:00.000Z',
   })
-  return { store, calls }
+  return { store, calls, dir }
 }
 
 describe('the message anchors store (ticket 035)', () => {
@@ -165,5 +170,14 @@ describe('the anchors route (ticket 035)', () => {
     )
     expect(await (await postUnwired({ action: 'read' })).json()).toEqual({ state: 'unavailable', code: 'session-anchors-unavailable' })
     expect(await (await postUnwired({ action: 'locate', runSeq: 3 })).json()).toEqual({ state: 'missing', runSeq: 3, code: 'session-anchors-unavailable' })
+  })
+
+  it('an unreadable bindings table answers by name on read and locate, and archives nothing', async () => {
+    const h = await harness({ corruptBindings: true })
+    expect(await h.store.read({ matterRef: 'matter:1' })).toEqual({ state: 'unavailable', code: 'session-bindings-unreadable' })
+    expect(await h.store.locate({ matterRef: 'matter:1', runSeq: 0 }))
+      .toEqual({ state: 'missing', runSeq: 0, code: 'session-bindings-unreadable' })
+    const { readdirSync } = await import('node:fs')
+    expect(readdirSync(join(h.dir, 'sessions')).filter((name) => name.includes('.corrupt-'))).toEqual([])
   })
 })

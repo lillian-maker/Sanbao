@@ -19,7 +19,6 @@
  * - **The answer writes nothing but the answer** (US-179): no matter/draft/delivery endpoint is
  *   touched, custom text travels with the same authority as a chosen option.
  */
-import { readFileSync } from 'node:fs'
 
 import type {
   ClarificationAnswerOutcome,
@@ -35,6 +34,7 @@ import type {
 import type { BridgeCaller } from './workspace-adoption.js'
 import { readSessionPages } from './session-page-chain.js'
 import { runWindows } from './session-run-window.js'
+import { readSessionBindings } from './session-bindings.js'
 
 const PAGE_MESSAGES = 200
 const MAX_CARDS = 8
@@ -251,17 +251,6 @@ function normalizeAnswers(
 }
 
 export function createClarifications(deps: ClarificationsDeps): ClarificationsStore {
-  const readBindings = (): Record<string, string> => {
-    try {
-      const value = JSON.parse(readFileSync(deps.bindingsFile, 'utf8')) as unknown
-      if (!isRecord(value)) return {}
-      const out: Record<string, string> = {}
-      for (const [key, entry] of Object.entries(value)) if (typeof entry === 'string' && entry !== '') out[key] = entry
-      return out
-    } catch {
-      return {}
-    }
-  }
 
   const matters = new Map<string, MatterState>()
 
@@ -312,7 +301,9 @@ export function createClarifications(deps: ClarificationsDeps): ClarificationsSt
   return {
     async read(input) {
       const state = stateOf(input.matterRef)
-      const sessionId = readBindings()[input.matterRef]
+      const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+      if (bindings.state === 'unreadable') return emptyStatus('unavailable', 'session-bindings-unreadable', input.matterRef)
+      const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
       if (sessionId === undefined) return emptyStatus('no-session', null, input.matterRef)
 
       let answer: unknown
@@ -403,7 +394,9 @@ export function createClarifications(deps: ClarificationsDeps): ClarificationsSt
 
     async answer(input) {
       const state = stateOf(input.matterRef)
-      const sessionId = readBindings()[input.matterRef]
+      const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+      if (bindings.state === 'unreadable') return { state: 'refused', code: 'session-bindings-unreadable' }
+      const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
       if (sessionId === undefined) return { state: 'refused', code: 'clarification-no-session' }
       const key = `${sessionId}:${input.requestId}`
 

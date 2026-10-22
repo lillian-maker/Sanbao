@@ -10,7 +10,6 @@
  *   with its reason (US-184), so the rail keeps its scene instead of collapsing to a blank.
  * - Hover shows nothing remote: every effect here is an explicit read.
  */
-import { readFileSync } from 'node:fs'
 
 import type {
   SessionAnchorListOutcome,
@@ -21,6 +20,7 @@ import type {
 import type { BridgeCaller } from './workspace-adoption.js'
 import { runsOfRecords } from './session-history.js'
 import { readRunList, readTargetRun, type RunWindow } from './session-run-window.js'
+import { readSessionBindings } from './session-bindings.js'
 
 const PAGE_MESSAGES = 400
 const MAX_ANCHORS = 50
@@ -62,17 +62,6 @@ export interface SessionAnchorsStore {
 }
 
 export function createSessionAnchors(deps: SessionAnchorsDeps): SessionAnchorsStore {
-  const readBindings = (): Record<string, string> => {
-    try {
-      const value = JSON.parse(readFileSync(deps.bindingsFile, 'utf8')) as unknown
-      if (!isRecord(value)) return {}
-      const out: Record<string, string> = {}
-      for (const [key, entry] of Object.entries(value)) if (typeof entry === 'string' && entry !== '') out[key] = entry
-      return out
-    } catch {
-      return {}
-    }
-  }
 
   let state: {
     matterRef: string
@@ -86,7 +75,9 @@ export function createSessionAnchors(deps: SessionAnchorsDeps): SessionAnchorsSt
 
   return {
     async read(input) {
-      const sessionId = readBindings()[input.matterRef]
+      const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+      if (bindings.state === 'unreadable') return { state: 'unavailable', code: 'session-bindings-unreadable' }
+      const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
       if (sessionId === undefined) return { state: 'no-session' }
       // 纯历史接点：只有 session/page（读锚点不激活执行、不整段载入正文）。
       const listed = await readRunList({ callBridge: deps.callBridge }, {
@@ -107,7 +98,9 @@ export function createSessionAnchors(deps: SessionAnchorsDeps): SessionAnchorsSt
     },
 
     async locate(input) {
-      const sessionId = readBindings()[input.matterRef]
+      const bindings = readSessionBindings({ bindingsFile: deps.bindingsFile })
+      if (bindings.state === 'unreadable') return { state: 'missing', runSeq: input.runSeq, code: 'session-bindings-unreadable' }
+      const sessionId = bindings.state === 'read' ? bindings.bindings[input.matterRef] : undefined
       if (sessionId === undefined) return { state: 'no-session' }
       // 定位=对目标运行一次有界窗口读（US-184：不可读=missing+原因，保现场不空白）。
       if (state === null || state.matterRef !== input.matterRef || state.sessionId !== sessionId) {
