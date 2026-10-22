@@ -2697,15 +2697,38 @@ export function renderSageDocument(): string {
     }
 
     // 032 的动作：方案与步骤执行、退出检查与引导。接受方案与引导均零派发。
+    /** Returns a named notice when the service refuses, null when it accepted — same contract as
+     *  postActionItem. Every refusal this route can answer (plan-title-invalid,
+     *  plan-steps-invalid, plans-full, plan-not-found) used to be dropped on the floor here,
+     *  so the user saw nothing, assumed the click missed, and clicked again. */
     async function postPlan(body) {
+      let notice = null;
       try {
-        await fetchWithinDeadline('/.sage/plans', {
+        const response = await fetchWithinDeadline('/.sage/plans', {
           method: 'POST',
           headers: { 'content-type': 'application/json' },
           body: JSON.stringify(body),
         });
-      } catch { /* state 轮询兜底 */ }
+        if (!response.ok) {
+          // A transport denial carries an empty body (413 over the 4 KiB action cap), so the
+          // status is the only fact there is to report.
+          notice = '方案请求未被接受（HTTP ' + String(response.status) + '）——检查内容是否过长。';
+        } else {
+          const payload = await response.json();
+          const code = payload !== null && typeof payload === 'object' && typeof payload.code === 'string' ? payload.code : null;
+          if (payload !== null && typeof payload === 'object' && payload.state === 'refused' && code !== null) {
+            notice = code === 'plan-title-invalid' ? '方案标题不合要求：不能为空，且不超过 200 字。'
+              : code === 'plan-steps-invalid' ? '步骤不合要求：需要 1–12 条，每条不超过 200 字（每行一条）。'
+                : code === 'plans-full' ? '这个事项的方案已达上限（64 条）。'
+                  : code === 'plan-not-found' ? '这个方案已不存在：可能已被删除，刷新后再看。'
+                    : '方案操作被拒绝（' + code + '）。';
+          }
+        }
+      } catch {
+        notice = '方案请求失败：这次请求没有完成。';
+      }
       queueMicrotask(() => { void refresh(); });
+      return notice;
     }
 
     // Batch 19 / P3（ADR-0261）：方案卡归 React 区域。四个动作经下行桥暴露在这里：
@@ -2713,15 +2736,18 @@ export function renderSageDocument(): string {
     async function createPlan(title, stepsText) {
       const matterRef = selectedMatterRef();
       const planTitle = typeof title === 'string' ? title.trim() : '';
+      // ESCAPING IS LOAD-BEARING: this file is one big template literal, so the emitted script
+      // only gets the newline escape when the source carries two backslashes. One backslash here
+      // evaluates to a literal newline while the template is built, which would put a raw line
+      // break inside a string literal in the generated script — a syntax error, not a bug fix.
       const steps = typeof stepsText === 'string' ? stepsText.split('\\n').map((line) => line.trim()).filter((line) => line !== '') : [];
       if (matterRef === '') return '先在「事项 ↔ 工作区关联」里选好事项：方案属于某个事项。';
       if (planTitle === '' || steps.length === 0) return '方案要有一个标题和至少一条步骤（每行一条）。';
-      await postPlan({ action: 'create', matterRef, title: planTitle, steps });
-      return null;
+      return postPlan({ action: 'create', matterRef, title: planTitle, steps });
     }
 
     function acceptPlan(planId) {
-      if (typeof planId !== 'string' || planId === '') return Promise.resolve();
+      if (typeof planId !== 'string' || planId === '') return Promise.resolve(null);
       return postPlan({ action: 'accept', planId });
     }
 

@@ -24,7 +24,7 @@ interface RegionSink {
 
 interface LegacyActionsShape {
   createPlan?: (title: string, stepsText: string) => Promise<string | null>
-  acceptPlan?: (planId: string) => Promise<void>
+  acceptPlan?: (planId: string) => Promise<string | null>
   prepareStep?: (planId: string, stepNo: number) => Promise<{ kind: string, card?: unknown, notice?: string }>
   executeStep?: (planId: string, stepNo: number, confirmationId: string) => Promise<{ kind: string, run?: unknown, notice?: string }>
 }
@@ -141,6 +141,41 @@ describe('plan region bridge (batch 19)', () => {
     await page.settle()
     expect(page.requests[1]).toEqual({ path: '/.sage/plans', body: { action: 'accept', planId: 'plan-1' } })
     expect(page.requests).toHaveLength(2)
+  })
+
+  /**
+   * The refusals this route can answer used to be dropped: postPlan awaited the fetch and read
+   * nothing, so a plan-steps-invalid looked exactly like a click that missed. These pin that a
+   * refusal now reaches the caller as text, and that an accepted create still answers null.
+   */
+  it('surfaces a refused create as named text instead of returning null', async () => {
+    const answers: unknown[] = [
+      { state: 'refused', code: 'plan-steps-invalid' },
+      { state: 'refused', code: 'plans-full' },
+      { state: 'refused', code: 'plan-not-found' },
+      { plans: plansRead },
+    ]
+    const page = await bootSagePage(
+      statePayload({
+        workspaces,
+        plans: plansRead,
+        matterLinks: { state: 'read', links: [{ matterRef: 'matter:1', workspaceRef: 'ws-1', workspacePath: '/Users/someone/project', linkedAt: 'x', isDefault: true }], trail: [] },
+      }),
+      { '/.sage/plans': () => answers.shift() },
+    )
+    setLinkSelection('matter:1', 'ws-1')
+    const actions = legacyActions()
+
+    const stepsNotice = await actions.createPlan!('上架方案', '备料')
+    await page.settle()
+    expect(stepsNotice).toContain('步骤不合要求')
+    expect(stepsNotice).toContain('1–12')
+
+    expect(await actions.createPlan!('上架方案', '备料')).toContain('已达上限')
+    expect(await actions.acceptPlan!('plan-1')).toContain('已不存在')
+
+    // An accepted create still answers null — the notice channel must not invent one.
+    expect(await actions.createPlan!('上架方案', '备料')).toBeNull()
   })
 
   it('prepares the single card and executes with the credential through exact bodies', async () => {
