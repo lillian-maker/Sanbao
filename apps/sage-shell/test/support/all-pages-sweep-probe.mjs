@@ -147,10 +147,14 @@ let window
  * `target` stays mutable so the window can be wired later; `destroy` tolerates it being absent.
  */
 let target
+/** How many responses the observer actually saw. Zero means the instrument is blind, and the
+ *  `failedRoutes` assertion cannot fire — that must be a failure, not a pass. */
+let observedResponses = 0
 function finish(code, extra) {
   Object.assign(evidence, extra)
   evidence.finishedAt = new Date().toISOString()
   evidence.outcome = code === 0 ? 'ok' : 'not-ok'
+  evidence.observedResponses = observedResponses
   return exitProbe({
     writeStdout: () => process.stdout.write(RESULT_PREFIX + JSON.stringify(evidence) + '\n'),
     writeFiles: () => {
@@ -172,11 +176,25 @@ function observe(productWindow) {
   target = productWindow
   // Read every `/.sage/*` response the renderer issues without altering any of them. The
   // listener reads the request URL and the status only; it never rewrites a body.
-  productWindow.webContents.session.webRequest.onCompleted({ urls: ['*://*/*'] }, (details) => {
+  //
+  // CDP, not `session.webRequest`. Measured 2026-10-23 on this build: with the webRequest
+  // listener installed, `onBeforeRequest`/`onCompleted` fired **zero** times during a full
+  // 11-page walk while CDP saw 58 responses, all on `dsh-app:`. The shell serves the renderer
+  // over a privileged custom scheme, and webRequest's URL filter does not match it — so every
+  // `failedRoutes` assertion in this file was dead code that could never fire.
+  // `Network.responseReceived` carries the status code, which is all this needs.
+  productWindow.webContents.debugger.attach('1.3')
+  void productWindow.webContents.debugger.sendCommand('Network.enable')
+  productWindow.webContents.debugger.on('message', (_event, method, params) => {
+    if (method !== 'Network.responseReceived') return
+    const url = params?.response?.url
+    if (typeof url !== 'string') return
     try {
-      const url = new URL(details.url)
-      if (!url.pathname.startsWith('/.sage/')) return
-      record(url.pathname, details.statusCode)
+      const parsed = new URL(url)
+      observedResponses += 1
+      if (!parsed.pathname.startsWith('/.sage/')) return
+      const status = typeof params?.response?.status === 'number' ? params.response.status : 0
+      record(parsed.pathname, status)
     } catch {
       // A malformed URL is not this probe's finding; the renderer already logged it.
     }

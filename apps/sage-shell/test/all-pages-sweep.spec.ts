@@ -49,6 +49,7 @@ interface SweepResult {
   readonly pages: readonly SweepPage[]
   readonly badPages?: readonly string[]
   readonly consoleErrors: readonly string[]
+  readonly observedResponses: number
   readonly error?: string
   readonly watchdog?: boolean
 }
@@ -153,6 +154,18 @@ describe('P0 all-pages sweep', () => {
       const written = JSON.parse(readFileSync(join(out, 'all-pages-sweep-result.json'), 'utf8')) as SweepResult
       expect(written.pages.length).toBe(EXPECTED_PAGES.length)
       expect(written.outcome).toBe(result.outcome)
+
+      // The instrument must not be blind. `failedRoutes` is derived from what the observer saw;
+      // an observer that saw NOTHING produces an empty list for every page, which is
+      // indistinguishable from "no page failed" and makes every route assertion below dead code.
+      // Measured 2026-10-23: `session.webRequest` fired 0 times across the whole walk while CDP
+      // saw 58 responses on `dsh-app:` — the shell's privileged custom scheme is not matched by
+      // webRequest's URL filter. A zero here is the failure this assertion exists for.
+      expect(result.observedResponses, `${diagnostics}\nthe observer saw no responses at all`).toBeGreaterThan(0)
+      // The renderer's boot necessarily reads at least these before any page can draw.
+      const bootRoutes = result.pages.flatMap((page) => page.routes.map((route) => route.pathname))
+      expect(bootRoutes).toContain('/.sage/bootstrap')
+      expect(bootRoutes).toContain('/.sage/state')
 
       // `code` is the probe's verdict: 0 when no page failed, 1 when some did. Both are
       // determinate, so assert the agreement rather than a fixed value — a fresh trial root is
