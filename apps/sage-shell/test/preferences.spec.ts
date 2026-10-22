@@ -116,6 +116,42 @@ describe('the preference record', () => {
     expect(store.snapshot(false).requested.fontStyle).toBe('sans')
     expect(store.snapshot(false).savedAt).toBeNull()
   })
+
+  it('refuses to save over a record it could not read, and leaves that record byte-identical', async () => {
+    // The data-loss shape: a one-field patch is written back as the WHOLE record, so merging it
+    // onto "defaults because the read failed" would persist the defaults over the user's real
+    // values. The refusal is the fix; the byte check is what proves nothing was rewritten.
+    const { dir } = await fresh()
+    const { writeFileSync, readFileSync } = await import('node:fs')
+    const file = join(dir, 'display.prefs')
+    const corrupt = 'this is not a sealed record'
+    writeFileSync(file, corrupt, { mode: 0o600 })
+    const before = readFileSync(file)
+
+    const store = createPreferences({ file, now: () => '2026-10-02T12:00:10.000Z', randomKey: () => randomBytes(32) })
+    const snapshot = store.snapshot(false)
+    // Unreadable is its own state, not "never saved".
+    expect(snapshot.readState).toBe('unreadable')
+    expect(snapshot.savedAt).toBeNull()
+
+    expect(store.save({ theme: 'dark' }, false)).toBeUndefined()
+    expect(readFileSync(file)).toEqual(before)
+    expect(store.snapshot(false).readState).toBe('unreadable')
+  })
+
+  it('keeps the three read outcomes distinct: absent, read, unreadable', async () => {
+    const { store, dir } = await fresh()
+    // absent: nothing written yet.
+    expect(store.snapshot(false).readState).toBe('absent')
+    // read: a confirmed save produces a trustworthy record.
+    expect(store.save({ theme: 'dark' }, false)).not.toBeUndefined()
+    expect(store.snapshot(false).readState).toBe('read')
+    expect(store.snapshot(false).savedAt).not.toBeNull()
+    // unreadable: the file exists but cannot be trusted (here: truncated to a non-record).
+    const { writeFileSync } = await import('node:fs')
+    writeFileSync(join(dir, 'display.prefs'), 'garbage', { mode: 0o600 })
+    expect(store.snapshot(false).readState).toBe('unreadable')
+  })
 })
 
 describe('the two entries share one value — eight items (US-108/220/221)', () => {

@@ -28,6 +28,16 @@ export interface PreferencesSnapshot {
   readonly systemDark: boolean | null
   /** Theme and density apply live; the remaining six values are persisted for later RUNTIME-03 slices. */
   readonly applies: 'live'
+  /**
+   * Which of the three read outcomes produced this snapshot.
+   *
+   * `absent` and `read` are the states the surface has always shown. `unreadable` means the record
+   * EXISTS but could not be trusted (seal failure, version mismatch, oversize, unparseable). It must
+   * not read as "never saved": `requested` then carries the defaults only because there is nothing
+   * better to render, and a save on top of it would persist those defaults over the user's real
+   * values — which is the data loss this field exists to stop.
+   */
+  readonly readState: 'absent' | 'read' | 'unreadable'
 }
 
 export interface PreferencesStoreDeps {
@@ -71,32 +81,60 @@ export function createPreferences(deps: PreferencesStoreDeps): PreferencesStore 
     randomKey: deps.randomKey,
   })
 
-  const read = (): { values: PreferenceValues, savedAt: string | null } => {
-    if (!existsSync(deps.file)) return { values: DEFAULTS, savedAt: null }
+  /**
+   * Three outcomes, not two.
+   *
+   * The old shape folded five different facts into one: file absent (75), oversize (77), seal
+   * failure (79), version/shape mismatch (81), and any thrown read (83). All returned
+   * `{ values: DEFAULTS, savedAt: null }` — indistinguishable from "the user never saved". That is
+   * not just a missing message: `save()` merges a one-field patch onto this record and writes the
+   * whole thing back, so a single changed preference would persist DEFAULTS over the other seven.
+   */
+  const read = (): { values: PreferenceValues, savedAt: string | null, readState: 'absent' | 'read' | 'unreadable' } => {
+    // Only "the file does not exist" is genuinely the default state. Everything else is a record
+    // that exists and could not be trusted.
+    if (!existsSync(deps.file)) return { values: DEFAULTS, savedAt: null, readState: 'absent' }
     try {
-      if (statSync(deps.file).size > 64 * 1024) return { values: DEFAULTS, savedAt: null }
+      // A v2 record is eight short strings plus two scalars; 64 KiB is already far beyond any
+      // legitimate size, so an oversize file is a corrupt file, not an empty one.
+      if (statSync(deps.file).size > 64 * 1024) return { values: DEFAULTS, savedAt: null, readState: 'unreadable' }
       const opened = sealer.open(readFileSync(deps.file))
-      if (opened === null || typeof opened !== 'object' || Array.isArray(opened)) return { values: DEFAULTS, savedAt: null }
+      if (opened === null || typeof opened !== 'object' || Array.isArray(opened)) {
+        return { values: DEFAULTS, savedAt: null, readState: 'unreadable' }
+      }
       const record = opened as Record<string, unknown>
-      if (record.schemaVersion !== FILE_VERSION || typeof record.savedAt !== 'string') return { values: DEFAULTS, savedAt: null }
-      return { values: readValues(record.values), savedAt: record.savedAt }
+      // A record written by an older build is still the user's record: it must not be treated as
+      // "nothing saved", or the next save would replace it wholesale.
+      if (record.schemaVersion !== FILE_VERSION || typeof record.savedAt !== 'string') {
+        return { values: DEFAULTS, savedAt: null, readState: 'unreadable' }
+      }
+      return { values: readValues(record.values), savedAt: record.savedAt, readState: 'read' }
     } catch {
-      return { values: DEFAULTS, savedAt: null }
+      return { values: DEFAULTS, savedAt: null, readState: 'unreadable' }
     }
   }
 
-  const snapshotOf = (record: { values: PreferenceValues, savedAt: string | null }, systemDark: boolean | null): PreferencesSnapshot => ({
+  const snapshotOf = (
+    record: { values: PreferenceValues, savedAt: string | null, readState: 'absent' | 'read' | 'unreadable' },
+    systemDark: boolean | null,
+  ): PreferencesSnapshot => ({
     requested: record.values,
     savedAt: record.savedAt,
     effectiveTheme: resolveTheme(record.values, systemDark),
     systemDark,
     applies: 'live',
+    readState: record.readState,
   })
 
   return {
     snapshot: (systemDark) => snapshotOf(read(), systemDark),
     save(patch, systemDark) {
       const current = read()
+      // Refuse rather than merge. A one-field patch is written back as the WHOLE record, so
+      // building it on a record we could not read would persist the defaults over the user's other
+      // seven values — the real preferences would be gone, silently, on the first save after a
+      // corrupt read. A refusal keeps the stored value (the surface already reverts on undefined).
+      if (current.readState === 'unreadable') return undefined
       const values = readValues({ ...current.values, ...patch })
       const savedAt = deps.now()
       try {
@@ -108,7 +146,7 @@ export function createPreferences(deps: PreferencesStoreDeps): PreferencesStore 
         // A failed write must not read back as saved: the surface reverts to the stored value.
         return undefined
       }
-      return snapshotOf({ values, savedAt }, systemDark)
+      return snapshotOf({ values, savedAt, readState: 'read' }, systemDark)
     },
   }
 }

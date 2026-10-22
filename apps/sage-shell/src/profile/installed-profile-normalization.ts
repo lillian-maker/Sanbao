@@ -297,9 +297,12 @@ export function removeExactPnpmInstallerArtifacts(
  * A profile whose install produced no `node_modules` has nothing to normalize and is left alone.
  * That is a real case, not a convenience: `materializeProfile` accepts an injected `install`
  * (tests, and the packaging chain), and an injected install may legitimately only write owned
- * profile files. Skipping is not a swallowed failure — the install's own outcome is verified by
- * the caller (`assertOwnedFilesMatch`), and the two steps below stay strict about what they do
- * find.
+ * profile files. Skipping is not a swallowed failure, because skipping here does not let an
+ * empty root through: the attestation that runs next (`createRuntimeArtifactAttestation`) refuses
+ * a missing `node_modules` with `artifact-root-missing` and an empty one with
+ * `artifact-root-empty`, so such a root is never activated. (`assertOwnedFilesMatch` is NOT that
+ * guard — it only re-hashes the owned seed/host/composed files and never looks at `node_modules`.)
+ * The two steps below stay strict about what they do find.
  */
 export function normalizeInstalledProfile(
   nodeModules: string,
