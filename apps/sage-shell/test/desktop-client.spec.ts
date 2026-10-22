@@ -43,6 +43,9 @@ describe('desktop service response classification', () => {
       // a renderer that cannot tell "drafts unavailable" from "no slot" would draw an empty
       // draft list for a read that never happened.
       drafts: { state: 'unavailable', drafts: [], code: null },
+      // The edit-draft shelf rides the state read too. Main scopes it to the active matter,
+      // so `unavailable` here means "no matter selected or no port", never "no drafts".
+      editDrafts: { state: 'unavailable', drafts: [] },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       monitor: {
         state: 'unavailable',
@@ -257,6 +260,9 @@ describe('desktop service response classification', () => {
       // a renderer that cannot tell "drafts unavailable" from "no slot" would draw an empty
       // draft list for a read that never happened.
       drafts: { state: 'unavailable', drafts: [], code: null },
+      // The edit-draft shelf rides the state read too. Main scopes it to the active matter,
+      // so `unavailable` here means "no matter selected or no port", never "no drafts".
+      editDrafts: { state: 'unavailable', drafts: [] },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       monitor: {
         state: 'unavailable',

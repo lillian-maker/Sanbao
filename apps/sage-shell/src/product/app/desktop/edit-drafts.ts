@@ -483,3 +483,34 @@ export async function prepareDesktopWriteback(draftId: string): Promise<DesktopP
     return { kind: 'unknown' }
   }
 }
+
+/**
+ * The `editDrafts` slot of `/.sage/state`.
+ *
+ * Main filters this slot by the caller's active matter (see `edit-drafts.ts` `list`), so what
+ * arrives here is already scoped. The renderer still validates it field by field: a malformed
+ * row is dropped with the whole slot, never rendered half-read.
+ *
+ * Three states, kept distinct on purpose:
+ *   read        — the list is the truth, including "zero drafts"
+ *   unavailable — either the assembly has no port, or no matter is selected. NOT "no drafts".
+ */
+export interface DesktopEditDraftSlot {
+  readonly state: 'read' | 'unavailable'
+  readonly drafts: readonly DesktopEditDraft[]
+}
+
+function parseEditDraftSlot(input: unknown): DesktopEditDraftSlot | null {
+  if (!isRecord(input)) return null
+  if (input.state !== 'read' && input.state !== 'unavailable') return null
+  if (!Array.isArray(input.drafts)) return null
+  const drafts: DesktopEditDraft[] = []
+  for (const candidate of input.drafts) {
+    const parsed = parseDraftView(candidate)
+    if (parsed === null) return null
+    drafts.push(parsed)
+  }
+  return { state: input.state, drafts }
+}
+
+export { parseEditDraftSlot }

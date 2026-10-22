@@ -1,5 +1,6 @@
 import { SAGE_BOOTSTRAP_PATH, SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from './session.js'
+import { parseEditDraftSlot, type DesktopEditDraftSlot } from './edit-drafts.js'
 
 export type DesktopRead =
   | { readonly kind: 'blocked'; readonly code: string }
@@ -28,6 +29,8 @@ export type DesktopRead =
       /** Ticket 003: the device draft slot. Carried so the workspace page can list drafts and
        *  offer the one legal cancel (an open, still-pending creation attempt). */
       readonly drafts?: DesktopDrafts
+      /** Ticket 027: the matter edit-draft shelf. Main already scopes it to the active matter. */
+      readonly editDrafts?: DesktopEditDraftSlot
     }
 
 /** ADR-0312: one settings leaf as the desktop renders it — title + honest state + where the fact
@@ -420,6 +423,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const matterAdmin = parseMatterAdmin(input.matterAdmin)
   const matterGroups = parseMatterGroups(input.matterGroups)
   const drafts = parseDrafts(input.draft)
+  const editDrafts = parseEditDraftSlot(input.editDrafts)
   const readout = isRecord(input.readout) ? input.readout : null
   const readoutKnowledge = parseReadoutKnowledge(readout === null ? null : readout.knowledge)
   return {
@@ -437,6 +441,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(matterAdmin === null ? {} : { matterAdmin }),
     ...(matterGroups === null ? {} : { matterGroups }),
     ...(drafts === null ? {} : { drafts }),
+    ...(editDrafts === null ? {} : { editDrafts }),
   }
 }
 

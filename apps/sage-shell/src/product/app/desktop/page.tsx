@@ -35,6 +35,7 @@ import { observeDesktopArtifacts, type DesktopObserveOutcome } from './run-log.j
 import { openDesktopExternalLink } from './governance.js'
 import { createDesktopPlan, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
 import { mutateDesktopWorkspace } from './workspace-mutations.js'
+import { EditDraftsSection } from './edit-drafts-view.js'
 import { pickDesktopAttachments } from './attachments.js'
 import {
   clearDesktopInput,
@@ -675,6 +676,9 @@ function WorkspacePage({ state, retry, refreshNow, navigate }: {
       refresh={retry} />
     <DraftSection
       {...(state.kind === 'read' && state.drafts !== undefined ? { drafts: state.drafts } : {})}
+      {...(refreshNow === undefined ? {} : { onChanged: refreshNow })} />
+    <EditDraftsSection
+      {...(state.kind === 'read' && state.editDrafts !== undefined ? { slot: state.editDrafts } : {})}
       {...(refreshNow === undefined ? {} : { onChanged: refreshNow })} />
     {adoptNotice !== '' && <p className="workspace-note workspace-adopt-note" role="status">{adoptNotice}</p>}
     <button className="text-button" onClick={() => navigate('新任务')}>返回任务输入</button>
