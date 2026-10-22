@@ -39,6 +39,10 @@ describe('desktop service response classification', () => {
       matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
       matterAdmin: { state: 'unavailable', entries: [], trail: [], rename: null, batch: null },
       matterGroups: { state: 'unavailable', code: 'matter-groups-unavailable', groups: [], trail: [], rename: null, batch: null },
+      // The device draft slot rides the state read. It stays explicit rather than omitted:
+      // a renderer that cannot tell "drafts unavailable" from "no slot" would draw an empty
+      // draft list for a read that never happened.
+      drafts: { state: 'unavailable', drafts: [], code: null },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       monitor: {
         state: 'unavailable',
@@ -249,6 +253,10 @@ describe('desktop service response classification', () => {
       matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
       matterAdmin: { state: 'unavailable', entries: [], trail: [], rename: null, batch: null },
       matterGroups: { state: 'unavailable', code: 'matter-groups-unavailable', groups: [], trail: [], rename: null, batch: null },
+      // The device draft slot rides the state read. It stays explicit rather than omitted:
+      // a renderer that cannot tell "drafts unavailable" from "no slot" would draw an empty
+      // draft list for a read that never happened.
+      drafts: { state: 'unavailable', drafts: [], code: null },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       monitor: {
         state: 'unavailable',
