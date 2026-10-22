@@ -104,7 +104,7 @@ export type DraftCallerScope =
 export interface EditDraftsStore {
   /** Ownership facts only — never text, never a path, never the source snapshot. */
   readonly scopeOf: (draftId: string) => EditDraftScope | undefined
-  readonly list: () => EditDraftStatus
+  readonly list: (caller?: DraftCallerScope) => EditDraftStatus
   readonly create: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreateOutcome>
   readonly prepareCreate: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreatePreparation>
   readonly update: (request: { readonly draftId: string, readonly proposedText: string, readonly caller?: DraftCallerScope }) => EditDraftUpdateOutcome
@@ -332,7 +332,25 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
 
   return {
     scopeOf,
-    list: () => ({ state: 'read', drafts: records.map(view) }),
+    /**
+     * The state slot's read. Matter-scoped on the same three-way rule as the write gate:
+     *
+     *   no-context → every record (fixture and test wiring has no matter concept)
+     *   matter     → only that matter's records
+     *   no-matter  → `unavailable`, never the full list
+     *
+     * The view carries `matterRef` and `proposedText`, so returning every record while one
+     * matter is selected published the *text* of other matters' drafts to the renderer. The
+     * `scopedOr` guard added earlier only covered the inactive case; an active context still
+     * read the whole shelf.
+     */
+    list: (caller: DraftCallerScope = { kind: 'no-context' }) => {
+      if (caller.kind === 'no-matter') return { state: 'unavailable' as const, drafts: [] }
+      const rows = caller.kind === 'no-context'
+        ? records
+        : records.filter((record) => record.matterRef === caller.matterRef)
+      return { state: 'read' as const, drafts: rows.map(view) }
+    },
     prepareCreate,
     async create(request) {
       const preparation = await prepareCreate(request)

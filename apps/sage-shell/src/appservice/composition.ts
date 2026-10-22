@@ -208,7 +208,7 @@ export interface ServiceOptions {
   readonly sideChatRead?: (request: { readonly sideChatId: string }) => Promise<SideChatReadOutcome>
   readonly sideChatReturn?: (request: { readonly sideChatId: string, readonly text: string }) => Promise<SideChatReturnOutcome>
   /** Ticket 027: matter edit drafts over adopted-workspace files — view + five acts. */
-  readonly editDrafts?: () => EditDraftStatus
+  readonly editDrafts?: (caller?: DraftCallerScope) => EditDraftStatus
   readonly editDraftPrepareCreate?: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreatePreparation>
   readonly editDraftUpdate?: (request: { readonly draftId: string, readonly proposedText: string, readonly caller?: DraftCallerScope }) => EditDraftUpdateOutcome
   readonly editDraftDiff?: (request: { readonly draftId: string, readonly caller?: DraftCallerScope }) => Promise<EditDraftDiffOutcome>
@@ -729,10 +729,14 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         feedback: options.feedback?.() ?? { state: 'read' as const, receipts: [] },
         matterList: options.matterList?.() ?? { state: 'unavailable' as const, code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
         sideChats: scopedOr(options.sideChats, { state: 'unavailable' as const, code: 'side-chat-unavailable', items: [] }),
-        // Matter-scoped like its siblings. Without the guard this slot answered every matter's
-        // drafts while the context was inactive — the view carries `matterRef` and
-        // `proposedText`, so the state read was a cross-matter content leak, not a listing.
-        editDrafts: scopedOr(options.editDrafts, { state: 'unavailable' as const, drafts: [] }),
+        // Matter-scoped on the same three-way rule as the write gate (`callerScope()`):
+        // no-context reads every record (fixture/test wiring), a selected matter reads only its
+        // own, and a context with no matter reads nothing. The view carries `matterRef` and
+        // `proposedText`, so handing back every record while one matter is selected published
+        // other matters' draft *text* — a content leak, not a listing.
+        editDrafts: callerScope().kind === 'no-matter'
+          ? { state: 'unavailable' as const, drafts: [] }
+          : (options.editDrafts?.(callerScope()) ?? { state: 'unavailable' as const, drafts: [] }),
         actionItems: options.actionItems?.() ?? { state: 'unavailable' as const, items: [], corrections: [] },
         projects: options.projects?.() ?? { state: 'unavailable' as const, projects: [], trail: [] },
         matterAdmin: options.matterAdmin?.() ?? { state: 'unavailable' as const, entries: [], trail: [], rename: null, batch: null },

@@ -16,6 +16,7 @@ import type { ProjectionReadOperation, ProjectionReadScope } from '../appservice
 import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'
 import type { CommandPipelinePorts, SageDispatchIntent } from '../appservice/command-contracts.js'
 import type { ActionConfirmationsWiring } from '../appservice/action-confirmations.js'
+import type { DraftCallerScope } from './edit-drafts.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
 import type { IdentityPolicyResolution } from '../security/identity-policy.js'
 import type { OidcAdapter } from './oidc-adapter.js'
@@ -278,7 +279,7 @@ export interface SageAppServiceOptions {
   readonly actionConfirmations?: ActionConfirmationsWiring
   /** Ticket 027: matter edit drafts — the view and the five acts; absent keeps the family at
    *  its honest 'edit-draft-unavailable' refusal instead of pretending an empty shelf. */
-  readonly editDrafts?: () => EditDraftStatus
+  readonly editDrafts?: (caller?: DraftCallerScope) => EditDraftStatus
   readonly editDraftPrepareCreate?: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreatePreparation>
   readonly editDraftUpdate?: (request: { readonly draftId: string, readonly proposedText: string }) => EditDraftUpdateOutcome
   readonly editDraftDiff?: (request: { readonly draftId: string }) => Promise<EditDraftDiffOutcome>
