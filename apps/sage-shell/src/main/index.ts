@@ -1,6 +1,7 @@
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, readFileSync } from 'node:fs'
+import type { DraftGate } from './draft-store.js'
 import { readSessionBindings } from './session-bindings.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'
 import { readdir, realpath, readFile, stat, access } from 'node:fs/promises'
@@ -416,11 +417,14 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     randomKey: () => randomBytes(32),
   })
   const signedIn = (): boolean => vault.status() === 'signed-in'
-  const toDraftStatus = (gate: { readonly state: 'locked' } | { readonly state: 'ready', readonly drafts: readonly DraftRecord[] }): DraftStatus =>
+  const toDraftStatus = (gate: DraftGate): DraftStatus =>
     gate.state === 'locked'
       ? { state: 'locked' as const, drafts: [] }
       : {
-          state: 'unlocked' as const,
+          // ADR-0392: an unreadable draft file keeps the readable drafts visible — they are real —
+          // but the status stops claiming to be the complete set, and carries the named cause.
+          state: gate.state === 'unreadable' ? 'unavailable' as const : 'unlocked' as const,
+          ...(gate.state === 'unreadable' ? { code: gate.code } : {}),
           drafts: gate.drafts.map((draft) => ({
             draftId: draft.draftId,
             fields: draft.fields,

@@ -118,6 +118,27 @@ describe('conversion is gated, single-shot and receipt-bound', () => {
     expect(store.prepareConversion(draftId, true)).toMatchObject({ state: 'ready' })
   })
 
+  /**
+   * A draft file that exists and cannot be decrypted is not a missing draft. Answering `missing`
+   * invites the user to write the same work again — the exact double-entry this store exists to
+   * prevent — and it was what the code did before ADR-0392's three-state read.
+   */
+  it('answers unreadable rather than missing when the draft file cannot be decrypted', async () => {
+    const { store, dir } = await freshStore()
+    const { writeFileSync, readFileSync } = await import('node:fs')
+    const created = store.create('输入', true)
+    const draftId = created?.state === 'ready' ? created.drafts[0]!.draftId : ''
+    await fill(store, draftId)
+    const path = join(dir, `${draftId}.draft`)
+    const envelope = JSON.parse(readFileSync(path, 'utf8')) as Record<string, string>
+    envelope.data = Buffer.from('tampered').toString('base64')
+    writeFileSync(path, JSON.stringify(envelope))
+
+    expect(store.prepareConversion(draftId, true)).toEqual({ state: 'unreadable', code: 'draft-unreadable' })
+    // A genuinely absent draft still answers `missing` — the two must not collapse.
+    expect(store.prepareConversion('draft-00000000-0000-4000-8000-000000000000', true)).toEqual({ state: 'missing' })
+  })
+
   it('carries the confirmed fields, the optional single project, and only the selected fragments', async () => {
     const { store } = await freshStore()
     const created = store.create('未选前史：只留本地', true)
@@ -192,7 +213,7 @@ describe('the device lock (US-011)', () => {
     expect(draft?.history[0]?.text).toBe('本地草案正文：季度复盘细节')
   })
 
-  it('reads a record written by an earlier process, and treats a tampered one as absent', async () => {
+  it('reads a record written by an earlier process, and reports a tampered one as unreadable', async () => {
     const { store, dir } = await freshStore()
     const created = store.create('跨进程草案', true)
     const draftId = created?.state === 'ready' ? created.drafts[0]!.draftId : ''
@@ -206,13 +227,18 @@ describe('the device lock (US-011)', () => {
     const gate = reopened.list(true)
     expect(gate.state === 'ready' ? gate.drafts.map((draft) => draft.draftId) : []).toEqual([draftId])
 
-    // Tampering the ciphertext makes the record absent rather than partially adopted.
+    // Tampering the ciphertext makes the record unreadable — NOT absent. This assertion used to
+    // expect the draft to vanish from the list, which wrote the defect into the contract: the user
+    // saw "no drafts", concluded nothing had been saved, and wrote the same draft again.
     const path = join(dir, `${draftId}.draft`)
     const envelope = JSON.parse(await readFile(path, 'utf8')) as Record<string, string>
     envelope.data = Buffer.from('tampered').toString('base64')
     writeFileSync(path, JSON.stringify(envelope))
     const after = reopened.list(true)
-    expect(after.state === 'ready' ? after.drafts : ['x']).toEqual([])
+    expect(after.state).toBe('unreadable')
+    expect(after.state === 'unreadable' ? after.code : null).toBe('draft-unreadable')
+    // The unreadable file is still not partially adopted: no record is fabricated from it.
+    expect(after.state === 'unreadable' ? after.drafts : ['x']).toEqual([])
   })
 
   it('has no network dependency: nothing in the module can sync a draft', async () => {

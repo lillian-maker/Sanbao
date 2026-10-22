@@ -186,6 +186,7 @@ export interface SageAppServiceOptions {
   readonly draftUpdate?: SageAppServiceOptionsDraftUpdate
   readonly draftPrepareConversion?: (request: { readonly draftId: string }) =>
     { readonly state: 'locked' | 'missing' | 'incomplete' | 'already-converted' | 'attempt-pending' | 'attempt-dispatching' | 'attempt-unknown' }
+    | { readonly state: 'unreadable', readonly code: string }
     | { readonly state: 'ready', readonly request: DraftConversionRequest }
   readonly draftCommitConversion?: (request: { readonly draftId: string, readonly matterRef: string }) => void
   readonly draftSettleAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly matterRef: string }) => boolean

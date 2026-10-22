@@ -130,6 +130,7 @@ export interface ServiceOptions {
   /** Ticket 002: validate + build the custody action; a refusal never reaches the pipeline. */
   readonly draftPrepareConversion?: (request: { readonly draftId: string }) =>
     { readonly state: 'locked' | 'missing' | 'incomplete' | 'already-converted' | 'attempt-pending' | 'attempt-dispatching' | 'attempt-unknown' }
+    | { readonly state: 'unreadable', readonly code: string }
     | { readonly state: 'ready', readonly request: DraftConversionRequest }
   /** Ticket 002: record the custody receipt (the only place a matterRef is written). */
   readonly draftCommitConversion?: (request: { readonly draftId: string, readonly matterRef: string }) => void

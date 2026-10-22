@@ -79,6 +79,9 @@ export interface DraftConversionRequest {
 export type DraftGate =
   | { readonly state: 'locked' }
   | { readonly state: 'ready', readonly drafts: readonly DraftRecord[] }
+  /** ADR-0392: at least one draft file exists and could not be read. `drafts` is then NOT the
+   *  full set, so a caller must not present it as "these are your drafts". */
+  | { readonly state: 'unreadable', readonly drafts: readonly DraftRecord[], readonly code: string }
 
 export interface DraftStore {
   /** Every draft on this device, oldest first; locked says locked, never "no drafts". */
@@ -86,7 +89,7 @@ export interface DraftStore {
   readonly create: (rawInput: string, allowed: boolean) => DraftGate | undefined
   readonly update: (draftId: string, patch: { readonly fields?: Partial<DraftFields>, readonly clarification?: string, readonly selectedEntryIds?: readonly string[] }, allowed: boolean) => DraftGate | undefined
   /** Validate the draft and build the custody action; refuses without touching the custody side. */
-  readonly prepareConversion: (draftId: string, allowed: boolean) => { readonly state: 'locked' | 'missing' | 'incomplete' | 'already-converted' | 'attempt-pending' | 'attempt-dispatching' | 'attempt-unknown' } | { readonly state: 'ready', readonly request: DraftConversionRequest }
+  readonly prepareConversion: (draftId: string, allowed: boolean) => { readonly state: 'locked' | 'missing' | 'incomplete' | 'already-converted' | 'attempt-pending' | 'attempt-dispatching' | 'attempt-unknown' } | { readonly state: 'unreadable', readonly code: string } | { readonly state: 'ready', readonly request: DraftConversionRequest }
   /** Record the custody receipt; the only place a matterRef is written. */
   readonly commitConversion: (draftId: string, matterRef: string) => DraftRecord | undefined
   /** Late custody receipts may settle only the attempt they originally queried. */
@@ -249,12 +252,39 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
 
   const seal = (record: DraftRecord): Buffer => sealer.seal(record)
 
-  const open = (draftId: string): DraftRecord | undefined => {
-    if (!isDeviceDraftId(draftId)) return undefined
+  /**
+   * ADR-0392: the three states the write paths never needed and the two READ paths did.
+   *
+   * `open()` below collapses all of these to `undefined`, which is correct for a mutation (it
+   * cannot act on a record it cannot read) but wrong for a listing: a draft whose file exists and
+   * cannot be decrypted used to vanish from the device list, so the user saw "no drafts" and wrote
+   * the same one again. `prepareConversion` likewise answered `missing` — a claim about the draft
+   * — when the truth was a claim about the file.
+   */
+  type OpenDetail =
+    | { readonly state: 'absent' }
+    | { readonly state: 'read', readonly record: DraftRecord }
+    | { readonly state: 'unreadable', readonly code: 'draft-oversize' | 'draft-unreadable' }
+  const openDetail = (draftId: string): OpenDetail => {
+    if (!isDeviceDraftId(draftId)) return { state: 'absent' }
     const path = fileOf(draftId)
-    if (!existsSync(path)) return undefined
-    if (statSync(path).size > MAX_DRAFT_BYTES) return undefined
-    return parseRecord(sealer.open(readFileSync(path)))
+    if (!existsSync(path)) return { state: 'absent' }
+    let bytes: Buffer
+    try {
+      if (statSync(path).size > MAX_DRAFT_BYTES) return { state: 'unreadable', code: 'draft-oversize' }
+      bytes = readFileSync(path)
+    } catch {
+      return { state: 'unreadable', code: 'draft-unreadable' }
+    }
+    // A record that exists but does not decrypt is a fact about the FILE. There is no repair here
+    // and no write: this store only reports it.
+    const record = parseRecord(sealer.open(bytes))
+    return record === undefined ? { state: 'unreadable', code: 'draft-unreadable' } : { state: 'read', record }
+  }
+  /** The mutation view: anything short of a readable record means "cannot act". */
+  const open = (draftId: string): DraftRecord | undefined => {
+    const detail = openDetail(draftId)
+    return detail.state === 'read' ? detail.record : undefined
   }
 
   /** Enumerated only on the unlocked path: the locked gate never even lists the directory. */
@@ -276,12 +306,16 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
   const snapshot = (allowed: boolean): DraftGate => {
     if (!allowed) return { state: 'locked' }
     const drafts: DraftRecord[] = []
+    let unreadable: string | null = null
     for (const id of listIds()) {
-      const record = open(id)
-      if (record !== undefined) drafts.push(record)
+      const detail = openDetail(id)
+      if (detail.state === 'read') drafts.push(detail.record)
+      else if (detail.state === 'unreadable') unreadable ??= detail.code
     }
     drafts.sort((left, right) => left.createdAt === right.createdAt ? left.draftId.localeCompare(right.draftId) : left.createdAt.localeCompare(right.createdAt))
-    return { state: 'ready', drafts }
+    // The readable drafts still ride along — they are real. What must not happen is calling this
+    // set complete: the caller has to be able to say "some drafts could not be read".
+    return unreadable === null ? { state: 'ready', drafts } : { state: 'unreadable', drafts, code: unreadable }
   }
 
   return {
@@ -328,8 +362,12 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
     },
     prepareConversion(draftId, allowed) {
       if (!allowed) return { state: 'locked' }
-      const draft = open(draftId)
-      if (draft === undefined) return { state: 'missing' }
+      const detail = openDetail(draftId)
+      // A file that exists and cannot be decrypted is not a missing draft: answering `missing`
+      // invites the user to write it again, which is how the same work gets created twice.
+      if (detail.state === 'unreadable') return { state: 'unreadable', code: detail.code }
+      if (detail.state === 'absent') return { state: 'missing' }
+      const draft = detail.record
       // "重开不重复创建": a converted draft never reaches the custody side a second time.
       if (draft.status === 'converted') return { state: 'already-converted' }
       if (draft.attempt !== undefined && draft.attempt.state !== 'failed') return { state: `attempt-${draft.attempt.state}` }
