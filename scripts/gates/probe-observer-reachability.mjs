@@ -5,8 +5,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { blankStringsAndComments } from '../lib/strip-comments.mjs'
 
 export const PROBE_OBSERVER_ROOT = 'apps/sage-shell/test/support'
+export const ACTIVE_OBSERVER_FILES = new Set([
+  `${PROBE_OBSERVER_ROOT}/electron-caller-binding-probe.mjs`,
+])
 const PROBE_FILE = /^[^/]*probe[^/]*\.mjs$/u
 const REGISTRATION = /\b[A-Za-z_$][\w$]*\??\.webRequest\s*\.\s*on[A-Za-z]+\s*\(/gu
+const WEB_REQUEST_TOKEN = /\bwebRequest\b/gu
 
 export function collectProbeObserverSources(repoRoot) {
   const root = join(repoRoot, PROBE_OBSERVER_ROOT)
@@ -41,9 +45,13 @@ function callbackOf(code, registration) {
   const end = closingIndex(code, open, '(', ')')
   if (end < 0) return { body: '', after: code.length }
   if (/^\s*null\b/u.test(code.slice(open + 1, end))) return null
-  const arrow = [...code.slice(open + 1, end).matchAll(/=>\s*\{/gu)][0]
-  if (arrow === undefined) return { body: '', after: end + 1 }
-  const bodyStart = open + 1 + arrow.index + arrow[0].length - 1
+  const argumentsText = code.slice(open + 1, end)
+  const functionCallback = /\bfunction\s*\([^)]*\)\s*\{/u.exec(argumentsText)
+  const arrowCallback = /=>\s*\{/u.exec(argumentsText)
+  const callback = functionCallback !== null && (arrowCallback === null || functionCallback.index < arrowCallback.index)
+    ? functionCallback : arrowCallback
+  if (callback === null) return { body: '', after: end + 1 }
+  const bodyStart = open + 1 + callback.index + callback[0].length - 1
   const bodyEnd = closingIndex(code, bodyStart, '{', '}')
   return { body: bodyEnd < 0 || bodyEnd > end ? '' : code.slice(bodyStart + 1, bodyEnd), after: end + 1 }
 }
@@ -77,7 +85,7 @@ function hasPositiveAssertion(code, source, after) {
 }
 
 /** This proves a source-level nonzero guard, not that Electron calls the observer at runtime. */
-export function checkProbeObserverReachability({ files }) {
+export function checkProbeObserverReachability({ files, activeObserverFiles = new Set() }) {
   const probes = files.filter(({ path }) => path.startsWith(`${PROBE_OBSERVER_ROOT}/`)
     && PROBE_FILE.test(path.slice(PROBE_OBSERVER_ROOT.length + 1)) && !path.endsWith('.test.mjs'))
   if (probes.length === 0) return {
@@ -94,15 +102,46 @@ export function checkProbeObserverReachability({ files }) {
       continue
     }
     const code = blankStringsAndComments(text)
+    const occurrences = [...code.matchAll(WEB_REQUEST_TOKEN)]
+    const consumed = new Set()
+    let proved = 0
+    let active = 0
     for (const registration of code.matchAll(REGISTRATION)) {
+      const offset = registration[0].indexOf('webRequest')
+      consumed.add(registration.index + offset)
       const callback = callbackOf(code, registration)
       if (callback === null) continue // onXxx(null) removes a listener.
       registrations += 1
+      active += 1
       const sources = callbackSources(callback.body)
-      if (sources.size > 0 && [...sources].some((source) => hasPositiveAssertion(code, source, callback.after))) continue
+      if (sources.size > 0 && [...sources].some((source) => hasPositiveAssertion(code, source, callback.after))) {
+        proved += 1
+        continue
+      }
       failedFiles.add(path)
-      violations.push(`${path}: webRequest observer has no callback-owned positive count assertion; zero observations could pass as clean routes`)
+      const reason = sources.size === 0
+        ? 'unsupported callback or no callback-owned counter; cannot statically prove reachability'
+        : 'webRequest observer has no callback-owned positive count assertion; zero observations could pass as clean routes'
+      violations.push(`${path}: ${reason}`)
     }
+    for (const occurrence of occurrences) {
+      if (consumed.has(occurrence.index)) continue
+      failedFiles.add(path)
+      const line = code.slice(0, occurrence.index).split('\n').length
+      violations.push(`${path}:${line}: unrecognized webRequest use; no observer reachability conclusion is possible`)
+    }
+    if (activeObserverFiles.has(path) && proved === 0) {
+      failedFiles.add(path)
+      violations.push(`${path}: no active webRequest registration with a positive observation assertion remains`)
+    } else if (!activeObserverFiles.has(path) && active > 0) {
+      failedFiles.add(path)
+      violations.push(`${path}: webRequest registration is not registered as an active observer; register this probe by name and prove callback reachability`)
+    }
+  }
+  for (const path of activeObserverFiles) {
+    if (probes.some((probe) => probe.path === path)) continue
+    failedFiles.add(path)
+    violations.push(`${path}: registered observer probe is missing from the scan scope`)
   }
   return {
     status: failedFiles.size > 0 ? 'fail' : 'pass',
@@ -119,7 +158,7 @@ export function checkProbeObserverReachability({ files }) {
 
 if (process.argv[1] !== undefined && import.meta.url === pathToFileURL(resolve(process.argv[1])).href) {
   const repoRoot = fileURLToPath(new URL('../..', import.meta.url))
-  const result = checkProbeObserverReachability({ files: collectProbeObserverSources(repoRoot) })
+  const result = checkProbeObserverReachability({ files: collectProbeObserverSources(repoRoot), activeObserverFiles: ACTIVE_OBSERVER_FILES })
   process.stdout.write(`${JSON.stringify(result)}\n`)
   if (result.status !== 'pass') process.exitCode = 1
 }

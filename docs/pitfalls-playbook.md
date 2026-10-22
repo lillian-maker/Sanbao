@@ -60,7 +60,7 @@
 - **症状**：仪器、面板、门禁全绿，而能力已经死了。报告里看不出任何异常。
 - **根因类**：两件事被当成同一件——「没有读数」与「读数为好」；以及只读了状态的一半
   （读了值，没读这个值绑在谁身上）。假绿比红灯贵得多：红灯会被处理，绿灯会被相信。
-- **已落地机制**：`gate:probe-observer-reachability`（扫描 Sage 正式 probe 的活跃 `webRequest` 注册；回调写入的同一计数或事件集合必须有非零/恰好一次的断言，空扫描面判红，自测与主检查同项阻塞；这是源码形状检查，不证明 Electron 真实触发回调）、`gate:tcc-dead-grant`（同时读开关值与绑定对象）、
+- **已落地机制**：`gate:probe-observer-reachability` 与 `gate:probe-observer-reachability-selftest`（以具名文件登记 Sage 正式 `webRequest` 观察者；登记的文件必须有至少一条带正向计数断言的注册；表外注册与无法解析的用法判红，注释和字符串不计；只校验源码形状，不证明 Electron 真实调用回调）、`gate:tcc-dead-grant`（同时读开关值与绑定对象）、
   `gate:tcc-grant-status-selftest`（恒真桩突变下必须失效）、`gate:tcc-persistence-selftest`、
   `gate:dead-instrument`（**开出去给人敲的判据**——发布前清单项、围栏代码块、脚本代码行——
   不得出现读数已知为空的仪器；登记簿每条都带可复现读数与替代物，射程为空/登记簿为空一律判红）、

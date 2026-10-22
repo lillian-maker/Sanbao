@@ -13,6 +13,7 @@ session.webRequest.onCompleted({ urls: ['<all_urls>'] }, (details) => {
 function run(source, extra = {}) {
   return checkProbeObserverReachability({
     files: [{ path, text: source }, ...Object.entries(extra).map(([name, text]) => ({ path: name, text }))],
+    activeObserverFiles: new Set([path]),
   })
 }
 
@@ -46,7 +47,7 @@ test('the positive assertion must refer to callback-owned observations, not an u
 })
 
 test('a webRequest mention only in a comment or string is not an observer', () => {
-  const result = run('// session.webRequest.onCompleted(() => {})\nconst example = "session.webRequest.onCompleted"\n')
+  const result = checkProbeObserverReachability({ files: [{ path, text: '// session.webRequest.onCompleted(() => {})\nconst example = "session.webRequest.onCompleted"\n' }] })
   assert.equal(result.status, 'pass', result.violations.join('\n'))
 })
 
@@ -75,9 +76,76 @@ test('a zero guard in a comment or string does not prove callback reachability',
 })
 
 test('unregistering a webRequest listener is not an active observer', () => {
-  const result = run('session.webRequest.onCompleted(null)\n')
+  const result = checkProbeObserverReachability({ files: [{ path, text: 'session.webRequest.onCompleted(null)\n' }] })
   assert.equal(result.status, 'pass', result.violations.join('\n'))
 })
+
+test('a split-line webRequest registration without a count guard cannot be skipped', () => {
+  const source = webRequest.replace('session.webRequest.onCompleted', 'session\n  .webRequest.onCompleted')
+  const result = run(source)
+  assert.equal(result.status, 'fail')
+  assert.match(result.violations.join('\n'), /web-request-probe\.mjs:\d+:.*unrecognized webRequest/u)
+})
+
+test('an optional-chain webRequest registration without a count guard cannot be skipped', () => {
+  const source = webRequest.replace('session.webRequest.onCompleted', 'session?.webRequest?.onCompleted')
+  const result = run(source)
+  assert.equal(result.status, 'fail')
+  assert.match(result.violations.join('\n'), /web-request-probe\.mjs:\d+:.*unrecognized webRequest/u)
+})
+
+test('a named function callback with a real positive guard is recognized', () => {
+  const source = `const observed = []
+session.webRequest.onCompleted({}, function (details) { observed.push(details) })
+assert.ok(observed.length > 0)
+`
+  const result = run(source)
+  assert.equal(result.status, 'pass', result.violations.join('\n'))
+})
+
+test('comments mentioning webRequest and its API are not counted as registrations', () => {
+  const result = checkProbeObserverReachability({ files: [{ path, text: '// session.webRequest.onCompleted({}, () => {})\nconst message = "webRequest.onCompleted"\n' }] })
+  assert.equal(result.status, 'pass', result.violations.join('\n'))
+  assert.match(result.reason, /0 webRequest/u)
+})
+
+test('removing all recognized webRequest registrations cannot leave a checked-success denominator', () => {
+  const result = run('const local = true\n')
+  assert.equal(result.status, 'fail')
+  assert.match(result.violations.join('\n'), /no active webRequest registration/u)
+})
+
+test('the token inversion catches unknown forms even when another observer is already guarded', () => {
+  const source = webRequest + 'assert.ok(observed.length > 0)\n' + webRequest.replace('session.webRequest.onCompleted', 'session?.webRequest?.onCompleted')
+  const result = run(source)
+  assert.equal(result.status, 'fail')
+  assert.match(result.violations.join('\n'), /unrecognized webRequest/u)
+})
+
+
+test('replacing the registered observer with an unregistered one fails even when total registrations stay one', () => {
+  const registered = 'apps/sage-shell/test/support/electron-caller-binding-probe.mjs'
+  const unregistered = 'apps/sage-shell/test/support/other-probe.mjs'
+  const source = webRequest + 'assert.ok(observed.length > 0)\n'
+  const result = checkProbeObserverReachability({
+    files: [{ path: registered, text: 'const retired = true' }, { path: unregistered, text: source }],
+    activeObserverFiles: new Set([registered]),
+  })
+  assert.equal(result.status, 'fail')
+  assert.match(result.violations.join('\n'), /electron-caller-binding-probe\.mjs: no active/u)
+  assert.match(result.violations.join('\n'), /other-probe\.mjs: webRequest registration is not registered/u)
+})
+
+test('a registered observer that disappears from the scan is a failure', () => {
+  const registered = 'apps/sage-shell/test/support/electron-caller-binding-probe.mjs'
+  const result = checkProbeObserverReachability({
+    files: [{ path, text: 'const retained = true' }],
+    activeObserverFiles: new Set([registered]),
+  })
+  assert.equal(result.status, 'fail')
+  assert.match(result.violations.join('\n'), /electron-caller-binding-probe\.mjs.*missing from the scan scope/u)
+})
+
 
 test('an empty scan fails rather than reporting a vacuous pass', () => {
   const result = checkProbeObserverReachability({ files: [] })
@@ -86,10 +154,11 @@ test('an empty scan fails rather than reporting a vacuous pass', () => {
 })
 
 test('test files and non-probes stay outside the scan denominator', () => {
-  const result = run('const harmless = true', {
-    'apps/sage-shell/test/support/bad-probe.test.mjs': webRequest,
-    'apps/sage-shell/test/support/other.mjs': webRequest,
-  })
+  const result = checkProbeObserverReachability({ files: [{ path, text: 'const harmless = true' },
+    ...Object.entries({
+      'apps/sage-shell/test/support/bad-probe.test.mjs': webRequest,
+      'apps/sage-shell/test/support/other.mjs': webRequest,
+    }).map(([name, text]) => ({ path: name, text }))] })
   assert.equal(result.status, 'pass', result.violations.join('\n'))
   assert.equal(result.expected, 1)
 })

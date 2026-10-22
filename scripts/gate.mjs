@@ -53,7 +53,7 @@ import {
 } from './gates/sage-packaging-contracts.mjs'
 import { checkSageDataIsolation, collectSageDataIsolationFiles } from './gates/sage-data-isolation.mjs'
 import { checkSageBasePathHygiene, collectSageBasePathFiles } from './gates/sage-base-path-hygiene.mjs'
-import { checkProbeObserverReachability, collectProbeObserverSources } from './gates/probe-observer-reachability.mjs'
+import { ACTIVE_OBSERVER_FILES, checkProbeObserverReachability, collectProbeObserverSources } from './gates/probe-observer-reachability.mjs'
 import { checkTestProbeScope } from './gates/test-probe-scope.mjs'
 import {
   NORMALIZATION_SCAN_ROOTS,
@@ -506,11 +506,19 @@ const CHECKS = [
   },
   {
     name: 'probe-observer-reachability',
-    remediation: '支持探针注册 session.webRequest 观察器时，先确认回调写入的同一计数或事件集合被正向计数断言消费；零读数不得读成路由全绿。跑 node --test scripts/gates/probe-observer-reachability.test.mjs 核验无断言、无关计数、注释诱饵与事件别名的反向自测。此项仅守源码可达性，不证明 Electron 实际回调已执行（P-02）。',
+    remediation: '支持探针注册 webRequest 观察器时，按 ACTIVE_OBSERVER_FILES 核对已登记文件至少一条带正向观察数断言的注册；表外真实注册或未知 webRequest 用法判红并点名文件与行号；注释与字符串不计。只守源码自断言，不能证明 Electron 实际调用回调（P-02）。',
     run() {
-      const selftest = runNodeTestFile('scripts/gates/probe-observer-reachability.test.mjs', 'probe observer 判据反向自测失败')
-      if (!selftest.passed) return { passed: false, violations: selftest.violations }
-      return checkProbeObserverReachability({ files: collectProbeObserverSources(repoRoot) })
+      return checkProbeObserverReachability({
+        files: collectProbeObserverSources(repoRoot),
+        activeObserverFiles: ACTIVE_OBSERVER_FILES,
+      })
+    },
+  },
+  {
+    name: 'probe-observer-reachability-selftest',
+    remediation: '跑 node --test scripts/gates/probe-observer-reachability.test.mjs；缺观察数断言、未知语法、新注册漏登记、唯一有效注册被删、注释诱饵与卸载、具名回调、空扫描面必须各有红绿对照。',
+    run() {
+      return runNodeTestFile('scripts/gates/probe-observer-reachability.test.mjs', 'probe observer 判据反向自测失败')
     },
   },
   {
@@ -2749,6 +2757,7 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'test-probe-scope',
   'test-probe-scope-selftest',
   'probe-observer-reachability',
+  'probe-observer-reachability-selftest',
   'sage-profile-normalization',
   'sage-profile-normalization-selftest',
   'sage-assets-generated',
