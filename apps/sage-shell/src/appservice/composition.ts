@@ -601,6 +601,22 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     knowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
     diagnostics: { harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
   }
+  /**
+   * The active matter, for the four id-addressed edit-draft routes.
+   *
+   * Those routes take a bare `draftId`, and `/.sage/state` publishes every draft's `draftId`,
+   * `matterRef` and `proposedText`. Without this the caller could edit, diff, prepare and write
+   * back a draft owned by another matter. The store enforces the comparison; this is how the
+   * caller's own matter reaches it.
+   *
+   * Absent context (fixture and test assemblies have no context port) yields `{}`, which leaves
+   * every existing assembly behaving exactly as before — the gate only bites when an active
+   * context actually names a matter.
+   */
+  const callerMatter = (): { readonly matterRef?: string } => {
+    const active = options.activeMatterContext?.()
+    return active?.state === 'active' ? { matterRef: active.matterId } : {}
+  }
   return {
     ...(options.runProjectionRead === undefined ? {} : { runProjectionRead: options.runProjectionRead }),
     // T02: without the main-assembled runner the local-system route answers its stable denial —
@@ -1464,28 +1480,28 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const run = options.editDraftUpdate
       const outcome: EditDraftUpdateOutcome = run === undefined
         ? { state: 'refused', code: 'edit-draft-unavailable' }
-        : run(request)
+        : run({ ...request, ...callerMatter() })
       return serviceJson(outcome, 200)
     },
     async diffEditDraft(request: { readonly draftId: string }): Promise<Response> {
       const run = options.editDraftDiff
       const outcome: EditDraftDiffOutcome = run === undefined
         ? { state: 'refused', code: 'edit-draft-unavailable' }
-        : await run(request).catch((): EditDraftDiffOutcome => ({ state: 'refused', code: 'edit-draft-diff-failed' }))
+        : await run({ ...request, ...callerMatter() }).catch((): EditDraftDiffOutcome => ({ state: 'refused', code: 'edit-draft-diff-failed' }))
       return serviceJson(outcome, 200)
     },
     async prepareEditDraftWriteback(request: { readonly draftId: string }): Promise<Response> {
       const run = options.editDraftPrepareWriteback
       const outcome: EditDraftPrepareWritebackOutcome = run === undefined
         ? { state: 'refused', draftId: request.draftId, code: 'edit-draft-unavailable' }
-        : await run(request).catch((): EditDraftPrepareWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-prepare-failed' }))
+        : await run({ ...request, ...callerMatter() }).catch((): EditDraftPrepareWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-prepare-failed' }))
       return serviceJson(outcome, 200)
     },
     async writebackEditDraft(request: { readonly draftId: string, readonly confirmationId?: string }): Promise<Response> {
       const run = options.editDraftWriteback
       const outcome: EditDraftWritebackOutcome = run === undefined
         ? { state: 'refused', draftId: request.draftId, code: 'edit-draft-unavailable' }
-        : await run(request).catch((): EditDraftWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-writeback-failed' }))
+        : await run({ ...request, ...callerMatter() }).catch((): EditDraftWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-writeback-failed' }))
       return serviceJson(outcome, 200)
     },
     async createActionItem(request: { readonly matterRef: string, readonly title: string, readonly note?: string }): Promise<Response> {

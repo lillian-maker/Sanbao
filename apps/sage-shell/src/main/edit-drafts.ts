@@ -71,14 +71,34 @@ export interface EditDraftsDeps {
   readonly executeWriteback?: (request: EditDraftWritebackRequest) => Promise<EditDraftWritebackAnswer>
 }
 
+/**
+ * Ownership, resolvable by draft id alone.
+ *
+ * Four routes (`update` / `diff` / `prepare-writeback` / `writeback`) used to take a bare
+ * `draftId` and act on it. The state projection exposes `draftId`, `matterRef` and
+ * `proposedText`, so any caller holding one of those ids could edit, diff, prepare and write
+ * back a draft belonging to a different matter. The check has to live here rather than in the
+ * route layer: this is where the record and its owning matter live, so no caller can route
+ * around it.
+ *
+ * `diff` additionally stats the draft's own `workspaceRoot`; comparing only the matter would
+ * keep a stale root readable after the matter's trusted root moved on.
+ */
+export interface EditDraftScope {
+  readonly matterRef: string
+  readonly workspaceRoot: string
+}
+
 export interface EditDraftsStore {
+  /** Ownership facts only — never text, never a path, never the source snapshot. */
+  readonly scopeOf: (draftId: string) => EditDraftScope | undefined
   readonly list: () => EditDraftStatus
   readonly create: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreateOutcome>
   readonly prepareCreate: (request: { readonly referenceId: string, readonly matterRef: string }) => Promise<EditDraftCreatePreparation>
-  readonly update: (request: { readonly draftId: string, readonly proposedText: string }) => EditDraftUpdateOutcome
-  readonly diff: (request: { readonly draftId: string }) => Promise<EditDraftDiffOutcome>
-  readonly prepareWriteback: (request: { readonly draftId: string }) => Promise<EditDraftPrepareWritebackOutcome>
-  readonly writeback: (request: { readonly draftId: string, readonly confirmationId?: string }) => Promise<EditDraftWritebackOutcome>
+  readonly update: (request: { readonly draftId: string, readonly proposedText: string, readonly matterRef?: string }) => EditDraftUpdateOutcome
+  readonly diff: (request: { readonly draftId: string, readonly matterRef?: string }) => Promise<EditDraftDiffOutcome>
+  readonly prepareWriteback: (request: { readonly draftId: string, readonly matterRef?: string }) => Promise<EditDraftPrepareWritebackOutcome>
+  readonly writeback: (request: { readonly draftId: string, readonly confirmationId?: string, readonly matterRef?: string }) => Promise<EditDraftWritebackOutcome>
 }
 
 interface EditDraftRecord {
@@ -171,6 +191,33 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
   const records: EditDraftRecord[] = []
   const indexOf = (draftId: string): number => records.findIndex((entry) => entry.draftId === draftId)
 
+  /**
+   * Resolve one draft's owner. Returns undefined for an unknown id and for a record whose
+   * matter cannot be named — both collapse to the same refusal at every call site, so the
+   * routes cannot enumerate drafts from another matter by probing ids.
+   */
+  const scopeOf = (draftId: string): EditDraftScope | undefined => {
+    const index = indexOf(draftId)
+    if (index === -1) return undefined
+    const record = records[index]!
+    return record.matterRef === '' ? undefined : { matterRef: record.matterRef, workspaceRoot: record.workspaceRoot }
+  }
+
+  /**
+   * The one ownership gate the four id-addressed routes share.
+   *
+   * `requested` is the caller's active matter (absent when the assembly has no context port,
+   * which keeps every existing fixture assembly working exactly as before). When it IS present,
+   * a draft owned by a different matter is refused with `draft-not-found` — the same code an
+   * unknown id gets, deliberately: telling a caller "this draft exists but is not yours" would
+   * leak the existence of another matter's work.
+   */
+  const ownsDraft = (draftId: string, requested: string | undefined): boolean => {
+    if (requested === undefined) return true
+    const scope = scopeOf(draftId)
+    return scope !== undefined && scope.matterRef === requested
+  }
+
   const statOf = async (workspaceRoot: string, path: string): Promise<{ readonly ok: true, readonly version: string } | { readonly ok: false, readonly code: string }> => {
     const answer = asAnswer(await callBridge('workspaceFiles/stat', [{ workspaceRoot, path }]))
     if (!answer.ok) return { ok: false, code: answer.code ?? 'bridge-answer-unrecognised' }
@@ -259,6 +306,7 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
   }
 
   return {
+    scopeOf,
     list: () => ({ state: 'read', drafts: records.map(view) }),
     prepareCreate,
     async create(request) {
@@ -268,7 +316,11 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
 
     update(request) {
       const index = indexOf(request.draftId)
-      if (index === -1) return { state: 'refused', code: 'draft-not-found' }
+      // An unknown id and another matter's id answer the same code: the caller must not be able
+      // to tell "not yours" from "does not exist".
+      if (index === -1 || !ownsDraft(request.draftId, request.matterRef)) {
+        return { state: 'refused', code: 'draft-not-found' }
+      }
       if (request.proposedText.length > EDIT_DRAFT_MAX_CHARACTERS) return { state: 'refused', code: 'draft-proposed-too-large' }
       const record = records[index]!
       // A new proposal is a new action identity: any prepared card for the old bytes is retired.
@@ -281,7 +333,9 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
 
     async diff(request) {
       const index = indexOf(request.draftId)
-      if (index === -1) return { state: 'refused', code: 'draft-not-found' }
+      if (index === -1 || !ownsDraft(request.draftId, request.matterRef)) {
+        return { state: 'refused', code: 'draft-not-found' }
+      }
       const record = records[index]!
       const stat = await statOf(record.workspaceRoot, record.path)
       if (!stat.ok) {
@@ -310,7 +364,9 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
 
     async prepareWriteback(request) {
       const index = indexOf(request.draftId)
-      if (index === -1) return { state: 'refused', draftId: request.draftId, code: 'draft-not-found' }
+      if (index === -1 || !ownsDraft(request.draftId, request.matterRef)) {
+        return { state: 'refused', draftId: request.draftId, code: 'draft-not-found' }
+      }
       const record = records[index]!
       if (record.basedText === record.proposedText) {
         return { state: 'refused', draftId: request.draftId, code: 'draft-unchanged' }
@@ -359,7 +415,9 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
 
     async writeback(request) {
       const index = indexOf(request.draftId)
-      if (index === -1) return { state: 'refused', draftId: request.draftId, code: 'draft-not-found' }
+      if (index === -1 || !ownsDraft(request.draftId, request.matterRef)) {
+        return { state: 'refused', draftId: request.draftId, code: 'draft-not-found' }
+      }
       const record = records[index]!
       const stat = await statOf(record.workspaceRoot, record.path)
       if (!stat.ok) {

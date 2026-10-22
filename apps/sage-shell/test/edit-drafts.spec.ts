@@ -341,3 +341,75 @@ describe('writeback is a named action through its own confirmation (US-143)', ()
     expect(bytesOf(f.absolute)).toBe(before)
   })
 })
+
+/**
+ * Ownership: a draft id is a handle, not an authorisation.
+ *
+ * `/.sage/state` publishes every draft's `draftId`, `matterRef` and `proposedText`, and the four
+ * id-addressed routes (`update` / `diff` / `prepare-writeback` / `writeback`) used to act on a
+ * bare id. So any caller that could read the state projection could edit, diff, prepare and
+ * write back another matter's draft. These tests pin the gate that closed it.
+ *
+ * The refusal code is deliberately the same one an unknown id gets: telling a caller "this draft
+ * exists but is not yours" would leak the existence of another matter's work.
+ */
+describe('a draft id from another matter is not a handle for this one', () => {
+  async function seeded(f: Fixture) {
+    const drafts = createEditDrafts(f.call, deps(f))
+    const created = await drafts.create({ referenceId: 'ref-1', matterRef: 'matter:1' })
+    expect(created.state).toBe('created')
+    return drafts
+  }
+
+  it('refuses update / diff / prepare / writeback from a different active matter, without touching the record', async () => {
+    const f = fixture('alpha\nbeta\n')
+    const drafts = await seeded(f)
+    const before = bytesOf(f.absolute)
+    const callsBefore = f.calls.length
+
+    // Every route answers `draft-not-found` — the same shape an unknown id produces.
+    expect(drafts.update({ draftId: 'draft-1', proposedText: 'hijacked\n', matterRef: 'matter:2' }))
+      .toMatchObject({ state: 'refused', code: 'draft-not-found' })
+    expect(await drafts.diff({ draftId: 'draft-1', matterRef: 'matter:2' }))
+      .toMatchObject({ state: 'refused', code: 'draft-not-found' })
+    expect(await drafts.prepareWriteback({ draftId: 'draft-1', matterRef: 'matter:2' }))
+      .toMatchObject({ state: 'refused', code: 'draft-not-found' })
+    expect(await drafts.writeback({ draftId: 'draft-1', confirmationId: 'cf-1', matterRef: 'matter:2' }))
+      .toMatchObject({ state: 'refused', code: 'draft-not-found' })
+
+    // A refused attempt must not have reached the filesystem at all.
+    expect(f.calls.length, 'refused attempts issue no bridge call').toBe(callsBefore)
+    expect(bytesOf(f.absolute)).toBe(before)
+    // The record is untouched: the proposal is still the one the owner generated.
+    expect(drafts.list().drafts[0]?.proposedText).toBe('alpha\nbeta')
+  })
+
+  it('still serves the owning matter and the context-less assembly exactly as before', async () => {
+    const f = fixture('alpha\nbeta\n')
+    const drafts = await seeded(f)
+
+    // The owner acts normally.
+    expect(drafts.update({ draftId: 'draft-1', proposedText: 'alpha\nbeta changed\n', matterRef: 'matter:1' }))
+      .toMatchObject({ state: 'updated' })
+    expect(await drafts.diff({ draftId: 'draft-1', matterRef: 'matter:1' })).toMatchObject({ state: 'read' })
+
+    // No active context (fixture/test assemblies) keeps the pre-gate behaviour: the id alone
+    // resolves. This is what every existing test in this file relies on, so the gate must not
+    // bite when no matter is named.
+    expect(drafts.update({ draftId: 'draft-1', proposedText: 'alpha\nbeta again\n' }))
+      .toMatchObject({ state: 'updated' })
+    expect(await drafts.diff({ draftId: 'draft-1' })).toMatchObject({ state: 'read' })
+  })
+
+  it('exposes ownership facts only — never text, a path or the source snapshot', () => {
+    const f = fixture('secret body\n')
+    const drafts = createEditDrafts(f.call, deps(f))
+    return drafts.create({ referenceId: 'ref-1', matterRef: 'matter:1' }).then(() => {
+      const scope = drafts.scopeOf('draft-1')
+      expect(scope).toEqual({ matterRef: 'matter:1', workspaceRoot: f.root })
+      expect(Object.keys(scope!).sort()).toEqual(['matterRef', 'workspaceRoot'])
+      expect(JSON.stringify(scope)).not.toContain('secret body')
+      expect(drafts.scopeOf('draft-does-not-exist')).toBeUndefined()
+    })
+  })
+})
