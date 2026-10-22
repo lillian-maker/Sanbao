@@ -23,11 +23,20 @@
  *
  * Exit code 0 only when the send is `accepted`, the turn reached `completed`, the durable run is
  * readable, and the attempt settled `succeeded`. Everything else exits non-zero and names why.
+ *
+ * A completed turn additionally writes a whitelisted `sage.host-turn-evidence.v2` document (the
+ * A2-T5 six-item shape) for the state matrix to cite — default target
+ * `docs/notes/implemented/packaging/evidence/`, overridable with
+ * SAGE_FIRST_RUN_HOST_TURN_EVIDENCE_DIR (tests redirect it to a temp directory). An incomplete
+ * turn writes nothing; the raw result file's `hostTurnEvidence` field names the reason.
  */
-import { spawn } from 'node:child_process'
+import { execFileSync, spawn } from 'node:child_process'
 import { closeSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { isAbsolute, join, resolve } from 'node:path'
 import { setTimeout as delay } from 'node:timers/promises'
+import { fileURLToPath } from 'node:url'
+
+import { buildHostTurnEvidence, writeHostTurnEvidence } from './packaged-first-run-evidence.mjs'
 
 const argv = process.argv.slice(2)
 const [appArgument, rootArgument, workspaceArgument, evidenceArgument, portArgument] = argv
@@ -110,6 +119,14 @@ const evidence = {
   turnProcess: null,
   durable: { runReadable: false, runCompleted: false, assistantVisible: false },
   attemptOutcome: null,
+  /** The run's fatal error, when one killed it before any step could answer. Declared up front:
+   *  a probe that dies without a result file reads as "never ran", so every fatal path must still
+   *  land here and in the written result. */
+  fatal: null,
+  /** The host-turn evidence write outcome: null until the write path runs, then
+   *  `{ written, fileName, reason }` — a not-written run keeps its named reason instead of
+   *  leaving "no file" ambiguous. */
+  hostTurnEvidence: null,
   blockers: [],
   cleanup: { termSent: false, killSent: false, groupAlive: false, cdpClosed: false },
   finishedAt: null,
@@ -175,6 +192,12 @@ function launchEnvironment(source, root, trialWorkspace) {
   return environment
 }
 
+/** Set when the spawn itself failed (most often ENOENT: the app path does not exist). Without a
+ *  listener, that async 'error' event is an uncaughtException: the process dies before `cleanup`,
+ *  and a run with no result file reads as "the probe never ran" — the failure-of-the-failure this
+ *  driver must not have. Recorded, then surfaced by `waitForPage` so the run reaches cleanup. */
+let launchFailure = null
+
 function startApp() {
   const executable = join(appPath, 'Contents', 'MacOS', 'Sage')
   const stdoutFd = openSync(join(evidenceDir, 'launch-stdout.log'), 'w')
@@ -191,6 +214,10 @@ function startApp() {
   evidence.launch.pid = child.pid ?? null
   evidence.launch.pgid = child.pid ?? null
   evidence.launch.command = executable
+  child.once('error', (error) => {
+    launchFailure = `spawn-failed:${String(error?.code ?? error?.message ?? error).slice(0, 200)}`
+    blocked('launch', launchFailure)
+  })
   child.once('exit', (code, signal) => { evidence.launch.exit = { code, signal } })
   return child.pid
 }
@@ -218,6 +245,10 @@ function signalGroup(pgid, signal) {
 async function waitForPage(deadlineMs) {
   const end = Date.now() + deadlineMs
   while (Date.now() < end) {
+    // A failed spawn means the page can never appear; without this check the wait would burn the
+    // whole deadline before failing, and a killed run loses the result file to a timeout instead
+    // of naming the launch error.
+    if (launchFailure !== null) throw new Error(`app launch failed: ${launchFailure}`)
     try {
       const response = await fetch(`http://127.0.0.1:${String(port)}/json/list`, { signal: AbortSignal.timeout(2000) })
       const targets = await response.json()
@@ -689,7 +720,56 @@ async function cleanup() {
   } finally {
     evidence.finishedAt = new Date().toISOString()
     collectProbeLines()
+    // Host-turn evidence first: its outcome must land in the raw result file, which is written
+    // last. Both writers can fail; neither may take the other (or process.exit) down.
+    writeHostTurnEvidenceFile()
     writeResultFile()
+  }
+}
+
+/** The worktree the driver and the trial artifact are built from. Found dynamically (git, from
+ *  this file's own location) — a hardcoded machine path would violate the rule the evidence file
+ *  itself is scanned for. An unreadable binding refuses the write, never guesses. */
+function readSourceBinding() {
+  try {
+    const root = fileURLToPath(new URL('../../../../', import.meta.url))
+    const commit = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+    const status = execFileSync('git', ['-C', root, 'status', '--porcelain'], { encoding: 'utf8' })
+    return { commit: /^[0-9a-f]{7,40}$/u.test(commit) ? commit : null, worktreeClean: status.trim() === '' }
+  } catch {
+    return { commit: null, worktreeClean: null }
+  }
+}
+
+/** Where a completed run's host-turn evidence lands. Default: this repo's tracked evidence
+ *  directory — the point of the output is a committable file. The environment override exists so
+ *  a test run can redirect it and never dirty the repo. */
+function hostTurnEvidenceDirectory() {
+  const override = process.env.SAGE_FIRST_RUN_HOST_TURN_EVIDENCE_DIR
+  if (typeof override === 'string' && override !== '') return resolve(override)
+  return join(fileURLToPath(new URL('../../../../', import.meta.url)), 'docs', 'notes', 'implemented', 'packaging', 'evidence')
+}
+
+/** Build and write the host-turn evidence document, or record by name why not. Never throws: it
+ *  runs inside `cleanup()`'s finally, next to the result write that must survive it. */
+function writeHostTurnEvidenceFile() {
+  try {
+    const built = buildHostTurnEvidence(evidence, readSourceBinding())
+    if (!built.ok) {
+      evidence.hostTurnEvidence = { written: false, fileName: null, reason: built.reason }
+      // `turn-not-completed` is the normal path (most runs end in a refusal or a model error);
+      // only the unexpected refusals deserve a stderr line.
+      if (built.reason !== 'turn-not-completed') {
+        process.stderr.write(`[first-run] host-turn evidence not written: ${built.reason}\n`)
+      }
+      return
+    }
+    writeHostTurnEvidence(hostTurnEvidenceDirectory(), built)
+    evidence.hostTurnEvidence = { written: true, fileName: built.fileName, reason: null }
+    process.stderr.write(`[first-run] host-turn evidence written: ${built.fileName}\n`)
+  } catch (error) {
+    evidence.hostTurnEvidence = { written: false, fileName: null, reason: `write-failed:${String(error?.message ?? error).slice(0, 200)}` }
+    process.stderr.write(`[first-run] host-turn evidence write failed: ${String(error?.message ?? error)}\n`)
   }
 }
 
@@ -707,7 +787,10 @@ let exitCode = 1
 try {
   exitCode = await main()
 } catch (error) {
-  blocked('driver', `fatal:${String(error?.message ?? error).slice(0, 300)}`)
+  // The fatal fact lands in the evidence, not only in a blocker: a result file that cannot say
+  // the run died has to be read as "completed with no findings", which is the opposite.
+  evidence.fatal = String(error?.message ?? error).slice(0, 300)
+  blocked('driver', `fatal:${evidence.fatal}`)
   exitCode = 1
 } finally {
   await cleanup()
