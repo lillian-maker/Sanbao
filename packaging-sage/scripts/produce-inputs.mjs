@@ -24,9 +24,7 @@ import {
   ownedPackagingRoots,
   safeOutputPath,
 } from './lib.mjs'
-import { projectKnownPlatformNativePayloads } from './native-projection.mjs'
 import { removeMacosMetadata } from './macos-metadata.mjs'
-import { removeExactPnpmInstallerArtifacts } from './pnpm-install-artifacts.mjs'
 import { writeRuntimePackage } from './write-runtime-package.mjs'
 
 const replace = process.argv.slice(2).includes('--replace')
@@ -439,8 +437,12 @@ async function produce() {
       verbatimSymlinks: true,
     })
     pruneInstalledDependencyClosure(join(appRuntime, 'node_modules'), graph.externalPackages)
-    projectKnownPlatformNativePayloads(join(appRuntime, 'node_modules'), { architecture: config.arch })
-    removeExactPnpmInstallerArtifacts(join(appRuntime, 'node_modules'))
+    // One definition of the normalization, shared with materializeProfile (apps/sage-shell).
+    // The app-runtime tree is a separate install from the profile tree, so it needs its own call.
+    const normalizationModule = await import(
+      pathToFileURL(join(shellRoot, 'lib', 'profile', 'installed-profile-normalization.js')).href
+    )
+    normalizationModule.normalizeInstalledProfile(join(appRuntime, 'node_modules'), { architecture: config.arch })
     writeRuntimePackage(appRuntime)
     const runtimeMetadata = removeMacosMetadata(appRuntime)
     if (runtimeMetadata > 0) {
@@ -490,9 +492,9 @@ async function produce() {
           timeout: PROFILE_TREE_PHASE_TIMEOUT_MS,
         })
         assertNotInterrupted()
-        const profileNodeModules = join(profileDir, 'node_modules')
-        projectKnownPlatformNativePayloads(profileNodeModules, { architecture: config.arch })
-        removeExactPnpmInstallerArtifacts(profileNodeModules)
+        // The profile tree's post-install normalization now happens inside materializeProfile's
+        // transaction (one definition, every install path). Doing it here too would throw: the
+        // normalizations refuse to run on paths they already removed.
         run(
           process.execPath,
           [join(packagingRoot, 'scripts', 'validate-mach-o.mjs'), profileDir, 'materialized-profile'],

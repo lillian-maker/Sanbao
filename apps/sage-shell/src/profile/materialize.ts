@@ -394,15 +394,11 @@ export function defaultInstall(profileDir: string): Promise<void> {
         reject(new Error(`sage shell: pnpm install failed with ${String(code)}: ${stderr.trim()}`))
         return
       }
-      // Normalize in the same step as the install: a profile that was normalized later could be
-      // observed (and attested) in between, and the digest would then describe bytes nobody
-      // ships.
-      try {
-        normalizeInstalledProfile(join(profileDir, 'node_modules'))
-        resolve()
-      } catch (error) {
-        reject(error instanceof Error ? error : new Error(String(error)))
-      }
+      // No normalization here: materializeProfile applies it inside the transaction, after
+      // whichever install path ran. Doing it in both places throws — each step refuses paths it
+      // already removed — and doing it only here would skip the packaging chain, which passes its
+      // own install callback.
+      resolve()
     })
   })
 }
@@ -439,6 +435,12 @@ export async function materializeProfile(input: MaterializeProfileInput): Promis
     await composeProfile(stage)
     const expectedFiles = await snapshotOwnedFiles(stage, plan)
     await (input.install ?? defaultInstall)(stage)
+    // Normalize HERE, not inside defaultInstall. The packaging chain passes its own `install`
+    // callback, so a normalization living only in the default would silently not run for the
+    // packaged build — that is exactly how the two paths drifted apart four times. Placing it
+    // inside the transaction makes every install path normalize, and it still happens before the
+    // attestation observes the tree (the attestation must describe the bytes we ship).
+    normalizeInstalledProfile(join(stage, 'node_modules'))
     await assertOwnedFilesMatch(stage, expectedFiles)
     const ownedProfileDigest = computeOwnedProfileDigest(expectedFiles)
     const attestation = await createRuntimeArtifactAttestation({

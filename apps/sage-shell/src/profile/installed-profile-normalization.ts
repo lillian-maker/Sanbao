@@ -293,11 +293,21 @@ export function removeExactPnpmInstallerArtifacts(
 /**
  * Apply both normalizations to one freshly installed profile. Call exactly once per install:
  * each step refuses to run on paths it already removed.
+ *
+ * A profile whose install produced no `node_modules` has nothing to normalize and is left alone.
+ * That is a real case, not a convenience: `materializeProfile` accepts an injected `install`
+ * (tests, and the packaging chain), and an injected install may legitimately only write owned
+ * profile files. Skipping is not a swallowed failure — the install's own outcome is verified by
+ * the caller (`assertOwnedFilesMatch`), and the two steps below stay strict about what they do
+ * find.
  */
 export function normalizeInstalledProfile(
   nodeModules: string,
   input: { readonly platform?: string, readonly architecture?: string } = {},
-): void {
+): { readonly applied: boolean } {
+  const entry = lstatIfPresent(nodeModules)
+  if (entry === undefined) return Object.freeze({ applied: false })
   projectKnownPlatformNativePayloads(nodeModules, input)
   removeExactPnpmInstallerArtifacts(nodeModules)
+  return Object.freeze({ applied: true })
 }

@@ -18,7 +18,7 @@
 import { existsSync, lstatSync, readFileSync, readlinkSync, readdirSync, rmSync, statSync } from 'node:fs'
 import { execFileSync, execSync } from 'node:child_process'
 import { homedir } from 'node:os'
-import { dirname, join, relative } from 'node:path'
+import { dirname, join, relative, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import {
   checkAdrIndex,
@@ -54,6 +54,10 @@ import {
 import { checkSageDataIsolation, collectSageDataIsolationFiles } from './gates/sage-data-isolation.mjs'
 import { checkSageBasePathHygiene, collectSageBasePathFiles } from './gates/sage-base-path-hygiene.mjs'
 import { checkTestProbeScope } from './gates/test-probe-scope.mjs'
+import {
+  NORMALIZATION_SCAN_ROOTS,
+  checkProfileNormalizationSingleSource,
+} from './gates/sage-profile-normalization.mjs'
 import { buildOutputRoot, checkDependencyReproducibility, packageScriptOrder } from './gates/dependency-reproducibility.mjs'
 import { checkProfileBundleSync, checkProfileFilesSync, checkProfileMetadata } from './gates/sync-profile.mjs'
 import { checkPackageFilesCoverage, createFileSource, listPackageTree } from './gates/package-files-coverage.mjs'
@@ -497,6 +501,32 @@ const CHECKS = [
       '跑 node --test scripts/gates/test-probe-scope.test.mjs；本项只断言「探针落进测试射程」这一件事，不检查探针的读写副作用，也不检查硬编码机器路径（那是 sage-base-path-hygiene 的射程）。',
     run() {
       return runTestProbeScopeSelftest()
+    },
+  },
+  {
+    name: 'sage-profile-normalization',
+    remediation:
+      '安装后归一化必须只有一个实现，且由 materializeProfile 在事务内执行：把 packaging-sage/scripts 下的副本删掉、改为引用 apps/sage-shell/lib/profile/installed-profile-normalization.js，'
+      + '并把 normalizeInstalledProfile 调用放在 `await (input.install ?? defaultInstall)(stage)` 之后。'
+      + '只在 defaultInstall 里归一化会跳过打包链（它传自己的 install 回调）——那正是 2026-10-22 之前四次复发的形态（ADR-0391）',
+    run() {
+      return checkProfileNormalizationSingleSource({
+        listFiles: () => collectProfileNormalizationSources(),
+        // `readIfExists` answers '' for a missing file; this check needs the difference between
+        // "absent" and "present but empty" (the retired-file assertion depends on it).
+        readFile: (path) => (existsSync(join(repoRoot, path)) ? readFileSync(join(repoRoot, path), 'utf8') : null),
+      })
+    },
+  },
+  {
+    name: 'sage-profile-normalization-selftest',
+    remediation:
+      '跑 node --test scripts/gates/sage-profile-normalization.test.mjs 看红在哪条：这条检查必须能对第二份实现、旧打包文件复活、事务内调用被删、调用早于 install、单一家缺失、空射程、以及「只调用不定义」七种情形判红；空射程判 pass 会让它在文件改名后静默失效（P-11）',
+    run() {
+      return runNodeTestFile(
+        'scripts/gates/sage-profile-normalization.test.mjs',
+        '安装后归一化单一定义的反向自测失败',
+      )
     },
   },
   {
@@ -2708,6 +2738,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-base-path-hygiene-selftest',
   'test-probe-scope',
   'test-probe-scope-selftest',
+  'sage-profile-normalization',
+  'sage-profile-normalization-selftest',
   'sage-assets-generated',
   'gitignore-whitelist',
   'adr-index',
@@ -3216,6 +3248,39 @@ function runSageAssetsCheck() {
  * 未纳入本项。边界写在 `scripts/gates/docs-links.mjs` 的模块注释里。
  * @returns {Array<{path: string, text: string}>}
  */
+/**
+ * 收集安装后归一化的扫描射程（仓库根相对路径）。
+ *
+ * 只收源码后缀、跳过 node_modules 与 .git：判据是「这些符号在源码里只有一个 function 定义」，
+ * 编译产物（apps/sage-shell/lib）是同一份源码的派生物，把它们计入会让每个符号恒有多处定义。
+ */
+function collectProfileNormalizationSources() {
+  const out = []
+  const walk = (dir) => {
+    let entries
+    try {
+      entries = readdirSync(dir, { withFileTypes: true })
+    } catch {
+      return
+    }
+    for (const entry of entries) {
+      if (entry.name === 'node_modules' || entry.name === '.git') continue
+      const full = join(dir, entry.name)
+      if (entry.isDirectory()) {
+        walk(full)
+        continue
+      }
+      if (!/\.(?:ts|tsx|mjs|js)$/u.test(entry.name)) continue
+      // Test files legitimately contain source-shaped fixture strings; counting them as a second
+      // implementation would red the gate on its own fixtures and teach people to ignore it.
+      if (/\.test\.(?:ts|tsx|mjs|js)$/u.test(entry.name)) continue
+      out.push(relative(repoRoot, full).split(sep).join('/'))
+    }
+  }
+  for (const root of NORMALIZATION_SCAN_ROOTS) walk(join(repoRoot, root))
+  return out.sort()
+}
+
 function collectDocFiles() {
   const out = []
   const walk = (dir) => {

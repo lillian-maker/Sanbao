@@ -10,7 +10,7 @@ import {
 import { dirname, join } from 'node:path'
 
 import { packagingRoot } from '../scripts/lib.mjs'
-import { removeExactPnpmInstallerArtifacts } from '../scripts/pnpm-install-artifacts.mjs'
+import { removeExactPnpmInstallerArtifacts } from '../../apps/sage-shell/lib/profile/installed-profile-normalization.js'
 
 const stagingRoot = join(packagingRoot, 'staging')
 mkdirSync(stagingRoot, { recursive: true })

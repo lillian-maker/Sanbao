@@ -13,10 +13,12 @@ import {
 import { join } from 'node:path'
 
 import { packagingRoot } from '../scripts/lib.mjs'
+// One definition of the post-install normalization lives in the Sage shell (ADR-0391); the
+// packaging side only imports it. A second copy here is what let the two install paths drift.
 import {
   NODE_PTY_PLATFORM_PROJECTION,
   projectKnownPlatformNativePayloads,
-} from '../scripts/native-projection.mjs'
+} from '../../apps/sage-shell/lib/profile/installed-profile-normalization.js'
 
 const stagingRoot = join(packagingRoot, 'staging')
 mkdirSync(stagingRoot, { recursive: true })
