@@ -115,6 +115,60 @@ describe('the trail is the store', () => {
     expect(() => store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-2', workspacePath: '/b', actorRef: 'session:verified' })).toThrow()
   })
 
+  /**
+   * The defect this pins: `readPaths` folded every failure to `{}`, and `rememberPath` rewrote the
+   * whole table from that empty base. Measured before the fix — a truncated file holding three
+   * entries became `{"ws-9": "/a/nine"}` after one ordinary link, with `snapshot().state` still
+   * saying `read`. The three rows existed and were silently dropped.
+   */
+  it('refuses a link when the paths file is unreadable instead of rewriting it from an empty base', async () => {
+    const { store, dir } = await freshStore()
+    const { writeFileSync, readFileSync, readdirSync } = await import('node:fs')
+    const pathsFile = join(dir, 'workspace-paths.json')
+    writeFileSync(pathsFile, '{"ws-1":"/a/one","ws-2":"/a/t')
+    const before = readFileSync(pathsFile)
+
+    expect(store.snapshot()).toMatchObject({ state: 'unavailable', code: 'workspace-paths-unreadable' })
+    expect(() => store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-9', workspacePath: '/a/nine', actorRef: 'session:verified' }))
+      .toThrow(/matter link/u)
+    // The original bytes are untouched — not repaired, not replaced, not renamed away.
+    expect(readFileSync(pathsFile)).toEqual(before)
+    // And exactly one 0600 archive holds them, so the file is recoverable.
+    const archives = readdirSync(dir).filter((name) => name.startsWith('workspace-paths.json.corrupt-'))
+    expect(archives).toHaveLength(1)
+    expect(readFileSync(join(dir, archives[0]!))).toEqual(before)
+  })
+
+  it('treats invalid UTF-8 in the paths file as unreadable rather than freezing U+FFFD into it', async () => {
+    const { store, dir } = await freshStore()
+    const { writeFileSync, readFileSync } = await import('node:fs')
+    const pathsFile = join(dir, 'workspace-paths.json')
+    const raw = Buffer.concat([Buffer.from('{"ws-1":"/a/'), Buffer.from([0xff]), Buffer.from('"}')])
+    writeFileSync(pathsFile, raw)
+
+    // JSON.parse succeeds on the lossy decode, so only a byte round-trip catches this.
+    expect(store.snapshot()).toMatchObject({ state: 'unavailable', code: 'workspace-paths-unreadable' })
+    expect(readFileSync(pathsFile)).toEqual(raw)
+  })
+
+  it('does not stack archives when the same unreadable bytes are read repeatedly', async () => {
+    const { store, dir } = await freshStore()
+    const { writeFileSync, readdirSync } = await import('node:fs')
+    writeFileSync(join(dir, 'workspace-paths.json'), '{bad json')
+    store.snapshot()
+    store.snapshot()
+    store.snapshot()
+    expect(readdirSync(dir).filter((name) => name.startsWith('workspace-paths.json.corrupt-'))).toHaveLength(1)
+  })
+
+  it('keeps every other workspace path when one more link is recorded', async () => {
+    const { store, dir } = await freshStore()
+    store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-1', workspacePath: '/a/one', actorRef: 'session:verified' })
+    store.link({ matterRef: 'receipt:2', workspaceRef: 'ws-2', workspacePath: '/a/two', actorRef: 'session:verified' })
+    const { readFileSync } = await import('node:fs')
+    expect(JSON.parse(readFileSync(join(dir, 'workspace-paths.json'), 'utf8'))).toEqual({ 'ws-1': '/a/one', 'ws-2': '/a/two' })
+  })
+
   it('folds a hand-written trail the same way (the fold is the only reader)', () => {
     const trail: MatterLinkRecord[] = [
       { linkId: 'l1', at: 't1', action: 'linked', matterRef: 'm', workspaceRef: 'w1', actorRef: 'a' },

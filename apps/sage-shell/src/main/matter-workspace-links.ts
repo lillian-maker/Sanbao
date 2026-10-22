@@ -9,8 +9,8 @@
  * Preferences and links share this file because they are the same fact family (which environments
  * this matter runs in); a second store would be a second home for it.
  */
-import { appendFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { appendFileSync, existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { basename, join } from 'node:path'
 
 const MAX_TRAIL_BYTES = 4 * 1024 * 1024
 
@@ -38,6 +38,8 @@ export interface MatterLinkView {
 
 export interface MatterLinkState {
   readonly state: 'read' | 'unavailable'
+  /** Named cause when `state === 'unavailable'`; null on a successful read (ADR-0390/ADR-0392). */
+  readonly code: string | null
   readonly links: readonly MatterLinkView[]
   readonly trail: readonly MatterLinkRecord[]
 }
@@ -141,27 +143,70 @@ export function createMatterLinkStore(deps: MatterLinkStoreDeps): MatterLinkStor
     return records
   }
 
-  const readPaths = (): Record<string, string> => {
-    if (!existsSync(pathsFile)) return {}
+  /**
+   * Three states, never two (ADR-0392 D1). Only "the file does not exist" may fold to empty:
+   * an unreadable paths file that returned `{}` let the next `rememberPath` rewrite the whole
+   * table from an empty base, permanently dropping every other workspaceRef. Measured before the
+   * fix: three entries became the single new one.
+   */
+  const readPaths = (): { readonly ok: true, readonly paths: Record<string, string> }
+    | { readonly ok: false, readonly code: 'workspace-paths-unreadable' | 'workspace-paths-archive-failed' } => {
+    if (!existsSync(pathsFile)) return { ok: true, paths: {} }
+    let bytes: Buffer
     try {
-      const value = JSON.parse(readFileSync(pathsFile, 'utf8')) as unknown
-      if (value === null || typeof value !== 'object' || Array.isArray(value)) return {}
+      bytes = readFileSync(pathsFile)
+    } catch {
+      return { ok: false, code: 'workspace-paths-unreadable' }
+    }
+    try {
+      // A lossy decode is a corrupted file, not a read: `readFileSync(…, 'utf8')` swaps invalid
+      // bytes for U+FFFD and JSON still parses, so the next write would freeze the substitution
+      // into the file forever (ADR-0392 D1, the same defect the bindings table had).
+      const decoded = bytes.toString('utf8')
+      if (!Buffer.from(decoded, 'utf8').equals(bytes)) throw new Error('workspace paths are not valid UTF-8')
+      const value = JSON.parse(decoded) as unknown
+      if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+        throw new Error('workspace paths are not an object')
+      }
       const out: Record<string, string> = {}
       for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
         if (typeof entry === 'string') out[key] = entry
       }
-      return out
+      return { ok: true, paths: out }
     } catch {
-      return {}
+      // D3: keep the original bytes untouched and drop a 0600 copy beside them, deduplicated by
+      // bytes so an unreadable file that is read repeatedly does not stack copies.
+      try {
+        const backups = readdirSync(deps.linksDir).filter((name) => name.startsWith(`${basename(pathsFile)}.corrupt-`))
+        if (!backups.some((name) => readFileSync(join(deps.linksDir, name)).equals(bytes))) {
+          writeFileSync(`${pathsFile}.corrupt-${deps.now().replaceAll(':', '-')}`, bytes, { mode: 0o600, flag: 'wx' })
+        }
+      } catch {
+        return { ok: false, code: 'workspace-paths-archive-failed' }
+      }
+      return { ok: false, code: 'workspace-paths-unreadable' }
     }
   }
 
-  const rememberPath = (workspaceRef: string, workspacePath: string): void => {
+  /** D2: an unreadable paths file refuses every write. Reporting success over it would let the
+   *  caller believe the link landed while the table stayed corrupt. */
+  const rememberPath = (workspaceRef: string, workspacePath: string): { readonly ok: true } | { readonly ok: false, readonly code: string } => {
     mkdirSync(deps.linksDir, { recursive: true, mode: 0o700 })
-    const paths = readPaths()
-    if (paths[workspaceRef] === workspacePath) return
+    const read = readPaths()
+    if (!read.ok) return read
+    const paths = { ...read.paths }
+    if (paths[workspaceRef] === workspacePath) return { ok: true }
     paths[workspaceRef] = workspacePath
-    writeFileSync(pathsFile, JSON.stringify(paths, null, 2), { mode: 0o600 })
+    const temporary = `${pathsFile}.${deps.nextId()}.tmp`
+    try {
+      writeFileSync(temporary, JSON.stringify(paths, null, 2), { mode: 0o600, flag: 'wx' })
+      renameSync(temporary, pathsFile)
+      return { ok: true }
+    } catch {
+      return { ok: false, code: 'workspace-paths-write-failed' }
+    } finally {
+      rmSync(temporary, { force: true })
+    }
   }
 
   const append = (record: MatterLinkRecord): void => {
@@ -172,11 +217,17 @@ export function createMatterLinkStore(deps: MatterLinkStoreDeps): MatterLinkStor
 
   const snapshot = (): MatterLinkState => {
     const trail = readTrail()
-    if (trail === undefined) return { state: 'unavailable', links: [], trail: [] }
+    if (trail === undefined) return { state: 'unavailable', code: 'matter-link-trail-unreadable', links: [], trail: [] }
     const folded = foldLinks(trail)
-    const paths = readPaths()
+    const read = readPaths()
+    // Unreadable paths is `unavailable`, not "read with empty paths": the surface would render a
+    // matter as linked-but-pathless, and every downstream path comparison would answer `stale`
+    // for a reason that is about the file, not about the workspace.
+    if (!read.ok) return { state: 'unavailable', code: read.code, links: [], trail: [] }
+    const paths = read.paths
     return {
       state: 'read',
+      code: null,
       links: folded.links.map((link) => ({
         ...link,
         workspacePath: paths[link.workspaceRef] ?? '',
@@ -192,7 +243,10 @@ export function createMatterLinkStore(deps: MatterLinkStoreDeps): MatterLinkStor
       const current = snapshot()
       if (current.state !== 'read') throw new Error('sage shell: matter link history unavailable')
       if (current.links.some((entry) => entry.matterRef === input.matterRef && entry.workspaceRef === input.workspaceRef)) return current
-      rememberPath(input.workspaceRef, input.workspacePath)
+      // Fail closed before the trail append: a link whose path could not be recorded would leave
+      // a trail record pointing at no path, which is worse than refusing the link.
+      const recorded = rememberPath(input.workspaceRef, input.workspacePath)
+      if (!recorded.ok) throw new Error(`sage shell: matter link not recorded (${recorded.code})`)
       append({ linkId: `link-${deps.nextId()}`, at: deps.now(), action: 'linked', matterRef: input.matterRef, workspaceRef: input.workspaceRef, actorRef: input.actorRef })
       return snapshot()
     },
