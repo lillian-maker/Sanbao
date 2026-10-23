@@ -130,13 +130,13 @@
       },
       "visualAcceptance": {
         "not-applicable": 3,
-        "pending": 192,
-        "verified": 11
+        "pending": 190,
+        "verified": 13
       },
       "integration": {
-        "integrated": 11,
+        "integrated": 13,
         "not-applicable": 3,
-        "pending": 192
+        "pending": 190
       }
     }
   },
@@ -1315,10 +1315,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-b1-session-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-b1-session-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "The composer context-usage chip reads the state projection: session.ts:604 parses channel.contextUsage through parseContextUsage (:284-292, integer and window>0, else null), and desktop-session.spec.tsx:343-350 renders 上下文 15% from 12000/80000 with a no-value negative case; session-channel.spec.ts:122-139 covers the host-frame to fold seam with four inputs including malformed and half values. Three segments each carry a negative control, but no single test carries `contextUsage` from the `GET /.sage/state` payload all the way to `the composer chip` — the seam rests on the contract, not on a test. applicationService verified on chained evidence; electronAcceptance/visualAcceptance still pending."
         ]
@@ -10591,10 +10602,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-b1-session-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-b1-session-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "The 添加上下文 → 工作区文件 submenu reads the real candidate route: page.tsx:1511 calls listDesktopFileCandidates and page.tsx:1571-1585 renders the loading / refused / read three-state from the response. desktop-files-menu.spec.tsx stubs fetch, asserts the exact route and method, and carries negative controls for the refused state and the epoch guard. applicationService verified on a compliant read-only route; electronAcceptance/visualAcceptance still pending."
         ]

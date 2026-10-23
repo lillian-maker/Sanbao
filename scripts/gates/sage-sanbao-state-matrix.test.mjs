@@ -48,11 +48,16 @@ const trackedEvidence = dimension => [{
 }]
 
 // The baseline used to carry `integrated: 0`; that stopped being true on 2026-10-21 when the
-// first 8 P06 appearance rows completed all five dimensions (ADR-0379 D3 owner signoff). The
-// invariant worth pinning is narrower and still strict: the tracked matrix validates, and the
-// only integrated rows are the signed-off P06 rows — appearance plus voice. The voice 3 rows
-// were integrated later the same day (ADR-0385), bringing the count to 11.
+// first 8 P06 appearance rows completed all five dimensions (ADR-0379 D3 owner signoff), then 3
+// voice rows the same day (ADR-0385) — 11 in total.
+//
+// 2026-10-24 adds the first two rows OUTSIDE the settings surface: the composer context-pressure
+// chip and the workspace-files submenu. They are listed here deliberately, not by pattern: this
+// constant is the place a new `integrated` row must be justified by hand, and widening it to a
+// predicate would let a row complete without anyone noticing.
 const INTEGRATED_BASELINE = [
+  'QDR.O02.files.menu.open',
+  'QDR.S10.context.usage',
   'QDR.P06.settings.appearance.default',
   'QDR.P06.settings.appearance.color-mode.open',
   'QDR.P06.settings.appearance.terminal-theme.open',
@@ -66,7 +71,7 @@ const INTEGRATED_BASELINE = [
   'QDR.P06.settings.voice.word.draft',
 ]
 
-test('tracked baseline is exactly 206 rows and the only integrated rows are the signed-off appearance ones', () => {
+test('tracked baseline is exactly 206 rows and the only integrated rows are the ones with an owner signoff', () => {
   assert.deepEqual(validateMatrix(baseline, options), [])
   assert.equal(baseline.summary.rows, 206)
   const integrated = baseline.states
