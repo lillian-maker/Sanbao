@@ -1,0 +1,53 @@
+{
+ "schemaVersion": 1,
+ "kind": "sage.knowledge-write-readings.v1",
+ "passed": true,
+ "capturedAt": "2026-10-23T22:06:11.932Z",
+ "artifact": {
+  "app": "packaged Sage.app assembled from commit 379a3721",
+  "note": "unsigned assembled trial build; the route was verified against the real app, not a fixture"
+ },
+ "route": {
+  "method": "POST",
+  "path": "/.sage/knowledge/bases"
+ },
+ "readings": {
+  "before": {
+   "state": "read",
+   "baseCount": 0
+  },
+  "create": {
+   "status": 200,
+   "body": {
+    "state": "saved",
+    "baseId": "kb-96c09680-8859-4200-b634-112b81c6ee08",
+    "savedAt": "2026-10-23T22:06:11.932Z"
+   }
+  },
+  "after": {
+   "state": "read",
+   "bases": [
+    {
+     "baseId": "kb-96c09680-8859-4200-b634-112b81c6ee08",
+     "name": "打包版验收库",
+     "scope": "user",
+     "workspaceRefs": [],
+     "documentCount": 0,
+     "updatedAt": "2026-10-23T22:06:11.932Z"
+    }
+   ]
+  },
+  "onDisk": {
+   "indexExists": true,
+   "schemaVersion": "sage.knowledge.bases.v1",
+   "entryCount": 1,
+   "fileMode": "0600",
+   "dirMode": "0700"
+  }
+ },
+ "negativeControls": [
+  "store spec: refuses to write over an unreadable index instead of replacing it (corrupt bytes left intact)",
+  "store spec: refuses a symlinked index the same way",
+  "renderer spec: a refused create keeps the dialog open, names the code, and never claims the base was created"
+ ]
+}

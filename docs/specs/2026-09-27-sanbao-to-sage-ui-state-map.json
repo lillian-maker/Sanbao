@@ -115,9 +115,9 @@
         "verified": 132
       },
       "applicationService": {
-        "blocked": 179,
+        "blocked": 178,
         "not-applicable": 14,
-        "verified": 13
+        "verified": 14
       },
       "hostIntegration": {
         "not-applicable": 21,
@@ -13982,9 +13982,22 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "POST /.sage/knowledge/bases"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-24-knowledge-write-readings.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/knowledge-bases-routes.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",

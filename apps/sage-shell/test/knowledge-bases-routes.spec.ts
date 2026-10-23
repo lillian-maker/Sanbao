@@ -1,0 +1,177 @@
+/** T12 wave (2026-10-24): `POST /.sage/knowledge/bases` — the local knowledge-base create.
+ *
+ * This spec drives the REAL runner through the REAL route so the discipline is proven at both
+ * ends: a compliant caller with a ready frame writes through the store, and every refusal
+ * (missing caller, contaminated frame, unreadable index, malformed body) leaves the index
+ * untouched under its own named code.
+ */
+import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { createUnavailableFirstService } from '../src/appservice/composition.js'
+import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
+import { createSageAppServiceProviders } from '../src/main/app-service.js'
+import { createKnowledgeBase, knowledgeBasesIndexPath, readKnowledgeBases } from '../src/main/knowledge-store.js'
+
+const caller = { correlation: 'knowledge:one' } as const
+
+const cleanups: Array<() => Promise<void>> = []
+afterEach(async () => {
+  let cleanup = cleanups.pop()
+  while (cleanup !== undefined) {
+    await cleanup()
+    cleanup = cleanups.pop()
+  }
+})
+
+async function freshRoot(): Promise<string> {
+  const root = await mkdtemp(join(tmpdir(), 'sage-knowledge-route-'))
+  cleanups.push(() => rm(root, { recursive: true, force: true }))
+  return root
+}
+
+function assemble(root: string, frame: { ready: boolean, contaminated: boolean, generation: number } = {
+  ready: true, contaminated: false, generation: 7,
+}): ReturnType<typeof createUnavailableFirstService> {
+  return createSageAppServiceProviders({
+    viewState: { status: 'ready', message: 'private-runtime-message', retryable: false },
+    vault: {
+      status: () => 'signed-out',
+      snapshot: () => ({ status: 'signed-out' as const, displayName: null }),
+      identitySession: () => null,
+      signOut: () => undefined,
+    } as never,
+    adapter: { startLogin: async () => ({ ok: false as const, code: 'probe' }) } as never,
+    callerBinding: caller,
+    framePolicySnapshot: () => frame as never,
+    knowledgeCreate: request => createKnowledgeBase(root, request),
+  })
+}
+
+function call(
+  providers: ReturnType<typeof createUnavailableFirstService>,
+  body: unknown,
+  callerBinding: typeof caller | null = caller,
+) {
+  return handleSageServiceRequest(
+    new Request('dsh-app://app/.sage/knowledge/bases', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: typeof body === 'string' ? body : JSON.stringify(body),
+    }),
+    { callerBinding, providers },
+  )
+}
+
+describe('POST /.sage/knowledge/bases — transport and admission discipline', () => {
+  it('rejects methods outside POST', async () => {
+    const response = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/knowledge/bases', { method: 'GET' }),
+      { callerBinding: caller, providers: assemble(await freshRoot()) },
+    )
+    expect(response.status).toBe(405)
+    expect(response.headers.get('allow')).toContain('POST')
+  })
+
+  it('rejects a non-JSON content type', async () => {
+    const response = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/knowledge/bases', {
+        method: 'POST', headers: { 'content-type': 'text/plain' }, body: 'x',
+      }),
+      { callerBinding: caller, providers: assemble(await freshRoot()) },
+    )
+    expect(response.status).toBe(415)
+  })
+
+  it('answers its own named denial while the provider is absent', async () => {
+    const response = await call(createUnavailableFirstService(null), { name: '库', scope: 'user', workspaceRefs: [] })
+    expect(response.status).toBe(200)
+    expect(response.headers.get('cache-control')).toBe('no-store')
+    const body = await response.json() as Record<string, unknown>
+    expect(Object.keys(body).sort()).toEqual(['code', 'correlation', 'retryable', 'stage'])
+    expect(body).toMatchObject({ code: 'knowledge-store-unavailable', stage: 'local-system', retryable: true })
+  })
+
+  it('denies an unverified caller before the store is touched', async () => {
+    const root = await freshRoot()
+    const response = await call(assemble(root), { name: '不该写入', scope: 'user', workspaceRefs: [] }, null)
+    expect(response.status).toBe(403)
+    // The store must be untouched: a caller refusal is not a write that failed later.
+    expect(readKnowledgeBases(root)).toEqual({ state: 'read', bases: [] })
+  })
+
+  it('denies a contaminated frame before the store is touched', async () => {
+    const root = await freshRoot()
+    const response = await call(
+      assemble(root, { ready: true, contaminated: true, generation: 7 }),
+      { name: '不该写入', scope: 'user', workspaceRefs: [] },
+    )
+    const body = await response.json() as Record<string, unknown>
+    expect(body).toMatchObject({ code: 'knowledge-store-unavailable', stage: 'local-system' })
+    expect(readKnowledgeBases(root)).toEqual({ state: 'read', bases: [] })
+  })
+})
+
+describe('POST /.sage/knowledge/bases — the closed body parser', () => {
+  const cases: Array<[string, unknown]> = [
+    ['an extra key', { name: '库', scope: 'user', workspaceRefs: [], baseId: 'kb-mine' }],
+    ['a missing key', { name: '库', scope: 'user' }],
+    ['an empty name', { name: '   ', scope: 'user', workspaceRefs: [] }],
+    ['a name over 50', { name: 'a'.repeat(51), scope: 'user', workspaceRefs: [] }],
+    ['an unknown scope', { name: '库', scope: 'global', workspaceRefs: [] }],
+    ['a user-scope base naming a workspace', { name: '库', scope: 'user', workspaceRefs: ['w1'] }],
+    ['a workspace-scope base naming none', { name: '库', scope: 'workspace', workspaceRefs: [] }],
+    ['a duplicated workspace ref', { name: '库', scope: 'workspace', workspaceRefs: ['w1', 'w1'] }],
+    ['a non-string ref', { name: '库', scope: 'workspace', workspaceRefs: [3] }],
+    ['a non-object body', ['库']],
+  ]
+  for (const [label, body] of cases) {
+    it(`answers invalid-knowledge-write for ${label} and writes nothing`, async () => {
+      const root = await freshRoot()
+      const response = await call(assemble(root), body)
+      expect(response.status).toBe(400)
+      const parsed = await response.json() as Record<string, unknown>
+      expect(parsed).toMatchObject({ code: 'invalid-knowledge-write', stage: 'intent', retryable: false })
+      expect(readKnowledgeBases(root)).toEqual({ state: 'read', bases: [] })
+    })
+  }
+
+  it('answers invalid-knowledge-write for unparseable JSON', async () => {
+    const root = await freshRoot()
+    const response = await call(assemble(root), '{"name":')
+    expect(response.status).toBe(400)
+    expect(readKnowledgeBases(root)).toEqual({ state: 'read', bases: [] })
+  })
+})
+
+describe('POST /.sage/knowledge/bases — the committed write and its refusal', () => {
+  it('writes one base and the next read returns it', async () => {
+    const root = await freshRoot()
+    const response = await call(assemble(root), { name: '工程手册', scope: 'workspace', workspaceRefs: ['w1'] })
+    expect(response.status).toBe(200)
+    const body = await response.json() as Record<string, unknown>
+    expect(Object.keys(body).sort()).toEqual(['baseId', 'savedAt', 'state'])
+    expect(body.state).toBe('saved')
+    expect(String(body.baseId)).toMatch(/^kb-[0-9a-f-]{36}$/u)
+    const read = readKnowledgeBases(root)
+    if (read.state !== 'read') throw new Error('unreachable')
+    expect(read.bases).toHaveLength(1)
+    expect(read.bases[0]).toMatchObject({ name: '工程手册', scope: 'workspace', workspaceRefs: ['w1'], documentCount: 0 })
+  })
+
+  it('refuses over an unreadable index and leaves its bytes exactly as they were (negative control)', async () => {
+    const root = await freshRoot()
+    const created = createKnowledgeBase(root, { name: '先有的', scope: 'user', workspaceRefs: [] })
+    expect(created.state).toBe('saved')
+    const file = knowledgeBasesIndexPath(root)
+    const corrupt = '{"schemaVersion":"sage.knowledge.bases.v1","entries":[{"baseId":'
+    await writeFile(file, corrupt)
+    const response = await call(assemble(root), { name: '不该覆盖', scope: 'user', workspaceRefs: [] })
+    const body = await response.json() as Record<string, unknown>
+    expect(body).toMatchObject({ code: 'knowledge-store-unavailable', stage: 'local-system' })
+    // A read-modify-write that treated an unreadable index as empty would have replaced the file.
+    expect(await readFile(file, 'utf8')).toBe(corrupt)
+  })
+})
