@@ -1,0 +1,75 @@
+{
+  "schemaVersion": 2,
+  "kind": "sage.host-turn-evidence.v2",
+  "passed": true,
+  "capturedAt": "2026-10-23T01:35:26.352Z",
+  "scope": {
+    "bindsTo": "packaged first-run driver run (trial Sage.app, fresh data root)",
+    "historical": false,
+    "provesCurrentHead": true
+  },
+  "artifact": {
+    "app": "packaged Sage.app (trial build)",
+    "sourceCommit": "4fbd8137f90fe33c290a51070ae3d0bd3cbcdc40",
+    "worktreeClean": true
+  },
+  "observed": {
+    "startedAt": "2026-10-23T01:34:51.617Z",
+    "finishedAt": "2026-10-23T01:35:26.170Z"
+  },
+  "send": {
+    "state": "accepted",
+    "mode": "queue",
+    "sessionId": "session-053b2897-8f11-439f-a746-acec976c55ae",
+    "requestId": "req-sage.0da115ee-8fc9-4711-9a8e-74eb514c8efa"
+  },
+  "host": {
+    "sourceRpcId": "req-sage.0da115ee-8fc9-4711-9a8e-74eb514c8efa",
+    "receiptRequestId": "req-sage.0da115ee-8fc9-4711-9a8e-74eb514c8efa",
+    "rpcIdEqualsReceiptRequestId": true,
+    "evidence": "attempt-status active.requestId during the send settlement loop"
+  },
+  "turn": {
+    "lastTurnEnd": "18:completed",
+    "attempt": {
+      "attemptId": "attempt:sage.0da115ee-8fc9-4711-9a8e-74eb514c8efa",
+      "status": "succeeded"
+    },
+    "durableRun": {
+      "runSeq": 4,
+      "endReason": "completed",
+      "endSeq": 18
+    },
+    "durableAssistant": {
+      "textLength": 3,
+      "textSha256": "a934c244755c66aebb0d6f9f5687038ffae8f00b00b28b4e17521016393f38b9",
+      "truncated": false
+    }
+  },
+  "providerModel": {
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "source": "session history run detail"
+  },
+  "desensitization": {
+    "retained": [
+      "state",
+      "sessionId",
+      "requestId",
+      "rpcId",
+      "timestamps",
+      "provider and model names",
+      "turn and attempt facts"
+    ],
+    "removed": [
+      "absolute paths",
+      "home-relative root",
+      "workspace root",
+      "matter references",
+      "pid",
+      "port",
+      "credential values"
+    ],
+    "assertion": "pre-write scan of the serialized document against machine-path and credential patterns plus the driver input paths returns no match; a hit refuses the write"
+  }
+}
