@@ -224,13 +224,26 @@ function startApp() {
   return child.pid
 }
 
+/** Is the launched process group still alive?
+ *
+ *  Three answers, not two. `ESRCH` means gone; a successful probe means alive; **`EPERM` means we
+ *  are not allowed to ask** — the group id no longer belongs to anything we can signal (it was
+ *  reaped and possibly reused, or the sandbox refused the call). Reporting `EPERM` as "alive"
+ *  would keep cleanup waiting 20 s and then claim an orphan; throwing — which is what this did —
+ *  killed the whole driver inside its own `finally`, so a run whose turn had completed cleanly
+ *  exited 1 and looked like a product failure (measured 2026-10-23).
+ *
+ *  The caller must record `'unknown'` as unknown. It must never be silently folded into either
+ *  boolean: "could not determine" and "determined" are different facts (P-02).
+ */
 function groupAlive(pgid) {
   try {
     process.kill(-pgid, 0)
-    return true
+    return 'alive'
   } catch (error) {
-    if (error !== null && typeof error === 'object' && error.code === 'ESRCH') return false
-    throw error
+    if (error !== null && typeof error === 'object' && error.code === 'ESRCH') return 'gone'
+    if (error !== null && typeof error === 'object' && error.code === 'EPERM') return 'unknown'
+    return 'unknown'
   }
 }
 
@@ -832,7 +845,11 @@ async function collectVisualReadings(call, evaluate) {
     status: candidates.status,
     state: candidates.body?.state ?? null,
     code: candidates.body?.code ?? null,
-    itemCount: Array.isArray(candidates.body?.items) ? candidates.body.items.length : null,
+    // The route's own field is `entries` (main/workspace-files.ts createFileCandidates →
+    // FileCandidateStatus). Reading `items` here counted nothing on every run and would have
+    // recorded a working listing as an empty one.
+    entryCount: Array.isArray(candidates.body?.entries) ? candidates.body.entries.length : null,
+    truncated: candidates.body?.truncated ?? null,
   }
   const opened = await evaluate(`(() => {
     const trigger = document.querySelector('[aria-label="添加上下文"], [aria-label="添加附件"]')
@@ -962,13 +979,17 @@ async function cleanup() {
     if (typeof pgid === 'number') {
       evidence.cleanup.termSent = signalGroup(pgid, 'SIGTERM')
       const end = Date.now() + 15_000
-      while (Date.now() < end && groupAlive(pgid)) await delay(200)
-      if (groupAlive(pgid)) {
+      // Wait only while the group is positively alive. 'unknown' (EPERM) is not a reason to
+      // wait: the group is beyond our reach either way, and waiting 20 s on it turns a clean run
+      // into a slow one. It is recorded as `unknown`, never as false.
+      while (Date.now() < end && groupAlive(pgid) === 'alive') await delay(200)
+      if (groupAlive(pgid) === 'alive') {
         evidence.cleanup.killSent = signalGroup(pgid, 'SIGKILL')
         const killEnd = Date.now() + 5000
-        while (Date.now() < killEnd && groupAlive(pgid)) await delay(100)
+        while (Date.now() < killEnd && groupAlive(pgid) === 'alive') await delay(100)
       }
-      evidence.cleanup.groupAlive = groupAlive(pgid)
+      const settled = groupAlive(pgid)
+      evidence.cleanup.groupAlive = settled === 'alive' ? true : settled === 'gone' ? false : 'unknown'
     }
     try {
       const response = await fetch(`http://127.0.0.1:${String(port)}/json/list`, { signal: AbortSignal.timeout(1000) })

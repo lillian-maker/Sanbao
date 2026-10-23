@@ -2,7 +2,7 @@
   "schemaVersion": 2,
   "kind": "sage.host-turn-evidence.v2",
   "passed": true,
-  "capturedAt": "2026-10-23T16:17:39.157Z",
+  "capturedAt": "2026-10-23T17:01:08.332Z",
   "scope": {
     "bindsTo": "packaged first-run driver run (trial Sage.app, fresh data root)",
     "historical": false,
@@ -10,29 +10,29 @@
   },
   "artifact": {
     "app": "packaged Sage.app (trial build)",
-    "sourceCommit": "9547647f490e7f26faea0197b157a15771a88ed7",
+    "sourceCommit": "cf72ee0c13e4a4610cdef24b282ecb7c16be7174",
     "worktreeClean": false
   },
   "observed": {
-    "startedAt": "2026-10-23T16:16:52.802Z",
-    "finishedAt": "2026-10-23T16:17:39.012Z"
+    "startedAt": "2026-10-23T17:00:29.809Z",
+    "finishedAt": "2026-10-23T17:01:08.191Z"
   },
   "send": {
     "state": "accepted",
     "mode": "queue",
-    "sessionId": "session-c551f90a-2271-41f8-82a1-6abda1a50526",
-    "requestId": "req-sage.88ddb203-6c4e-4315-900c-9f107017ada4"
+    "sessionId": "session-bdc6dc7d-6313-4f5e-a3b0-9b32e97d648c",
+    "requestId": "req-sage.20203a21-f39d-4df3-b165-3c6673fd4349"
   },
   "host": {
-    "sourceRpcId": "req-sage.88ddb203-6c4e-4315-900c-9f107017ada4",
-    "receiptRequestId": "req-sage.88ddb203-6c4e-4315-900c-9f107017ada4",
+    "sourceRpcId": "req-sage.20203a21-f39d-4df3-b165-3c6673fd4349",
+    "receiptRequestId": "req-sage.20203a21-f39d-4df3-b165-3c6673fd4349",
     "rpcIdEqualsReceiptRequestId": true,
     "evidence": "attempt-status active.requestId during the send settlement loop"
   },
   "turn": {
     "lastTurnEnd": "17:completed",
     "attempt": {
-      "attemptId": "attempt:sage.88ddb203-6c4e-4315-900c-9f107017ada4",
+      "attemptId": "attempt:sage.20203a21-f39d-4df3-b165-3c6673fd4349",
       "status": "succeeded"
     },
     "durableRun": {
