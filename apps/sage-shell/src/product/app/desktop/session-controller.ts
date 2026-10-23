@@ -4,6 +4,14 @@ import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession, 
 
 export type DesktopReadState = DesktopRead | { readonly kind: 'loading' }
 
+/** How often an unbound (no session yet) surface re-reads `/.sage/state`. Slower than the bound
+ *  cadence: nothing is executing, so the only thing to learn is that a session now exists. */
+const UNBOUND_READ_INTERVAL_MS = 3_000
+/** How many of those unbound reads are spent before the surface stops retrying. Bounded so an app
+ *  that genuinely has no matter or workspace does not poll for as long as it is open; a fresh
+ *  login or context selection re-arms it through the ordinary state publish. */
+const UNBOUND_READ_BUDGET = 40
+
 function sameContext(left: DesktopSessionContext, right: DesktopSessionContext): boolean {
   return left.matterRef === right.matterRef && left.revisionRef === right.revisionRef
     && left.workspaceRef === right.workspaceRef && left.workspaceRoot === right.workspaceRoot
@@ -24,6 +32,9 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   const epoch = useRef(0)
   const sequence = useRef(0)
   const mounted = useRef(false)
+  /** Background reads spent while no session was bound. Reset as soon as one appears, so the
+   *  budget bounds a genuinely empty app rather than the app's whole lifetime. */
+  const unboundReads = useRef(0)
 
   const changeDraft = (text: string) => {
     draftRef.current = { text, revision: draftRef.current.revision + 1 }
@@ -84,9 +95,29 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   }, [refresh])
 
   // Inbox acceptance can precede turn/start, so idle bound sessions must also be observed.
+  //
+  // The unbound case is polled too, on a slower cadence and a bounded budget. Gating the whole
+  // effect on `state.session !== undefined` made it self-locking: the mount-time read reports the
+  // state that exists *before* a session is bound, the effect then returns without arming a
+  // timer, and nothing else can ever publish a new state — `state.session` was the one thing that
+  // could have changed the effect's own dependency. Measured on the packaged app 2026-10-23: the
+  // host delivered the projection and `classifyDesktopState` parsed it, but the composer chip
+  // stayed absent because the renderer still held its mount-time snapshot.
+  //
+  // The budget keeps a genuinely empty app (no matter, no workspace) from polling forever; it
+  // resets the moment a session appears so a later unbind re-arms it.
   useEffect(() => {
-    if (busy || state.kind !== 'read' || state.session === undefined) return
-    const timer = setTimeout(() => { void refresh('background') }, 2000)
+    if (busy || state.kind !== 'read') return
+    const bound = state.session !== undefined
+    if (bound) {
+      unboundReads.current = 0
+    } else if (unboundReads.current >= UNBOUND_READ_BUDGET) {
+      return
+    }
+    const timer = setTimeout(() => {
+      if (!bound) unboundReads.current += 1
+      void refresh('background')
+    }, bound ? 2000 : UNBOUND_READ_INTERVAL_MS)
     return () => clearTimeout(timer)
   }, [state, busy, refresh])
 

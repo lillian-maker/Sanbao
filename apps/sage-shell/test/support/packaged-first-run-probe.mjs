@@ -97,6 +97,8 @@ const evidence = {
   launch: { pid: null, pgid: null, command: null, exit: null },
   bootstrap: null,
   steps: { adopt: null, draft: null, link: null, select: null, send: null, attempt: null, history: null },
+  /** B1: the two matrix rows this driver closes — real DOM readings, not route echoes. */
+  visualReadings: null,
   classification: null,
   admissionStage: null,
   compatibilityBranch: null,
@@ -609,6 +611,251 @@ function checkFreshRoot(root) {
   }
 }
 
+/** B1 readings: the two matrix rows this driver exists to close.
+ *
+ *  `QDR.S10.context.usage` needs the composer chip to show a real occupancy figure after a real
+ *  turn, and `QDR.O02.files.menu.open` needs the 添加上下文 → 工作区文件 submenu to answer its
+ *  read route. Neither is visible from the route bodies alone: the chip only renders when both
+ *  halves of the projection arrive, and the menu only exists inside the composer.
+ *
+ *  Both readings are DOM facts, taken from the packaged renderer after the turn settled. An
+ *  absent chip is recorded as `null` with the reason — never as a zero, which would read like a
+ *  measured occupancy of 0% (P-02: "no reading" and "reading is zero" must not share a shape). */
+async function collectVisualReadings(call, evaluate) {
+  const readings = { contextUsage: null, contextUsageSource: null, filesMenu: null }
+
+  // S10: read the chip the user would see. The class is the renderer's own contract
+  // (page.tsx:2072 `.context-usage`), and the title carries the raw token pair.
+  readings.contextUsage = await evaluate(`(() => {
+    const node = document.querySelector('.context-usage')
+    const hint = [...document.querySelectorAll('p')]
+      .map((entry) => entry.textContent ?? '')
+      .find((text) => text.includes('操作结果以服务回执') || text.includes('发送尚未接通') || text.includes('上下文'))
+      ?? null
+    if (node === null) return { rendered: false, text: null, title: null, composerHint: hint, composerMounted: hint !== null, visibility: document.visibilityState, focused: document.hasFocus() }
+    return { rendered: true, text: node.textContent?.trim() ?? null, title: node.getAttribute('title'), composerHint: hint, composerMounted: true, visibility: document.visibilityState, focused: document.hasFocus() }
+  })()`)
+
+  // Does the chip appear if we wait? The renderer polls `/.sage/state` on a 2 s timer, and this
+  // window is created with the default `backgroundThrottling: true` — a window that never becomes
+  // visible gets its timers throttled, so a snapshot taken the instant the turn settles can be
+  // older than the data. Distinguishing "never renders" from "renders late" decides whether the
+  // remaining defect is in the render path or in the driver's timing (P-72: an instrument window
+  // narrower than the object it measures reads as absence).
+  readings.contextUsageAfterWait = null
+  if (readings.contextUsage?.rendered !== true) {
+    const waitEnd = Date.now() + 30_000
+    while (Date.now() < waitEnd) {
+      await delay(2_000)
+      const again = await evaluate(`(() => {
+        const node = document.querySelector('.context-usage')
+        return node === null
+          ? { rendered: false, visibility: document.visibilityState }
+          : { rendered: true, text: node.textContent?.trim() ?? null, title: node.getAttribute('title'), visibility: document.visibilityState }
+      })()`).catch(() => ({ rendered: false, visibility: null }))
+      if (again?.rendered === true) {
+        readings.contextUsageAfterWait = { ...again, waitedMs: 30_000 - (waitEnd - Date.now()) }
+        break
+      }
+    }
+    if (readings.contextUsageAfterWait === null) readings.contextUsageAfterWait = { rendered: false, waitedMs: 30_000 }
+  }
+
+  // S10, the other half: the value the renderer had to work with. `rendered:false` alone cannot
+  // tell "the host sends no projection, so the chip is honestly absent" from "the projection
+  // arrived and the renderer dropped it". Those need opposite fixes, and this reading is what
+  // separates them.
+  const stateBody = await call('/.sage/state').catch(() => ({ body: null }))
+  // Dump the raw body beside the evidence so the real `classifyDesktopState` can be run against
+  // it afterwards. Transcribing that function's guards into this file proved unreliable — three
+  // rounds of "all guards green" while the renderer still had no session — and a transcription
+  // that keeps agreeing with itself is not evidence about the code it imitates.
+  // Local debug artifact: it can carry absolute workspace paths, so it stays in the evidence
+  // directory (outside the repo) and is never committed.
+  try {
+    if (stateBody?.body !== null && stateBody?.body !== undefined) {
+      writeFileSync(join(evidenceDir, 'state-body.json'), JSON.stringify(stateBody.body, null, 2))
+    }
+  } catch {
+    // A debug dump that cannot be written must not change the run's verdict.
+  }
+  const rawUsage = stateBody?.body?.sessionChannel?.contextUsage ?? null
+  const channelState = stateBody?.body?.sessionChannel?.state ?? null
+  readings.contextUsageSource = rawUsage === null
+    ? { present: false, channelState }
+    : { present: true, channelState, pressureTokens: rawUsage.pressureTokens ?? null, contextWindow: rawUsage.contextWindow ?? null }
+
+  // Why the renderer has no `session` at all — the chip cannot render without one.
+  // `parseDesktopSession` (product/app/desktop/session.ts) returns null on the FIRST failing
+  // precondition, so the useful reading is not "session is absent" but "which condition refused
+  // it". The checks below are a transcription of that function's guards; each is reported by
+  // name so the next step is a fix, not another round of guessing.
+  readings.sessionPreconditions = await evaluate(`(() => {
+    const state = ${JSON.stringify(stateBody?.body ?? null)}
+    if (state === null) return { stateRead: false }
+    const rec = (value) => value !== null && typeof value === 'object' && !Array.isArray(value)
+    const ref = (value) => typeof value === 'string' && value.length > 0
+    const gen = (value) => typeof value === 'number' && Number.isSafeInteger(value) && value >= 0
+    const service = state.service
+    const active = state.activeContext
+    const matter = state.matter ?? null
+    const workspaces = state.workspaces
+    const matterLinks = state.matterLinks
+    const channel = state.sessionChannel
+    const failed = []
+    if (!rec(service) || service.reason !== 'authenticated') failed.push('service-not-authenticated')
+    else if (!rec(service.auth) || service.auth.status !== 'signed-in') failed.push('auth-not-signed-in')
+    if (!rec(active) || active.state !== 'active') failed.push('active-context-not-active')
+    else {
+      if (!ref(active.matterId)) failed.push('active-matterId')
+      if (!ref(active.revisionId)) failed.push('active-revisionId')
+      if (!ref(active.workspaceRef)) failed.push('active-workspaceRef')
+      if (!gen(active.contextGeneration)) failed.push('active-contextGeneration')
+      if (!gen(active.frameGeneration)) failed.push('active-frameGeneration')
+    }
+    if (matter !== null) {
+      if (!rec(matter) || matter.projectionSource !== 'live') failed.push('matter-not-live')
+      else if (!rec(matter.matter)) failed.push('matter-body-missing')
+      else if (!rec(active) || matter.matter.matterId !== active.matterId) failed.push('matter-id-mismatch')
+      else if (matter.matter.currentRevisionId !== active.revisionId) failed.push('matter-revision-mismatch')
+      else if (typeof matter.matter.goal !== 'string') failed.push('matter-goal-not-string')
+    }
+    if (!rec(workspaces) || workspaces.state !== 'read') failed.push('workspaces-not-read')
+    if (!rec(matterLinks) || matterLinks.state !== 'read') failed.push('matter-links-not-read')
+    if (!rec(channel)) failed.push('channel-missing')
+    else {
+      if (channel.state !== 'read' && channel.state !== 'no-session') failed.push('channel-state-invalid')
+      if (!Array.isArray(channel.transcript)) failed.push('channel-transcript-not-array')
+    }
+    // The roster fallback: a null matter is admitted only through a matching matter-list entry.
+    // Checking the list state alone is NOT enough — that was the first version of this reading
+    // and it reported rosterUsable true while the renderer still had no session. The real
+    // condition also needs one ACTIVE row whose matterRef equals the active context and whose
+    // title is non-empty (session.ts:616).
+    const matterList = state.matterList
+    const listRead = rec(matterList) && matterList.state === 'read'
+    const rows = listRead && Array.isArray(matterList.items) ? matterList.items : []
+    const activeMatterId = rec(active) ? active.matterId : null
+    const matching = rows.filter((row) => rec(row) && row.matterRef === activeMatterId)
+    const rosterMatch = matching.find((row) => row.lifecycle === 'active' && typeof row.title === 'string' && row.title.trim() !== '')
+
+    // Second half: the guards that run AFTER the early-return block. These were missing from the
+    // first version of this reading, and with them absent every precondition reported green while
+    // the renderer still produced no session — the reading was narrower than the thing it claimed
+    // to explain.
+    const second = []
+    const wsRows = rec(workspaces) && Array.isArray(workspaces.entries) ? workspaces.entries : []
+    const wsMatches = wsRows.filter((entry) => rec(entry) && entry.workspaceId === (rec(active) ? active.workspaceRef : null))
+    const workspace = wsMatches[0]
+    const links = rec(matterLinks) && Array.isArray(matterLinks.links) ? matterLinks.links : []
+    const defaults = links.filter((entry) => rec(entry) && entry.matterRef === activeMatterId && entry.isDefault === true)
+    const link = defaults[0]
+    if (wsMatches.length !== 1) second.push('workspace-match-count:' + String(wsMatches.length))
+    if (!rec(workspace) || typeof workspace.path !== 'string' || workspace.path.trim().length === 0
+      || workspace.path.length > 4096) second.push('workspace-path-invalid')
+    if (defaults.length !== 1) second.push('default-link-count:' + String(defaults.length))
+    else if (!rec(link)) second.push('link-not-record')
+    else {
+      if (link.workspaceRef !== active.workspaceRef) second.push('link-workspace-ref-mismatch')
+      if (rec(workspace) && link.workspacePath !== workspace.path) second.push('link-path-differs-from-workspace-path')
+    }
+    if (rec(channel)) {
+      if (channel.execution !== 'idle' && channel.execution !== 'executing') second.push('channel-execution-invalid:' + String(channel.execution))
+      if (typeof channel.paused !== 'boolean') second.push('channel-paused-not-boolean')
+      if (typeof channel.streamBroken !== 'boolean') second.push('channel-streamBroken-not-boolean')
+      if (channel.lastTurnEnd !== null && typeof channel.lastTurnEnd !== 'string') second.push('channel-lastTurnEnd-not-string')
+      if (channel.state === 'read' && !ref(channel.sessionId)) second.push('channel-read-without-sessionId')
+      const transcript = Array.isArray(channel.transcript) ? channel.transcript : []
+      const badRow = transcript.findIndex((entry) => !rec(entry)
+        || (entry.role !== 'user' && entry.role !== 'assistant')
+        || typeof entry.text !== 'string'
+        || (entry.source !== 'echo' && entry.source !== 'history')
+        || (entry.at !== null && typeof entry.at !== 'string')
+        || !Array.isArray(entry.attachments))
+      if (badRow !== -1) second.push('transcript-row-invalid:' + String(badRow))
+    }
+    return {
+      stateRead: true,
+      failed,
+      second,
+      matterIsNull: matter === null,
+      rosterUsable: matter === null && listRead && rosterMatch !== undefined,
+      matterListState: listRead ? matterList.state : null,
+      matterListRowCount: rows.length,
+      matchingRowCount: matching.length,
+      matchingRow: matching.length === 0 ? null : {
+        lifecycle: matching[0]?.lifecycle ?? null,
+        titleLength: typeof matching[0]?.title === 'string' ? matching[0].title.trim().length : null,
+      },
+      workspaceMatchCount: wsMatches.length,
+      defaultLinkCount: defaults.length,
+      activeContextState: rec(active) ? active.state : null,
+      channelState: rec(channel) ? channel.state : null,
+      channelSessionIdPresent: rec(channel) ? ref(channel.sessionId) : null,
+      transcriptRows: rec(channel) && Array.isArray(channel.transcript) ? channel.transcript.length : null,
+      workspacesState: rec(workspaces) ? workspaces.state : null,
+      matterLinksState: rec(matterLinks) ? matterLinks.state : null,
+      serviceReason: rec(service) ? service.reason : null,
+      sessionSlotPresent: state.session !== undefined && state.session !== null,
+      // The outermost gate: classifyDesktopState decides kind before any session parse runs.
+      // It returns 'unavailable' (dropping the session entirely) unless service.status is
+      // literally 'unavailable', the correlation is a non-empty string, and runtime carries the
+      // three fields it validates. Without this reading the guards above can all be green while
+      // the renderer never reaches them.
+      outerGate: {
+        serviceStatus: rec(service) ? service.status : null,
+        serviceCorrelationPresent: rec(service) && typeof service.correlation === 'string' && service.correlation.length > 0,
+        runtimeStatus: rec(state.runtime) ? state.runtime.status : null,
+        runtimeMessageIsString: rec(state.runtime) && typeof state.runtime.message === 'string',
+        runtimeRetryableIsBoolean: rec(state.runtime) && typeof state.runtime.retryable === 'boolean',
+        codePresent: typeof state.code === 'string',
+      },
+    }
+  })()`)
+
+  // O02: open the composer's add-context menu and read what the workspace-files entry answers.
+  // The route is called directly as well — a menu that renders a refusal while the route answers
+  // a read is a different fact from a menu that never opened.
+  //
+  // The route validates its body (`parseFileRequest`), so the call carries the real workspace the
+  // session is bound to. Calling it with `{}` answers `invalid-file-request` — that is the
+  // caller's error, not a product refusal, and recording it as one would be the exact false
+  // negative this reading exists to avoid.
+  //
+  // The workspace is this driver's own `workspace` argument (the trial workspace it adopted and
+  // bound the matter to), not a value re-derived from the state body: reading it back through
+  // several optional layers would let a shape change silently downgrade this to "no workspace",
+  // which reads the same as a product refusal.
+  readings.filesMenu = { route: null, entry: null, workspaceRoot: 'driver-argument' }
+  const candidates = await call('/.sage/workspace/files/candidates', { workspaceRoot: workspace, path: '' })
+  readings.filesMenu.route = {
+    status: candidates.status,
+    state: candidates.body?.state ?? null,
+    code: candidates.body?.code ?? null,
+    itemCount: Array.isArray(candidates.body?.items) ? candidates.body.items.length : null,
+  }
+  const opened = await evaluate(`(() => {
+    const trigger = document.querySelector('[aria-label="添加上下文"], [aria-label="添加附件"]')
+    if (trigger === null) return { opened: false, reason: 'trigger-absent' }
+    trigger.click()
+    return { opened: true, reason: null }
+  })()`)
+  if (opened?.opened === true) {
+    await delay(500)
+    readings.filesMenu.entry = await evaluate(`(() => {
+      const nodes = [...document.querySelectorAll('[role="menuitem"], button, li')]
+      const node = nodes.find((entry) => (entry.textContent ?? '').includes('工作区文件'))
+      if (node === undefined) return { found: false, text: null, disabled: null }
+      return { found: true, text: node.textContent?.trim() ?? null, disabled: node.getAttribute('aria-disabled') === 'true' || node.disabled === true }
+    })()`)
+    // Close the menu again so the evidence run does not leave the surface in an open state.
+    await evaluate(`document.body.click()`)
+  } else {
+    readings.filesMenu.entry = { found: false, text: null, disabled: null, reason: opened?.reason ?? null }
+  }
+  return readings
+}
+
 async function main() {
   // `prepared` is opt-in only (see the --root-mode note at the top): the freshness check stays
   // exactly as strict for every default run.
@@ -638,6 +885,12 @@ async function main() {
     const chain = await runChain(call, client.evaluate)
     if (chain === false) return 1
     const outcomeOk = await collectOutcome(call)
+    // B1: after the turn settles, read what the user would actually see. A missing reading never
+    // changes the exit code — B1's honest outcome may be "the chip is absent because the host
+    // sends no projection", and that is a fact to record, not a driver failure.
+    evidence.visualReadings = await collectVisualReadings(call, client.evaluate).catch((error) => ({
+      error: String(error?.message ?? error),
+    }))
     return outcomeOk ? 0 : 1
   } finally {
     try { client.socket.close() } catch { /* already closed */ }
