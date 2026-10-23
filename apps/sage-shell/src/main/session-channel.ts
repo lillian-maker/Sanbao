@@ -248,10 +248,18 @@ function eventTime(event: Record<string, unknown>): number | null {
 }
 
 /** ADR-0303: the snapshot's context-pressure projection, validated; null when absent or malformed
- *  (the host may carry none at all — the surface then simply has no occupancy figure). */
+ *  (the host may carry none at all — the surface then simply has no occupancy figure).
+ *
+ *  The wire nests it one level down: `projectionBlock()` (session-controller/history.ts) emits
+ *  `{asOfSeq, values}`, and `values` is keyed by projection name. Reading `projections.contextPressure`
+ *  matched nothing the host ever sends, so the chip stayed absent on every real turn — and the
+ *  tracked fixture used the same flat shape, so the suite agreed with the bug. One shape, no
+ *  fallback: a second accepted shape would let a broken wire keep looking healthy. */
 function contextPressureOf(projections: unknown): { readonly pressureTokens: number | null, readonly contextWindow: number | null } | null {
   if (!isRecord(projections)) return null
-  const pressure = projections.contextPressure
+  const values = projections.values
+  if (!isRecord(values)) return null
+  const pressure = values.contextPressure
   if (!isRecord(pressure)) return null
   const tokens = typeof pressure.pressureTokens === 'number' && Number.isSafeInteger(pressure.pressureTokens) && pressure.pressureTokens >= 0
     ? pressure.pressureTokens : null

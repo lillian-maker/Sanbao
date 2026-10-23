@@ -1686,8 +1686,17 @@
   `apps/sage-shell/test/host-readonly-bridge.spec.ts`（随工单 050 暂存，见仓外 `docs/tickets/attachments/050/`；恢复后由该判据拦住）。
   没有门禁能静态推断两侧样本是否同源，所以名字落在跑它的判据上：断言「main 实际记录的出站帧」必须通过 `isHostCommand`，且 Host 的回程帧必须通过 `isHostEvent`。
   变异验证：放宽 allowlist 会红 3 条；把校验器字符类改窄同样会红——即这条断言确实在量两侧的交集。
+  **2026-10-23 同族实例（Sage 上下文占用 chip）**：`contextPressureOf` 读 `projections.contextPressure`，
+  而基座唯一的 snapshot 生产者 `projectionBlock()` 发的是 `{asOfSeq, values}`，投影在 `values` 之下。
+  两者从未匹配，chip 在真机上**永远不会渲染**；而 tracked spec 的 fixture 照抄了同一个扁平形状，
+  于是 36 条用例全绿，矩阵把该行 `ui` / `applicationService` 记成 verified。缺陷活了 12 天。
+  同一个文件的 `baseline` 分支（`projections[sessionId].values.inbox`）早就写对了——
+  **拆开读代码时没人拿两个分支的读法互相对照**。现 spec 的 fixture 取自基座源码注释，
+  并新增「扁平形状必须读成 null」的负例：把它当 fallback 接受，等于让错误读法继续绿。
 - **下一版默认动作**：任何新增的双向帧/序列化契约，测试必须至少有一条**把生产者的真实产物原样喂进消费者的校验函数**；
   只用手写样本的协议测试视为未覆盖。写协议字面量时优先让生成器与校验器共用同一常量，避免两处字符类各写各的。
+  读同一个 payload 的分支有两个以上时，逐个列出它们各自写到第几层——**同一份数据在同一个文件里被读成两种形状**，
+  多半意味着其中一种是编的。
 - **详见**：仓外接线工单集的 `docs/tickets/LOOP.md` §6（工单 050 行）。不写机器绝对路径：那条路径是别人机器上的，不是这个仓的坐标。
 
 ## P-57 · 用 JSON 往返当「归一化」：函数、`undefined`、`NaN`、稀疏洞与类实例会被静默丢掉，返回一个看起来合理的更窄视图

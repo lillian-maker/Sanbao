@@ -120,8 +120,10 @@ describe('the turn process fold (ADR-0301)', () => {
   })
 
   it('folds the snapshot context-pressure projection when the host carries one (ADR-0303)', () => {
+    // Wire shape taken from the pinned host, not invented here: projectionBlock() in
+    // session-controller/history.ts emits {asOfSeq, values}, and values is keyed by projection name.
     const withPressure = foldSessionFrames([
-      { type: 'snapshot', header: {}, cursor: 3, records: [], hasMore: false, projections: { contextPressure: { pressureTokens: 12000, contextWindow: 80000 } } },
+      { type: 'snapshot', header: {}, cursor: 3, records: [], hasMore: false, projections: { asOfSeq: 3, values: { contextPressure: { pressureTokens: 12000, contextWindow: 80000 } } } },
     ])
     expect(withPressure.contextPressure).toEqual({ pressureTokens: 12000, contextWindow: 80000 })
 
@@ -129,14 +131,26 @@ describe('the turn process fold (ADR-0301)', () => {
     const absent = foldSessionFrames([{ type: 'snapshot', header: {}, cursor: 0, records: [], hasMore: false, projections: {} }])
     expect(absent.contextPressure).toBeNull()
     const malformed = foldSessionFrames([
-      { type: 'snapshot', header: {}, cursor: 0, records: [], hasMore: false, projections: { contextPressure: { pressureTokens: -5, contextWindow: 0 } } },
+      { type: 'snapshot', header: {}, cursor: 0, records: [], hasMore: false, projections: { asOfSeq: 0, values: { contextPressure: { pressureTokens: -5, contextWindow: 0 } } } },
     ])
     expect(malformed.contextPressure).toBeNull()
     // Partial projections survive with their valid half.
     const partial = foldSessionFrames([
-      { type: 'snapshot', header: {}, cursor: 0, records: [], hasMore: false, projections: { contextPressure: { contextWindow: 80000 } } },
+      { type: 'snapshot', header: {}, cursor: 0, records: [], hasMore: false, projections: { asOfSeq: 0, values: { contextPressure: { contextWindow: 80000 } } } },
     ])
     expect(partial.contextPressure).toEqual({ pressureTokens: null, contextWindow: 80000 })
+
+    // The flat shape this module used to read is not a wire shape. Accepting it as a fallback
+    // would let a wrong read keep passing this suite, which is exactly how the defect survived.
+    const flat = foldSessionFrames([
+      { type: 'snapshot', header: {}, cursor: 0, records: [], hasMore: false, projections: { contextPressure: { pressureTokens: 12000, contextWindow: 80000 } } },
+    ])
+    expect(flat.contextPressure).toBeNull()
+    // A `values` that is not a record is the same absence, not an exception.
+    const valuesNotRecord = foldSessionFrames([
+      { type: 'snapshot', header: {}, cursor: 0, records: [], hasMore: false, projections: { asOfSeq: 0, values: null } },
+    ])
+    expect(valuesNotRecord.contextPressure).toBeNull()
   })
 
   it('marks a failed tool result and resets the process on the next turn start', () => {
