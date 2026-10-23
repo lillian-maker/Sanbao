@@ -114,6 +114,49 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(page.textContent).not.toContain('还没有生成 Wiki 页面')
   })
 
+  /**
+   * The 全部 / 已生成 / 未生成 filter must actually filter.
+   *
+   * The button carried `aria-pressed={filter === label}` and nothing else: the pressed state moved
+   * while every row stayed on screen, so the tool row and the list disagreed about the same fact.
+   */
+  it('filters the Repo Wiki rows by status instead of only moving the pressed button (repo-wiki.default)', async () => {
+    const container = await mount(async () => knowledgeSnapshot({
+      state: 'read',
+      bases: [],
+      repoWiki: {
+        projects: [
+          { workspaceId: 'w1', title: '未生成项目', status: 'ungenerated', pageCount: 0, cardCount: 0 },
+          { workspaceId: 'w2', title: '已生成项目', status: 'generated', pageCount: 3, cardCount: 1 },
+        ],
+      },
+    }))
+    await click(control(container, '知识中心'))
+    const page = section(container, '知识中心')
+    await click(control(page, 'Repo Wiki'))
+    expect(page.querySelectorAll('[data-repo-wiki-status]')).toHaveLength(2)
+
+    const filterButton = (label: string): HTMLElement => {
+      const found = [...page.querySelectorAll('[aria-label="Repo Wiki 筛选"] button')]
+        .find((node) => node.textContent === label)
+      expect(found, `filter ${label}`).not.toBeUndefined()
+      return found as HTMLElement
+    }
+    await click(filterButton('已生成'))
+    expect(filterButton('已生成').getAttribute('aria-pressed')).toBe('true')
+    const generated = page.querySelectorAll('[data-repo-wiki-status]')
+    expect(generated).toHaveLength(1)
+    expect(generated[0]?.getAttribute('data-repo-wiki-status')).toBe('generated')
+
+    await click(filterButton('未生成'))
+    const ungenerated = page.querySelectorAll('[data-repo-wiki-status]')
+    expect(ungenerated).toHaveLength(1)
+    expect(ungenerated[0]?.getAttribute('data-repo-wiki-status')).toBe('ungenerated')
+
+    await click(filterButton('全部'))
+    expect(page.querySelectorAll('[data-repo-wiki-status]')).toHaveLength(2)
+  })
+
   it('keeps the honest empty phrase when the read carries no projects (negative control)', async () => {
     const container = await mount(async () => knowledgeSnapshot({ state: 'read', bases: [], repoWiki: { projects: [] } }))
     await click(control(container, '知识中心'))

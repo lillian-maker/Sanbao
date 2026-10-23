@@ -1353,9 +1353,17 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, readoutKnowledge, to
   const cards = section === '知识卡片'
   // Read through on every render: the rows are the state read's own answer, and a filter that
   // hid them would be a second truth about the same fact.
-  const repoProjects = readoutKnowledge !== undefined && readoutKnowledge.state === 'read'
-    ? readoutKnowledge.repoWiki.projects
-    : []
+  // `null` means the slot is absent or unavailable — NOT an empty project list. Rendering the
+  // empty phrase there would word "cannot read" as "there are none", which is the one thing this
+  // page must never do. Only a true `read` may produce rows or an empty phrase.
+  const repoRead = readoutKnowledge !== undefined && readoutKnowledge.state === 'read'
+  const repoProjects = repoRead ? readoutKnowledge.repoWiki.projects : []
+  // The filter is the tool row's own state. Wiring it here is what keeps the rows and the
+  // pressed button from saying two different things — before this the button only changed its
+  // own `aria-pressed` while every row stayed visible.
+  const visibleProjects = filter === '全部'
+    ? repoProjects
+    : repoProjects.filter((project) => (filter === '已生成' ? project.status === 'generated' : project.status !== 'generated'))
   return <>
     <p className="page-note">将代码转化为 Repo Wiki／涵盖技术栈与架构。</p>
     <div className="page-tools" aria-label="Repo Wiki 筛选">
@@ -1378,12 +1386,18 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, readoutKnowledge, to
         {/* The ungenerated rows the state read already carries. Before this, the pane called
             `notWiredNote` and nothing else: `repoWiki.projects` was computed in composition, parsed
             in client.ts, and then never read — the data reached the renderer and stopped there. */}
-        {repoProjects.length === 0
+        {visibleProjects.length === 0
+          // The empty phrase keeps its original wording and carries no `role="status"`: the
+          // named store note below already owns the status slot, and a second status here would
+          // both shadow it for `querySelector('[role="status"]')` and assert a second fact.
           ? <p className="page-note">
-            {cards ? '还没有知识卡片' : '还没有生成 Wiki 页面'}
+            {repoRead && repoProjects.length > 0
+              // A filter that matched nothing is not the same fact as having nothing at all.
+              ? `没有${filter}的项目`
+              : (cards ? '还没有知识卡片' : '还没有生成 Wiki 页面')}
           </p>
           : <ul className="repo-wiki-projects" aria-label="Repo Wiki 项目">
-            {repoProjects.map((project) => <li className="repo-wiki-project" key={project.workspaceId}
+            {visibleProjects.map((project) => <li className="repo-wiki-project" key={project.workspaceId}
               data-repo-wiki-status={project.status}>
               <span className="repo-wiki-project-title">{project.title}</span>
               <small className="repo-wiki-project-state">
