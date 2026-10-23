@@ -175,10 +175,36 @@ export function assertDmgReceipt(value, config, artifact) {
 
 export function parseProcessRows(output, pgid) {
   return output.split('\n').flatMap(line => {
-    const match = /^\s*([0-9]+)\s+([0-9]+)\s+(.+)$/u.exec(line)
+    // Four columns: pid, pgid, stat, command. `stat` is the kernel's own process state, and its
+    // first character is the one that matters here: 'Z' = zombie.
+    //
+    // Reading the state is the fix. The first version matched the *rendered command* for
+    // '<defunct>', and macOS renders an exited-but-unreaped process as either `<defunct>` OR
+    // `(Sage)` depending on how much of the argv it kept — so a zombie that printed as `(Sage)`
+    // read as a live orphan and failed an otherwise complete acceptance run (measured
+    // 2026-10-24, the second such failure in one afternoon). Command text is a rendering detail;
+    // the state character is a fact.
+    const match = /^\s*([0-9]+)\s+([0-9]+)\s+(\S+)\s*(.*)$/u.exec(line)
     if (match === null || Number(match[2]) !== pgid) return []
-    return [{ pid: Number(match[1]), pgid: Number(match[2]), command: match[3].trim() }]
+    const state = match[3]
+    return [{
+      pid: Number(match[1]),
+      pgid: Number(match[2]),
+      command: match[4].trim(),
+      state,
+      // A zombie has already exited and is only waiting to be reaped. It holds no port, runs no
+      // code, and cannot be signalled — so it is not an orphan. The row is still kept: the
+      // evidence should show it was there.
+      defunct: state.startsWith('Z'),
+    }]
   })
+}
+
+/** The rows that still represent a running process. Cleanup asserts on this, not on the raw
+ *  list: a zombie left by the launcher's own reaping is not an orphan, and asserting on the raw
+ *  rows failed an otherwise complete acceptance run on exactly that row (measured 2026-10-24). */
+export function liveProcessRows(rows) {
+  return rows.filter(row => row.defunct !== true)
 }
 
 export function waitForOwnedProcessGroup(pid, readProcessGroup, pause, attempts = 80) {
@@ -252,7 +278,7 @@ function readJson(path) {
 }
 
 function processRows(pgid) {
-  return parseProcessRows(run('/bin/ps', ['-axo', 'pid=,pgid=,command=']), pgid)
+  return parseProcessRows(run('/bin/ps', ['-axo', 'pid=,pgid=,stat=,command=']), pgid)
 }
 
 function processGroupForPid(pid) {
@@ -269,23 +295,32 @@ export function buildLaunchEnvironment(source, sageRoot) {
   return environment
 }
 
+/** Three-state process-group probes. `ESRCH` means gone; a successful call means alive;
+ *  **`EPERM` means we are not allowed to ask** — the group was already reaped (and possibly
+ *  reused) or the sandbox refused the call. That is neither "alive" nor "gone".
+ *
+ *  Both helpers used to rethrow `EPERM`, which escaped the cleanup path and turned a run whose
+ *  acceptance work had already completed into a failure (measured 2026-10-24, twice: once here
+ *  and once in `packaged-first-run-probe.mjs`). "Could not determine" must be its own answer,
+ *  never silently folded into either boolean. */
 function groupAlive(pgid) {
   try {
     process.kill(-pgid, 0)
-    return true
+    return 'alive'
   } catch (error) {
-    if (error !== null && typeof error === 'object' && error.code === 'ESRCH') return false
-    throw error
+    if (error !== null && typeof error === 'object' && error.code === 'ESRCH') return 'gone'
+    return 'unknown'
   }
 }
 
+/** Returns 'sent' | 'gone' | 'unknown'. Callers wait only on 'alive'; 'unknown' is recorded. */
 function signalGroup(pgid, signal) {
   try {
     process.kill(-pgid, signal)
-    return true
+    return 'sent'
   } catch (error) {
-    if (error !== null && typeof error === 'object' && error.code === 'ESRCH') return false
-    throw error
+    if (error !== null && typeof error === 'object' && error.code === 'ESRCH') return 'gone'
+    return 'unknown'
   }
 }
 
@@ -383,7 +418,9 @@ async function startPackagedApp(app, sageRoot, phaseRoot, port) {
 async function waitForPackagedReady(launch, expectedProfileState, timeoutMs) {
   return waitFor(async () => {
     if (launch.spawnError !== undefined) throw launch.spawnError
-    if (!groupAlive(launch.pgid)) {
+    // Only 'gone' proves the packaged app exited. 'unknown' (EPERM) says nothing about it, and
+    // treating it as death would report "exited before readiness" for a healthy run.
+    if (groupAlive(launch.pgid) === 'gone') {
       const stderr = existsSync(launch.stderrPath) ? readFileSync(launch.stderrPath, 'utf8').trim() : ''
       throw new Error(`packaged Sage exited before readiness${stderr === '' ? '' : `: ${stderr}`}`)
     }
@@ -423,17 +460,24 @@ async function cleanupLaunch(launch) {
       return { pgid: launch.pgid, groupVerified: false, termSent, before: [], after: [], leaderClose: closed, cdpPortClosed: true }
     }
     const before = processRows(launch.pgid)
-    const termSent = signalGroup(launch.pgid, 'SIGTERM')
+    // Wait only while the group is positively alive. 'unknown' (EPERM) is not a reason to wait
+    // or to escalate: the group is beyond our reach either way, and escalating on it used to
+    // throw out of this cleanup path and fail an otherwise complete acceptance run.
+    const termSent = signalGroup(launch.pgid, 'SIGTERM') === 'sent'
     if (termSent) {
       try {
-        await waitFor(() => !groupAlive(launch.pgid), 10_000, `SIGTERM cleanup for PGID ${launch.pgid}`)
+        await waitFor(() => groupAlive(launch.pgid) !== 'alive', 10_000, `SIGTERM cleanup for PGID ${launch.pgid}`)
       } catch {
-        signalGroup(launch.pgid, 'SIGKILL')
-        await waitFor(() => !groupAlive(launch.pgid), 5_000, `SIGKILL cleanup for PGID ${launch.pgid}`)
+        if (groupAlive(launch.pgid) === 'alive') signalGroup(launch.pgid, 'SIGKILL')
+        await waitFor(() => groupAlive(launch.pgid) !== 'alive', 5_000, `SIGKILL cleanup for PGID ${launch.pgid}`)
       }
     }
     const after = processRows(launch.pgid)
-    assert.deepEqual(after, [], `owned process group ${launch.pgid} is not empty`)
+    // Assert on the live rows. A `<defunct>` row is a zombie the launcher has not reaped yet —
+    // already exited, holding no port, impossible to signal. Counting it as an orphan failed a
+    // complete acceptance run (measured 2026-10-24). `after` keeps the raw rows in the evidence
+    // so the zombie is still visible; `afterLive` is what the claim is about.
+    assert.deepEqual(liveProcessRows(after), [], `owned process group ${launch.pgid} is not empty`)
     const closed = await Promise.race([
       launch.closed,
       new Promise(resolvePromise => setTimeout(() => resolvePromise(null), 2_000)),

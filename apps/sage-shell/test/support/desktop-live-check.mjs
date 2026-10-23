@@ -16,8 +16,20 @@ while (arguments_.length > 0) {
 if (!out || !['baseline', 'first-save', 'restart', 'voice', 'knowledge'].includes(phase)) {
   throw new Error('Usage: node desktop-live-check.mjs <evidence-dir> [cdp-port] [--phase baseline|first-save|restart|voice|knowledge] [--expected <first-save-result.json>]')
 }
+/** Which phases read `--expected` (the first-launch result) and for what:
+ *  - `restart` compares the post-restart GET against the authoritative preferences captured
+ *    before the restart;
+ *  - `voice` carries the fresh-root `systemDark` forward, because the VA capture there cannot
+ *    re-read the OS appearance (the requested theme has already been applied by then).
+ *
+ *  The guard used to allow the flag for `restart` only, while the voice phase both reads it and
+ *  asserts on it — so every DMG-06 run died at the voice step with `--expected is only valid for
+ *  restart`, after the earlier phases had already passed (measured 2026-10-24). A guard narrower
+ *  than its own consumers is a guard that fails on a correct run. */
+const EXPECTED_PHASES = new Set(['restart', 'voice'])
 if (phase === 'restart' && expectedPath === undefined) throw new Error('--expected is required for restart')
-if (phase !== 'restart' && expectedPath !== undefined) throw new Error('--expected is only valid for restart')
+if (phase === 'voice' && expectedPath === undefined) throw new Error('--expected is required for voice')
+if (!EXPECTED_PHASES.has(phase) && expectedPath !== undefined) throw new Error(`--expected is only valid for ${[...EXPECTED_PHASES].join(' / ')}`)
 const expectedResult = expectedPath === undefined ? undefined : JSON.parse(readFileSync(expectedPath, 'utf8'))
 const settingsControlIds = {
   theme: 'device-preferences-theme',
@@ -418,6 +430,12 @@ async function captureSettingsGeometry(prefix, spec) {
     status = '[role="status"]',
     theme = 'dark',
     visual = true,
+    // The screenshot filename and the geometry row both record the density this capture was taken
+    // under. Every caller already passes it; this destructuring did not take it, so the reference
+    // below threw `expectedDensity is not defined` and took the whole DMG-06 acceptance run with
+    // it (measured 2026-10-24: `first-save` phase failed with that message, so no acceptance
+    // evidence could be produced from any rebuild).
+    expectedDensity,
   } = spec
   const rows = []
   for (const width of [1440, 660, 320]) {

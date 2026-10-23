@@ -12,6 +12,7 @@ import {
   devicesForImage,
   parseArgs,
   parseAttachResult,
+  liveProcessRows,
   parseProcessRows,
   waitForOwnedProcessGroup,
 } from './accept-dmg.mjs'
@@ -115,16 +116,44 @@ test('validates the exact DMG receipt including signing and volume closure', () 
 
 test('filters exact process-group members without claiming unrelated processes', () => {
   const rows = [
-    '  101   101 /Applications/Sage.app/Contents/MacOS/Sage',
-    '  102   101 Sage Helper',
-    '  201   201 unrelated',
+    '  101   101 S    /Applications/Sage.app/Contents/MacOS/Sage',
+    '  102   101 S    Sage Helper',
+    '  201   201 S    unrelated',
     '',
   ].join('\n')
   assert.deepEqual(parseProcessRows(rows, 101), [
-    { pid: 101, pgid: 101, command: '/Applications/Sage.app/Contents/MacOS/Sage' },
-    { pid: 102, pgid: 101, command: 'Sage Helper' },
+    { pid: 101, pgid: 101, command: '/Applications/Sage.app/Contents/MacOS/Sage', state: 'S', defunct: false },
+    { pid: 102, pgid: 101, command: 'Sage Helper', state: 'S', defunct: false },
   ])
   assert.deepEqual(parseProcessRows(rows, 999), [])
+})
+
+test('a zombie row is parsed but not counted as a live member of the group', () => {
+  // `ps` prints `<defunct>` (or `<command> <defunct>`) for a process that has already exited and
+  // is only waiting to be reaped. It cannot be signalled and holds no port, so cleanup must not
+  // call it an orphan — that assertion failed a complete acceptance run on 2026-10-24. The row
+  // still parses, because the evidence should show that it was there.
+  // The state column is what decides. Command text is a rendering detail: macOS prints an
+  // exited-but-unreaped process as either `<defunct>` or `(Sage)`, and the first version of this
+  // parse matched the text — so a zombie rendered as `(Sage)` counted as a live orphan and failed
+  // a complete acceptance run (2026-10-24).
+  const rows = [
+    '  300   300 Z    <defunct>',
+    '  301   300 Z    (Sage)',
+    '  302   300 S    /Applications/Sage.app/Contents/MacOS/Sage',
+    '',
+  ].join('\n')
+  const parsed = parseProcessRows(rows, 300)
+  assert.equal(parsed.length, 3)
+  assert.deepEqual(parsed.map(row => row.defunct), [true, true, false])
+  // Only the live row survives the cleanup assertion.
+  assert.deepEqual(liveProcessRows(parsed), [
+    { pid: 302, pgid: 300, command: '/Applications/Sage.app/Contents/MacOS/Sage', state: 'S', defunct: false },
+  ])
+  // A group made only of zombies is gone for the purpose of the orphan claim — under either
+  // rendering of the command.
+  assert.deepEqual(liveProcessRows(parseProcessRows('  300   300 Z    <defunct>', 300)), [])
+  assert.deepEqual(liveProcessRows(parseProcessRows('  300   300 Z    (Sage)', 300)), [])
 })
 
 test('requires one phase-correct profile state before one Host ready marker', () => {
