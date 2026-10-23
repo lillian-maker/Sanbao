@@ -1,0 +1,364 @@
+{
+  "capturedAt": "2026-10-23T19:40:57.358Z",
+  "port": 60994,
+  "target": {
+    "url": "dsh-app://app/index.html",
+    "id": "117F0D937A1BB9D5F0E58C405BFF5551"
+  },
+  "checks": {
+    "layout": {
+      "belowFoldAtLaunch": true,
+      "initialPosition": {
+        "y": 816,
+        "bottom": 836,
+        "scrollTop": 0
+      },
+      "afterScroll": {
+        "y": 756,
+        "bottom": 776,
+        "x": 621,
+        "width": 71,
+        "height": 21
+      },
+      "scrollContainer": {
+        "scrollHeight": 849,
+        "clientHeight": 789,
+        "scrollTop": 60
+      },
+      "reachableByScroll": true,
+      "horizontallyIntact": true,
+      "nonZeroSize": true
+    },
+    "filesMenu": {
+      "menuInsideViewport": true,
+      "entryPresent": true,
+      "entryReachable": true,
+      "entryLabel": "工作区文件"
+    },
+    "keyboard": {
+      "escapeClosedMenu": true
+    },
+    "focus": {
+      "triggerReachedByTab": true,
+      "steps": 28,
+      "order": [
+        {
+          "tag": "BUTTON",
+          "label": "附加文件"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "默认模型"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "sage-b1-ws"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "运行模式"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "收起侧栏"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "编程"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "通用"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新任务"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "搜索"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建工作区"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "工作区"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "专家"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "知识中心"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "站点"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "自动化"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "扩展"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "用量"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "账号与设置"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "下载移动端"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "重新读取状态"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "侧面板"
+        },
+        {
+          "tag": "DIV",
+          "label": "会话消息"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建侧聊"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "读取历史运行"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "读取锚点"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "观察本次运行的文件变化"
+        },
+        {
+          "tag": "TEXTAREA",
+          "label": "任务输入"
+        },
+        {
+          "tag": "BUTTON",
+          "label": "添加上下文"
+        }
+      ]
+    },
+    "accessibility": {
+      "totalNodes": 261,
+      "chipInTree": true,
+      "chipHasPercent": true,
+      "triggerInTree": true,
+      "chipNodes": [
+        {
+          "role": "button",
+          "name": "添加上下文"
+        },
+        {
+          "role": "StaticText",
+          "name": "上下文 "
+        },
+        {
+          "role": "StaticText",
+          "name": "%"
+        },
+        {
+          "role": "InlineTextBox",
+          "name": "上下文 "
+        },
+        {
+          "role": "InlineTextBox",
+          "name": "%"
+        }
+      ]
+    },
+    "reflow320": {
+      "synthetic": true,
+      "htmlNoOverflow": true,
+      "bodyNoOverflow": true,
+      "chipInsideViewport": true,
+      "chip": {
+        "x": 31.296875,
+        "y": 1363.1875,
+        "width": 71.390625,
+        "height": 20.5
+      }
+    }
+  },
+  "screenshots": [
+    {
+      "name": "sage-session-context-chip-1280x808@1x.png",
+      "width": 1280,
+      "height": 808
+    },
+    {
+      "name": "sage-session-context-chip-scrolled-1280x808@1x.png",
+      "width": 1280,
+      "height": 808
+    },
+    {
+      "name": "sage-session-context-menu-1280x808@1x.png",
+      "width": 1280,
+      "height": 808
+    },
+    {
+      "name": "sage-session-context-chip-320.png",
+      "width": 320,
+      "height": 800
+    }
+  ],
+  "assertions": [
+    {
+      "id": "chip-reachable-and-intact",
+      "ok": true,
+      "detail": "initial y=816 (viewport 808); after scroll y=756, 71×21, x=621"
+    },
+    {
+      "id": "files-menu-entry-reachable",
+      "ok": true,
+      "detail": "menu at y=467.5 h=202.5; entry 工作区文件 at y=569.5"
+    },
+    {
+      "id": "menu-closes-on-escape",
+      "ok": true,
+      "detail": "Escape closed the context menu"
+    },
+    {
+      "id": "context-trigger-reachable-by-tab",
+      "ok": true,
+      "detail": "reached after 28 Tab steps"
+    },
+    {
+      "id": "chip-and-trigger-in-ax-tree",
+      "ok": true,
+      "detail": "chip label true; percent true; trigger true; 261 AX nodes"
+    },
+    {
+      "id": "reflow-320",
+      "ok": true,
+      "detail": "htmlScroll 320, bodyScroll 320, chip {\"x\":31.296875,\"y\":1363.1875,\"width\":71.390625,\"height\":20.5}"
+    }
+  ],
+  "window": {
+    "requestedForReference": {
+      "width": 1270,
+      "height": 919
+    },
+    "content": {
+      "iw": 1280,
+      "ih": 808,
+      "dpr": 1
+    },
+    "resized": false,
+    "note": "window was not resized: Electron CDP has no Browser.setWindowBounds; readings are at the observed window size"
+  },
+  "preconditions": {
+    "chip": true,
+    "composer": true,
+    "hint": "上下文 3%操作结果以服务回执和会话记录为准"
+  },
+  "chip": {
+    "text": "上下文 3%",
+    "title": "27209 / 1000000 tokens",
+    "rect": {
+      "x": 620.796875,
+      "y": 815.5,
+      "width": 71.390625,
+      "height": 20.5
+    },
+    "color": "rgb(99, 98, 97)",
+    "fontSize": "11px"
+  },
+  "themeDensity": {
+    "requested": "system",
+    "effective": "light",
+    "density": "comfortable"
+  },
+  "filesMenu": {
+    "openState": {
+      "open": true,
+      "rect": {
+        "x": 392,
+        "y": 467.5,
+        "width": 218,
+        "height": 202.5
+      },
+      "entries": [
+        {
+          "label": "目标不可用",
+          "disabled": false,
+          "rect": {
+            "x": 398,
+            "y": 473.5,
+            "width": 206,
+            "height": 32
+          }
+        },
+        {
+          "label": "计划不可用",
+          "disabled": false,
+          "rect": {
+            "x": 398,
+            "y": 505.5,
+            "width": 206,
+            "height": 32
+          }
+        },
+        {
+          "label": "站点不可用",
+          "disabled": false,
+          "rect": {
+            "x": 398,
+            "y": 537.5,
+            "width": 206,
+            "height": 32
+          }
+        },
+        {
+          "label": "工作区文件",
+          "disabled": false,
+          "rect": {
+            "x": 398,
+            "y": 569.5,
+            "width": 206,
+            "height": 30.5
+          }
+        },
+        {
+          "label": "插件不可用",
+          "disabled": false,
+          "rect": {
+            "x": 398,
+            "y": 600,
+            "width": 206,
+            "height": 32
+          }
+        },
+        {
+          "label": "技能不可用",
+          "disabled": false,
+          "rect": {
+            "x": 398,
+            "y": 632,
+            "width": 206,
+            "height": 32
+          }
+        }
+      ]
+    }
+  },
+  "failed": [],
+  "passed": true
+}
