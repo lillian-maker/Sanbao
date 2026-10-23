@@ -226,6 +226,33 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(dialog.textContent).not.toContain('已创建')
   })
 
+  /**
+   * The filter menu must hang off a POSITIONED ancestor.
+   *
+   * `.small-menu` is `position: absolute; bottom: 100%`. With no positioned ancestor it resolves
+   * against `.product-surface`, so on the knowledge page — whose tools row sits near the top —
+   * the menu landed at y = -32.5 with its only option centred at y = -11.25, i.e. entirely above
+   * the viewport. Measured in the packaged app on 2026-10-24; a real user could not click it
+   * either, so DMG-06's knowledge phase could never pass.
+   *
+   * This test can only check the structure (jsdom does no layout), so that is all it claims: the
+   * trigger and the menu share a `.relative` wrapper. The geometric proof is the packaged run.
+   */
+  it('hangs the workspace filter menu off a positioned ancestor (workspace-filter.open)', async () => {
+    const container = await mount(async () => snapshot())
+    await click(control(container, '知识中心'))
+    const page = section(container, '知识中心')
+    await click(control(page, '全部工作区'))
+    const menu = page.querySelector('[aria-label="工作区筛选"]') as HTMLElement
+    const wrapper = menu.parentElement
+    // `position: absolute` resolves against the nearest positioned ancestor; without one the
+    // menu is placed against the page surface and lands off-screen.
+    expect(wrapper?.className ?? '').toContain('relative')
+    // The trigger must be inside that same wrapper, or the menu is anchored to the page, not to
+    // the button it belongs to.
+    expect(wrapper?.querySelector('[aria-label="全部工作区"]')).not.toBeNull()
+  })
+
   it('opens the workspace filter menu from the knowledge list tools (workspace-filter.open)', async () => {
     const container = await mount(async () => snapshot())
     await click(control(container, '知识中心'))

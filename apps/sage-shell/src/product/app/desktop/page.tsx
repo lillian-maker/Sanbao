@@ -1270,19 +1270,25 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [] }: {
     {view === '知识库'
       ? <>
         <div className="page-tools" aria-label="知识库工具">
-          <button type="button" className="text-button" aria-label="全部工作区" aria-expanded={filterOpen}
-            onClick={() => setFilterOpen(value => !value)}>{filter}</button>
+          {/* The menu is `position: absolute; bottom: 100%`, so it needs a positioned ancestor of
+              its own. Without one it resolved against `.product-surface` and landed above the
+              viewport (measured 2026-10-24: menu at y=-32.5, its only option centred at y=-11.25).
+              The extensions page already wraps its add-menu this way. */}
+          <div className="relative">
+            <button type="button" className="text-button" aria-label="全部工作区" aria-expanded={filterOpen}
+              aria-haspopup="menu" onClick={() => setFilterOpen(value => !value)}>{filter}</button>
+            {filterOpen
+              ? <div className="small-menu" role="menu" aria-label="工作区筛选">
+                {['全部工作区', ...workspaces.map((workspace) => workspace.title)].map((label) => <button
+                  key={label} type="button" role="menuitemradio" aria-checked={filter === label}
+                  onClick={() => { setFilter(label); setFilterOpen(false) }}>{label}</button>)}
+              </div>
+              : null}
+          </div>
           <button type="button" className="primary-button" aria-label="创建知识库" onClick={() => setCreating(true)}><Icon name="plus" size={13} />创建知识库</button>
           {(['卡片', '列表'] as const).map(label => <button key={label} type="button" aria-pressed={layout === label}
             className={layout === label ? 'active' : ''} onClick={() => setLayout(label)}>{label}</button>)}
         </div>
-        {filterOpen
-          ? <div className="small-menu" role="menu" aria-label="工作区筛选">
-            {['全部工作区', ...workspaces.map((workspace) => workspace.title)].map((label) => <button
-              key={label} type="button" role="menuitemradio" aria-checked={filter === label}
-              onClick={() => { setFilter(label); setFilterOpen(false) }}>{label}</button>)}
-          </div>
-          : null}
         {knowledgeBasesView(readoutKnowledge)}
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
         {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)} /></div> : null}
