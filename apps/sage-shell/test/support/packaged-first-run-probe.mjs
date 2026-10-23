@@ -475,10 +475,16 @@ async function runChain(call, evaluate) {
   }
 
   // 5. Send once, idle queue mode. The request body is recorded verbatim.
+  //
+  // The prompt must be answerable WITHOUT any context from this repository. The previous text was
+  // an internal ticket name from October ("P2 打包版首运闭环发送"); the model did the right thing
+  // and asked which phase was meant, which this probe has no way to answer — so the turn sat in
+  // `executing` forever, 20 iterations deep, and every reading said "attempt not settled".
+  // That is the probe's defect, not the product's: a trial turn must be self-contained.
   const send = await call('/.sage/session/send', {
     matterRef,
     workspaceRoot,
-    text: 'P2 打包版首运闭环发送',
+    text: '算一下 17 乘以 23 等于多少，只回答数字。',
   })
   evidence.steps.send = { status: send.status, body: send.body }
   const sendState = send.body?.state
