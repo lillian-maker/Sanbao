@@ -1,0 +1,89 @@
+{
+ "schemaVersion": 1,
+ "kind": "sage.b1-visual-readings.v1",
+ "passed": true,
+ "capturedAt": "2026-10-23T19:06:19.596Z",
+ "artifact": {
+  "dmg": "packaging-sage/release/Sage-0.1.0-internal-arm64.dmg",
+  "dmgSha256": "18dc93d68b79d5c179069d6789397e5f6d54317af274e05b8b69e1ae154b2b44",
+  "codesignVerified": true,
+  "installedApp": "the DMG acceptance run's installed copy",
+  "note": "This reading was taken on the app the signed DMG installs, not on an unsigned assembled tree."
+ },
+ "run": {
+  "classification": "accepted",
+  "turnEnd": "18:completed",
+  "attempt": "succeeded",
+  "durable": {
+   "runReadable": true,
+   "runCompleted": true,
+   "assistantVisible": true
+  },
+  "blockers": []
+ },
+ "readings": {
+  "contextUsage": {
+   "rendered": true,
+   "text": "上下文 3%",
+   "title": "27209 / 1000000 tokens",
+   "composerHint": "上下文 3%操作结果以服务回执和会话记录为准",
+   "composerMounted": true,
+   "visibility": "visible",
+   "focused": true
+  },
+  "contextUsageSource": {
+   "present": true,
+   "channelState": "read",
+   "pressureTokens": 27209,
+   "contextWindow": 1000000
+  },
+  "filesMenu": {
+   "route": {
+    "status": 200,
+    "state": "read",
+    "code": null,
+    "entryCount": 0,
+    "truncated": false
+   },
+   "entry": {
+    "found": true,
+    "text": "工作区文件",
+    "disabled": false
+   },
+   "workspaceRoot": "driver-argument"
+  },
+  "contextUsageAfterWait": null,
+  "sessionPreconditions": {
+   "stateRead": true,
+   "failed": [],
+   "second": [],
+   "matterIsNull": true,
+   "rosterUsable": true,
+   "matterListState": "read",
+   "matterListRowCount": 1,
+   "matchingRowCount": 1,
+   "matchingRow": {
+    "lifecycle": "active",
+    "titleLength": 12
+   },
+   "workspaceMatchCount": 1,
+   "defaultLinkCount": 1,
+   "activeContextState": "active",
+   "channelState": "read",
+   "channelSessionIdPresent": true,
+   "transcriptRows": 2,
+   "workspacesState": "read",
+   "matterLinksState": "read",
+   "serviceReason": "authenticated",
+   "sessionSlotPresent": false,
+   "outerGate": {
+    "serviceStatus": "unavailable",
+    "serviceCorrelationPresent": true,
+    "runtimeStatus": "ready",
+    "runtimeMessageIsString": true,
+    "runtimeRetryableIsBoolean": true,
+    "codePresent": false
+   }
+  }
+ }
+}

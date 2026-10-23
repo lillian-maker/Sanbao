@@ -125,8 +125,8 @@
       },
       "electronAcceptance": {
         "not-applicable": 3,
-        "pending": 181,
-        "verified": 22
+        "pending": 179,
+        "verified": 24
       },
       "visualAcceptance": {
         "not-applicable": 3,
@@ -1305,8 +1305,14 @@
           "notApplicableRationale": "the context-usage chip is served by a read-only main-owned projection: GET /.sage/state terminates in Electron main; the chip makes no Host or capability call"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-24-b1-dmg-visual-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -10575,8 +10581,14 @@
           "notApplicableRationale": "the file-candidate menu is served by a read-only main-owned projection: POST /.sage/workspace/files/candidates terminates in Electron main; the menu makes no Host or capability call"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-24-b1-dmg-visual-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",

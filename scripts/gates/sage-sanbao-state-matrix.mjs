@@ -124,6 +124,11 @@ const EVIDENCE_VERDICT_SCHEMAS = new Map([
   // gate judge the turn rather than merely accept a tracked file: until now any tracked,
   // non-forbidden file with a non-empty kind satisfied hostIntegration.
   ['sage.host-turn-evidence.v2', 'passed'],
+  // B1's DOM readings. Registering the kind is what makes the gate judge the document instead of
+  // merely accepting a tracked file: an unregistered kind returns early above, so a `passed:false`
+  // reading would satisfy electronAcceptance. That is the "declare it and it turns green" hole
+  // this table exists to close.
+  ['sage.b1-visual-readings.v1', 'passed'],
 ])
 
 let cachedRepoRoot
