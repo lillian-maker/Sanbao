@@ -492,17 +492,21 @@ async function produce() {
           timeout: PROFILE_TREE_PHASE_TIMEOUT_MS,
         })
         assertNotInterrupted()
-        // The profile tree's post-install normalization now happens inside materializeProfile's
-        // transaction (one definition, every install path). Doing it here too would throw: the
-        // normalizations refuse to run on paths they already removed.
-        run(
-          process.execPath,
-          [join(packagingRoot, 'scripts', 'validate-mach-o.mjs'), profileDir, 'materialized-profile'],
-          { timeout: PROFILE_TREE_PHASE_TIMEOUT_MS },
-        )
+        // The profile tree's post-install normalization runs inside materializeProfile's
+        // transaction (one definition, every install path). It runs *after* this callback
+        // returns, so the native-architecture check must not happen here: it would inspect a
+        // tree that still carries the foreign prebuilds the normalization removes (measured
+        // 2026-10-23 — `materialized-profile contains a Mach-O without arm64:
+        // node_modules/node-pty/prebuilds/darwin-x64/pty.node`). The check lives after
+        // materializeProfile resolves, over the bytes that actually ship.
       },
     })
     assertNotInterrupted()
+    run(
+      process.execPath,
+      [join(packagingRoot, 'scripts', 'validate-mach-o.mjs'), materialized.profileDir, 'materialized-profile'],
+      { timeout: PROFILE_TREE_PHASE_TIMEOUT_MS },
+    )
     // The packaged profile's installed artifact set must still be the one the shipped matrix was
     // published against. The same comparison runs (as a warning) in the developer CLI; here it
     // refuses, because this tree is what ships. Without it, a drifting install becomes
