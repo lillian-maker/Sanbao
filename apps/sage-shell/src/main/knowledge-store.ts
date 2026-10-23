@@ -122,9 +122,16 @@ export function readKnowledgeBases(root: string): KnowledgeBasesRead {
  */
 export function writeKnowledgeBases(root: string, bases: readonly KnowledgeBaseRecord[]): void {
   const validated: KnowledgeBaseRecord[] = []
+  // The id is the identity here: `readKnowledgeBases` derives each base's `path` from it, so two
+  // entries sharing an id would claim the same on-disk directory. Validating each record on its own
+  // cannot see that — measured: writing [kb-1 "A", kb-1 "B"] succeeded and the index came back
+  // holding both. Reject the set, not just the members.
+  const seen = new Set<string>()
   for (const base of bases) {
     const parsed = parseRecord(base)
     if (parsed === null) throw new Error('sage shell: knowledge base entry is invalid')
+    if (seen.has(parsed.baseId)) throw new Error('sage shell: duplicate knowledge base id')
+    seen.add(parsed.baseId)
     validated.push(parsed)
   }
   const file = knowledgeBasesIndexPath(root)

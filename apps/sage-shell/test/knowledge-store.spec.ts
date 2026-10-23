@@ -49,6 +49,10 @@ describe('knowledge bases index', () => {
   it('rejects an unsafe baseId instead of deriving a path outside the bases directory', () => {
     const dir = root()
     expect(() => writeKnowledgeBases(dir, [{ ...BASE, baseId: '../escape' }])).toThrow()
+    // The id names the on-disk directory (readKnowledgeBases derives `path` from it), so two
+    // entries sharing an id would claim the same directory. Per-record validation cannot see that:
+    // measured before the fix, [kb-1 "A", kb-1 "B"] wrote successfully and both came back.
+    expect(() => writeKnowledgeBases(dir, [BASE, { ...BASE, name: '另一个' }])).toThrow(/duplicate/u)
     expect(readKnowledgeBases(dir)).toEqual({ state: 'read', bases: [] })
   })
 
