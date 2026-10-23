@@ -3166,12 +3166,28 @@ function commandFailure(label, result) {
   return `${label} 失败（${code}${note}）${output === '' ? '' : `：${output}`}`
 }
 
-/** Sage 默认门禁只跑自有壳的可构建性，不遍历 legacy packages。 */
+/**
+ * Sage 默认门禁只跑自有壳的可构建性，不遍历 legacy packages。
+ *
+ * The test step is TWO segments with their own budgets (2026-10-23). Measured: the whole suite
+ * took 227 s against a 300 s budget, and eleven of its specs each spawn a real Electron/Host/app
+ * process for 30–180 s. One slow launch under load pushed the single step over budget and it then
+ * reported all 2829 tests as failed — a granularity defect, not a code defect: a window probe
+ * timing out says nothing about the 2782 unit tests beside it.
+ *
+ * Segment budgets are sized from measurement, not guessed: light 22 s (budget 180 s, 8x), electron
+ * 277 s serialised (budget 600 s, 2x). A timeout in either still fails the gate; it just fails the
+ * segment that actually ran out, under its own name.
+ */
 function runSageShellQuality() {
   const shellRoot = join(repoRoot, 'apps', 'sage-shell')
   const violations = []
-  for (const step of ['typecheck', 'build', 'test']) {
+  for (const step of ['typecheck', 'build']) {
     const result = runScript(shellRoot, `pnpm run ${step}`, 300000)
+    if (result.code !== 0) violations.push(commandFailure(`apps/sage-shell ${step}`, result))
+  }
+  for (const [step, budget] of [['test', 180000], ['test:electron', 600000]]) {
+    const result = runScript(shellRoot, `pnpm run ${step}`, budget)
     if (result.code !== 0) violations.push(commandFailure(`apps/sage-shell ${step}`, result))
   }
   return {

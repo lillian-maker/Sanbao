@@ -17,6 +17,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc && node scripts/build-renderer.mjs",
     "test": "node scripts/test.mjs run",
+    "test:electron": "node scripts/test.mjs run --config vitest.electron.config.ts",
     "materialize": "node scripts/materialize.mjs",
     "preview": "node scripts/preview.mjs",
     "smoke": "node scripts/smoke.mjs",
