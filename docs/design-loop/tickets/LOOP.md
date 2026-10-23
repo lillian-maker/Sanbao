@@ -2,7 +2,7 @@
 
 - 来源：[首版接线规格](../specs/2026-10-02-uiux-sage-first-release-wiring.md) + [49+1 张工单](./README.md)
 - 性质：本文件是**执行合同**，不是实施授权。每票完成与否只看 §1 的机器判据与 §6 的真实读数。
-- 施工位：`/Users/lute/.qoder/worktrees/sage-ui-wiring/Sage`（分支 `qoder/ui-wiring`，**已对齐内核基线 `a7cf7b2`＝harness 0.2.0-rc.2**；原基线 `4c4b127` 见 §6 的 rebase 记录）
+- 施工位：**任何** 本仓工作树（用 `git rev-parse --show-toplevel` 定位；原记录的分支 `qoder/ui-wiring` 保留作历史事实），**已对齐内核基线 `a7cf7b2`＝harness 0.2.0-rc.2**；原基线 `4c4b127` 见 §6 的 rebase 记录
 
 ## 0. 该不该建 loop（四条件门，缺一即不建）
 
@@ -19,9 +19,15 @@
 
 1. **消费侧断言**：该票 §验收标准 每条都有对应测试，且断言读**消费者真正拿到的产物**（投影/帧/文件字节/HTTP 响应），不是读内部调用次数或 mock 被调。
 2. **先红后绿**：留下实现前该测试失败的原始输出（缺失模块、断言差异均可），再留实现后通过的输出。
-3. **类型与套件**：`npx tsc --noEmit` 退出 0；`node scripts/test.mjs run` 全量 0 失败（本项目测试器是 vitest，勿裸跑 `npx vitest`）。
+3. **类型与套件**：`npx tsc --noEmit` 退出 0；`(cd apps/sage-shell && node scripts/test.mjs run)` 全量 0 失败（测试器是 vitest，勿裸跑 `npx vitest`；**脚本在 apps/sage-shell 内**，在仓根跑会 ENOENT——这正是本判据此前从未真正执行过的原因）。
 4. **门禁全过且 skip=0**：`pnpm run gate`（quick）与 `gate:strict`（无 skip 许可）按票风险选；**skip 项数必须写进 §6**，非 0 即未达标。
 5. **至少一条变异红**：把本票新引入的**一个**守卫反转（allowlist 放宽、ready/未就绪守卫删除、纯数据校验旁路、注册表漏登记、类型判别改写），必须有**具名测试**变红或 tsc 报错；随后原样还原。**只看退出码不算数**——要写出红的是哪一条。**突变必须落在可达路径上**：本会话撞到一枚"假突变"——把 enabled 分支的 `reason: null` 改成 `reason: preset.broken ?? null`，而该分支的前提就是 `broken === undefined`，改动等价于没改，于是它"存活"得毫无信息。判据是：突变后的代码路径**必须存在**一条输入能走到并产生不同行为；等价突变要换掉，不能记成覆盖洞。
+
+   **无守卫可反转的票（纯文档 / 纯样式 / 纯文案）**：本条改为「**反向断言**」——
+   写一条断言，证明**改动前该断言必然失败**（例：断言文案包含某句，而改动前不含），
+   仍须写出「红的是哪一条」。若连反向断言都写不出，本票不产出机器证据：
+   §6 记 `no-machine-evidence`，且**该票不计入「绿到可审」**。
+   这一条允许票据不合格，而不是让它伪装成合格。
 
 ### 1.6 界面实测（改了可见产物的票必做；机器判不了，所以单列）
 
@@ -50,8 +56,9 @@
 - **build**：只写实现与测试，**不得改验收条件、不得改门禁判据、不得改 §1**。
 - **judge（独立且确定性）**：一条命令跑完 §1 的五条判据（含机器复跑的变异电池）：
   ```
-  cd /Users/lute/project/Sage-ui-wiring-design
-  node tools/verify_ticket.mjs --ticket <NNN> --specs “test/<本票spec>” \
+# 仓根定位：任何检出都能跑，不依赖作者机器路径
+REPO="$(git rev-parse --show-toplevel)"
+node "$REPO/scripts/design-loop/verify_ticket.mjs" --ticket <NNN> --specs “test/<本票spec>” \
        --mutate “file:::needle:::replacement”   # 可重复；needle 必须恰好出现一次
   ```
   脚本内部依次跑 `npx tsc --noEmit` → 本票 spec → 全量套件 → `pnpm run gate`（解析聚合行的 skipped/failed/expected==discovered 并逐条打印 fail 项）→ 每条突变”备份→突变→复跑→无条件还原→还原后再复跑”。
@@ -79,6 +86,18 @@
 - 还原：`git apply docs/tickets/attachments/050/tracked.patch` ＋ 拷回两个文件 ＋ 重新 `pnpm install`（若依赖变动）；**还原来后必须重跑判据**（本次 parking 就暴露了一条新前科：删源码不会清构建产物，`lib/host/readonly-bridge.js` 残留会让 `test/layout.spec.ts` 反向判红——已由该测试抓出，删残留后 624/625 通过）。
 
 ## 6. 账本
+
+> **两列必须分开记**（2026-10-23 增补）：机器判据有退出码，任何人可复跑；
+> §1.6 的人眼项靠签字，**只有签字人能担保**。混成一列「绿到可审」会让读者
+> 以为整行都可信——那是 P-02「仪器假绿」的形态，只不过仪器是人。
+>
+> 票据行的形态：
+>
+> | 票 | 机器判据(§1.1–1.5) | 人眼项(§1.6) | 可复跑性 |
+> | --- | --- | --- | --- |
+> | 001 | PASS（gate 25/25，skip=0，变异红=1） | 不需要 | 任何人可复跑 |
+> | 045 | PASS | 截图 5 张 @680px，**人已签字** | 仅签字人担保 |
+> | 050 | `no-machine-evidence` | 不需要 | **不计入绿到可审** |
 
 ### 基线与读数（2026-10-02）
 
@@ -185,11 +204,12 @@
 
 ### 判据执行器（新增，2026-10-02）
 
-`tools/verify_ticket.mjs` 把 §1 的机器项变成一条命令：
+`scripts/design-loop/verify_ticket.mjs` 把 §1 的机器项变成一条命令：
 
 ```
-cd /Users/lute/project/Sage-ui-wiring-design
-node tools/verify_ticket.mjs --ticket 001 --specs "test/appservice-command-outcome.spec.ts" \
+# 仓根定位：任何检出都能跑，不依赖作者机器路径
+REPO="$(git rev-parse --show-toplevel)"
+node "$REPO/scripts/design-loop/verify_ticket.mjs" --ticket 001 --specs "test/appservice-command-outcome.spec.ts" \
   --mutate "src/相对路径:::被替原文（须恰好出现一次）:::替成的假代码"   # 可重复多次
 ```
 

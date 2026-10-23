@@ -14154,6 +14154,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0394",
+      "title": "ADR-0394 · 执行合同里的命令必须有门禁：判者路径已死而无人发现",
+      "status": "accepted（2026-10-23）",
+      "date": "2026-10-23",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "新增 gate:loop-command-paths，检查执行合同里的 node <path> 是否存在、pnpm run <name> 是否在 package.json、以及机器绝对路径；射程只含活合同，模块不提供扫全仓默认值。",
+          "constraints": [
+            "cd 感知：cd <子包> && node scripts/x.mjs 按子包解析",
+            "空射程与取不到 package.json 都必须判红",
+            "放开到全仓会误报 794 条/1060 篇，误报的校验会被当成噪声关掉"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "执行合同里的命令必须任何人可跑：用 git rev-parse --show-toplevel 定位仓根，脚本路径改成实际位置，子包相对路径写明子包。",
+          "constraints": [
+            "LOOP.md 判据 3 的 node scripts/test.mjs run 在仓根会 ENOENT",
+            "仓根 package.json 没有 test script"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "账本把机器判据（有退出码）与人眼项（只有签字人担保）分列，可复跑性单独记一列。",
+          "constraints": [
+            "混成一列会让读者以为整行都可信，是 P-02 的形态"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "无守卫可反转的票改为反向断言；写不出反向断言则记 no-machine-evidence 且不计入绿到可审。",
+          "constraints": [
+            "允许票据不合格，不允许它伪装成合格"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "AGENTS.md 的十段摘要复述改成主题到权威记录的索引表，不删除任何事实。",
+          "constraints": [
+            "原文仍在 docs/notes/proposed/architecture/ 与 docs/adr/",
+            "链接可达性由 gate:docs-link-integrity 守着",
+            "原文里没有链接的条目必须补上，否则它仍只是约定"
+          ]
+        }
+      ]
     }
   ]
 }

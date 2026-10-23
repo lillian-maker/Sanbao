@@ -120,6 +120,7 @@ import {
   PLAYBOOK_REL_PATH,
 } from './gates/pitfalls-playbook.mjs'
 import { checkDocsLinkIntegrity } from './gates/docs-links.mjs'
+import { checkLoopCommandPaths, LIVE_CONTRACT_SCOPE } from './gates/loop-command-paths.mjs'
 import { checkDeadInstrument, REGISTRY_REL_PATH as DEAD_INSTRUMENTS_PATH } from './gates/dead-instrument.mjs'
 import {
   ASSETS_DIR_REL as BRAND_ICONS_ASSETS_DIR,
@@ -1846,6 +1847,44 @@ const CHECKS = [
     },
   },
   {
+    name: 'loop-command-paths',
+    remediation:
+      '按报错改执行合同里的命令：`node <path>` 解析后的路径必须真实存在（注意 `cd <子包> && node scripts/x.mjs` 是相对子包，不是仓根）；`pnpm run <name>` 必须在对应 package.json 的 scripts 里；文档里不得出现 /Users/<name>/ 这类机器绝对路径——用 `git rev-parse --show-toplevel` 或脚本自身位置定位仓根。'
+      + '本项存在的原因：LOOP.md §3 的判者命令曾指向一个作者机器上的绝对目录与 tools/verify_ticket.mjs，两者都不存在（脚本实际在 scripts/design-loop/），于是这套 loop 唯一的独立验收环节跑不起来，而合同看上去完整——P-01 的形态。'
+      + '射程只含活合同（LIVE_CONTRACT_SCOPE），不含 docs/superpowers/plans 等历史证据：放开到全仓时误报 794 条/1060 篇，抽样后绝大部分是历史计划里的「当时怎么跑」，会误报的校验很快被当成噪声关掉（P-02 同族）',
+    run() {
+      const docs = LIVE_CONTRACT_SCOPE
+        .filter((p) => existsSync(join(repoRoot, p)))
+        .map((p) => ({ path: p, text: readFileSync(join(repoRoot, p), 'utf8') }))
+      const scriptExists = (rel) => existsSync(join(repoRoot, rel))
+      const pkgCache = new Map()
+      const packageScriptsFor = (scope) => {
+        if (pkgCache.has(scope)) return pkgCache.get(scope)
+        const pkgPath = scope ? join(repoRoot, scope, 'package.json') : join(repoRoot, 'package.json')
+        let scripts = null
+        try {
+          scripts = Object.keys(JSON.parse(readFileSync(pkgPath, 'utf8')).scripts ?? {})
+        } catch {
+          scripts = null
+        }
+        pkgCache.set(scope, scripts)
+        return scripts
+      }
+      // Legacy shape only: the aggregate layer fills expected/discovered/checked and validates
+      // the pair. Supplying `skipped: 0` here made it fail as "legacy skipped must be boolean".
+      return checkLoopCommandPaths({ docs, scriptExists, packageScriptsFor })
+    },
+  },
+  {
+    name: 'loop-command-paths-selftest',
+    remediation:
+      '跑 node --test scripts/gates/loop-command-paths.test.mjs 看红在哪条：本项必须能说「不」（不存在的脚本、不存在的 package script、机器绝对路径都要判红），也必须不误报（`cd 子包 && node scripts/x.mjs` 要按子包解析、正文里的提及不算命令、历史证据目录不在射程内）。'
+      + '会误报的校验很快会被当成噪声关掉，那比没有校验更坏（P-02 同族）；空射程与取不到 package.json 都必须判红，否则本项会真空绿',
+    run() {
+      return runNodeTestFile('scripts/gates/loop-command-paths.test.mjs', '执行合同命令路径校验的反向自测失败')
+    },
+  },
+  {
     name: 'dead-instrument',
     remediation:
       '按报错把那处判据换掉：登记簿（scripts/gates/dead-instruments.json）里每一条都是**实测过会给出空读数**的仪器——空读数被当成结论，是 2026-09-13 白屏那类事故的成因。替代物写在登记项的 useInstead 里（例如「在不在跑」用 script:packaging/scripts/dsh-running.sh，退出码 0/1/2/4，4 = 判不了必须中止）。若该处是**引用**它作反例，把仪器片段写成「…」引用形式即可（仓库约定）。新增一条登记项门槛同 pitfalls-playbook：可复现的命令 + 原始读数 + 替代物，缺一判红（ADR-0080）',
@@ -2783,6 +2822,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'adr-agent-records-selftest',
   'docs-link-integrity',
   'docs-link-integrity-selftest',
+  'loop-command-paths',
+  'loop-command-paths-selftest',
   'pitfalls-playbook',
   'pitfalls-playbook-selftest',
 ])
