@@ -150,6 +150,8 @@ let target
 /** How many responses the observer actually saw. Zero means the instrument is blind, and the
  *  `failedRoutes` assertion cannot fire — that must be a failure, not a pass. */
 let observedResponses = 0
+/** True once an observer is attached, so the early and late attach sites cannot both run. */
+let observed = false
 function finish(code, extra) {
   Object.assign(evidence, extra)
   evidence.finishedAt = new Date().toISOString()
@@ -330,6 +332,27 @@ const watchdog = setTimeout(() => {
  */
 async function run() {
   trace('boot:import-before')
+  /**
+   * Attach to the product window the moment it exists — not after `whenReady()` and a poll.
+   *
+   * `lib/main/index.js` calls `createSageWindow()` and then `loadTrustedUrl()` back to back, so the
+   * renderer's first `/.sage/bootstrap` and `/.sage/state` leave the wire before `whenReady()`
+   * resolves. Polling for the window after ready therefore raced the boot it is supposed to
+   * observe: on a fast boot the debugger attached late and `bootRoutes` came back without them,
+   * which made the assertion fail intermittently while the product was fine (measured 2026-10-23:
+   * green when run alone, red inside the full electron suite). `browser-window-created` fires
+   * inside the `new BrowserWindow(...)` constructor, so attaching there cannot miss the load.
+   */
+  app.on('browser-window-created', (_event, created) => {
+    if (observed) return
+    observed = true
+    // Let main finish constructing the window before attaching: the debugger needs webContents
+    // and the same tick is still inside the constructor.
+    queueMicrotask(() => {
+      trace(`boot:observe-early=${created.isDestroyed() ? 'destroyed' : 'ok'}`)
+      if (!created.isDestroyed()) observe(created)
+    })
+  })
   await import('../../lib/main/index.js')
   trace('boot:import-after')
   await app.whenReady()
@@ -341,8 +364,11 @@ async function run() {
     finish(1, { error: 'window-missing' })
     return
   }
-  observe(window)
-  trace('boot:observed')
+  // The early hook normally got here first; this covers a window created without the event.
+  if (!observed) {
+    observe(window)
+    trace('boot:observed-late')
+  }
   if (window.webContents.isLoading()) {
     await new Promise((resolve) => window.webContents.once('did-finish-load', resolve))
   }

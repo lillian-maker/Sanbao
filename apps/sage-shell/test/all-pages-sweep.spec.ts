@@ -162,6 +162,15 @@ describe('P0 all-pages sweep', () => {
       // saw 58 responses on `dsh-app:` — the shell's privileged custom scheme is not matched by
       // webRequest's URL filter. A zero here is the failure this assertion exists for.
       expect(result.observedResponses, `${diagnostics}\nthe observer saw no responses at all`).toBeGreaterThan(0)
+      /**
+       * The observer must attach inside `browser-window-created`, before the renderer's first
+       * load. Attaching after `whenReady()` polled for the window raced that load: the boot
+       * requests could leave the wire first, and the two assertions below then failed on a
+       * healthy product (measured 2026-10-23 — green alone, red inside the full electron suite).
+       * The assertions below cannot catch that on their own: a late-but-lucky attach passes them
+       * and would let the race back in. This one reads the trace of the path actually taken.
+       */
+      expect(traceText, `${diagnostics}\nthe observer did not attach at window creation`).toContain('boot:observe-early=ok')
       // The renderer's boot necessarily reads at least these before any page can draw.
       const bootRoutes = result.pages.flatMap((page) => page.routes.map((route) => route.pathname))
       expect(bootRoutes).toContain('/.sage/bootstrap')
