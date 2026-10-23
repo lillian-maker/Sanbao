@@ -741,10 +741,34 @@ function readSourceBinding() {
     const root = fileURLToPath(new URL('../../../../', import.meta.url))
     const commit = execFileSync('git', ['-C', root, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
     const status = execFileSync('git', ['-C', root, 'status', '--porcelain'], { encoding: 'utf8' })
-    return { commit: /^[0-9a-f]{7,40}$/u.test(commit) ? commit : null, worktreeClean: status.trim() === '' }
+    return { commit: /^[0-9a-f]{7,40}$/u.test(commit) ? commit : null, worktreeClean: isClean(status, root) }
   } catch {
     return { commit: null, worktreeClean: null }
   }
+}
+
+/**
+ * Cleanliness, minus this probe's OWN output.
+ *
+ * Writing a completed run's evidence into the tracked evidence directory made every subsequent
+ * run dirty by exactly one untracked file — the one the previous run had just written. So
+ * `provesCurrentHead` could never be true, and the evidence it protects could never be cited.
+ * A self-referential dirtiness check is not a safety property; it is a guaranteed false negative.
+ *
+ * Only the evidence directory is excluded. Any other untracked or modified path still counts.
+ */
+function isClean(porcelain, root) {
+  // Normalise: `fileURLToPath(new URL('../../../../', ...))` keeps a trailing separator, and a
+  // double slash makes every prefix comparison fail. That silently broke an earlier version of
+  // this function — it answered "clean" for a worktree with real uncommitted edits.
+  const base = root.endsWith('/') ? root.slice(0, -1) : root
+  const evidenceDir = `${join(base, 'docs', 'notes', 'implemented', 'packaging', 'evidence')}/`
+  return porcelain.split('\n').every((line) => {
+    if (line.trim() === '') return true
+    const path = line.slice(3).trim()
+    // Ignorable = this probe's own output. Everything else means the worktree is not the commit.
+    return `${base}/${path}`.startsWith(evidenceDir)
+  })
 }
 
 /** Where a completed run's host-turn evidence lands. Default: this repo's tracked evidence
