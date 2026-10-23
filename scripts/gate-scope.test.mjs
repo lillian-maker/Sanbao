@@ -55,6 +55,7 @@ const REQUIRED_SAGE_CHECKS = [
   'docs-link-integrity-selftest',
   'loop-command-paths',
   'loop-command-paths-selftest',
+  'verify-ticket-selftest',
   'pitfalls-playbook',
   'pitfalls-playbook-selftest',
 ]

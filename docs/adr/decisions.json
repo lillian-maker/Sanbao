@@ -14202,6 +14202,45 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0395",
+      "title": "ADR-0395 · 给验证器加一个验证器：判者第一次有了反向自测",
+      "status": "accepted（2026-10-23）",
+      "date": "2026-10-23",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "判者拆成可注入的判据核心 judge() 与只做 I/O 的薄壳，所有判定抽成具名导出函数，运行时行为不变。",
+          "constraints": [
+            "realRun 是唯一真正 spawn 的地方",
+            "不启动真实 vitest/gate，否则 gate→selftest→judge→gate 无限递归"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "每条守卫都必须由变异验证证明能红：八个变异各自对应一条具名用例。",
+          "constraints": [
+            "自测条数不是目标，能红才是",
+            "不误报同样重要：合法 opt-in 跳过、测试名含 unhandled 不算崩溃"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "改造中被逼出的六处假绿一并修掉：参数缺值静默退回、todo 当 total、全量套件不拦跳过、gate 聚合行认错、变异探针接受退出码 2、还原失败静默吞掉。",
+          "constraints": [
+            "KNOWN_FULL_SUITE_SKIPS 是基线不是 0，本仓有 1 条合法 opt-in 跳过",
+            "mutationProbeVerdict 必须拒绝 code 2：那是仪器跑不动，不是判据红"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "自测独立进 CHECKS 与 Sage 名单，不塞在主项里。",
+          "constraints": [
+            "删掉主项里的调用后名单仍全绿，等于自测失联看不出来"
+          ]
+        }
+      ]
     }
   ]
 }

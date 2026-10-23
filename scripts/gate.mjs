@@ -1885,6 +1885,18 @@ const CHECKS = [
     },
   },
   {
+    name: 'verify-ticket-selftest',
+    remediation:
+      '跑 node --test scripts/design-loop/verify_ticket.test.mjs 看红在哪条：判者（设计 loop 唯一的独立验收环节）必须能说「不」——'
+      + '参数缺值要判红（原先静默退回 cwd，会对着错误的仓跑完并给读数）；汇总行读不到要判红（原先 total>0 把「没跑到」当「跑过」）；'
+      + '全量套件跳过数超基线要判红（把跑不过的断言改 it.skip 曾能换绿灯）；gate 聚合行只认汇总行（未锚定正则加 .pop() 会取到单门禁行）；'
+      + '变异探针退出码 2 不算抓住（那是仪器自身失败，含被信号杀死）；变异目标不许是本票 spec / test 下 / 含 ..（改断言不算抓住变异）；'
+      + '还原失败必须留 FAIL 行（原先静默吞掉，工作树带着突变体继续活）；只有自报项时必须 exit 1（ADR-0394 D4：no-machine-evidence 不计入绿到可审）',
+    run() {
+      return runNodeTestFile('scripts/design-loop/verify_ticket.test.mjs', '判者的反向自测失败')
+    },
+  },
+  {
     name: 'dead-instrument',
     remediation:
       '按报错把那处判据换掉：登记簿（scripts/gates/dead-instruments.json）里每一条都是**实测过会给出空读数**的仪器——空读数被当成结论，是 2026-09-13 白屏那类事故的成因。替代物写在登记项的 useInstead 里（例如「在不在跑」用 script:packaging/scripts/dsh-running.sh，退出码 0/1/2/4，4 = 判不了必须中止）。若该处是**引用**它作反例，把仪器片段写成「…」引用形式即可（仓库约定）。新增一条登记项门槛同 pitfalls-playbook：可复现的命令 + 原始读数 + 替代物，缺一判红（ADR-0080）',
@@ -2824,6 +2836,7 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'docs-link-integrity-selftest',
   'loop-command-paths',
   'loop-command-paths-selftest',
+  'verify-ticket-selftest',
   'pitfalls-playbook',
   'pitfalls-playbook-selftest',
 ])
