@@ -83,6 +83,46 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(0)
   })
 
+  /**
+   * The Repo Wiki directory column must render the rows the state read carries.
+   *
+   * `repoWiki.projects` was computed in composition, parsed in `client.ts`, asserted in
+   * `desktop-client.spec.ts` — and then dropped: `RepoWikiPane` only called `notWiredNote`, so a
+   * read with projects still painted the empty phrases. Data reaching the renderer is not the same
+   * as the user seeing it (P-20).
+   */
+  it('renders the Repo Wiki project rows the read carries instead of always claiming none exist (repo-wiki.list)', async () => {
+    const container = await mount(async () => knowledgeSnapshot({
+      state: 'read',
+      bases: [],
+      repoWiki: {
+        projects: [
+          { workspaceId: 'w1', title: '示例项目', status: 'ungenerated', pageCount: 0, cardCount: 0 },
+          { workspaceId: 'w2', title: '已生成项目', status: 'generated', pageCount: 12, cardCount: 4 },
+        ],
+      },
+    }))
+    await click(control(container, '知识中心'))
+    const page = section(container, '知识中心')
+    await click(control(page, 'Repo Wiki'))
+    const rows = page.querySelectorAll('[data-repo-wiki-status]')
+    expect(rows).toHaveLength(2)
+    expect(page.textContent).toContain('示例项目')
+    expect(page.textContent).toContain('未生成')
+    expect(page.textContent).toContain('已生成 · 12 页 · 4 张卡片')
+    // The empty phrase belongs to the zero case only; with rows present it must be gone.
+    expect(page.textContent).not.toContain('还没有生成 Wiki 页面')
+  })
+
+  it('keeps the honest empty phrase when the read carries no projects (negative control)', async () => {
+    const container = await mount(async () => knowledgeSnapshot({ state: 'read', bases: [], repoWiki: { projects: [] } }))
+    await click(control(container, '知识中心'))
+    const page = section(container, '知识中心')
+    await click(control(page, 'Repo Wiki'))
+    expect(page.querySelectorAll('[data-repo-wiki-status]')).toHaveLength(0)
+    expect(page.textContent).toContain('还没有生成 Wiki 页面')
+  })
+
   it('renders each real base with its name and derived path (knowledge.read)', async () => {
     const base = {
       baseId: 'kb-1',

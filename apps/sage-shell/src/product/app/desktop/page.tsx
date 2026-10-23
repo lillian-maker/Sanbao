@@ -1351,6 +1351,11 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, readoutKnowledge, to
   const [language, setLanguage] = useState<'English' | '简体中文'>('简体中文')
   const [wide, setWide] = useState(false)
   const cards = section === '知识卡片'
+  // Read through on every render: the rows are the state read's own answer, and a filter that
+  // hid them would be a second truth about the same fact.
+  const repoProjects = readoutKnowledge !== undefined && readoutKnowledge.state === 'read'
+    ? readoutKnowledge.repoWiki.projects
+    : []
   return <>
     <p className="page-note">将代码转化为 Repo Wiki／涵盖技术栈与架构。</p>
     <div className="page-tools" aria-label="Repo Wiki 筛选">
@@ -1370,9 +1375,26 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, readoutKnowledge, to
             aria-pressed={section === label} className={section === label ? 'active' : ''}
             onClick={() => setSection(label)}>{label}</button>)}
         </div>
-        <p className="page-note">
-          {cards ? '还没有知识卡片' : '还没有生成 Wiki 页面'}
-        </p>
+        {/* The ungenerated rows the state read already carries. Before this, the pane called
+            `notWiredNote` and nothing else: `repoWiki.projects` was computed in composition, parsed
+            in client.ts, and then never read — the data reached the renderer and stopped there. */}
+        {repoProjects.length === 0
+          ? <p className="page-note">
+            {cards ? '还没有知识卡片' : '还没有生成 Wiki 页面'}
+          </p>
+          : <ul className="repo-wiki-projects" aria-label="Repo Wiki 项目">
+            {repoProjects.map((project) => <li className="repo-wiki-project" key={project.workspaceId}
+              data-repo-wiki-status={project.status}>
+              <span className="repo-wiki-project-title">{project.title}</span>
+              <small className="repo-wiki-project-state">
+                {project.status === 'ungenerated'
+                  ? '未生成'
+                  : project.status === 'generated'
+                    ? `已生成 · ${String(project.pageCount)} 页 · ${String(project.cardCount)} 张卡片`
+                    : '生成失败'}
+              </small>
+            </li>)}
+          </ul>}
         <p className="page-note">
           {cards ? '在右侧完成配置并生成知识卡片' : '在右侧完成配置并生成 Repo Wiki'}
         </p>
