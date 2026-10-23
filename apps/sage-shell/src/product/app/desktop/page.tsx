@@ -892,7 +892,18 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
     <p className="page-note extensions-section-label">已安装项</p>
     {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
     {kind === '插件' && pluginsCategory?.state === 'read'
-      ? <div className="extensions-empty" role="status"><strong>暂无已安装扩展</strong><small>从市场安装或本地上传的扩展会显示在这里。</small></div>
+      // A successful read with entries used to render "暂无已安装扩展" — the one branch this tab
+      // can actually reach was the empty one, so a non-empty read was indistinguishable from no
+      // read at all. The count badge above already had the number; the list did not use it.
+      ? (pluginsCategory.items.length === 0
+        ? <div className="extensions-empty" role="status"><strong>暂无已安装扩展</strong><small>从市场安装或本地上传的扩展会显示在这里。</small></div>
+        : <ul className="extensions-list" aria-label="已安装插件">
+          {pluginsCategory.items.map((entry) => <li key={entry.id} className="extensions-row" data-extension-id={entry.id}>
+            <span className="extensions-row-name">{entry.displayName}</span>
+            <span className="extensions-row-version">{entry.version}</span>
+            <span className="extensions-row-origin">{entry.origin === 'user' ? '本机声明' : '本地上传'}</span>
+          </li>)}
+        </ul>)
       : <div className="extensions-empty" role="status">{extensionsUnavailableText(unavailableCode)}</div>}
     {kind === '连接器' && adding
       ? <McpForm onClose={() => setAdding(false)} />

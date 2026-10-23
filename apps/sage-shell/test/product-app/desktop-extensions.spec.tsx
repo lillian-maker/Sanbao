@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ExtensionsPage } from '../../src/product/app/desktop/page.js'
+import { classifyExtensionsRead } from '../../src/product/app/desktop/extensions-controller.js'
 import type { ExtensionsController, ExtensionsRead } from '../../src/product/app/desktop/extensions-controller.js'
 
 beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
@@ -209,12 +210,76 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     kind: 'read',
     capturedAt: '2026-10-21T00:00:00.000Z',
     categories: {
-      plugins: { state: 'read', count: 0, code: null },
-      skills: { state: 'unavailable', count: null, code: 'extensions-home-absent' },
-      connectors: { state: 'unavailable', count: null, code: 'extensions-home-absent' },
-      agents: { state: 'unavailable', count: null, code: 'extensions-home-absent' },
+      plugins: { state: 'read', count: 0, code: null, items: [] },
+      skills: { state: 'unavailable', count: null, code: 'extensions-home-absent', items: [] },
+      connectors: { state: 'unavailable', count: null, code: 'extensions-home-absent', items: [] },
+      agents: { state: 'unavailable', count: null, code: 'extensions-home-absent', items: [] },
     },
   }
+
+  /**
+   * The branch this pane could never reach. The wire sent the entries, the controller read them
+   * and then kept only their count, so every successful read rendered "暂无已扩展" whether it held
+   * three plugins or none — a non-empty read was indistinguishable from an empty one.
+   */
+  it('renders the entries a successful read actually carried', async () => {
+    const READ_ONE: ExtensionsRead = {
+      kind: 'read',
+      capturedAt: '2026-10-21T00:00:00.000Z',
+      categories: {
+        plugins: {
+          state: 'read', count: 2, code: null,
+          items: [
+            { id: 'plugin:alpha', displayName: 'Alpha 插件', version: '1.2.0', origin: 'user' },
+            { id: 'plugin:beta', displayName: 'Beta 插件', version: '0.4.1', origin: 'local-upload' },
+          ],
+        },
+        skills: { state: 'unavailable', count: null, code: 'extensions-home-absent', items: [] },
+        connectors: { state: 'unavailable', count: null, code: 'extensions-home-absent', items: [] },
+        agents: { state: 'unavailable', count: null, code: 'extensions-home-absent', items: [] },
+      },
+    }
+    const { controller } = stubController(READ_ONE)
+    const container = await mount(createElement(ExtensionsPage, { controller }))
+
+    const rows = container.querySelectorAll('[data-extension-id]')
+    expect(rows).toHaveLength(2)
+    expect(container.textContent).toContain('Alpha 插件')
+    expect(container.textContent).toContain('1.2.0')
+    expect(container.textContent).toContain('Beta 插件')
+    // The empty sentence must not appear beside real entries.
+    expect(container.textContent).not.toContain('暂无已安装扩展')
+    expect(tab(container, '插件').textContent).toContain('2')
+  })
+
+  /**
+   * Through the classifier, not around it. The earlier case builds an already-classified
+   * `ExtensionsRead`, so it cannot see `classifyCategory` — measured: dropping `items` there left
+   * that test green. This one hands the raw wire body to `classifyExtensionsRead`.
+   */
+  it('keeps the entries the wire sent through classification', () => {
+    const wire = {
+      state: 'read',
+      capturedAt: '2026-10-21T00:00:00.000Z',
+      entries: {
+        plugins: { state: 'read', items: [
+          { id: 'plugin:alpha', displayName: 'Alpha 插件', version: '1.2.0', origin: 'user' },
+        ] },
+        skills: { state: 'unavailable', code: 'extensions-home-absent' },
+        connectors: { state: 'unavailable', code: 'extensions-home-absent' },
+        agents: { state: 'unavailable', code: 'extensions-home-absent' },
+      },
+    }
+    const read = classifyExtensionsRead(wire)
+    expect(read.kind).toBe('read')
+    if (read.kind !== 'read') return
+    expect(read.categories.plugins.count).toBe(1)
+    // The count alone is not enough: the pane lists `items`, so losing them here makes every
+    // successful read render as "暂无已安装扩展".
+    expect(read.categories.plugins.items).toEqual([
+      { id: 'plugin:alpha', displayName: 'Alpha 插件', version: '1.2.0', origin: 'user' },
+    ])
+  })
 
   it('reads on mount and renders the observed empty copy with a real zero on the plugins tab only', async () => {
     const { controller, refresh } = stubController(READ_EMPTY)
@@ -257,11 +322,11 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
       capturedAt: '2026-10-21T00:00:00.000Z',
       categories: {
         plugins: pluginsCode === null
-          ? { state: 'read', count: 0, code: null }
-          : { state: 'unavailable', count: null, code: pluginsCode },
-        skills: { state: 'unavailable', count: null, code: 'extensions-home-absent' },
-        connectors: { state: 'unavailable', count: null, code: 'extensions-home-absent' },
-        agents: { state: 'unavailable', count: null, code: 'extensions-home-absent' },
+          ? { state: 'read', count: 0, code: null, items: [] }
+          : { state: 'unavailable', count: null, code: pluginsCode, items: [] },
+        skills: { state: 'unavailable', count: null, code: 'extensions-home-absent', items: [] },
+        connectors: { state: 'unavailable', count: null, code: 'extensions-home-absent', items: [] },
+        agents: { state: 'unavailable', count: null, code: 'extensions-home-absent', items: [] },
       },
     })
     const cases: ReadonlyArray<readonly [string, string]> = [

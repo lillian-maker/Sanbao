@@ -12,6 +12,16 @@ export interface ExtensionsCategoryRead {
   readonly state: 'read' | 'unavailable'
   readonly count: number | null
   readonly code: string | null
+  /** The entries the wire actually sent. Dropping them here is why the plugins pane could only
+   *  ever render "暂无已安装扩展": the count survived but there was nothing to list. */
+  readonly items: readonly ExtensionEntryView[]
+}
+
+export interface ExtensionEntryView {
+  readonly id: string
+  readonly displayName: string
+  readonly version: string
+  readonly origin: 'user' | 'local-upload'
 }
 
 export type ExtensionsRead =
@@ -54,11 +64,20 @@ function classifyCategory(input: unknown): ExtensionsCategoryRead | null {
   if (!isRecord(input)) return null
   if (input.state === 'read') {
     if (!hasExactKeys(input, ['items', 'state']) || !Array.isArray(input.items)) return null
-    return { state: 'read', count: input.items.length, code: null }
+    const items: ExtensionEntryView[] = []
+    for (const raw of input.items) {
+      if (!isRecord(raw) || !hasExactKeys(raw, ['displayName', 'id', 'origin', 'version'])) return null
+      if (typeof raw.id !== 'string' || raw.id === ''
+        || typeof raw.displayName !== 'string' || raw.displayName === ''
+        || typeof raw.version !== 'string' || raw.version === ''
+        || (raw.origin !== 'user' && raw.origin !== 'local-upload')) return null
+      items.push({ id: raw.id, displayName: raw.displayName, version: raw.version, origin: raw.origin })
+    }
+    return { state: 'read', count: items.length, code: null, items }
   }
   if (input.state === 'unavailable') {
     if (!hasExactKeys(input, ['code', 'state']) || typeof input.code !== 'string' || input.code === '') return null
-    return { state: 'unavailable', count: null, code: input.code }
+    return { state: 'unavailable', count: null, code: input.code, items: [] }
   }
   return null
 }
