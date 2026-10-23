@@ -60,11 +60,13 @@ import type {
   ActiveMatterContextStatus,
   ActiveMatterSelectionOutcome,
   ActiveMatterSelectionRequest,
+  KnowledgeBaseCreateRequest,
 } from '../appservice/contracts.js'
 import type { ProtectedEffectAdmissionPorts } from '../appservice/protected-effect-admission.js'
 import type { ActiveMatterContext } from './active-matter-context.js'
 import type { FramePolicyState } from './frame-policy.js'
 import { projectionReadScope } from './projection-read-scope.js'
+import type { KnowledgeBaseCreate } from './knowledge-store.js'
 
 /** WT-02D.1 fixture switch: read once from env. The fixture projection only fills the read-only
  * matter slot for local verification and can never satisfy production authority. */
@@ -201,6 +203,8 @@ export interface SageAppServiceOptions {
   /** Wave voice: the local settings store halves behind `/.sage/settings`. */
   readonly settings?: () => SettingsStatus
   readonly settingsSave?: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => SettingsStatus | undefined
+  /** T12: the local knowledge-base create port; absent keeps the named store denial. */
+  readonly knowledgeCreate?: (request: KnowledgeBaseCreateRequest) => KnowledgeBaseCreate | undefined
   /** P04: the local extensions store read behind `/.sage/extensions`. */
   readonly extensions?: () => ExtensionsStoreStatus
   /** ADR-0334: the instance credential port (`describe` / `set` / `unset`); values are write-only. */
@@ -929,6 +933,47 @@ function createSettingsWriteRunner(options: SageAppServiceOptions): (request: { 
   }
 }
 
+/** T12: the knowledge-base create half. Same local-system family as the settings write — a base is
+ *  device-local data that binds no matter or session — so it enters the same kernel, which decides
+ *  caller, ready frame, the write itself and the post-write freshness before any receipt stands. */
+function createKnowledgeWriteRunner(options: SageAppServiceOptions): (request: KnowledgeBaseCreateRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<{ readonly state: 'saved', readonly baseId: string, readonly savedAt: string }>({
+      correlation,
+      unavailableCode: 'knowledge-store-unavailable',
+      validatesWriteValue: isKnowledgeBaseSavedReceipt,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const saved = options.knowledgeCreate?.(request)
+          if (saved === undefined || saved.state !== 'saved') return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: { state: 'saved' as const, baseId: saved.baseId, savedAt: saved.savedAt } }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
 /** The DTO is closed: three exact sub-objects, no name, credential, session, configuration,
  *  workspace or business field can slip through validation. */
 function hasExactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
@@ -1001,6 +1046,17 @@ function isSettingsStoredRead(value: unknown): value is { readonly state: 'read'
 }
 
 /** The closed save receipt: one exact family, the confirmed timestamp, the saved marker. */
+/** T12: the create receipt. Exact keys, a minted id, and a canonical timestamp — nothing the
+ *  store did not itself produce. */
+function isKnowledgeBaseSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly baseId: string, readonly savedAt: string } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (!hasExactKeys(record, ['baseId', 'savedAt', 'state'])) return false
+  return record.state === 'saved'
+    && typeof record.baseId === 'string' && /^kb-[0-9a-f-]{36}$/u.test(record.baseId)
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+
 function isSettingsSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly family: 'voice', readonly savedAt: string | null } {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
@@ -1555,6 +1611,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     devicePreferencesRead: createDevicePreferencesRunner(options),
     settingsRead: createSettingsReadRunner(options),
     settingsWrite: createSettingsWriteRunner(options),
+    knowledgeWrite: createKnowledgeWriteRunner(options),
     extensionsRead: createExtensionsReadRunner(options),
     protectedEffectPorts: sessionCoreAssembly.ports,
     matterGovernancePorts: sessionCoreAssembly.matterPorts,

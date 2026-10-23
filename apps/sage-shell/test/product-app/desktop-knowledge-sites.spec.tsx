@@ -220,10 +220,41 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(dialog.textContent).toContain('17/50')
     const create = control(dialog, '创建')
     expect(create.disabled).toBe(false)
-    // Ready is not created: the click answers the named T12 refusal.
+    // T12: ready now posts the real route. The dialog must say nothing about success — the row
+    // belongs to the list, which comes from the next state read, not from the receipt.
+    const fetcher = vi.fn(async (url: string) => url === '/.sage/knowledge/bases'
+      ? Response.json({ state: 'saved', baseId: 'kb-0f0e9c1a-1111-4222-8333-444455556666', savedAt: '2026-10-24T05:00:00.000Z' })
+      : Response.json({ state: 'unavailable', code: 'unexpected-route' }))
+    vi.stubGlobal('fetch', fetcher)
     await click(create)
-    expect(dialog.textContent).toContain('创建尚未接通')
+    const call = fetcher.mock.calls.find(([url]) => url === '/.sage/knowledge/bases')
+    expect(call).toBeDefined()
+    expect(JSON.parse(String(call?.[1]?.body))).toEqual({
+      name: 'sanbao-fixture-kb', scope: 'workspace', workspaceRefs: ['workspace:one'],
+    })
+    // The dialog is gone: a committed create closes it rather than reporting success into a form.
+    expect(page.querySelector('[role="dialog"]')).toBeNull()
+  })
+
+  it('reports a refused create by its own code and never claims the base was created', async () => {
+    const container = await mount(async () => snapshot())
+    await click(control(container, '知识中心'))
+    const page = section(container, '知识中心')
+    await click(control(page, '创建知识库'))
+    const dialog = page.querySelector('[role="dialog"]') as HTMLElement
+    await click(dialog.querySelector('input[aria-label="工作区"]') as HTMLElement)
+    await click(control(dialog, '选择工作区'))
+    await click(control(dialog, '工作区选项 工作区'))
+    await type(dialog.querySelector<HTMLInputElement>('input[aria-label="知识库名称"]')!, '被拒绝的知识库')
+    const fetcher = vi.fn(async (url: string) => url === '/.sage/knowledge/bases'
+      ? Response.json({ code: 'knowledge-store-unavailable', stage: 'local-system', retryable: true, correlation: 'c-1' })
+      : Response.json({ state: 'unavailable', code: 'unexpected-route' }))
+    vi.stubGlobal('fetch', fetcher)
+    await click(control(dialog, '创建'))
+    // The named cause reaches the user, and the dialog stays open so the text is not lost.
+    expect(dialog.textContent).toContain('knowledge-store-unavailable')
     expect(dialog.textContent).not.toContain('已创建')
+    expect(page.querySelector('[role="dialog"]')).not.toBeNull()
   })
 
   /**

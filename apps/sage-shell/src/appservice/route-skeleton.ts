@@ -8,6 +8,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { parseVoiceSettingsPatch } from './contracts.js'
+import type { KnowledgeBaseCreateRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -21,6 +22,8 @@ const SAGE_DEVICE_PREFERENCES_PATH = '/.sage/device-preferences'
 const SAGE_SETTINGS_PATH = '/.sage/settings'
 /** P04: the local extensions store — GET reads the user-layer plugin declarations. */
 const SAGE_EXTENSIONS_PATH = '/.sage/extensions'
+/** T12: the local knowledge-base write half. The read half rides `/.sage/state`'s readout. */
+const SAGE_KNOWLEDGE_BASES_PATH = '/.sage/knowledge/bases'
 /** CTX-01B: the only product route allowed to select/replace the main-owned active matter. */
 const SAGE_CONTEXT_SELECT_PATH = '/.sage/context/select'
 const SAGE_ACTIONS_PATH = '/.sage/actions'
@@ -228,6 +231,21 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-settings-write', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.settingsWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_KNOWLEDGE_BASES_PATH) {
+    // Write-only. A read half would duplicate what `/.sage/state`'s readout already serves, and
+    // every extra route enlarges the authority surface the gate has to pin.
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseKnowledgeWrite(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-knowledge-write', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.knowledgeWrite(parsed)
   }
 
   if (url.pathname === SAGE_EXTENSIONS_PATH) {
@@ -989,6 +1007,32 @@ function parseSettingsWrite(body: string): { readonly family: 'voice', readonly 
   const patch = parseVoiceSettingsPatch(record.patch)
   if (patch === undefined) return undefined
   return { family: 'voice', patch }
+}
+
+/** One closed knowledge-base create: exact key set `{name, scope, workspaceRefs}`.
+ *  `baseId`, `documentCount` and `updatedAt` are the store's to mint — accepting them here would
+ *  let a caller claim an identity or backdate a row. The 50-character ceiling matches the dialog's
+ *  own counter, so the boundary cannot accept a name the UI refuses to produce. */
+function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (Object.keys(record).sort().join() !== 'name,scope,workspaceRefs') return undefined
+  const { name, scope, workspaceRefs } = record
+  if (typeof name !== 'string') return undefined
+  const trimmed = name.trim()
+  if (trimmed === '' || trimmed.length > 50) return undefined
+  if (scope !== 'user' && scope !== 'workspace') return undefined
+  if (!Array.isArray(workspaceRefs)) return undefined
+  if (workspaceRefs.some(ref => typeof ref !== 'string' || ref === '')) return undefined
+  const refs = workspaceRefs as string[]
+  // The two scopes exclude each other by construction: a user-scope base applies to every existing
+  // and future workspace, so naming some would be a second, contradictory claim.
+  if (scope === 'user' && refs.length !== 0) return undefined
+  if (scope === 'workspace' && refs.length === 0) return undefined
+  if (new Set(refs).size !== refs.length) return undefined
+  return { name: trimmed, scope, workspaceRefs: refs }
 }
 
 /** `{action:'describe'|'set', name, value?}` — the credential names stay host-allowlisted; this

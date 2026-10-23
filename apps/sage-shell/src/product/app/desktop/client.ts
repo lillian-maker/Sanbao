@@ -361,6 +361,38 @@ function parseMatterLinks(value: unknown): DesktopMatterLinks | null {
   return { state, links: parsed }
 }
 
+/**
+ * T12: create one knowledge base.
+ *
+ * A receipt is not a projection. The route answers what the store committed; the list the user
+ * sees still comes from the next `/.sage/state` read, so this returns the outcome and lets the
+ * caller trigger that read. Publishing the receipt as the new list would show a row the store had
+ * not yet let anyone read back.
+ */
+export async function createDesktopKnowledgeBase(
+  request: { readonly name: string, readonly scope: 'user' | 'workspace', readonly workspaceRefs: readonly string[] },
+): Promise<{ readonly ok: boolean, readonly baseId: string | null, readonly code: string | null }> {
+  try {
+    const response = await fetch('/.sage/knowledge/bases', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const result: unknown = await response.json()
+    if (response.ok && isRecord(result) && result.state === 'saved' && typeof result.baseId === 'string') {
+      return { ok: true, baseId: result.baseId, code: null }
+    }
+    return {
+      ok: false,
+      baseId: null,
+      code: isRecord(result) && typeof result.code === 'string' && result.code !== ''
+        ? result.code : 'knowledge-store-unavailable',
+    }
+  } catch {
+    return { ok: false, baseId: null, code: 'knowledge-store-unavailable' }
+  }
+}
+
 export async function postDesktopMatterLink(action: 'link' | 'set-default', matterRef: string, workspaceRef: string): Promise<{ readonly ok: boolean; readonly code: string | null }> {
   try {
     const response = await fetch('/.sage/matter/link', {

@@ -125,7 +125,7 @@ import { selectActiveMatter as selectActiveMatterContext } from './active-matter
 import { projectionReadScope } from './projection-read-scope.js'
 import { SANBAO_SCHEME_REGISTRATION } from './sanbao-surface.js'
 import { assertDesktopBundleAvailable, serveDesktopDocument } from './desktop-document.js'
-import { readKnowledgeBases } from './knowledge-store.js'
+import { createKnowledgeBase, readKnowledgeBases } from './knowledge-store.js'
 
 const SCHEME = 'dsh-app'
 
@@ -523,6 +523,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const settingsWiring = {
     settings: () => settings.snapshot(),
     settingsSave: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => settings.save(request),
+  }
+  /** T12: the knowledge create port. The store needs the data root, which only main holds — the
+   *  Application Service assembly deliberately has no path knowledge of its own. */
+  const knowledgeWiring = {
+    knowledgeCreate: (request: { readonly name: string, readonly scope: 'user' | 'workspace', readonly workspaceRefs: readonly string[] }) =>
+      createKnowledgeBase(paths.root, request),
   }
 
   const pendingInputs = createPendingInputs({
@@ -1549,6 +1555,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...preferenceWiring,
         // Wave voice: the local settings store (voice family read + write).
         ...settingsWiring,
+        ...knowledgeWiring,
         // P04: the local extensions store (user-layer plugin declarations).
         extensions: () => readExtensionsUserLayer(paths),
         // ADR-0334: the instance credential surface. Signed-out sessions are refused by the port

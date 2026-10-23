@@ -26,10 +26,12 @@ describe('identity route gate (A3)', () => {
     // the device preference write, the local settings families and the local extensions store
     // are local projections that must never trigger a network refresh. `/.sage/preferences`
     // joined on 2026-10-21 (ADR-0384): its write lands only in <Sage root>/preferences/.
+    // T12 joined 2026-10-24: a knowledge-base create writes only inside the Sage data root.
     expect([...IDENTITY_EXEMPT_PATHS].sort()).toEqual([
       '/.sage/bootstrap',
       '/.sage/device-preferences',
       '/.sage/extensions',
+      '/.sage/knowledge/bases',
       '/.sage/login',
       '/.sage/logout',
       '/.sage/preferences',

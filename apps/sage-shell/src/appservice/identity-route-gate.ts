@@ -22,6 +22,9 @@ export const IDENTITY_EXEMPT_PATHS: ReadonlySet<string> = new Set([
   '/.sage/preferences',
   '/.sage/settings',
   '/.sage/extensions',
+  // T12: a knowledge-base create is device-local; like its siblings it must not trigger a
+  // network identity refresh.
+  '/.sage/knowledge/bases',
 ])
 
 export function shouldGateIdentity(pathname: string): boolean {

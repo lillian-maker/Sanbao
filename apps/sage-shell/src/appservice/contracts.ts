@@ -683,6 +683,14 @@ export interface ReadoutDiagnostics {
  *  `bases` is read from $SAGE_ROOT/knowledge/bases/index.json; an absent/empty index is an
  *  honest empty list. Repo Wiki projects are ungenerated workspace rows until generation lands
  *  (C: model call); their zero counts are real counts, not placeholders. */
+/** T12: one closed create request. The caller never supplies `baseId`, `documentCount` or
+ *  `updatedAt` — the store mints the identity and stamps the time. */
+export interface KnowledgeBaseCreateRequest {
+  readonly name: string
+  readonly scope: 'user' | 'workspace'
+  readonly workspaceRefs: readonly string[]
+}
+
 export interface KnowledgeBaseSummary {
   readonly baseId: string
   readonly name: string
@@ -2126,6 +2134,8 @@ export interface ServiceProviders {
    *  their own exact DTO and the route-specific settings-unavailable code. */
   readonly settingsRead: () => Promise<Response>
   readonly settingsWrite: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => Promise<Response>
+  /** T12: the local knowledge-base write half. The read half rides `/.sage/state`'s readout. */
+  readonly knowledgeWrite: (request: KnowledgeBaseCreateRequest) => Promise<Response>
   /** P04: the local extensions store read — the user-layer plugin declarations as a closed
    *  per-category state; categories without a home answer their own named unavailable. */
   readonly extensionsRead: () => Promise<Response>

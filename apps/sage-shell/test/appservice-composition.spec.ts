@@ -166,6 +166,7 @@ describe('matter projection slot (WT-02D.1)', () => {
       'fullscreenArtifact',
       'inputSelectionsClear',
       'inputSelectionsSelect',
+      'knowledgeWrite',
       'linkWorkspace',
       'listFileCandidates',
       'login',

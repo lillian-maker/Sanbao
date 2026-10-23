@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import { cancelDesktopDraft, readDesktopBootstrapState, readDesktopState, postDesktopMatterLink, type DesktopBootstrapRead, type DesktopDrafts, type DesktopRead, type DesktopReadoutKnowledge } from './client.js'
+import { cancelDesktopDraft, createDesktopKnowledgeBase, readDesktopBootstrapState, readDesktopState, postDesktopMatterLink, type DesktopBootstrapRead, type DesktopDrafts, type DesktopRead, type DesktopReadoutKnowledge } from './client.js'
 import { adoptDesktopWorkspace } from './adopt.js'
 import { selectDesktopMatter } from './matter-selection.js'
 import { Icon, TreeStamp, type DesktopIconName } from './icons.js'
@@ -1171,16 +1171,20 @@ export interface KnowledgeWorkspaceOption {
 
 /** ADR-0308: the create-knowledge dialog (observed shape only) — the create action answers the
  *  honest T12 refusal; nothing is created. The workspace menu uses the real workspace titles. */
-function CreateKnowledgeDialog({ workspaces, onClose }: {
+function CreateKnowledgeDialog({ workspaces, onClose, onCreated }: {
   readonly workspaces: readonly KnowledgeWorkspaceOption[]
   readonly onClose: () => void
+  /** Called after the store committed. The list still comes from the next state read — the
+   *  receipt is not a projection, and this dialog must not paint a row nobody has read back. */
+  readonly onCreated?: () => void
 }): ReactNode {
   const [name, setName] = useState('')
   const [scope, setScope] = useState<'user' | 'workspace'>('user')
   const [selected, setSelected] = useState<readonly string[]>([])
   const [menuOpen, setMenuOpen] = useState(false)
   const [notice, setNotice] = useState('')
-  const canCreate = name.trim() !== '' && (scope === 'user' || selected.length > 0)
+  const [busy, setBusy] = useState(false)
+  const canCreate = name.trim() !== '' && (scope === 'user' || selected.length > 0) && !busy
   return <div className="knowledge-dialog" role="dialog" aria-label="创建知识库">
     <header className="knowledge-dialog-header">
       <strong>创建知识库</strong>
@@ -1227,14 +1231,34 @@ function CreateKnowledgeDialog({ workspaces, onClose }: {
     <footer className="mcp-form-footer">
       <button type="button" className="text-button" aria-label="取消" onClick={onClose}>取消</button>
       <button type="button" className="send-button" aria-label="创建" disabled={!canCreate}
-        onClick={() => setNotice('创建尚未接通：知识库存储 provider 未建立；不会创建。')}>创建</button>
+        onClick={() => {
+          if (!canCreate) return
+          setBusy(true)
+          setNotice('')
+          void createDesktopKnowledgeBase({
+            name: name.trim(),
+            scope,
+            workspaceRefs: scope === 'user' ? [] : selected,
+          }).then((outcome) => {
+            setBusy(false)
+            if (outcome.ok) {
+              // Close on success: the created row belongs to the list, not to this dialog.
+              onCreated?.()
+              onClose()
+              return
+            }
+            setNotice(`创建未生效（${outcome.code ?? 'knowledge-store-unavailable'}），未创建任何条目。`)
+          })
+        }}>创建</button>
     </footer>
   </div>
 }
 
-export function KnowledgePage({ readoutKnowledge, workspaces = [] }: {
+export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeChanged }: {
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
+  /** Re-read `/.sage/state` after a committed create. The receipt is not a projection. */
+  readonly onKnowledgeChanged?: () => void
 }): ReactNode {
   const [view, setView] = useState<'知识库' | 'Repo Wiki'>('知识库')
   const [layout, setLayout] = useState<'卡片' | '列表'>('卡片')
@@ -1291,7 +1315,8 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [] }: {
         </div>
         {knowledgeBasesView(readoutKnowledge)}
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
-        {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)} /></div> : null}
+        {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)}
+          {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /></div> : null}
       </>
       : <RepoWikiPane
         filter={wikiFilter}
@@ -2338,6 +2363,7 @@ export function DesktopPage({
             ? <ExtensionsPage controller={extensionsController} />
           : page === '知识中心'
             ? <KnowledgePage
+              onKnowledgeChanged={refreshNow}
               {...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {})}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }

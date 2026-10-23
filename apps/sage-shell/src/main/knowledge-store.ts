@@ -76,17 +76,23 @@ function parseRecords(value: unknown): readonly KnowledgeBaseRecord[] | null {
   return records
 }
 
-/** Read the index. Absent is `read` with no bases; anything malformed is `unavailable`. */
-export function readKnowledgeBases(root: string): KnowledgeBasesRead {
+/**
+ * Read the raw index records. Absent is an empty list; anything malformed is `null`.
+ *
+ * Separate from `readKnowledgeBases` because a write must re-read the exact records it is about to
+ * replace. The read projection adds a derived `path`, and handing that back into a write would
+ * persist a field the schema does not define — the next read would then reject the whole index.
+ */
+function readKnowledgeBaseRecords(root: string): readonly KnowledgeBaseRecord[] | null {
   const file = knowledgeBasesIndexPath(root)
   let entry
   try {
     entry = lstatSync(file)
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { state: 'read', bases: [] }
-    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    return null
   }
-  if (entry.isSymbolicLink() || !entry.isFile()) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  if (entry.isSymbolicLink() || !entry.isFile()) return null
   let raw: string
   try {
     const handle = openSync(file, O_RDONLY | O_NOFOLLOW)
@@ -96,15 +102,20 @@ export function readKnowledgeBases(root: string): KnowledgeBasesRead {
       closeSync(handle)
     }
   } catch {
-    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+    return null
   }
   let parsed: unknown
   try {
     parsed = JSON.parse(raw)
   } catch {
-    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+    return null
   }
-  const records = parseRecords(parsed)
+  return parseRecords(parsed)
+}
+
+/** Read the index. Absent is `read` with no bases; anything malformed is `unavailable`. */
+export function readKnowledgeBases(root: string): KnowledgeBasesRead {
+  const records = readKnowledgeBaseRecords(root)
   if (records === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   return {
     state: 'read',
@@ -154,4 +165,48 @@ export function writeKnowledgeBases(root: string, bases: readonly KnowledgeBaseR
     try { rmSync(temporary, { force: true }) } catch { /* the temp is best-effort cleanup */ }
     throw error
   }
+}
+
+export type KnowledgeBaseCreate =
+  | { readonly state: 'saved', readonly baseId: string, readonly savedAt: string }
+  | { readonly state: 'unavailable', readonly reason: 'knowledge-store-unavailable' }
+
+/**
+ * Append one base to the index (T12 write half).
+ *
+ * Read-modify-write happens HERE rather than in the caller: a caller would read the projection
+ * (which carries a derived `path`) and hand it back, and a caller that read the index a moment
+ * earlier would silently drop anything written in between.
+ *
+ * The id is minted here, never accepted from the caller. The repo's local stores mint their own
+ * ids (draft-store does the same); accepting one from the renderer would let two windows claim the
+ * same on-disk directory, which `writeKnowledgeBases` can only catch inside a single batch.
+ */
+export function createKnowledgeBase(root: string, input: {
+  readonly name: string
+  readonly scope: 'user' | 'workspace'
+  readonly workspaceRefs: readonly string[]
+}): KnowledgeBaseCreate {
+  const existing = readKnowledgeBaseRecords(root)
+  // `null` means the index exists but cannot be read. Appending to it would replace every base the
+  // user already has with just this one — a read failure turned into data loss.
+  if (existing === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const savedAt = new Date().toISOString()
+  const record: KnowledgeBaseRecord = {
+    baseId: `kb-${randomUUID()}`,
+    name: input.name,
+    scope: input.scope,
+    workspaceRefs: input.workspaceRefs,
+    documentCount: 0,
+    updatedAt: savedAt,
+  }
+  try {
+    writeKnowledgeBases(root, [...existing, record])
+  } catch {
+    // `writeKnowledgeBases` validates the whole batch before touching the disk, so a throw leaves
+    // the previous index intact. The record built here is well-formed, so a throw means an existing
+    // entry failed validation — either way this write did not happen.
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  return { state: 'saved', baseId: record.baseId, savedAt }
 }

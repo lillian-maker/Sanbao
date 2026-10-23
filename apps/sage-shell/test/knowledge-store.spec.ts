@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { knowledgeBasesIndexPath, readKnowledgeBases, writeKnowledgeBases } from '../src/main/knowledge-store.js'
+import { createKnowledgeBase, knowledgeBasesIndexPath, readKnowledgeBases, writeKnowledgeBases } from '../src/main/knowledge-store.js'
 
 const roots: string[] = []
 const root = (): string => {
@@ -78,5 +78,56 @@ describe('knowledge bases index', () => {
     const dir = root()
     writeKnowledgeBases(dir, [])
     expect(readKnowledgeBases(dir)).toEqual({ state: 'read', bases: [] })
+  })
+})
+
+describe('createKnowledgeBase', () => {
+  it('appends one base and mints its id, and the next read sees both', () => {
+    const dir = root()
+    writeKnowledgeBases(dir, [BASE])
+    const created = createKnowledgeBase(dir, { name: '事实库', scope: 'user', workspaceRefs: [] })
+    expect(created.state).toBe('saved')
+    if (created.state !== 'saved') throw new Error('unreachable')
+    expect(created.baseId).toMatch(/^kb-[0-9a-f-]{36}$/u)
+    const read = readKnowledgeBases(dir)
+    expect(read.state).toBe('read')
+    if (read.state !== 'read') throw new Error('unreachable')
+    expect(read.bases.map(base => base.baseId).sort()).toEqual([BASE.baseId, created.baseId].sort())
+    expect(read.bases.find(base => base.baseId === created.baseId)).toMatchObject({
+      name: '事实库', scope: 'user', workspaceRefs: [], documentCount: 0,
+    })
+  })
+
+  it('creates into an absent index without inventing a previous entry', () => {
+    const dir = root()
+    const created = createKnowledgeBase(dir, { name: '第一本', scope: 'user', workspaceRefs: [] })
+    expect(created.state).toBe('saved')
+    const read = readKnowledgeBases(dir)
+    if (read.state !== 'read') throw new Error('unreachable')
+    expect(read.bases).toHaveLength(1)
+    expect(read.bases[0]?.name).toBe('第一本')
+  })
+
+  it('refuses to write over an unreadable index instead of replacing it', () => {
+    const dir = root()
+    writeKnowledgeBases(dir, [BASE])
+    // Corrupt the index in place: a read-modify-write that treated this as "empty" would delete
+    // every base the user already had.
+    const file = knowledgeBasesIndexPath(dir)
+    writeFileSync(file, '{"schemaVersion":"sage.knowledge.bases.v1","entries":[{"baseId":')
+    expect(createKnowledgeBase(dir, { name: '不该覆盖', scope: 'user', workspaceRefs: [] }))
+      .toEqual({ state: 'unavailable', reason: 'knowledge-store-unavailable' })
+    // Still corrupt, and still the same bytes — nothing was written.
+    expect(readKnowledgeBases(dir).state).toBe('unavailable')
+  })
+
+  it('refuses a symlinked index the same way', () => {
+    const dir = root()
+    const real = join(dir, 'real.json')
+    writeFileSync(real, '{}')
+    mkdirSync(join(dir, 'knowledge', 'bases'), { recursive: true, mode: 0o700 })
+    symlinkSync(real, knowledgeBasesIndexPath(dir))
+    expect(createKnowledgeBase(dir, { name: '不该跟随', scope: 'user', workspaceRefs: [] }))
+      .toEqual({ state: 'unavailable', reason: 'knowledge-store-unavailable' })
   })
 })
