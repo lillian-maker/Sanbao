@@ -75,6 +75,28 @@ const RUN_COMMAND_PATHS = new Set([
   '/.sage/draft/convert',
 ])
 
+/**
+ * The exact set of routes that still bypass every registered protected-effect admission.
+ *
+ * Pinned by NAME, not by count. A count-only assertion (`length === 10`) accepts swapping one
+ * route out and another in, so a real conversion and a real regression cancel out and the gate
+ * stays green — the same "instrument that cannot see" defect this repo keeps re-finding.
+ * Converting one of these is a deliberate, reviewable diff: remove it here, in the matrix, and in
+ * the count, together.
+ */
+const DIRECT_PROVIDER_BYPASS_PATHS = new Set([
+  '/.sage/workspace/adopt',
+  '/.sage/workspace/mutate',
+  '/.sage/credentials',
+  '/.sage/model-config',
+  '/.sage/attachments/pick',
+  '/.sage/external-link',
+  '/.sage/edit-drafts/update',
+  '/.sage/action-items',
+  '/.sage/projects',
+  '/.sage/plans',
+])
+
 const PROTECTED_ADMISSION_PATHS = new Set([
   '/.sage/attachments/cancel',
   '/.sage/attachments/upload',
@@ -2456,6 +2478,18 @@ export function checkSageRouteAuthority(input) {
   const directProviderBypasses = protectedBypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')
   if (directProviderBypasses.length !== 10) {
     failGlobal(`expected 10 direct-provider-bypass violations, registered ${directProviderBypasses.length}`)
+  }
+  // Name the set, not just its size: swapping one bypass for another must not read as "still 10".
+  const directProviderPaths = directProviderBypasses.map((route) => route.path)
+  for (const path of directProviderPaths) {
+    if (!DIRECT_PROVIDER_BYPASS_PATHS.has(path)) {
+      failGlobal(`unregistered direct-provider-bypass path: ${path} (add it to DIRECT_PROVIDER_BYPASS_PATHS with a reason)`)
+    }
+  }
+  for (const path of DIRECT_PROVIDER_BYPASS_PATHS) {
+    if (!directProviderPaths.includes(path)) {
+      failGlobal(`DIRECT_PROVIDER_BYPASS_PATHS names ${path} but the matrix no longer reports it as a direct-provider bypass; update the set and the count in the same change`)
+    }
   }
 
   const admittedProtectedRoutes = matrix.routes.filter((route) => isRecord(route)
