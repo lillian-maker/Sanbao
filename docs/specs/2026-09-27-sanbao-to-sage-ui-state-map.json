@@ -8249,11 +8249,6 @@
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
               "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
             }
           ]
         },
@@ -8326,11 +8321,6 @@
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
               "countsAsVerification": true
             }
           ]
@@ -10645,11 +10635,6 @@
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
               "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
             }
           ]
         },
@@ -10795,11 +10780,6 @@
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
               "countsAsVerification": true
             }
           ]
@@ -11100,11 +11080,6 @@
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
               "countsAsVerification": false
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
             }
           ]
         },
@@ -11324,11 +11299,6 @@
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
               "countsAsVerification": true
             }
           ]
@@ -14046,11 +14016,6 @@
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
               "countsAsVerification": true
             }
           ]
