@@ -607,3 +607,91 @@ describe('ADR-0339: route derivation', () => {
     expect(deriveRouteFromEndpoint('openai-completions', 'not a url')).toBeUndefined()
   })
 })
+
+/**
+ * QDR.P06.settings.models.*: the real controller against the real routes.
+ *
+ * Every earlier test in this file injects a `ModelRoutesController` stub, which proves the pane
+ * renders and calls its controller — not that the product reaches the route. ADR-0383 D2.6 names
+ * that exact shape as not-evidence. The eleven models rows were blocked for a second reason until
+ * 2026-10-24: `POST /.sage/model-config` and `POST /.sage/credentials` were registered as
+ * `violation / direct-provider-bypass`, and a verified Service may not rest on a violation route.
+ * ADR-0381 D4 changed both records to compliant, so what is left is evidence — this block.
+ *
+ * The only thing stubbed here is the global `fetch`. `createModelRoutesController` is constructed
+ * with its shipped default (the real `fetch`), so the request shape, the body `action`, and the
+ * refusal classification all execute as they do in the product.
+ */
+describe('QDR.P06.settings.models: the real controller drives the real routes', () => {
+  const realRoutesDriver = () => import('../../src/product/app/desktop/model-routes.js')
+
+  afterEach(() => { vi.unstubAllGlobals() })
+
+  it('reads the configured routes through POST /.sage/model-config with action=list', async () => {
+    const { createModelRoutesController } = await realRoutesDriver()
+    const calls: Array<{ url: string, method: string, body: unknown }> = []
+    vi.stubGlobal('fetch', (async (input: RequestInfo | URL, init?: RequestInit) => {
+      calls.push({
+        url: String(input),
+        method: init?.method ?? 'GET',
+        body: typeof init?.body === 'string' ? JSON.parse(init.body) as unknown : null,
+      })
+      return Response.json({
+        state: 'read',
+        namespaceRevision: 7,
+        routes: [{
+          route: 'openai-api-deepseek-com',
+          displayName: 'DeepSeek',
+          api: 'openai-completions',
+          baseURL: 'https://api.deepseek.com/v1',
+          apiKeyEnv: 'OPENAI_API_DEEPSEEK_COM_API_KEY',
+          modelCount: 2,
+          modelIds: ['deepseek-chat', 'deepseek-reasoner'],
+          credential: { name: 'OPENAI_API_DEEPSEEK_COM_API_KEY', configured: true },
+        }],
+      })
+    }) as typeof fetch)
+
+    const controller = createModelRoutesController()
+    const read = await controller.list()
+
+    // The route was really the model-config path, and the action really was 'list'.
+    expect(calls).toHaveLength(1)
+    expect(calls[0]?.url).toContain('/.sage/model-config')
+    expect(calls[0]?.method).toBe('POST')
+    expect(calls[0]?.body).toMatchObject({ action: 'list' })
+
+    // The response really became the pane's list — not a stub's return value.
+    expect(read.kind).toBe('read')
+    if (read.kind !== 'read') throw new Error('expected a read')
+    expect(read.routes.map(route => route.route)).toEqual(['openai-api-deepseek-com'])
+    expect(read.routes[0]?.credential).toEqual({ name: 'OPENAI_API_DEEPSEEK_COM_API_KEY', configured: true })
+  })
+
+  it('names a refusal from the route instead of inventing an empty list', async () => {
+    const { createModelRoutesController } = await realRoutesDriver()
+    vi.stubGlobal('fetch', (async () => Response.json({ state: 'refused', code: 'model-config-identity-unavailable' })) as typeof fetch)
+
+    const read = await createModelRoutesController().list()
+
+    // A refused read must not read as "no routes configured": that is the ADR-0392 defect shape.
+    expect(read).toEqual({ kind: 'unavailable', code: 'model-config-identity-unavailable' })
+  })
+
+  it('saves a credential through POST /.sage/credentials and carries its refusal verbatim', async () => {
+    const { createModelRoutesController } = await realRoutesDriver()
+    const urls: string[] = []
+    vi.stubGlobal('fetch', (async (input: RequestInfo | URL) => {
+      urls.push(String(input))
+      return Response.json({ state: 'refused', code: 'credential-identity-unavailable' })
+    }) as typeof fetch)
+
+    const outcome = await createModelRoutesController().saveCredential({
+      name: 'OPENAI_API_DEEPSEEK_COM_API_KEY',
+      value: 'sk-not-a-real-key-value',
+    })
+
+    expect(urls[0]).toContain('/.sage/credentials')
+    expect(outcome).toEqual({ kind: 'refused', code: 'credential-identity-unavailable' })
+  })
+})
