@@ -130,13 +130,13 @@
       },
       "visualAcceptance": {
         "not-applicable": 3,
-        "pending": 190,
-        "verified": 13
+        "pending": 171,
+        "verified": 32
       },
       "integration": {
-        "integrated": 13,
+        "integrated": 32,
         "not-applicable": 3,
-        "pending": 190
+        "pending": 171
       }
     }
   },
@@ -2909,10 +2909,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
@@ -12894,10 +12905,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the empty form with 名称/传输类型/取消/添加 MCP/关闭 renders; the Add button is NOT asserted disabled (the observation explicitly could not infer empty-form validation); submission (添加 MCP) answers the honest T10 refusal — the capability governance chain is not established; nothing saves, installs or authorizes; visualAcceptance pending"
         ]
@@ -12988,10 +13010,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the JSON tab shows the observed example (mcpServers/example, streamable-http, example URL); 预览导入 answers the honest refusal and never parses or imports; submission (添加 MCP) answers the honest T10 refusal — the capability governance chain is not established; nothing saves, installs or authorizes; visualAcceptance pending"
         ]
@@ -13082,10 +13115,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the transport select lists STDIO/HTTP/SSE in the observed order; the observed gray pre-highlight is the native select menu, not replicated; submission (添加 MCP) answers the honest T10 refusal — the capability governance chain is not established; nothing saves, installs or authorizes; visualAcceptance pending"
         ]
@@ -13176,10 +13220,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "STDIO field set renders 命令/工作目录 and the add-parameter / add-variable sections with the absolute-path hint; submission (添加 MCP) answers the honest T10 refusal — the capability governance chain is not established; nothing saves, installs or authorizes; visualAcceptance pending"
         ]
@@ -13270,10 +13325,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "HTTP field set renders with the observed URL placeholder and the no-token hint; header rows start empty; submission (添加 MCP) answers the honest T10 refusal — the capability governance chain is not established; nothing saves, installs or authorizes; visualAcceptance pending"
         ]
@@ -13364,10 +13430,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "adding a header appends one empty row (名称/值/移除) and the add button keeps focus; arbitrary counts and credential masking are not asserted; submission (添加 MCP) answers the honest T10 refusal — the capability governance chain is not established; nothing saves, installs or authorizes; visualAcceptance pending"
         ]
@@ -13458,10 +13535,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "SSE field set renders with the same URL placeholder and no header section (as observed); cross-transport field retention is recorded but NOT asserted (the observation did not verify it); submission (添加 MCP) answers the honest T10 refusal — the capability governance chain is not established; nothing saves, installs or authorizes; visualAcceptance pending"
         ]
@@ -13552,10 +13640,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the serverName preview shows the single observed mapping (sanbao-fixture → sanbao_fixture); the full normalization algorithm is NOT invented; submission (添加 MCP) answers the honest T10 refusal — the capability governance chain is not established; nothing saves, installs or authorizes; visualAcceptance pending"
         ]
@@ -13646,10 +13745,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "closing an unsaved draft opens the discard confirmation (继续编辑 initially focused, 放弃修改 in the danger color, no close button inside); a clean draft closes directly; submission (添加 MCP) answers the honest T10 refusal — the capability governance chain is not established; nothing saves, installs or authorizes; visualAcceptance pending"
         ]
@@ -13740,10 +13850,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "adding an argument appends one text row with the observed placeholder and keeps the add button focused; submission (添加 MCP) answers the honest T10 refusal — the capability governance chain is not established; nothing saves, installs or authorizes; visualAcceptance pending"
         ]
@@ -13834,10 +13955,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "adding an environment variable appends one name/value row and keeps the add button focused; secret-value reveal semantics are not asserted; submission (添加 MCP) answers the honest T10 refusal — the capability governance chain is not established; nothing saves, installs or authorizes; visualAcceptance pending"
         ]
@@ -15987,10 +16119,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
@@ -16088,10 +16231,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
@@ -16394,10 +16548,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
@@ -16495,10 +16660,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
@@ -16602,10 +16778,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
@@ -16703,10 +16890,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
@@ -16810,10 +17008,21 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-24-p06-models-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",

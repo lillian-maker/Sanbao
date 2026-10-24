@@ -55,6 +55,10 @@ const trackedEvidence = dimension => [{
 // chip and the workspace-files submenu. They are listed here deliberately, not by pattern: this
 // constant is the place a new `integrated` row must be justified by hand, and widening it to a
 // predicate would let a row complete without anyone noticing.
+//
+// Later on 2026-10-24 the owner signed the P06 model rows (8) and the O08 MCP rows (11) after
+// reading their pending-user-review evidence packs. Each row below is therefore an owner-signed
+// completion, not an inference from a screenshot: keep this list explicit.
 const INTEGRATED_BASELINE = [
   'QDR.O02.files.menu.open',
   'QDR.S10.context.usage',
@@ -69,6 +73,25 @@ const INTEGRATED_BASELINE = [
   'QDR.P06.settings.voice.default',
   'QDR.P06.settings.voice.entry',
   'QDR.P06.settings.voice.word.draft',
+  'QDR.P06.settings.models.entry',
+  'QDR.P06.settings.models.add.default',
+  'QDR.P06.settings.models.provider.open',
+  'QDR.P06.settings.models.deepseek.type.open',
+  'QDR.P06.settings.models.add.openai-compatible',
+  'QDR.P06.settings.models.openai-compatible.api-type.open',
+  'QDR.P06.settings.models.add.anthropic-compatible',
+  'QDR.P06.settings.models.discard.open',
+  'QDR.O08.mcp.form.empty',
+  'QDR.O08.mcp.json.default',
+  'QDR.O08.mcp.transport.open',
+  'QDR.O08.mcp.form.stdio',
+  'QDR.O08.mcp.form.http',
+  'QDR.O08.mcp.http.header-row',
+  'QDR.O08.mcp.form.sse',
+  'QDR.O08.mcp.name.preview',
+  'QDR.O08.mcp.discard.open',
+  'QDR.O08.mcp.stdio.argument-row',
+  'QDR.O08.mcp.stdio.environment-row',
 ]
 
 test('tracked baseline is exactly 206 rows and the only integrated rows are the ones with an owner signoff', () => {
