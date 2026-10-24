@@ -510,6 +510,32 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .knowledge-workspace-menu { position: static; margin-top: 4px; }
 .sage-desktop .knowledge-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .sage-desktop .knowledge-chip { padding: 2px 10px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: 12px; color: var(--sage-ink); }
+/* QDR.OBS02.repo-wiki.*: the two-column Repo Wiki shape. Until now none of these classes had a
+ * rule, so the observed "left directory, right configuration" layout was two stacked divs and the
+ * 卡片/列表 toggle had no geometry to switch. Directory column is fluid, configuration is fixed. */
+.sage-desktop .repo-wiki-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: var(--sage-density-row-gap); align-items: start; }
+.sage-desktop .repo-wiki-layout[data-wide="true"] { grid-template-columns: minmax(0, 1fr); }
+.sage-desktop .repo-wiki-directory { min-width: 0; display: flex; flex-direction: column; gap: var(--sage-density-row-gap); padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
+.sage-desktop .repo-wiki-directory input { box-sizing: border-box; width: 100%; min-height: var(--sage-density-control-min-height); padding: 6px 10px; border: 1px solid var(--sage-border); border-radius: 7px; background: var(--sage-raised); color: var(--sage-ink); font: inherit; }
+.sage-desktop .repo-wiki-directory input::placeholder { color: var(--sage-faint); }
+.sage-desktop .repo-wiki-entries { display: flex; gap: 8px; }
+.sage-desktop .repo-wiki-entries [aria-pressed] { padding: 4px 12px; border: 0; border-radius: 7px; color: var(--sage-muted); font-size: 12px; }
+.sage-desktop .repo-wiki-entries [aria-pressed].active { background: var(--sage-overlay); color: var(--sage-ink); }
+.sage-desktop .repo-wiki-projects { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sage-density-row-gap); }
+.sage-desktop .repo-wiki-project { min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-raised); }
+/* QDR.OBS02.repo-wiki.list: the observed list view is one row per project — title, the metrics and
+ * the 去生成 action side by side in the same rounded frame, with no table header. The list does not
+ * become a table: the observation explicitly declines that restoration. */
+.sage-desktop .repo-wiki-projects[data-layout="列表"] .repo-wiki-project { flex-direction: row; align-items: center; gap: 12px; }
+.sage-desktop .repo-wiki-projects[data-layout="列表"] .repo-wiki-project-title { flex: 1; }
+.sage-desktop .repo-wiki-projects[data-layout="列表"] .repo-wiki-project-state { flex: none; }
+.sage-desktop .repo-wiki-project-title { border: 0; background: none; padding: 0; text-align: left; font: inherit; cursor: pointer; }
+.sage-desktop .repo-wiki-project-title:hover { text-decoration: underline; }
+.sage-desktop .repo-wiki-project-title:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; border-radius: 4px; }
+.sage-desktop .repo-wiki-project-title { font-size: 13px; font-weight: 500; color: var(--sage-ink); overflow-wrap: anywhere; }
+.sage-desktop .repo-wiki-project-state { font-size: 11px; color: var(--sage-muted); }
+.sage-desktop .repo-wiki-config { min-width: 0; display: flex; flex-direction: column; gap: var(--sage-density-row-gap); padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
+.sage-desktop .repo-wiki-config h2 { margin: 0; font-size: 14px; font-weight: 500; color: var(--sage-ink); }
 /* ADR-0305: the quick appearance submenu inside the account menu. */
 .sage-desktop .appearance-menu { position: absolute; right: 12px; margin-top: 2px; z-index: 3; display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; }
 .sage-desktop .appearance-field { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 12px; color: var(--sage-ink); }

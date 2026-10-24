@@ -115,9 +115,9 @@
         "verified": 132
       },
       "applicationService": {
-        "blocked": 171,
+        "blocked": 166,
         "not-applicable": 14,
-        "verified": 21
+        "verified": 26
       },
       "hostIntegration": {
         "not-applicable": 21,
@@ -11250,9 +11250,22 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/repo-wiki-controls.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -11268,7 +11281,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the 卡片/列表 toggle only changes its own aria-pressed: no list layout exists, so switching it repaints nothing. The project rows themselves do render from the state read (knowledge-read-chain.spec.tsx), but the list view this row names does not",
+          "the 卡片/列表 toggle now reaches the rows (data-layout on the list, one-row-per-project styling) instead of moving only its own aria-pressed; jsdom does no layout, so the arrangement itself is the stylesheet rule and is not asserted",
+          "the observed list rows are horizontal with 去生成; the metric semantics stay unverified and no metric is fabricated",
           "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
@@ -11324,9 +11338,22 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/repo-wiki-controls.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -11342,7 +11369,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "project rows are plain text, not links, and no selection state exists — the ungenerated configuration page this row names cannot be entered from a project row. The configuration column itself renders (asserted by desktop-knowledge-sites.spec.tsx), so the gap is navigation, not service",
+          "a project row is now the way into its own configuration page: the row title and 去生成 both open it, the directory takes the chosen project's ungenerated state, and the configuration heading names that project",
+          "the observed exit is honoured: the top Repo Wiki entry returns to the default 全部/卡片 page and does not keep the earlier list choice",
           "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
@@ -14138,9 +14166,22 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/repo-wiki-controls.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -14156,7 +14197,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the Repo Wiki query box holds the typed text but nothing reads it: no row filtering and no no-match phrase. The claim \"data area stays the named not-wired note\" is obsolete — the rows now render from the state read, so the honest statement is that search does not narrow them",
+          "the query narrows the same rows the status filter narrowed (one intersection, not two truths), and a query that misses answers the observed copy 没有匹配的 Repo Wiki 项目 / 尝试调整搜索词或生成状态 verbatim while keeping the query",
+          "the no-match phrase is distinct from the no-projects phrase and from the filter-empty phrase; clearing the query restores the rows",
           "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
@@ -14212,9 +14254,22 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/repo-wiki-controls.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -14230,7 +14285,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the 页面/知识卡片 switch repaints the copy and the disabled search label, but the configuration column never changes between the two sections. The knowledge-card configuration this row names is not assembled",
+          "the 知识卡片 section carries its own configuration copy: the export path .qoder/repowiki/knowledge, and the disabled search relabelled 搜索知识卡片",
+          "corrected in this batch: the joint-generation sentence was rendered here too, but the observation says it is NOT in this view — it belongs to the column this section replaces",
           "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
@@ -14286,9 +14342,22 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/repo-wiki-controls.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -14304,7 +14373,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the 宽阅读视图 button only changes its own aria-pressed: the right configuration column stays visible, so no wide reading view exists",
+          "宽阅读视图 now collapses the right configuration column, expands the reading column to the full area (data-wide on the layout) and puts 打开侧边栏 in the top bar; pressing it restores the column",
+          "not asserted: shortcut keys and whether the Wiki section obeys the same rule — the observation declines to generalise",
           "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }

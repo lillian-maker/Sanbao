@@ -1266,6 +1266,9 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   const [wikiFilter, setWikiFilter] = useState<'全部' | '已生成' | '未生成'>('全部')
   const [wikiQuery, setWikiQuery] = useState('')
   const [wikiLayout, setWikiLayout] = useState<'卡片' | '列表'>('卡片')
+  // QDR.OBS02.repo-wiki.setup exit: the configuration page returns to the DEFAULT 全部/卡片 page
+  // and does not keep the earlier list choice. So the selection and the layout reset together.
+  const [wikiSelected, setWikiSelected] = useState<string | null>(null)
   const [filterOpen, setFilterOpen] = useState(false)
   const [filter, setFilter] = useState<string>('全部工作区')
   const [creating, setCreating] = useState(false)
@@ -1276,7 +1279,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
         <button type="button" role="tab" aria-label="知识库" aria-selected={view === '知识库'} className={view === '知识库' ? 'active' : ''}
           onClick={() => { setView('知识库'); setTopNote('') }}>知识库</button>
         <button type="button" role="tab" aria-label="Repo Wiki" aria-selected={view === 'Repo Wiki'} className={view === 'Repo Wiki' ? 'active' : ''}
-          onClick={() => { setView('Repo Wiki'); setTopNote('') }}>Repo Wiki</button>
+          onClick={() => { setView('Repo Wiki'); setWikiSelected(null); setWikiLayout('卡片'); setTopNote('') }}>Repo Wiki</button>
       </div>
       <div className="knowledge-topbar-tools">
         <button type="button" className="text-button" aria-label="刷新"
@@ -1323,6 +1326,9 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
         onFilter={setWikiFilter}
         layout={wikiLayout}
         onLayout={setWikiLayout}
+        query={wikiQuery}
+        selected={wikiSelected}
+        onSelect={setWikiSelected}
         readoutKnowledge={readoutKnowledge}
         topNote={topNote}
         onNote={setTopNote}
@@ -1338,11 +1344,16 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
  *  agent reference on, and a 生成 primary action). Nothing generates here: 生成 answers the
  *  honest refusal because no Repo Wiki provider exists.
  */
-function RepoWikiPane({ filter, onFilter, layout, onLayout, readoutKnowledge, topNote, onNote }: {
+function RepoWikiPane({ filter, onFilter, layout, onLayout, query, selected, onSelect, readoutKnowledge, topNote, onNote }: {
   readonly filter: '全部' | '已生成' | '未生成'
   readonly onFilter: (next: '全部' | '已生成' | '未生成') => void
   readonly layout: '卡片' | '列表'
   readonly onLayout: (next: '卡片' | '列表') => void
+  /** The page's search box holds the query; the pane is what narrows the rows with it. */
+  readonly query: string
+  /** QDR.OBS02.repo-wiki.setup: which project's configuration page is open, if any. */
+  readonly selected: string | null
+  readonly onSelect: (workspaceId: string | null) => void
   readonly readoutKnowledge?: DesktopReadoutKnowledge | undefined
   readonly topNote: string
   readonly onNote: (note: string) => void
@@ -1361,9 +1372,21 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, readoutKnowledge, to
   // The filter is the tool row's own state. Wiring it here is what keeps the rows and the
   // pressed button from saying two different things — before this the button only changed its
   // own `aria-pressed` while every row stayed visible.
-  const visibleProjects = filter === '全部'
+  const statusProjects = filter === '全部'
     ? repoProjects
     : repoProjects.filter((project) => (filter === '已生成' ? project.status === 'generated' : project.status !== 'generated'))
+  // QDR.OBS02.repo-wiki.search.empty: the query narrows the same rows the filter narrowed.
+  // The observed no-match state is its own phrase with its own hint, not the no-projects phrase:
+  // "the query matched nothing" and "there is nothing" are two facts, and the reading column
+  // must not collapse them into one.
+  const needle = query.trim().toLowerCase()
+  const visibleProjects = needle === ''
+    ? statusProjects
+    : statusProjects.filter((project) => project.title.toLowerCase().includes(needle))
+  const searchMissed = needle !== '' && statusProjects.length > 0 && visibleProjects.length === 0
+  // QDR.OBS02.repo-wiki.setup: a chosen project opens its own configuration page. The row is the
+  // only way in — before this the rows were plain text and the observed page was unreachable.
+  const selectedProject = selected === null ? null : repoProjects.find((project) => project.workspaceId === selected) ?? null
   return <>
     <p className="page-note">将代码转化为 Repo Wiki／涵盖技术栈与架构。</p>
     <div className="page-tools" aria-label="Repo Wiki 筛选">
@@ -1373,8 +1396,11 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, readoutKnowledge, to
         {(['卡片', '列表'] as const).map(label => <button key={label} type="button" aria-pressed={layout === label}
           className={layout === label ? 'active' : ''} onClick={() => onLayout(label)}>{label}</button>)}
       </div>
+      {/* The observed wide view moves the reading controls to the top bar and offers the way back. */}
+      {wide ? <button type="button" className="text-button" aria-label="打开侧边栏"
+        onClick={() => setWide(false)}>打开侧边栏</button> : null}
     </div>
-    <div className="repo-wiki-layout">
+    <div className="repo-wiki-layout" data-wide={wide ? 'true' : 'false'}>
       <aside className="repo-wiki-directory" aria-label="Wiki 目录">
         <input aria-label={cards ? '搜索知识卡片' : '搜索 Wiki 页面'}
           placeholder={cards ? '搜索知识卡片' : '搜索 Wiki 页面'} disabled />
@@ -1385,21 +1411,33 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, readoutKnowledge, to
         </div>
         {/* The ungenerated rows the state read already carries. Before this, the pane called
             `notWiredNote` and nothing else: `repoWiki.projects` was computed in composition, parsed
-            in client.ts, and then never read — the data reached the renderer and stopped there. */}
-        {visibleProjects.length === 0
+            in client.ts, and then never read — the data reached the renderer and stopped there.
+            With a project chosen, the observed setup page replaces the rows with that project's
+            ungenerated state: the directory is the chosen project's, not the catalogue's. */}
+        {selectedProject !== null || visibleProjects.length === 0
           // The empty phrase keeps its original wording and carries no `role="status"`: the
           // named store note below already owns the status slot, and a second status here would
           // both shadow it for `querySelector('[role="status"]')` and assert a second fact.
           ? <p className="page-note">
-            {repoRead && repoProjects.length > 0
-              // A filter that matched nothing is not the same fact as having nothing at all.
-              ? `没有${filter}的项目`
-              : (cards ? '还没有知识卡片' : '还没有生成 Wiki 页面')}
+            {selectedProject !== null
+              ? (cards ? '还没有知识卡片' : '还没有生成 Wiki 页面')
+              : searchMissed
+              // The observed no-match copy, verbatim: the hint belongs to a query that missed,
+              // not to a filter that had nothing to show in the first place.
+              ? '没有匹配的 Repo Wiki 项目。尝试调整搜索词或生成状态。'
+              : repoRead && repoProjects.length > 0
+                // A filter that matched nothing is not the same fact as having nothing at all.
+                ? `没有${filter}的项目`
+                : (cards ? '还没有知识卡片' : '还没有生成 Wiki 页面')}
           </p>
-          : <ul className="repo-wiki-projects" aria-label="Repo Wiki 项目">
+          : <ul className="repo-wiki-projects" aria-label="Repo Wiki 项目" data-layout={layout}>
             {visibleProjects.map((project) => <li className="repo-wiki-project" key={project.workspaceId}
               data-repo-wiki-status={project.status}>
-              <span className="repo-wiki-project-title">{project.title}</span>
+              {/* The row is the way into the project's own configuration page. Until now it was
+                  plain text, so the observed setup page could not be reached at all. */}
+              <button type="button" className="repo-wiki-project-title" onClick={() => onSelect(project.workspaceId)}>
+                {project.title}
+              </button>
               <small className="repo-wiki-project-state">
                 {project.status === 'ungenerated'
                   ? '未生成'
@@ -1407,16 +1445,24 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, readoutKnowledge, to
                     ? `已生成 · ${String(project.pageCount)} 页 · ${String(project.cardCount)} 张卡片`
                     : '生成失败'}
               </small>
+              <button type="button" className="text-button" onClick={() => onSelect(project.workspaceId)}>去生成</button>
             </li>)}
           </ul>}
         <p className="page-note">
           {cards ? '在右侧完成配置并生成知识卡片' : '在右侧完成配置并生成 Repo Wiki'}
         </p>
       </aside>
-      <section className="repo-wiki-config" aria-label={cards ? '生成知识卡片' : '生成 Repo Wiki'}>
-        <h2>{cards ? '生成知识卡片' : '生成 Repo Wiki'}</h2>
+      {wide ? null : <section className="repo-wiki-config" aria-label={cards ? '生成知识卡片' : '生成 Repo Wiki'}>
+        {/* QDR.OBS02.repo-wiki.setup: with a project chosen, the configuration is scoped to it and
+            the heading names that project. The id the caller chose may be absent from the read —
+            then the title stays the section's own name rather than inventing one. */}
+        <h2>{cards ? '生成知识卡片' : '生成 Repo Wiki'}{selectedProject === null ? '' : ` · ${selectedProject.title}`}</h2>
         <p className="page-note">
-          {cards ? 'Wiki 与知识卡片共同生成、共同更新；知识卡片导出到 .qoder/repowiki/knowledge。' : 'Wiki 与知识卡片共同生成、共同更新。'}
+          {/* The observation puts the joint-generation sentence in the Repo Wiki column only:
+              the knowledge-card section is what replaces that column, and it carries the export
+              path instead. Copying the sentence here states the same fact twice, in the one place
+              the observed screen shows the export target. */}
+          {cards ? '知识卡片导出到 .qoder/repowiki/knowledge。' : 'Wiki 与知识卡片共同生成、共同更新。'}
         </p>
         <fieldset className="page-tools" aria-label="语言">
           {(['English', '简体中文'] as const).map(label => <button key={label} type="button"
@@ -1437,7 +1483,7 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, readoutKnowledge, to
           onClick={() => onNote(cards
             ? '生成知识卡片尚未接通：Repo Wiki provider 未建立；不会生成任何内容。'
             : '生成 Repo Wiki 尚未接通：Repo Wiki provider 未建立；不会生成任何内容。')}>生成</button>
-      </section>
+      </section>}
     </div>
     {notWiredNote(readoutKnowledge, 'knowledge-store-unavailable')}
     {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}

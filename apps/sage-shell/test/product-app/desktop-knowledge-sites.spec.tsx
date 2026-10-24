@@ -457,15 +457,19 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
 
     const config = page.querySelector('[aria-label="生成知识卡片"]') as HTMLElement
     expect(config).not.toBeNull()
-    // The export path is the observed one, and the joint-generation sentence belongs here.
-    expect(config.textContent).toContain('Wiki 与知识卡片共同生成、共同更新')
+    // The export path is the observed one.
     expect(config.textContent).toContain('.qoder/repowiki/knowledge')
-    // The wide reading view toggles and starts off.
+    // The observation says the joint-generation sentence is NOT in this view: it belongs to the
+    // Repo Wiki configuration column, which is what gets hidden. Rendering it here would copy the
+    // sentence into the one section built to replace it.
+    expect(config.textContent).not.toContain('共同生成、共同更新')
+    // The wide reading view starts off. Pressing it is asserted in repo-wiki-controls.spec.tsx:
+    // the observed wide view removes this whole column, so the button that pressed it is gone
+    // and cannot carry its own `aria-pressed` back to false.
     const wide = control(config, '宽阅读视图')
     expect(wide.getAttribute('aria-pressed')).toBe('false')
-    await click(wide)
-    expect(wide.getAttribute('aria-pressed')).toBe('true')
 
+    // Still reachable before the column is collapsed.
     await click(control(config, '生成'))
     const receipts = [...page.querySelectorAll('[role="status"]')]
     expect(receipts.at(-1)?.textContent).toContain('生成知识卡片尚未接通')
