@@ -563,15 +563,37 @@ await walk('QDR.P06.settings.models.provider.open', '打开默认添加模型表
 // modal backdrop's own handler, which closes the whole form. Every later walk then searched a
 // page with no form on it and reported false for reasons that had nothing to do with its own
 // trigger. Isolation, not ordering, is the fix.
+
+// Click by visible text inside a container, through real CDP coordinates. The fifth run settled
+// why this matters: `element.click()` left the provider combobox at aria-expanded="false" while the
+// sibling walk — which clicks at real coordinates via Input.dispatchMouseEvent — opened the same
+// menu on the same selector. A programmatic click is not the click this product's handlers see.
+const clickByText = async (containerSelector, needle, roleSelector = 'button, [role=option], [role=menuitem]') => {
+  const point = await evaluate(`(() => {
+    const container = document.querySelector(${JSON.stringify(containerSelector)})
+    if (container === null) return { missing: ${JSON.stringify(containerSelector)} }
+    const nodes = [...container.querySelectorAll(${JSON.stringify(roleSelector)})]
+    const node = nodes.find(n => (n.textContent ?? '').includes(${JSON.stringify(needle)}))
+    if (node === undefined) return { missing: 'text:' + ${JSON.stringify(needle)}, available: nodes.map(n => (n.textContent ?? '').trim()).slice(0, 30) }
+    node.scrollIntoView({ block: 'nearest' })
+    const r = node.getBoundingClientRect()
+    if (r.width === 0 || r.height === 0) return { missing: 'zero-size:' + ${JSON.stringify(needle)} }
+    return { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+  })()`)
+  if (point.missing !== undefined) return { ok: false, ...point }
+  await pageSocket.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
+  await pageSocket.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 })
+  return { ok: true }
+}
+
 const openFormAndPickProvider = async (needle) => {
   const opened = await openAddForm()
   if (opened.ok !== true) return { ok: false, step: 'open-form', detail: opened }
-  const menuOpened = await evaluate(`(() => {
-    const trigger = document.querySelector('[data-models-select="provider"] button[role="combobox"]')
-    if (trigger === null) return false
-    trigger.click()
-    return true
-  })()`)
+  // The diagnosis from the fifth run settled this: `aria-expanded` stayed "false" after
+  // `element.click()`, while the sibling provider.open walk — which clicks through CDP
+  // Input.dispatchMouseEvent at real coordinates — opens the same menu on the same selector.
+  // A programmatic click is not the click the product receives here; use the real one.
+  const menuOpened = (await clickSafe('[data-models-select="provider"] button[role="combobox"]')).ok === true
   // Same commit-wait problem as the form: the listbox is rendered by React after the click.
   const listEnd = Date.now() + 4000
   let listboxReady = false
@@ -604,25 +626,14 @@ const openFormAndPickProvider = async (needle) => {
     })()`)
     return { ok: false, step: 'provider-listbox-never-rendered', diagnosis }
   }
-  const picked = await evaluate(`(() => {
-    const list = document.querySelector('#models-provider-options')
-    if (list === null) return { picked: false, reason: 'no-listbox' }
-    const options = [...list.querySelectorAll('button, [role=option]')]
-    const option = options.find(b => (b.textContent ?? '').includes(${JSON.stringify(needle)}))
-    if (!option) return { picked: false, reason: 'no-match', available: options.map(b => (b.textContent ?? '').trim()).slice(0, 30) }
-    option.click()
-    return { picked: true }
-  })()`.replace('${JSON.stringify(needle)}', JSON.stringify(needle)))
+  const picked = await clickByText('#models-provider-options', needle)
   await frame()
-  return { ok: picked.picked === true, step: 'pick-provider', ...picked }
+  if (picked.ok !== true) return { ok: false, step: 'pick-provider', picked: false, reason: picked.missing, available: picked.available }
+  return { ok: true, step: 'pick-provider', picked: true }
 }
 
 const openFormAndPickProviderSilent = async (needle) => {
-  const menuOpened = await evaluate(`(() => {
-    const trigger = document.querySelector('[data-models-select="provider"] button[role="combobox"]')
-    if (trigger === null) return false
-    trigger.click(); return true
-  })()`)
+  const menuOpened = (await clickSafe('[data-models-select="provider"] button[role="combobox"]')).ok === true
   const listEnd = Date.now() + 4000
   let listboxReady = false
   while (Date.now() < listEnd) {
@@ -644,27 +655,17 @@ const openFormAndPickProviderSilent = async (needle) => {
     })()`)
     return { ok: false, step: 'provider-listbox-never-rendered', diagnosis }
   }
-  const picked = await evaluate(`(() => {
-    const list = document.querySelector('#models-provider-options')
-    if (list === null) return { picked: false, reason: 'no-listbox' }
-    const options = [...list.querySelectorAll('button, [role=option]')]
-    const option = options.find(b => (b.textContent ?? '').includes(${JSON.stringify(needle)}))
-    if (!option) return { picked: false, reason: 'no-match', available: options.map(b => (b.textContent ?? '').trim()).slice(0, 30) }
-    option.click(); return { picked: true }
-  })()`)
+  const picked = await clickByText('#models-provider-options', needle)
   await frame()
+  if (picked.ok !== true) return { ok: false, picked: false, reason: picked.missing, available: picked.available }
+  return { ok: true, picked: true }
   return { ok: picked.picked === true, ...picked }
 }
 
 await walk('QDR.P06.settings.models.deepseek.type.open', '在 DeepSeek 添加表单打开类型菜单，Escape 关闭并返回触发器', async () => {
   const picked = await openFormAndPickProvider('DeepSeek')
   if (picked.ok !== true) return { observed: false, facts: { providerStep: picked } }
-  const typeMenu = await evaluate(`(() => {
-    const trigger = document.querySelector('[data-models-select="api-type"] button[role=combobox]')
-    if (trigger === null) return { found: false }
-    trigger.click()
-    return { found: true }
-  })()`)
+  const typeMenu = await clickSafe('[data-models-select="api-type"] button[role="combobox"]')
   await frame()
   const typeOpen = await evaluate(`(() => {
     const list = document.querySelector('#models-api-type-options')
@@ -675,8 +676,8 @@ await walk('QDR.P06.settings.models.deepseek.type.open', '在 DeepSeek 添加表
   await frame()
   const typeClosed = await evaluate(`!document.querySelector('#models-api-type-options')`)
   return {
-    observed: typeMenu.found === true && typeOpen.open === true && typeClosed === true,
-    facts: { providerPicked: picked, triggerFound: typeMenu.found, ...typeOpen, escapeClosed: typeClosed },
+    observed: typeMenu.ok === true && typeOpen.open === true && typeClosed === true,
+    facts: { providerPicked: picked, triggerClick: typeMenu, ...typeOpen, escapeClosed: typeClosed },
   }
 })
 
@@ -703,7 +704,7 @@ await walk('QDR.P06.settings.models.openai-compatible.api-type.open', '在 OpenA
   const picked = await openFormAndPickProvider('OpenAI Compatible')
   if (picked.ok !== true) return { observed: false, facts: { providerStep: picked } }
   const before = await evaluate(`document.querySelector('[data-models-select="api-type"] .settings-models-select-value')?.textContent ?? null`)
-  await evaluate(`document.querySelector('[data-models-select="api-type"] button[role=combobox]')?.click()`)
+  await clickSafe('[data-models-select="api-type"] button[role="combobox"]')
   await frame()
   const opened = await evaluate(`(() => {
     const list = document.querySelector('#models-api-type-options')
