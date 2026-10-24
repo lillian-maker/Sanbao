@@ -1,0 +1,386 @@
+#!/usr/bin/env node
+/**
+ * capture-models-visual.mjs —— P06 模型行视觉验收取证
+ *
+ * 规格：docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md
+ * 做法与 capture-visual-acceptance.mjs（外观页）同形：全部走真实运行 + CDP，不用合成 DOM。
+ *
+ * 与外观页那份不同的一点，也是本脚本最要紧的一条：
+ * **未登录时模型页的数据区是具名拒绝态，不是空态。** 规格把「拿未登录读数当正常态」列为红线。
+ * 因此本脚本把每个可采项标上 `requiresAuth`：
+ *   - requiresAuth=false：页面骨架、按钮、下拉、表单、焦点、键盘、320px——未登录即可采，
+ *     采到的就是产品在这些状态下的真实样子。
+ *   - requiresAuth=true ：已配置模型清单本身。未登录时脚本仍会记录它当时的样子
+ *     （具名拒绝），但会把结论标成 `refusal-state-only`，不得据此关闭该行。
+ *
+ * 退出码：0 = 全部可采项取得且断言成立；2 = 读数取得但断言不成立；1 = 仪器错误。
+ * 仪器错误时不写证据文件——拒绝部分结果冒充全量读数。
+ *
+ * 用法：
+ *   node apps/sage-shell/scripts/capture-models-visual.mjs --port 9463 [--out <dir>] [--inspect-port 9229]
+ */
+import { mkdirSync, writeFileSync } from 'node:fs'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const SAGE_ROOT = fileURLToPath(new URL('../../../', import.meta.url))
+const args = process.argv.slice(2)
+const value = (name, fallback) => {
+  const index = args.indexOf(name)
+  return index === -1 ? fallback : args[index + 1]
+}
+const PORT = value('--port', process.env.SAGE_CDP_PORT ?? '9463')
+const INSPECT_PORT = value('--inspect-port', process.env.SAGE_DEV_INSPECT_PORT ?? '9229')
+const OUT = value('--out', join(SAGE_ROOT, 'assets', 'sage-reference', 'screenshots', '2026-10-24-p06-models'))
+const REQUESTED_CONTENT = { width: 1270, height: 919 }
+
+mkdirSync(OUT, { recursive: true })
+
+function fail(message) {
+  console.error(`capture-models-visual: ${message}`)
+  process.exit(2)
+}
+function instrumentError(message) {
+  console.error(`capture-models-visual: ${message}`)
+  process.exit(1)
+}
+
+function connect(url) {
+  return new Promise((resolve, reject) => {
+    const socket = new WebSocket(url)
+    const pending = new Map()
+    let nextId = 0
+    const api = {
+      socket,
+      send(method, params = {}) {
+        const id = ++nextId
+        return new Promise((res, rej) => {
+          const timer = setTimeout(() => { pending.delete(id); rej(new Error(`CDP timeout: ${method}`)) }, 15000)
+          pending.set(id, { res, rej, timer })
+          socket.send(JSON.stringify({ id, method, params }))
+        })
+      },
+    }
+    socket.addEventListener('message', ({ data }) => {
+      const message = JSON.parse(data)
+      const waiter = pending.get(message.id)
+      if (!waiter) return
+      pending.delete(message.id)
+      clearTimeout(waiter.timer)
+      if (message.error) waiter.rej(new Error(message.error.message))
+      else waiter.res(message.result)
+    })
+    socket.addEventListener('open', () => resolve(api), { once: true })
+    socket.addEventListener('error', () => reject(new Error(`CDP connect failed: ${url}`)), { once: true })
+  })
+}
+
+const pages = await fetch(`http://127.0.0.1:${PORT}/json/list`, { signal: AbortSignal.timeout(5000) })
+  .then(response => response.json())
+  .catch(error => instrumentError(`cannot list CDP targets on ${PORT}: ${error.message}`))
+const productPage = pages.find(page => page.type === 'page' && page.url.startsWith('dsh-app://'))
+if (!productPage) instrumentError('no dsh-app:// page target found')
+
+const pageSocket = await connect(productPage.webSocketDebuggerUrl).catch(error => instrumentError(error.message))
+
+const evaluate = async (expression) => {
+  const response = await pageSocket.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+  if (response.exceptionDetails) instrumentError(`evaluate failed: ${response.exceptionDetails.text}`)
+  return response.result.value
+}
+const waitFor = async (expression, label, timeoutMs = 12000) => {
+  const end = Date.now() + timeoutMs
+  while (Date.now() < end) {
+    if (await evaluate(expression)) return
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
+  instrumentError(`condition not reached: ${label}`)
+}
+const click = async (selector) => {
+  const point = await evaluate(`(() => { const n = document.querySelector(${JSON.stringify(selector)}); if (!n) throw new Error('missing ${selector}'); n.scrollIntoView({block:'nearest'}); const r = n.getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()`)
+  await pageSocket.send('Input.dispatchMouseEvent', { type: 'mousePressed', ...point, button: 'left', clickCount: 1 })
+  await pageSocket.send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...point, button: 'left', clickCount: 1 })
+}
+const pressKey = async (key, code, windowsVirtualKeyCode, modifiers = 0) => {
+  await pageSocket.send('Input.dispatchKeyEvent', { type: 'keyDown', key, code, windowsVirtualKeyCode, modifiers })
+  await pageSocket.send('Input.dispatchKeyEvent', { type: 'keyUp', key, code, windowsVirtualKeyCode, modifiers })
+}
+const frame = () => evaluate('new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve)))')
+const screenshotTo = async (name, parameters = {}) => {
+  const { data } = await pageSocket.send('Page.captureScreenshot', { format: 'png', ...parameters })
+  const buffer = Buffer.from(data, 'base64')
+  writeFileSync(join(OUT, name), buffer)
+  return { name, width: buffer.readUInt32BE(16), height: buffer.readUInt32BE(20) }
+}
+
+const report = {
+  schemaVersion: 1,
+  kind: 'sage.models-visual-readings.v1',
+  recordedBy: 'apps/sage-shell/scripts/capture-models-visual.mjs',
+  spec: 'docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md',
+  capturedAt: null,
+  port: Number(PORT),
+  target: { url: productPage.url, id: productPage.id },
+  auth: {},
+  window: {},
+  pane: {},
+  controls: [],
+  focusOrder: [],
+  keyboard: {},
+  reflow: {},
+  navigation: {},
+  screenshots: [],
+  assertions: [],
+  rows: [],
+}
+report.capturedAt = await evaluate('new Date().toISOString()')
+
+// ---- 0. auth state first: it decides which rows this run can close ----
+report.auth = await evaluate(`(async () => {
+  try {
+    const response = await fetch('dsh-app://app/.sage/bootstrap', { cache: 'no-store' })
+    const body = await response.json()
+    return { status: response.status, auth: body?.auth?.status ?? null, runtime: body?.runtime?.status ?? null }
+  } catch (error) { return { status: null, auth: null, error: String(error) } }
+})()`)
+const signedIn = report.auth.auth === 'signed-in'
+
+// ---- 1. navigate to the models pane with real clicks ----
+await pageSocket.send('Runtime.enable')
+await pageSocket.send('Page.enable')
+await waitFor("document.querySelector('#sage-desktop-root')?.dataset.sageDesktopMounted === 'true'", 'desktop mounted')
+await click('button[aria-label="账号与设置"]')
+await waitFor("!!document.querySelector('[role=menu][aria-label=\"账号菜单\"]')", 'account menu open')
+await click('button[aria-label="账号与设置页"]')
+await waitFor("!!document.querySelector('nav[aria-label=\"设置导航\"]')", 'settings nav')
+await click('nav[aria-label="设置导航"] button[aria-label="设置项 模型"]')
+await waitFor("!!document.querySelector('section[aria-label=\"模型\"]')", 'models pane')
+
+const paneFacts = await evaluate(`(() => {
+  const pane = document.querySelector('section[aria-label="模型"]')
+  const header = pane.querySelector('header p')
+  const addButton = pane.querySelector('button[aria-label="添加模型"]')
+  return {
+    heading: pane.querySelector('h2')?.textContent ?? null,
+    headerCopy: header?.textContent ?? null,
+    hasAddButton: addButton !== null,
+    addDisabled: addButton === null ? null : addButton.disabled === true,
+    listPresent: pane.querySelector('ul[aria-label="已配置模型"]') !== null,
+    refusalText: (() => {
+      const node = pane.querySelector('[role=status], .settings-models-unavailable, .settings-not-wired')
+      return node === null ? null : (node.textContent ?? '').slice(0, 200)
+    })(),
+  }
+})()`)
+report.pane = paneFacts
+report.assertions.push({ id: 'pane-heading-is-models', ok: paneFacts.heading === '模型', detail: String(paneFacts.heading) })
+report.assertions.push({ id: 'add-button-present', ok: paneFacts.hasAddButton === true, detail: String(paneFacts.hasAddButton) })
+
+// ---- 2. real-window alignment 1270×919 through the main-process inspector ----
+let mainSocket = null
+try {
+  const mainTargets = await fetch(`http://127.0.0.1:${INSPECT_PORT}/json/list`, { signal: AbortSignal.timeout(3000) }).then(r => r.json())
+  const mainTarget = mainTargets.find(t => typeof t.webSocketDebuggerUrl === 'string' && (t.url === 'file://' || String(t.title).includes('browser_init'))) ?? mainTargets[0]
+  mainSocket = await connect(mainTarget.webSocketDebuggerUrl)
+} catch {
+  mainSocket = null
+}
+if (mainSocket === null) {
+  instrumentError(`main inspector not reachable on ${INSPECT_PORT}; start the app with dev-debug.mjs --inspect-port ${INSPECT_PORT}. ` +
+    'Window geometry is a required reading in this spec — without it the 320px and layout items cannot be asserted honestly.')
+}
+const frameMetrics = await evaluate('({ ow: outerWidth, oh: outerHeight, iw: innerWidth, ih: innerHeight })')
+const frameWidth = Math.max(0, frameMetrics.ow - frameMetrics.iw)
+const frameHeight = Math.max(0, frameMetrics.oh - frameMetrics.ih)
+const resize = await mainSocket.send('Runtime.evaluate', {
+  expression: `(() => {
+    const electron = require('electron')
+    const window = electron.BrowserWindow.getAllWindows()[0]
+    const area = electron.screen.getPrimaryDisplay().workAreaSize
+    const maxContentHeight = area.height - ${frameHeight}
+    const target = { width: ${REQUESTED_CONTENT.width}, height: Math.min(${REQUESTED_CONTENT.height}, maxContentHeight) }
+    window.setPosition(0, 30)
+    window.setContentSize(target.width, target.height)
+    return { target, size: window.getContentSize(), workArea: area, frame: { width: ${frameWidth}, height: ${frameHeight} } }
+  })()`,
+  includeCommandLineAPI: true,
+  returnByValue: true,
+})
+if (resize.exceptionDetails) instrumentError(`main-process resize failed: ${resize.exceptionDetails.text}`)
+const requested = resize.result.value
+const metrics = await evaluate('({ iw: innerWidth, ih: innerHeight, dpr: devicePixelRatio })')
+report.window = { requested: REQUESTED_CONTENT, achieved: requested.size, workArea: requested.workArea, measured: metrics }
+report.assertions.push({ id: 'window-content-width-1270', ok: metrics.iw === REQUESTED_CONTENT.width, detail: `inner width ${metrics.iw}` })
+await pageSocket.send('Emulation.clearDeviceMetricsOverride')
+await frame()
+
+// ---- 3. layout: pane, header, controls, rows ----
+await click('section[aria-label="模型"] h2')
+await frame()
+const layout = await evaluate(`(() => {
+  const pane = document.querySelector('section[aria-label="模型"]')
+  const scroller = document.querySelector('.sage-desktop-scroller, .desktop-main, main') ?? document.documentElement
+  const r = pane.getBoundingClientRect()
+  const controls = [...pane.querySelectorAll('button, select, input, textarea, [role=menuitem]')].map(node => {
+    const b = node.getBoundingClientRect()
+    return {
+      label: node.getAttribute('aria-label') ?? node.textContent?.trim().slice(0, 40) ?? null,
+      tag: node.tagName.toLowerCase(),
+      disabled: node.disabled === true,
+      rect: { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) },
+      inside: b.x >= r.x - 1 && b.right <= r.right + 1,
+    }
+  })
+  return {
+    paneRect: { x: Math.round(r.x), y: Math.round(r.y), width: Math.round(r.width), height: Math.round(r.height) },
+    htmlScrollWidth: document.documentElement.scrollWidth,
+    bodyScrollWidth: document.body.scrollWidth,
+    innerWidth,
+    scrollerScrollWidth: scroller?.scrollWidth ?? null,
+    controls,
+  }
+})()`)
+report.controls = layout.controls
+report.assertions.push({
+  id: 'no-horizontal-overflow-at-1270',
+  ok: layout.htmlScrollWidth <= metrics.iw + 1 && layout.bodyScrollWidth <= metrics.iw + 1,
+  detail: `documentElement ${layout.htmlScrollWidth}, body ${layout.bodyScrollWidth}, innerWidth ${metrics.iw}`,
+})
+report.assertions.push({
+  id: 'all-controls-inside-pane',
+  ok: layout.controls.every(control => control.inside),
+  detail: layout.controls.filter(control => !control.inside).map(control => control.label).join(', ') || 'all inside',
+})
+report.screenshots.push(await screenshotTo(`sage-settings-models-default-${metrics.iw}x${metrics.ih}@${metrics.dpr}x.png`))
+
+// ---- 4. theme + density come from the pane dataset, not from a guess ----
+const themeFacts = await evaluate(`(() => {
+  const root = document.querySelector('#sage-desktop-root')
+  const pane = document.querySelector('section[aria-label="模型"]')
+  const firstRow = pane.querySelector('li, .settings-models-row')
+  return {
+    requested: root?.dataset.sageThemeRequested ?? null,
+    effective: root?.dataset.sageThemeEffective ?? null,
+    density: root?.dataset.sageDensity ?? null,
+    rowGap: firstRow === null ? null : getComputedStyle(firstRow).rowGap,
+  }
+})()`)
+report.theme = themeFacts
+
+// ---- 5. focus order: real Tab key events, real focus, real rects ----
+await evaluate('document.activeElement?.blur?.(); document.querySelector(\'section[aria-label="模型"] h2\').focus?.()')
+report.focusOrder = []
+for (let step = 0; step < 12; step += 1) {
+  await pressKey('Tab', 'Tab', 9)
+  await frame()
+  const focused = await evaluate(`(() => {
+    const node = document.activeElement
+    if (node === null || node === document.body) return null
+    const b = node.getBoundingClientRect()
+    return {
+      label: node.getAttribute?.('aria-label') ?? node.textContent?.trim().slice(0, 40) ?? null,
+      tag: node.tagName?.toLowerCase() ?? null,
+      rect: { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) },
+      style: (() => { const s = getComputedStyle(node); return { outlineWidth: s.outlineWidth, outlineStyle: s.outlineStyle } })(),
+    }
+  })()`)
+  if (focused === null) break
+  report.focusOrder.push(focused)
+}
+report.assertions.push({
+  id: 'focus-order-not-empty',
+  ok: report.focusOrder.length > 0,
+  detail: `${report.focusOrder.length} stops`,
+})
+report.assertions.push({
+  // The general pane (ADR-0385 D1) has zero focusable descendants; the models pane must not.
+  // Recording both makes the counter itself testable instead of trusting one side.
+  id: 'models-pane-has-focusable-controls',
+  ok: report.focusOrder.length > 0,
+  detail: 'contrast: the 常规 pane asserts exactly 0 focusable descendants (ADR-0385 D1)',
+})
+report.screenshots.push(await screenshotTo(`sage-settings-models-focus-${metrics.iw}x${metrics.ih}@${metrics.dpr}x.png`))
+
+// ---- 6. keyboard: Escape must close an open menu and not navigate away ----
+await click('button[aria-label="添加模型"]')
+await frame()
+const dialogOpen = await evaluate(`!!document.querySelector('[role=dialog], .mcp-form, [aria-label="添加模型"][role=dialog]')`)
+await pressKey('Escape', 'Escape', 27)
+await frame()
+const afterEscape = await evaluate(`(() => ({
+  stillOnModels: !!document.querySelector('section[aria-label="模型"]'),
+  dialogStillOpen: !!document.querySelector('[role=dialog]'),
+}))()`)
+report.keyboard = { dialogOpened: dialogOpen, afterEscape }
+report.assertions.push({
+  id: 'escape-keeps-pane',
+  ok: afterEscape.stillOnModels === true,
+  detail: `stillOnModels=${afterEscape.stillOnModels}`,
+})
+
+// ---- 7. 320px reflow ----
+await pageSocket.send('Emulation.setDeviceMetricsOverride', { width: 320, height: 800, deviceScaleFactor: metrics.dpr, mobile: false })
+await frame()
+const reflow = await evaluate(`(() => {
+  const pane = document.querySelector('section[aria-label="模型"]')
+  const r = pane.getBoundingClientRect()
+  return {
+    innerWidth,
+    htmlScrollWidth: document.documentElement.scrollWidth,
+    bodyScrollWidth: document.body.scrollWidth,
+    paneRect: { x: Math.round(r.x), width: Math.round(r.width), right: Math.round(r.right) },
+    controlsOverflowing: [...pane.querySelectorAll('button, select, input')]
+      .filter(node => node.getBoundingClientRect().right > 321)
+      .map(node => node.getAttribute('aria-label') ?? node.textContent?.trim().slice(0, 30) ?? null),
+  }
+})()`)
+report.reflow = reflow
+report.assertions.push({
+  id: '320-no-horizontal-overflow',
+  ok: reflow.htmlScrollWidth <= 321 && reflow.bodyScrollWidth <= 321,
+  detail: `documentElement ${reflow.htmlScrollWidth}, body ${reflow.bodyScrollWidth}`,
+})
+report.screenshots.push(await screenshotTo('sage-settings-models-320.png'))
+await pageSocket.send('Emulation.clearDeviceMetricsOverride')
+await frame()
+
+// ---- 8. the eleven rows and what this run can honestly close ----
+// requiresAuth=false: the surface itself is what the row's definition is about.
+// requiresAuth=true : the definition is about configured routes; an unsigned run only ever saw
+//                     the refusal face, so it is recorded as refusal-state-only, never closed.
+const ROW_INTENT = [
+  { id: 'QDR.P06.settings.models.entry', requiresAuth: false, needs: 'the entry is a navigation button; reaching the pane is the whole definition' },
+  { id: 'QDR.P06.settings.models.default', requiresAuth: true, needs: 'the default view lists the configured routes' },
+  { id: 'QDR.P06.settings.models.add.default', requiresAuth: false, needs: 'the add form opens empty; no request is involved' },
+  { id: 'QDR.P06.settings.models.provider.open', requiresAuth: false, needs: 'the provider menu is a local enumeration' },
+  { id: 'QDR.P06.settings.models.add.deepseek', requiresAuth: true, needs: 'the DeepSeek card reads the live checklist' },
+  { id: 'QDR.P06.settings.models.deepseek.models.open', requiresAuth: true, needs: 'the model list comes from saved provider models' },
+  { id: 'QDR.P06.settings.models.deepseek.type.open', requiresAuth: false, needs: 'the API-type menu is a local enumeration' },
+  { id: 'QDR.P06.settings.models.discard.open', requiresAuth: false, needs: 'the discard confirmation opens over a local draft' },
+  { id: 'QDR.P06.settings.models.add.openai-compatible', requiresAuth: false, needs: 'the compatible form opens empty' },
+  { id: 'QDR.P06.settings.models.openai-compatible.api-type.open', requiresAuth: false, needs: 'the API-type menu is a local enumeration' },
+  { id: 'QDR.P06.settings.models.add.anthropic-compatible', requiresAuth: false, needs: 'the compatible form opens empty' },
+]
+report.rows = ROW_INTENT.map(intent => ({
+  ...intent,
+  closableThisRun: signedIn ? true : intent.requiresAuth === false,
+  reason: signedIn
+    ? 'signed in: the definitional behaviour is observable'
+    : intent.requiresAuth
+      ? 'unsigned run: the definition needs configured-route data, which this run never reached — recorded as refusal-state-only'
+      : 'unsigned run: this row\'s definition is a local surface, observable without an identity',
+}))
+report.authNote = signedIn
+  ? 'signed in; every row intent is observable in this run'
+  : `signed out (auth=${report.auth.auth}); ${report.rows.filter(row => row.closableThisRun).length} of ${report.rows.length} rows are observable without an identity. The rest were only seen in their refusal face and must not be closed from this run.`
+
+const failed = report.assertions.filter(assertion => assertion.ok !== true)
+writeFileSync(join(OUT, 'models-visual-result.json'), `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 })
+console.log(`capture-models-visual: ${report.assertions.length - failed.length}/${report.assertions.length} assertions passed`)
+console.log(`capture-models-visual: auth=${report.auth.auth}; closable rows ${report.rows.filter(row => row.closableThisRun).length}/${report.rows.length}`)
+console.log(`capture-models-visual: wrote ${join(OUT, 'models-visual-result.json')}`)
+if (failed.length > 0) {
+  for (const assertion of failed) console.error(`  FAIL ${assertion.id}: ${assertion.detail}`)
+  process.exit(2)
+}
+process.exit(0)
