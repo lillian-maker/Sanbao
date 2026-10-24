@@ -79,7 +79,7 @@ source: ai
 
 ## 5. 障碍与修复记录
 
-- 第五条路径（键盘 Enter/Space）已验证：供应商菜单在键盘路径下可以打开。第五次读数前，5 条依赖供应商菜单的 walk 记录到 `openedVia=keyboard:Space`。
+- 第五条路径（键盘 Enter/Space）已验证：供应商菜单在键盘路径下可以打开。状态污染修复前，5 条依赖供应商菜单的 walk 记录到 `openedVia=keyboard:Space`。
 - 鼠标点击路径随后也恢复。根因不在产品，在采集工具的 `closeAnyDialog()`：它的兜底选择器 `.settings-modal button` 按 DOM 顺序先命中了**供应商 combobox**，不是「取消」按钮。于是上一个 walk 的表单从未关闭，下一个 walk 继承上一个草稿与已打开的面板。
 - 修复后，供应商菜单由真实坐标点击打开（run 12 / run 13 的 `openedVia=click`）。`discard.open` 也从行定义要求的默认供应商标 `阿里云百炼 - 中国` 起跑。
 - 产品侧无缺陷发现。`provider.open` 自始至终可用。
