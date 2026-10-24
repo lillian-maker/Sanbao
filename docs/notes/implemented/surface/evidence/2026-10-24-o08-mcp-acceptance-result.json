@@ -1,0 +1,2494 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.o08-mcp-electron-acceptance.v1",
+  "recordedBy": "apps/sage-shell/scripts/capture-mcp-visual.mjs",
+  "spec": "opendesign/handoffs/sage-delivery-convergence/README.md#52-p0-2--o08-mcp-十一行",
+  "capturedAt": "2026-10-24T14:16:49.119Z",
+  "devRoot": "/Users/pray/Library/Application Support/Sage Dev",
+  "packedBuild": false,
+  "port": 9222,
+  "target": {
+    "url": "dsh-app://app/index.html",
+    "id": "47ED92F746A1836234AC0A1F8AE36A84"
+  },
+  "main": {
+    "appName": "Sage",
+    "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+    "window": {
+      "id": 1,
+      "bounds": {
+        "x": 200,
+        "y": 105,
+        "width": 1280,
+        "height": 840
+      },
+      "focused": false,
+      "visible": true
+    },
+    "pid": 16026
+  },
+  "window": {
+    "requested": {
+      "width": 1270,
+      "height": 919
+    },
+    "achieved": [
+      1270,
+      919
+    ],
+    "workArea": {
+      "width": 1680,
+      "height": 957
+    },
+    "measured": {
+      "iw": 1270,
+      "ih": 919,
+      "dpr": 2
+    },
+    "bounds": {
+      "x": 0,
+      "y": 30,
+      "width": 1270,
+      "height": 951
+    }
+  },
+  "navigation": {
+    "settingsPane": {
+      "ariaLabel": "扩展管理",
+      "text": "扩展管理\n\n已安装与市场管理位于侧栏「扩展」页；此处只登记设置入口，不重复管理面。\n\n扩展与连接器\n已安装扩展\n管理本机已安装的插件、技能、连接器和智能体。\n未接线",
+      "hasExtensionKindTabs": false,
+      "hasAddMcp": false
+    },
+    "entry": {
+      "pageLabel": "扩展管理",
+      "tabs": [
+        {
+          "label": "插件",
+          "selected": "false"
+        },
+        {
+          "label": "技能",
+          "selected": "false"
+        },
+        {
+          "label": "连接器",
+          "selected": "true"
+        },
+        {
+          "label": "智能体",
+          "selected": "false"
+        }
+      ],
+      "addMcpVisible": true,
+      "unavailableText": "这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败"
+    },
+    "afterTransportProbe": {
+      "open": true,
+      "region": {
+        "role": "region",
+        "label": "添加自定义 MCP",
+        "rect": {
+          "x": 325,
+          "y": 318,
+          "width": 840,
+          "height": 231,
+          "right": 1165,
+          "bottom": 549
+        }
+      },
+      "activeTab": "表单",
+      "name": {
+        "value": "",
+        "placeholder": "例如 github-search",
+        "focused": false
+      },
+      "preview": null,
+      "transport": {
+        "value": "",
+        "focused": false,
+        "options": [
+          {
+            "text": "传输类型",
+            "value": "",
+            "disabled": true
+          },
+          {
+            "text": "STDIO",
+            "value": "stdio",
+            "disabled": false
+          },
+          {
+            "text": "HTTP",
+            "value": "http",
+            "disabled": false
+          },
+          {
+            "text": "SSE",
+            "value": "sse",
+            "disabled": false
+          }
+        ]
+      },
+      "url": {
+        "present": false,
+        "value": null,
+        "placeholder": null
+      },
+      "command": {
+        "present": false,
+        "value": null,
+        "placeholder": null
+      },
+      "workdir": {
+        "present": false,
+        "value": null,
+        "placeholder": null
+      },
+      "json": {
+        "present": false,
+        "value": null
+      },
+      "hints": [],
+      "addButtons": [
+        {
+          "label": "添加参数",
+          "present": false
+        },
+        {
+          "label": "添加变量",
+          "present": false
+        },
+        {
+          "label": "添加 Header",
+          "present": false
+        }
+      ],
+      "argumentRows": [],
+      "environmentRows": [],
+      "headerRows": [],
+      "removeButtons": [],
+      "buttons": [
+        {
+          "label": "表单",
+          "text": "表单",
+          "disabled": false,
+          "className": "active"
+        },
+        {
+          "label": "JSON",
+          "text": "JSON",
+          "disabled": false,
+          "className": ""
+        },
+        {
+          "label": "关闭",
+          "text": "✕",
+          "disabled": false,
+          "className": "icon-button"
+        },
+        {
+          "label": "取消",
+          "text": "取消",
+          "disabled": false,
+          "className": "text-button"
+        },
+        {
+          "label": "添加 MCP",
+          "text": "添加 MCP",
+          "disabled": false,
+          "className": "send-button"
+        }
+      ],
+      "addMcpDisabled": false,
+      "previewImportPresent": false,
+      "notice": null,
+      "discard": null,
+      "focused": "添加 MCP",
+      "body": {
+        "scrollTop": 0,
+        "scrollHeight": 118,
+        "clientHeight": 118
+      }
+    }
+  },
+  "environment": {},
+  "va": {
+    "layout": {
+      "panel": {
+        "sectionRect": {
+          "x": 325,
+          "y": 10,
+          "width": 840,
+          "height": 318
+        },
+        "innerWidth": 1270,
+        "htmlScrollWidth": 1270,
+        "bodyScrollWidth": 1270,
+        "scrollerScrollWidth": 1033
+      },
+      "form": {
+        "formRect": {
+          "x": 325,
+          "y": 318,
+          "width": 840,
+          "height": 231
+        },
+        "toolbarWithFormOpen": {
+          "rect": {
+            "x": 1086,
+            "y": 108,
+            "width": 78,
+            "height": 26
+          },
+          "text": "添加 MCP",
+          "disabled": false,
+          "lineCount": 1
+        },
+        "footerButtons": [
+          {
+            "label": "取消",
+            "className": "text-button",
+            "text": "取消",
+            "rect": {
+              "width": 36,
+              "height": 29
+            },
+            "lineHeight": "16.5px",
+            "textLineCount": 1
+          },
+          {
+            "label": "添加 MCP",
+            "className": "send-button",
+            "text": "添加 MCP",
+            "rect": {
+              "width": 29,
+              "height": 29
+            },
+            "lineHeight": "18px",
+            "textLineCount": 2
+          }
+        ],
+        "controls": [
+          {
+            "label": "表单",
+            "tag": "button",
+            "rect": {
+              "x": 343,
+              "y": 334,
+              "width": 46,
+              "height": 28,
+              "right": 389
+            },
+            "inside": true,
+            "overflowViewportRight": false
+          },
+          {
+            "label": "JSON",
+            "tag": "button",
+            "rect": {
+              "x": 395,
+              "y": 334,
+              "width": 54,
+              "height": 28,
+              "right": 449
+            },
+            "inside": true,
+            "overflowViewportRight": false
+          },
+          {
+            "label": "关闭",
+            "tag": "button",
+            "rect": {
+              "x": 1120,
+              "y": 335,
+              "width": 27,
+              "height": 27,
+              "right": 1147
+            },
+            "inside": true,
+            "overflowViewportRight": false
+          },
+          {
+            "label": "名称",
+            "tag": "input",
+            "rect": {
+              "x": 343,
+              "y": 397,
+              "width": 804,
+              "height": 32,
+              "right": 1147
+            },
+            "inside": true,
+            "overflowViewportRight": false
+          },
+          {
+            "label": "传输类型",
+            "tag": "select",
+            "rect": {
+              "x": 343,
+              "y": 462,
+              "width": 804,
+              "height": 30,
+              "right": 1147
+            },
+            "inside": true,
+            "overflowViewportRight": false
+          },
+          {
+            "label": "取消",
+            "tag": "button",
+            "rect": {
+              "x": 1072,
+              "y": 504,
+              "width": 36,
+              "height": 29,
+              "right": 1108
+            },
+            "inside": true,
+            "overflowViewportRight": false
+          },
+          {
+            "label": "添加 MCP",
+            "tag": "button",
+            "rect": {
+              "x": 1118,
+              "y": 504,
+              "width": 29,
+              "height": 29,
+              "right": 1147
+            },
+            "inside": true,
+            "overflowViewportRight": false
+          }
+        ],
+        "htmlScrollWidth": 1270,
+        "bodyScrollWidth": 1270,
+        "innerWidth": 1270
+      },
+      "state": "default 1270×918"
+    },
+    "theme": {
+      "requested": "system",
+      "effective": "light",
+      "bodyBackground": "rgb(249, 249, 249)",
+      "formColors": {
+        "form": {
+          "color": "rgb(20, 20, 20)",
+          "backgroundColor": "rgb(255, 255, 255)",
+          "fontFamily": "-apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+          "fontSize": "12px",
+          "lineHeight": "18px"
+        },
+        "body": {
+          "color": "rgb(20, 20, 20)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontFamily": "-apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+          "fontSize": "12px",
+          "lineHeight": "18px"
+        },
+        "footer": {
+          "color": "rgb(20, 20, 20)",
+          "backgroundColor": "rgba(0, 0, 0, 0)",
+          "fontFamily": "-apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+          "fontSize": "12px",
+          "lineHeight": "18px"
+        },
+        "input": {
+          "color": "rgb(20, 20, 20)",
+          "backgroundColor": "rgb(255, 255, 255)",
+          "fontFamily": "-apple-system, \"system-ui\", \"Segoe UI\", sans-serif",
+          "fontSize": "12px",
+          "lineHeight": "18px"
+        }
+      },
+      "state": "default",
+      "darkTheme": "not-exercised — 未切换系统主题；本次只覆盖 system→light。对比度读数见 accessibility.contrast"
+    },
+    "density": {
+      "density": "comfortable",
+      "inputHeight": 32,
+      "bodyPadding": {
+        "top": "0px",
+        "bottom": "0px"
+      },
+      "rowGap": "10px",
+      "state": "default；rowGap 是表单正文的纵向间距读数（10px）。空表单没有行，因此没有单行行距读数。"
+    },
+    "focus": {
+      "stops": [
+        {
+          "label": "JSON",
+          "tag": "button",
+          "rect": {
+            "x": 395,
+            "y": 334,
+            "width": 54,
+            "height": 28
+          },
+          "outline": {
+            "width": "2px",
+            "style": "solid",
+            "color": "rgb(59, 129, 233)",
+            "offset": "2px"
+          },
+          "boxShadow": "none",
+          "inForm": true
+        },
+        {
+          "label": "关闭",
+          "tag": "button",
+          "rect": {
+            "x": 1120,
+            "y": 335,
+            "width": 27,
+            "height": 27
+          },
+          "outline": {
+            "width": "2px",
+            "style": "solid",
+            "color": "rgb(59, 129, 233)",
+            "offset": "2px"
+          },
+          "boxShadow": "none",
+          "inForm": true
+        },
+        {
+          "label": "名称",
+          "tag": "input",
+          "rect": {
+            "x": 343,
+            "y": 397,
+            "width": 804,
+            "height": 32
+          },
+          "outline": {
+            "width": "2px",
+            "style": "solid",
+            "color": "rgb(59, 129, 233)",
+            "offset": "2px"
+          },
+          "boxShadow": "none",
+          "inForm": true
+        },
+        {
+          "label": "传输类型",
+          "tag": "select",
+          "rect": {
+            "x": 343,
+            "y": 462,
+            "width": 804,
+            "height": 30
+          },
+          "outline": {
+            "width": "2px",
+            "style": "solid",
+            "color": "rgb(59, 129, 233)",
+            "offset": "2px"
+          },
+          "boxShadow": "none",
+          "inForm": true
+        },
+        {
+          "label": "取消",
+          "tag": "button",
+          "rect": {
+            "x": 1072,
+            "y": 504,
+            "width": 36,
+            "height": 29
+          },
+          "outline": {
+            "width": "2px",
+            "style": "solid",
+            "color": "rgb(59, 129, 233)",
+            "offset": "2px"
+          },
+          "boxShadow": "none",
+          "inForm": true
+        },
+        {
+          "label": "添加 MCP",
+          "tag": "button",
+          "rect": {
+            "x": 1118,
+            "y": 504,
+            "width": 29,
+            "height": 29
+          },
+          "outline": {
+            "width": "2px",
+            "style": "solid",
+            "color": "rgb(59, 129, 233)",
+            "offset": "2px"
+          },
+          "boxShadow": "none",
+          "inForm": true
+        },
+        {
+          "label": "收起侧栏",
+          "tag": "button",
+          "rect": {
+            "x": 182,
+            "y": 10,
+            "width": 27,
+            "height": 27
+          },
+          "outline": {
+            "width": "2px",
+            "style": "solid",
+            "color": "rgb(59, 129, 233)",
+            "offset": "2px"
+          },
+          "boxShadow": "none",
+          "inForm": false
+        }
+      ],
+      "inFormStops": [
+        {
+          "label": "JSON",
+          "tag": "button",
+          "rect": {
+            "x": 395,
+            "y": 334,
+            "width": 54,
+            "height": 28
+          },
+          "outline": {
+            "width": "2px",
+            "style": "solid",
+            "color": "rgb(59, 129, 233)",
+            "offset": "2px"
+          },
+          "boxShadow": "none",
+          "inForm": true
+        },
+        {
+          "label": "关闭",
+          "tag": "button",
+          "rect": {
+            "x": 1120,
+            "y": 335,
+            "width": 27,
+            "height": 27
+          },
+          "outline": {
+            "width": "2px",
+            "style": "solid",
+            "color": "rgb(59, 129, 233)",
+            "offset": "2px"
+          },
+          "boxShadow": "none",
+          "inForm": true
+        },
+        {
+          "label": "名称",
+          "tag": "input",
+          "rect": {
+            "x": 343,
+            "y": 397,
+            "width": 804,
+            "height": 32
+          },
+          "outline": {
+            "width": "2px",
+            "style": "solid",
+            "color": "rgb(59, 129, 233)",
+            "offset": "2px"
+          },
+          "boxShadow": "none",
+          "inForm": true
+        },
+        {
+          "label": "传输类型",
+          "tag": "select",
+          "rect": {
+            "x": 343,
+            "y": 462,
+            "width": 804,
+            "height": 30
+          },
+          "outline": {
+            "width": "2px",
+            "style": "solid",
+            "color": "rgb(59, 129, 233)",
+            "offset": "2px"
+          },
+          "boxShadow": "none",
+          "inForm": true
+        },
+        {
+          "label": "取消",
+          "tag": "button",
+          "rect": {
+            "x": 1072,
+            "y": 504,
+            "width": 36,
+            "height": 29
+          },
+          "outline": {
+            "width": "2px",
+            "style": "solid",
+            "color": "rgb(59, 129, 233)",
+            "offset": "2px"
+          },
+          "boxShadow": "none",
+          "inForm": true
+        },
+        {
+          "label": "添加 MCP",
+          "tag": "button",
+          "rect": {
+            "x": 1118,
+            "y": 504,
+            "width": 29,
+            "height": 29
+          },
+          "outline": {
+            "width": "2px",
+            "style": "solid",
+            "color": "rgb(59, 129, 233)",
+            "offset": "2px"
+          },
+          "boxShadow": "none",
+          "inForm": true
+        }
+      ],
+      "leftFormAt": 6
+    },
+    "keyboard": {
+      "discard": {
+        "cancelFocus": true,
+        "discardOpen": true,
+        "initialFocus": "继续编辑",
+        "keyboardTabTarget": "放弃修改",
+        "formClosedByKeyboard": true
+      },
+      "escape": {
+        "formStillOpen": true,
+        "note": "本表单没有 Escape 关闭处理器；这是读数，不是缺陷断言。"
+      },
+      "transportSelection": [
+        {
+          "row": "QDR.O08.mcp.form.stdio",
+          "via": "typeahead:s",
+          "attempts": [
+            {
+              "method": "typeahead:s",
+              "attempt": 0,
+              "value": "stdio"
+            }
+          ]
+        },
+        {
+          "row": "QDR.O08.mcp.form.http",
+          "via": "typeahead:h",
+          "attempts": [
+            {
+              "method": "typeahead:h",
+              "attempt": 0,
+              "value": "http"
+            }
+          ]
+        },
+        {
+          "row": "QDR.O08.mcp.form.sse",
+          "via": "typeahead:s",
+          "attempts": [
+            {
+              "method": "typeahead:s",
+              "attempt": 0,
+              "value": "sse"
+            }
+          ]
+        }
+      ]
+    },
+    "reflow320": {
+      "innerWidth": 320,
+      "htmlScrollWidth": 320,
+      "bodyScrollWidth": 320,
+      "formRect": {
+        "x": 45,
+        "width": 230,
+        "right": 275
+      },
+      "overflowingControls": [],
+      "footerButtons": [
+        {
+          "label": "取消",
+          "className": "text-button",
+          "rect": {
+            "width": 36,
+            "height": 29
+          },
+          "lineHeight": "16.5px",
+          "textLineCount": 1
+        },
+        {
+          "label": "添加 MCP",
+          "className": "send-button",
+          "rect": {
+            "width": 29,
+            "height": 29
+          },
+          "lineHeight": "18px",
+          "textLineCount": 2
+        }
+      ],
+      "state": "open form"
+    },
+    "accessibility": {
+      "region": {
+        "role": "region",
+        "label": "添加自定义 MCP"
+      },
+      "tablist": "配置方式",
+      "tabs": [
+        {
+          "label": "表单",
+          "selected": "true"
+        },
+        {
+          "label": "JSON",
+          "selected": "false"
+        }
+      ],
+      "liveStatusRole": "status",
+      "liveStatusText": "添加 MCP尚未接通；本次修改不会保存或导入。",
+      "contrast": {
+        "bodyTextOnForm": 18.4,
+        "hintOnForm": null
+      },
+      "controls": [
+        {
+          "tag": "button",
+          "ariaLabel": "表单",
+          "role": "tab",
+          "text": "表单",
+          "accessibleName": "表单"
+        },
+        {
+          "tag": "button",
+          "ariaLabel": "JSON",
+          "role": "tab",
+          "text": "JSON",
+          "accessibleName": "JSON"
+        },
+        {
+          "tag": "button",
+          "ariaLabel": "关闭",
+          "role": null,
+          "text": "✕",
+          "accessibleName": "关闭"
+        },
+        {
+          "tag": "input",
+          "ariaLabel": "名称",
+          "role": null,
+          "text": "",
+          "accessibleName": "名称"
+        },
+        {
+          "tag": "select",
+          "ariaLabel": "传输类型",
+          "role": null,
+          "text": "传输类型STDIOHTTPSSE",
+          "accessibleName": "传输类型"
+        },
+        {
+          "tag": "button",
+          "ariaLabel": "取消",
+          "role": null,
+          "text": "取消",
+          "accessibleName": "取消"
+        },
+        {
+          "tag": "button",
+          "ariaLabel": "添加 MCP",
+          "role": null,
+          "text": "添加 MCP",
+          "accessibleName": "添加 MCP"
+        }
+      ],
+      "unnamedControls": [],
+      "discard": {
+        "role": "alertdialog",
+        "label": "放弃未保存的修改？",
+        "focused": "继续编辑",
+        "buttons": [
+          "继续编辑",
+          "放弃修改"
+        ]
+      },
+      "contrastNote": "hint 对比度未取样：a11y 读取发生在空表单，空表单没有 .mcp-hint。hint 只在 HTTP/SSE 字段集或 STDIO 工作目录提示时出现。"
+    },
+    "visualDifferences": [
+      {
+        "item": "discard overlay background",
+        "reading": "mcp-discard 是 inset:0 的绝对覆盖层，背景 72% surface + blur(18px)（styles.ts:432）；确认框后面的 SSE 名称示例不可读。",
+        "qoderBaseline": "Qoder 观察记录「背景保留 SSE 名称示例」。",
+        "judgment": "pending-user-review"
+      },
+      {
+        "item": "form open initial focus",
+        "reading": "空表单打开后 activeTab=表单，但焦点留在触发按钮「添加 MCP」上，名称输入未获焦。",
+        "qoderBaseline": "Qoder 观察记录「表单标签选中并获焦」。",
+        "judgment": "pending-user-review"
+      },
+      {
+        "item": "settings entry vs product entry",
+        "reading": "设置 → 扩展管理 是登记桩（hasAddMcp=false，文案写明管理面在侧栏「扩展」）；实际入口是侧栏「扩展」→ 连接器 → 添加 MCP。",
+        "qoderBaseline": "Qoder trigger 写的是 设置 → 扩展管理 → 连接器 → 添加。",
+        "judgment": "navigation variance — EA 走的是 Sage 真实默认入口，记录差异，不冒充原路径。"
+      },
+      {
+        "item": "添加 MCP footer button geometry",
+        "reading": "表单页脚的「添加 MCP」带 .send-button 类（styles.ts:95，29×29 图标尺寸），文本在按钮内换行为两行；1270 与 320 读数一致。工具栏里的「添加 MCP」是正常宽度。",
+        "qoderBaseline": "Qoder 观察记录底部按钮可见；未记录按钮尺寸。",
+        "judgment": "pending-user-review — 可能是图标按钮类误用于文字按钮，需 owner 判断是否修。"
+      }
+    ],
+    "status": "pending-user-review"
+  },
+  "rows": [
+    {
+      "id": "QDR.O08.mcp.form.empty",
+      "title": "添加自定义 MCP：空表单",
+      "definitionScope": {
+        "triggerDescribesEntry": true,
+        "needsSubpage": false,
+        "reason": "trigger 描述的是进入空表单这一状态；Sage 的默认入口是侧栏「扩展」→ 连接器 → 添加 MCP。设置 → 扩展管理 在 Sage 是登记桩，明说管理面在侧栏「扩展」。本条不需要子页。",
+        "exitDescribesEntry": true,
+        "exitReason": "exit 是切 JSON 或传输菜单，均在当前表单内；最终取消未可靠确认，不作断言。"
+      },
+      "input": {
+        "observed": true,
+        "via": "real navigation clicks + 添加 MCP click",
+        "path": {
+          "pageLabel": "扩展管理",
+          "tabs": [
+            {
+              "label": "插件",
+              "selected": "false"
+            },
+            {
+              "label": "技能",
+              "selected": "false"
+            },
+            {
+              "label": "连接器",
+              "selected": "true"
+            },
+            {
+              "label": "智能体",
+              "selected": "false"
+            }
+          ],
+          "addMcpVisible": true,
+          "unavailableText": "这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败"
+        },
+        "facts": {
+          "activeTab": "表单",
+          "active": "添加 MCP"
+        }
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "activeTab": "表单",
+          "name": {
+            "value": "",
+            "placeholder": "例如 github-search",
+            "focused": false
+          },
+          "transportValue": "",
+          "options": [
+            {
+              "text": "传输类型",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "text": "STDIO",
+              "value": "stdio",
+              "disabled": false
+            },
+            {
+              "text": "HTTP",
+              "value": "http",
+              "disabled": false
+            },
+            {
+              "text": "SSE",
+              "value": "sse",
+              "disabled": false
+            }
+          ],
+          "preview": null,
+          "addMcpDisabled": false,
+          "buttons": [
+            "表单",
+            "JSON",
+            "关闭",
+            "取消",
+            "添加 MCP"
+          ]
+        },
+        "note": "添加 MCP 未标禁用：addMcpDisabled=false。观察记录明说不能从 AX 推断空表单校验，本行只记录按钮可见且未禁用。"
+      },
+      "refusal": {
+        "observed": true,
+        "attempted": "添加 MCP",
+        "text": "添加 MCP尚未接通；本次修改不会保存或导入。",
+        "code": null,
+        "via": "Input.dispatchMouseEvent",
+        "ticket": "T10"
+      },
+      "restart": {
+        "observed": true,
+        "before": {
+          "form": {
+            "name": {
+              "value": "p0-2-restart-draft",
+              "placeholder": "例如 github-search",
+              "focused": true
+            },
+            "transport": "",
+            "open": true
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          }
+        },
+        "after": {
+          "form": {
+            "name": {
+              "value": "",
+              "placeholder": "例如 github-search",
+              "focused": false
+            },
+            "transport": "",
+            "open": true,
+            "preview": null
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          },
+          "window": {
+            "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+            "pid": 55054,
+            "bounds": {
+              "x": 200,
+              "y": 105,
+              "width": 1280,
+              "height": 840
+            },
+            "focused": true,
+            "measured": {
+              "iw": 1280,
+              "ih": 808,
+              "dpr": 2
+            }
+          }
+        },
+        "persisted": false
+      },
+      "ea": {
+        "input": true,
+        "result": true,
+        "refusal": true,
+        "restart": true
+      },
+      "closable": true
+    },
+    {
+      "id": "QDR.O08.mcp.transport.open",
+      "title": "添加自定义 MCP：传输类型菜单",
+      "definitionScope": {
+        "triggerDescribesEntry": true,
+        "needsSubpage": false,
+        "reason": "trigger 是空表单内点击传输类型组合框；Sage 用原生 <select>，选项层是 OS 菜单。行定义就是这层菜单本身，不需要子页。",
+        "exitDescribesEntry": true,
+        "exitReason": "exit 是选择 STDIO 后菜单收起、值变为 STDIO。本行记录菜单开；STDIO 选择结果由 form.stdio 行实测，不在本行重复背书。"
+      },
+      "input": {
+        "observed": true,
+        "via": "Input.dispatchMouseEvent at the select rect",
+        "facts": {
+          "point": {
+            "ok": true,
+            "x": 744.5,
+            "y": 477
+          },
+          "afterClick": {
+            "value": "",
+            "focused": true,
+            "active": "传输类型"
+          }
+        }
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "nativePopupScreenshot": {
+            "name": "sage-o08-mcp-transport-popup-os.png",
+            "bytes": 347310,
+            "via": "screencapture -R (native OS menu is outside Page.captureScreenshot)"
+          },
+          "options": [
+            {
+              "text": "传输类型",
+              "value": "",
+              "disabled": true
+            },
+            {
+              "text": "STDIO",
+              "value": "stdio",
+              "disabled": false
+            },
+            {
+              "text": "HTTP",
+              "value": "http",
+              "disabled": false
+            },
+            {
+              "text": "SSE",
+              "value": "sse",
+              "disabled": false
+            }
+          ],
+          "optionOrder": [
+            "传输类型",
+            "STDIO",
+            "HTTP",
+            "SSE"
+          ],
+          "closedBy": "cdp-escape + os-escape + name click (renderer responsive)",
+          "note": "选项层是 macOS 原生 select 菜单：不在 DOM、aria-expanded 不存在、Page.captureScreenshot 拍不到。证据是窗口区域 OS 截图 + options 枚举。"
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "attempted": "添加 MCP",
+        "text": "添加 MCP尚未接通；本次修改不会保存或导入。",
+        "code": null,
+        "ticket": "T10",
+        "via": "Input.dispatchMouseEvent"
+      },
+      "restart": {
+        "observed": true,
+        "before": {
+          "form": {
+            "name": {
+              "value": "p0-2-restart-draft",
+              "placeholder": "例如 github-search",
+              "focused": true
+            },
+            "transport": "",
+            "open": true
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          }
+        },
+        "after": {
+          "form": {
+            "name": {
+              "value": "",
+              "placeholder": "例如 github-search",
+              "focused": false
+            },
+            "transport": "",
+            "open": true,
+            "preview": null
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          },
+          "window": {
+            "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+            "pid": 55054,
+            "bounds": {
+              "x": 200,
+              "y": 105,
+              "width": 1280,
+              "height": 840
+            },
+            "focused": true,
+            "measured": {
+              "iw": 1280,
+              "ih": 808,
+              "dpr": 2
+            }
+          }
+        },
+        "persisted": false
+      },
+      "ea": {
+        "input": true,
+        "result": true,
+        "refusal": true,
+        "restart": true
+      },
+      "closable": true
+    },
+    {
+      "id": "QDR.O08.mcp.form.stdio",
+      "title": "添加自定义 MCP：STDIO 字段",
+      "definitionScope": {
+        "triggerDescribesEntry": true,
+        "needsSubpage": false,
+        "reason": "trigger 是传输菜单选择 STDIO 后同一表单出现的字段集；不需要子页。",
+        "exitDescribesEntry": true,
+        "exitReason": "exit 是再次展开菜单或取消；均在当前表单内。"
+      },
+      "input": {
+        "observed": true,
+        "via": "typeahead:s",
+        "facts": {
+          "ok": true,
+          "value": "stdio",
+          "via": "typeahead:s",
+          "attempts": [
+            {
+              "method": "typeahead:s",
+              "attempt": 0,
+              "value": "stdio"
+            }
+          ]
+        }
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "transport": {
+            "value": "stdio",
+            "focused": true,
+            "options": [
+              {
+                "text": "传输类型",
+                "value": "",
+                "disabled": true
+              },
+              {
+                "text": "STDIO",
+                "value": "stdio",
+                "disabled": false
+              },
+              {
+                "text": "HTTP",
+                "value": "http",
+                "disabled": false
+              },
+              {
+                "text": "SSE",
+                "value": "sse",
+                "disabled": false
+              }
+            ]
+          },
+          "command": {
+            "present": true,
+            "value": "",
+            "placeholder": "例如 npx 或 python"
+          },
+          "workdir": {
+            "present": true,
+            "value": "",
+            "placeholder": "/absolute/path"
+          },
+          "hints": [
+            "只接受绝对路径。"
+          ],
+          "argumentRows": [],
+          "environmentRows": [],
+          "addButtons": [
+            {
+              "label": "添加参数",
+              "present": true
+            },
+            {
+              "label": "添加变量",
+              "present": true
+            },
+            {
+              "label": "添加 Header",
+              "present": false
+            }
+          ],
+          "name": {
+            "value": "",
+            "placeholder": "例如 github-search",
+            "focused": false
+          }
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "attempted": "添加 MCP",
+        "text": "添加 MCP尚未接通；本次修改不会保存或导入。",
+        "code": null,
+        "via": "Input.dispatchMouseEvent",
+        "ticket": "T10"
+      },
+      "restart": {
+        "observed": true,
+        "before": {
+          "form": {
+            "name": {
+              "value": "p0-2-restart-draft",
+              "placeholder": "例如 github-search",
+              "focused": true
+            },
+            "transport": "",
+            "open": true
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          }
+        },
+        "after": {
+          "form": {
+            "name": {
+              "value": "",
+              "placeholder": "例如 github-search",
+              "focused": false
+            },
+            "transport": "",
+            "open": true,
+            "preview": null
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          },
+          "window": {
+            "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+            "pid": 55054,
+            "bounds": {
+              "x": 200,
+              "y": 105,
+              "width": 1280,
+              "height": 840
+            },
+            "focused": true,
+            "measured": {
+              "iw": 1280,
+              "ih": 808,
+              "dpr": 2
+            }
+          }
+        },
+        "persisted": false
+      },
+      "ea": {
+        "input": true,
+        "result": true,
+        "refusal": true,
+        "restart": true
+      },
+      "closable": true
+    },
+    {
+      "id": "QDR.O08.mcp.stdio.argument-row",
+      "title": "添加自定义 MCP：STDIO 参数行",
+      "definitionScope": {
+        "triggerDescribesEntry": true,
+        "needsSubpage": false,
+        "reason": "trigger 是 STDIO 表单内点击添加参数；行定义就是这一条本地行，不需要子页。",
+        "exitDescribesEntry": true,
+        "exitReason": "exit 是移除参数行；本次已实测行消失。"
+      },
+      "input": {
+        "observed": true,
+        "via": "Input.dispatchMouseEvent on 添加参数",
+        "facts": {
+          "rowsAfterAdd": [
+            {
+              "label": "参数 1",
+              "placeholder": "输入一个参数",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "argumentRow": {
+            "label": "参数 1",
+            "placeholder": "输入一个参数",
+            "value": ""
+          },
+          "removeButtonPresent": true,
+          "addButtonKeptFocus": "添加参数",
+          "rowsAfterRemove": 0,
+          "removeClicked": true
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "attempted": "添加 MCP",
+        "text": "添加 MCP尚未接通；本次修改不会保存或导入。",
+        "code": null,
+        "ticket": "T10",
+        "via": "Input.dispatchMouseEvent",
+        "note": "在新增的参数行存在时点击添加 MCP，读数属于本行状态。"
+      },
+      "restart": {
+        "observed": true,
+        "before": {
+          "form": {
+            "name": {
+              "value": "p0-2-restart-draft",
+              "placeholder": "例如 github-search",
+              "focused": true
+            },
+            "transport": "",
+            "open": true
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          }
+        },
+        "after": {
+          "form": {
+            "name": {
+              "value": "",
+              "placeholder": "例如 github-search",
+              "focused": false
+            },
+            "transport": "",
+            "open": true,
+            "preview": null
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          },
+          "window": {
+            "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+            "pid": 55054,
+            "bounds": {
+              "x": 200,
+              "y": 105,
+              "width": 1280,
+              "height": 840
+            },
+            "focused": true,
+            "measured": {
+              "iw": 1280,
+              "ih": 808,
+              "dpr": 2
+            }
+          }
+        },
+        "persisted": false
+      },
+      "ea": {
+        "input": true,
+        "result": true,
+        "refusal": true,
+        "restart": true
+      },
+      "closable": true
+    },
+    {
+      "id": "QDR.O08.mcp.stdio.environment-row",
+      "title": "添加自定义 MCP：STDIO 环境变量行",
+      "definitionScope": {
+        "triggerDescribesEntry": true,
+        "needsSubpage": false,
+        "reason": "trigger 是无参数行的 STDIO 表单点击添加变量并滚动正文；行定义就是这条本地行，不需要子页。",
+        "exitDescribesEntry": true,
+        "exitReason": "exit 是移除环境变量行后取消；本次已实测移除，取消/放弃由 discard 行覆盖。"
+      },
+      "input": {
+        "observed": true,
+        "via": "Input.dispatchMouseEvent on 添加变量",
+        "facts": {
+          "rowsAfterAdd": [
+            {
+              "label": "环境变量 1 名称",
+              "placeholder": "变量名",
+              "value": ""
+            },
+            {
+              "label": "环境变量 1 值",
+              "placeholder": "变量值",
+              "value": ""
+            }
+          ],
+          "scrolled": {
+            "before": 0,
+            "after": 0,
+            "rowRect": {
+              "x": 343,
+              "y": 695,
+              "width": 155,
+              "height": 32
+            }
+          }
+        }
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "environmentRows": [
+            {
+              "label": "环境变量 1 名称",
+              "placeholder": "变量名",
+              "value": ""
+            },
+            {
+              "label": "环境变量 1 值",
+              "placeholder": "变量值",
+              "value": ""
+            }
+          ],
+          "removeButtonPresent": true,
+          "addButtonKeptFocus": "添加变量",
+          "rowsAfterRemove": 0,
+          "removeClicked": true,
+          "scrolled": {
+            "before": 0,
+            "after": 0,
+            "rowRect": {
+              "x": 343,
+              "y": 695,
+              "width": 155,
+              "height": 32
+            }
+          }
+        },
+        "note": "名称/值占位为 变量名/变量值；秘密值显隐未观察，本行不断言。"
+      },
+      "refusal": {
+        "observed": true,
+        "attempted": "添加 MCP",
+        "text": "添加 MCP尚未接通；本次修改不会保存或导入。",
+        "code": null,
+        "ticket": "T10",
+        "via": "Input.dispatchMouseEvent",
+        "note": "在环境变量行存在时点击添加 MCP，读数属于本行状态。"
+      },
+      "restart": {
+        "observed": true,
+        "before": {
+          "form": {
+            "name": {
+              "value": "p0-2-restart-draft",
+              "placeholder": "例如 github-search",
+              "focused": true
+            },
+            "transport": "",
+            "open": true
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          }
+        },
+        "after": {
+          "form": {
+            "name": {
+              "value": "",
+              "placeholder": "例如 github-search",
+              "focused": false
+            },
+            "transport": "",
+            "open": true,
+            "preview": null
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          },
+          "window": {
+            "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+            "pid": 55054,
+            "bounds": {
+              "x": 200,
+              "y": 105,
+              "width": 1280,
+              "height": 840
+            },
+            "focused": true,
+            "measured": {
+              "iw": 1280,
+              "ih": 808,
+              "dpr": 2
+            }
+          }
+        },
+        "persisted": false
+      },
+      "ea": {
+        "input": true,
+        "result": true,
+        "refusal": true,
+        "restart": true
+      },
+      "closable": true
+    },
+    {
+      "id": "QDR.O08.mcp.form.http",
+      "title": "添加自定义 MCP：HTTP 字段",
+      "definitionScope": {
+        "triggerDescribesEntry": true,
+        "needsSubpage": false,
+        "reason": "trigger 是空表单展开传输菜单并选择 HTTP；不需要子页。",
+        "exitDescribesEntry": true,
+        "exitReason": "exit 是添加 Header 或选择 SSE；均在当前表单内。"
+      },
+      "input": {
+        "observed": true,
+        "via": "typeahead:h",
+        "facts": {
+          "ok": true,
+          "value": "http",
+          "via": "typeahead:h",
+          "attempts": [
+            {
+              "method": "typeahead:h",
+              "attempt": 0,
+              "value": "http"
+            }
+          ]
+        }
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "transport": {
+            "value": "http",
+            "focused": true,
+            "options": [
+              {
+                "text": "传输类型",
+                "value": "",
+                "disabled": true
+              },
+              {
+                "text": "STDIO",
+                "value": "stdio",
+                "disabled": false
+              },
+              {
+                "text": "HTTP",
+                "value": "http",
+                "disabled": false
+              },
+              {
+                "text": "SSE",
+                "value": "sse",
+                "disabled": false
+              }
+            ]
+          },
+          "url": {
+            "present": true,
+            "value": "",
+            "placeholder": "https://example.com/mcp"
+          },
+          "hints": [
+            "支持 HTTP/HTTPS；不要在 URL 中放入 token 或密码。"
+          ],
+          "headerRows": [],
+          "addButtons": [
+            {
+              "label": "添加参数",
+              "present": false
+            },
+            {
+              "label": "添加变量",
+              "present": false
+            },
+            {
+              "label": "添加 Header",
+              "present": true
+            }
+          ],
+          "name": {
+            "value": "",
+            "placeholder": "例如 github-search",
+            "focused": false
+          }
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "attempted": "添加 MCP",
+        "text": "添加 MCP尚未接通；本次修改不会保存或导入。",
+        "code": null,
+        "via": "Input.dispatchMouseEvent",
+        "ticket": "T10"
+      },
+      "restart": {
+        "observed": true,
+        "before": {
+          "form": {
+            "name": {
+              "value": "p0-2-restart-draft",
+              "placeholder": "例如 github-search",
+              "focused": true
+            },
+            "transport": "",
+            "open": true
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          }
+        },
+        "after": {
+          "form": {
+            "name": {
+              "value": "",
+              "placeholder": "例如 github-search",
+              "focused": false
+            },
+            "transport": "",
+            "open": true,
+            "preview": null
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          },
+          "window": {
+            "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+            "pid": 55054,
+            "bounds": {
+              "x": 200,
+              "y": 105,
+              "width": 1280,
+              "height": 840
+            },
+            "focused": true,
+            "measured": {
+              "iw": 1280,
+              "ih": 808,
+              "dpr": 2
+            }
+          }
+        },
+        "persisted": false
+      },
+      "ea": {
+        "input": true,
+        "result": true,
+        "refusal": true,
+        "restart": true
+      },
+      "closable": true
+    },
+    {
+      "id": "QDR.O08.mcp.http.header-row",
+      "title": "添加自定义 MCP：HTTP Header 行",
+      "definitionScope": {
+        "triggerDescribesEntry": true,
+        "needsSubpage": false,
+        "reason": "trigger 是 HTTP 表单点击添加 Header；行定义就是这一条本地行，不需要子页。",
+        "exitDescribesEntry": true,
+        "exitReason": "exit 是移除 Header 行；本次已实测行消失。"
+      },
+      "input": {
+        "observed": true,
+        "via": "Input.dispatchMouseEvent on 添加 Header",
+        "facts": {
+          "rowsAfterAdd": [
+            {
+              "label": "Header 1 名称",
+              "placeholder": "Header 名称",
+              "value": ""
+            },
+            {
+              "label": "Header 1 值",
+              "placeholder": "Header 值",
+              "value": ""
+            }
+          ]
+        }
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "headerRows": [
+            {
+              "label": "Header 1 名称",
+              "placeholder": "Header 名称",
+              "value": ""
+            },
+            {
+              "label": "Header 1 值",
+              "placeholder": "Header 值",
+              "value": ""
+            }
+          ],
+          "removeButtonPresent": true,
+          "addButtonKeptFocus": "添加 Header",
+          "rowsAfterRemove": 0,
+          "removeClicked": true
+        },
+        "note": "只验证一条空行；任意数量与凭据遮蔽未断言。"
+      },
+      "refusal": {
+        "observed": true,
+        "attempted": "添加 MCP",
+        "text": "添加 MCP尚未接通；本次修改不会保存或导入。",
+        "code": null,
+        "ticket": "T10",
+        "via": "Input.dispatchMouseEvent",
+        "note": "在 Header 行存在时点击添加 MCP，读数属于本行状态。"
+      },
+      "restart": {
+        "observed": true,
+        "before": {
+          "form": {
+            "name": {
+              "value": "p0-2-restart-draft",
+              "placeholder": "例如 github-search",
+              "focused": true
+            },
+            "transport": "",
+            "open": true
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          }
+        },
+        "after": {
+          "form": {
+            "name": {
+              "value": "",
+              "placeholder": "例如 github-search",
+              "focused": false
+            },
+            "transport": "",
+            "open": true,
+            "preview": null
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          },
+          "window": {
+            "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+            "pid": 55054,
+            "bounds": {
+              "x": 200,
+              "y": 105,
+              "width": 1280,
+              "height": 840
+            },
+            "focused": true,
+            "measured": {
+              "iw": 1280,
+              "ih": 808,
+              "dpr": 2
+            }
+          }
+        },
+        "persisted": false
+      },
+      "ea": {
+        "input": true,
+        "result": true,
+        "refusal": true,
+        "restart": true
+      },
+      "closable": true
+    },
+    {
+      "id": "QDR.O08.mcp.form.sse",
+      "title": "添加自定义 MCP：SSE 字段",
+      "definitionScope": {
+        "triggerDescribesEntry": true,
+        "needsSubpage": false,
+        "reason": "trigger 是 HTTP 已选后再选择 SSE；同一表单内的字段集变化，不需要子页。",
+        "exitDescribesEntry": true,
+        "exitReason": "exit 是输入名称或取消；均在当前表单内。"
+      },
+      "input": {
+        "observed": true,
+        "via": "typeahead:s",
+        "facts": {
+          "previousTransport": "http",
+          "chosen": {
+            "ok": true,
+            "value": "sse",
+            "via": "typeahead:s",
+            "attempts": [
+              {
+                "method": "typeahead:s",
+                "attempt": 0,
+                "value": "sse"
+              }
+            ]
+          }
+        }
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "transport": {
+            "value": "sse",
+            "focused": true,
+            "options": [
+              {
+                "text": "传输类型",
+                "value": "",
+                "disabled": true
+              },
+              {
+                "text": "STDIO",
+                "value": "stdio",
+                "disabled": false
+              },
+              {
+                "text": "HTTP",
+                "value": "http",
+                "disabled": false
+              },
+              {
+                "text": "SSE",
+                "value": "sse",
+                "disabled": false
+              }
+            ]
+          },
+          "url": {
+            "present": true,
+            "value": "",
+            "placeholder": "https://example.com/mcp"
+          },
+          "headerRows": [],
+          "addButtons": [
+            {
+              "label": "添加参数",
+              "present": false
+            },
+            {
+              "label": "添加变量",
+              "present": false
+            },
+            {
+              "label": "添加 Header",
+              "present": false
+            }
+          ],
+          "name": {
+            "value": "",
+            "placeholder": "例如 github-search",
+            "focused": false
+          },
+          "crossTransportRetention": {
+            "urlRetained": true,
+            "note": "观察未核验跨传输已填数据保留；本行只记录两个值，不断言保留算法。"
+          }
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "attempted": "添加 MCP",
+        "text": "添加 MCP尚未接通；本次修改不会保存或导入。",
+        "code": null,
+        "via": "Input.dispatchMouseEvent",
+        "ticket": "T10"
+      },
+      "restart": {
+        "observed": true,
+        "before": {
+          "form": {
+            "name": {
+              "value": "p0-2-restart-draft",
+              "placeholder": "例如 github-search",
+              "focused": true
+            },
+            "transport": "",
+            "open": true
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          }
+        },
+        "after": {
+          "form": {
+            "name": {
+              "value": "",
+              "placeholder": "例如 github-search",
+              "focused": false
+            },
+            "transport": "",
+            "open": true,
+            "preview": null
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          },
+          "window": {
+            "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+            "pid": 55054,
+            "bounds": {
+              "x": 200,
+              "y": 105,
+              "width": 1280,
+              "height": 840
+            },
+            "focused": true,
+            "measured": {
+              "iw": 1280,
+              "ih": 808,
+              "dpr": 2
+            }
+          }
+        },
+        "persisted": false
+      },
+      "ea": {
+        "input": true,
+        "result": true,
+        "refusal": true,
+        "restart": true
+      },
+      "closable": true
+    },
+    {
+      "id": "QDR.O08.mcp.name.preview",
+      "title": "添加自定义 MCP：名称预览",
+      "definitionScope": {
+        "triggerDescribesEntry": true,
+        "needsSubpage": false,
+        "reason": "trigger 是 SSE 名称输入 sanbao-fixture；预览是同一表单行，不需要子页。",
+        "exitDescribesEntry": true,
+        "exitReason": "exit 是取消并出现确认。本行只记录预览；确认由 discard.open 行实测，不在本行重复背书。"
+      },
+      "input": {
+        "observed": true,
+        "via": "Input.dispatchKeyEvent",
+        "facts": {
+          "selector": ".mcp-form input[aria-label=\"名称\"]",
+          "expected": "sanbao-fixture",
+          "actual": "sanbao-fixture",
+          "via": "Input.dispatchKeyEvent"
+        }
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "name": {
+            "value": "sanbao-fixture",
+            "placeholder": "例如 github-search",
+            "focused": true
+          },
+          "preview": "Agent 将看到 serverName：sanbao_fixture",
+          "transport": "sse"
+        },
+        "note": "只验证这一组映射；完整标准化算法未观察，不发明。"
+      },
+      "refusal": {
+        "observed": true,
+        "attempted": "添加 MCP",
+        "text": "添加 MCP尚未接通；本次修改不会保存或导入。",
+        "code": null,
+        "via": "Input.dispatchMouseEvent",
+        "ticket": "T10"
+      },
+      "restart": {
+        "observed": true,
+        "before": {
+          "form": {
+            "name": {
+              "value": "p0-2-restart-draft",
+              "placeholder": "例如 github-search",
+              "focused": true
+            },
+            "transport": "",
+            "open": true
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          }
+        },
+        "after": {
+          "form": {
+            "name": {
+              "value": "",
+              "placeholder": "例如 github-search",
+              "focused": false
+            },
+            "transport": "",
+            "open": true,
+            "preview": null
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          },
+          "window": {
+            "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+            "pid": 55054,
+            "bounds": {
+              "x": 200,
+              "y": 105,
+              "width": 1280,
+              "height": 840
+            },
+            "focused": true,
+            "measured": {
+              "iw": 1280,
+              "ih": 808,
+              "dpr": 2
+            }
+          }
+        },
+        "persisted": false
+      },
+      "ea": {
+        "input": true,
+        "result": true,
+        "refusal": true,
+        "restart": true
+      },
+      "closable": true
+    },
+    {
+      "id": "QDR.O08.mcp.discard.open",
+      "title": "添加自定义 MCP：放弃未保存修改确认",
+      "definitionScope": {
+        "triggerDescribesEntry": true,
+        "needsSubpage": false,
+        "reason": "trigger 是含 sanbao-fixture 名称的 SSE 草稿点击取消；确认框就在同一表单，不需要子页。",
+        "exitDescribesEntry": true,
+        "exitReason": "exit 是继续编辑或放弃修改；本次两者都已实测。"
+      },
+      "input": {
+        "observed": true,
+        "via": "Input.dispatchMouseEvent on 取消",
+        "facts": {
+          "formBefore": {
+            "name": {
+              "value": "sanbao-fixture",
+              "placeholder": "例如 github-search",
+              "focused": false
+            },
+            "transport": "sse"
+          }
+        }
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "dialog": {
+            "label": "放弃未保存的修改？",
+            "text": "放弃未保存的修改？\n\n关闭后，本次表单或 JSON 修改不会保留。\n\n继续编辑\n放弃修改",
+            "buttons": [
+              {
+                "label": "继续编辑",
+                "className": "text-button"
+              },
+              {
+                "label": "放弃修改",
+                "className": "text-button mcp-discard-confirm"
+              }
+            ],
+            "focused": "继续编辑",
+            "hasCloseButton": false
+          },
+          "afterKeepEditing": {
+            "open": true,
+            "name": "sanbao-fixture"
+          },
+          "afterDiscard": {
+            "open": false
+          },
+          "reopened": {
+            "name": "",
+            "transport": ""
+          }
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "attempted": "添加 MCP",
+        "text": "添加 MCP尚未接通；本次修改不会保存或导入。",
+        "code": null,
+        "ticket": "T10",
+        "via": "Input.dispatchMouseEvent",
+        "note": "在同一份含 sanbao-fixture 的 SSE 草稿上先点添加 MCP 取得拒答，再点取消打开放弃确认；确认框内没有提交 CTA。"
+      },
+      "restart": {
+        "observed": true,
+        "before": {
+          "form": {
+            "name": {
+              "value": "p0-2-restart-draft",
+              "placeholder": "例如 github-search",
+              "focused": true
+            },
+            "transport": "",
+            "open": true
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          }
+        },
+        "after": {
+          "form": {
+            "name": {
+              "value": "",
+              "placeholder": "例如 github-search",
+              "focused": false
+            },
+            "transport": "",
+            "open": true,
+            "preview": null
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          },
+          "window": {
+            "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+            "pid": 55054,
+            "bounds": {
+              "x": 200,
+              "y": 105,
+              "width": 1280,
+              "height": 840
+            },
+            "focused": true,
+            "measured": {
+              "iw": 1280,
+              "ih": 808,
+              "dpr": 2
+            }
+          }
+        },
+        "persisted": false
+      },
+      "ea": {
+        "input": true,
+        "result": true,
+        "refusal": true,
+        "restart": true
+      },
+      "closable": true
+    },
+    {
+      "id": "QDR.O08.mcp.json.default",
+      "title": "添加自定义 MCP：JSON 默认示例",
+      "definitionScope": {
+        "triggerDescribesEntry": true,
+        "needsSubpage": false,
+        "reason": "trigger 是空表单点击 JSON 标签；JSON 编辑面是同一表单的标签页，不需要子页。",
+        "exitDescribesEntry": true,
+        "exitReason": "exit 是点表单标签回到空表单且无确认弹窗；本次已实测。"
+      },
+      "input": {
+        "observed": true,
+        "via": "Input.dispatchMouseEvent on JSON tab",
+        "facts": {
+          "tabBefore": "表单",
+          "tabAfter": "JSON"
+        }
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "json": "{\n  \"mcpServers\": {\n    \"example\": {\n      \"type\": \"streamable-http\",\n      \"url\": \"https://example.com/mcp\"\n    }\n  }\n}",
+          "previewImportPresent": true,
+          "addMcpPresentInJson": false,
+          "backToForm": {
+            "tab": "表单",
+            "name": "",
+            "transport": ""
+          },
+          "confirmDialogAfterTabSwitch": null
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "attempted": "预览导入",
+        "text": "预览导入尚未接通；本次修改不会保存或导入。",
+        "code": null,
+        "via": "Input.dispatchMouseEvent",
+        "ticket": "T10"
+      },
+      "restart": {
+        "observed": true,
+        "before": {
+          "form": {
+            "name": {
+              "value": "p0-2-restart-draft",
+              "placeholder": "例如 github-search",
+              "focused": true
+            },
+            "transport": "",
+            "open": true
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          }
+        },
+        "after": {
+          "form": {
+            "name": {
+              "value": "",
+              "placeholder": "例如 github-search",
+              "focused": false
+            },
+            "transport": "",
+            "open": true,
+            "preview": null
+          },
+          "storage": {
+            "local": 0,
+            "session": 0
+          },
+          "window": {
+            "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+            "pid": 55054,
+            "bounds": {
+              "x": 200,
+              "y": 105,
+              "width": 1280,
+              "height": 840
+            },
+            "focused": true,
+            "measured": {
+              "iw": 1280,
+              "ih": 808,
+              "dpr": 2
+            }
+          }
+        },
+        "persisted": false
+      },
+      "ea": {
+        "input": true,
+        "result": true,
+        "refusal": true,
+        "restart": true
+      },
+      "closable": true
+    }
+  ],
+  "restart": {
+    "performed": true,
+    "before": {
+      "form": {
+        "name": {
+          "value": "p0-2-restart-draft",
+          "placeholder": "例如 github-search",
+          "focused": true
+        },
+        "transport": "",
+        "open": true
+      },
+      "storage": {
+        "local": 0,
+        "session": 0
+      }
+    },
+    "after": {
+      "form": {
+        "name": {
+          "value": "",
+          "placeholder": "例如 github-search",
+          "focused": false
+        },
+        "transport": "",
+        "open": true,
+        "preview": null
+      },
+      "storage": {
+        "local": 0,
+        "session": 0
+      },
+      "window": {
+        "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+        "pid": 55054,
+        "bounds": {
+          "x": 200,
+          "y": 105,
+          "width": 1280,
+          "height": 840
+        },
+        "focused": true,
+        "measured": {
+          "iw": 1280,
+          "ih": 808,
+          "dpr": 2
+        }
+      }
+    },
+    "attribution": {
+      "electronPid": 16026,
+      "devDebugPid": 16017,
+      "devDebugCommand": "/Users/pray/.nvm/versions/node/v22.22.0/bin/node /Users/pray/project/Sage_hub/Sage/apps/sage-shell/scripts/dev-debug.mjs --no-build --no-materialize",
+      "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data"
+    },
+    "relaunch": {
+      "pid": 55045,
+      "command": "node /Users/pray/project/Sage_hub/Sage/apps/sage-shell/scripts/dev-debug.mjs --no-build --no-materialize",
+      "via": "spawn detached"
+    },
+    "persistedDraft": false
+  },
+  "screenshots": [
+    {
+      "name": "sage-o08-extensions-connectors-1270x919@2x.png",
+      "width": 2540,
+      "height": 1838,
+      "bytes": 124374,
+      "via": "Page.captureScreenshot"
+    },
+    {
+      "name": "sage-o08-mcp-form-empty-1270x919@2x.png",
+      "width": 2540,
+      "height": 1838,
+      "bytes": 151503,
+      "via": "Page.captureScreenshot"
+    },
+    {
+      "name": "sage-o08-mcp-transport-popup-os.png",
+      "bytes": 347310,
+      "via": "screencapture -R (native OS menu is outside Page.captureScreenshot)"
+    },
+    {
+      "name": "sage-o08-mcp-stdio-1270x919@2x.png",
+      "width": 2540,
+      "height": 1838,
+      "bytes": 183526,
+      "via": "Page.captureScreenshot"
+    },
+    {
+      "name": "sage-o08-mcp-http-header-row-1270x919@2x.png",
+      "width": 2540,
+      "height": 1838,
+      "bytes": 185713,
+      "via": "Page.captureScreenshot"
+    },
+    {
+      "name": "sage-o08-mcp-sse-name-preview-1270x919@2x.png",
+      "width": 2540,
+      "height": 1838,
+      "bytes": 185418,
+      "via": "Page.captureScreenshot"
+    },
+    {
+      "name": "sage-o08-mcp-discard-1270x919@2x.png",
+      "width": 2540,
+      "height": 1838,
+      "bytes": 166820,
+      "via": "Page.captureScreenshot"
+    },
+    {
+      "name": "sage-o08-mcp-json-1270x919@2x.png",
+      "width": 2540,
+      "height": 1838,
+      "bytes": 166854,
+      "via": "Page.captureScreenshot"
+    },
+    {
+      "name": "sage-o08-mcp-form-320.png",
+      "width": 640,
+      "height": 1600,
+      "bytes": 102677,
+      "via": "Page.captureScreenshot"
+    },
+    {
+      "name": "sage-o08-mcp-before-restart.png",
+      "width": 2540,
+      "height": 1838,
+      "bytes": 161506,
+      "via": "Page.captureScreenshot"
+    },
+    {
+      "name": "sage-o08-mcp-form-after-restart-1280x808@2x.png",
+      "width": 2560,
+      "height": 1616,
+      "bytes": 144780,
+      "via": "Page.captureScreenshot"
+    }
+  ],
+  "assertions": [
+    {
+      "id": "window-content-width-1270",
+      "ok": true,
+      "detail": "inner width 1270"
+    },
+    {
+      "id": "product-entry-reaches-connectors",
+      "ok": true,
+      "detail": "[{\"label\":\"插件\",\"selected\":\"false\"},{\"label\":\"技能\",\"selected\":\"false\"},{\"label\":\"连接器\",\"selected\":\"true\"},{\"label\":\"智能体\",\"selected\":\"false\"}]"
+    },
+    {
+      "id": "empty-form-shape-observed",
+      "ok": true,
+      "detail": "{\"name\":{\"value\":\"\",\"placeholder\":\"例如 github-search\",\"focused\":false},\"transport\":\"\",\"buttons\":[\"表单\",\"JSON\",\"关闭\",\"取消\",\"添加 MCP\"]}"
+    },
+    {
+      "id": "no-horizontal-overflow-1270",
+      "ok": true,
+      "detail": "panel html/body 1270/1270; form html/body 1270/1270; innerWidth 1270"
+    },
+    {
+      "id": "form-controls-inside-form",
+      "ok": true,
+      "detail": "all inside"
+    },
+    {
+      "id": "theme-density-attributes-present",
+      "ok": true,
+      "detail": "requested=system effective=light density=comfortable"
+    },
+    {
+      "id": "form-focus-stops-present",
+      "ok": true,
+      "detail": "7 stops; 6 inside the form; labels=JSON → 关闭 → 名称 → 传输类型 → 取消 → 添加 MCP"
+    },
+    {
+      "id": "keyboard-discard-path",
+      "ok": true,
+      "detail": "{\"cancelFocus\":true,\"discardOpen\":true,\"initialFocus\":\"继续编辑\",\"keyboardTabTarget\":\"放弃修改\",\"formClosedByKeyboard\":true}"
+    },
+    {
+      "id": "form-controls-have-accessible-names",
+      "ok": true,
+      "detail": "unnamed=none; region=添加自定义 MCP; discard=alertdialog; live=status; contrast text=18.4 hint=null"
+    },
+    {
+      "id": "320-no-horizontal-overflow",
+      "ok": true,
+      "detail": "html 320, body 320, overflowing=none"
+    },
+    {
+      "id": "unsaved-draft-not-persisted-after-restart",
+      "ok": true,
+      "detail": "before name=\"p0-2-restart-draft\" transport=\"\"; after name=\"\" transport=\"\""
+    }
+  ],
+  "refusalPolicy": {
+    "ticket": "T10",
+    "machineReadableCode": null,
+    "note": "产品当前只给一句拒答文案，不给机器可读 code（mcp-form.tsx:65-67）。本证据记录原文并显式写 code=null，不发明 code。"
+  },
+  "vaSignoff": "pending-user-review — ADR-0379 D3: AI 不签 visualAcceptance；本文件只给读数与截图。",
+  "passed": true,
+  "failedAssertions": []
+}

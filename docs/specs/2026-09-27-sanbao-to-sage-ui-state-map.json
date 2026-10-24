@@ -125,8 +125,8 @@
       },
       "electronAcceptance": {
         "not-applicable": 3,
-        "pending": 179,
-        "verified": 24
+        "pending": 168,
+        "verified": 35
       },
       "visualAcceptance": {
         "not-applicable": 3,
@@ -12879,8 +12879,19 @@
           "notApplicableRationale": "空表单：名称、传输类型均为本地未选状态，onClose 是唯一的 prop，表单本身不发起任何读取或写入，因此正常交付路径上没有任何 Host/capability 调用；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-24-o08-mcp-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -12962,8 +12973,19 @@
           "notApplicableRationale": "JSON 默认态：编辑器内容来自本地初始值，切到 JSON 与切回都是 renderer 内切换，不触达 Host；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-24-o08-mcp-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -13045,8 +13067,19 @@
           "notApplicableRationale": "传输菜单展开：stdio/http/sse 三选一是本地枚举，选择本身不产生服务调用；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-24-o08-mcp-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -13128,8 +13161,19 @@
           "notApplicableRationale": "stdio 表单：字段全部是本地输入，参数行与环境行只在本地增删，不触达 Host；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-24-o08-mcp-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -13211,8 +13255,19 @@
           "notApplicableRationale": "http 表单：字段全部是本地输入，不触达 Host；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-24-o08-mcp-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -13294,8 +13349,19 @@
           "notApplicableRationale": "Header 行：键值对在本地列表内增删，不与任何 endpoint 通信；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-24-o08-mcp-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -13377,8 +13443,19 @@
           "notApplicableRationale": "SSE 表单：字段全部是本地输入，不触达 Host；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-24-o08-mcp-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -13460,8 +13537,19 @@
           "notApplicableRationale": "名称预览：serverNamePreview 是纯本地字符串变换（下划线化），无 IO；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-24-o08-mcp-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -13543,8 +13631,19 @@
           "notApplicableRationale": "放弃确认：模态在 renderer 内开合，继续编辑与放弃修改都是本地草稿操作，无写盘也无 Host 调用；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-24-o08-mcp-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -13626,8 +13725,19 @@
           "notApplicableRationale": "stdio 参数行：本地列表增删，不触达 Host；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-24-o08-mcp-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
@@ -13709,8 +13819,19 @@
           "notApplicableRationale": "stdio 环境行：本地列表增删，不触达 Host；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-24-o08-mcp-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-24-o08-mcp-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
