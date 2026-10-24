@@ -120,24 +120,24 @@
         "verified": 40
       },
       "hostIntegration": {
-        "not-applicable": 43,
-        "pending": 162,
+        "not-applicable": 46,
+        "pending": 159,
         "verified": 1
       },
       "electronAcceptance": {
         "not-applicable": 3,
-        "pending": 168,
-        "verified": 35
+        "pending": 165,
+        "verified": 38
       },
       "visualAcceptance": {
         "not-applicable": 3,
-        "pending": 168,
-        "verified": 35
+        "pending": 165,
+        "verified": 38
       },
       "integration": {
-        "integrated": 35,
+        "integrated": 38,
         "not-applicable": 3,
-        "pending": 168
+        "pending": 165
       }
     }
   },
@@ -8335,21 +8335,45 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "The sidebar entry only switches to the local knowledge view; entering reads the knowledge/workspaces slots of GET /.sage/state and the entry itself issues no request. No session/artifact/matter/capability path is triggered."
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-obs02-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-25-obs02-knowledge-visual-evidence.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-25-obs02-knowledge-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-obs02-knowledge-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the sidebar entry reaches the real knowledge page (h1 + tabs), and that page now paints the local knowledge-base rows the state read answers with — proven end to end by knowledge-read-chain.spec.tsx (route → classifyDesktopState → DOM)",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending"
+          "2026-10-25 owner signed visualAcceptance and the host N/A ruling after the signed-in dev reading (knowledge entry + named refresh refusal + restart). electronAcceptance is verified from the same run."
         ]
       }
     },
@@ -10747,21 +10771,45 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "The empty index is the readout.knowledge slot with state=read and bases=[]; the page paints 暂无知识库 and triggers no Host/capability call. The observed unavailable face is distinct from this empty state."
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-obs02-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-25-obs02-knowledge-visual-evidence.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-25-obs02-knowledge-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-obs02-knowledge-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "an empty knowledge index answers the observed empty-list copy; an unreadable one answers the named not-wired reason instead — both halves are asserted in knowledge-read-chain.spec.tsx, so \"none\" and \"cannot read\" cannot collapse into one phrase",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending"
+          "2026-10-25 owner signed visualAcceptance and the host N/A ruling after the signed-in dev reading (readout.knowledge state=read, bases=0, DOM 暂无知识库; the post-restart unavailable face is distinct). electronAcceptance is verified from the same run."
         ]
       }
     },
@@ -10829,22 +10877,47 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "The create dialog is renderer-local state; this observation opened it, read its controls and cancelled without clicking 创建, so POST /.sage/knowledge/bases was not invoked and no Host path was entered."
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-obs02-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-25-obs02-knowledge-visual-evidence.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-25-obs02-knowledge-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-obs02-knowledge-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the create dialog renders the observed shape (0/50 counter, 例如：工程手册 placeholder, user scope selected with its explanation, close/cancel, disabled create); the workspace menu it offers now comes from the same state read, not a fixture name",
           "Escape/mask/focus-return behaviors were not observed and are not assembled",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending"
+          "2026-10-25 owner signed visualAcceptance and the host N/A ruling after the signed-in dev reading (dialog shape, empty-name disabled create, cancel closes). The owner accepted the known keyboard/focus gap: the dialog has no Escape close and no explicit focus return after cancel.",
+          "Known VA boundary accepted by the owner on 2026-10-25: Escape does not close the create dialog and cancel does not explicitly return focus to the trigger; cancel/close remain operable."
         ]
       }
     },
@@ -11080,7 +11153,8 @@
         "blockers": [
           "the list-level filter menu opens from 全部工作区 with 全部工作区 plus the real workspace titles the state read carries; picking updates the trigger text and nothing else",
           "the trigger is a label, not a filter: the knowledge-base list does not narrow by workspace. That matches the observed exit (按钮改名且空态不变) only while the list is empty, so list narrowing is still owed",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending"
+          "hostIntegration/electronAcceptance/visualAcceptance still pending",
+          "2026-10-25 Batch C downgrade: the dev instance cannot create a workspace — POST /.sage/workspace/adopt answers workspace-authority-unavailable and the workspace store is empty. This workspace-dependent state was not observed, so hostIntegration/electronAcceptance/visualAcceptance remain pending."
         ]
       }
     },
@@ -11163,7 +11237,8 @@
         "blockers": [
           "the Repo Wiki default shape renders (heading copy, search, the three filters 全部/已生成/未生成, right-side card/list toggle) and the project column paints the ungenerated rows the state read answers with — proven end to end by knowledge-read-chain.spec.tsx",
           "the sample card with zero metrics is NOT fabricated (metric semantics were unverified)",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending"
+          "hostIntegration/electronAcceptance/visualAcceptance still pending",
+          "2026-10-25 Batch C downgrade: the dev instance cannot create a workspace — POST /.sage/workspace/adopt answers workspace-authority-unavailable and the workspace store is empty. This workspace-dependent state was not observed, so hostIntegration/electronAcceptance/visualAcceptance remain pending."
         ]
       }
     },
@@ -11335,7 +11410,8 @@
         "blockers": [
           "the 卡片/列表 toggle now reaches the rows (data-layout on the list, one-row-per-project styling) instead of moving only its own aria-pressed; jsdom does no layout, so the arrangement itself is the stylesheet rule and is not asserted",
           "the observed list rows are horizontal with 去生成; the metric semantics stay unverified and no metric is fabricated",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending"
+          "hostIntegration/electronAcceptance/visualAcceptance still pending",
+          "2026-10-25 Batch C downgrade: the dev instance cannot create a workspace — POST /.sage/workspace/adopt answers workspace-authority-unavailable and the workspace store is empty. This workspace-dependent state was not observed, so hostIntegration/electronAcceptance/visualAcceptance remain pending."
         ]
       }
     },
@@ -11423,7 +11499,8 @@
         "blockers": [
           "a project row is now the way into its own configuration page: the row title and 去生成 both open it, the directory takes the chosen project's ungenerated state, and the configuration heading names that project",
           "the observed exit is honoured: the top Repo Wiki entry returns to the default 全部/卡片 page and does not keep the earlier list choice",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending"
+          "hostIntegration/electronAcceptance/visualAcceptance still pending",
+          "2026-10-25 Batch C downgrade: the dev instance cannot create a workspace — POST /.sage/workspace/adopt answers workspace-authority-unavailable and the workspace store is empty. This workspace-dependent state was not observed, so hostIntegration/electronAcceptance/visualAcceptance remain pending."
         ]
       }
     },
@@ -14341,7 +14418,8 @@
         "blockers": [
           "the workspace scope shows the 选择工作区 menu and the at-least-one hint with the create button disabled; the menu lists the state read workspaces and Escape closes the menu only",
           "multi-select chip removal and cross-scope retention were not observed",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending"
+          "hostIntegration/electronAcceptance/visualAcceptance still pending",
+          "2026-10-25 Batch C downgrade: the dev instance cannot create a workspace — POST /.sage/workspace/adopt answers workspace-authority-unavailable and the workspace store is empty. This workspace-dependent state was not observed, so hostIntegration/electronAcceptance/visualAcceptance remain pending."
         ]
       }
     },
@@ -14427,7 +14505,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "name plus a picked workspace reaches the observed ready state (button enabled) — ready is NOT created; the create click answers the named refusal; the workspace list uses real workspace titles (the observed paper-plane was a prototype fixture); the real store/create chain needs its own provider ticket (T12); applicationService/hostIntegration/visualAcceptance still pending"
+          "name plus a picked workspace reaches the observed ready state (button enabled) — ready is NOT created; the create click answers the named refusal; the workspace list uses real workspace titles (the observed paper-plane was a prototype fixture); the real store/create chain needs its own provider ticket (T12); applicationService/hostIntegration/visualAcceptance still pending",
+          "2026-10-25 Batch C downgrade: the dev instance cannot create a workspace — POST /.sage/workspace/adopt answers workspace-authority-unavailable and the workspace store is empty. This workspace-dependent state was not observed, so hostIntegration/electronAcceptance/visualAcceptance remain pending."
         ]
       }
     },
@@ -14515,7 +14594,8 @@
         "blockers": [
           "the query narrows the same rows the status filter narrowed (one intersection, not two truths), and a query that misses answers the observed copy 没有匹配的 Repo Wiki 项目 / 尝试调整搜索词或生成状态 verbatim while keeping the query",
           "the no-match phrase is distinct from the no-projects phrase and from the filter-empty phrase; clearing the query restores the rows",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending"
+          "hostIntegration/electronAcceptance/visualAcceptance still pending",
+          "2026-10-25 Batch C downgrade: the dev instance cannot create a workspace — POST /.sage/workspace/adopt answers workspace-authority-unavailable and the workspace store is empty. This workspace-dependent state was not observed, so hostIntegration/electronAcceptance/visualAcceptance remain pending."
         ]
       }
     },
@@ -14603,7 +14683,8 @@
         "blockers": [
           "the 知识卡片 section carries its own configuration copy: the export path .qoder/repowiki/knowledge, and the disabled search relabelled 搜索知识卡片",
           "corrected in this batch: the joint-generation sentence was rendered here too, but the observation says it is NOT in this view — it belongs to the column this section replaces",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending"
+          "hostIntegration/electronAcceptance/visualAcceptance still pending",
+          "2026-10-25 Batch C downgrade: the dev instance cannot create a workspace — POST /.sage/workspace/adopt answers workspace-authority-unavailable and the workspace store is empty. This workspace-dependent state was not observed, so hostIntegration/electronAcceptance/visualAcceptance remain pending."
         ]
       }
     },
@@ -14691,7 +14772,8 @@
         "blockers": [
           "宽阅读视图 now collapses the right configuration column, expands the reading column to the full area (data-wide on the layout) and puts 打开侧边栏 in the top bar; pressing it restores the column",
           "not asserted: shortcut keys and whether the Wiki section obeys the same rule — the observation declines to generalise",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending"
+          "hostIntegration/electronAcceptance/visualAcceptance still pending",
+          "2026-10-25 Batch C downgrade: the dev instance cannot create a workspace — POST /.sage/workspace/adopt answers workspace-authority-unavailable and the workspace store is empty. This workspace-dependent state was not observed, so hostIntegration/electronAcceptance/visualAcceptance remain pending."
         ]
       }
     },

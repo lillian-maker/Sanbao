@@ -95,6 +95,9 @@ const INTEGRATED_BASELINE = [
   'QDR.O08.mcp.discard.open',
   'QDR.O08.mcp.stdio.argument-row',
   'QDR.O08.mcp.stdio.environment-row',
+  'QDR.OBS02.knowledge.entry',
+  'QDR.OBS02.knowledge.empty',
+  'QDR.OBS02.knowledge.create.open',
 ]
 
 test('tracked baseline is exactly 206 rows and the only integrated rows are the ones with an owner signoff', () => {
