@@ -180,6 +180,21 @@ function validateEvidence(issues, row, dimension, options) {
   if (value.status === 'verified' && value.evidenceRefs.length === 0) {
     push(issues, 'verified-without-evidence', stateId, dimension)
   }
+  // ADR-0283 bar for a dimension-level not-applicable. Before this, the only place these two
+  // fields were checked was dimensionSatisfiesCompletion(), which runs solely for rows already
+  // marked integrated — so any pending row could mark a dimension N/A with both fields empty and
+  // the gate stayed silent. A whole-row not-applicable is exempt because there the dimension-level
+  // N/A is derived from the row-level decision, which carries its own tracked ref and rationale.
+  if (value.status === 'not-applicable' && row.delivery?.applicability !== 'not-applicable') {
+    if (typeof value.notApplicableDecisionRef !== 'string' || !value.notApplicableDecisionRef) {
+      push(issues, 'dimension-n-a-without-decision', stateId, dimension)
+    } else if (typeof options.isTrackedEvidence === 'function' && !options.isTrackedEvidence(value.notApplicableDecisionRef)) {
+      push(issues, 'dimension-n-a-with-untracked-decision', stateId, `${dimension}:${value.notApplicableDecisionRef}`)
+    }
+    if (typeof value.notApplicableRationale !== 'string' || !value.notApplicableRationale) {
+      push(issues, 'dimension-n-a-without-rationale', stateId, dimension)
+    }
+  }
   for (const evidence of value.evidenceRefs) {
     if (!evidence || typeof evidence !== 'object') {
       push(issues, 'invalid-evidence', stateId, dimension)

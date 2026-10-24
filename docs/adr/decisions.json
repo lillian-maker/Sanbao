@@ -14403,6 +14403,61 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0399",
+      "title": "ADR-0399 · hostIntegration 的取证判据——一次真实 host 回合证明什么、不证明什么",
+      "status": "accepted（2026-10-24，owner 裁定）",
+      "date": "2026-10-24",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "hostIntegration 记 verified 的前提是一份 sage.host-turn-evidence.v2 且 passed=true，且同时证明同一受控执行连接、回合真的结束、不绕过 main 三件事。",
+          "constraints": [
+            "host.rpcIdEqualsReceiptRequestId === true",
+            "attempt.status === 'succeeded' and durableRun.endReason === 'completed', both required",
+            "send.state === 'accepted' via a main-issued queue or equivalent controlled dispatch"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "host-turn 读数证明执行链路，不证明状态的定义性内容；定义性内容必须另有满足 ADR-0383 D1 五条判据的证据。",
+          "constraints": [
+            "durableAssistant.textLength below the state definition must not close the row",
+            "hostIntegration and applicationService are two facts with two evidences and may not substitute for each other"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "一条读数只支撑一行，且该行 routeRefs 必须包含该回合实际走的 compliant 路由。",
+          "constraints": [
+            "one session/send reading supports send semantics only",
+            "it may not support stream, stop or artifacts rows, each of which needs its own reading"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "provesCurrentHead=false 的读数可以记 verified，但必须在 blocker 写明不证明当前 HEAD。",
+          "constraints": [
+            "clean-worktree rerun is optional tidiness, never a pass bar",
+            "never claim the running bytes are a commit's bytes"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "阴性对照是本维硬要求：具名拒绝、unknown 不重发、迟到结果不覆盖三者至少具其一且有 tracked 证据。",
+          "constraints": [
+            "a success-only reading is not verification"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "本 ADR 只定义判据，不修改矩阵、不产生任何 verified、不关闭任何行。",
+          "constraints": [
+            "the first verified row must come from a separate execution batch after the ruling"
+          ]
+        }
+      ]
     }
   ]
 }

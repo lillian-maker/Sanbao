@@ -382,3 +382,78 @@ test('the tracked matrix no longer claims a verified service over a violation ro
     'the shipped matrix must be clean of this defect',
   )
 })
+
+// Before this control, the ADR-0283 bar on a dimension-level not-applicable was only enforced by
+// dimensionSatisfiesCompletion(), which runs solely for rows already marked integrated. Any pending
+// row could therefore carry `status: not-applicable` with both fields empty and the gate stayed
+// silent. The fixtures below start from a real tracked row that is *not* integrated, so they
+// exercise the state the matrix actually spends almost every row in.
+function pendingRowWithHostNotApplicable(mutate = () => {}) {
+  const matrix = clone()
+  const row = matrix.states.find(item =>
+    item.delivery.integrationStatus !== 'integrated'
+    && item.delivery.applicability !== 'not-applicable'
+    && item.delivery.hostIntegration.status === 'pending')
+  assert.ok(row, 'the tracked matrix must carry a pending hostIntegration row for these fixtures')
+  const host = { status: 'not-applicable', evidenceRefs: [] }
+  mutate(host)
+  row.delivery.hostIntegration = host
+  refreshSummary(matrix)
+  return { matrix, stateId: row.sourceStateId }
+}
+
+test('a pending row cannot mark a dimension not-applicable without a decision ref', () => {
+  const { matrix, stateId } = pendingRowWithHostNotApplicable()
+  const issues = validateMatrix(matrix, { ...options, isTrackedEvidence: () => true })
+  assert.ok(
+    issues.some(issue => issue.stateId === stateId && issue.code === 'dimension-n-a-without-decision'),
+    'a non-integrated row must not mark a dimension N/A with no decision ref',
+  )
+})
+
+test('a pending row cannot mark a dimension not-applicable without a rationale', () => {
+  const { matrix, stateId } = pendingRowWithHostNotApplicable(host => {
+    host.notApplicableDecisionRef = 'docs/adr/ADR-0379.md'
+  })
+  const issues = validateMatrix(matrix, { ...options, isTrackedEvidence: () => true })
+  assert.ok(
+    issues.some(issue => issue.stateId === stateId && issue.code === 'dimension-n-a-without-rationale'),
+    'a non-integrated row must not mark a dimension N/A with an empty rationale',
+  )
+})
+
+test('a pending row cannot cite an untracked decision for a dimension-level N/A', () => {
+  const { matrix, stateId } = pendingRowWithHostNotApplicable(host => {
+    host.notApplicableDecisionRef = 'docs/adr/ADR-0000-untracked-negative-fixture.md'
+    host.notApplicableRationale = 'negative fixture rationale'
+  })
+  const issues = validateMatrix(matrix, {
+    ...options,
+    isTrackedEvidence: gitTrackedEvidenceChecker(repoRoot),
+  })
+  assert.ok(
+    issues.some(issue => issue.stateId === stateId && issue.code === 'dimension-n-a-with-untracked-decision'),
+    'an untracked ref must be named, not silently accepted',
+  )
+})
+
+test('a whole-row not-applicable is exempt: its dimension-level N/A derives from the row decision', () => {
+  const matrix = clone()
+  const row = matrix.states.find(item => item.delivery.applicability === 'not-applicable')
+  assert.ok(row, 'the tracked matrix must carry a whole-row not-applicable row for this fixture')
+  row.delivery.ui = { status: 'not-applicable', evidenceRefs: [] }
+  refreshSummary(matrix)
+  const issues = validateMatrix(matrix, { ...options, isTrackedEvidence: () => true })
+  assert.ok(
+    !issues.some(issue => issue.stateId === row.sourceStateId && issue.code.startsWith('dimension-n-a-')),
+    'a whole-row N/A already carries its decision at the row level and must not be asked twice',
+  )
+})
+
+test('the shipped matrix carries no dimension-level N/A without its ADR-0283 fields', () => {
+  const issues = validateMatrix(baseline, { ...options, isTrackedEvidence: gitTrackedEvidenceChecker(repoRoot) })
+  assert.ok(
+    !issues.some(issue => issue.code.startsWith('dimension-n-a-')),
+    'the shipped matrix must be clean of this defect',
+  )
+})

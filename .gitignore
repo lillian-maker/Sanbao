@@ -127,3 +127,7 @@ packaging/backup/**/*.app/
 # CodeGraph 索引库与本机 daemon 状态。该目录内自带 .gitignore 只覆盖 *.db/*.log 等，
 # `.gitignore` 自身与 `daemon.pid`/`daemon.sock` 仍会暴露，故整目录排除。
 .codegraph/
+# graphify 的本地抓取缓存与图谱产物。仓库根那条（`*` 默认忽略）天然生效，
+# 但 `!apps/**` 白名单会把 apps 下的同名目录整棵放回来，故这条必须显式写。
+# 它是可重建的本机索引，不是产品源码；留着会让工作树常驻一个未跟踪目录。
+graphify-out/
