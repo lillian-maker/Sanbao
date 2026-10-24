@@ -4,7 +4,7 @@
  *  未接线 state; the profile pane keeps only real identity facts and the real login/logout act. */
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
@@ -12,7 +12,7 @@ import type { DevicePreferencesController } from '../../src/product/app/desktop/
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
 
-beforeAll(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true })
+beforeEach(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true })
 
 afterEach(() => {
   let cleanup = cleanups.pop()

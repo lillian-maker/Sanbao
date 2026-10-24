@@ -5,7 +5,7 @@
  *  the voice word draft saves through the supplied settings controller (POST /.sage/settings). */
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
-import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { GENERAL_SETTINGS_DEFAULTS } from '../../src/appservice/contracts.js'
 import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
@@ -15,7 +15,7 @@ import type { SettingsController, SettingsRead } from '../../src/product/app/des
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
 
-beforeAll(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true })
+beforeEach(() => { (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true })
 
 afterEach(() => {
   let cleanup = cleanups.pop()
