@@ -3,11 +3,11 @@
   "kind": "sage.models-visual-readings.v1",
   "recordedBy": "apps/sage-shell/scripts/capture-models-visual.mjs",
   "spec": "docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md",
-  "capturedAt": "2026-10-24T11:48:48.396Z",
+  "capturedAt": "2026-10-24T12:54:11.243Z",
   "port": 9222,
   "target": {
     "url": "dsh-app://app/index.html",
-    "id": "297B166F817C6DE45BD621A95D93CCE8"
+    "id": "825DC88D1EF3E6A0584A676DA01D7178"
   },
   "auth": {
     "status": 200,
@@ -21,15 +21,15 @@
     },
     "achieved": [
       1270,
-      914
+      916
     ],
     "workArea": {
       "width": 1680,
-      "height": 946
+      "height": 948
     },
     "measured": {
       "iw": 1270,
-      "ih": 914,
+      "ih": 916,
       "dpr": 2
     }
   },
@@ -92,7 +92,8 @@
       "style": {
         "outlineWidth": "2px",
         "outlineStyle": "solid"
-      }
+      },
+      "inPane": true
     },
     {
       "label": "实例 API Key 输入",
@@ -106,7 +107,8 @@
       "style": {
         "outlineWidth": "2px",
         "outlineStyle": "solid"
-      }
+      },
+      "inPane": true
     },
     {
       "label": "收起侧栏",
@@ -120,7 +122,8 @@
       "style": {
         "outlineWidth": "2px",
         "outlineStyle": "solid"
-      }
+      },
+      "inPane": false
     },
     {
       "label": "编程",
@@ -134,7 +137,8 @@
       "style": {
         "outlineWidth": "2px",
         "outlineStyle": "solid"
-      }
+      },
+      "inPane": false
     },
     {
       "label": "通用",
@@ -148,7 +152,8 @@
       "style": {
         "outlineWidth": "2px",
         "outlineStyle": "solid"
-      }
+      },
+      "inPane": false
     },
     {
       "label": "新任务",
@@ -162,7 +167,8 @@
       "style": {
         "outlineWidth": "2px",
         "outlineStyle": "solid"
-      }
+      },
+      "inPane": false
     },
     {
       "label": "搜索",
@@ -176,7 +182,8 @@
       "style": {
         "outlineWidth": "2px",
         "outlineStyle": "solid"
-      }
+      },
+      "inPane": false
     },
     {
       "label": "新建工作区",
@@ -190,7 +197,8 @@
       "style": {
         "outlineWidth": "2px",
         "outlineStyle": "solid"
-      }
+      },
+      "inPane": false
     },
     {
       "label": "工作区",
@@ -204,56 +212,61 @@
       "style": {
         "outlineWidth": "2px",
         "outlineStyle": "solid"
-      }
+      },
+      "inPane": false
     },
     {
       "label": "专家",
       "tag": "button",
       "rect": {
         "x": 13,
-        "y": 562,
+        "y": 564,
         "width": 201,
         "height": 41
       },
       "style": {
         "outlineWidth": "2px",
         "outlineStyle": "solid"
-      }
+      },
+      "inPane": false
     },
     {
       "label": "知识中心",
       "tag": "button",
       "rect": {
         "x": 13,
-        "y": 603,
+        "y": 605,
         "width": 201,
         "height": 41
       },
       "style": {
         "outlineWidth": "2px",
         "outlineStyle": "solid"
-      }
+      },
+      "inPane": false
     },
     {
       "label": "站点",
       "tag": "button",
       "rect": {
         "x": 13,
-        "y": 644,
+        "y": 646,
         "width": 201,
         "height": 41
       },
       "style": {
         "outlineWidth": "2px",
         "outlineStyle": "solid"
-      }
+      },
+      "inPane": false
     }
   ],
   "keyboard": {
     "dialogOpened": true,
+    "dialogHasFocusBeforeEscape": true,
     "afterEscape": {
       "stillOnModels": true,
-      "dialogStillOpen": true
+      "dialogStillOpen": false
     }
   },
   "reflow": {
@@ -270,14 +283,14 @@
   "navigation": {},
   "screenshots": [
     {
-      "name": "sage-settings-models-default-1270x914@2x.png",
+      "name": "sage-settings-models-default-1270x916@2x.png",
       "width": 2540,
-      "height": 1828
+      "height": 1832
     },
     {
-      "name": "sage-settings-models-focus-1270x914@2x.png",
+      "name": "sage-settings-models-focus-1270x916@2x.png",
       "width": 2540,
-      "height": 1828
+      "height": 1832
     },
     {
       "name": "sage-settings-models-320.png",
@@ -312,14 +325,19 @@
       "detail": "all inside"
     },
     {
+      "id": "theme-attributes-present",
+      "ok": true,
+      "detail": "requested=system effective=light density=comfortable"
+    },
+    {
       "id": "focus-order-not-empty",
       "ok": true,
-      "detail": "12 stops"
+      "detail": "12 stops; 2 inside the models pane"
     },
     {
       "id": "models-pane-has-focusable-controls",
       "ok": true,
-      "detail": "contrast: the 常规 pane asserts exactly 0 focusable descendants (ADR-0385 D1)"
+      "detail": "2 in-pane stops; contrast: the 常规 pane asserts exactly 0 focusable descendants (ADR-0385 D1)"
     },
     {
       "id": "escape-keeps-pane",
@@ -327,9 +345,24 @@
       "detail": "stillOnModels=true"
     },
     {
+      "id": "escape-closes-dialog",
+      "ok": true,
+      "detail": "dialogOpened=true focusWasInDialog=true dialogStillOpen=false"
+    },
+    {
+      "id": "escape-probe-was-armed",
+      "ok": true,
+      "detail": "focus inside dialog before the key: true"
+    },
+    {
       "id": "320-no-horizontal-overflow",
       "ok": true,
       "detail": "documentElement 320, body 320"
+    },
+    {
+      "id": "every-closable-row-was-walked",
+      "ok": true,
+      "detail": "all closable rows have an observed walk"
     }
   ],
   "rows": [
@@ -337,13 +370,15 @@
       "id": "QDR.P06.settings.models.entry",
       "requiresAuth": false,
       "needs": "the entry is a navigation button; reaching the pane is the whole definition",
+      "triggerObserved": true,
       "closableThisRun": true,
-      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+      "reason": "unsigned run: this row's own trigger was walked and observed"
     },
     {
       "id": "QDR.P06.settings.models.default",
       "requiresAuth": true,
       "needs": "the default view lists the configured routes",
+      "triggerObserved": null,
       "closableThisRun": false,
       "reason": "unsigned run: the definition needs configured-route data, which this run never reached — recorded as refusal-state-only"
     },
@@ -351,20 +386,23 @@
       "id": "QDR.P06.settings.models.add.default",
       "requiresAuth": false,
       "needs": "the add form opens empty; no request is involved",
+      "triggerObserved": true,
       "closableThisRun": true,
-      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+      "reason": "unsigned run: this row's own trigger was walked and observed"
     },
     {
       "id": "QDR.P06.settings.models.provider.open",
       "requiresAuth": false,
       "needs": "the provider menu is a local enumeration",
+      "triggerObserved": true,
       "closableThisRun": true,
-      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+      "reason": "unsigned run: this row's own trigger was walked and observed"
     },
     {
       "id": "QDR.P06.settings.models.add.deepseek",
       "requiresAuth": true,
       "needs": "the DeepSeek card reads the live checklist",
+      "triggerObserved": null,
       "closableThisRun": false,
       "reason": "unsigned run: the definition needs configured-route data, which this run never reached — recorded as refusal-state-only"
     },
@@ -372,6 +410,7 @@
       "id": "QDR.P06.settings.models.deepseek.models.open",
       "requiresAuth": true,
       "needs": "the model list comes from saved provider models",
+      "triggerObserved": null,
       "closableThisRun": false,
       "reason": "unsigned run: the definition needs configured-route data, which this run never reached — recorded as refusal-state-only"
     },
@@ -379,43 +418,248 @@
       "id": "QDR.P06.settings.models.deepseek.type.open",
       "requiresAuth": false,
       "needs": "the API-type menu is a local enumeration",
-      "closableThisRun": true,
-      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+      "triggerObserved": false,
+      "closableThisRun": false,
+      "reason": "unsigned run: this row's trigger was NOT walked — a page visit does not stand in for it (ADR-0383 D1.2)"
     },
     {
       "id": "QDR.P06.settings.models.discard.open",
       "requiresAuth": false,
       "needs": "the discard confirmation opens over a local draft",
-      "closableThisRun": true,
-      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+      "triggerObserved": false,
+      "closableThisRun": false,
+      "reason": "unsigned run: this row's trigger was NOT walked — a page visit does not stand in for it (ADR-0383 D1.2)"
     },
     {
       "id": "QDR.P06.settings.models.add.openai-compatible",
       "requiresAuth": false,
       "needs": "the compatible form opens empty",
-      "closableThisRun": true,
-      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+      "triggerObserved": false,
+      "closableThisRun": false,
+      "reason": "unsigned run: this row's trigger was NOT walked — a page visit does not stand in for it (ADR-0383 D1.2)"
     },
     {
       "id": "QDR.P06.settings.models.openai-compatible.api-type.open",
       "requiresAuth": false,
       "needs": "the API-type menu is a local enumeration",
-      "closableThisRun": true,
-      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+      "triggerObserved": false,
+      "closableThisRun": false,
+      "reason": "unsigned run: this row's trigger was NOT walked — a page visit does not stand in for it (ADR-0383 D1.2)"
     },
     {
       "id": "QDR.P06.settings.models.add.anthropic-compatible",
       "requiresAuth": false,
       "needs": "the compatible form opens empty",
-      "closableThisRun": true,
-      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+      "triggerObserved": false,
+      "closableThisRun": false,
+      "reason": "unsigned run: this row's trigger was NOT walked — a page visit does not stand in for it (ADR-0383 D1.2)"
     }
   ],
   "theme": {
-    "requested": null,
-    "effective": null,
-    "density": null,
-    "rowGap": null
+    "node": "documentElement",
+    "requested": "system",
+    "effective": "light",
+    "density": "comfortable",
+    "rowGap": null,
+    "bodyBackground": "rgb(249, 249, 249)"
   },
-  "authNote": "signed out (auth=signed-out); 8 of 11 rows are observable without an identity. The rest were only seen in their refusal face and must not be closed from this run."
+  "themeIsRealReading": true,
+  "focusInPane": [
+    {
+      "label": "添加模型",
+      "tag": "button",
+      "rect": {
+        "x": 1080,
+        "y": 34,
+        "width": 90,
+        "height": 30
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      },
+      "inPane": true
+    },
+    {
+      "label": "实例 API Key 输入",
+      "tag": "input",
+      "rect": {
+        "x": 508,
+        "y": 252,
+        "width": 641,
+        "height": 32
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      },
+      "inPane": true
+    }
+  ],
+  "focusLeftPaneAt": 2,
+  "walks": [
+    {
+      "row": "QDR.P06.settings.models.add.default",
+      "trigger": "从模型空列表点击添加模型；未修改时取消直接返回",
+      "observed": true,
+      "facts": {
+        "dialogPresent": true,
+        "title": "添加模型",
+        "fieldCount": 4,
+        "cancelButtonFound": true,
+        "afterCancel": {
+          "dialogStillOpen": false,
+          "stillOnModels": true
+        }
+      }
+    },
+    {
+      "row": "QDR.P06.settings.models.provider.open",
+      "trigger": "打开默认添加模型表单的供应商菜单",
+      "observed": true,
+      "facts": {
+        "open": true,
+        "role": "listbox",
+        "groupCount": 3,
+        "groups": [
+          "推荐",
+          "更多",
+          "自定义"
+        ],
+        "entryCount": 17,
+        "escapeClosed": true
+      }
+    },
+    {
+      "row": "QDR.P06.settings.models.deepseek.type.open",
+      "trigger": "在 DeepSeek 添加表单打开类型菜单，Escape 关闭并返回触发器",
+      "observed": false,
+      "facts": {
+        "providerStep": {
+          "ok": false,
+          "step": "provider-listbox-never-rendered",
+          "diagnosis": {
+            "triggerPresent": true,
+            "ariaExpanded": "false",
+            "ariaControls": null,
+            "optionListsRendered": [],
+            "modalPresent": true,
+            "modalTitle": "添加模型",
+            "providerTriggers": 1,
+            "valueText": "阿里云百炼 - 中国",
+            "activeElement": "供应商"
+          }
+        }
+      }
+    },
+    {
+      "row": "QDR.P06.settings.models.add.openai-compatible",
+      "trigger": "供应商菜单里选择 OpenAI Compatible，进入兼容表单",
+      "observed": false,
+      "facts": {
+        "providerStep": {
+          "ok": false,
+          "step": "provider-listbox-never-rendered",
+          "diagnosis": {
+            "triggerPresent": true,
+            "ariaExpanded": "false",
+            "ariaControls": null,
+            "optionListsRendered": [],
+            "modalPresent": true,
+            "modalTitle": "添加模型",
+            "providerTriggers": 1,
+            "valueText": "阿里云百炼 - 中国",
+            "activeElement": "供应商"
+          }
+        },
+        "dialogPresent": true,
+        "hasApiTypeTrigger": false,
+        "apiTypeValue": null
+      }
+    },
+    {
+      "row": "QDR.P06.settings.models.openai-compatible.api-type.open",
+      "trigger": "在 OpenAI Compatible 表单点击 API 类型，Escape 返回并保持值",
+      "observed": false,
+      "facts": {
+        "providerStep": {
+          "ok": false,
+          "step": "provider-listbox-never-rendered",
+          "diagnosis": {
+            "triggerPresent": true,
+            "ariaExpanded": "false",
+            "ariaControls": null,
+            "optionListsRendered": [],
+            "modalPresent": true,
+            "modalTitle": "添加模型",
+            "providerTriggers": 1,
+            "valueText": "阿里云百炼 - 中国",
+            "activeElement": "供应商"
+          }
+        }
+      }
+    },
+    {
+      "row": "QDR.P06.settings.models.add.anthropic-compatible",
+      "trigger": "通过供应商菜单切换 Anthropic Compatible",
+      "observed": false,
+      "facts": {
+        "providerStep": {
+          "ok": false,
+          "step": "provider-listbox-never-rendered",
+          "diagnosis": {
+            "triggerPresent": true,
+            "ariaExpanded": "false",
+            "ariaControls": null,
+            "optionListsRendered": [],
+            "modalPresent": true,
+            "modalTitle": "添加模型",
+            "providerTriggers": 1,
+            "valueText": "阿里云百炼 - 中国",
+            "activeElement": "供应商"
+          }
+        },
+        "dialogPresent": true,
+        "providerValue": "阿里云百炼 - 中国",
+        "hasApiTypeTrigger": false
+      }
+    },
+    {
+      "row": "QDR.P06.settings.models.discard.open",
+      "trigger": "改供应商后点击取消，出现放弃确认；继续编辑可返回",
+      "observed": false,
+      "facts": {
+        "defaultProvider": "阿里云百炼 - 中国",
+        "providerChanged": false,
+        "providerAfter": "阿里云百炼 - 中国",
+        "changeStep": {
+          "ok": false,
+          "step": "provider-listbox-never-rendered",
+          "diagnosis": {
+            "triggerPresent": true,
+            "ariaExpanded": "false",
+            "optionListsRendered": [],
+            "modalPresent": true,
+            "providerTriggers": 1
+          }
+        },
+        "cancelClicked": true,
+        "appeared": false,
+        "label": null,
+        "buttons": [],
+        "continuedEditing": false,
+        "backInForm": false
+      }
+    },
+    {
+      "row": "QDR.P06.settings.models.entry",
+      "trigger": "从设置总入口查看「模型」导航项",
+      "observed": true,
+      "facts": {
+        "heading": "模型",
+        "addButtonPresent": true
+      }
+    }
+  ],
+  "authNote": "signed out (auth=signed-out); 3 of 11 rows are observable without an identity. The rest were only seen in their refusal face and must not be closed from this run."
 }
