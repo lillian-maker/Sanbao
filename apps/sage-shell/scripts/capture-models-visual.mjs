@@ -31,6 +31,7 @@ const value = (name, fallback) => {
 }
 const PORT = value('--port', process.env.SAGE_CDP_PORT ?? '9463')
 const INSPECT_PORT = value('--inspect-port', process.env.SAGE_DEV_INSPECT_PORT ?? '9229')
+const REQUIRE_LOGIN_SECONDS = Number(value('--require-login', '0'))
 const OUT = value('--out', join(SAGE_ROOT, 'assets', 'sage-reference', 'screenshots', '2026-10-24-p06-models'))
 const REQUESTED_CONTENT = { width: 1270, height: 919 }
 
@@ -165,20 +166,38 @@ const report = {
 report.capturedAt = await evaluate('new Date().toISOString()')
 
 // ---- 0. auth state first: it decides which rows this run can close ----
-report.auth = await evaluate(`(async () => {
+const readAuth = () => evaluate(`(async () => {
   try {
     const response = await fetch('dsh-app://app/.sage/bootstrap', { cache: 'no-store' })
     const body = await response.json()
     return { status: response.status, auth: body?.auth?.status ?? null, runtime: body?.runtime?.status ?? null }
   } catch (error) { return { status: null, auth: null, error: String(error) } }
 })()`)
-const signedIn = report.auth.auth === 'signed-in'
+report.auth = await readAuth()
+let signedIn = report.auth.auth === 'signed-in'
+if (!signedIn && Number.isFinite(REQUIRE_LOGIN_SECONDS) && REQUIRE_LOGIN_SECONDS > 0) {
+  console.log(`capture-models-visual: waiting up to ${REQUIRE_LOGIN_SECONDS}s for a signed-in session…`)
+  const end = Date.now() + REQUIRE_LOGIN_SECONDS * 1000
+  while (Date.now() < end) {
+    await new Promise(resolve => setTimeout(resolve, 1000))
+    try {
+      report.auth = await readAuth()
+    } catch (error) {
+      instrumentError(`--require-login: page link lost while waiting for login (${error.message}); log in first, then rerun`)
+    }
+    if (report.auth.auth === 'signed-in') { signedIn = true; break }
+  }
+  if (!signedIn) instrumentError(`--require-login: no signed-in session after ${REQUIRE_LOGIN_SECONDS}s (last auth=${report.auth.auth})`)
+}
 
 // ---- 1. navigate to the models pane with real clicks ----
 await pageSocket.send('Runtime.enable')
 await pageSocket.send('Page.enable')
 await waitFor("document.querySelector('#sage-desktop-root')?.dataset.sageDesktopMounted === 'true'", 'desktop mounted')
-await click('button[aria-label="账号与设置"]')
+// The account button toggles its menu. Clicking it while the menu is already open closes it and
+// the next wait times out — which is exactly what happened after a diagnostic click left it open.
+const accountMenuAlreadyOpen = await evaluate(`!!document.querySelector('[role=menu][aria-label="账号菜单"]')`)
+if (accountMenuAlreadyOpen !== true) await click('button[aria-label="账号与设置"]')
 await waitFor("!!document.querySelector('[role=menu][aria-label=\"账号菜单\"]')", 'account menu open')
 await click('button[aria-label="账号与设置页"]')
 await waitFor("!!document.querySelector('nav[aria-label=\"设置导航\"]')", 'settings nav')
@@ -835,6 +854,154 @@ await walk('QDR.P06.settings.models.discard.open', '改供应商后点击取消�
   }
 })
 
+// Shared reader for the DeepSeek "选择模型" menu. Opening it triggers an asynchronous catalog
+// read, so the first frame is a disabled "模型目录读取中…" row; poll until that row resolves.
+const readModelMenu = () => evaluate(`(() => {
+  const list = document.querySelector('#models-models-options')
+  if (list === null) return { open: false }
+  const entries = [...list.querySelectorAll('[role=menuitemcheckbox]')].map(node => ({
+    text: (node.textContent ?? '').trim(),
+    checked: node.getAttribute('aria-checked') === 'true',
+    disabled: node.disabled === true,
+  }))
+  const ignored = new Set(['全选', '模型目录读取中…', '模型目录读取失败'])
+  return {
+    open: true,
+    role: list.getAttribute('role'),
+    label: list.getAttribute('aria-label'),
+    entries,
+    entryCount: entries.filter(entry => !ignored.has(entry.text)).length,
+    catalogCount: entries.filter(entry => !ignored.has(entry.text)).length,
+    catalogUnavailable: entries.some(entry => entry.text === '模型目录读取失败'),
+    catalogLoading: entries.some(entry => entry.text === '模型目录读取中…'),
+    selectedBefore: entries.filter(entry => entry.checked).length,
+  }
+})()`)
+const waitModelMenu = async (timeoutMs = 8000) => {
+  const end = Date.now() + timeoutMs
+  let menu = await readModelMenu()
+  while (Date.now() < end && menu.open === true && menu.catalogLoading === true) {
+    await new Promise(resolve => setTimeout(resolve, 150))
+    menu = await readModelMenu()
+  }
+  return menu
+}
+
+// --- row: models.default (signed-in empty-list state) ---
+await walk('QDR.P06.settings.models.default', '进入设置 → 模型，等已配置模型列表读取稳定；空列表是默认态', async () => {
+  await closeAnyDialog()
+  await waitForModal(false, 'closed-before-default-read')
+  // The UI paints the same empty paragraph while the first read is in flight, so the paragraph
+  // alone cannot prove "read succeeded with zero routes". Ask the registered route directly and
+  // poll until it answers; the row's definition is the empty list, not a loading placeholder.
+  let read = { state: null }
+  const end = Date.now() + 8000
+  while (Date.now() < end && read.state === null) {
+    read = await evaluate(`(async () => {
+      try {
+        const response = await fetch('dsh-app://app/.sage/model-config', {
+          method: 'POST', headers: { 'content-type': 'application/json' },
+          body: JSON.stringify({ action: 'list' }), cache: 'no-store',
+        })
+        const body = await response.json()
+        return { status: response.status, state: body?.state ?? null, code: body?.code ?? null,
+          routeCount: Array.isArray(body?.routes) ? body.routes.length : null }
+      } catch (error) { return { status: null, state: null, error: String(error) } }
+    })()`)
+    if (read.state === null) await new Promise(resolve => setTimeout(resolve, 150))
+  }
+  const dom = await evaluate(`(() => {
+    const pane = document.querySelector('section[aria-label="模型"]')
+    const list = pane?.querySelector('ul[aria-label="已配置模型"]')
+    const empty = pane?.querySelector('.settings-models-empty')
+    return { listRows: list === null ? 0 : list.querySelectorAll('li').length,
+      emptyText: empty?.textContent?.trim() ?? null,
+      heading: pane?.querySelector('h2')?.textContent ?? null }
+  })()`)
+  const shot = await screenshotTo(`sage-settings-models-default-signed-in-${metrics.iw}x${metrics.ih}@${metrics.dpr}x.png`)
+  const configuredRoutesPresent = (read.routeCount ?? 0) > 0 || dom.listRows > 0
+  return {
+    observed: signedIn && read.state === 'read' && configuredRoutesPresent === false
+      && dom.emptyText === '暂无自定义模型，点击添加模型开始使用',
+    facts: { signedIn, read, ...dom, configuredRoutesPresent, screenshot: shot.name },
+  }
+})
+
+// --- row: models.add.deepseek (signed-in catalog; nothing saved) ---
+await walk('QDR.P06.settings.models.add.deepseek', '打开添加表单 → 供应商选 DeepSeek；模型清单来自 catalog，未保存', async () => {
+  const opened = await openAddForm()
+  if (opened.ok !== true) return { observed: false, facts: { formStep: opened } }
+  const picked = await openFormAndPickProviderSilent('DeepSeek')
+  if (picked.ok !== true) return { observed: false, facts: { providerStep: picked } }
+  const form = await evaluate(`(() => {
+    const modal = document.querySelector('.settings-modal')
+    return {
+      dialogPresent: modal !== null,
+      providerValue: modal?.querySelector('[data-models-select="provider"] .settings-models-select-value')?.textContent ?? null,
+      typeValue: modal?.querySelector('[data-models-select="type"] .settings-models-select-value')?.textContent ?? null,
+      hasModelsTrigger: modal?.querySelector('[data-models-select="models"] button[role=combobox]') !== null,
+      apiKeyPresent: modal?.querySelector('input[aria-label="API Key"]') !== null,
+    }
+  })()`)
+  const opener = await openCombobox('[data-models-select="models"]', 'models-models-options')
+  if (opener.ok !== true) return { observed: false, facts: { form, opener } }
+  const menu = await waitModelMenu()
+  if (menu.open !== true || menu.catalogUnavailable === true || menu.catalogCount < 1) {
+    return { observed: false, facts: { form, opener, menu, blockedReason: menu.catalogUnavailable ? 'catalog-unavailable' : 'catalog-empty' } }
+  }
+  // The product currently pre-checks the whole catalog when the menu opens. That is a real product
+  // fact, not the observed row state; record it before clearing with the real 全选 control.
+  const cleared = menu.selectedBefore > 0
+    ? await clickByText('#models-models-options', '全选', 'button')
+    : { ok: true, skipped: 'nothing-selected' }
+  await frame()
+  const after = await evaluate(`(() => {
+    const list = document.querySelector('#models-models-options')
+    const entries = list === null ? [] : [...list.querySelectorAll('[role=menuitemcheckbox]')]
+    return { selectedAfter: entries.filter(node => node.getAttribute('aria-checked') === 'true').length,
+      menuOpen: list !== null, dialogStillOpen: document.querySelector('.settings-modal') !== null }
+  })()`)
+  const shot = await screenshotTo(`sage-settings-models-add-deepseek-model-menu-${metrics.iw}x${metrics.ih}@${metrics.dpr}x.png`)
+  // Close the menu, keep the dialog for the next walk to reuse or close.
+  await evaluate(`document.querySelector('[data-models-select="models"] button[role=combobox]')?.focus()`)
+  await pressKey('Escape', 'Escape', 27)
+  await frame()
+  return {
+    observed: picked.ok === true && form.dialogPresent === true && form.providerValue === 'DeepSeek'
+      && form.typeValue === '按量付费' && form.hasModelsTrigger === true && form.apiKeyPresent === true
+      && menu.catalogCount > 0 && after.selectedAfter === 0,
+    facts: { form, opener, menu, cleared, ...after, screenshot: shot.name },
+  }
+})
+
+// --- row: models.deepseek.models.open (menu Escape returns to its trigger) ---
+await walk('QDR.P06.settings.models.deepseek.models.open', 'DeepSeek 表单打开模型菜单；Escape 关闭并返回触发器', async () => {
+  const opened = await openAddForm()
+  if (opened.ok !== true) return { observed: false, facts: { formStep: opened } }
+  const picked = await openFormAndPickProviderSilent('DeepSeek')
+  if (picked.ok !== true) return { observed: false, facts: { providerStep: picked } }
+  const opener = await openCombobox('[data-models-select="models"]', 'models-models-options')
+  if (opener.ok !== true) return { observed: false, facts: { opener } }
+  const menu = await waitModelMenu()
+  const shot = await screenshotTo(`sage-settings-models-deepseek-models-open-${metrics.iw}x${metrics.ih}@${metrics.dpr}x.png`)
+  await evaluate(`document.querySelector('[data-models-select="models"] button[role=combobox]')?.focus()`)
+  await pressKey('Escape', 'Escape', 27)
+  await frame()
+  const after = await evaluate(`(() => {
+    const trigger = document.querySelector('[data-models-select="models"] button[role=combobox]')
+    return { menuClosed: document.querySelector('#models-models-options') === null,
+      dialogStillOpen: document.querySelector('.settings-modal') !== null,
+      focusReturned: trigger !== null && document.activeElement === trigger }
+  })()`)
+  return {
+    observed: picked.ok === true && menu.open === true && menu.entryCount >= 1
+      && menu.entries.filter(entry => !['全选', '模型目录读取中…', '模型目录读取失败'].includes(entry.text))
+        .every(entry => entry.text.length > 0)
+      && after.menuClosed === true && after.dialogStillOpen === true && after.focusReturned === true,
+    facts: { picked, opener, menu, ...after, screenshot: shot.name },
+  }
+})
+
 // --- row: models.entry (reaching the pane at all is the definition) ---
 walks.push({
   row: 'QDR.P06.settings.models.entry',
@@ -851,6 +1018,13 @@ await evaluate(`(() => {
   return true
 })()`)
 await frame()
+// Return to the desktop so the next capture script can start from the same signed-in instance.
+// A missing control is a recorded fact, not a failure: the next script can always relaunch.
+const returned = await clickSafe('button[aria-label="返回应用"]')
+await frame()
+await new Promise(resolve => setTimeout(resolve, 300))
+report.returnedToDesktop = returned.ok === true
+  && await evaluate(`document.querySelector('#sage-desktop-root')?.dataset.sageDesktopMounted === 'true'`)
 report.walks = walks
 
 // ---- 8. the eleven rows and what this run can honestly close ----
@@ -859,11 +1033,11 @@ report.walks = walks
 //                     the refusal face, so it is recorded as refusal-state-only, never closed.
 const ROW_INTENT = [
   { id: 'QDR.P06.settings.models.entry', requiresAuth: false, needs: 'the entry is a navigation button; reaching the pane is the whole definition' },
-  { id: 'QDR.P06.settings.models.default', requiresAuth: true, needs: 'the default view lists the configured routes' },
+  { id: 'QDR.P06.settings.models.default', requiresAuth: true, needs: 'the default view is the empty-list state when no routes are configured; a populated list is a different state' },
   { id: 'QDR.P06.settings.models.add.default', requiresAuth: false, needs: 'the add form opens empty; no request is involved' },
   { id: 'QDR.P06.settings.models.provider.open', requiresAuth: false, needs: 'the provider menu is a local enumeration' },
   { id: 'QDR.P06.settings.models.add.deepseek', requiresAuth: true, needs: 'the DeepSeek card reads the live checklist' },
-  { id: 'QDR.P06.settings.models.deepseek.models.open', requiresAuth: true, needs: 'the model list comes from saved provider models' },
+  { id: 'QDR.P06.settings.models.deepseek.models.open', requiresAuth: true, needs: 'the model list comes from the installed DeepSeek catalog, not saved routes' },
   { id: 'QDR.P06.settings.models.deepseek.type.open', requiresAuth: false, needs: 'the 类型 menu is a local enumeration' },
   { id: 'QDR.P06.settings.models.discard.open', requiresAuth: false, needs: 'the discard confirmation opens over a local draft' },
   { id: 'QDR.P06.settings.models.add.openai-compatible', requiresAuth: false, needs: 'the compatible form opens empty' },
@@ -890,9 +1064,22 @@ report.rows = ROW_INTENT.map(intent => {
           : 'unsigned run: this row\'s trigger was NOT walked — a page visit does not stand in for it (ADR-0383 D1.2)',
   }
 })
+const walkedCount = report.rows.filter(row => row.triggerObserved === true).length
+const closableCount = report.rows.filter(row => row.closableThisRun === true).length
+report.walkCoverage = { walked: walkedCount, total: report.rows.length, closable: closableCount }
 report.authNote = signedIn
-  ? 'signed in; every row intent is observable in this run'
-  : `signed out (auth=${report.auth.auth}); ${report.rows.filter(row => row.closableThisRun).length} of ${report.rows.length} rows are observable without an identity. The rest were only seen in their refusal face and must not be closed from this run.`
+  ? `signed in (auth=${report.auth.auth}); ${walkedCount} of ${report.rows.length} row intents have an observed walk; ${closableCount} are closable from this run. Rows without an observed walk were not closed.`
+  : `signed out (auth=${report.auth.auth}); ${walkedCount} of ${report.rows.length} row intents have an observed walk; ${closableCount} are closable without an identity. The rest were only seen in their refusal face and must not be closed from this run.`
+if (signedIn) {
+  // A signed-in run is the only one that can close all eleven rows, so it must actually walk all
+  // eleven. The old note claimed this unconditionally; a missing walk would have been silent.
+  report.assertions.push({
+    id: 'row-intent-walk-coverage',
+    ok: report.rows.every(row => row.triggerObserved === true),
+    detail: `${walkedCount}/${report.rows.length} walked; missing: ${report.rows
+      .filter(row => row.triggerObserved !== true).map(row => row.id).join(', ') || 'none'}`,
+  })
+}
 
 // The closable claim must be backed by a walk that ran and observed. A row marked closable with no
 // observed walk is exactly the defect this revision exists to prevent, so it is asserted, not

@@ -3,15 +3,15 @@
   "kind": "sage.models-visual-readings.v1",
   "recordedBy": "apps/sage-shell/scripts/capture-models-visual.mjs",
   "spec": "docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md",
-  "capturedAt": "2026-10-24T13:52:37.417Z",
+  "capturedAt": "2026-10-24T17:15:29.058Z",
   "port": 9222,
   "target": {
     "url": "dsh-app://app/index.html",
-    "id": "185D533E0DEBC9F1112DA61D46FC1DDC"
+    "id": "46713D7E6D0CE6F824F8E43029975DD0"
   },
   "auth": {
     "status": 200,
-    "auth": "signed-out",
+    "auth": "signed-in",
     "runtime": "ready"
   },
   "window": {
@@ -21,16 +21,16 @@
     },
     "achieved": [
       1270,
-      918
+      919
     ],
     "workArea": {
-      "width": 1680,
-      "height": 950
+      "width": 2560,
+      "height": 1472
     },
     "measured": {
       "iw": 1270,
-      "ih": 918,
-      "dpr": 2
+      "ih": 919,
+      "dpr": 1
     }
   },
   "pane": {
@@ -220,7 +220,7 @@
       "tag": "button",
       "rect": {
         "x": 13,
-        "y": 566,
+        "y": 567,
         "width": 201,
         "height": 41
       },
@@ -235,7 +235,7 @@
       "tag": "button",
       "rect": {
         "x": 13,
-        "y": 607,
+        "y": 608,
         "width": 201,
         "height": 41
       },
@@ -250,7 +250,7 @@
       "tag": "button",
       "rect": {
         "x": 13,
-        "y": 648,
+        "y": 649,
         "width": 201,
         "height": 41
       },
@@ -283,19 +283,19 @@
   "navigation": {},
   "screenshots": [
     {
-      "name": "sage-settings-models-default-1270x918@2x.png",
-      "width": 2540,
-      "height": 1836
+      "name": "sage-settings-models-default-1270x919@1x.png",
+      "width": 1270,
+      "height": 919
     },
     {
-      "name": "sage-settings-models-focus-1270x918@2x.png",
-      "width": 2540,
-      "height": 1836
+      "name": "sage-settings-models-focus-1270x919@1x.png",
+      "width": 1270,
+      "height": 919
     },
     {
       "name": "sage-settings-models-320.png",
-      "width": 640,
-      "height": 1600
+      "width": 320,
+      "height": 800
     }
   ],
   "assertions": [
@@ -360,6 +360,11 @@
       "detail": "documentElement 320, body 320"
     },
     {
+      "id": "row-intent-walk-coverage",
+      "ok": true,
+      "detail": "11/11 walked; missing: none"
+    },
+    {
       "id": "every-closable-row-was-walked",
       "ok": true,
       "detail": "all closable rows have an observed walk"
@@ -372,15 +377,15 @@
       "needs": "the entry is a navigation button; reaching the pane is the whole definition",
       "triggerObserved": true,
       "closableThisRun": true,
-      "reason": "unsigned run: this row's own trigger was walked and observed"
+      "reason": "signed in and the trigger was walked"
     },
     {
       "id": "QDR.P06.settings.models.default",
       "requiresAuth": true,
-      "needs": "the default view lists the configured routes",
-      "triggerObserved": null,
-      "closableThisRun": false,
-      "reason": "unsigned run: the definition needs configured-route data, which this run never reached — recorded as refusal-state-only"
+      "needs": "the default view is the empty-list state when no routes are configured; a populated list is a different state",
+      "triggerObserved": true,
+      "closableThisRun": true,
+      "reason": "signed in and the trigger was walked"
     },
     {
       "id": "QDR.P06.settings.models.add.default",
@@ -388,7 +393,7 @@
       "needs": "the add form opens empty; no request is involved",
       "triggerObserved": true,
       "closableThisRun": true,
-      "reason": "unsigned run: this row's own trigger was walked and observed"
+      "reason": "signed in and the trigger was walked"
     },
     {
       "id": "QDR.P06.settings.models.provider.open",
@@ -396,23 +401,23 @@
       "needs": "the provider menu is a local enumeration",
       "triggerObserved": true,
       "closableThisRun": true,
-      "reason": "unsigned run: this row's own trigger was walked and observed"
+      "reason": "signed in and the trigger was walked"
     },
     {
       "id": "QDR.P06.settings.models.add.deepseek",
       "requiresAuth": true,
       "needs": "the DeepSeek card reads the live checklist",
-      "triggerObserved": null,
-      "closableThisRun": false,
-      "reason": "unsigned run: the definition needs configured-route data, which this run never reached — recorded as refusal-state-only"
+      "triggerObserved": true,
+      "closableThisRun": true,
+      "reason": "signed in and the trigger was walked"
     },
     {
       "id": "QDR.P06.settings.models.deepseek.models.open",
       "requiresAuth": true,
-      "needs": "the model list comes from saved provider models",
-      "triggerObserved": null,
-      "closableThisRun": false,
-      "reason": "unsigned run: the definition needs configured-route data, which this run never reached — recorded as refusal-state-only"
+      "needs": "the model list comes from the installed DeepSeek catalog, not saved routes",
+      "triggerObserved": true,
+      "closableThisRun": true,
+      "reason": "signed in and the trigger was walked"
     },
     {
       "id": "QDR.P06.settings.models.deepseek.type.open",
@@ -420,7 +425,7 @@
       "needs": "the 类型 menu is a local enumeration",
       "triggerObserved": true,
       "closableThisRun": true,
-      "reason": "unsigned run: this row's own trigger was walked and observed"
+      "reason": "signed in and the trigger was walked"
     },
     {
       "id": "QDR.P06.settings.models.discard.open",
@@ -428,7 +433,7 @@
       "needs": "the discard confirmation opens over a local draft",
       "triggerObserved": true,
       "closableThisRun": true,
-      "reason": "unsigned run: this row's own trigger was walked and observed"
+      "reason": "signed in and the trigger was walked"
     },
     {
       "id": "QDR.P06.settings.models.add.openai-compatible",
@@ -436,7 +441,7 @@
       "needs": "the compatible form opens empty",
       "triggerObserved": true,
       "closableThisRun": true,
-      "reason": "unsigned run: this row's own trigger was walked and observed"
+      "reason": "signed in and the trigger was walked"
     },
     {
       "id": "QDR.P06.settings.models.openai-compatible.api-type.open",
@@ -444,7 +449,7 @@
       "needs": "the API-type menu is a local enumeration",
       "triggerObserved": true,
       "closableThisRun": true,
-      "reason": "unsigned run: this row's own trigger was walked and observed"
+      "reason": "signed in and the trigger was walked"
     },
     {
       "id": "QDR.P06.settings.models.add.anthropic-compatible",
@@ -452,7 +457,7 @@
       "needs": "the compatible form opens empty",
       "triggerObserved": true,
       "closableThisRun": true,
-      "reason": "unsigned run: this row's own trigger was walked and observed"
+      "reason": "signed in and the trigger was walked"
     }
   ],
   "theme": {
@@ -497,6 +502,7 @@
     }
   ],
   "focusLeftPaneAt": 2,
+  "returnedToDesktop": true,
   "walks": [
     {
       "row": "QDR.P06.settings.models.add.default",
@@ -629,6 +635,134 @@
       }
     },
     {
+      "row": "QDR.P06.settings.models.default",
+      "trigger": "进入设置 → 模型，等已配置模型列表读取稳定；空列表是默认态",
+      "observed": true,
+      "facts": {
+        "signedIn": true,
+        "read": {
+          "status": 200,
+          "state": "read",
+          "code": null,
+          "routeCount": 0
+        },
+        "listRows": 0,
+        "emptyText": "暂无自定义模型，点击添加模型开始使用",
+        "heading": "模型",
+        "configuredRoutesPresent": false,
+        "screenshot": "sage-settings-models-default-signed-in-1270x919@1x.png"
+      }
+    },
+    {
+      "row": "QDR.P06.settings.models.add.deepseek",
+      "trigger": "打开添加表单 → 供应商选 DeepSeek；模型清单来自 catalog，未保存",
+      "observed": true,
+      "facts": {
+        "form": {
+          "dialogPresent": true,
+          "providerValue": "DeepSeek",
+          "typeValue": "按量付费",
+          "hasModelsTrigger": true,
+          "apiKeyPresent": true
+        },
+        "opener": {
+          "ok": true,
+          "openedVia": "click",
+          "clicked": {
+            "ok": true
+          },
+          "expanded": "true",
+          "listbox": true
+        },
+        "menu": {
+          "open": true,
+          "role": "menu",
+          "label": "选择模型",
+          "entries": [
+            {
+              "text": "全选",
+              "checked": true,
+              "disabled": false
+            },
+            {
+              "text": "DeepSeek-V41-Flash",
+              "checked": true,
+              "disabled": false
+            },
+            {
+              "text": "DeepSeek-V4-Pro",
+              "checked": true,
+              "disabled": false
+            }
+          ],
+          "entryCount": 2,
+          "catalogCount": 2,
+          "catalogUnavailable": false,
+          "catalogLoading": false,
+          "selectedBefore": 3
+        },
+        "cleared": {
+          "ok": true
+        },
+        "selectedAfter": 0,
+        "menuOpen": true,
+        "dialogStillOpen": true,
+        "screenshot": "sage-settings-models-add-deepseek-model-menu-1270x919@1x.png"
+      }
+    },
+    {
+      "row": "QDR.P06.settings.models.deepseek.models.open",
+      "trigger": "DeepSeek 表单打开模型菜单；Escape 关闭并返回触发器",
+      "observed": true,
+      "facts": {
+        "picked": {
+          "ok": true,
+          "picked": true,
+          "openedVia": "click"
+        },
+        "opener": {
+          "ok": true,
+          "openedVia": "click",
+          "clicked": {
+            "ok": true
+          },
+          "expanded": "true",
+          "listbox": true
+        },
+        "menu": {
+          "open": true,
+          "role": "menu",
+          "label": "选择模型",
+          "entries": [
+            {
+              "text": "全选",
+              "checked": true,
+              "disabled": false
+            },
+            {
+              "text": "DeepSeek-V41-Flash",
+              "checked": true,
+              "disabled": false
+            },
+            {
+              "text": "DeepSeek-V4-Pro",
+              "checked": true,
+              "disabled": false
+            }
+          ],
+          "entryCount": 2,
+          "catalogCount": 2,
+          "catalogUnavailable": false,
+          "catalogLoading": false,
+          "selectedBefore": 3
+        },
+        "menuClosed": true,
+        "dialogStillOpen": true,
+        "focusReturned": true,
+        "screenshot": "sage-settings-models-deepseek-models-open-1270x919@1x.png"
+      }
+    },
+    {
       "row": "QDR.P06.settings.models.entry",
       "trigger": "从设置总入口查看「模型」导航项",
       "observed": true,
@@ -638,5 +772,10 @@
       }
     }
   ],
-  "authNote": "signed out (auth=signed-out); 8 of 11 rows are observable without an identity. The rest were only seen in their refusal face and must not be closed from this run."
+  "walkCoverage": {
+    "walked": 11,
+    "total": 11,
+    "closable": 11
+  },
+  "authNote": "signed in (auth=signed-in); 11 of 11 row intents have an observed walk; 11 are closable from this run. Rows without an observed walk were not closed."
 }

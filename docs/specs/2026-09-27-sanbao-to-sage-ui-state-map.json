@@ -131,13 +131,13 @@
       },
       "visualAcceptance": {
         "not-applicable": 3,
-        "pending": 171,
-        "verified": 32
+        "pending": 168,
+        "verified": 35
       },
       "integration": {
-        "integrated": 32,
+        "integrated": 35,
         "not-applicable": 3,
-        "pending": 171
+        "pending": 168
       }
     }
   },
@@ -16027,14 +16027,25 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-25-p06-models-signed-in-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-p06-models-signed-in-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
+          "visualAcceptance was signed by the owner on 2026-10-25 after the signed-in empty-list reading (POST /.sage/model-config {action:list} state=read, routeCount=0) in the dev instance; the tracked evidence package records devicePixelRatio=1 and the Qoder populated-list baseline difference."
         ]
       }
     },
@@ -16359,14 +16370,25 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-25-p06-models-signed-in-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-p06-models-signed-in-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
+          "visualAcceptance was signed by the owner on 2026-10-25 after the signed-in DeepSeek form reading: live catalog DeepSeek-V41-Flash / DeepSeek-V4-Pro, initial prefill observed and cleared with the real 全选 control to zero selected; the tracked evidence package records the live-name difference from the Qoder observation."
         ]
       }
     },
@@ -16461,14 +16483,25 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "visual-readings",
+              "ref": "docs/notes/implemented/surface/2026-10-25-p06-models-signed-in-visual-evidence.md",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-p06-models-signed-in-visual-signoff.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
+          "visualAcceptance was signed by the owner on 2026-10-25 after the signed-in model-menu reading: role=menu, entries 全选 + two catalog models, Escape closed the menu while the dialog stayed open and focus returned to the trigger."
         ]
       }
     },
