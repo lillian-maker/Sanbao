@@ -1292,8 +1292,8 @@
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "direct-provider-bypass"
+        "status": "compliant",
+        "mode": "device-instance-config-admission-unavailable-first"
       }
     },
     {
@@ -1323,8 +1323,8 @@
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "direct-provider-bypass"
+        "status": "compliant",
+        "mode": "device-instance-config-admission-unavailable-first"
       }
     },
     {

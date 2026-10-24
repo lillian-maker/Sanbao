@@ -90,14 +90,21 @@ const RUN_COMMAND_PATHS = new Set([
 const DIRECT_PROVIDER_BYPASS_PATHS = new Set([
   '/.sage/workspace/adopt',
   '/.sage/workspace/mutate',
-  '/.sage/credentials',
-  '/.sage/model-config',
   '/.sage/attachments/pick',
   '/.sage/external-link',
   '/.sage/edit-drafts/update',
   '/.sage/action-items',
   '/.sage/projects',
   '/.sage/plans',
+])
+
+// ADR-0381 D1: the device-instance-config family. Both routes terminate in main-owned ports
+// behind one shared identity admission (`admitDeviceInstanceConfig`), so the family has a name
+// of its own instead of being booked as an anonymous direct-provider bypass. Membership is this
+// exact pair — ADR-0381 D5 keeps the other eight direct-provider routes out of it.
+const DEVICE_INSTANCE_CONFIG_ADMISSION_PATHS = new Set([
+  '/.sage/credentials',
+  '/.sage/model-config',
 ])
 
 const PROTECTED_ADMISSION_PATHS = new Set([
@@ -268,6 +275,10 @@ function authorityFor(path, classification) {
   if (RUN_COMMAND_PATHS.has(path)) return { status: 'compliant', mode: 'runCommand' }
   if (SESSION_CONTROL_ADMISSION_PATHS.has(path)) return { status: 'compliant', mode: 'session-control-front-authority-admission' }
   if (PROTECTED_ADMISSION_PATHS.has(path)) return { status: 'compliant', mode: 'protected-effect-admission-unavailable-first' }
+  // ADR-0381 D1/D4: must precede the default violation, and stays scoped to its two paths.
+  if (DEVICE_INSTANCE_CONFIG_ADMISSION_PATHS.has(path)) {
+    return { status: 'compliant', mode: 'device-instance-config-admission-unavailable-first' }
+  }
   if (CONTEXT_SELECTION_PATHS.has(path)) return { status: 'compliant', mode: 'active-context-selection-unavailable-first' }
   if (PREPARE_ONLY_PATHS.has(path)) return { status: 'violation', mode: 'prepare-only-bypass' }
   if (AUTH_LIFECYCLE_PATHS.has(path)) return { status: 'violation', mode: 'auth-special-bypass' }
@@ -2525,13 +2536,13 @@ export function checkSageRouteAuthority(input) {
     && route.runCommand.actual === false
     && isRecord(route.currentAuthority)
     && route.currentAuthority.status === 'violation')
-  if (protectedBypasses.length !== 16) {
-    failGlobal(`expected 16 protected-effect bypass violations, registered ${protectedBypasses.length}`)
+  if (protectedBypasses.length !== 14) {
+    failGlobal(`expected 14 protected-effect bypass violations, registered ${protectedBypasses.length}`)
   }
 
   const directProviderBypasses = protectedBypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')
-  if (directProviderBypasses.length !== 10) {
-    failGlobal(`expected 10 direct-provider-bypass violations, registered ${directProviderBypasses.length}`)
+  if (directProviderBypasses.length !== 8) {
+    failGlobal(`expected 8 direct-provider-bypass violations, registered ${directProviderBypasses.length}`)
   }
   // Name the set, not just its size: swapping one bypass for another must not read as "still 10".
   const directProviderPaths = directProviderBypasses.map((route) => route.path)

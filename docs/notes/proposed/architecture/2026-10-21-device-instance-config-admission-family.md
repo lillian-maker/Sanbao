@@ -1,11 +1,11 @@
 ---
-title: device-instance-config admission family——model-config / credentials 从 bypass 记账升为具名 protected-effect 家族（ADR-0381 草案）
+title: device-instance-config admission family——model-config / credentials 从 bypass 记账升为具名 protected-effect 家族（ADR-0381 accepted）
 doc_type: architecture
 module: appservice
 topic: device-instance-config-admission-family
-status: draft
+status: stable
 created: 2026-10-21
-updated: 2026-10-21
+updated: 2026-10-24
 owner: self
 source: human+ai
 ---
@@ -14,7 +14,7 @@ source: human+ai
 
 - 对应决策：[ADR-0381](../../../adr/ADR-0381.md)
 - 关联：[ADR-0334](../../../adr/ADR-0334.md) D6（credentials 的 bespoke main-owned admission）、[ADR-0315](../../../adr/ADR-0315.md) D1（admission 收口独立成批）、[ADR-0379](../../../adr/ADR-0379.md)（维度适用范围）
-- 状态：设计草案。本 Note 与 ADR 同批，不包含代码、矩阵或门禁改动。
+- 状态：已裁定并实现（ADR-0381 accepted，2026-10-24）。D1/D2/D4 的代码与门禁改动已落地；D6 的 11 行仍未升 verified，理由见该 ADR 头部。
 
 ## Problem
 

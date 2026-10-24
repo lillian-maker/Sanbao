@@ -2918,7 +2918,7 @@
         "integrationStatus": "pending",
         "blockers": [
           "导航入口与页内数据面已闭环（ADR-0339/0340）：列表/录入/两步保存/显式测试连接/默认切换均经 main-owned 端口；DeepSeek 默认供应商表单仍为只读壳（本批只做兼容供应商）；hostIntegration/visualAcceptance 仍 pending。",
-          "applicationService routes are POST /.sage/model-config — each is violation/direct-provider-bypass in route-authority-matrix.json; a verified Application Service cannot rest on them (T4, 2026-10-20)"
+          "the route-authority blocker is GONE as of ADR-0381 D4 implementation (2026-10-24): both POST /.sage/model-config and POST /.sage/credentials now carry compliant/device-instance-config-admission-unavailable-first, so a verified Service is no longer forbidden by the registry. What still blocks this row is evidence, not authority: every existing evidenceRef on this dimension is countsAsVerification=false (a route-matrix record and a live-readings note), and desktop-settings-model-routes.spec.tsx drives an injected stubController rather than the real route (ADR-0383 D2.6). Re-earn with a test that stubs only global fetch and executes the real client path, as desktop-session.spec.tsx does for the stream family"
         ]
       }
     },
@@ -15770,7 +15770,7 @@
         "integrationStatus": "pending",
         "blockers": [
           "空列表与添加入口已闭环：列表读 POST /.sage/model-config（action list）；兼容供应商行显示绑定测试结果与凭据状态（ADR-0340）；DeepSeek 默认供应商表单仍只读；hostIntegration/visualAcceptance 仍 pending。",
-          "applicationService routes are POST /.sage/model-config — each is violation/direct-provider-bypass in route-authority-matrix.json; a verified Application Service cannot rest on them (T4, 2026-10-20)"
+          "the route-authority blocker is GONE as of ADR-0381 D4 implementation (2026-10-24): both POST /.sage/model-config and POST /.sage/credentials now carry compliant/device-instance-config-admission-unavailable-first, so a verified Service is no longer forbidden by the registry. What still blocks this row is evidence, not authority: every existing evidenceRef on this dimension is countsAsVerification=false (a route-matrix record and a live-readings note), and desktop-settings-model-routes.spec.tsx drives an injected stubController rather than the real route (ADR-0383 D2.6). Re-earn with a test that stubs only global fetch and executes the real client path, as desktop-session.spec.tsx does for the stream family"
         ]
       }
     },
@@ -15879,7 +15879,7 @@
         "integrationStatus": "pending",
         "blockers": [
           "默认表单（兼容分支）可录入并两步保存（配置 POST /.sage/model-config + 凭据 POST /.sage/credentials，部分失败具名）；「已保存、未测试」与调用状态分离；DeepSeek 分支仍只读；hostIntegration/visualAcceptance 仍 pending。",
-          "applicationService routes are POST /.sage/model-config / POST /.sage/credentials — each is violation/direct-provider-bypass in route-authority-matrix.json; a verified Application Service cannot rest on them (T4, 2026-10-20)"
+          "the route-authority blocker is GONE as of ADR-0381 D4 implementation (2026-10-24): both POST /.sage/model-config and POST /.sage/credentials now carry compliant/device-instance-config-admission-unavailable-first, so a verified Service is no longer forbidden by the registry. What still blocks this row is evidence, not authority: every existing evidenceRef on this dimension is countsAsVerification=false (a route-matrix record and a live-readings note), and desktop-settings-model-routes.spec.tsx drives an injected stubController rather than the real route (ADR-0383 D2.6). Re-earn with a test that stubs only global fetch and executes the real client path, as desktop-session.spec.tsx does for the stream family"
         ]
       }
     },
@@ -15982,7 +15982,7 @@
         "integrationStatus": "pending",
         "blockers": [
           "供应商菜单为真实本地菜单（spec+实测）；选中兼容供应商进入可编辑分支；行级数据面=列表读；hostIntegration/visualAcceptance 仍 pending。",
-          "applicationService routes are POST /.sage/model-config — each is violation/direct-provider-bypass in route-authority-matrix.json; a verified Application Service cannot rest on them (T4, 2026-10-20)"
+          "the route-authority blocker is GONE as of ADR-0381 D4 implementation (2026-10-24): both POST /.sage/model-config and POST /.sage/credentials now carry compliant/device-instance-config-admission-unavailable-first, so a verified Service is no longer forbidden by the registry. What still blocks this row is evidence, not authority: every existing evidenceRef on this dimension is countsAsVerification=false (a route-matrix record and a live-readings note), and desktop-settings-model-routes.spec.tsx drives an injected stubController rather than the real route (ADR-0383 D2.6). Re-earn with a test that stubs only global fetch and executes the real client path, as desktop-session.spec.tsx does for the stream family"
         ]
       }
     },
@@ -16091,7 +16091,7 @@
         "integrationStatus": "pending",
         "blockers": [
           "DeepSeek 卡写入面已接线（ADR-0344）：模型勾选写 llm-deepseek ns 的 models 覆盖、API Key 走 DEEPSEEK_API_KEY（均经 main-owned 端口）；ui/applicationService/electronAcceptance 按 v19 装机实测证据升级；hostIntegration/visualAcceptance 仍 pending——视觉验收随 VF 管线。",
-          "applicationService routes are POST /.sage/model-config / POST /.sage/credentials — each is violation/direct-provider-bypass in route-authority-matrix.json; a verified Application Service cannot rest on them (T4, 2026-10-20)"
+          "the route-authority blocker is GONE as of ADR-0381 D4 implementation (2026-10-24): both POST /.sage/model-config and POST /.sage/credentials now carry compliant/device-instance-config-admission-unavailable-first, so a verified Service is no longer forbidden by the registry. What still blocks this row is evidence, not authority: every existing evidenceRef on this dimension is countsAsVerification=false (a route-matrix record and a live-readings note), and desktop-settings-model-routes.spec.tsx drives an injected stubController rather than the real route (ADR-0383 D2.6). Re-earn with a test that stubs only global fetch and executes the real client path, as desktop-session.spec.tsx does for the stream family"
         ]
       }
     },
@@ -16200,7 +16200,7 @@
         "integrationStatus": "pending",
         "blockers": [
           "DeepSeek 卡写入面已接线（ADR-0344）：模型勾选写 llm-deepseek ns 的 models 覆盖、API Key 走 DEEPSEEK_API_KEY（均经 main-owned 端口）；ui/applicationService/electronAcceptance 按 v19 装机实测证据升级；hostIntegration/visualAcceptance 仍 pending——视觉验收随 VF 管线。",
-          "applicationService routes are POST /.sage/model-config / POST /.sage/credentials — each is violation/direct-provider-bypass in route-authority-matrix.json; a verified Application Service cannot rest on them (T4, 2026-10-20)"
+          "the route-authority blocker is GONE as of ADR-0381 D4 implementation (2026-10-24): both POST /.sage/model-config and POST /.sage/credentials now carry compliant/device-instance-config-admission-unavailable-first, so a verified Service is no longer forbidden by the registry. What still blocks this row is evidence, not authority: every existing evidenceRef on this dimension is countsAsVerification=false (a route-matrix record and a live-readings note), and desktop-settings-model-routes.spec.tsx drives an injected stubController rather than the real route (ADR-0383 D2.6). Re-earn with a test that stubs only global fetch and executes the real client path, as desktop-session.spec.tsx does for the stream family"
         ]
       }
     },
@@ -16309,7 +16309,7 @@
         "integrationStatus": "pending",
         "blockers": [
           "DeepSeek 卡写入面已接线（ADR-0344）：模型勾选写 llm-deepseek ns 的 models 覆盖、API Key 走 DEEPSEEK_API_KEY（均经 main-owned 端口）；ui/applicationService/electronAcceptance 按 v19 装机实测证据升级；hostIntegration/visualAcceptance 仍 pending——视觉验收随 VF 管线。",
-          "applicationService routes are POST /.sage/model-config / POST /.sage/credentials — each is violation/direct-provider-bypass in route-authority-matrix.json; a verified Application Service cannot rest on them (T4, 2026-10-20)"
+          "the route-authority blocker is GONE as of ADR-0381 D4 implementation (2026-10-24): both POST /.sage/model-config and POST /.sage/credentials now carry compliant/device-instance-config-admission-unavailable-first, so a verified Service is no longer forbidden by the registry. What still blocks this row is evidence, not authority: every existing evidenceRef on this dimension is countsAsVerification=false (a route-matrix record and a live-readings note), and desktop-settings-model-routes.spec.tsx drives an injected stubController rather than the real route (ADR-0383 D2.6). Re-earn with a test that stubs only global fetch and executes the real client path, as desktop-session.spec.tsx does for the stream family"
         ]
       }
     },
@@ -16412,7 +16412,7 @@
         "integrationStatus": "pending",
         "blockers": [
           "放弃确认双出口为真实行为（R17-B spec 保持）；草稿脏判定含已录入字段；行级数据面=列表读；hostIntegration/visualAcceptance 仍 pending。",
-          "applicationService routes are POST /.sage/model-config — each is violation/direct-provider-bypass in route-authority-matrix.json; a verified Application Service cannot rest on them (T4, 2026-10-20)"
+          "the route-authority blocker is GONE as of ADR-0381 D4 implementation (2026-10-24): both POST /.sage/model-config and POST /.sage/credentials now carry compliant/device-instance-config-admission-unavailable-first, so a verified Service is no longer forbidden by the registry. What still blocks this row is evidence, not authority: every existing evidenceRef on this dimension is countsAsVerification=false (a route-matrix record and a live-readings note), and desktop-settings-model-routes.spec.tsx drives an injected stubController rather than the real route (ADR-0383 D2.6). Re-earn with a test that stubs only global fetch and executes the real client path, as desktop-session.spec.tsx does for the stream family"
         ]
       }
     },
@@ -16521,7 +16521,7 @@
         "integrationStatus": "pending",
         "blockers": [
           "OpenAI Compatible 表单已闭环：Base URL/Model ID/API Key 可录入，校验并添加=结构校验→保存配置→保存凭据（ADR-0339/0340）；连接测试为行内显式动作；hostIntegration/visualAcceptance 仍 pending。",
-          "applicationService routes are POST /.sage/model-config / POST /.sage/credentials — each is violation/direct-provider-bypass in route-authority-matrix.json; a verified Application Service cannot rest on them (T4, 2026-10-20)"
+          "the route-authority blocker is GONE as of ADR-0381 D4 implementation (2026-10-24): both POST /.sage/model-config and POST /.sage/credentials now carry compliant/device-instance-config-admission-unavailable-first, so a verified Service is no longer forbidden by the registry. What still blocks this row is evidence, not authority: every existing evidenceRef on this dimension is countsAsVerification=false (a route-matrix record and a live-readings note), and desktop-settings-model-routes.spec.tsx drives an injected stubController rather than the real route (ADR-0383 D2.6). Re-earn with a test that stubs only global fetch and executes the real client path, as desktop-session.spec.tsx does for the stream family"
         ]
       }
     },
@@ -16624,7 +16624,7 @@
         "integrationStatus": "pending",
         "blockers": [
           "API 类型菜单为真实选择（Chat Completions/Responses，随行保存进 profile.api）；行级数据面=列表读；hostIntegration/visualAcceptance 仍 pending。",
-          "applicationService routes are POST /.sage/model-config — each is violation/direct-provider-bypass in route-authority-matrix.json; a verified Application Service cannot rest on them (T4, 2026-10-20)"
+          "the route-authority blocker is GONE as of ADR-0381 D4 implementation (2026-10-24): both POST /.sage/model-config and POST /.sage/credentials now carry compliant/device-instance-config-admission-unavailable-first, so a verified Service is no longer forbidden by the registry. What still blocks this row is evidence, not authority: every existing evidenceRef on this dimension is countsAsVerification=false (a route-matrix record and a live-readings note), and desktop-settings-model-routes.spec.tsx drives an injected stubController rather than the real route (ADR-0383 D2.6). Re-earn with a test that stubs only global fetch and executes the real client path, as desktop-session.spec.tsx does for the stream family"
         ]
       }
     },
@@ -16733,7 +16733,7 @@
         "integrationStatus": "pending",
         "blockers": [
           "Anthropic Compatible 表单已闭环（无 API 类型项，api=anthropic-messages；其余同上）；hostIntegration/visualAcceptance 仍 pending。",
-          "applicationService routes are POST /.sage/model-config / POST /.sage/credentials — each is violation/direct-provider-bypass in route-authority-matrix.json; a verified Application Service cannot rest on them (T4, 2026-10-20)"
+          "the route-authority blocker is GONE as of ADR-0381 D4 implementation (2026-10-24): both POST /.sage/model-config and POST /.sage/credentials now carry compliant/device-instance-config-admission-unavailable-first, so a verified Service is no longer forbidden by the registry. What still blocks this row is evidence, not authority: every existing evidenceRef on this dimension is countsAsVerification=false (a route-matrix record and a live-readings note), and desktop-settings-model-routes.spec.tsx drives an injected stubController rather than the real route (ADR-0383 D2.6). Re-earn with a test that stubs only global fetch and executes the real client path, as desktop-session.spec.tsx does for the stream family"
         ]
       }
     }

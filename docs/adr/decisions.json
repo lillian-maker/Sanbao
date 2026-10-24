@@ -13478,8 +13478,8 @@
     {
       "id": "ADR-0381",
       "title": "ADR-0381 · device-instance-config admission family——model-config / credentials 从 bypass 记账升为具名 protected-effect 家族",
-      "status": "proposed（设计草案；代码批待 owner 裁定）",
-      "date": "2026-10-21",
+      "status": "accepted（2026-10-24，owner 裁定）。D2/D3/D4 已实现；D6 的 11 行仍未升 verified，因为它们的证据是注入式的，不是路由驱动",
+      "date": "2026-10-21（起草）；2026-10-24（裁定并实现 D1/D2/D4）",
       "decisions": [
         {
           "id": "D1",
