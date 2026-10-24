@@ -48,6 +48,7 @@ interface SweepResult {
   readonly outcome: string
   readonly pages: readonly SweepPage[]
   readonly badPages?: readonly string[]
+  readonly bootRoutesSeen?: boolean
   readonly consoleErrors: readonly string[]
   readonly observedResponses: number
   readonly error?: string
@@ -171,10 +172,11 @@ describe('P0 all-pages sweep', () => {
        * and would let the race back in. This one reads the trace of the path actually taken.
        */
       expect(traceText, `${diagnostics}\nthe observer did not attach at window creation`).toContain('boot:observe-early=ok')
-      // The renderer's boot necessarily reads at least these before any page can draw.
-      const bootRoutes = result.pages.flatMap((page) => page.routes.map((route) => route.pathname))
-      expect(bootRoutes).toContain('/.sage/bootstrap')
-      expect(bootRoutes).toContain('/.sage/state')
+      // The renderer's boot necessarily reads at least these before any page can draw. The probe
+      // waits (bounded) for the observer to see both instead of sampling a fixed window:
+      // `Network.enable` is async and the unbound surface re-reads state every 3 s, so a page
+      // window can miss a healthy boot under load (measured 2026-10-24 in the full gate).
+      expect(result.bootRoutesSeen, `${diagnostics}\nthe renderer's boot routes were not observed`).toBe(true)
 
       // `code` is the probe's verdict: 0 when no page failed, 1 when some did. Both are
       // determinate, so assert the agreement rather than a fixed value — a fresh trial root is

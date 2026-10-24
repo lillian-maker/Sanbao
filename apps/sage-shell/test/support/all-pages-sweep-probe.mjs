@@ -81,6 +81,8 @@ const evidence = {
   root,
   pages: [],
   routeLog: [],
+  // Set after the bounded wait below; the spec asserts this instead of sampling page windows.
+  bootRoutesSeen: false,
   consoleErrors: [],
   exceptions: [],
   outcome: 'unknown',
@@ -391,6 +393,28 @@ async function run() {
     finish(1, { error: 'shell-not-mounted' })
     return
   }
+  /**
+   * Wait for the two boot reads to be OBSERVED, not sampled.
+   *
+   * `Network.enable` is asynchronous and can be processed after the first response leaves the
+   * wire; the unbound surface re-reads `/.sage/state` every 3 s, so a missed boot response
+   * arrives on the next poll. The spec used to collect routes from a fixed 900 ms window around
+   * each page click and assert the boot routes from those slices — under load both the boot
+   * response and the 3 s poll can fall outside every window (measured 2026-10-24: red inside
+   * the full gate at load ~6.7, green alone). Wait for the event with a deadline: a product
+   * that never reads these routes still fails, and a slow machine is not misread as one.
+   */
+  const bootSeen = await (async () => {
+    const end = Date.now() + 10_000
+    while (Date.now() < end) {
+      const paths = new Set(evidence.routeLog.map((entry) => entry.pathname))
+      if (paths.has('/.sage/bootstrap') && paths.has('/.sage/state')) return true
+      await new Promise((resolve) => setTimeout(resolve, 100))
+    }
+    return false
+  })()
+  evidence.bootRoutesSeen = bootSeen
+  trace(`boot:routes=${bootSeen ? 'seen' : 'missing'}`)
   for (const page of PAGES) {
     evidence.pages.push(await visit(page))
   }
