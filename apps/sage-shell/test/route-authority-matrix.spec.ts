@@ -88,7 +88,7 @@ describe('route authority truth matrix', () => {
     ])
   })
 
-  it('records two runCommand routes, twenty-two admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 16 remaining bypasses', () => {
+  it('records two runCommand routes, twenty-three admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 14 remaining bypasses', () => {
     const protectedRoutes = matrix.routes.filter((route) => route.classification === 'protected-effect')
     const throughRunCommand = protectedRoutes.filter((route) => route.runCommand.actual)
     const throughProtectedAdmission = protectedRoutes.filter((route) => route.protectedAdmission?.actual === true)
@@ -161,9 +161,9 @@ describe('route authority truth matrix', () => {
       !route.runCommand.required
       && route.contextSelection?.required === true
       && route.currentAuthority.mode === 'active-context-selection-unavailable-first')).toBe(true)
-    expect(bypasses).toHaveLength(16)
+    expect(bypasses).toHaveLength(14)
     expect(bypasses.every((route) => route.runCommand.required && route.currentAuthority.status === 'violation')).toBe(true)
-    expect(bypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')).toHaveLength(10)
+    expect(bypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')).toHaveLength(8)
     expect(matrix.routes.find((route) => route.path === '/.sage/edit-drafts/create')).toMatchObject({
       sourceReadAdmission: { required: true, actual: true },
       currentAuthority: { status: 'violation', mode: 'protected-effect-source-read-admitted' },
