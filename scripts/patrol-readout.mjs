@@ -289,7 +289,12 @@ function codeReadings() {
   return { files, lines, oversized }
 }
 
-/** TODO 存量（代理量，不是死代码读数） */
+/**
+ * TODO 存量（代理量，不是死代码读数）。
+ *
+ * 剔除本文件自身：注释里讨论 TODO 判据的那几行会把仪器自己数进去
+ * （阳性对照实测：26 条里有 7 条是自己）。仪器不得把自己算进被测对象。
+ */
 function todoCount() {
   const r = spawnSync('grep', [
     '-rE', '\\b(TODO|FIXME|HACK|XXX)\\b',
@@ -297,7 +302,14 @@ function todoCount() {
     '--exclude-dir=node_modules', '--exclude-dir=vendor', '--exclude-dir=dist',
     '--exclude-dir=.git', '--exclude-dir=worktrees', '--exclude-dir=tmp', '.',
   ], { cwd: repoRoot, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 })
-  return (r.stdout || '').split('\n').filter(Boolean).length
+  // grep 以 `.` 为 cwd 时输出 `./scripts/patrol-readout.mjs:…`（带 `./` 前缀）。
+  // 过滤器必须照抄这个前缀——少两个字符就一条都剔不掉（阳性对照实测）。
+  const selfPrefix = './scripts/patrol-readout.mjs:'
+  return (r.stdout || '')
+    .split('\n')
+    .filter(Boolean)
+    .filter(line => !line.startsWith(selfPrefix))
+    .length
 }
 
 function noteReadings() {
@@ -411,16 +423,23 @@ function branchReadings() {
   return { local: local.length, merged, stale: local.filter(l => l.slice(0, 10) < cutoff).map(l => l.slice(11)) }
 }
 
-/** AGENTS.md 声明的「当前任务入口」是否还活着、是否跟得上 main */
+/**
+ * AGENTS.md 声明的「当前任务入口」是否还活着、是否跟得上 main。
+ *
+ * 只取分号前的部分：同一行分号后挂的是「异机交接与本轮清理的恢复 / 续作步骤见
+ * [交接记录]」——那是历史交接的指路，不是当前入口。整行都当入口来量，会让一个
+ * 本来陈旧的历史链接反复报 anchor-stale（每日巡检实测的假阳性）。
+ */
 function anchorReadings() {
   const agents = abs('AGENTS.md')
   if (!existsSync(agents)) return null
   const line = readFileSync(agents, 'utf8').split('\n').find(l => l.includes('当前任务入口'))
   if (!line) return null
+  const currentSegment = line.split('；')[0]
   const anchors = []
   const re = /\[([^\]]+)\]\(([^)#]+)\)/g
   let m
-  while ((m = re.exec(line)) !== null) {
+  while ((m = re.exec(currentSegment)) !== null) {
     anchors.push({ title: m[1], path: m[2], exists: existsSync(abs(m[2])), lastCommit: lastCommitDate(m[2]) })
   }
   return { headDate: git('log', '-1', '--format=%ad', '--date=short').trim(), anchors }
