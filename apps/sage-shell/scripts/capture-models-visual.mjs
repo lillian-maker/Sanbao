@@ -586,6 +586,36 @@ const clickByText = async (containerSelector, needle, roleSelector = 'button, [r
   return { ok: true }
 }
 
+
+// Open a combobox whose click handler does not fire under CDP mouse events.
+//
+// The sixth run's diagnosis: the trigger is present, the click reaches it (activeElement ends up
+// on 供应商), but aria-expanded stays "false" and no listbox renders — while the sibling
+// provider.open walk opens the same menu on the same selector. Rather than keep guessing at the
+// event plumbing, use the path a keyboard user would take: the trigger is already focused, so
+// Enter or Space opens it. `openedVia` records which path actually worked, so the evidence never
+// claims a mouse click it did not perform.
+const openCombobox = async (containerSelector, listboxId) => {
+  const clicked = await clickSafe(`${containerSelector} button[role="combobox"]`)
+  await new Promise(resolve => setTimeout(resolve, 120))
+  const afterClick = await evaluate(`(() => {
+    const t = document.querySelector(${JSON.stringify(containerSelector)} + ' button[role="combobox"]')
+    return { expanded: t?.getAttribute('aria-expanded') ?? null, listbox: document.querySelector(${JSON.stringify('#' + listboxId)}) !== null }
+  })()`)
+  if (afterClick.listbox) return { ok: true, openedVia: 'click', clicked, ...afterClick }
+  for (const [key, code, vk] of [['Enter', 'Enter', 13], [' ', 'Space', 32]]) {
+    await evaluate(`document.querySelector(${JSON.stringify(containerSelector)} + ' button[role="combobox"]')?.focus()`)
+    await pressKey(key, code, vk)
+    await new Promise(resolve => setTimeout(resolve, 120))
+    const state = await evaluate(`(() => {
+      const t = document.querySelector(${JSON.stringify(containerSelector)} + ' button[role="combobox"]')
+      return { expanded: t?.getAttribute('aria-expanded') ?? null, listbox: document.querySelector(${JSON.stringify('#' + listboxId)}) !== null }
+    })()`)
+    if (state.listbox) return { ok: true, openedVia: `keyboard:${key}`, clicked, ...state }
+  }
+  return { ok: false, openedVia: 'none', clicked, ...afterClick }
+}
+
 const openFormAndPickProvider = async (needle) => {
   const opened = await openAddForm()
   if (opened.ok !== true) return { ok: false, step: 'open-form', detail: opened }
@@ -593,16 +623,10 @@ const openFormAndPickProvider = async (needle) => {
   // `element.click()`, while the sibling provider.open walk — which clicks through CDP
   // Input.dispatchMouseEvent at real coordinates — opens the same menu on the same selector.
   // A programmatic click is not the click the product receives here; use the real one.
-  const menuOpened = (await clickSafe('[data-models-select="provider"] button[role="combobox"]')).ok === true
-  // Same commit-wait problem as the form: the listbox is rendered by React after the click.
-  const listEnd = Date.now() + 4000
-  let listboxReady = false
-  while (Date.now() < listEnd) {
-    listboxReady = await evaluate(`document.querySelector('#models-provider-options') !== null`)
-    if (listboxReady) break
-    await new Promise(resolve => setTimeout(resolve, 50))
-  }
-  if (menuOpened !== true) return { ok: false, step: 'open-provider-menu' }
+  const opener = await openCombobox('[data-models-select="provider"]', 'models-provider-options')
+  const menuOpened = opener.ok === true
+  const listboxReady = opener.ok === true
+  if (menuOpened !== true) return { ok: false, step: 'open-provider-menu', opener }
   if (!listboxReady) {
     // Four runs were spent guessing why the listbox does not render after a click that worked in
     // the sibling walk. Guessing is the wrong instrument. Dump the state that decides it:
@@ -633,15 +657,10 @@ const openFormAndPickProvider = async (needle) => {
 }
 
 const openFormAndPickProviderSilent = async (needle) => {
-  const menuOpened = (await clickSafe('[data-models-select="provider"] button[role="combobox"]')).ok === true
-  const listEnd = Date.now() + 4000
-  let listboxReady = false
-  while (Date.now() < listEnd) {
-    listboxReady = await evaluate(`document.querySelector('#models-provider-options') !== null`)
-    if (listboxReady) break
-    await new Promise(resolve => setTimeout(resolve, 50))
-  }
-  if (menuOpened !== true) return { ok: false, step: 'open-provider-menu' }
+  const opener = await openCombobox('[data-models-select="provider"]', 'models-provider-options')
+  const menuOpened = opener.ok === true
+  const listboxReady = opener.ok === true
+  if (menuOpened !== true) return { ok: false, step: 'open-provider-menu', opener }
   if (!listboxReady) {
     const diagnosis = await evaluate(`(() => {
       const trigger = document.querySelector('[data-models-select="provider"] button[role="combobox"]')
