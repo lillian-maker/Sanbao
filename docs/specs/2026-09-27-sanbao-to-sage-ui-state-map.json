@@ -120,8 +120,8 @@
         "verified": 40
       },
       "hostIntegration": {
-        "not-applicable": 32,
-        "pending": 174
+        "not-applicable": 43,
+        "pending": 163
       },
       "electronAcceptance": {
         "not-applicable": 3,
@@ -2888,8 +2888,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该行是模型页的设置入口，触发器是从设置导航进入；入口本身不发请求，进入后读的是 device-local 的 POST /.sage/model-config，正常交付路径上没有 Host/capability 调用；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -2914,7 +2916,7 @@
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending: no packaged-build walkthrough of this pane exists yet"
+          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
         ]
       }
     },
@@ -15736,8 +15738,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该行是模型页默认视图，读已配置供应商清单（POST /.sage/model-config action=list）；数据源是 main-owned 设备本地设置文档，不触达 Host；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -15762,7 +15766,7 @@
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending: no packaged-build walkthrough of this pane exists yet"
+          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
         ]
       }
     },
@@ -15841,8 +15845,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该行是添加供应商的默认表单，字段全部本地未录入，不发起任何请求，因此不触达 Host；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -15867,7 +15873,7 @@
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending: no packaged-build walkthrough of this pane exists yet"
+          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
         ]
       }
     },
@@ -15940,8 +15946,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该行是供应商下拉展开，选项来自本地枚举与已读清单，展开动作本身不发请求；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -15966,7 +15974,7 @@
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending: no packaged-build walkthrough of this pane exists yet"
+          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
         ]
       }
     },
@@ -16040,8 +16048,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该行是 DeepSeek 添加入口，读默认供应商表单壳，数据来自 main-owned 设置文档，不触达 Host；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -16066,7 +16076,7 @@
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending: no packaged-build walkthrough of this pane exists yet"
+          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
         ]
       }
     },
@@ -16140,8 +16150,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该行是 DeepSeek 模型清单展开，清单来自已保存的 provider models，读 POST /.sage/model-config，是设备本地设置而非 Host 调用；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -16166,7 +16178,7 @@
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending: no packaged-build walkthrough of this pane exists yet"
+          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
         ]
       }
     },
@@ -16240,8 +16252,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该行是 DeepSeek API 类型下拉，选项是本地枚举，选择本身不发请求；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -16266,7 +16280,7 @@
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending: no packaged-build walkthrough of this pane exists yet"
+          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
         ]
       }
     },
@@ -16339,8 +16353,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该行是放弃未保存修改的确认框，开合在 renderer 内完成，放弃是本地草稿操作，无 Host 调用；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -16365,7 +16381,7 @@
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending: no packaged-build walkthrough of this pane exists yet"
+          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
         ]
       }
     },
@@ -16444,8 +16460,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该行是 OpenAI 兼容供应商添加表单，录入写 POST /.sage/model-config 与 POST /.sage/credentials，两条都是 main-owned 设备本地端口，不触达 Host；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -16470,7 +16488,7 @@
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending: no packaged-build walkthrough of this pane exists yet"
+          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
         ]
       }
     },
@@ -16543,8 +16561,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该行是兼容供应商的 API 类型下拉，本地枚举，不发请求；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -16569,7 +16589,7 @@
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending: no packaged-build walkthrough of this pane exists yet"
+          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
         ]
       }
     },
@@ -16648,8 +16668,10 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该行是 Anthropic 兼容供应商添加表单，与 openai-compatible 同构：写两条 main-owned 设备本地端口，不触达 Host；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
         },
         "electronAcceptance": {
           "status": "verified",
@@ -16674,7 +16696,7 @@
         "blockers": [
           "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
           "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending: no packaged-build walkthrough of this pane exists yet"
+          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
         ]
       }
     }
