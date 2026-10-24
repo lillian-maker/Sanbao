@@ -581,7 +581,29 @@ const openFormAndPickProvider = async (needle) => {
     await new Promise(resolve => setTimeout(resolve, 50))
   }
   if (menuOpened !== true) return { ok: false, step: 'open-provider-menu' }
-  if (!listboxReady) return { ok: false, step: 'provider-listbox-never-rendered' }
+  if (!listboxReady) {
+    // Four runs were spent guessing why the listbox does not render after a click that worked in
+    // the sibling walk. Guessing is the wrong instrument. Dump the state that decides it:
+    // ModelSelectMenu renders its listbox only when `panel === 'provider' && editRoute === null`
+    // (settings-view.tsx:1015), so the combobox's own aria-expanded is the fact to read.
+    const diagnosis = await evaluate(`(() => {
+      const trigger = document.querySelector('[data-models-select="provider"] button[role="combobox"]')
+      const anyOptions = [...document.querySelectorAll('.settings-models-options')].map(n => n.id)
+      const modal = document.querySelector('.settings-modal')
+      return {
+        triggerPresent: trigger !== null,
+        ariaExpanded: trigger?.getAttribute('aria-expanded') ?? null,
+        ariaControls: trigger?.getAttribute('aria-controls') ?? null,
+        optionListsRendered: anyOptions,
+        modalPresent: modal !== null,
+        modalTitle: modal?.querySelector('h3')?.textContent ?? null,
+        providerTriggers: document.querySelectorAll('[data-models-select="provider"]').length,
+        valueText: trigger?.querySelector('.settings-models-select-value')?.textContent ?? null,
+        activeElement: document.activeElement?.getAttribute?.('aria-label') ?? document.activeElement?.tagName ?? null,
+      }
+    })()`)
+    return { ok: false, step: 'provider-listbox-never-rendered', diagnosis }
+  }
   const picked = await evaluate(`(() => {
     const list = document.querySelector('#models-provider-options')
     if (list === null) return { picked: false, reason: 'no-listbox' }
@@ -609,7 +631,19 @@ const openFormAndPickProviderSilent = async (needle) => {
     await new Promise(resolve => setTimeout(resolve, 50))
   }
   if (menuOpened !== true) return { ok: false, step: 'open-provider-menu' }
-  if (!listboxReady) return { ok: false, step: 'provider-listbox-never-rendered' }
+  if (!listboxReady) {
+    const diagnosis = await evaluate(`(() => {
+      const trigger = document.querySelector('[data-models-select="provider"] button[role="combobox"]')
+      return {
+        triggerPresent: trigger !== null,
+        ariaExpanded: trigger?.getAttribute('aria-expanded') ?? null,
+        optionListsRendered: [...document.querySelectorAll('.settings-models-options')].map(n => n.id),
+        modalPresent: document.querySelector('.settings-modal') !== null,
+        providerTriggers: document.querySelectorAll('[data-models-select="provider"]').length,
+      }
+    })()`)
+    return { ok: false, step: 'provider-listbox-never-rendered', diagnosis }
+  }
   const picked = await evaluate(`(() => {
     const list = document.querySelector('#models-provider-options')
     if (list === null) return { picked: false, reason: 'no-listbox' }
