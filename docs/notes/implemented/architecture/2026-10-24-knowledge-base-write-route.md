@@ -108,8 +108,49 @@ runner 的形状，缺函数直接红。
 
 ### 未覆盖（登记，不是完成）
 
-1. 10 条 READ 行仍未记账，`routeRefs` 仍为空。
-2. `repo-wiki.generated.empty` 的 `ui` 仍是 pending（13 行里唯一 `countsAsVerification=false`）。
-3. `knowledge.create.ready` 的 EA 与 VA 仍 pending，所以该行 `integrated` 未变。
-4. 2 条纯 UI 行未处理；`wide` 开关只改自己的 `aria-pressed`，不隐藏配置列。
-5. Repo Wiki 的查询框与宽视图仍是惰性的。
+同批补的读链证据见下一节；本节先记「写」这一批当时留下的缺口。
+
+1. `repo-wiki.generated.empty` 的 `ui` 仍是 pending（13 行里唯一 `countsAsVerification=false`）。
+2. `knowledge.create.ready` 的 EA 与 VA 仍 pending，所以该行 `integrated` 未变。
+3. 全 13 行的 `hostIntegration` / `electronAcceptance` / `visualAcceptance` 仍 pending，
+   所以这一批**没有把任何一行推到 `integrated`**。
+
+## 同批后续：读链证据（2026-10-24 晚）
+
+`knowledge-read-chain.spec.tsx` 把三环接起来跑：真实 `handleSageServiceRequest` 发
+`GET /.sage/state` → `classifyDesktopState` → 渲染 `KnowledgePage`。六条断言。
+
+**为什么值得单独写一条 spec。** 这三环各自早有测试，但「读面通了」与「用户看得见」是两件事，
+只有链式测试能把它们分开。记账时因此有同一份证据支撑，而不是七条行各补一条。
+
+变异验证：三环逐个断开都会转红——路由准入、`parseReadoutKnowledge`、页面渲染。
+没有一次「改坏了还绿」。
+
+**记账范围（7 行，不是 13 行）。** 逐行核过主体：
+
+| 行 | 依据 |
+|---|---|
+| `knowledge.entry` / `knowledge.empty` | 列表行来自读面；空态与读失败两条短语各有断言 |
+| `knowledge.create.open` / `knowledge.create.workspace` | 弹窗的工作区菜单来自同一次读 |
+| `workspace-filter.open` | 菜单选项来自同一次读（筛选语义另说，见下） |
+| `repo-wiki.default` / `repo-wiki.generated.empty` | 项目行来自读面；已生成空态用自己的短语 |
+
+**未记账的 5 行，原因是它们的主体不是读。** 五个开关全是惰性的：
+
+- `repo-wiki.list`：`layout` 只改自己的 `aria-pressed`，没有列表布局。
+- `repo-wiki.setup`：项目行是纯文本，不是链接，进不去配置页。
+- `repo-wiki.search.empty`：`wikiQuery` 被写进 state，但没有任何读取方——不筛行，也没有无匹配短语。
+- `repo-wiki.knowledge-cards`：`section` 只改文案与禁用态，右侧配置列不变。
+- `repo-wiki.knowledge-cards.wide`：`wide` 只改 `aria-pressed`，右侧配置列不隐藏。
+
+这一条与上一批的 blocker 文案冲突：那两行写的是「data area stays the named not-wired note」，
+而项目行现在真的从读面画出来了。**旧文案已作废并改写**——留着一句过期事实，比没有这句话更坏。
+
+### 我在这一节里自己犯的错
+
+1. **以为 `fixtureProjection` 能喂出可读状态。** 不能：`classifyDesktopState` 在
+   `client.ts:442` 明确拒绝 `projectionSource !== 'live'`。改走真实 runtime 槽 + `readout`。
+2. **`runProjectionRead` 只有生产装配才接。** `createUnavailableFirstService` 接受它但不自动装。
+   用现成的 `withProjectionReadTestAdmission`，没有为此新开一个测试专用接缝。
+3. **筛选按钮没有 `aria-label`。** 第一次按 label 查找拿到 null；它们只有文本，改用文本查找。
+

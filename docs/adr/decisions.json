@@ -14241,6 +14241,66 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0396",
+      "title": "ADR-0396 · 知识库写入只加一条路由：读面已有，写面缺的是一个端口",
+      "status": "accepted（2026-10-24）",
+      "date": "2026-10-24",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "只加 POST /.sage/knowledge/bases 一条路由；读面由 GET /.sage/state 覆盖，不加第二条读路由。",
+          "constraints": [
+            "每加一条路由都放大 route-authority 门禁射程",
+            "读行的问题用记账解决，不用第二条路由解决"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "read-modify-write 收在 store 的 createKnowledgeBase 里；调用方不交回读投影。",
+          "constraints": [
+            "读投影带派生字段 path，写回去会让下一次读整份拒绝",
+            "跨调用方的读-写间隙会静默丢条目"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "baseId 由 store 铸造，不接受调用方传入。",
+          "constraints": [
+            "两个窗口传同一 id 会争同一磁盘目录，而 writeKnowledgeBases 只能在单批内查重"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "索引存在但读不出时拒绝写入，绝不当作空索引追加。",
+          "constraints": [
+            "读失败不得变成数据丢失（与 ADR-0392 同族）"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "加入 local-system admission family，handler 只做传输层校验，准入在 main 的 runner 里走完整 kernel。",
+          "constraints": [
+            "route handler 不得直接触 store",
+            "逐路径源码契约由 sage-route-authority 钉住"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "receipt 不是投影：创建成功后关对话框，靠下一次 GET /.sage/state 刷新列表。",
+          "constraints": [
+            "不得把 receipt 当作新列表渲染"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "补齐 RepoWikiPane 对 repoWiki.projects 的渲染。",
+          "constraints": [
+            "空态文案只属于真的没有项目时"
+          ]
+        }
+      ]
     }
   ]
 }

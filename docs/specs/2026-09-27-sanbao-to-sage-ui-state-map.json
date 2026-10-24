@@ -115,9 +115,9 @@
         "verified": 132
       },
       "applicationService": {
-        "blocked": 178,
+        "blocked": 171,
         "not-applicable": 14,
-        "verified": 14
+        "verified": 21
       },
       "hostIntegration": {
         "not-applicable": 21,
@@ -8270,9 +8270,17 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/knowledge-read-chain.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -8288,7 +8296,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the sidebar entry reaches the real knowledge page (h1 + tabs); page internals beyond the shell are not verified; no knowledge/sites provider exists — the data area shows the named not-wired state (never an empty list); the real store/publish chain needs its own provider ticket; applicationService/hostIntegration/visualAcceptance still pending"
+          "the sidebar entry reaches the real knowledge page (h1 + tabs), and that page now paints the local knowledge-base rows the state read answers with — proven end to end by knowledge-read-chain.spec.tsx (route → classifyDesktopState → DOM)",
+          "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
@@ -10673,9 +10682,17 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/knowledge-read-chain.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -10691,7 +10708,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the knowledge page shell renders the observed tab split and view toggle; the data area answers the named not-wired reason instead of the observed empty-list copy (no provider = no list claim); no knowledge/sites provider exists — the data area shows the named not-wired state (never an empty list); the real store/publish chain needs its own provider ticket; applicationService/hostIntegration/visualAcceptance still pending"
+          "an empty knowledge index answers the observed empty-list copy; an unreadable one answers the named not-wired reason instead — both halves are asserted in knowledge-read-chain.spec.tsx, so \"none\" and \"cannot read\" cannot collapse into one phrase",
+          "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
@@ -10746,9 +10764,17 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/knowledge-read-chain.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -10764,7 +10790,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the create dialog renders the observed shape (0/50 counter, 例如：工程手册 placeholder, user scope selected with its explanation, close/cancel, disabled create); Escape/mask/focus-return behaviors were not observed and are not assembled; the real store/create chain needs its own provider ticket (T12); applicationService/hostIntegration/visualAcceptance still pending"
+          "the create dialog renders the observed shape (0/50 counter, 例如：工程手册 placeholder, user scope selected with its explanation, close/cancel, disabled create); the workspace menu it offers now comes from the same state read, not a fixture name",
+          "Escape/mask/focus-return behaviors were not observed and are not assembled",
+          "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
@@ -10972,9 +11000,17 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/knowledge-read-chain.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -10990,7 +11026,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the list-level filter menu opens from 全部工作区 with 全部工作区 plus real workspace titles (the observed qoder-ui-fixture was a prototype name); picking updates the trigger text; the filter semantics (list filtering) need the store provider; the real store/create chain needs its own provider ticket (T12); applicationService/hostIntegration/visualAcceptance still pending"
+          "the list-level filter menu opens from 全部工作区 with 全部工作区 plus the real workspace titles the state read carries; picking updates the trigger text and nothing else",
+          "the trigger is a label, not a filter: the knowledge-base list does not narrow by workspace. That matches the observed exit (按钮改名且空态不变) only while the list is empty, so list narrowing is still owed",
+          "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
@@ -11045,9 +11083,17 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/knowledge-read-chain.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -11063,7 +11109,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the Repo Wiki default shape renders (heading copy, search, the three filters 全部/已生成/未生成, right-side card/list toggle); the sample card with zero metrics is NOT fabricated (metric semantics were unverified) — the area stays the named not-wired note; the real store/create chain needs its own provider ticket (T12); applicationService/hostIntegration/visualAcceptance still pending"
+          "the Repo Wiki default shape renders (heading copy, search, the three filters 全部/已生成/未生成, right-side card/list toggle) and the project column paints the ungenerated rows the state read answers with — proven end to end by knowledge-read-chain.spec.tsx",
+          "the sample card with zero metrics is NOT fabricated (metric semantics were unverified)",
+          "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
@@ -11118,9 +11166,17 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/knowledge-read-chain.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -11136,8 +11192,10 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
-          "the Repo Wiki tab renders the 全部/已生成 filter pair; the data area stays the named not-wired note (no fabricated generated-empty); no knowledge/sites provider exists — the data area shows the named not-wired state (never an empty list); the real store/publish chain needs its own provider ticket; applicationService/hostIntegration/visualAcceptance still pending"
+          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。",
+          "the 已生成 filter now reaches its own empty phrase (没有已生成的项目) from the same rows it filtered, and that phrase is distinct from the no-projects phrase — asserted in knowledge-read-chain.spec.tsx",
+          "ui stays pending: the mentions-only audit still stands, so this row is not integrated on this batch",
+          "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
@@ -11210,7 +11268,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the list view toggle exists and both views stay on the named not-wired note; the observed header-less single-row layout is not assertable without a source and stays registered; the real store/create chain needs its own provider ticket (T12); applicationService/hostIntegration/visualAcceptance still pending"
+          "the 卡片/列表 toggle only changes its own aria-pressed: no list layout exists, so switching it repaints nothing. The project rows themselves do render from the state read (knowledge-read-chain.spec.tsx), but the list view this row names does not",
+          "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
@@ -11283,7 +11342,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "requires ticket implementation and scoped real service verification"
+          "project rows are plain text, not links, and no selection state exists — the ungenerated configuration page this row names cannot be entered from a project row. The configuration column itself renders (asserted by desktop-knowledge-sites.spec.tsx), so the gap is navigation, not service",
+          "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
@@ -13909,9 +13969,17 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/knowledge-read-chain.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
@@ -13927,7 +13995,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the workspace scope shows the 选择工作区 menu and the at-least-one hint with the create button disabled; menu Escape closes the menu only; multi-select chip removal and cross-scope retention were not observed; the real store/create chain needs its own provider ticket (T12); applicationService/hostIntegration/visualAcceptance still pending"
+          "the workspace scope shows the 选择工作区 menu and the at-least-one hint with the create button disabled; the menu lists the state read workspaces and Escape closes the menu only",
+          "multi-select chip removal and cross-scope retention were not observed",
+          "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
@@ -14086,7 +14156,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the Repo Wiki search input accepts a query, keeps it, and the data area stays the named not-wired note — never a fabricated no-match; no knowledge/sites provider exists — the data area shows the named not-wired state (never an empty list); the real store/publish chain needs its own provider ticket; applicationService/hostIntegration/visualAcceptance still pending"
+          "the Repo Wiki query box holds the typed text but nothing reads it: no row filtering and no no-match phrase. The claim \"data area stays the named not-wired note\" is obsolete — the rows now render from the state read, so the honest statement is that search does not narrow them",
+          "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
@@ -14159,7 +14230,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "requires ticket implementation and scoped real service verification"
+          "the 页面/知识卡片 switch repaints the copy and the disabled search label, but the configuration column never changes between the two sections. The knowledge-card configuration this row names is not assembled",
+          "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
@@ -14232,7 +14304,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "requires ticket implementation and scoped real service verification"
+          "the 宽阅读视图 button only changes its own aria-pressed: the right configuration column stays visible, so no wide reading view exists",
+          "hostIntegration/electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
