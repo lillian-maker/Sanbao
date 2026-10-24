@@ -14359,6 +14359,50 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0398",
+      "title": "ADR-0398 · settings 写路径批只推进可重新取证的行，不再按「37 行」排期",
+      "status": "accepted（2026-10-24）",
+      "date": "2026-10-24",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "settings 批按 blocker 原文归类，不按计划里复现不出来的「37 行」排期。",
+          "constraints": [
+            "37 不是四组里任何一组，也不是任何两组的和"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "重新取证前先验证降级 blocker 的具体指控。",
+          "constraints": [
+            "createSettingsController 在 test/ 下 0 处",
+            "被引 spec 的 mount 全部不传 settings"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "一条证据只支撑一行；导航按钮不发请求，其面板文案的事实属于面板那一行。",
+          "constraints": [
+            "同一份证据不得同时为 general.entry 与 general.default 背书"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "被 proposed ADR 卡住的 11 行不越过裁定。",
+          "constraints": [
+            "凭证面与外部供应商面的家族裁定权在 owner"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "NOTIMPL 与 WRITE 不并入本批。",
+          "constraints": [
+            "观察记录里没有那些子页的控件，接出来只能是编造"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -115,9 +115,9 @@
         "verified": 132
       },
       "applicationService": {
-        "blocked": 166,
+        "blocked": 164,
         "not-applicable": 14,
-        "verified": 26
+        "verified": 28
       },
       "hostIntegration": {
         "not-applicable": 21,
@@ -2355,7 +2355,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "applicationService downgraded 2026-10-21 after an adversarial audit. The entry is a navigation button from the constant PANES table (settings-view.tsx:1254); GET /.sage/settings only moves the pane header copy, and the nine general values have no renderer consumer anywhere in src. That is the ADR-0383 D2.3 shape (a neighbouring state route standing in for this row), identical to the O01.context.menu.open precedent. The cited render tests never pass a settings controller (they take the settings===undefined branch), so no test drives the route for this row. Re-earn by giving the entry its own observable dependence on a route response."
+          "still blocked after the 2026-10-24 re-earn pass. The entry is a navigation button from the constant PANES table and issues no request of its own; what now moves is the PANE header copy, which is the general.default row's fact, not this entry's. Citing the same test for both would make one observation support two rows",
+          "the nine general values still have no renderer consumer anywhere in src, so no control on this entry can be shown to depend on a route response",
+          "electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
@@ -2661,9 +2663,17 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/device-preferences"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/settings-controller-general.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "not-applicable",
@@ -2681,7 +2691,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "applicationService downgraded 2026-10-21 after an adversarial audit. The entry renders from the constant PANES table and issues no request of its own; the previous blocker and notApplicableRationale both said so (\"the entry itself issues no request\"), which means the route ref was borrowed from the pane. The two cited specs never click a settings entry, and desktop-settings-entries.spec.tsx injects an unavailable controller outright (ADR-0383 D1#3). The voice.entry precedent cited at promotion time is older than ADR-0383 and ADR-0383 D4 says such stock is not a licence for new promotions. Re-earn with an entry-level test that drives a real route."
+          "the 外观与显示 entry now has an entry-level test that clicks it with a real device-preferences controller and asserts the status line follows the route answer, in both the read and the unavailable branch — the re-earn the audit named",
+          "what this proves is entry-level dependence on the route, not that every control on the pane is wired: six of the eight values are save-only and not read back into product display",
+          "electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
@@ -14435,9 +14447,17 @@
           ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/settings"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/settings-controller-general.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "not-applicable",
@@ -14455,7 +14475,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "applicationService downgraded 2026-10-21 after an adversarial audit. The render test cited (desktop-settings-r17c.spec.tsx:141-158) injects a hand-written fake SettingsController, and createSettingsController is never instantiated anywhere under test/. The pane header copy has three states and no test hits any of them, so the read/unavailable distinction has no negative control. Re-earn with a render test that drives the real controller against a stubbed fetch and asserts the header copy across the read and unavailable branches."
+          "the pane header copy now follows the real controller across three states (pending / read / unavailable), driven by createSettingsController against a stubbed fetch — the negative control the 2026-10-21 audit asked for; mutations that collapse the read/unavailable branches and one that lets a malformed payload claim a read both turn the spec red",
+          "the nine general values still have no renderer consumer: this row claims the route drives the header copy, not that a control writes a value. The family stays read-only by contract",
+          "electronAcceptance/visualAcceptance still pending"
         ]
       }
     },
