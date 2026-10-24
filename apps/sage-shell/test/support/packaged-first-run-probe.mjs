@@ -95,6 +95,23 @@ const evidence = {
    *  deviation that refused it. Declared up front so a refusal still shows what it saw. */
   rootFreshness: null,
   launch: { pid: null, pgid: null, command: null, exit: null },
+  /** The launched app's own `Contents/Resources/sage-build.json` facts. Declared up front so a
+   *  run that never reaches the artifact read still shows "not read" instead of a missing key. */
+  artifact: null,
+  /** `GET /.sage/session/stream` observations from CDP Network events in this same run. The route
+   *  is the only one `QDR.S01.session.streaming` can bind to (ADR-0399 D3); a send-only reading
+   *  cannot stand in for it. No frame text is recorded. */
+  stream: {
+    route: 'GET /.sage/session/stream',
+    observed: false,
+    requests: 0,
+    responses: [],
+    enabledAt: null,
+    firstRequestAt: null,
+    firstResponseAt: null,
+    lastResponseAt: null,
+    reason: 'not-observed',
+  },
   bootstrap: null,
   steps: { adopt: null, draft: null, link: null, select: null, send: null, attempt: null, history: null },
   /** B1: the two matrix rows this driver closes — real DOM readings, not route echoes. */
@@ -279,12 +296,15 @@ async function waitForPage(deadlineMs) {
   throw new Error('CDP page did not appear within the deadline')
 }
 
-async function connect(webSocketDebuggerUrl) {
+async function connect(webSocketDebuggerUrl, onEvent = () => {}) {
   const socket = new WebSocket(webSocketDebuggerUrl)
   const pending = new Map()
   let nextId = 0
   socket.addEventListener('message', (event) => {
     const message = JSON.parse(String(event.data))
+    // CDP events carry no `id`; the old handler returned on them, so every Network event was
+    // discarded even after Network.enable. The stream observation needs them.
+    if (message.id === undefined) { onEvent(message); return }
     const waiter = pending.get(message.id)
     if (waiter === undefined) return
     pending.delete(message.id)
@@ -499,7 +519,11 @@ async function runChain(call, evaluate) {
   const send = await call('/.sage/session/send', {
     matterRef,
     workspaceRoot,
-    text: '算一下 17 乘以 23 等于多少，只回答数字。',
+    // Self-contained, and long enough that the mounted UI's 2 s state poll can observe
+    // `execution === 'executing'` and subscribe to GET /.sage/session/stream. The previous
+    // one-word answer finished before the UI's first poll, so the route the streaming row must
+    // bind to was never opened (measured 2026-10-24: turn completed, stream requests 0).
+    text: '用 Markdown 写一个三步计划，每一步一句短句。',
   })
   evidence.steps.send = { status: send.status, body: send.body }
   const sendState = send.body?.state
@@ -888,10 +912,45 @@ async function main() {
       return 2
     }
   }
+  evidence.artifact = readArtifactBinding()
   if (evidence.launch.pid === null) startApp()
   const page = await waitForPage(READY_TIMEOUT_MS)
-  const client = await connect(page.webSocketDebuggerUrl)
+  const client = await connect(page.webSocketDebuggerUrl, (message) => {
+    const url = message.method === 'Network.requestWillBeSent'
+      ? message.params?.request?.url
+      : message.method === 'Network.responseReceived'
+        ? message.params?.response?.url
+        : undefined
+    if (typeof url !== 'string') return
+    let pathname
+    try { pathname = new URL(url).pathname } catch { return }
+    if (pathname !== '/.sage/session/stream') return
+    if (message.method === 'Network.requestWillBeSent') {
+      const at = new Date().toISOString()
+      evidence.stream.requests += 1
+      if (evidence.stream.firstRequestAt === null) evidence.stream.firstRequestAt = at
+      return
+    }
+    const at = new Date().toISOString()
+    evidence.stream.observed = true
+    evidence.stream.reason = null
+    if (evidence.stream.firstResponseAt === null) evidence.stream.firstResponseAt = at
+    evidence.stream.lastResponseAt = at
+    evidence.stream.responses.push({
+      status: typeof message.params?.response?.status === 'number' ? message.params.response.status : null,
+      mimeType: typeof message.params?.response?.mimeType === 'string' ? message.params.response.mimeType : null,
+      at,
+    })
+  })
   await client.send('Runtime.enable')
+  // The stream route is consumed by the mounted UI, not by this driver's fetch calls. Observe it
+  // from the page target's Network domain in the same run; a failure here is recorded, not hidden.
+  try {
+    await client.send('Network.enable')
+    evidence.stream.enabledAt = new Date().toISOString()
+  } catch (error) {
+    evidence.stream.reason = `network-enable-failed:${String(error?.message ?? error).slice(0, 120)}`
+  }
   const call = routeCall(client.evaluate)
   try {
     const ready = await waitFor(async () => {
@@ -1056,9 +1115,32 @@ function hostTurnEvidenceDirectory() {
 
 /** Build and write the host-turn evidence document, or record by name why not. Never throws: it
  *  runs inside `cleanup()`'s finally, next to the result write that must survive it. */
+function readArtifactBinding() {
+  try {
+    const build = JSON.parse(readFileSync(join(appPath, 'Contents', 'Resources', 'sage-build.json'), 'utf8'))
+    const commit = build?.source?.commit
+    return {
+      commit: typeof commit === 'string' && /^[0-9a-f]{7,40}$/u.test(commit) ? commit : null,
+      trialBuild: build?.product?.trialBuild === true,
+      worktreeClean: build?.source?.relevantTrackedWorktreeClean === true,
+      product: typeof build?.product?.name === 'string' ? build.product.name : null,
+      version: typeof build?.product?.version === 'string' ? build.product.version : null,
+    }
+  } catch {
+    return { commit: null, trialBuild: null, worktreeClean: null, product: null, version: null }
+  }
+}
+
 function writeHostTurnEvidenceFile() {
   try {
-    const built = buildHostTurnEvidence(evidence, readSourceBinding())
+    const repo = readSourceBinding()
+    const artifact = evidence.artifact ?? readArtifactBinding()
+    const built = buildHostTurnEvidence(evidence, {
+      commit: artifact.commit,
+      worktreeClean: artifact.worktreeClean,
+      trialBuild: artifact.trialBuild,
+      headCommit: repo.commit,
+    })
     if (!built.ok) {
       evidence.hostTurnEvidence = { written: false, fileName: null, reason: built.reason }
       // `turn-not-completed` is the normal path (most runs end in a refusal or a model error);

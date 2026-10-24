@@ -66,6 +66,32 @@ function scanForSensitive(text, inputs) {
   return null
 }
 
+/** The live-stream observation recorded by the probe over CDP. Only the route's own responses
+ *  are summarised; no frame text is copied, so the evidence stays free of assistant content. */
+function streamFacts(stream) {
+  const responses = Array.isArray(stream.responses)
+    ? stream.responses.slice(0, 20).map((entry) => ({
+      status: Number.isSafeInteger(entry?.status) ? entry.status : null,
+      mimeType: typeof entry?.mimeType === 'string' ? entry.mimeType : null,
+      at: isRef(entry?.at) ? entry.at : null,
+    }))
+    : []
+  return {
+    route: 'GET /.sage/session/stream',
+    observed: stream.observed === true,
+    requestCount: Number.isSafeInteger(stream.requests) ? stream.requests : null,
+    responseCount: responses.length,
+    responses,
+    enabledAt: isRef(stream.enabledAt) ? stream.enabledAt : null,
+    firstRequestAt: isRef(stream.firstRequestAt) ? stream.firstRequestAt : null,
+    firstResponseAt: isRef(stream.firstResponseAt) ? stream.firstResponseAt : null,
+    lastResponseAt: isRef(stream.lastResponseAt) ? stream.lastResponseAt : null,
+    // Never write 0 for "not seen"; keep the named reason the probe recorded.
+    reason: stream.observed === true ? null : (isRef(stream.reason) ? stream.reason : 'not-observed'),
+    source: 'CDP Network.requestWillBeSent / Network.responseReceived during the same driver run',
+  }
+}
+
 function durableAssistant(detail) {
   if (typeof detail?.outputPreview !== 'string' || detail.outputPreview.length === 0) return null
   if (detail.outputTruncated === true) {
@@ -111,6 +137,9 @@ export function buildHostTurnEvidence(result, source, options = {}) {
   if (detail?.state !== 'read' || detail.endReason !== 'completed') return { ok: false, reason: 'durable-facts-missing' }
   const assistant = durableAssistant(detail)
   if (assistant === null) return { ok: false, reason: 'durable-assistant-missing' }
+  // The binding is the LAUNCHED artifact's own build metadata, not the repo HEAD: an older trial
+  // app run against a clean worktree used to mint provesCurrentHead=true for bytes it never built.
+  if (source?.trialBuild !== true) return { ok: false, reason: 'artifact-not-trial' }
   if (!isRef(source?.commit) || typeof source?.worktreeClean !== 'boolean') {
     return { ok: false, reason: 'source-binding-unavailable' }
   }
@@ -126,14 +155,17 @@ export function buildHostTurnEvidence(result, source, options = {}) {
     scope: {
       bindsTo: 'packaged first-run driver run (trial Sage.app, fresh data root)',
       historical: false,
-      // HEAD is proven only when the worktree the artifact was built from was clean: a dirty
-      // worktree means the running bytes are not any commit's bytes.
-      provesCurrentHead: source.worktreeClean === true,
+      // HEAD is proven only when the artifact was built from a clean worktree AND that commit is
+      // the repository HEAD. A stale-but-clean artifact does not prove current HEAD.
+      provesCurrentHead: source.worktreeClean === true
+        && (!isRef(source.headCommit) || source.headCommit === source.commit),
     },
     artifact: {
       app: 'packaged Sage.app (trial build)',
       sourceCommit: source.commit,
       worktreeClean: source.worktreeClean,
+      trialBuild: true,
+      ...(isRef(source.headCommit) ? { headCommit: source.headCommit } : {}),
     },
     observed: {
       ...(isRef(result.startedAt) ? { startedAt: result.startedAt } : {}),
@@ -167,8 +199,9 @@ export function buildHostTurnEvidence(result, source, options = {}) {
     ...(isRef(detail.provider) || isRef(detail.model)
       ? { providerModel: { provider: isRef(detail.provider) ? detail.provider : null, model: isRef(detail.model) ? detail.model : null, source: 'session history run detail' } }
       : {}),
+    ...(result.stream !== null && typeof result.stream === 'object' ? { stream: streamFacts(result.stream) } : {}),
     desensitization: {
-      retained: ['state', 'sessionId', 'requestId', 'rpcId', 'timestamps', 'provider and model names', 'turn and attempt facts'],
+      retained: ['state', 'sessionId', 'requestId', 'rpcId', 'timestamps', 'provider and model names', 'turn and attempt facts', 'stream route response metadata'],
       removed: ['absolute paths', 'home-relative root', 'workspace root', 'matter references', 'pid', 'port', 'credential values'],
       assertion: 'pre-write scan of the serialized document against machine-path and credential patterns plus the driver input paths returns no match; a hit refuses the write',
     },

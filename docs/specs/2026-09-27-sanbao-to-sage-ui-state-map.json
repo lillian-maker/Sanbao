@@ -121,7 +121,8 @@
       },
       "hostIntegration": {
         "not-applicable": 43,
-        "pending": 163
+        "pending": 162,
+        "verified": 1
       },
       "electronAcceptance": {
         "not-applicable": 3,
@@ -765,8 +766,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-24-packaged-first-run-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-24-host-integration-first-row.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from trial artifact source commit 379a372178b89941c2b46611b5eff093939b5b17 (relevantTrackedWorktreeClean=false); it does not prove current HEAD 3d3547874cd011255958e9d50c5522ceef37731d (ADR-0399 D4). Rebuild a trial artifact from HEAD to remove this boundary."
+          ]
         },
         "electronAcceptance": {
           "status": "pending",

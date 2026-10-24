@@ -1,0 +1,97 @@
+{
+  "schemaVersion": 2,
+  "kind": "sage.host-turn-evidence.v2",
+  "passed": true,
+  "capturedAt": "2026-10-24T15:09:53.509Z",
+  "scope": {
+    "bindsTo": "packaged first-run driver run (trial Sage.app, fresh data root)",
+    "historical": false,
+    "provesCurrentHead": false
+  },
+  "artifact": {
+    "app": "packaged Sage.app (trial build)",
+    "sourceCommit": "379a372178b89941c2b46611b5eff093939b5b17",
+    "worktreeClean": false,
+    "trialBuild": true,
+    "headCommit": "3d3547874cd011255958e9d50c5522ceef37731d"
+  },
+  "observed": {
+    "startedAt": "2026-10-24T15:08:50.503Z",
+    "finishedAt": "2026-10-24T15:09:53.398Z"
+  },
+  "send": {
+    "state": "accepted",
+    "mode": "queue",
+    "sessionId": "session-a37c3881-c7ea-4264-8572-ee4bb3fda5b2",
+    "requestId": "req-sage.49faa254-52b3-44d8-81de-88b0663bcf6f"
+  },
+  "host": {
+    "sourceRpcId": "req-sage.49faa254-52b3-44d8-81de-88b0663bcf6f",
+    "receiptRequestId": "req-sage.49faa254-52b3-44d8-81de-88b0663bcf6f",
+    "rpcIdEqualsReceiptRequestId": true,
+    "evidence": "attempt-status active.requestId during the send settlement loop"
+  },
+  "turn": {
+    "lastTurnEnd": "19:completed",
+    "attempt": {
+      "attemptId": "attempt:sage.49faa254-52b3-44d8-81de-88b0663bcf6f",
+      "status": "succeeded"
+    },
+    "durableRun": {
+      "runSeq": 4,
+      "endReason": "completed",
+      "endSeq": 19
+    },
+    "durableAssistant": {
+      "textLength": 88,
+      "textSha256": "2d1abc3f8f4e9dfadc97b1c1971cddd9688d42149428c6145f50be5b86a850d9",
+      "truncated": false
+    }
+  },
+  "providerModel": {
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "source": "session history run detail"
+  },
+  "stream": {
+    "route": "GET /.sage/session/stream",
+    "observed": true,
+    "requestCount": 1,
+    "responseCount": 1,
+    "responses": [
+      {
+        "status": 200,
+        "mimeType": "text/event-stream",
+        "at": "2026-10-24T15:09:45.340Z"
+      }
+    ],
+    "enabledAt": "2026-10-24T15:09:24.643Z",
+    "firstRequestAt": "2026-10-24T15:09:45.183Z",
+    "firstResponseAt": "2026-10-24T15:09:45.340Z",
+    "lastResponseAt": "2026-10-24T15:09:45.340Z",
+    "reason": null,
+    "source": "CDP Network.requestWillBeSent / Network.responseReceived during the same driver run"
+  },
+  "desensitization": {
+    "retained": [
+      "state",
+      "sessionId",
+      "requestId",
+      "rpcId",
+      "timestamps",
+      "provider and model names",
+      "turn and attempt facts",
+      "stream route response metadata"
+    ],
+    "removed": [
+      "absolute paths",
+      "home-relative root",
+      "workspace root",
+      "matter references",
+      "pid",
+      "port",
+      "credential values"
+    ],
+    "assertion": "pre-write scan of the serialized document against machine-path and credential patterns plus the driver input paths returns no match; a hit refuses the write"
+  }
+}

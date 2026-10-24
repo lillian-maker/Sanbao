@@ -226,7 +226,7 @@ describe('packaged first-run host-turn evidence builder', () => {
       },
     },
   })
-  const source = { commit: '0f888b92aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', worktreeClean: true }
+  const source = { commit: '0f888b92aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa', worktreeClean: true, trialBuild: true }
   const now = () => '2026-10-22T12:05:00.000Z'
 
   it('emits a complete, sanitized, passed document for a completed turn', () => {
@@ -250,7 +250,7 @@ describe('packaged first-run host-turn evidence builder', () => {
     expect(document.kind).toBe('sage.host-turn-evidence.v2')
     expect(document.passed).toBe(true)
     // The A2-T5 six items, one assertion each.
-    expect(document.artifact).toEqual({ app: 'packaged Sage.app (trial build)', sourceCommit: source.commit, worktreeClean: true })
+    expect(document.artifact).toEqual({ app: 'packaged Sage.app (trial build)', sourceCommit: source.commit, worktreeClean: true, trialBuild: true })
     expect(document.send).toMatchObject({ state: 'accepted', sessionId: 'session-11111111', requestId: 'req-sage.11111111-1111-4111-8111-111111111111' })
     expect(document.observed).toEqual({ startedAt: '2026-10-22T12:00:00.000Z', finishedAt: '2026-10-22T12:01:00.000Z' })
     expect(document.host).toMatchObject({ sourceRpcId: document.send.requestId, receiptRequestId: document.send.requestId, rpcIdEqualsReceiptRequestId: true })
@@ -293,7 +293,7 @@ describe('packaged first-run host-turn evidence builder', () => {
     mismatch.sourceRpcId = 'req-sage.22222222-2222-4222-8222-222222222222'
     expect(buildHostTurnEvidence(mismatch, source, { now })).toEqual({ ok: false, reason: 'host-attribution-mismatch' })
 
-    expect(buildHostTurnEvidence(completedResult(), { commit: null, worktreeClean: null }, { now }))
+    expect(buildHostTurnEvidence(completedResult(), { commit: null, worktreeClean: null, trialBuild: true }, { now }))
       .toEqual({ ok: false, reason: 'source-binding-unavailable' })
 
     // A leak that the whitelist would otherwise carry through (an id field turn out to hold a
@@ -323,6 +323,53 @@ describe('packaged first-run host-turn evidence builder', () => {
     const value = built.value as { scope: { provesCurrentHead: boolean }, artifact: { worktreeClean: boolean } }
     expect(value.scope.provesCurrentHead).toBe(false)
     expect(value.artifact.worktreeClean).toBe(false)
+  })
+
+  it('refuses a non-trial artifact and records a stale artifact as not proving HEAD', () => {
+    expect(buildHostTurnEvidence(completedResult(), { ...source, trialBuild: false }, { now }))
+      .toEqual({ ok: false, reason: 'artifact-not-trial' })
+    // A trial artifact built from a different (older) commit is still a real artifact; it just
+    // does not prove the repository HEAD. The document must say so via provesCurrentHead=false
+    // and carry the artifact's own commit, not the repo HEAD an earlier builder copied.
+    const headCommit = 'ffffffffbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb'
+    const built = buildHostTurnEvidence(completedResult(), { ...source, headCommit }, { now })
+    expect(built.ok).toBe(true)
+    if (!built.ok) throw new Error(built.reason)
+    const value = built.value as {
+      scope: { provesCurrentHead: boolean },
+      artifact: { sourceCommit: string, headCommit: string, trialBuild: boolean },
+    }
+    expect(value.scope.provesCurrentHead).toBe(false)
+    expect(value.artifact).toMatchObject({ sourceCommit: source.commit, headCommit, trialBuild: true })
+  })
+
+  it('records the stream observation, and never invents one when the route was not seen', () => {
+    const observed = Object.assign(completedResult(), {
+      stream: {
+        observed: true, requests: 1, responses: [{ status: 200, mimeType: 'text/event-stream', at: '2026-10-22T12:00:30.000Z' }],
+        enabledAt: '2026-10-22T12:00:00.000Z', firstRequestAt: '2026-10-22T12:00:29.000Z',
+        firstResponseAt: '2026-10-22T12:00:30.000Z', lastResponseAt: '2026-10-22T12:00:30.000Z', reason: null,
+      },
+    })
+    const built = buildHostTurnEvidence(observed, source, { now })
+    expect(built.ok).toBe(true)
+    if (!built.ok) throw new Error(built.reason)
+    const stream = (built.value as { stream: { observed: boolean, responseCount: number, responses: { status: number }[], reason: string | null } }).stream
+    expect(stream).toMatchObject({ observed: true, responseCount: 1, reason: null })
+    expect(stream.responses[0].status).toBe(200)
+
+    const unseen = Object.assign(completedResult(), {
+      stream: {
+        observed: false, requests: 0, responses: [], enabledAt: '2026-10-22T12:00:00.000Z',
+        firstRequestAt: null, firstResponseAt: null, lastResponseAt: null, reason: 'not-observed',
+      },
+    })
+    const missing = buildHostTurnEvidence(unseen, source, { now })
+    expect(missing.ok).toBe(true)
+    if (!missing.ok) throw new Error(missing.reason)
+    // "Not seen" stays a named reason; it must not be written as a zero that reads as a count.
+    expect((missing.value as { stream: { observed: boolean, reason: string } }).stream)
+      .toMatchObject({ observed: false, reason: 'not-observed' })
   })
 
   it('lands a completed document on disk under the dated name, and refuses to write anything else', () => {
