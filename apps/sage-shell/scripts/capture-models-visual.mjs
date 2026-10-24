@@ -254,18 +254,33 @@ report.assertions.push({
 report.screenshots.push(await screenshotTo(`sage-settings-models-default-${metrics.iw}x${metrics.ih}@${metrics.dpr}x.png`))
 
 // ---- 4. theme + density come from the pane dataset, not from a guess ----
+// The theme/density projection lives on document.documentElement as ATTRIBUTES
+// (device-preferences.ts:158-171 applyDevicePreferencesToRoot, whose defaultRoot is
+// document.documentElement). Reading #sage-desktop-root.dataset here returned nulls on the first
+// run — the projection was never on that node. Attributes, and the documented node.
 const themeFacts = await evaluate(`(() => {
-  const root = document.querySelector('#sage-desktop-root')
+  const root = document.documentElement
   const pane = document.querySelector('section[aria-label="模型"]')
   const firstRow = pane.querySelector('li, .settings-models-row')
   return {
-    requested: root?.dataset.sageThemeRequested ?? null,
-    effective: root?.dataset.sageThemeEffective ?? null,
-    density: root?.dataset.sageDensity ?? null,
+    node: 'documentElement',
+    requested: root.getAttribute('data-sage-theme-requested'),
+    effective: root.getAttribute('data-sage-theme-effective'),
+    density: root.getAttribute('data-sage-density'),
     rowGap: firstRow === null ? null : getComputedStyle(firstRow).rowGap,
+    bodyBackground: getComputedStyle(document.body).backgroundColor,
   }
 })()`)
 report.theme = themeFacts
+// A reading of null proves nothing was observed, so it must not pass silently. 'unknown' is the
+// product's own word for "the preference read did not answer" — that is a real state, but it is
+// not a theme reading, so it is recorded and called out rather than counted as theme evidence.
+report.assertions.push({
+  id: 'theme-attributes-present',
+  ok: themeFacts.requested !== null && themeFacts.effective !== null && themeFacts.density !== null,
+  detail: `requested=${themeFacts.requested} effective=${themeFacts.effective} density=${themeFacts.density}`,
+})
+report.themeIsRealReading = themeFacts.requested !== null && themeFacts.requested !== 'unknown'
 
 // ---- 5. focus order: real Tab key events, real focus, real rects ----
 await evaluate('document.activeElement?.blur?.(); document.querySelector(\'section[aria-label="模型"] h2\').focus?.()')
@@ -277,45 +292,85 @@ for (let step = 0; step < 12; step += 1) {
     const node = document.activeElement
     if (node === null || node === document.body) return null
     const b = node.getBoundingClientRect()
+    const pane = document.querySelector('section[aria-label="模型"]')
     return {
       label: node.getAttribute?.('aria-label') ?? node.textContent?.trim().slice(0, 40) ?? null,
       tag: node.tagName?.toLowerCase() ?? null,
       rect: { x: Math.round(b.x), y: Math.round(b.y), width: Math.round(b.width), height: Math.round(b.height) },
       style: (() => { const s = getComputedStyle(node); return { outlineWidth: s.outlineWidth, outlineStyle: s.outlineStyle } })(),
+      inPane: pane !== null && pane.contains(node),
     }
   })()`)
   if (focused === null) break
   report.focusOrder.push(focused)
 }
+// The first run counted 12 stops and called it a pass, but only the first two were inside the
+// models pane — the rest were sidebar buttons. A focus walk that leaves the pane proves the pane
+// has controls; it does not prove the pane's own order. Both facts are recorded separately.
+const paneStops = report.focusOrder.filter(stop => stop.inPane === true)
+report.focusInPane = paneStops
+report.focusLeftPaneAt = report.focusOrder.findIndex(stop => stop.inPane !== true)
 report.assertions.push({
   id: 'focus-order-not-empty',
   ok: report.focusOrder.length > 0,
-  detail: `${report.focusOrder.length} stops`,
+  detail: `${report.focusOrder.length} stops; ${report.focusInPane.length} inside the models pane`,
 })
 report.assertions.push({
   // The general pane (ADR-0385 D1) has zero focusable descendants; the models pane must not.
-  // Recording both makes the counter itself testable instead of trusting one side.
+  // The count is taken INSIDE the pane, so a sidebar stop can no longer stand in for a pane stop.
   id: 'models-pane-has-focusable-controls',
-  ok: report.focusOrder.length > 0,
-  detail: 'contrast: the 常规 pane asserts exactly 0 focusable descendants (ADR-0385 D1)',
+  ok: report.focusInPane.length > 0,
+  detail: `${report.focusInPane.length} in-pane stops; contrast: the 常规 pane asserts exactly 0 focusable descendants (ADR-0385 D1)`,
 })
 report.screenshots.push(await screenshotTo(`sage-settings-models-focus-${metrics.iw}x${metrics.ih}@${metrics.dpr}x.png`))
 
 // ---- 6. keyboard: Escape must close an open menu and not navigate away ----
 await click('button[aria-label="添加模型"]')
 await frame()
-const dialogOpen = await evaluate(`!!document.querySelector('[role=dialog], .mcp-form, [aria-label="添加模型"][role=dialog]')`)
+const dialogOpen = await evaluate(`!!document.querySelector('[role=dialog]')`)
+// Escape is handled by the dialog's own onKeyDown (settings-view.tsx:1006 closeForm). A key event
+// dispatched while focus sits elsewhere never reaches that handler — the first run sent Escape with
+// focus outside the dialog and read `dialogStillOpen: true`, which looked like a product defect and
+// was an instrumentation one. Move focus into the dialog first, then dispatch.
+await evaluate(`(() => {
+  const dialog = document.querySelector('[role=dialog]')
+  if (dialog === null) return false
+  const focusable = dialog.querySelector('input, select, textarea, button')
+  if (focusable !== null) { focusable.focus(); return document.activeElement === focusable }
+  dialog.setAttribute('tabindex', '-1')
+  dialog.focus()
+  return document.activeElement === dialog
+})()`)
+await frame()
+const dialogHasFocus = await evaluate(`(() => {
+  const dialog = document.querySelector('[role=dialog]')
+  return dialog !== null && dialog.contains(document.activeElement)
+})()`)
 await pressKey('Escape', 'Escape', 27)
 await frame()
 const afterEscape = await evaluate(`(() => ({
   stillOnModels: !!document.querySelector('section[aria-label="模型"]'),
   dialogStillOpen: !!document.querySelector('[role=dialog]'),
 }))()`)
-report.keyboard = { dialogOpened: dialogOpen, afterEscape }
+report.keyboard = { dialogOpened: dialogOpen, dialogHasFocusBeforeEscape: dialogHasFocus, afterEscape }
 report.assertions.push({
   id: 'escape-keeps-pane',
   ok: afterEscape.stillOnModels === true,
   detail: `stillOnModels=${afterEscape.stillOnModels}`,
+})
+// The first run asserted only stillOnModels, so a dialog that stayed open after Escape still read
+// as a pass. The spec item is "Escape closes the menu", so the close is what has to be asserted.
+report.assertions.push({
+  id: 'escape-closes-dialog',
+  ok: dialogOpen === false || afterEscape.dialogStillOpen === false,
+  detail: `dialogOpened=${dialogOpen} focusWasInDialog=${dialogHasFocus} dialogStillOpen=${afterEscape.dialogStillOpen}`,
+})
+// A probe that could not put focus in the dialog never tested the handler, so its "pass" would be
+// a claim about the instrumentation rather than the product. Keep that visible instead of silent.
+report.assertions.push({
+  id: 'escape-probe-was-armed',
+  ok: dialogOpen === false || dialogHasFocus === true,
+  detail: `focus inside dialog before the key: ${dialogHasFocus}`,
 })
 
 // ---- 7. 320px reflow ----

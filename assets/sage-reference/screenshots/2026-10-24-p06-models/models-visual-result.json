@@ -1,0 +1,421 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.models-visual-readings.v1",
+  "recordedBy": "apps/sage-shell/scripts/capture-models-visual.mjs",
+  "spec": "docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md",
+  "capturedAt": "2026-10-24T11:48:48.396Z",
+  "port": 9222,
+  "target": {
+    "url": "dsh-app://app/index.html",
+    "id": "297B166F817C6DE45BD621A95D93CCE8"
+  },
+  "auth": {
+    "status": 200,
+    "auth": "signed-out",
+    "runtime": "ready"
+  },
+  "window": {
+    "requested": {
+      "width": 1270,
+      "height": 919
+    },
+    "achieved": [
+      1270,
+      914
+    ],
+    "workArea": {
+      "width": 1680,
+      "height": 946
+    },
+    "measured": {
+      "iw": 1270,
+      "ih": 914,
+      "dpr": 2
+    }
+  },
+  "pane": {
+    "heading": "模型",
+    "headerCopy": "使用自有 API Key 管理自定义模型。保存不会请求供应商；「测试连接」会显式发起一次请求。",
+    "hasAddButton": true,
+    "addDisabled": false,
+    "listPresent": false,
+    "refusalText": "凭据状态读取失败（identity-refresh-unavailable）。"
+  },
+  "controls": [
+    {
+      "label": "添加模型",
+      "tag": "button",
+      "disabled": false,
+      "rect": {
+        "x": 1080,
+        "y": 34,
+        "width": 90,
+        "height": 30
+      },
+      "inside": true
+    },
+    {
+      "label": "实例 API Key 输入",
+      "tag": "input",
+      "disabled": false,
+      "rect": {
+        "x": 508,
+        "y": 252,
+        "width": 641,
+        "height": 32
+      },
+      "inside": true
+    },
+    {
+      "label": "保存实例 API Key",
+      "tag": "button",
+      "disabled": true,
+      "rect": {
+        "x": 1101,
+        "y": 294,
+        "width": 48,
+        "height": 30
+      },
+      "inside": true
+    }
+  ],
+  "focusOrder": [
+    {
+      "label": "添加模型",
+      "tag": "button",
+      "rect": {
+        "x": 1080,
+        "y": 34,
+        "width": 90,
+        "height": 30
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      }
+    },
+    {
+      "label": "实例 API Key 输入",
+      "tag": "input",
+      "rect": {
+        "x": 508,
+        "y": 252,
+        "width": 641,
+        "height": 32
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      }
+    },
+    {
+      "label": "收起侧栏",
+      "tag": "button",
+      "rect": {
+        "x": 182,
+        "y": 10,
+        "width": 27,
+        "height": 27
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      }
+    },
+    {
+      "label": "编程",
+      "tag": "button",
+      "rect": {
+        "x": 13,
+        "y": 47,
+        "width": 98,
+        "height": 32
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      }
+    },
+    {
+      "label": "通用",
+      "tag": "button",
+      "rect": {
+        "x": 116,
+        "y": 47,
+        "width": 98,
+        "height": 32
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      }
+    },
+    {
+      "label": "新任务",
+      "tag": "button",
+      "rect": {
+        "x": 13,
+        "y": 100,
+        "width": 201,
+        "height": 41
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      }
+    },
+    {
+      "label": "搜索",
+      "tag": "button",
+      "rect": {
+        "x": 13,
+        "y": 141,
+        "width": 201,
+        "height": 41
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      }
+    },
+    {
+      "label": "新建工作区",
+      "tag": "button",
+      "rect": {
+        "x": 188,
+        "y": 198,
+        "width": 22,
+        "height": 22
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      }
+    },
+    {
+      "label": "工作区",
+      "tag": "button",
+      "rect": {
+        "x": 13,
+        "y": 223,
+        "width": 201,
+        "height": 43
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      }
+    },
+    {
+      "label": "专家",
+      "tag": "button",
+      "rect": {
+        "x": 13,
+        "y": 562,
+        "width": 201,
+        "height": 41
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      }
+    },
+    {
+      "label": "知识中心",
+      "tag": "button",
+      "rect": {
+        "x": 13,
+        "y": 603,
+        "width": 201,
+        "height": 41
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      }
+    },
+    {
+      "label": "站点",
+      "tag": "button",
+      "rect": {
+        "x": 13,
+        "y": 644,
+        "width": 201,
+        "height": 41
+      },
+      "style": {
+        "outlineWidth": "2px",
+        "outlineStyle": "solid"
+      }
+    }
+  ],
+  "keyboard": {
+    "dialogOpened": true,
+    "afterEscape": {
+      "stillOnModels": true,
+      "dialogStillOpen": true
+    }
+  },
+  "reflow": {
+    "innerWidth": 320,
+    "htmlScrollWidth": 320,
+    "bodyScrollWidth": 320,
+    "paneRect": {
+      "x": 45,
+      "width": 210,
+      "right": 255
+    },
+    "controlsOverflowing": []
+  },
+  "navigation": {},
+  "screenshots": [
+    {
+      "name": "sage-settings-models-default-1270x914@2x.png",
+      "width": 2540,
+      "height": 1828
+    },
+    {
+      "name": "sage-settings-models-focus-1270x914@2x.png",
+      "width": 2540,
+      "height": 1828
+    },
+    {
+      "name": "sage-settings-models-320.png",
+      "width": 640,
+      "height": 1600
+    }
+  ],
+  "assertions": [
+    {
+      "id": "pane-heading-is-models",
+      "ok": true,
+      "detail": "模型"
+    },
+    {
+      "id": "add-button-present",
+      "ok": true,
+      "detail": "true"
+    },
+    {
+      "id": "window-content-width-1270",
+      "ok": true,
+      "detail": "inner width 1270"
+    },
+    {
+      "id": "no-horizontal-overflow-at-1270",
+      "ok": true,
+      "detail": "documentElement 1270, body 1270, innerWidth 1270"
+    },
+    {
+      "id": "all-controls-inside-pane",
+      "ok": true,
+      "detail": "all inside"
+    },
+    {
+      "id": "focus-order-not-empty",
+      "ok": true,
+      "detail": "12 stops"
+    },
+    {
+      "id": "models-pane-has-focusable-controls",
+      "ok": true,
+      "detail": "contrast: the 常规 pane asserts exactly 0 focusable descendants (ADR-0385 D1)"
+    },
+    {
+      "id": "escape-keeps-pane",
+      "ok": true,
+      "detail": "stillOnModels=true"
+    },
+    {
+      "id": "320-no-horizontal-overflow",
+      "ok": true,
+      "detail": "documentElement 320, body 320"
+    }
+  ],
+  "rows": [
+    {
+      "id": "QDR.P06.settings.models.entry",
+      "requiresAuth": false,
+      "needs": "the entry is a navigation button; reaching the pane is the whole definition",
+      "closableThisRun": true,
+      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+    },
+    {
+      "id": "QDR.P06.settings.models.default",
+      "requiresAuth": true,
+      "needs": "the default view lists the configured routes",
+      "closableThisRun": false,
+      "reason": "unsigned run: the definition needs configured-route data, which this run never reached — recorded as refusal-state-only"
+    },
+    {
+      "id": "QDR.P06.settings.models.add.default",
+      "requiresAuth": false,
+      "needs": "the add form opens empty; no request is involved",
+      "closableThisRun": true,
+      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+    },
+    {
+      "id": "QDR.P06.settings.models.provider.open",
+      "requiresAuth": false,
+      "needs": "the provider menu is a local enumeration",
+      "closableThisRun": true,
+      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+    },
+    {
+      "id": "QDR.P06.settings.models.add.deepseek",
+      "requiresAuth": true,
+      "needs": "the DeepSeek card reads the live checklist",
+      "closableThisRun": false,
+      "reason": "unsigned run: the definition needs configured-route data, which this run never reached — recorded as refusal-state-only"
+    },
+    {
+      "id": "QDR.P06.settings.models.deepseek.models.open",
+      "requiresAuth": true,
+      "needs": "the model list comes from saved provider models",
+      "closableThisRun": false,
+      "reason": "unsigned run: the definition needs configured-route data, which this run never reached — recorded as refusal-state-only"
+    },
+    {
+      "id": "QDR.P06.settings.models.deepseek.type.open",
+      "requiresAuth": false,
+      "needs": "the API-type menu is a local enumeration",
+      "closableThisRun": true,
+      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+    },
+    {
+      "id": "QDR.P06.settings.models.discard.open",
+      "requiresAuth": false,
+      "needs": "the discard confirmation opens over a local draft",
+      "closableThisRun": true,
+      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+    },
+    {
+      "id": "QDR.P06.settings.models.add.openai-compatible",
+      "requiresAuth": false,
+      "needs": "the compatible form opens empty",
+      "closableThisRun": true,
+      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+    },
+    {
+      "id": "QDR.P06.settings.models.openai-compatible.api-type.open",
+      "requiresAuth": false,
+      "needs": "the API-type menu is a local enumeration",
+      "closableThisRun": true,
+      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+    },
+    {
+      "id": "QDR.P06.settings.models.add.anthropic-compatible",
+      "requiresAuth": false,
+      "needs": "the compatible form opens empty",
+      "closableThisRun": true,
+      "reason": "unsigned run: this row's definition is a local surface, observable without an identity"
+    }
+  ],
+  "theme": {
+    "requested": null,
+    "effective": null,
+    "density": null,
+    "rowGap": null
+  },
+  "authNote": "signed out (auth=signed-out); 8 of 11 rows are observable without an identity. The rest were only seen in their refusal face and must not be closed from this run."
+}
