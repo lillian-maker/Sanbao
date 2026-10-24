@@ -120,8 +120,8 @@
         "verified": 29
       },
       "hostIntegration": {
-        "not-applicable": 21,
-        "pending": 185
+        "not-applicable": 32,
+        "pending": 174
       },
       "electronAcceptance": {
         "not-applicable": 3,
@@ -12875,8 +12875,10 @@
           "notApplicableRationale": "empty 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "空表单：名称、传输类型均为本地未选状态，onClose 是唯一的 prop，表单本身不发起任何读取或写入，因此正常交付路径上没有任何 Host/capability 调用；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -12956,8 +12958,10 @@
           "notApplicableRationale": "default 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "JSON 默认态：编辑器内容来自本地初始值，切到 JSON 与切回都是 renderer 内切换，不触达 Host；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -13037,8 +13041,10 @@
           "notApplicableRationale": "open 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "传输菜单展开：stdio/http/sse 三选一是本地枚举，选择本身不产生服务调用；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -13118,8 +13124,10 @@
           "notApplicableRationale": "stdio 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "stdio 表单：字段全部是本地输入，参数行与环境行只在本地增删，不触达 Host；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -13199,8 +13207,10 @@
           "notApplicableRationale": "http 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "http 表单：字段全部是本地输入，不触达 Host；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -13280,8 +13290,10 @@
           "notApplicableRationale": "header-row 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "Header 行：键值对在本地列表内增删，不与任何 endpoint 通信；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -13361,8 +13373,10 @@
           "notApplicableRationale": "sse 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "SSE 表单：字段全部是本地输入，不触达 Host；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -13442,8 +13456,10 @@
           "notApplicableRationale": "preview 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "名称预览：serverNamePreview 是纯本地字符串变换（下划线化），无 IO；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -13523,8 +13539,10 @@
           "notApplicableRationale": "open 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "放弃确认：模态在 renderer 内开合，继续编辑与放弃修改都是本地草稿操作，无写盘也无 Host 调用；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -13604,8 +13622,10 @@
           "notApplicableRationale": "argument-row 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "stdio 参数行：本地列表增删，不触达 Host；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
           "status": "pending",
@@ -13685,8 +13705,10 @@
           "notApplicableRationale": "environment-row 的状态定义停在未保存草稿：source.notes 明写「不安装、保存或授权」，Sage 侧 mcp-form.tsx 对该状态无任何写盘调用（localStorage/sessionStorage/indexedDB/fetch/invoke 全零命中），Qoder 自己也是 useState 持有内存草稿。不使用任何 /.sage/* 路由。"
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "not-applicable",
+          "evidenceRefs": [],
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "stdio 环境行：本地列表增删，不触达 Host；该组件 McpForm 的 props 只有 onClose（mcp-form.tsx:38），对 fetch/invoke/ipc/bridge 的调用数为 0，grep 实测"
         },
         "electronAcceptance": {
           "status": "pending",
