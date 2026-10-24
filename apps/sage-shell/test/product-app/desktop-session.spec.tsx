@@ -210,6 +210,58 @@ describe('default desktop session submission lifecycle', () => {
     expect(container.querySelector('.streaming-message')).toBeNull()
   })
 
+  it('drops malformed frames instead of rendering them, and renders only the well-formed one (ADR-0298)', async () => {
+    // The negative half of the stream contract. `consumeSessionStream` skips a frame it cannot
+    // parse (`session.ts`, the JSON.parse catch), and that skip is a product claim: a garbled
+    // frame must leave the live region unchanged rather than paint a partial or invented reply.
+    // Asserting only the success case would leave "we skip malformed frames" as a comment.
+    const encoder = new TextEncoder()
+    let streamBody!: ReadableStreamDefaultController<Uint8Array>
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === '/.sage/session/stream') {
+        return new Response(new ReadableStream<Uint8Array>({
+          start(controller) { streamBody = controller },
+        }), { headers: { 'content-type': 'text/event-stream' } })
+      }
+      return ack()
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const payload = desktopSessionPayload()
+    const executing = classifyDesktopState({
+      ...payload,
+      sessionChannel: { ...payload.sessionChannel, execution: 'executing', lastTurnEnd: null },
+    })
+    const { container } = await mount(async () => executing)
+
+    const push = async (raw: string) => {
+      await act(async () => { streamBody.enqueue(encoder.encode(raw)) })
+    }
+
+    // 1. Unparseable JSON.
+    await push('data: not-json\n\n')
+    expect(container.querySelector('.streaming-message')).toBeNull()
+
+    // 2. Valid JSON whose `text` is not a string: a frame the client must not treat as a delta.
+    await push('data: {"text":123}\n\n')
+    expect(container.querySelector('.streaming-message')).toBeNull()
+
+    // 3. A frame with no `data: ` line at all (an SSE comment / unknown field).
+    await push(': keep-alive\n\n')
+    expect(container.querySelector('.streaming-message')).toBeNull()
+
+    // 4. Valid payload after the malformed ones: the region paints, so the three above are a
+    //    real filter and not a stream that simply never worked.
+    await push('data: {"text":"### 正常到达"}\n\n')
+    const live = container.querySelector('.streaming-message')
+    expect(live?.querySelector('h3')?.textContent).toBe('正常到达')
+    expect(live?.textContent).not.toContain('not-json')
+    expect(live?.textContent).not.toContain('123')
+
+    // 5. A delta never arrives before its own frame: the region holds exactly the last good text.
+    expect(live?.querySelector('h3')?.textContent).toBe('正常到达')
+    await act(async () => { streamBody.close() })
+  })
+
   it('renders the artifact rail, posts the chosen action, and re-reads (ADR-0300)', async () => {
     const fetcher = vi.fn(async () => Response.json({ state: 'opened', preview: { state: 'ready', artifactId: 'artifact:one', name: '清单.html', kind: 'html', version: 'v1', expanded: false, window: false } }))
     vi.stubGlobal('fetch', fetcher)
