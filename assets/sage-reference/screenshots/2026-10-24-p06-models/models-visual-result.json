@@ -3,11 +3,11 @@
   "kind": "sage.models-visual-readings.v1",
   "recordedBy": "apps/sage-shell/scripts/capture-models-visual.mjs",
   "spec": "docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md",
-  "capturedAt": "2026-10-24T12:54:11.243Z",
+  "capturedAt": "2026-10-24T13:52:37.417Z",
   "port": 9222,
   "target": {
     "url": "dsh-app://app/index.html",
-    "id": "825DC88D1EF3E6A0584A676DA01D7178"
+    "id": "185D533E0DEBC9F1112DA61D46FC1DDC"
   },
   "auth": {
     "status": 200,
@@ -21,15 +21,15 @@
     },
     "achieved": [
       1270,
-      916
+      918
     ],
     "workArea": {
       "width": 1680,
-      "height": 948
+      "height": 950
     },
     "measured": {
       "iw": 1270,
-      "ih": 916,
+      "ih": 918,
       "dpr": 2
     }
   },
@@ -39,7 +39,7 @@
     "hasAddButton": true,
     "addDisabled": false,
     "listPresent": false,
-    "refusalText": "凭据状态读取失败（identity-refresh-unavailable）。"
+    "refusalText": "正在读取凭据状态…"
   },
   "controls": [
     {
@@ -220,7 +220,7 @@
       "tag": "button",
       "rect": {
         "x": 13,
-        "y": 564,
+        "y": 566,
         "width": 201,
         "height": 41
       },
@@ -235,7 +235,7 @@
       "tag": "button",
       "rect": {
         "x": 13,
-        "y": 605,
+        "y": 607,
         "width": 201,
         "height": 41
       },
@@ -250,7 +250,7 @@
       "tag": "button",
       "rect": {
         "x": 13,
-        "y": 646,
+        "y": 648,
         "width": 201,
         "height": 41
       },
@@ -283,14 +283,14 @@
   "navigation": {},
   "screenshots": [
     {
-      "name": "sage-settings-models-default-1270x916@2x.png",
+      "name": "sage-settings-models-default-1270x918@2x.png",
       "width": 2540,
-      "height": 1832
+      "height": 1836
     },
     {
-      "name": "sage-settings-models-focus-1270x916@2x.png",
+      "name": "sage-settings-models-focus-1270x918@2x.png",
       "width": 2540,
-      "height": 1832
+      "height": 1836
     },
     {
       "name": "sage-settings-models-320.png",
@@ -417,42 +417,42 @@
     {
       "id": "QDR.P06.settings.models.deepseek.type.open",
       "requiresAuth": false,
-      "needs": "the API-type menu is a local enumeration",
-      "triggerObserved": false,
-      "closableThisRun": false,
-      "reason": "unsigned run: this row's trigger was NOT walked — a page visit does not stand in for it (ADR-0383 D1.2)"
+      "needs": "the 类型 menu is a local enumeration",
+      "triggerObserved": true,
+      "closableThisRun": true,
+      "reason": "unsigned run: this row's own trigger was walked and observed"
     },
     {
       "id": "QDR.P06.settings.models.discard.open",
       "requiresAuth": false,
       "needs": "the discard confirmation opens over a local draft",
-      "triggerObserved": false,
-      "closableThisRun": false,
-      "reason": "unsigned run: this row's trigger was NOT walked — a page visit does not stand in for it (ADR-0383 D1.2)"
+      "triggerObserved": true,
+      "closableThisRun": true,
+      "reason": "unsigned run: this row's own trigger was walked and observed"
     },
     {
       "id": "QDR.P06.settings.models.add.openai-compatible",
       "requiresAuth": false,
       "needs": "the compatible form opens empty",
-      "triggerObserved": false,
-      "closableThisRun": false,
-      "reason": "unsigned run: this row's trigger was NOT walked — a page visit does not stand in for it (ADR-0383 D1.2)"
+      "triggerObserved": true,
+      "closableThisRun": true,
+      "reason": "unsigned run: this row's own trigger was walked and observed"
     },
     {
       "id": "QDR.P06.settings.models.openai-compatible.api-type.open",
       "requiresAuth": false,
       "needs": "the API-type menu is a local enumeration",
-      "triggerObserved": false,
-      "closableThisRun": false,
-      "reason": "unsigned run: this row's trigger was NOT walked — a page visit does not stand in for it (ADR-0383 D1.2)"
+      "triggerObserved": true,
+      "closableThisRun": true,
+      "reason": "unsigned run: this row's own trigger was walked and observed"
     },
     {
       "id": "QDR.P06.settings.models.add.anthropic-compatible",
       "requiresAuth": false,
       "needs": "the compatible form opens empty",
-      "triggerObserved": false,
-      "closableThisRun": false,
-      "reason": "unsigned run: this row's trigger was NOT walked — a page visit does not stand in for it (ADR-0383 D1.2)"
+      "triggerObserved": true,
+      "closableThisRun": true,
+      "reason": "unsigned run: this row's own trigger was walked and observed"
     }
   ],
   "theme": {
@@ -533,122 +533,99 @@
     {
       "row": "QDR.P06.settings.models.deepseek.type.open",
       "trigger": "在 DeepSeek 添加表单打开类型菜单，Escape 关闭并返回触发器",
-      "observed": false,
+      "observed": true,
       "facts": {
-        "providerStep": {
-          "ok": false,
-          "step": "provider-listbox-never-rendered",
-          "diagnosis": {
-            "triggerPresent": true,
-            "ariaExpanded": "false",
-            "ariaControls": null,
-            "optionListsRendered": [],
-            "modalPresent": true,
-            "modalTitle": "添加模型",
-            "providerTriggers": 1,
-            "valueText": "阿里云百炼 - 中国",
-            "activeElement": "供应商"
-          }
-        }
+        "providerPicked": {
+          "ok": true,
+          "step": "pick-provider",
+          "picked": true,
+          "openedVia": "click"
+        },
+        "triggerClick": {
+          "ok": true
+        },
+        "open": true,
+        "entryCount": 1,
+        "entries": [
+          "按量付费✓"
+        ],
+        "closed": true,
+        "focusReturned": true
       }
     },
     {
       "row": "QDR.P06.settings.models.add.openai-compatible",
       "trigger": "供应商菜单里选择 OpenAI Compatible，进入兼容表单",
-      "observed": false,
+      "observed": true,
       "facts": {
         "providerStep": {
-          "ok": false,
-          "step": "provider-listbox-never-rendered",
-          "diagnosis": {
-            "triggerPresent": true,
-            "ariaExpanded": "false",
-            "ariaControls": null,
-            "optionListsRendered": [],
-            "modalPresent": true,
-            "modalTitle": "添加模型",
-            "providerTriggers": 1,
-            "valueText": "阿里云百炼 - 中国",
-            "activeElement": "供应商"
-          }
+          "ok": true,
+          "step": "pick-provider",
+          "picked": true,
+          "openedVia": "click"
         },
         "dialogPresent": true,
-        "hasApiTypeTrigger": false,
-        "apiTypeValue": null
+        "hasApiTypeTrigger": true,
+        "apiTypeValue": "Chat Completions API"
       }
     },
     {
       "row": "QDR.P06.settings.models.openai-compatible.api-type.open",
       "trigger": "在 OpenAI Compatible 表单点击 API 类型，Escape 返回并保持值",
-      "observed": false,
+      "observed": true,
       "facts": {
-        "providerStep": {
-          "ok": false,
-          "step": "provider-listbox-never-rendered",
-          "diagnosis": {
-            "triggerPresent": true,
-            "ariaExpanded": "false",
-            "ariaControls": null,
-            "optionListsRendered": [],
-            "modalPresent": true,
-            "modalTitle": "添加模型",
-            "providerTriggers": 1,
-            "valueText": "阿里云百炼 - 中国",
-            "activeElement": "供应商"
-          }
-        }
+        "open": true,
+        "entryCount": 2,
+        "valueBefore": "Chat Completions API",
+        "closed": true,
+        "value": "Chat Completions API"
       }
     },
     {
       "row": "QDR.P06.settings.models.add.anthropic-compatible",
       "trigger": "通过供应商菜单切换 Anthropic Compatible",
-      "observed": false,
+      "observed": true,
       "facts": {
         "providerStep": {
-          "ok": false,
-          "step": "provider-listbox-never-rendered",
-          "diagnosis": {
-            "triggerPresent": true,
-            "ariaExpanded": "false",
-            "ariaControls": null,
-            "optionListsRendered": [],
-            "modalPresent": true,
-            "modalTitle": "添加模型",
-            "providerTriggers": 1,
-            "valueText": "阿里云百炼 - 中国",
-            "activeElement": "供应商"
-          }
+          "ok": true,
+          "step": "pick-provider",
+          "picked": true,
+          "openedVia": "click"
         },
         "dialogPresent": true,
-        "providerValue": "阿里云百炼 - 中国",
-        "hasApiTypeTrigger": false
+        "providerValue": "Anthropic Compatible",
+        "apiTypeTriggerPresent": false,
+        "fieldLabels": [
+          "供应商",
+          "接口地址（Base URL）",
+          "Model ID",
+          "API Key"
+        ],
+        "endpointInputPresent": true
       }
     },
     {
       "row": "QDR.P06.settings.models.discard.open",
       "trigger": "改供应商后点击取消，出现放弃确认；继续编辑可返回",
-      "observed": false,
+      "observed": true,
       "facts": {
         "defaultProvider": "阿里云百炼 - 中国",
-        "providerChanged": false,
-        "providerAfter": "阿里云百炼 - 中国",
+        "providerChanged": true,
+        "providerAfter": "DeepSeek",
         "changeStep": {
-          "ok": false,
-          "step": "provider-listbox-never-rendered",
-          "diagnosis": {
-            "triggerPresent": true,
-            "ariaExpanded": "false",
-            "optionListsRendered": [],
-            "modalPresent": true,
-            "providerTriggers": 1
-          }
+          "ok": true,
+          "picked": true,
+          "openedVia": "click"
         },
         "cancelClicked": true,
-        "appeared": false,
-        "label": null,
-        "buttons": [],
-        "continuedEditing": false,
-        "backInForm": false
+        "appeared": true,
+        "label": "放弃未保存的模型配置？",
+        "buttons": [
+          "继续编辑",
+          "放弃更改"
+        ],
+        "continuedEditing": true,
+        "backInForm": true
       }
     },
     {
@@ -661,5 +638,5 @@
       }
     }
   ],
-  "authNote": "signed out (auth=signed-out); 3 of 11 rows are observable without an identity. The rest were only seen in their refusal face and must not be closed from this run."
+  "authNote": "signed out (auth=signed-out); 8 of 11 rows are observable without an identity. The rest were only seen in their refusal face and must not be closed from this run."
 }

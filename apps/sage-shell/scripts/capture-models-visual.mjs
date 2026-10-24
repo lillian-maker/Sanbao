@@ -439,24 +439,42 @@ await frame()
 const walks = []
 const paneAt = "document.querySelector('section[aria-label=\"模型\"]')"
 
+// Close whatever modal the previous walk left open, down to no modal at all.
+//
+// The discard confirm reuses `.settings-modal` (settings-view.tsx:1234), so a single "click 取消"
+// can land in the confirm, and its first button is 继续编辑. Taking that branch left the previous
+// walk's form open: the next walk's openAddForm then reused it, and discard.open recorded
+// defaultProvider=Anthropic Compatible instead of the row's own starting point. 放弃更改 runs
+// leaveForm(), which is the reset each walk needs; drafts do not survive between walks by design.
 const closeAnyDialog = async () => {
-  const open = await evaluate(`!!document.querySelector('.settings-modal')`)
-  if (!open) return
-  await evaluate(`(() => {
-    const modal = document.querySelector('.settings-modal')
-    const btn = modal?.querySelector('button[aria-label="取消"], button[aria-label="关闭"], .settings-modal button')
-    if (btn !== null && btn !== undefined) { btn.click(); return true }
-    return false
-  })()`)
-  await frame()
-  // If a confirm appeared, take the "继续编辑" branch so the draft survives for the next walk.
-  const confirmOpen = await evaluate(`!!document.querySelector('[role=dialog]') && (document.body.textContent ?? '').includes('放弃')`)
-  if (confirmOpen) {
-    await evaluate(`(() => {
-      const btn = [...document.querySelectorAll('[role=dialog] button')].find(b => (b.textContent ?? '').includes('继续编辑'))
-      if (btn) { btn.click(); return true }
-      return false
+  for (let attempt = 0; attempt < 3; attempt += 1) {
+    const state = await evaluate(`(() => {
+      const modal = document.querySelector('.settings-modal')
+      if (modal === null) return { kind: 'none' }
+      const label = modal.getAttribute('aria-label') ?? ''
+      return { kind: label.includes('放弃') ? 'confirm' : 'form' }
     })()`)
+    if (state.kind === 'none') return
+    if (state.kind === 'confirm') {
+      await evaluate(`(() => {
+        const modal = document.querySelector('.settings-modal')
+        const btn = [...modal.querySelectorAll('button')].find(b => (b.textContent ?? '').trim() === '放弃更改')
+        if (btn) { btn.click(); return true }
+        return false
+      })()`)
+    } else {
+      await evaluate(`(() => {
+        const modal = document.querySelector('.settings-modal')
+        // Query the cancel control by name. A selector list ending in \`.settings-modal button\`
+        // matches the provider combobox first (tree order), so the old fallback opened a menu and
+        // left the form standing — the next walk then reused the previous walk's draft.
+        const btn = modal?.querySelector('button[aria-label="取消"]')
+          ?? modal?.querySelector('button[aria-label="关闭"]')
+          ?? [...(modal?.querySelectorAll('button') ?? [])].find(b => (b.textContent ?? '').trim() === '取消')
+        if (btn !== null && btn !== undefined) { btn.click(); return true }
+        return false
+      })()`)
+    }
     await frame()
   }
 }
@@ -611,7 +629,7 @@ const openCombobox = async (containerSelector, listboxId) => {
       const t = document.querySelector(${JSON.stringify(containerSelector)} + ' button[role="combobox"]')
       return { expanded: t?.getAttribute('aria-expanded') ?? null, listbox: document.querySelector(${JSON.stringify('#' + listboxId)}) !== null }
     })()`)
-    if (state.listbox) return { ok: true, openedVia: `keyboard:${key}`, clicked, ...state }
+    if (state.listbox) return { ok: true, openedVia: `keyboard:${key === ' ' ? 'Space' : key}`, clicked, ...state }
   }
   return { ok: false, openedVia: 'none', clicked, ...afterClick }
 }
@@ -653,7 +671,7 @@ const openFormAndPickProvider = async (needle) => {
   const picked = await clickByText('#models-provider-options', needle)
   await frame()
   if (picked.ok !== true) return { ok: false, step: 'pick-provider', picked: false, reason: picked.missing, available: picked.available }
-  return { ok: true, step: 'pick-provider', picked: true }
+  return { ok: true, step: 'pick-provider', picked: true, openedVia: opener.openedVia }
 }
 
 const openFormAndPickProviderSilent = async (needle) => {
@@ -677,26 +695,35 @@ const openFormAndPickProviderSilent = async (needle) => {
   const picked = await clickByText('#models-provider-options', needle)
   await frame()
   if (picked.ok !== true) return { ok: false, picked: false, reason: picked.missing, available: picked.available }
-  return { ok: true, picked: true }
-  return { ok: picked.picked === true, ...picked }
+  return { ok: true, picked: true, openedVia: opener.openedVia }
 }
 
 await walk('QDR.P06.settings.models.deepseek.type.open', '在 DeepSeek 添加表单打开类型菜单，Escape 关闭并返回触发器', async () => {
   const picked = await openFormAndPickProvider('DeepSeek')
   if (picked.ok !== true) return { observed: false, facts: { providerStep: picked } }
-  const typeMenu = await clickSafe('[data-models-select="api-type"] button[role="combobox"]')
+  // DeepSeek's "类型" menu is panel="type" (settings-view.tsx:1130), not the compatible form's
+  // "API 类型" menu. The first keyboard run read api-type's selector and reported the trigger
+  // missing — a walk that looked for the wrong control, not a product defect.
+  const typeMenu = await clickSafe('[data-models-select="type"] button[role=combobox]')
   await frame()
   const typeOpen = await evaluate(`(() => {
-    const list = document.querySelector('#models-api-type-options')
-    return list === null ? { open: false } : { open: true, entryCount: list.querySelectorAll('button, [role=option]').length }
+    const list = document.querySelector('#models-type-options')
+    return list === null ? { open: false } : {
+      open: true,
+      entryCount: list.querySelectorAll('button, [role=option]').length,
+      entries: [...list.querySelectorAll('button, [role=option]')].map(node => (node.textContent ?? '').trim()),
+    }
   })()`)
-  await evaluate(`document.querySelector('[data-models-select="api-type"] button[role=combobox]')?.focus()`)
+  await evaluate(`document.querySelector('[data-models-select="type"] button[role=combobox]')?.focus()`)
   await pressKey('Escape', 'Escape', 27)
   await frame()
-  const typeClosed = await evaluate(`!document.querySelector('#models-api-type-options')`)
+  const typeClosed = await evaluate(`(() => ({
+    closed: !document.querySelector('#models-type-options'),
+    focusReturned: document.activeElement === document.querySelector('[data-models-select="type"] button[role=combobox]'),
+  }))()`)
   return {
-    observed: typeMenu.ok === true && typeOpen.open === true && typeClosed === true,
-    facts: { providerPicked: picked, triggerClick: typeMenu, ...typeOpen, escapeClosed: typeClosed },
+    observed: typeMenu.ok === true && typeOpen.open === true && typeClosed.closed === true,
+    facts: { providerPicked: picked, triggerClick: typeMenu, ...typeOpen, ...typeClosed },
   }
 })
 
@@ -745,13 +772,24 @@ await walk('QDR.P06.settings.models.openai-compatible.api-type.open', '在 OpenA
 // --- row: models.add.anthropic-compatible ---
 await walk('QDR.P06.settings.models.add.anthropic-compatible', '通过供应商菜单切换 Anthropic Compatible', async () => {
   const picked = await openFormAndPickProvider('Anthropic Compatible')
-  const form = await evaluate(`(() => ({
-    dialogPresent: document.querySelector('.settings-modal') !== null,
-    providerValue: document.querySelector('[data-models-select="provider"] .settings-models-select-value')?.textContent ?? null,
-    hasApiTypeTrigger: document.querySelector('[data-models-select="api-type"] button[role=combobox]') !== null,
-  }))()`)
+  // The row's trigger is the provider switch itself. Only the OpenAI-compatible form renders an
+  // "API 类型" menu (settings-view.tsx:1074); the Anthropic form has none, so requiring one here
+  // asserted a control the product never promises for this row.
+  const form = await evaluate(`(() => {
+    const modal = document.querySelector('.settings-modal')
+    const fieldLabels = modal === null ? [] : [...modal.querySelectorAll('.settings-models-field > label')]
+      .map(node => (node.textContent ?? '').trim())
+    return {
+      dialogPresent: modal !== null,
+      providerValue: document.querySelector('[data-models-select="provider"] .settings-models-select-value')?.textContent ?? null,
+      apiTypeTriggerPresent: document.querySelector('[data-models-select="api-type"] button[role=combobox]') !== null,
+      fieldLabels,
+      endpointInputPresent: document.querySelector('[aria-label="接口地址（Base URL）"]') !== null,
+    }
+  })()`)
   return {
-    observed: picked.ok === true && form.dialogPresent === true && form.hasApiTypeTrigger === true,
+    observed: picked.ok === true && form.dialogPresent === true
+      && form.providerValue === 'Anthropic Compatible' && form.endpointInputPresent === true,
     facts: { providerStep: picked, ...form },
   }
 })
@@ -826,7 +864,7 @@ const ROW_INTENT = [
   { id: 'QDR.P06.settings.models.provider.open', requiresAuth: false, needs: 'the provider menu is a local enumeration' },
   { id: 'QDR.P06.settings.models.add.deepseek', requiresAuth: true, needs: 'the DeepSeek card reads the live checklist' },
   { id: 'QDR.P06.settings.models.deepseek.models.open', requiresAuth: true, needs: 'the model list comes from saved provider models' },
-  { id: 'QDR.P06.settings.models.deepseek.type.open', requiresAuth: false, needs: 'the API-type menu is a local enumeration' },
+  { id: 'QDR.P06.settings.models.deepseek.type.open', requiresAuth: false, needs: 'the 类型 menu is a local enumeration' },
   { id: 'QDR.P06.settings.models.discard.open', requiresAuth: false, needs: 'the discard confirmation opens over a local draft' },
   { id: 'QDR.P06.settings.models.add.openai-compatible', requiresAuth: false, needs: 'the compatible form opens empty' },
   { id: 'QDR.P06.settings.models.openai-compatible.api-type.open', requiresAuth: false, needs: 'the API-type menu is a local enumeration' },
