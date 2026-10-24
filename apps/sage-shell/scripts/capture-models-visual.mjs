@@ -461,17 +461,33 @@ const closeAnyDialog = async () => {
   }
 }
 
+// A click that returns before React commits is not an opened form. The previous version read
+// `.settings-modal` on the very next tick and got `open: false` — except on the one walk where an
+// extra await happened to give React a turn. That is why add.default failed in one run and
+// provider.open passed in the same run with the identical helper. Wait for the DOM, then assert.
+const waitForModal = async (expectOpen, label, timeoutMs = 4000) => {
+  const end = Date.now() + timeoutMs
+  while (Date.now() < end) {
+    const state = await evaluate(`(() => {
+      const modal = document.querySelector('.settings-modal')
+      return { open: modal !== null, title: modal?.querySelector('h3')?.textContent ?? null }
+    })()`)
+    if (state.open === expectOpen) return state
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
+  return { open: !expectOpen, timedOut: true, label }
+}
+
 const openAddForm = async () => {
   const already = await evaluate(`!!document.querySelector('.settings-modal')`)
-  if (already) { await closeAnyDialog(); await frame() }
+  if (already) {
+    await closeAnyDialog()
+    await waitForModal(false, 'closed-before-reopen')
+  }
   const clicked = await clickSafe('button[aria-label="添加模型"]')
   if (clicked.ok !== true) return { ok: false, missing: clicked.missing }
-  const opened = await evaluate(`(() => {
-    const modal = document.querySelector('.settings-modal')
-    return { open: modal !== null, title: modal?.querySelector('h3')?.textContent ?? null }
-  })()`)
-  await frame()
-  return { ok: opened.open === true, ...opened }
+  const opened = await waitForModal(true, 'form-open')
+  return { ok: opened.open === true && opened.timedOut !== true, ...opened }
 }
 
 // Every walk is wrapped so one unreachable trigger records itself and lets the rest run. A walk
@@ -518,7 +534,15 @@ await walk('QDR.P06.settings.models.provider.open', '打开默认添加模型表
     const opened = await openAddForm()
     if (opened.ok !== true) return { observed: false, facts: { addButtonUnreachable: opened.missing ?? null, formState: opened } }
     await click('[data-models-select="provider"] button[role="combobox"]')
-    await frame()
+    // Same commit-wait as everywhere else: this walk passed in earlier runs only because the next
+    // `evaluate` happened to give React a turn.
+    {
+      const listEnd = Date.now() + 4000
+      while (Date.now() < listEnd) {
+        if (await evaluate(`document.querySelector('#models-provider-options') !== null`)) break
+        await new Promise(resolve => setTimeout(resolve, 50))
+      }
+    }
     const menu = await evaluate(`(() => {
       const list = document.querySelector('#models-provider-options')
       if (list === null) return { open: false }
@@ -548,8 +572,16 @@ const openFormAndPickProvider = async (needle) => {
     trigger.click()
     return true
   })()`)
-  await frame()
+  // Same commit-wait problem as the form: the listbox is rendered by React after the click.
+  const listEnd = Date.now() + 4000
+  let listboxReady = false
+  while (Date.now() < listEnd) {
+    listboxReady = await evaluate(`document.querySelector('#models-provider-options') !== null`)
+    if (listboxReady) break
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
   if (menuOpened !== true) return { ok: false, step: 'open-provider-menu' }
+  if (!listboxReady) return { ok: false, step: 'provider-listbox-never-rendered' }
   const picked = await evaluate(`(() => {
     const list = document.querySelector('#models-provider-options')
     if (list === null) return { picked: false, reason: 'no-listbox' }
@@ -569,8 +601,15 @@ const openFormAndPickProviderSilent = async (needle) => {
     if (trigger === null) return false
     trigger.click(); return true
   })()`)
-  await frame()
+  const listEnd = Date.now() + 4000
+  let listboxReady = false
+  while (Date.now() < listEnd) {
+    listboxReady = await evaluate(`document.querySelector('#models-provider-options') !== null`)
+    if (listboxReady) break
+    await new Promise(resolve => setTimeout(resolve, 50))
+  }
   if (menuOpened !== true) return { ok: false, step: 'open-provider-menu' }
+  if (!listboxReady) return { ok: false, step: 'provider-listbox-never-rendered' }
   const picked = await evaluate(`(() => {
     const list = document.querySelector('#models-provider-options')
     if (list === null) return { picked: false, reason: 'no-listbox' }
