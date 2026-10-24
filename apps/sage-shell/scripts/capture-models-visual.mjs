@@ -399,6 +399,286 @@ report.screenshots.push(await screenshotTo('sage-settings-models-320.png'))
 await pageSocket.send('Emulation.clearDeviceMetricsOverride')
 await frame()
 
+
+// ---- 7b. per-row trigger walks ----
+// The first draft of this script claimed 8 of 11 rows "closable without an identity" on the sole
+// basis that they need no auth. That was wrong: auth is one precondition, but ADR-0383 D1.2 also
+// demands the row's OWN trigger be executed and observed. The rows below have eight different
+// triggers (see each row's source.trigger in the matrix), so one page visit cannot speak for them.
+// This block walks each trigger and records what it saw. A row with observed=false is not closable,
+// whatever its auth story is.
+const walks = []
+const paneAt = "document.querySelector('section[aria-label=\"模型\"]')"
+
+const closeAnyDialog = async () => {
+  const open = await evaluate(`!!document.querySelector('.settings-modal')`)
+  if (!open) return
+  await evaluate(`(() => {
+    const modal = document.querySelector('.settings-modal')
+    const btn = modal?.querySelector('button[aria-label="取消"], button[aria-label="关闭"], .settings-modal button')
+    if (btn !== null && btn !== undefined) { btn.click(); return true }
+    return false
+  })()`)
+  await frame()
+  // If a confirm appeared, take the "继续编辑" branch so the draft survives for the next walk.
+  const confirmOpen = await evaluate(`!!document.querySelector('[role=dialog]') && (document.body.textContent ?? '').includes('放弃')`)
+  if (confirmOpen) {
+    await evaluate(`(() => {
+      const btn = [...document.querySelectorAll('[role=dialog] button')].find(b => (b.textContent ?? '').includes('继续编辑'))
+      if (btn) { btn.click(); return true }
+      return false
+    })()`)
+    await frame()
+  }
+}
+
+const openAddForm = async () => {
+  await click('button[aria-label="添加模型"]')
+  await waitFor("!!document.querySelector('.settings-modal')", 'add form open', 8000)
+  await frame()
+}
+
+// --- row: models.add.default (trigger: 从空列表点添加模型；未修改默认表单时取消直接返回) ---
+{
+  await openAddForm()
+  const form = await evaluate(`(() => {
+    const modal = document.querySelector('.settings-modal')
+    return {
+      dialogPresent: modal !== null,
+      title: modal?.querySelector('h3')?.textContent ?? null,
+      fieldCount: modal === null ? 0 : modal.querySelectorAll('input, select, [role=combobox]').length,
+    }
+  })()`)
+  const cancelWorked = await evaluate(`(() => {
+    const btn = [...document.querySelectorAll('.settings-modal button')].find(b => (b.textContent ?? '').trim() === '取消')
+    if (!btn) return false
+    btn.click()
+    return true
+  })()`)
+  await frame()
+  const afterCancel = await evaluate(`({ dialogStillOpen: !!document.querySelector('.settings-modal'), stillOnModels: ${paneAt} !== null })`)
+  walks.push({
+    row: 'QDR.P06.settings.models.add.default',
+    trigger: '从模型空列表点击添加模型；未修改时取消直接返回',
+    observed: form.dialogPresent === true && cancelWorked === true && afterCancel.dialogStillOpen === false,
+    facts: { ...form, cancelButtonFound: cancelWorked, afterCancel },
+  })
+}
+
+// --- row: models.provider.open (trigger: 打开默认添加模型表单的供应商菜单) ---
+{
+  await openAddForm()
+  await click('[data-models-select="provider"] button[role="combobox"]')
+  await frame()
+  const menu = await evaluate(`(() => {
+    const list = document.querySelector('#models-provider-options')
+    if (list === null) return { open: false }
+    const groups = [...list.querySelectorAll('[role=group]')].map(g => g.getAttribute('aria-label'))
+    return { open: true, role: list.getAttribute('role'), groupCount: groups.length, groups, entryCount: list.querySelectorAll('[role=option], button').length }
+  })()`)
+  // Escape must close it (ADR-0385's "Escape returns" family)
+  await evaluate(`document.querySelector('#models-provider-options')?.closest('.settings-models-select')?.querySelector('button[role=combobox]')?.focus()`)
+  await pressKey('Escape', 'Escape', 27)
+  await frame()
+  const closed = await evaluate(`!document.querySelector('#models-provider-options')`)
+  walks.push({
+    row: 'QDR.P06.settings.models.provider.open',
+    trigger: '打开默认添加模型表单的供应商菜单',
+    observed: menu.open === true && closed === true,
+    facts: { ...menu, escapeClosed: closed },
+  })
+}
+
+// --- row: models.deepseek.type.open (trigger: DeepSeek 表单打开类型菜单；Escape 关闭并回触发器) ---
+{
+  // Choose DeepSeek from the provider listbox inside the open form.
+  const picked = await evaluate(`(() => {
+    const list = document.querySelector('#models-provider-options')
+    if (list === null) return false
+    const option = [...list.querySelectorAll('button, [role=option]')].find(b => (b.textContent ?? '').includes('DeepSeek'))
+    if (!option) return false
+    option.click()
+    return true
+  })()`)
+  await frame()
+  const typeMenu = await evaluate(`(() => {
+    const trigger = document.querySelector('[data-models-select="api-type"] button[role=combobox]')
+    if (trigger === null) return { found: false }
+    trigger.click()
+    return { found: true }
+  })()`)
+  await frame()
+  const typeOpen = await evaluate(`(() => {
+    const list = document.querySelector('#models-api-type-options')
+    return list === null ? { open: false } : { open: true, entryCount: list.querySelectorAll('button, [role=option]').length }
+  })()`)
+  await evaluate(`document.querySelector('[data-models-select="api-type"] button[role=combobox]')?.focus()`)
+  await pressKey('Escape', 'Escape', 27)
+  await frame()
+  const typeClosed = await evaluate(`!document.querySelector('#models-api-type-options')`)
+  walks.push({
+    row: 'QDR.P06.settings.models.deepseek.type.open',
+    trigger: '在 DeepSeek 添加表单打开类型菜单，Escape 关闭并返回触发器',
+    observed: picked === true && typeMenu.found === true && typeOpen.open === true && typeClosed === true,
+    facts: { deepseekSelected: picked, triggerFound: typeMenu.found, ...typeOpen, escapeClosed: typeClosed },
+  })
+}
+
+// --- row: models.add.openai-compatible + its api-type menu (switch provider to OpenAI Compatible) ---
+{
+  const switched = await evaluate(`(() => {
+    const trigger = document.querySelector('[data-models-select="provider"] button[role="combobox"]')
+    if (trigger === null) return false
+    trigger.click()
+    return true
+  })()`)
+  await frame()
+  const pickedOpenAI = await evaluate(`(() => {
+    const list = document.querySelector('#models-provider-options')
+    if (list === null) return false
+    const option = [...list.querySelectorAll('button, [role=option]')].find(b => (b.textContent ?? '').includes('OpenAI Compatible'))
+    if (!option) return false
+    option.click()
+    return true
+  })()`)
+  await frame()
+  const compatibleForm = await evaluate(`(() => {
+    const modal = document.querySelector('.settings-modal')
+    const trigger = document.querySelector('[data-models-select="api-type"] button[role=combobox]')
+    return {
+      dialogPresent: modal !== null,
+      hasApiTypeTrigger: trigger !== null,
+      apiTypeValue: trigger?.querySelector('.settings-models-select-value')?.textContent ?? null,
+    }
+  })()`)
+  walks.push({
+    row: 'QDR.P06.settings.models.add.openai-compatible',
+    trigger: '供应商菜单里选择 OpenAI Compatible，进入兼容表单',
+    observed: switched === true && pickedOpenAI === true && compatibleForm.dialogPresent === true && compatibleForm.hasApiTypeTrigger === true,
+    facts: { providerMenuOpened: switched, openaiPicked: pickedOpenAI, ...compatibleForm },
+  })
+
+  // --- row: models.openai-compatible.api-type.open ---
+  await evaluate(`document.querySelector('[data-models-select="api-type"] button[role=combobox"]')?.click()`)
+  await frame()
+  const compatTypeOpen = await evaluate(`(() => {
+    const list = document.querySelector('#models-api-type-options')
+    return list === null ? { open: false } : { open: true, entryCount: list.querySelectorAll('button, [role=option]').length }
+  })()`)
+  await evaluate(`document.querySelector('[data-models-select="api-type"] button[role=combobox]')?.focus()`)
+  await pressKey('Escape', 'Escape', 27)
+  await frame()
+  const compatTypeClosed = await evaluate(`!document.querySelector('#models-api-type-options')`)
+  walks.push({
+    row: 'QDR.P06.settings.models.openai-compatible.api-type.open',
+    trigger: '在 OpenAI Compatible 表单点击 API 类型，Escape 返回并保持值',
+    observed: compatTypeOpen.open === true && compatTypeClosed === true,
+    facts: { ...compatTypeOpen, escapeClosed: compatTypeClosed },
+  })
+}
+
+// --- row: models.add.anthropic-compatible (switch provider again) ---
+{
+  await evaluate(`(() => {
+    const trigger = document.querySelector('[data-models-select="provider"] button[role="combobox"]')
+    if (trigger === null) return false
+    trigger.click()
+    return true
+  })()`)
+  await frame()
+  const pickedAnthropic = await evaluate(`(() => {
+    const list = document.querySelector('#models-provider-options')
+    if (list === null) return false
+    const option = [...list.querySelectorAll('button, [role=option]')].find(b => (b.textContent ?? '').includes('Anthropic Compatible'))
+    if (!option) return false
+    option.click()
+    return true
+  })()`)
+  await frame()
+  const anthropicForm = await evaluate(`(() => {
+    const modal = document.querySelector('.settings-modal')
+    const trigger = document.querySelector('[data-models-select="api-type"] button[role=combobox]')
+    return {
+      dialogPresent: modal !== null,
+      providerValue: document.querySelector('[data-models-select="provider"] .settings-models-select-value')?.textContent ?? null,
+      hasApiTypeTrigger: trigger !== null,
+    }
+  })()`)
+  walks.push({
+    row: 'QDR.P06.settings.models.add.anthropic-compatible',
+    trigger: '通过供应商菜单切换 Anthropic Compatible',
+    observed: pickedAnthropic === true && anthropicForm.dialogPresent === true && anthropicForm.hasApiTypeTrigger === true,
+    facts: { anthropicPicked: pickedAnthropic, ...anthropicForm },
+  })
+}
+
+// --- row: models.discard.open (change provider away from the default, then cancel) ---
+{
+  // The form is currently open on Anthropic. Switch back to a *different* provider then cancel,
+  // which is the observed trigger: 只将供应商改掉后点击取消 → 放弃确认。
+  await evaluate(`(() => {
+    const trigger = document.querySelector('[data-models-select="provider"] button[role="combobox"]')
+    if (trigger === null) return false
+    trigger.click(); return true
+  })()`)
+  await frame()
+  await evaluate(`(() => {
+    const list = document.querySelector('#models-provider-options')
+    if (list === null) return false
+    const option = [...list.querySelectorAll('button, [role=option]')].find(b => (b.textContent ?? '').includes('DeepSeek'))
+    if (!option) return false
+    option.click(); return true
+  })()`)
+  await frame()
+  const cancelClicked = await evaluate(`(() => {
+    const btn = [...document.querySelectorAll('.settings-modal button')].find(b => (b.textContent ?? '').trim() === '取消')
+    if (!btn) return false
+    btn.click(); return true
+  })()`)
+  await frame()
+  const discardDialog = await evaluate(`(() => {
+    const dialogs = [...document.querySelectorAll('[role=dialog]')]
+    const discard = dialogs.find(d => (d.getAttribute('aria-label') ?? '').includes('放弃') || (d.textContent ?? '').includes('放弃'))
+    return {
+      appeared: discard !== undefined,
+      label: discard?.getAttribute('aria-label') ?? null,
+      buttons: discard === undefined ? [] : [...discard.querySelectorAll('button')].map(b => (b.textContent ?? '').trim()).filter(Boolean),
+    }
+  })()`)
+  // Leave the product in the "继续编辑" branch so nothing is discarded silently.
+  await evaluate(`(() => {
+    const btn = [...document.querySelectorAll('[role=dialog] button')].find(b => (b.textContent ?? '').trim() === '继续编辑')
+    if (btn) { btn.click(); return true }
+    return false
+  })()`)
+  await frame()
+  const backInForm = await evaluate(`document.querySelector('.settings-modal') !== null && !document.querySelector('[role=dialog][aria-label*="放弃"]')`)
+  walks.push({
+    row: 'QDR.P06.settings.models.discard.open',
+    trigger: '改供应商后点击取消，出现放弃确认；继续编辑可返回',
+    observed: cancelClicked === true && discardDialog.appeared === true && backInForm === true,
+    facts: { cancelClicked, ...discardDialog, continuedEditing: backInForm },
+  })
+}
+
+// --- row: models.entry (reaching the pane at all is the definition) ---
+walks.push({
+  row: 'QDR.P06.settings.models.entry',
+  trigger: '从设置总入口查看「模型」导航项',
+  observed: paneFacts.heading === '模型',
+  facts: { heading: paneFacts.heading, addButtonPresent: paneFacts.hasAddButton },
+})
+
+// Put the product back to a clean pane state before the remaining measurements.
+await closeAnyDialog()
+await evaluate(`(() => {
+  const btn = [...document.querySelectorAll('[role=dialog] button')].find(b => (b.textContent ?? '').trim() === '放弃更改' || (b.textContent ?? '').trim() === '放弃修改')
+  if (btn) btn.click()
+  return true
+})()`)
+await frame()
+report.walks = walks
+
 // ---- 8. the eleven rows and what this run can honestly close ----
 // requiresAuth=false: the surface itself is what the row's definition is about.
 // requiresAuth=true : the definition is about configured routes; an unsigned run only ever saw
@@ -416,19 +696,40 @@ const ROW_INTENT = [
   { id: 'QDR.P06.settings.models.openai-compatible.api-type.open', requiresAuth: false, needs: 'the API-type menu is a local enumeration' },
   { id: 'QDR.P06.settings.models.add.anthropic-compatible', requiresAuth: false, needs: 'the compatible form opens empty' },
 ]
-report.rows = ROW_INTENT.map(intent => ({
-  ...intent,
-  closableThisRun: signedIn ? true : intent.requiresAuth === false,
-  reason: signedIn
-    ? 'signed in: the definitional behaviour is observable'
-    : intent.requiresAuth
-      ? 'unsigned run: the definition needs configured-route data, which this run never reached — recorded as refusal-state-only'
-      : 'unsigned run: this row\'s definition is a local surface, observable without an identity',
-}))
+const walkByRow = new Map(report.walks.map(walk => [walk.row, walk]))
+report.rows = ROW_INTENT.map(intent => {
+  const walk = walkByRow.get(intent.id)
+  const walked = walk !== undefined && walk.observed === true
+  return {
+    ...intent,
+    // Two independent preconditions, and BOTH must hold. The first draft collapsed them into the
+    // auth question alone and so claimed eight rows were closable when their triggers had never
+    // been executed. ADR-0383 D1.2 asks for the row's own trigger; a page visit is not it.
+    triggerObserved: walk === undefined ? null : walk.observed === true,
+    closableThisRun: signedIn ? walked : (intent.requiresAuth === false && walked),
+    reason: signedIn
+      ? walked ? 'signed in and the trigger was walked' : 'signed in, but this row\'s trigger was not walked'
+      : intent.requiresAuth
+        ? 'unsigned run: the definition needs configured-route data, which this run never reached — recorded as refusal-state-only'
+        : walked
+          ? 'unsigned run: this row\'s own trigger was walked and observed'
+          : 'unsigned run: this row\'s trigger was NOT walked — a page visit does not stand in for it (ADR-0383 D1.2)',
+  }
+})
 report.authNote = signedIn
   ? 'signed in; every row intent is observable in this run'
   : `signed out (auth=${report.auth.auth}); ${report.rows.filter(row => row.closableThisRun).length} of ${report.rows.length} rows are observable without an identity. The rest were only seen in their refusal face and must not be closed from this run.`
 
+// The closable claim must be backed by a walk that ran and observed. A row marked closable with no
+// observed walk is exactly the defect this revision exists to prevent, so it is asserted, not
+// merely reported.
+report.assertions.push({
+  id: 'every-closable-row-was-walked',
+  ok: report.rows.every(row => row.closableThisRun !== true || row.triggerObserved === true),
+  detail: report.rows
+    .filter(row => row.closableThisRun === true && row.triggerObserved !== true)
+    .map(row => row.id).join(', ') || 'all closable rows have an observed walk',
+})
 const failed = report.assertions.filter(assertion => assertion.ok !== true)
 writeFileSync(join(OUT, 'models-visual-result.json'), `${JSON.stringify(report, null, 2)}\n`, { mode: 0o600 })
 console.log(`capture-models-visual: ${report.assertions.length - failed.length}/${report.assertions.length} assertions passed`)
