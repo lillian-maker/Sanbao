@@ -76,13 +76,13 @@ source: human+ai
 
 ### D3 · 「页面接线」的真实口径
 
+> **更正（2026-10-25 源产品观察后）**：本节下方原文把 36 条零叶组的 `static-only` 误读成「源产品未确认入口存在」。观察证实**入口与页面都存在**（36/36 在 `docs/design-loop/source-state-wiring.csv` 有 route_case，且对应工作台页面在 `vendor/sanbao-prototype/src/pages/` 真实存在）。真实缺口是「无相应真实业务对象/命令/回执」。正确结论见 [36 条零叶伞行的源产品观察结论](2026-10-25-zero-leaf-scope-source-observation.md)。
+
 owner 的指示「做完产品每个页面的接线」，在矩阵上的准确含义是：
 
 - **148 条 required 行**：已 100% 接线并五维闭合。
 - **19 条有叶伞行**：组内页面已全部接线，本轮补记 `ui` 维。
-- **36 条零叶伞行**：源产品侧未确认入口，不属于「接线」范围，属于「源证据补齐」。
-
-所以「做完产品每个页面的接线」在当前矩阵口径下已达成；36 条零叶组需要的是源产品观察，不是 Sage 侧开发。
+- **36 条零叶伞行**：页面在 Sanbao 原型里已存在，缺真实业务对象（差距码分类见观察记录），不属于「接线」范围。
 
 ## Alternatives considered
 
@@ -103,5 +103,5 @@ owner 的指示「做完产品每个页面的接线」，在矩阵上的准确�
 
 ## 未决
 
-1. **36 条零叶组需要源产品观察才能推进。** 这需要 Sanbao 原型或 Qoder 静态包上的真实交互确认，不是 Sage 侧开发任务。没有观察记录之前，任何建叶行为都会违反 ADR-0283 D3「被引 spec 必须断言该状态的定义性行为」。
+1. **36 条零叶组的真实缺口已查清**（见[观察记录](2026-10-25-zero-leaf-scope-source-observation.md)）：页面存在，缺的是真实业务对象/命令/回执。其中 30 条 `fixture-not-business`、2 条 `scope-undecided`（需 owner 定首版范围）、2 条 `deferred-real-integration`、1 条 `correction-ui-missing`、1 条 `parameter-required`。
 2. **19 条伞行的其余四维永久 pending。** 除非将来把它们展开成叶，否则它们不会进入 integrated。这是 ADR-0379 D1 的结构性结果，不是缺口。

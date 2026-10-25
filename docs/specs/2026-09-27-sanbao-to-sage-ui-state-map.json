@@ -6463,9 +6463,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P05：应用插件页面与插件设置页（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=PLUGIN, variant=plugin-directory）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -6622,9 +6621,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P07：项目、项目详情及 Issue（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=COLLABORATION, variant=projects:list）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -6689,9 +6687,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P08：讨论及参与者、状态（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=COLLABORATION, variant=discussions:list）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -6756,9 +6753,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P09：我的工作、待处理、澄清、动态（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=COLLABORATION, variant=my-work:list）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -6823,9 +6819,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P10：Agent 与 Squad 配置（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=AGENT-RUNTIME, variant=agent-list）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -6890,9 +6885,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P11：Runtime 配置与环境创建（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=AGENT-RUNTIME, variant=runtime-profiles）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -6968,9 +6962,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
-          "组未展开（账本无叶）；逆向（Qoder 0.4.4 static-bundle）证实其预览窗=全权 renderer（挂全量 IPC 面）+多实例去重注册表——Sage 刻意不迁（保持非特权容器与单窗）；本批只装 chrome 平台化（darwin titleBarStyle/trafficLightPosition + 自绘文档头预留，HTML/PDF 不注入）；caller-binding 补全（独立批）前 window/fullscreen/close 三 route 保持 partial；真实窗口观感留 electronAcceptance",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=window）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -7200,9 +7193,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
-          "组未展开（账本无叶）；壳已装配——侧聊名册消费 /.sage/state sideChats 投影（读侧行+状态+派生/锚点）；新建/发送/带回/回看骑 violation 路由，壳内具名未接通零接线；会话多窗格仓内无机器（static-only）不装配；admission 收口具名独立批",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=MULTIPANE, variant=overview）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -7344,9 +7336,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P17：QQQ／实验游乐场及新手引导（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ENTRY-SYSTEM, variant=onboarding-intro）。缺口码 scope-undecided：首版产品范围尚未决定；不因回放存在就实施，也不永久删除候选。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -7565,9 +7556,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O03：输入区调整大小、规格模式、语音与录音便签（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=COMPOSER, variant=input）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -7643,9 +7633,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
-          "组未展开（账本无叶）；壳已装配——事项名册与管理读回（entries/trail/rename/batch）消费 /.sage/state projection；归档/恢复/批量/重命名骑 direct-provider-bypass violation 路由，零动作入口+具名说明行（选择态随 admission 批）；admission 收口具名独立批（16 条 bypass 家族共用）",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=TASK-WORKSPACE, variant=actions）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -7710,9 +7699,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O05：文件夹与全部访问权限（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=COMPOSER, variant=permission）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -7777,9 +7765,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O06：SSH 连接／认证与任务交接（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=AGENT-RUNTIME, variant=handoff-connection）。缺口码 deferred-real-integration：用户已决定真实接线后置，保留设计覆盖，不计作首版已实现能力。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -7844,9 +7831,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O07：Git 分支与发布（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=COMPOSER, variant=git）。缺口码 deferred-real-integration：用户已决定真实接线后置，保留设计覆盖，不计作首版已实现能力。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -7988,9 +7974,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O09：扩展深链安装确认（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=PLUGIN, variant=extension-install）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -8055,9 +8040,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O10：图片预览、生成图、批注（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=image）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -8122,9 +8106,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O11：Mermaid 全屏与链接预览（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=diagram）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -8189,9 +8172,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O12：编辑重发、Issue 执行记录（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=COLLABORATION, variant=issues:issue-run）。缺口码 correction-ui-missing：O12 实际实现为 IssueRun 记录，已发送要求更正仍需新增工作面。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -8256,9 +8238,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O13：登录、组织域名、反馈、关于、架构提示（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ENTRY-SYSTEM, variant=login-network）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -8323,9 +8304,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 O14：退出／更新时的运行与未保存提示（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ENTRY-SYSTEM, variant=system-task-exit）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -8575,9 +8555,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
-          "组未展开（账本无叶）；壳已装配——授权等待卡消费 sessionApprovals 投影，允许一次／拒绝／撤回 post 真实 protected-effect route（body 精确）且每个拒绝具名（protected-effect-unavailable 专用文案、receipt 逐字回显、unknown 记结果未知）；写路径生效注册为独立批次（具名推迟）——lapsed/排队态仅自然出现验证",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=APPROVAL, variant=request）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -8642,9 +8621,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 S04：计划预览、展开、确认、退出计划及未执行结果（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=PLAN, variant=preview）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -8720,9 +8698,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
-          "组未展开（账本无叶）；壳已装配——五态判定卡只渲染服务事实（计划延迟精确显示不倒数、核对=权威重读、unknown 具名）；waiting/retrying/ready 仅自然出现验证",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=EXECUTION, variant=queue-pending）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -8798,9 +8775,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
-          "组未展开（账本无叶）；壳已装配——blocked 回合标签 + 已接受计划 roster（就绪/未就绪（阻断——不派发）/未知、零 action、草稿计数不判读、读取不可用具名不冒称无计划）；blocked/步骤运行态仅自然出现验证",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=EXECUTION, variant=steps-running）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -8876,9 +8852,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
-          "组未展开（账本无叶）；壳已装配——待继续/队列列表 post 精确 {action,itemId[,text]}，每个结果具名（受理与 protected-effect-unavailable/queue-item-not-found/queue-edit-invalid 等拒绝），每次应答后重读权威面；queued 以外位置不提供内联编辑；consumed/竞态仅自然出现验证",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=EXECUTION, variant=follow-up-composer）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -9031,9 +9006,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
-          "组未展开（账本无叶）；侧聊半随 P15 装配；后台 Agent/进程展开面仓内无机器——runMonitor.background 轴维持 named unknown 不制造；瞬态仅自然出现验证；admission 收口具名独立批",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=GENERIC, variant=group-s09）。缺口码 parameter-required：干净 state 直达落 GENERIC，只有合法同源参数才进专用回放，不能算无参数可达。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -9175,9 +9149,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 S11：工作区失效与历史缺失（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=RESILIENCE, variant=workspace-missing）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -9242,9 +9215,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 S12：额度、模型、许可证、网络错误（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=RESILIENCE, variant=quota-exhausted）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -9309,9 +9281,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 S13：分区错误与局部恢复（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=RESILIENCE, variant=preview-unavailable）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -9541,9 +9512,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
-          "组未展开（账本无叶）；desktop 终端只读面板落地（清单+有界页+exitCode；POST body 精确 {terminalId}；区内零输入控件）；PTY 双向不装（ADR-0243 只读口径，用户 2026-10-11 确认维持）；网络半边=工具名归一（映射表仅对到达 item 生效，无预造条目）；外链卡 hover 预览属 D-036 排除面（不可迁）",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=TOOL-RESULT, variant=web-search）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -9608,9 +9578,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 M04：专用结果 UI（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=TOOL-RESULT, variant=task-output）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -9691,9 +9660,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
-          "组未展开（账本无叶）；session-log 半边装配落地（用户裁定 2a）：非 write 工具结果文本进 typed 视图（write 族事实家=turnProcess 不重复；32 条/8192 字符有界、截断带标记）；composition 同请求求值收敛；desktop 工具结果区消费（图片→既有版本化 artifact open）；图片网格待 READY image artifact（自然条件）；插件 declarations 源头不采用（不引 Compatibility/Registry 链）",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=TOOL-RESULT, variant=result-details）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -9918,9 +9886,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：",
-          "组未展开（账本无叶）；表格/文档/不可用预览三形态与 A04 同机器落地（csv 表格、office 拒绝具名、binary 不支持具名+卡标签）；缩略图三形态无 provider（自然条件）",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=table-document）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -9996,9 +9963,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
-          "组未展开（账本无叶）；逆向 8-格式描述符表对照落装：office/binary 拒绝具名且卡上标签「原格式预览尚未接通／不支持预览」；文本族 too-large 具名 artifact-too-large（不泄漏 bridge 码）；工作区文件/图片字节显示随真实产物自然验证；批注流无 provider（不装）",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=text-image）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -10074,8 +10040,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "伞行不承载自身 UI（docs/notes/implemented/process/2026-10-11-scope-rows-migration.md）；以下为组内已装配壳的事实，保留供后续展开时复用：（本组无叶，无组内壳事实可保留）",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=version-failed）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
@@ -10140,9 +10106,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 A06：语音讨论摘要与便签（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=voice）。缺口码 scope-undecided：首版产品范围尚未决定；不因回放存在就实施，也不永久删除候选。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
         ]
       }
     },
