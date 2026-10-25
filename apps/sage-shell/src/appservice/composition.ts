@@ -619,6 +619,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     visibility: { organizationRef: null, organizationNote: 'policy-unreadable', responsiblePartyRoleRef: null, matterNote: 'projection-absent' },
     plugins: { state: 'unavailable', code: 'inventory-not-read', components: [], observation: { loaderPhase: null, runtimeGeneration: null, bootIdShort: null } },
     knowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
+    collaboration: { state: 'unavailable', reason: 'collaboration-store-unavailable' },
     diagnostics: { harnessVersion: null, protocolVersion: null, profileGeneration: null, manifestSha256Short: null, manifestVerified: false, dataRoot: '', lastError: null },
   }
   /**

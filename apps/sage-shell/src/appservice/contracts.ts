@@ -1,4 +1,5 @@
 /** WT-02D.0.1 contracts: the main-owned /.sage/* service surface. */
+import type { IssueRecord, ProjectRecord } from '../domain/collaboration.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -759,6 +760,19 @@ export type ReadoutKnowledge =
     readonly repoWiki: { readonly projects: readonly RepoWikiProjectSummary[] }
   }
   | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' }
+
+/** QDR.P07: the collaboration readout — the list half of the write route.
+ *
+ *  Same honesty rule as the knowledge readout: an absent index is `read` with zero rows, while a
+ *  malformed, unreadable or symlinked index is the named `unavailable`. A caller must never be
+ *  able to read "no store" as "no projects". */
+export type ReadoutCollaboration =
+  | {
+    readonly state: 'read'
+    readonly projects: readonly ProjectRecord[]
+    readonly issues: readonly IssueRecord[]
+  }
+  | { readonly state: 'unavailable'; readonly reason: 'collaboration-store-unavailable' }
 
 /** Ticket 002 (US-007/009/010): one draft as the surface sees it. `complete` is computed here so
  *  the confirm entry has exactly one source of truth. */
@@ -2049,6 +2063,8 @@ export interface ReadoutState {
   readonly visibility: ReadoutVisibility
   readonly plugins: ReadoutPlugins
   readonly knowledge: ReadoutKnowledge
+  /** QDR.P07: the collaboration list; `unavailable` names the store, never an empty list. */
+  readonly collaboration: ReadoutCollaboration
   readonly diagnostics: ReadoutDiagnostics
 }
 

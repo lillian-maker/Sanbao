@@ -126,7 +126,7 @@ import { projectionReadScope } from './projection-read-scope.js'
 import { SANBAO_SCHEME_REGISTRATION } from './sanbao-surface.js'
 import { assertDesktopBundleAvailable, serveDesktopDocument } from './desktop-document.js'
 import { createKnowledgeBase, readKnowledgeBases } from './knowledge-store.js'
-import { addIssue, addProject, moveIssue, moveProject } from '../persistence/collaboration-store.js'
+import { addIssue, addProject, moveIssue, moveProject, readCollaboration } from '../persistence/collaboration-store.js'
 
 const SCHEME = 'dsh-app'
 
@@ -1669,6 +1669,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           const readiness = runtimeInventoryReadiness.snapshot()
           const policy = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) })
           const knowledge = readKnowledgeBases(paths.root)
+          const collaboration = readCollaboration(paths.root)
           return {
             visibility: classifyVisibility({
               policy: policy.kind === 'loaded'
@@ -1682,6 +1683,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
             knowledge: knowledge.state === 'read'
               ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: [] } }
               : knowledge,
+            collaboration: collaboration.state === 'read'
+              ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues }
+              : collaboration,
             diagnostics: classifyDiagnostics({
               snapshot: snapshot.kind === 'active'
                 ? {
