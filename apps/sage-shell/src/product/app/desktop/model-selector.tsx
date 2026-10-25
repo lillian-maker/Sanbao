@@ -13,7 +13,9 @@ import {
   type ModelRoutesController,
 } from './model-routes.js'
 
-function selectionLabel(catalog: Extract<ModelCatalogOutcome, { kind: 'read' }>['catalog']): string {
+/** The default model's display name, or its id when the catalog does not carry one. Shared with
+ *  the page's mount pre-read so the first-screen label and the menu marker agree on one source. */
+export function selectionLabel(catalog: Extract<ModelCatalogOutcome, { kind: 'read' }>['catalog']): string {
   const current = catalog.default
   if (current === null) return '未选择'
   for (const group of catalog.groups) {
@@ -39,7 +41,7 @@ function defaultRefusalLabel(code: string): string {
   }
 }
 
-export function ModelSelector({ controller, initialDefault }: { readonly controller?: ModelRoutesController; readonly initialDefault?: string }): ReactNode {
+export function ModelSelector({ controller, initialDefault, onConfigureModels }: { readonly controller?: ModelRoutesController; readonly initialDefault?: string; readonly onConfigureModels?: () => void }): ReactNode {
   // P7-O4: show the default model name on the first screen before the menu is ever opened.
   // Lazy catalog read on open keeps the mount cost zero (ADR-0340 D2); the initialDefault prop
   // lets the parent pass a pre-read name so the button label is populated from the first render.
@@ -92,10 +94,16 @@ export function ModelSelector({ controller, initialDefault }: { readonly control
                   <h3>{group.name}</h3>
                   {group.models.map(model => {
                     const selected = catalog.default !== null && catalog.default.provider === group.id && catalog.default.model === model.id
+                    // The previous default's reasoning effort is only valid for a model that
+                    // declares it; sending it otherwise comes back bridge-model-effort-unknown.
+                    const effort = catalog.default?.reasoningEffort
+                    const carryEffort = effort !== undefined && model.reasoningEfforts?.some((entry) => entry.id === effort) === true
+                      ? effort
+                      : undefined
                     return <button type="button" role="menuitemradio" aria-checked={selected}
                       aria-label={`选择模型 ${model.name ?? model.id}`} tabIndex={selected ? 0 : -1}
                       disabled={busy} key={model.id}
-                      onClick={() => { void choose(group.id, model.id, catalog.default?.reasoningEffort) }}>
+                      onClick={() => { void choose(group.id, model.id, carryEffort) }}>
                       <span>{model.name ?? model.id}</span>{selected ? <span aria-hidden="true">✓</span> : null}
                     </button>
                   })}
@@ -108,6 +116,10 @@ export function ModelSelector({ controller, initialDefault }: { readonly control
               <p className="settings-observed-note">这里切换本机默认模型，仅影响下一次请求；不更改当前事项或已有会话回合的模型。</p>
             </>}
           {notice !== null ? <p className="settings-observed-note" role="status">{notice}</p> : null}
+          {onConfigureModels !== undefined
+            ? <button type="button" className="text-button" aria-label="前往模型设置"
+              onClick={() => { setOpen(false); onConfigureModels() }}>前往模型设置…</button>
+            : null}
         </div>
       </>
       : notice !== null ? <span className="settings-observed-note" role="status">{notice}</span> : null}

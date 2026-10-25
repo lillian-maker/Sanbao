@@ -1,0 +1,905 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.p06-settings-entry-acceptance.v1",
+  "recordedBy": "apps/sage-shell/scripts/capture-settings-entry-acceptance.mjs",
+  "capturedAt": "2026-10-24T18:10:01.095Z",
+  "port": 9222,
+  "main": {
+    "pid": 68977,
+    "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+    "bounds": {
+      "x": 0,
+      "y": 30,
+      "width": 1270,
+      "height": 951
+    },
+    "focused": false
+  },
+  "auth": {
+    "status": 200,
+    "auth": "signed-out",
+    "runtime": "ready"
+  },
+  "window": {
+    "requested": {
+      "width": 1270,
+      "height": 919
+    },
+    "achieved": [
+      1270,
+      919
+    ],
+    "workArea": {
+      "width": 2560,
+      "height": 1472
+    },
+    "measured": {
+      "iw": 1270,
+      "ih": 919,
+      "dpr": 1
+    }
+  },
+  "rows": [
+    {
+      "id": "QDR.P06.settings.appearance.entry",
+      "input": {
+        "observed": true,
+        "via": "account menu → 账号与设置页 → 设置项 外观与显示"
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "heading": "外观与显示",
+          "selects": [
+            {
+              "name": "theme",
+              "value": "system",
+              "disabled": false,
+              "options": [
+                "light",
+                "dark",
+                "system"
+              ]
+            },
+            {
+              "name": "language",
+              "value": "zh",
+              "disabled": false,
+              "options": [
+                "zh",
+                "en"
+              ]
+            },
+            {
+              "name": "density",
+              "value": "comfortable",
+              "disabled": false,
+              "options": [
+                "comfortable",
+                "compact"
+              ]
+            },
+            {
+              "name": "fontStyle",
+              "value": "sans",
+              "disabled": false,
+              "options": [
+                "sans",
+                "serif"
+              ]
+            },
+            {
+              "name": "contentWidth",
+              "value": "standard",
+              "disabled": false,
+              "options": [
+                "standard",
+                "wide"
+              ]
+            },
+            {
+              "name": "terminalTheme",
+              "value": "follow",
+              "disabled": false,
+              "options": [
+                "follow",
+                "manual"
+              ]
+            },
+            {
+              "name": "fileIcons",
+              "value": "product",
+              "disabled": false,
+              "options": [
+                "product",
+                "material"
+              ]
+            },
+            {
+              "name": "iconAppearance",
+              "value": "system",
+              "disabled": false,
+              "options": [
+                "system",
+                "light",
+                "dark"
+              ]
+            }
+          ],
+          "status": "本设备还没有成功保存过。 当前实际主题：浅色。",
+          "submitDisabled": false
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "text": "本机显示设置当前未核验。",
+        "inducedBy": "Network.setBlockedURLs (transport failure; code=null)",
+        "recovered": true,
+        "facts": {
+          "unavailable": {
+            "heading": "外观与显示",
+            "selects": [
+              {
+                "name": "theme",
+                "value": "",
+                "disabled": true,
+                "options": [
+                  "",
+                  "light",
+                  "dark",
+                  "system"
+                ]
+              },
+              {
+                "name": "language",
+                "value": "",
+                "disabled": true,
+                "options": [
+                  "",
+                  "zh",
+                  "en"
+                ]
+              },
+              {
+                "name": "density",
+                "value": "",
+                "disabled": true,
+                "options": [
+                  "",
+                  "comfortable",
+                  "compact"
+                ]
+              },
+              {
+                "name": "fontStyle",
+                "value": "",
+                "disabled": true,
+                "options": [
+                  "",
+                  "sans",
+                  "serif"
+                ]
+              },
+              {
+                "name": "contentWidth",
+                "value": "",
+                "disabled": true,
+                "options": [
+                  "",
+                  "standard",
+                  "wide"
+                ]
+              },
+              {
+                "name": "terminalTheme",
+                "value": "",
+                "disabled": true,
+                "options": [
+                  "",
+                  "follow",
+                  "manual"
+                ]
+              },
+              {
+                "name": "fileIcons",
+                "value": "",
+                "disabled": true,
+                "options": [
+                  "",
+                  "product",
+                  "material"
+                ]
+              },
+              {
+                "name": "iconAppearance",
+                "value": "",
+                "disabled": true,
+                "options": [
+                  "",
+                  "system",
+                  "light",
+                  "dark"
+                ]
+              }
+            ],
+            "status": "本机显示设置当前未核验。",
+            "submitDisabled": true
+          },
+          "recovered": {
+            "heading": "外观与显示",
+            "selects": [
+              {
+                "name": "theme",
+                "value": "system",
+                "disabled": false,
+                "options": [
+                  "light",
+                  "dark",
+                  "system"
+                ]
+              },
+              {
+                "name": "language",
+                "value": "zh",
+                "disabled": false,
+                "options": [
+                  "zh",
+                  "en"
+                ]
+              },
+              {
+                "name": "density",
+                "value": "comfortable",
+                "disabled": false,
+                "options": [
+                  "comfortable",
+                  "compact"
+                ]
+              },
+              {
+                "name": "fontStyle",
+                "value": "sans",
+                "disabled": false,
+                "options": [
+                  "sans",
+                  "serif"
+                ]
+              },
+              {
+                "name": "contentWidth",
+                "value": "standard",
+                "disabled": false,
+                "options": [
+                  "standard",
+                  "wide"
+                ]
+              },
+              {
+                "name": "terminalTheme",
+                "value": "follow",
+                "disabled": false,
+                "options": [
+                  "follow",
+                  "manual"
+                ]
+              },
+              {
+                "name": "fileIcons",
+                "value": "product",
+                "disabled": false,
+                "options": [
+                  "product",
+                  "material"
+                ]
+              },
+              {
+                "name": "iconAppearance",
+                "value": "system",
+                "disabled": false,
+                "options": [
+                  "system",
+                  "light",
+                  "dark"
+                ]
+              }
+            ],
+            "status": "本设备还没有成功保存过。 当前实际主题：浅色。",
+            "submitDisabled": false
+          }
+        }
+      },
+      "restart": null
+    },
+    {
+      "id": "QDR.P06.settings.general.default",
+      "input": {
+        "observed": true,
+        "via": "account menu → 账号与设置页 → 设置项 常规"
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "present": true,
+          "heading": "常规",
+          "copy": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+          "rowCount": 19,
+          "groupCount": 4,
+          "focusableCount": 0
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "text": "设置项与说明来自产品观察记录。本机设置读取不可用。",
+        "inducedBy": "Network.setBlockedURLs (transport failure; code=null)",
+        "recovered": true,
+        "facts": {
+          "unavailable": {
+            "present": true,
+            "heading": "常规",
+            "copy": "设置项与说明来自产品观察记录。本机设置读取不可用。",
+            "rowCount": 19,
+            "groupCount": 4,
+            "focusableCount": 0
+          },
+          "recovered": {
+            "present": true,
+            "heading": "常规",
+            "copy": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+            "rowCount": 19,
+            "groupCount": 4,
+            "focusableCount": 0
+          }
+        }
+      },
+      "restart": null
+    }
+  ],
+  "va": {
+    "layout": {
+      "appearancePane": {
+        "x": 486,
+        "y": 34,
+        "width": 684,
+        "height": 655
+      },
+      "controlCount": 9,
+      "controlsInside": true
+    },
+    "theme": {
+      "requested": "system",
+      "effective": "light",
+      "bodyBackground": "rgb(249, 249, 249)"
+    },
+    "density": {
+      "value": "comfortable"
+    },
+    "focus": {
+      "order": [
+        {
+          "label": "中文English",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 230,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "舒适紧凑",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 281,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "无衬线衬线",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 331,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "标准宽",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 382,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "跟随应用手动",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 433,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "SageMaterial",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 483,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "跟随系统浅色深色",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 534,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "保存到本设备",
+          "tag": "button",
+          "rect": {
+            "x": 1051,
+            "y": 585,
+            "width": 98,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "收起侧栏",
+          "tag": "button",
+          "rect": {
+            "x": 182,
+            "y": 10,
+            "width": 27,
+            "height": 27
+          },
+          "outline": "2px solid",
+          "inPane": false
+        },
+        {
+          "label": "编程",
+          "tag": "button",
+          "rect": {
+            "x": 13,
+            "y": 47,
+            "width": 98,
+            "height": 32
+          },
+          "outline": "2px solid",
+          "inPane": false
+        },
+        {
+          "label": "通用",
+          "tag": "button",
+          "rect": {
+            "x": 116,
+            "y": 47,
+            "width": 98,
+            "height": 32
+          },
+          "outline": "2px solid",
+          "inPane": false
+        },
+        {
+          "label": "新任务",
+          "tag": "button",
+          "rect": {
+            "x": 13,
+            "y": 100,
+            "width": 201,
+            "height": 41
+          },
+          "outline": "2px solid",
+          "inPane": false
+        }
+      ],
+      "inPane": [
+        {
+          "label": "中文English",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 230,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "舒适紧凑",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 281,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "无衬线衬线",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 331,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "标准宽",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 382,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "跟随应用手动",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 433,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "SageMaterial",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 483,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "跟随系统浅色深色",
+          "tag": "select",
+          "rect": {
+            "x": 833,
+            "y": 534,
+            "width": 316,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        },
+        {
+          "label": "保存到本设备",
+          "tag": "button",
+          "rect": {
+            "x": 1051,
+            "y": 585,
+            "width": 98,
+            "height": 30
+          },
+          "outline": "2px solid",
+          "inPane": true
+        }
+      ],
+      "leftPaneAt": 8
+    },
+    "keyboard": {
+      "source": "Tab order + native select controls; no value change performed"
+    },
+    "reflow": {
+      "appearance": {
+        "innerWidth": 320,
+        "htmlScrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "paneRect": {
+          "x": 45,
+          "width": 210,
+          "right": 255
+        },
+        "controlsOverflowing": []
+      },
+      "general": {
+        "innerWidth": 320,
+        "htmlScrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "paneRect": {
+          "x": 45,
+          "width": 210,
+          "right": 255
+        }
+      }
+    },
+    "accessibility": {
+      "axNodeCount": 469,
+      "genericRowCount": 19,
+      "generalFocusableCount": 0,
+      "appearanceControlNames": [
+        "浅色深色跟随系统",
+        "中文English",
+        "舒适紧凑",
+        "无衬线衬线",
+        "标准宽",
+        "跟随应用手动",
+        "SageMaterial",
+        "跟随系统浅色深色",
+        "保存到本设备"
+      ]
+    }
+  },
+  "restart": {
+    "performed": true,
+    "before": {
+      "auth": {
+        "status": 200,
+        "auth": "signed-out",
+        "runtime": "ready"
+      },
+      "appearance": {
+        "heading": null,
+        "selects": [],
+        "status": null,
+        "submitDisabled": null
+      },
+      "general": {
+        "present": true,
+        "heading": "常规",
+        "copy": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 19,
+        "groupCount": 4,
+        "focusableCount": 0
+      }
+    },
+    "after": {
+      "auth": {
+        "status": 200,
+        "auth": "signed-out",
+        "runtime": "ready"
+      },
+      "appearance": {
+        "heading": "外观与显示",
+        "selects": [
+          {
+            "name": "theme",
+            "value": "system",
+            "disabled": false,
+            "options": [
+              "light",
+              "dark",
+              "system"
+            ]
+          },
+          {
+            "name": "language",
+            "value": "zh",
+            "disabled": false,
+            "options": [
+              "zh",
+              "en"
+            ]
+          },
+          {
+            "name": "density",
+            "value": "comfortable",
+            "disabled": false,
+            "options": [
+              "comfortable",
+              "compact"
+            ]
+          },
+          {
+            "name": "fontStyle",
+            "value": "sans",
+            "disabled": false,
+            "options": [
+              "sans",
+              "serif"
+            ]
+          },
+          {
+            "name": "contentWidth",
+            "value": "standard",
+            "disabled": false,
+            "options": [
+              "standard",
+              "wide"
+            ]
+          },
+          {
+            "name": "terminalTheme",
+            "value": "follow",
+            "disabled": false,
+            "options": [
+              "follow",
+              "manual"
+            ]
+          },
+          {
+            "name": "fileIcons",
+            "value": "product",
+            "disabled": false,
+            "options": [
+              "product",
+              "material"
+            ]
+          },
+          {
+            "name": "iconAppearance",
+            "value": "system",
+            "disabled": false,
+            "options": [
+              "system",
+              "light",
+              "dark"
+            ]
+          }
+        ],
+        "status": "本设备还没有成功保存过。 当前实际主题：浅色。",
+        "submitDisabled": false
+      },
+      "general": {
+        "present": true,
+        "heading": "常规",
+        "copy": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 19,
+        "groupCount": 4,
+        "focusableCount": 0
+      }
+    },
+    "attribution": {
+      "electronPid": 68977,
+      "devDebugPid": 68970,
+      "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data"
+    }
+  },
+  "screenshots": [
+    {
+      "name": "sage-settings-appearance-1270x919@1x.png",
+      "width": 1270,
+      "height": 919
+    },
+    {
+      "name": "sage-settings-general-1270x919@1x.png",
+      "width": 1270,
+      "height": 919
+    },
+    {
+      "name": "sage-settings-appearance-320.png",
+      "width": 320,
+      "height": 800
+    },
+    {
+      "name": "sage-settings-general-320.png",
+      "width": 320,
+      "height": 800
+    },
+    {
+      "name": "sage-settings-after-restart.png",
+      "width": 1280,
+      "height": 808
+    }
+  ],
+  "assertions": [
+    {
+      "id": "window-content-width-1270",
+      "ok": true,
+      "detail": "inner width 1270"
+    },
+    {
+      "id": "appearance-entry-observed",
+      "ok": true,
+      "detail": "8 selects"
+    },
+    {
+      "id": "appearance-entry-induced-refusal",
+      "ok": true,
+      "detail": "本机显示设置当前未核验。"
+    },
+    {
+      "id": "appearance-entry-recovers-after-fetch-off",
+      "ok": true,
+      "detail": "本设备还没有成功保存过。 当前实际主题：浅色。"
+    },
+    {
+      "id": "general-default-observed",
+      "ok": true,
+      "detail": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。"
+    },
+    {
+      "id": "general-default-zero-focusables",
+      "ok": true,
+      "detail": "0 focusable descendants"
+    },
+    {
+      "id": "general-default-induced-refusal",
+      "ok": true,
+      "detail": "设置项与说明来自产品观察记录。本机设置读取不可用。"
+    },
+    {
+      "id": "general-default-recovers-after-fetch-off",
+      "ok": true,
+      "detail": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。"
+    },
+    {
+      "id": "no-horizontal-overflow-at-1270",
+      "ok": true,
+      "detail": "html=1270 body=1270"
+    },
+    {
+      "id": "all-appearance-controls-inside-pane",
+      "ok": true,
+      "detail": "all inside"
+    },
+    {
+      "id": "appearance-focus-order-not-empty",
+      "ok": true,
+      "detail": "8 in-pane stops"
+    },
+    {
+      "id": "320-no-horizontal-overflow",
+      "ok": true,
+      "detail": "appearance=320/320 general=320/320"
+    },
+    {
+      "id": "identity-exempt-reads-survive-restart",
+      "ok": true,
+      "detail": "{\"auth\":\"signed-out\",\"appearanceStatus\":\"本设备还没有成功保存过。 当前实际主题：浅色。\",\"generalCopy\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\"}"
+    }
+  ],
+  "induced": [
+    {
+      "route": "GET /.sage/device-preferences",
+      "method": "Network.setBlockedURLs",
+      "pattern": "*device-preferences*",
+      "observedStatus": "本机显示设置当前未核验。",
+      "code": null,
+      "note": "CDP Fetch does not intercept dsh-app://; the blocked fetch rejects with TypeError and the controller answers unavailable with code=null. This is a transport failure reading, not a route-native refusal."
+    },
+    {
+      "route": "GET /.sage/settings",
+      "method": "Network.setBlockedURLs",
+      "pattern": "*/.sage/settings*",
+      "observedCopy": "设置项与说明来自产品观察记录。本机设置读取不可用。",
+      "code": null,
+      "note": "CDP Fetch does not intercept dsh-app://; the blocked fetch rejects with TypeError and the controller answers unavailable with code=null. This is a transport failure reading, not a route-native refusal."
+    }
+  ],
+  "passed": true,
+  "finishedAt": "2026-10-24T18:10:04.406Z"
+}

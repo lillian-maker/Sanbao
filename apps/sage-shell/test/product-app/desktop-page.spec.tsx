@@ -10,7 +10,7 @@ vi.mock('react-dom/client', async importOriginal => {
 })
 
 import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead, type DesktopWorkspaceList } from '../../src/product/app/desktop/client.js'
-import { createDevicePreferencesController, type DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { createDevicePreferencesController, type DevicePreferencesController, type DevicePreferencesState } from '../../src/product/app/desktop/device-preferences.js'
 import { DesktopPage, MatterSection } from '../../src/product/app/desktop/page.js'
 import type { DesktopReadState } from '../../src/product/app/desktop/session-controller.js'
 import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
@@ -651,6 +651,161 @@ describe('T02 account entry reads the local-system bootstrap', () => {
   })
 })
 
+describe('OBS04/P06: the account surface is driven by its compliant local-system routes', () => {
+  type PreferencesAnswer = DevicePreferencesState | {
+    readonly code: 'device-preferences-unavailable'
+    readonly stage: 'local-system'
+    readonly retryable: true
+    readonly correlation: string
+  }
+
+  /** ADR-0383 D1#3: transport stub only. The production readDesktopBootstrapState and the default
+   *  createDevicePreferencesController run; no port is injected — global fetch is the seam, so the
+   *  real consumption path must issue GET /.sage/bootstrap and GET /.sage/device-preferences. */
+  function stubLocalSystemRoutes(auth: 'signed-in' | 'signed-out', preferences: PreferencesAnswer) {
+    const fetchMock = vi.fn(async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+      if (url === '/.sage/state') {
+        return Response.json({ code: 'projection-read-unavailable', stage: 'read-policy', retryable: true, correlation: 'w2' })
+      }
+      if (url === '/.sage/bootstrap') {
+        return Response.json({
+          runtime: { status: 'ready' },
+          auth: { status: auth },
+          display: { theme: 'dark', density: 'comfortable' },
+          identityFailure: null,
+        })
+      }
+      if (url === '/.sage/device-preferences') return Response.json(preferences)
+      return Response.json({ code: 'w2-unrouted', stage: 'local-system', retryable: false, correlation: 'w2' })
+    })
+    vi.stubGlobal('fetch', fetchMock)
+    return fetchMock
+  }
+
+  function quickAppearanceValues(theme: 'dark' | 'light', language: 'zh' | 'en', fontStyle: 'sans' | 'serif', contentWidth: 'standard' | 'wide'): DevicePreferencesState {
+    return {
+      requested: {
+        theme, language, density: 'comfortable', fontStyle, contentWidth,
+        terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'dark',
+      },
+      savedAt: '2026-10-05T08:00:00.000Z',
+      effectiveTheme: theme,
+    }
+  }
+
+  async function mountFetchOnly(): Promise<HTMLElement> {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(DesktopPage)) })
+    cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
+    return container
+  }
+
+  it('drives 身份：已登录 · 运行时：已连接 from the real GET /.sage/bootstrap response', async () => {
+    const fetchMock = stubLocalSystemRoutes('signed-in', quickAppearanceValues('dark', 'en', 'serif', 'wide'))
+    const container = await mountFetchOnly()
+    await settle()
+    const bootstrapCalls = fetchMock.mock.calls.filter((call) => call[0] === '/.sage/bootstrap')
+    expect(bootstrapCalls.length).toBeGreaterThanOrEqual(1)
+    expect(bootstrapCalls[0]?.[1]?.method).toBe('GET')
+    expect(node(container, '.account-row small').textContent).toBe('已登录')
+    click(button(container, '账号与设置'))
+    const menu = node(container, '[aria-label="账号菜单"]')
+    expect(menu.textContent).toContain('身份：已登录 · 运行时：已连接')
+    expect(menu.querySelector('button[aria-label="退出登录"]')).not.toBeNull()
+    expect(menu.querySelector('button[aria-label="登录"]')).toBeNull()
+  })
+
+  it('shows 身份：未登录 with a login action when the same route answers signed-out', async () => {
+    const fetchMock = stubLocalSystemRoutes('signed-out', quickAppearanceValues('light', 'zh', 'sans', 'standard'))
+    const container = await mountFetchOnly()
+    await settle()
+    expect(fetchMock.mock.calls.some((call) => call[0] === '/.sage/bootstrap')).toBe(true)
+    expect(node(container, '.account-row small').textContent).toBe('未登录')
+    click(button(container, '账号与设置'))
+    const menu = node(container, '[aria-label="账号菜单"]')
+    expect(menu.textContent).toContain('身份：未登录 · 运行时：已连接')
+    expect(menu.querySelector('button[aria-label="登录"]')).not.toBeNull()
+    expect(menu.querySelector('button[aria-label="退出登录"]')).toBeNull()
+  })
+
+  it('drives the four quick-appearance selects from the real GET /.sage/device-preferences response', async () => {
+    const fetchMock = stubLocalSystemRoutes('signed-in', quickAppearanceValues('dark', 'en', 'serif', 'wide'))
+    const container = await mountFetchOnly()
+    await settle()
+    const preferenceCalls = fetchMock.mock.calls.filter((call) => call[0] === '/.sage/device-preferences')
+    expect(preferenceCalls.length).toBeGreaterThanOrEqual(1)
+    expect(preferenceCalls[0]?.[1]?.method).toBe('GET')
+    expect(document.documentElement.dataset.sageThemeRequested).toBe('dark')
+    click(button(container, '账号与设置'))
+    click(button(container, '外观'))
+    const quick = node(container, '[aria-label="快捷外观"]')
+    for (const [label, expected] of [['明暗模式', 'dark'], ['语言', 'en'], ['字体风格', 'serif'], ['内容宽度', 'wide']] as const) {
+      expect(node<HTMLSelectElement>(quick, `select[aria-label="${label}"]`).value, label).toBe(expected)
+    }
+  })
+
+  it('renders the contrasting values when the same route answers light/zh/sans/standard', async () => {
+    const fetchMock = stubLocalSystemRoutes('signed-in', quickAppearanceValues('light', 'zh', 'sans', 'standard'))
+    const container = await mountFetchOnly()
+    await settle()
+    expect(fetchMock.mock.calls.some((call) => call[0] === '/.sage/device-preferences')).toBe(true)
+    expect(document.documentElement.dataset.sageThemeRequested).toBe('light')
+    click(button(container, '账号与设置'))
+    click(button(container, '外观'))
+    const quick = node(container, '[aria-label="快捷外观"]')
+    for (const [label, expected] of [['明暗模式', 'light'], ['语言', 'zh'], ['字体风格', 'sans'], ['内容宽度', 'standard']] as const) {
+      expect(node<HTMLSelectElement>(quick, `select[aria-label="${label}"]`).value, label).toBe(expected)
+    }
+    expect(quick.querySelector('.appearance-note')).toBeNull()
+  })
+
+  it('names the preference read unavailable instead of rendering selects when the route refuses', async () => {
+    stubLocalSystemRoutes('signed-in', { code: 'device-preferences-unavailable', stage: 'local-system', retryable: true, correlation: 'w2' })
+    const container = await mountFetchOnly()
+    await settle()
+    click(button(container, '账号与设置'))
+    click(button(container, '外观'))
+    const quick = node(container, '[aria-label="快捷外观"]')
+    expect(quick.textContent).toContain('偏好不可读（device-preferences-unavailable）')
+    expect(quick.querySelector('select')).toBeNull()
+  })
+
+  it('reaches the profile settings pane and shows the signed-in identity from the bootstrap read', async () => {
+    stubLocalSystemRoutes('signed-in', quickAppearanceValues('dark', 'en', 'serif', 'wide'))
+    const container = await mountFetchOnly()
+    await settle()
+    click(button(container, '账号与设置'))
+    click(button(container, '账号与设置页'))
+    await act(async () => {
+      await vi.waitFor(() => expect(container.querySelector('.settings-appearance')).not.toBeNull())
+    })
+    click(button(container, '设置项 个人资料'))
+    const profile = node(container, 'section[aria-label="个人资料"]')
+    expect(profile.textContent).toContain('已登录')
+    expect(profile.querySelector('button[aria-label="退出登录"]')).not.toBeNull()
+    expect(profile.querySelector('button[aria-label="登录"]')).toBeNull()
+  })
+
+  it('offers login instead of logout in the same pane when the bootstrap read says signed-out', async () => {
+    stubLocalSystemRoutes('signed-out', quickAppearanceValues('light', 'zh', 'sans', 'standard'))
+    const container = await mountFetchOnly()
+    await settle()
+    click(button(container, '账号与设置'))
+    click(button(container, '账号与设置页'))
+    await act(async () => {
+      await vi.waitFor(() => expect(container.querySelector('.settings-appearance')).not.toBeNull())
+    })
+    click(button(container, '设置项 个人资料'))
+    const profile = node(container, 'section[aria-label="个人资料"]')
+    expect(profile.textContent).toContain('未登录')
+    expect(profile.querySelector('button[aria-label="登录"]')).not.toBeNull()
+    expect(profile.querySelector('button[aria-label="退出登录"]')).toBeNull()
+  })
+})
+
 describe('T03 workspace page consumes the real projection', () => {
   const entries = [
     { workspaceId: 'w1', path: '/controlled/w1', title: '一号工作区', sessionCount: 2, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' },
@@ -1140,6 +1295,120 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
     await settle()
     await createThroughUi(container)
     expect(calls.some(call => call.url === '/.sage/matter/link' || call.url === '/.sage/context/select')).toBe(false)
+  })
+})
+
+// P7-O4 follow-up + P1 workspace-flow follow-up: the composer model label pre-read, the
+// ModelSelector → Settings deep link, and the chip/adopt one-click workspace handoff.
+describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
+  const catalogReceipt = Response.json({
+    state: 'catalog',
+    catalog: {
+      default: { provider: 'deepseek-official', model: 'deepseek-flash' },
+      groups: [{ id: 'deepseek-official', name: 'DeepSeek', models: [{ id: 'deepseek-flash', name: 'Flash' }] }],
+      failures: [],
+    },
+  })
+  const signedInBootstrap = async (): Promise<DesktopBootstrapRead> => ({
+    kind: 'read',
+    state: { runtime: 'ready', auth: 'signed-in', theme: 'system', density: 'comfortable' },
+  })
+  const signedOutBootstrap = async (): Promise<DesktopBootstrapRead> => ({
+    kind: 'read',
+    state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' },
+  })
+  const workspaceRow = (workspaceId: string, index: number) => ({
+    workspaceId, path: `/controlled/${workspaceId}`, title: `工作区${String(index + 1)}`,
+    sessionCount: 0, createdAt: '2026-10-05T00:00:00Z', updatedAt: '2026-10-05T00:00:00Z',
+  })
+  /** An inactive-context read with no session, so HomeContent (and its chips) render. */
+  const homeRead = (workspaceIds: readonly string[]) => classifyDesktopState({
+    ...desktopSessionPayload(),
+    matter: null,
+    matterList: { state: 'read', code: null, items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
+    activeContext: { state: 'inactive', contextGeneration: 3 },
+    sessionChannel: { ...desktopSessionPayload().sessionChannel, state: 'no-session', sessionId: null, transcript: [], lastTurnEnd: null },
+    workspaces: {
+      source: 'workspace-follow', state: 'read', reason: null,
+      entries: workspaceIds.map(workspaceRow),
+      order: [...workspaceIds], archivedSessions: 0, frames: 1, unapplied: 0,
+    },
+    matterLinks: { state: 'read', links: [], trail: [] },
+  })
+
+  it('pre-reads the default model label once the account is signed-in and the desktop reads', async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => ready, signedInBootstrap)
+    await settle()
+    const calls = fetcher.mock.calls.filter(([url]) => url === '/.sage/model-config')
+    expect(calls).toHaveLength(1)
+    expect(JSON.parse(String(calls[0]?.[1]?.body))).toEqual({ action: 'catalog' })
+    // The first-screen label carries the display name before the menu is ever opened.
+    expect(button(container, '默认模型').textContent).toContain('Flash')
+  })
+
+  it('issues no catalog request at mount while signed out', async () => {
+    const fetcher = vi.fn(async () => Response.json({ state: 'refused', code: 'unavailable' }))
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => ready, signedOutBootstrap)
+    await settle()
+    expect(fetcher).not.toHaveBeenCalled()
+    expect(button(container, '默认模型').textContent).not.toContain('Flash')
+  })
+
+  it('deep-links from the selector menu into Settings on the 模型 pane, and ordinary nav lands on 外观与显示', async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => blocked, signedInBootstrap)
+    await settle()
+    click(button(container, '默认模型'))
+    await settle()
+    click(button(container, '前往模型设置'))
+    await settle()
+    expect(container.querySelector('.settings-appearance')).toBeNull()
+    expect(container.querySelector('[aria-label="模型"]')).not.toBeNull()
+    // Ordinary navigation resets the landing pane.
+    click(button(container, '返回应用'))
+    await settle()
+    click(button(container, '账号与设置'))
+    click(button(container, '账号与设置页'))
+    expect(container.querySelector('.settings-appearance')).not.toBeNull()
+    expect(container.querySelector('[aria-label="模型"]')).toBeNull()
+  })
+
+  it('carries a workspace chip id into the workspace page link prefill', async () => {
+    const { container } = mount(async () => homeRead(['workspace:one', 'workspace:two']))
+    await settle()
+    click(button(container, '打开工作区 工作区2'))
+    await settle()
+    const workspace = node<HTMLSelectElement>(container, 'select[aria-label="关联工作区"]')
+    expect(workspace.value).toBe('workspace:two')
+  })
+
+  it('pre-selects the adopted workspace in the link select right after 接入工作区', async () => {
+    // The adopt outcome never inserts a local row; the prefill lands once the post-adopt
+    // read carries the new workspace, which is the production sequence (set → retry → read).
+    let adopted = false
+    const { container } = mount(async () => homeRead(adopted ? ['workspace:one', 'w9'] : ['workspace:one']))
+    await settle()
+    click(button(container, '工作区'))
+    requests.mockImplementation(async () => {
+      adopted = true
+      return Response.json({ state: 'adopted', workspaceId: 'w9', path: '/controlled/w9', title: '新工作区' })
+    })
+    await act(async () => { button(container, '接入工作区').click() })
+    await settle()
+    expect(node(container, '.workspace-adopt-note').textContent).toContain('已接入工作区 新工作区')
+    expect(node<HTMLSelectElement>(container, 'select[aria-label="关联工作区"]').value).toBe('w9')
   })
 })
 

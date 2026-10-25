@@ -1,0 +1,439 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.p04-market-details-acceptance.v1",
+  "recordedBy": "apps/sage-shell/scripts/capture-p04-market-details-visual.mjs",
+  "capturedAt": "2026-10-25T09:10:35.072Z",
+  "port": 9222,
+  "devRoot": "<HOME>/Library/Application Support/Sage Dev",
+  "main": {
+    "pid": 87410,
+    "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data",
+    "bounds": {
+      "x": 200,
+      "y": 30,
+      "width": 1270,
+      "height": 939
+    },
+    "focused": false
+  },
+  "auth": {
+    "runtime": {
+      "status": "ready"
+    },
+    "auth": {
+      "status": "signed-in"
+    },
+    "display": {
+      "theme": "system",
+      "density": "comfortable"
+    },
+    "identityFailure": null
+  },
+  "window": {
+    "innerWidth": 1270,
+    "innerHeight": 907,
+    "devicePixelRatio": 2
+  },
+  "rows": [
+    {
+      "id": "QDR.P04.market.plugins.ppt.detail",
+      "input": {
+        "observed": true,
+        "trigger": "插件市场 → 查看 PPT 详情"
+      },
+      "result": {
+        "observed": true,
+        "h1": "PPT",
+        "hasVersion": true,
+        "hasOffice": true,
+        "exitRestored": true
+      },
+      "screenshot": "sage-p04-market-plugins-ppt-detail.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.market.plugins.superpowers.detail",
+      "input": {
+        "observed": true,
+        "trigger": "插件市场 → 查看 Superpowers 详情（折叠技能列表）"
+      },
+      "result": {
+        "observed": true,
+        "h1": "Superpowers",
+        "skillCount": 6
+      },
+      "screenshot": "sage-p04-market-plugins-superpowers-detail.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.market.plugins.superpowers.expanded",
+      "input": {
+        "observed": true,
+        "trigger": "Superpowers 详情 → 点击“展开全部”"
+      },
+      "result": {
+        "observed": true,
+        "skillCount": 14,
+        "toggleBtn": true,
+        "exitRestored": true
+      },
+      "screenshot": "sage-p04-market-plugins-superpowers-expanded.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.market.plugins.context7.detail",
+      "input": {
+        "observed": true,
+        "trigger": "插件市场 → 查看 Context7 详情"
+      },
+      "result": {
+        "observed": true,
+        "h1": "Context7",
+        "hasSkill": true,
+        "hasCommand": true,
+        "hasConnectorBtn": true
+      },
+      "screenshot": "sage-p04-market-plugins-context7-detail.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.market.connectors.context7.error",
+      "input": {
+        "observed": true,
+        "trigger": "Context7 详情 → 点击“context7 连接器”"
+      },
+      "result": {
+        "observed": true,
+        "h2": "暂时无法读取详情",
+        "status": "第 1 次重试：市场服务未接通（market-provider-unavailable）。",
+        "exitRestored": true
+      },
+      "screenshot": "sage-p04-market-connectors-context7-error.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.market.skills.featured",
+      "input": {
+        "observed": true,
+        "trigger": "技能市场 → 点击“精选”类别"
+      },
+      "result": {
+        "observed": true,
+        "cards": [
+          "创建计划",
+          "代码分析",
+          "前端开发专家",
+          "调试助手"
+        ]
+      },
+      "screenshot": "sage-p04-market-skills-featured.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.market.skills.latest",
+      "input": {
+        "observed": true,
+        "trigger": "技能市场 → 点击“最新”排序"
+      },
+      "result": {
+        "observed": true,
+        "cards": [
+          "夸克｜图片转 Excel",
+          "夸克｜图文解析识别",
+          "DB操作",
+          "SKILL 审查"
+        ],
+        "exitRestored": true
+      },
+      "screenshot": "sage-p04-market-skills-latest.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.market.skills.search.match",
+      "input": {
+        "observed": true,
+        "trigger": "技能市场搜索输入“深入研究”"
+      },
+      "result": {
+        "observed": true,
+        "cards": [
+          "深入研究"
+        ]
+      },
+      "screenshot": "sage-p04-market-skills-search-match.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.market.skills.search.empty",
+      "input": {
+        "observed": true,
+        "trigger": "技能市场搜索输入专用无匹配查询"
+      },
+      "result": {
+        "observed": true,
+        "emptyPresent": true,
+        "h2": "没有匹配的扩展",
+        "clearedRestored": true
+      },
+      "screenshot": "sage-p04-market-skills-search-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.market.skills.deep-research.detail",
+      "input": {
+        "observed": true,
+        "trigger": "技能市场 → 查看 深入研究 详情"
+      },
+      "result": {
+        "observed": true,
+        "h1": "深入研究",
+        "hasDecisionTree": true,
+        "hasReportTemplate": true,
+        "exitRestored": true
+      },
+      "screenshot": "sage-p04-market-skills-deep-research-detail.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.market.connectors.github.detail",
+      "input": {
+        "observed": true,
+        "trigger": "连接器市场 → 查看 GitHub 详情"
+      },
+      "result": {
+        "observed": true,
+        "h1": "GitHub",
+        "hasUrl": true,
+        "exitRestored": true
+      },
+      "screenshot": "sage-p04-market-connectors-github-detail.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read"
+        }
+      },
+      "satisfiable": true
+    }
+  ],
+  "va": {
+    "marketDetails320": {
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "theme": "light",
+      "density": "comfortable"
+    }
+  },
+  "screenshots": [
+    {
+      "name": "sage-p04-market-plugins-ppt-detail.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-plugins-superpowers-detail.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-plugins-superpowers-expanded.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-plugins-context7-detail.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-connectors-context7-error.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-skills-featured.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-skills-latest.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-skills-search-match.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-skills-search-empty.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-skills-deep-research-detail.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-connectors-github-detail.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-details-320.png",
+      "width": 320,
+      "height": 700
+    },
+    {
+      "name": "sage-p04-market-details-after-restart.png",
+      "width": 2560,
+      "height": 1616
+    }
+  ],
+  "restart": {
+    "performed": true,
+    "attribution": {
+      "electronPid": 87410,
+      "devDebugPid": 87398,
+      "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data"
+    },
+    "after": {
+      "extensionsState": "read"
+    }
+  },
+  "assertions": [
+    {
+      "id": "p04-market-plugins-ppt-detail",
+      "ok": true,
+      "detail": "{\"h1\":\"PPT\",\"hasVersion\":true,\"hasOffice\":true}"
+    },
+    {
+      "id": "p04-market-plugins-superpowers-detail",
+      "ok": true,
+      "detail": "{\"h1\":\"Superpowers\",\"skillCount\":6}"
+    },
+    {
+      "id": "p04-market-plugins-superpowers-expanded",
+      "ok": true,
+      "detail": "{\"skillCount\":14,\"toggleBtn\":true}"
+    },
+    {
+      "id": "p04-market-plugins-context7-detail",
+      "ok": true,
+      "detail": "{\"h1\":\"Context7\",\"hasSkill\":true,\"hasCommand\":true,\"hasConnectorBtn\":true}"
+    },
+    {
+      "id": "p04-market-connectors-context7-error",
+      "ok": true,
+      "detail": "{\"h2\":\"暂时无法读取详情\",\"status\":\"第 1 次重试：市场服务未接通（market-provider-unavailable）。\"}"
+    },
+    {
+      "id": "p04-market-skills-featured",
+      "ok": true,
+      "detail": "{\"cards\":[\"创建计划\",\"代码分析\",\"前端开发专家\",\"调试助手\"]}"
+    },
+    {
+      "id": "p04-market-skills-latest",
+      "ok": true,
+      "detail": "{\"cards\":[\"夸克｜图片转 Excel\",\"夸克｜图文解析识别\",\"DB操作\",\"SKILL 审查\"]}"
+    },
+    {
+      "id": "p04-market-skills-search-match",
+      "ok": true,
+      "detail": "{\"cards\":[\"深入研究\"]}"
+    },
+    {
+      "id": "p04-market-skills-search-empty",
+      "ok": true,
+      "detail": "{\"emptyPresent\":true,\"h2\":\"没有匹配的扩展\"}"
+    },
+    {
+      "id": "p04-market-skills-deep-research-detail",
+      "ok": true,
+      "detail": "{\"h1\":\"深入研究\",\"hasDecisionTree\":true,\"hasReportTemplate\":true}"
+    },
+    {
+      "id": "p04-market-connectors-github-detail",
+      "ok": true,
+      "detail": "{\"h1\":\"GitHub\",\"hasUrl\":true}"
+    },
+    {
+      "id": "market-details-320-no-horizontal-overflow",
+      "ok": true,
+      "detail": "{\"innerWidth\":320,\"scrollWidth\":320,\"theme\":\"light\",\"density\":\"comfortable\"}"
+    },
+    {
+      "id": "restart-restores-extensions",
+      "ok": true,
+      "detail": "{\"extensionsState\":\"read\"}"
+    },
+    {
+      "id": "eleven-rows-satisfiable",
+      "ok": true,
+      "detail": "QDR.P04.market.plugins.ppt.detail:true, QDR.P04.market.plugins.superpowers.detail:true, QDR.P04.market.plugins.superpowers.expanded:true, QDR.P04.market.plugins.context7.detail:true, QDR.P04.market.connectors.context7.error:true, QDR.P04.market.skills.featured:true, QDR.P04.market.skills.latest:true, QDR.P04.market.skills.search.match:true, QDR.P04.market.skills.search.empty:true, QDR.P04.market.skills.deep-research.detail:true, QDR.P04.market.connectors.github.detail:true"
+    }
+  ],
+  "passed": true,
+  "finishedAt": "2026-10-25T09:10:38.963Z"
+}

@@ -55,6 +55,9 @@ export interface DesktopSettingsViewProps {
   }
   /** R17-A: the observed 返回应用 navigation. Absent = no back control (display-only consumers). */
   readonly onBack?: () => void
+  /** Deep-link pane: the ModelSelector's 前往模型设置 entry opens Settings directly on 模型;
+   *  absent keeps the observed default landing pane (外观与显示). */
+  readonly initialPane?: SettingsPane
 }
 
 const FIELD_LABELS: Readonly<Record<DevicePreferenceKey, string>> = {
@@ -333,13 +336,85 @@ function ShortcutEditModal({ title, onClose }: {
   </div>
 }
 
+const SEND_SHORTCUT_OPTIONS = ['Enter', '⌘ Enter'] as const
+
+function SendShortcutSelect(): ReactNode {
+  const [open, setOpen] = useState(false)
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const list = useRef<HTMLDivElement>(null)
+  const close = (restore = true): void => {
+    setOpen(false)
+    if (restore) trigger.current?.focus({ preventScroll: true })
+  }
+  useEffect(() => {
+    if (!open) return
+    const outside = (event: PointerEvent): void => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open])
+  const keys = (event: React.KeyboardEvent): void => {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return }
+    if (event.key === 'Tab') { close(false); return }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const options = Array.from(list.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])
+    if (options.length === 0) return
+    const index = options.indexOf(document.activeElement as HTMLButtonElement)
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+      : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length
+    options[next]?.focus()
+  }
+  return <div ref={root} className="settings-shortcuts-send">
+    <button ref={trigger} id="settings-shortcuts-send-trigger" type="button" role="combobox"
+      aria-label="发送消息" aria-expanded={open} aria-haspopup="listbox"
+      aria-controls={open ? 'settings-shortcuts-send-options' : undefined}
+      className="settings-basic-select"
+      onClick={() => { if (open) close(true); else setOpen(true) }}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return
+        if (open && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return }
+        if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); setOpen(true) }
+      }}>
+      <span>Enter</span><Icon name="down" size={12} />
+    </button>
+    {open ? <div ref={list} id="settings-shortcuts-send-options" role="listbox" aria-label="发送消息快捷键"
+      data-focus-return="settings-shortcuts-send-trigger" className="settings-shortcuts-send-menu" onKeyDown={keys}>
+      {SEND_SHORTCUT_OPTIONS.map((option, index) => <button type="button" role="option"
+        aria-selected={index === 0} tabIndex={index === 0 ? 0 : -1} key={option}
+        onClick={() => close(true)}>
+        <span>{option}</span>{index === 0 ? <span aria-hidden="true">✓</span> : null}
+      </button>)}
+    </div> : null}
+  </div>
+}
+
 /** R17-C: the 快捷键 page — the 5 observed groups / 16 commands plus the REAL local search
  *  (QB18-01/02: filter over command or description; the no-match copy and clear are the
  *  observed interaction). Every command row carries the 未接线 state; the pencil opens the
  *  modal shell. */
-function ShortcutsPane(): ReactNode {
+function ShortcutsPane({ settings }: { readonly settings?: SettingsController } = {}): ReactNode {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
+  const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
+  useEffect(() => {
+    if (settings === undefined) return
+    const unsubscribe = settings.subscribe((snapshot) => {
+      setReadKind(snapshot.read.kind === 'read' ? 'read' : 'unavailable')
+    })
+    void settings.refresh()
+    return unsubscribe
+  }, [settings])
+  const headerNote = settings === undefined
+    ? '搜索并查看内置命令的快捷键。本机尚未接入录制与保存。'
+    : readKind === 'pending'
+      ? '搜索并查看内置命令的快捷键。正在读取本机设置…'
+      : readKind === 'read'
+        ? '搜索并查看内置命令的快捷键。本机设置已读取，录制与保存尚未开放。'
+        : '搜索并查看内置命令的快捷键。本机设置读取不可用。'
   const q = query.trim()
   const total = SHORTCUT_GROUPS.reduce((count, group) => count + group.rows.length, 0)
   const groups = SHORTCUT_GROUPS
@@ -348,7 +423,7 @@ function ShortcutsPane(): ReactNode {
   return <section className="settings-observed" aria-label="快捷键">
     <header>
       <h2>快捷键</h2>
-      <p>搜索并查看内置命令的快捷键。本机尚未接入录制与保存。</p>
+      <p>{headerNote}</p>
     </header>
     <section className="settings-observed-group" aria-label="应用快捷键">
       <h3>应用快捷键</h3>
@@ -372,16 +447,143 @@ function ShortcutsPane(): ReactNode {
             <strong>{row.label}</strong>
             <small>{row.note}</small>
           </span>
-          {row.label !== '发送消息'
-            ? <button type="button" className="text-button" aria-label={`修改 ${row.label} 快捷键`}
-              onClick={() => setEditing(row.label)}>修改快捷键</button>
-            : null}
+          {row.label === '发送消息'
+            ? <SendShortcutSelect />
+            : <button type="button" className="text-button" aria-label={`修改 ${row.label} 快捷键`}
+              onClick={() => setEditing(row.label)}>修改快捷键</button>}
           <span className="settings-observed-state">未接线</span>
         </li>)}
       </ul>
     </section>)}
     {editing !== null ? <ShortcutEditModal title={`修改“${editing}”快捷键`} onClose={() => setEditing(null)} /> : null}
   </section>
+}
+
+const VOICE_SELECT_MENUS = {
+  'input-device': {
+    label: '输入设备',
+    defaultDisplay: '自动',
+    options: ['自动', 'Default - MacBook Pro麦克风 (Built-in)', 'MacBook Pro麦克风 (Built-in)'],
+  },
+  tone: {
+    label: '播报音色',
+    defaultDisplay: 'Amy',
+    options: ['Amy', 'Siqi Liu （刘思齐）', 'Evan', 'Anna Su', 'Anna', 'Lily', 'Lufeng'],
+  },
+  speed: {
+    label: '播报速度',
+    defaultDisplay: '正常',
+    options: ['慢速', '正常', '快速'],
+  },
+  duration: {
+    label: '录音纪要最长时长',
+    defaultDisplay: '5 分钟',
+    options: ['5 分钟', '7 分钟', '10 分钟'],
+  },
+} as const
+
+type VoiceSelectPanel = keyof typeof VOICE_SELECT_MENUS
+
+const SPEED_FROM_STORE: Readonly<Record<'slow' | 'normal' | 'fast', string>> = {
+  slow: '慢速',
+  normal: '正常',
+  fast: '快速',
+}
+const SPEED_TO_STORE: Readonly<Record<string, 'slow' | 'normal' | 'fast'>> = {
+  '慢速': 'slow',
+  '正常': 'normal',
+  '快速': 'fast',
+}
+
+function voiceSelectDisplayValue(panel: VoiceSelectPanel, snapshot: SettingsControllerSnapshot | null): string {
+  const meta = VOICE_SELECT_MENUS[panel]
+  if (snapshot?.read.kind !== 'read') return meta.defaultDisplay
+  const val = snapshot.read.value
+  if (panel === 'input-device') {
+    const raw = val.inputDevice
+    return raw === undefined || raw === 'auto' ? '自动' : raw
+  }
+  if (panel === 'tone') {
+    const raw = val.speakVoice
+    return raw === undefined || raw === 'default' ? 'Amy' : raw
+  }
+  if (panel === 'speed') {
+    const raw = val.speakSpeed
+    return raw === undefined ? '正常' : (SPEED_FROM_STORE[raw] ?? '正常')
+  }
+  const raw = val.recordingMaxMinutes
+  return raw === 7 ? '7 分钟' : raw === 10 ? '10 分钟' : '5 分钟'
+}
+
+function VoiceSelect({ panel, open, onToggle, onClose, displayValue, onPick, disabled }: {
+  readonly panel: VoiceSelectPanel
+  readonly open: boolean
+  readonly onToggle: () => void
+  readonly onClose: () => void
+  readonly displayValue: string
+  readonly onPick: (option: string) => void
+  readonly disabled: boolean
+}): ReactNode {
+  const data = VOICE_SELECT_MENUS[panel]
+  const root = useRef<HTMLDivElement>(null)
+  const trigger = useRef<HTMLButtonElement>(null)
+  const menu = useRef<HTMLDivElement>(null)
+  const triggerId = `voice-${panel}-trigger`
+  const menuId = `voice-${panel}-options`
+  const close = (restore = true): void => {
+    onClose()
+    if (restore) trigger.current?.focus({ preventScroll: true })
+  }
+  useEffect(() => {
+    if (!open) return
+    const outside = (event: PointerEvent): void => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) onClose()
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [open, onClose])
+  const keys = (event: React.KeyboardEvent): void => {
+    if (event.nativeEvent.isComposing) return
+    if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return }
+    if (event.key === 'Tab') { close(false); return }
+    if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const options = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('[role="option"]') ?? [])
+    if (options.length === 0) return
+    const index = options.indexOf(document.activeElement as HTMLButtonElement)
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? options.length - 1
+      : (index + (event.key === 'ArrowDown' ? 1 : -1) + options.length) % options.length
+    options[next]?.focus()
+  }
+  return <div className="settings-voice-select" ref={root}>
+    <button type="button" ref={trigger} id={triggerId} role="combobox" aria-label={data.label}
+      aria-expanded={open} aria-haspopup="listbox" aria-controls={open ? menuId : undefined}
+      className="settings-basic-select" disabled={disabled}
+      onClick={() => { if (open) close(true); else onToggle() }}
+      onKeyDown={(event) => {
+        if (event.nativeEvent.isComposing) return
+        if (open && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return }
+        if (['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) { event.preventDefault(); onToggle() }
+      }}>
+      <span>{displayValue}</span><Icon name="down" size={12} />
+    </button>
+    {open ? <div ref={menu} id={menuId}
+      className={`settings-voice-options${panel === 'duration' ? ' settings-voice-options-up' : ''}${panel === 'input-device' ? ' settings-voice-device-options' : ''}`}
+      role="listbox" aria-label={data.label} data-focus-return={triggerId} onKeyDown={keys}>
+      {data.options.map((option) => <button type="button" key={option} role="option"
+        aria-selected={option === displayValue} tabIndex={option === displayValue ? 0 : -1}
+        onClick={() => { onPick(option); close(true) }}>
+        <span>{option}</span>{option === displayValue ? <span aria-hidden="true">✓</span> : null}
+      </button>)}
+    </div> : null}
+  </div>
+}
+
+const VOICE_ROW_PANEL: Readonly<Record<string, VoiceSelectPanel>> = {
+  '输入设备': 'input-device',
+  '播报音色': 'tone',
+  '播报速度': 'speed',
+  '录音纪要最长时长': 'duration',
 }
 
 /** R17-C / wave voice: the 语音 page — the 4 observed groups / 13 rows. The 实时语音快捷键 row
@@ -392,6 +594,7 @@ function ShortcutsPane(): ReactNode {
  *  reads the family on open; without it the button stays disabled and nothing adds or persists. */
 function VoicePane({ settings }: { readonly settings?: SettingsController }): ReactNode {
   const [editing, setEditing] = useState(false)
+  const [openMenu, setOpenMenu] = useState<VoiceSelectPanel | null>(null)
   const [draft, setDraft] = useState('')
   const [snapshot, setSnapshot] = useState<SettingsControllerSnapshot | null>(settings?.snapshot() ?? null)
   const [notice, setNotice] = useState<string | null>(null)
@@ -422,6 +625,20 @@ function VoicePane({ settings }: { readonly settings?: SettingsController }): Re
       }
     })
   }
+  const pickVoiceOption = (panel: VoiceSelectPanel, option: string): void => {
+    if (settings === undefined || saving || !wordsReadable) return
+    setNotice(null)
+    const patch = panel === 'input-device'
+      ? { inputDevice: option === '自动' ? 'auto' : option }
+      : panel === 'tone'
+        ? { speakVoice: option }
+        : panel === 'speed'
+          ? { speakSpeed: SPEED_TO_STORE[option] ?? 'normal' }
+          : { recordingMaxMinutes: option === '7 分钟' ? 7 : option === '10 分钟' ? 10 : 5 }
+    void settings.save(patch).then((result) => {
+      setNotice(result.outcome === 'saved' ? '已保存到本机设置' : '保存未生效，请稍后再试')
+    })
+  }
   return <section className="settings-observed" aria-label="语音">
     <header>
       <h2>语音</h2>
@@ -432,25 +649,39 @@ function VoicePane({ settings }: { readonly settings?: SettingsController }): Re
     {VOICE_GROUPS.map((group) => <section className="settings-observed-group" key={group.group} aria-label={group.group}>
       <h3 className="settings-group-label">{group.group}</h3>
       <ul>
-        {group.rows.map((row) => <li className="settings-observed-row" key={row.label}>
-          <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
-          <span className="settings-row-text">
-            <strong>{row.label}</strong>
-            <small>{row.note}</small>
-          </span>
-          {row.label === '实时语音快捷键'
-            ? <button type="button" className="text-button" aria-label="修改 实时语音快捷键 快捷键"
-              onClick={() => setEditing(true)}>修改快捷键</button>
-            : null}
-          {row.label === '常用词纠正'
-            ? <label className="settings-inline-input">
-              <input type="text" value={draft} aria-label="添加词汇" placeholder="添加词汇"
-                onChange={event => setDraft(event.currentTarget.value)} />
-              <button type="button" className="text-button" disabled={!canAdd} aria-label="添加词汇按钮" onClick={add}>添加</button>
-            </label>
-            : null}
-          <span className="settings-observed-state">{row.label === '常用词纠正' && settings !== undefined ? '本机保存' : '未接线'}</span>
-        </li>)}
+        {group.rows.map((row) => {
+          const selectPanel = VOICE_ROW_PANEL[row.label]
+          const savedRow = (row.label === '常用词纠正' || selectPanel !== undefined) && settings !== undefined
+          return <li className="settings-observed-row" key={row.label}>
+            <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
+            <span className="settings-row-text">
+              <strong>{row.label}</strong>
+              <small>{row.note}</small>
+            </span>
+            {selectPanel !== undefined
+              ? <VoiceSelect
+                panel={selectPanel}
+                open={openMenu === selectPanel}
+                onToggle={() => setOpenMenu((current) => current === selectPanel ? null : selectPanel)}
+                onClose={() => setOpenMenu(null)}
+                displayValue={voiceSelectDisplayValue(selectPanel, snapshot)}
+                onPick={(option) => pickVoiceOption(selectPanel, option)}
+                disabled={saving} />
+              : null}
+            {row.label === '实时语音快捷键'
+              ? <button type="button" className="text-button" aria-label="修改 实时语音快捷键 快捷键"
+                onClick={() => setEditing(true)}>修改快捷键</button>
+              : null}
+            {row.label === '常用词纠正'
+              ? <label className="settings-inline-input">
+                <input type="text" value={draft} aria-label="添加词汇" placeholder="添加词汇"
+                  onChange={event => setDraft(event.currentTarget.value)} />
+                <button type="button" className="text-button" disabled={!canAdd} aria-label="添加词汇按钮" onClick={add}>添加</button>
+              </label>
+              : null}
+            <span className="settings-observed-state">{savedRow ? '本机保存' : '未接线'}</span>
+          </li>
+        })}
       </ul>
     </section>)}
     {notice !== null ? <p role="status" className="settings-observed-note">{notice}</p> : null}
@@ -466,6 +697,8 @@ type SettingsPane =
   | 'git' | 'worktrees' | 'workspace-index' | 'connections' | 'security'
   | 'archived-tasks'
   | 'experiments' | 'network' | 'playground'
+
+export type { SettingsPane }
 
 type SettingsNavGroup = '个人' | '集成' | '编码' | '归档管理' | '其他'
 
@@ -501,8 +734,11 @@ const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '
 /** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
  *  24 个分组导航项) over the reproduced pages. The default pane stays 外观与显示 so every existing
  *  appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, settings, onBack }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, settings, onBack, initialPane }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
+  // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
+  // navigation keeps landing on 外观与显示 because it never passes the prop.
+  useEffect(() => { if (initialPane !== undefined) setPane(initialPane) }, [initialPane])
   const [query, setQuery] = useState('')
   const visible = PANES.filter((entry) => entry.label.includes(query.trim()))
   const extraPage = SETTINGS_MISSING_PAGES.find((item) => item.pane === pane)
@@ -544,13 +780,15 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
               note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
             : pane === 'mode'
               ? <ObservedGroupsPane heading="模式配置" groups={MODE_GROUPS}
+                {...(settings === undefined ? {} : { settings })}
                 note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
               : pane === 'task-monitor'
                 ? <ObservedGroupsPane heading="任务监控" groups={TASK_MONITOR_GROUPS}
+                  {...(settings === undefined ? {} : { settings })}
                   extraRows={[{ group: '进度与上下文', label: '任务回顾' }]}
                   note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
                 : pane === 'shortcuts'
-                  ? <ShortcutsPane />
+                  ? <ShortcutsPane {...(settings === undefined ? {} : { settings })} />
                   : pane === 'models'
                     ? <ModelsPane
                         {...(credential === undefined ? {} : { credential })}
@@ -558,9 +796,11 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
                     : pane === 'voice'
                       ? <VoicePane {...(settings === undefined ? {} : { settings })} />
                       : pane === 'mobile'
-                        ? <MobilePage onBack={() => setPane('appearance')} />
+                        ? <MobilePage onBack={() => setPane('appearance')} {...(settings === undefined ? {} : { settings })} />
                         : extraPage !== undefined
-                          ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups} note={extraPage.note} />
+                          ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
+                            {...(settings === undefined ? {} : { settings })}
+                            note={extraPage.note} />
                           : <VoicePane {...(settings === undefined ? {} : { settings })} />}
     </div>
   </div>

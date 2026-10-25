@@ -3,11 +3,11 @@
   "kind": "sage.models-visual-readings.v1",
   "recordedBy": "apps/sage-shell/scripts/capture-models-visual.mjs",
   "spec": "docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md",
-  "capturedAt": "2026-10-24T17:15:29.058Z",
+  "capturedAt": "2026-10-24T18:49:16.572Z",
   "port": 9222,
   "target": {
     "url": "dsh-app://app/index.html",
-    "id": "46713D7E6D0CE6F824F8E43029975DD0"
+    "id": "1B0039FE8A7DAE501787C63CCCC9023D"
   },
   "auth": {
     "status": 200,
@@ -25,7 +25,7 @@
     ],
     "workArea": {
       "width": 2560,
-      "height": 1472
+      "height": 1476
     },
     "measured": {
       "iw": 1270,

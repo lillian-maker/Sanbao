@@ -1,0 +1,1781 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.obs04-profile-plugins-acceptance.v1",
+  "recordedBy": "apps/sage-shell/scripts/capture-obs04-profile-plugins-visual.mjs",
+  "capturedAt": "2026-10-24T19:28:42.359Z",
+  "port": 9222,
+  "devRoot": "/Users/pray/Library/Application Support/Sage Dev",
+  "main": {
+    "pid": 83881,
+    "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data",
+    "bounds": {
+      "x": 640,
+      "y": 380,
+      "width": 1280,
+      "height": 840
+    },
+    "focused": false
+  },
+  "build": {
+    "href": "dsh-app://app/index.html",
+    "userAgent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Sage/0.1.0 Chrome/150.0.7871.212 Electron/43.3.0 Safari/537.36"
+  },
+  "auth": {
+    "status": 200,
+    "auth": "signed-in",
+    "runtime": "ready"
+  },
+  "precheck": {
+    "auth": {
+      "status": 200,
+      "auth": "signed-in",
+      "runtime": "ready"
+    },
+    "menu": {
+      "present": true,
+      "status": "身份：已登录 · 运行时：已连接",
+      "items": [
+        {
+          "label": "退出登录",
+          "text": "退出登录"
+        },
+        {
+          "label": "外观",
+          "text": "外观"
+        },
+        {
+          "label": "账号与设置页",
+          "text": "账号与设置"
+        }
+      ],
+      "appearanceOpen": false
+    },
+    "devicePreferences": {
+      "status": 200,
+      "requested": {
+        "theme": "system",
+        "language": "zh",
+        "density": "comfortable",
+        "fontStyle": "sans",
+        "contentWidth": "standard",
+        "terminalTheme": "follow",
+        "fileIcons": "product",
+        "iconAppearance": "system"
+      },
+      "savedAt": "2026-10-24T19:25:54.979Z",
+      "effectiveTheme": "light"
+    }
+  },
+  "window": {
+    "requested": {
+      "width": 1270,
+      "height": 919
+    },
+    "achieved": [
+      1270,
+      919
+    ],
+    "workArea": {
+      "width": 2560,
+      "height": 1476
+    },
+    "measured": {
+      "iw": 1270,
+      "ih": 919,
+      "dpr": 1
+    }
+  },
+  "rows": [
+    {
+      "id": "QDR.OBS04.user.menu.open",
+      "input": {
+        "observed": true,
+        "via": "real click on sidebar opener button[aria-label=\"账号与设置\"]"
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "present": true,
+          "status": "身份：已登录 · 运行时：已连接",
+          "items": [
+            {
+              "label": "退出登录",
+              "text": "退出登录"
+            },
+            {
+              "label": "外观",
+              "text": "外观"
+            },
+            {
+              "label": "账号与设置页",
+              "text": "账号与设置"
+            }
+          ],
+          "appearanceOpen": false
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "text": "Escape closes the menu and focus returns to the opener（账号与设置）"
+      },
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "status": 200,
+            "auth": "signed-in",
+            "runtime": "ready"
+          },
+          "devicePreferences": {
+            "status": 200,
+            "requested": {
+              "theme": "system",
+              "language": "zh",
+              "density": "comfortable",
+              "fontStyle": "sans",
+              "contentWidth": "standard",
+              "terminalTheme": "follow",
+              "fileIcons": "product",
+              "iconAppearance": "system"
+            },
+            "savedAt": "2026-10-24T19:28:55.643Z",
+            "effectiveTheme": "light"
+          },
+          "extensions": {
+            "status": 200,
+            "storeState": "read",
+            "plugins": {
+              "state": "read",
+              "code": null,
+              "items": 0
+            }
+          },
+          "menuStatus": "身份：已登录 · 运行时：已连接",
+          "profile": {
+            "heading": "个人资料",
+            "identity": {
+              "label": "已登录",
+              "small": "Sage 身份会话（本机）",
+              "logoutButton": "退出登录"
+            },
+            "subscriptionState": "未接线"
+          },
+          "extensionsDom": {
+            "heading": "扩展管理",
+            "pluginCount": "0",
+            "empty": "暂无已安装扩展"
+          }
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS04.appearance.menu.open",
+      "input": {
+        "observed": true,
+        "via": "account menu → real click on 外观"
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "present": true,
+          "note": null,
+          "selects": [
+            {
+              "label": "明暗模式",
+              "value": "system",
+              "disabled": false,
+              "options": [
+                "light",
+                "dark",
+                "system"
+              ]
+            },
+            {
+              "label": "语言",
+              "value": "zh",
+              "disabled": false,
+              "options": [
+                "zh",
+                "en"
+              ]
+            },
+            {
+              "label": "字体风格",
+              "value": "sans",
+              "disabled": false,
+              "options": [
+                "sans",
+                "serif"
+              ]
+            },
+            {
+              "label": "内容宽度",
+              "value": "standard",
+              "disabled": false,
+              "options": [
+                "standard",
+                "wide"
+              ]
+            }
+          ],
+          "getReadback": {
+            "status": 200,
+            "requested": {
+              "theme": "system",
+              "language": "zh",
+              "density": "comfortable",
+              "fontStyle": "sans",
+              "contentWidth": "standard",
+              "terminalTheme": "follow",
+              "fileIcons": "product",
+              "iconAppearance": "system"
+            },
+            "savedAt": "2026-10-24T19:25:54.979Z",
+            "effectiveTheme": "light"
+          }
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "text": "偏好不可读（device-preferences-unavailable）",
+        "inducedBy": "Network.setBlockedURLs on GET+POST /.sage/*preferences* while a contentWidth typeahead save was in flight (transport failure; controller code=null)",
+        "facts": {
+          "present": true,
+          "note": "偏好不可读（device-preferences-unavailable）",
+          "selects": []
+        },
+        "recovered": {
+          "observed": true,
+          "facts": {
+            "status": 200,
+            "requested": {
+              "theme": "system",
+              "language": "zh",
+              "density": "comfortable",
+              "fontStyle": "sans",
+              "contentWidth": "standard",
+              "terminalTheme": "follow",
+              "fileIcons": "product",
+              "iconAppearance": "system"
+            },
+            "savedAt": "2026-10-24T19:25:54.979Z",
+            "effectiveTheme": "light"
+          }
+        }
+      },
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "status": 200,
+            "auth": "signed-in",
+            "runtime": "ready"
+          },
+          "devicePreferences": {
+            "status": 200,
+            "requested": {
+              "theme": "system",
+              "language": "zh",
+              "density": "comfortable",
+              "fontStyle": "sans",
+              "contentWidth": "standard",
+              "terminalTheme": "follow",
+              "fileIcons": "product",
+              "iconAppearance": "system"
+            },
+            "savedAt": "2026-10-24T19:28:55.643Z",
+            "effectiveTheme": "light"
+          },
+          "extensions": {
+            "status": 200,
+            "storeState": "read",
+            "plugins": {
+              "state": "read",
+              "code": null,
+              "items": 0
+            }
+          },
+          "menuStatus": "身份：已登录 · 运行时：已连接",
+          "profile": {
+            "heading": "个人资料",
+            "identity": {
+              "label": "已登录",
+              "small": "Sage 身份会话（本机）",
+              "logoutButton": "退出登录"
+            },
+            "subscriptionState": "未接线"
+          },
+          "extensionsDom": {
+            "heading": "扩展管理",
+            "pluginCount": "0",
+            "empty": "暂无已安装扩展"
+          }
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS04.appearance.color-mode.open",
+      "input": {
+        "observed": true,
+        "via": "appearance submenu → focus select 明暗模式 → real typeahead key 'd'"
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "label": "明暗模式",
+          "before": {
+            "theme": "system",
+            "language": "zh",
+            "density": "comfortable",
+            "fontStyle": "sans",
+            "contentWidth": "standard",
+            "terminalTheme": "follow",
+            "fileIcons": "product",
+            "iconAppearance": "system"
+          },
+          "changedTo": "dark",
+          "readback": {
+            "status": 200,
+            "value": "dark",
+            "savedAt": "2026-10-24T19:28:45.475Z"
+          },
+          "dataset": {
+            "before": {
+              "requested": "system",
+              "effective": "light",
+              "density": "comfortable"
+            },
+            "after": {
+              "requested": "dark",
+              "effective": "dark",
+              "density": "comfortable"
+            }
+          }
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "text": "no refusal path on this row; the value only lands after POST receipt + authoritative GET readback (savedAt advanced), and the restore round-trips the same way",
+        "facts": {
+          "savedAtBefore": "2026-10-24T19:25:54.979Z",
+          "savedAtAfterChange": "2026-10-24T19:28:45.475Z",
+          "savedAtAfterRestore": "2026-10-24T19:28:46.969Z"
+        }
+      },
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "status": 200,
+            "auth": "signed-in",
+            "runtime": "ready"
+          },
+          "devicePreferences": {
+            "status": 200,
+            "requested": {
+              "theme": "system",
+              "language": "zh",
+              "density": "comfortable",
+              "fontStyle": "sans",
+              "contentWidth": "standard",
+              "terminalTheme": "follow",
+              "fileIcons": "product",
+              "iconAppearance": "system"
+            },
+            "savedAt": "2026-10-24T19:28:55.643Z",
+            "effectiveTheme": "light"
+          },
+          "extensions": {
+            "status": 200,
+            "storeState": "read",
+            "plugins": {
+              "state": "read",
+              "code": null,
+              "items": 0
+            }
+          },
+          "menuStatus": "身份：已登录 · 运行时：已连接",
+          "profile": {
+            "heading": "个人资料",
+            "identity": {
+              "label": "已登录",
+              "small": "Sage 身份会话（本机）",
+              "logoutButton": "退出登录"
+            },
+            "subscriptionState": "未接线"
+          },
+          "extensionsDom": {
+            "heading": "扩展管理",
+            "pluginCount": "0",
+            "empty": "暂无已安装扩展"
+          }
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS04.appearance.language.open",
+      "input": {
+        "observed": true,
+        "via": "appearance submenu → focus select 语言 → real typeahead key 'e'"
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "label": "语言",
+          "before": {
+            "theme": "system",
+            "language": "zh",
+            "density": "comfortable",
+            "fontStyle": "sans",
+            "contentWidth": "standard",
+            "terminalTheme": "follow",
+            "fileIcons": "product",
+            "iconAppearance": "system"
+          },
+          "changedTo": "en",
+          "readback": {
+            "status": 200,
+            "value": "en",
+            "savedAt": "2026-10-24T19:28:48.461Z"
+          },
+          "dataset": {
+            "before": {
+              "requested": "system",
+              "effective": "light",
+              "density": "comfortable"
+            },
+            "after": {
+              "requested": "system",
+              "effective": "light",
+              "density": "comfortable"
+            }
+          }
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "text": "no refusal path on this row; the value only lands after POST receipt + authoritative GET readback (savedAt advanced), and the restore round-trips the same way",
+        "facts": {
+          "savedAtBefore": "2026-10-24T19:28:46.969Z",
+          "savedAtAfterChange": "2026-10-24T19:28:48.461Z",
+          "savedAtAfterRestore": "2026-10-24T19:28:49.778Z"
+        }
+      },
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "status": 200,
+            "auth": "signed-in",
+            "runtime": "ready"
+          },
+          "devicePreferences": {
+            "status": 200,
+            "requested": {
+              "theme": "system",
+              "language": "zh",
+              "density": "comfortable",
+              "fontStyle": "sans",
+              "contentWidth": "standard",
+              "terminalTheme": "follow",
+              "fileIcons": "product",
+              "iconAppearance": "system"
+            },
+            "savedAt": "2026-10-24T19:28:55.643Z",
+            "effectiveTheme": "light"
+          },
+          "extensions": {
+            "status": 200,
+            "storeState": "read",
+            "plugins": {
+              "state": "read",
+              "code": null,
+              "items": 0
+            }
+          },
+          "menuStatus": "身份：已登录 · 运行时：已连接",
+          "profile": {
+            "heading": "个人资料",
+            "identity": {
+              "label": "已登录",
+              "small": "Sage 身份会话（本机）",
+              "logoutButton": "退出登录"
+            },
+            "subscriptionState": "未接线"
+          },
+          "extensionsDom": {
+            "heading": "扩展管理",
+            "pluginCount": "0",
+            "empty": "暂无已安装扩展"
+          }
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS04.appearance.font-style.open",
+      "input": {
+        "observed": true,
+        "via": "appearance submenu → focus select 字体风格 → real typeahead key 's'"
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "label": "字体风格",
+          "before": {
+            "theme": "system",
+            "language": "zh",
+            "density": "comfortable",
+            "fontStyle": "sans",
+            "contentWidth": "standard",
+            "terminalTheme": "follow",
+            "fileIcons": "product",
+            "iconAppearance": "system"
+          },
+          "changedTo": "serif",
+          "readback": {
+            "status": 200,
+            "value": "serif",
+            "savedAt": "2026-10-24T19:28:51.248Z"
+          },
+          "dataset": {
+            "before": {
+              "requested": "system",
+              "effective": "light",
+              "density": "comfortable"
+            },
+            "after": {
+              "requested": "system",
+              "effective": "light",
+              "density": "comfortable"
+            }
+          }
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "text": "no refusal path on this row; the value only lands after POST receipt + authoritative GET readback (savedAt advanced), and the restore round-trips the same way",
+        "facts": {
+          "savedAtBefore": "2026-10-24T19:28:49.778Z",
+          "savedAtAfterChange": "2026-10-24T19:28:51.248Z",
+          "savedAtAfterRestore": "2026-10-24T19:28:52.711Z"
+        }
+      },
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "status": 200,
+            "auth": "signed-in",
+            "runtime": "ready"
+          },
+          "devicePreferences": {
+            "status": 200,
+            "requested": {
+              "theme": "system",
+              "language": "zh",
+              "density": "comfortable",
+              "fontStyle": "sans",
+              "contentWidth": "standard",
+              "terminalTheme": "follow",
+              "fileIcons": "product",
+              "iconAppearance": "system"
+            },
+            "savedAt": "2026-10-24T19:28:55.643Z",
+            "effectiveTheme": "light"
+          },
+          "extensions": {
+            "status": 200,
+            "storeState": "read",
+            "plugins": {
+              "state": "read",
+              "code": null,
+              "items": 0
+            }
+          },
+          "menuStatus": "身份：已登录 · 运行时：已连接",
+          "profile": {
+            "heading": "个人资料",
+            "identity": {
+              "label": "已登录",
+              "small": "Sage 身份会话（本机）",
+              "logoutButton": "退出登录"
+            },
+            "subscriptionState": "未接线"
+          },
+          "extensionsDom": {
+            "heading": "扩展管理",
+            "pluginCount": "0",
+            "empty": "暂无已安装扩展"
+          }
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS04.appearance.content-width.open",
+      "input": {
+        "observed": true,
+        "via": "appearance submenu → focus select 内容宽度 → real typeahead key 'w'"
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "label": "内容宽度",
+          "before": {
+            "theme": "system",
+            "language": "zh",
+            "density": "comfortable",
+            "fontStyle": "sans",
+            "contentWidth": "standard",
+            "terminalTheme": "follow",
+            "fileIcons": "product",
+            "iconAppearance": "system"
+          },
+          "changedTo": "wide",
+          "readback": {
+            "status": 200,
+            "value": "wide",
+            "savedAt": "2026-10-24T19:28:54.178Z"
+          },
+          "dataset": {
+            "before": {
+              "requested": "system",
+              "effective": "light",
+              "density": "comfortable"
+            },
+            "after": {
+              "requested": "system",
+              "effective": "light",
+              "density": "comfortable"
+            }
+          }
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "text": "no refusal path on this row; the value only lands after POST receipt + authoritative GET readback (savedAt advanced), and the restore round-trips the same way",
+        "facts": {
+          "savedAtBefore": "2026-10-24T19:28:52.711Z",
+          "savedAtAfterChange": "2026-10-24T19:28:54.178Z",
+          "savedAtAfterRestore": "2026-10-24T19:28:55.643Z"
+        }
+      },
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "status": 200,
+            "auth": "signed-in",
+            "runtime": "ready"
+          },
+          "devicePreferences": {
+            "status": 200,
+            "requested": {
+              "theme": "system",
+              "language": "zh",
+              "density": "comfortable",
+              "fontStyle": "sans",
+              "contentWidth": "standard",
+              "terminalTheme": "follow",
+              "fileIcons": "product",
+              "iconAppearance": "system"
+            },
+            "savedAt": "2026-10-24T19:28:55.643Z",
+            "effectiveTheme": "light"
+          },
+          "extensions": {
+            "status": 200,
+            "storeState": "read",
+            "plugins": {
+              "state": "read",
+              "code": null,
+              "items": 0
+            }
+          },
+          "menuStatus": "身份：已登录 · 运行时：已连接",
+          "profile": {
+            "heading": "个人资料",
+            "identity": {
+              "label": "已登录",
+              "small": "Sage 身份会话（本机）",
+              "logoutButton": "退出登录"
+            },
+            "subscriptionState": "未接线"
+          },
+          "extensionsDom": {
+            "heading": "扩展管理",
+            "pluginCount": "0",
+            "empty": "暂无已安装扩展"
+          }
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.profile.entry",
+      "input": {
+        "observed": true,
+        "via": "account menu → 账号与设置页; the nav row is read from the settings shell"
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "present": true,
+          "hasBack": true,
+          "hasSearch": true,
+          "profileButtonPresent": true,
+          "navItemCount": 24
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "text": "entry is a renderer-local navigation; the click itself issues no request and shows no fabricated state"
+      },
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "status": 200,
+            "auth": "signed-in",
+            "runtime": "ready"
+          },
+          "devicePreferences": {
+            "status": 200,
+            "requested": {
+              "theme": "system",
+              "language": "zh",
+              "density": "comfortable",
+              "fontStyle": "sans",
+              "contentWidth": "standard",
+              "terminalTheme": "follow",
+              "fileIcons": "product",
+              "iconAppearance": "system"
+            },
+            "savedAt": "2026-10-24T19:28:55.643Z",
+            "effectiveTheme": "light"
+          },
+          "extensions": {
+            "status": 200,
+            "storeState": "read",
+            "plugins": {
+              "state": "read",
+              "code": null,
+              "items": 0
+            }
+          },
+          "menuStatus": "身份：已登录 · 运行时：已连接",
+          "profile": {
+            "heading": "个人资料",
+            "identity": {
+              "label": "已登录",
+              "small": "Sage 身份会话（本机）",
+              "logoutButton": "退出登录"
+            },
+            "subscriptionState": "未接线"
+          },
+          "extensionsDom": {
+            "heading": "扩展管理",
+            "pluginCount": "0",
+            "empty": "暂无已安装扩展"
+          }
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.profile.default",
+      "input": {
+        "observed": true,
+        "via": "real click on nav button[aria-label=\"设置项 个人资料\"]"
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "present": true,
+          "heading": "个人资料",
+          "intro": "这里只显示身份会话状态，不显示凭据、令牌或原始账号标识。",
+          "identity": {
+            "label": "已登录",
+            "small": "Sage 身份会话（本机）",
+            "logoutButton": "退出登录"
+          },
+          "metering": {
+            "note": "用量与活跃统计未接线：没有真实计量服务，不显示估算数字。"
+          },
+          "subscription": {
+            "plan": "当前计划",
+            "note": "当前订阅套餐读数未接线；不显示估算套餐。",
+            "state": "未接线"
+          },
+          "rect": {
+            "x": 486,
+            "y": 34,
+            "width": 684,
+            "height": 531
+          }
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "text": "账户与订阅卡以 未接线 诚实状态呈现（没有真实计量服务，不显示估算数字）",
+        "facts": {
+          "metering": {
+            "note": "用量与活跃统计未接线：没有真实计量服务，不显示估算数字。"
+          },
+          "subscription": {
+            "plan": "当前计划",
+            "note": "当前订阅套餐读数未接线；不显示估算套餐。",
+            "state": "未接线"
+          }
+        }
+      },
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "status": 200,
+            "auth": "signed-in",
+            "runtime": "ready"
+          },
+          "devicePreferences": {
+            "status": 200,
+            "requested": {
+              "theme": "system",
+              "language": "zh",
+              "density": "comfortable",
+              "fontStyle": "sans",
+              "contentWidth": "standard",
+              "terminalTheme": "follow",
+              "fileIcons": "product",
+              "iconAppearance": "system"
+            },
+            "savedAt": "2026-10-24T19:28:55.643Z",
+            "effectiveTheme": "light"
+          },
+          "extensions": {
+            "status": 200,
+            "storeState": "read",
+            "plugins": {
+              "state": "read",
+              "code": null,
+              "items": 0
+            }
+          },
+          "menuStatus": "身份：已登录 · 运行时：已连接",
+          "profile": {
+            "heading": "个人资料",
+            "identity": {
+              "label": "已登录",
+              "small": "Sage 身份会话（本机）",
+              "logoutButton": "退出登录"
+            },
+            "subscriptionState": "未接线"
+          },
+          "extensionsDom": {
+            "heading": "扩展管理",
+            "pluginCount": "0",
+            "empty": "暂无已安装扩展"
+          }
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.installed.plugins.empty",
+      "input": {
+        "observed": true,
+        "via": "返回应用 → real click on sidebar 扩展; the 插件 tab is the default kind"
+      },
+      "result": {
+        "observed": true,
+        "facts": {
+          "present": true,
+          "heading": "扩展管理",
+          "tabs": [
+            {
+              "label": "插件",
+              "selected": "true",
+              "count": "0"
+            },
+            {
+              "label": "技能",
+              "selected": "false",
+              "count": "—"
+            },
+            {
+              "label": "连接器",
+              "selected": "false",
+              "count": "—"
+            },
+            {
+              "label": "智能体",
+              "selected": "false",
+              "count": "—"
+            }
+          ],
+          "pluginTabSelected": true,
+          "emptyStrong": "暂无已安装扩展",
+          "emptySmall": "从市场安装或本地上传的扩展会显示在这里。",
+          "addNote": null,
+          "hasAddTrigger": true,
+          "rect": {
+            "x": 325,
+            "y": 10,
+            "width": 840,
+            "height": 318
+          }
+        },
+        "storeRead": {
+          "status": 200,
+          "storeState": "read",
+          "plugins": {
+            "state": "read",
+            "code": null,
+            "items": 0
+          }
+        }
+      },
+      "refusal": {
+        "observed": true,
+        "text": "创建/上传尚未接通：扩展安装治理链未建立；不会创建或安装。",
+        "via": "添加插件 → 通过 Qoder 创建 (real click on the first menu item)",
+        "addMenu": {
+          "present": true,
+          "items": [
+            "插件添加 通过 Qoder 创建",
+            "插件添加 上传 Plugin"
+          ]
+        }
+      },
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "status": 200,
+            "auth": "signed-in",
+            "runtime": "ready"
+          },
+          "devicePreferences": {
+            "status": 200,
+            "requested": {
+              "theme": "system",
+              "language": "zh",
+              "density": "comfortable",
+              "fontStyle": "sans",
+              "contentWidth": "standard",
+              "terminalTheme": "follow",
+              "fileIcons": "product",
+              "iconAppearance": "system"
+            },
+            "savedAt": "2026-10-24T19:28:55.643Z",
+            "effectiveTheme": "light"
+          },
+          "extensions": {
+            "status": 200,
+            "storeState": "read",
+            "plugins": {
+              "state": "read",
+              "code": null,
+              "items": 0
+            }
+          },
+          "menuStatus": "身份：已登录 · 运行时：已连接",
+          "profile": {
+            "heading": "个人资料",
+            "identity": {
+              "label": "已登录",
+              "small": "Sage 身份会话（本机）",
+              "logoutButton": "退出登录"
+            },
+            "subscriptionState": "未接线"
+          },
+          "extensionsDom": {
+            "heading": "扩展管理",
+            "pluginCount": "0",
+            "empty": "暂无已安装扩展"
+          }
+        }
+      },
+      "satisfiable": true
+    }
+  ],
+  "va": {
+    "profileReflow": {
+      "innerWidth": 320,
+      "htmlScrollWidth": 320,
+      "bodyScrollWidth": 320,
+      "paneRect": {
+        "x": 45,
+        "width": 210,
+        "right": 255
+      },
+      "controlsOverflowing": []
+    },
+    "profile": {
+      "layout": {
+        "paneRect": {
+          "x": 486,
+          "y": 34,
+          "width": 684,
+          "height": 531
+        },
+        "htmlScrollWidth": 1270,
+        "bodyScrollWidth": 1270
+      },
+      "theme": {
+        "requested": "system",
+        "effective": "light",
+        "bodyBackground": "rgb(249, 249, 249)"
+      },
+      "density": {
+        "value": "comfortable"
+      },
+      "focus": {
+        "armed": true,
+        "order": [
+          {
+            "label": "退出登录",
+            "tag": "button",
+            "outline": "3px none",
+            "inPane": true
+          },
+          {
+            "label": "收起侧栏",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": false
+          },
+          {
+            "label": "编程",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": false
+          },
+          {
+            "label": "通用",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": false
+          }
+        ],
+        "inPane": [
+          {
+            "label": "退出登录",
+            "tag": "button",
+            "outline": "3px none",
+            "inPane": true
+          }
+        ]
+      },
+      "keyboard": {
+        "source": "Tab walk above; Escape/typeahead readings live on the account-menu rows"
+      },
+      "reflow": {
+        "innerWidth": 320,
+        "htmlScrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "paneRect": {
+          "x": 45,
+          "width": 210,
+          "right": 255
+        },
+        "controlsOverflowing": []
+      },
+      "accessibility": {
+        "axNodeCount": 254,
+        "roles": [
+          "RootWebArea",
+          "none",
+          "generic",
+          "status",
+          "StaticText",
+          "complementary",
+          "main",
+          "InlineTextBox",
+          "button",
+          "navigation",
+          "region",
+          "LabelText",
+          "paragraph",
+          "list",
+          "sectionheader",
+          "searchbox",
+          "listitem",
+          "heading",
+          "strong"
+        ]
+      }
+    },
+    "extensionsReflow": {
+      "innerWidth": 320,
+      "htmlScrollWidth": 320,
+      "bodyScrollWidth": 320,
+      "paneRect": {
+        "x": 45,
+        "width": 230,
+        "right": 275
+      },
+      "controlsOverflowing": []
+    },
+    "extensions": {
+      "layout": {
+        "paneRect": {
+          "x": 325,
+          "y": 10,
+          "width": 840,
+          "height": 469
+        },
+        "htmlScrollWidth": 1270,
+        "bodyScrollWidth": 1270
+      },
+      "theme": {
+        "requested": "system",
+        "effective": "light",
+        "bodyBackground": "rgb(249, 249, 249)"
+      },
+      "density": {
+        "value": "comfortable"
+      },
+      "focus": {
+        "armed": true,
+        "order": [
+          {
+            "label": "技能",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "连接器",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "智能体",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "刷新已安装项",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "搜索已安装项",
+            "tag": "input",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "添加插件",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "插件添加 通过 Qoder 创建",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "插件添加 上传 Plugin",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "收起侧栏",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": false
+          },
+          {
+            "label": "编程",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": false
+          },
+          {
+            "label": "通用",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": false
+          },
+          {
+            "label": "新任务",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": false
+          },
+          {
+            "label": "搜索",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": false
+          },
+          {
+            "label": "新建工作区",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": false
+          }
+        ],
+        "inPane": [
+          {
+            "label": "技能",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "连接器",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "智能体",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "刷新已安装项",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "搜索已安装项",
+            "tag": "input",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "添加插件",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "插件添加 通过 Qoder 创建",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          },
+          {
+            "label": "插件添加 上传 Plugin",
+            "tag": "button",
+            "outline": "2px solid",
+            "inPane": true
+          }
+        ]
+      },
+      "keyboard": {
+        "source": "Tab walk above; the add-menu open/refusal was a real click pair"
+      },
+      "reflow": {
+        "innerWidth": 320,
+        "htmlScrollWidth": 320,
+        "bodyScrollWidth": 320,
+        "paneRect": {
+          "x": 45,
+          "width": 230,
+          "right": 275
+        },
+        "controlsOverflowing": []
+      },
+      "accessibility": {
+        "axNodeCount": 146,
+        "roles": [
+          "RootWebArea",
+          "none",
+          "generic",
+          "status",
+          "StaticText",
+          "complementary",
+          "main",
+          "InlineTextBox",
+          "button",
+          "navigation",
+          "region",
+          "heading",
+          "paragraph",
+          "tablist",
+          "textbox",
+          "tab",
+          "strong",
+          "menu",
+          "menuitem"
+        ]
+      }
+    },
+    "accountMenu": {
+      "layout": {
+        "menuRect": {
+          "x": 13,
+          "y": 710,
+          "width": 201,
+          "height": 128
+        },
+        "overflow": {
+          "htmlScrollWidth": 1270,
+          "bodyScrollWidth": 1270
+        },
+        "selects": [
+          {
+            "label": "明暗模式",
+            "value": "system"
+          },
+          {
+            "label": "语言",
+            "value": "zh"
+          },
+          {
+            "label": "字体风格",
+            "value": "sans"
+          },
+          {
+            "label": "内容宽度",
+            "value": "standard"
+          }
+        ]
+      },
+      "theme": {
+        "requested": "system",
+        "effective": "light"
+      },
+      "density": {
+        "value": "comfortable"
+      },
+      "focus": {
+        "armed": true,
+        "order": [
+          {
+            "label": "语言",
+            "tag": "select",
+            "outline": "2px solid",
+            "inMenu": true
+          },
+          {
+            "label": "字体风格",
+            "tag": "select",
+            "outline": "2px solid",
+            "inMenu": true
+          },
+          {
+            "label": "内容宽度",
+            "tag": "select",
+            "outline": "2px solid",
+            "inMenu": true
+          },
+          {
+            "label": "账号与设置页",
+            "tag": "button",
+            "outline": "2px solid",
+            "inMenu": true
+          },
+          {
+            "label": "市场",
+            "tag": "button",
+            "outline": "2px solid",
+            "inMenu": false
+          },
+          {
+            "label": "插件",
+            "tag": "button",
+            "outline": "2px solid",
+            "inMenu": false
+          },
+          {
+            "label": "技能",
+            "tag": "button",
+            "outline": "2px solid",
+            "inMenu": false
+          },
+          {
+            "label": "连接器",
+            "tag": "button",
+            "outline": "2px solid",
+            "inMenu": false
+          },
+          {
+            "label": "智能体",
+            "tag": "button",
+            "outline": "2px solid",
+            "inMenu": false
+          },
+          {
+            "label": "刷新已安装项",
+            "tag": "button",
+            "outline": "2px solid",
+            "inMenu": false
+          }
+        ],
+        "inMenu": [
+          {
+            "label": "语言",
+            "tag": "select",
+            "outline": "2px solid",
+            "inMenu": true
+          },
+          {
+            "label": "字体风格",
+            "tag": "select",
+            "outline": "2px solid",
+            "inMenu": true
+          },
+          {
+            "label": "内容宽度",
+            "tag": "select",
+            "outline": "2px solid",
+            "inMenu": true
+          },
+          {
+            "label": "账号与设置页",
+            "tag": "button",
+            "outline": "2px solid",
+            "inMenu": true
+          }
+        ]
+      },
+      "keyboard": {
+        "source": "Escape close + focus return (row 1), typeahead select changes (4 rows), Tab walk above"
+      },
+      "accessibility": {
+        "axNodeCount": 146,
+        "roles": [
+          "RootWebArea",
+          "none",
+          "generic",
+          "status",
+          "StaticText",
+          "complementary",
+          "main",
+          "InlineTextBox",
+          "button",
+          "navigation",
+          "region",
+          "heading",
+          "paragraph",
+          "tablist",
+          "textbox",
+          "tab",
+          "strong",
+          "menu",
+          "menuitem"
+        ],
+        "menuItems": [
+          {
+            "label": "退出登录",
+            "text": "退出登录"
+          },
+          {
+            "label": "外观",
+            "text": "外观"
+          },
+          {
+            "label": "账号与设置页",
+            "text": "账号与设置"
+          }
+        ]
+      }
+    }
+  },
+  "restart": {
+    "performed": true,
+    "before": {
+      "auth": {
+        "status": 200,
+        "auth": "signed-in",
+        "runtime": "ready"
+      },
+      "devicePreferences": {
+        "status": 200,
+        "requested": {
+          "theme": "system",
+          "language": "zh",
+          "density": "comfortable",
+          "fontStyle": "sans",
+          "contentWidth": "standard",
+          "terminalTheme": "follow",
+          "fileIcons": "product",
+          "iconAppearance": "system"
+        },
+        "savedAt": "2026-10-24T19:28:55.643Z",
+        "effectiveTheme": "light"
+      },
+      "extensions": {
+        "status": 200,
+        "storeState": "read",
+        "plugins": {
+          "state": "read",
+          "code": null,
+          "items": 0
+        }
+      }
+    },
+    "after": {
+      "auth": {
+        "status": 200,
+        "auth": "signed-in",
+        "runtime": "ready"
+      },
+      "devicePreferences": {
+        "status": 200,
+        "requested": {
+          "theme": "system",
+          "language": "zh",
+          "density": "comfortable",
+          "fontStyle": "sans",
+          "contentWidth": "standard",
+          "terminalTheme": "follow",
+          "fileIcons": "product",
+          "iconAppearance": "system"
+        },
+        "savedAt": "2026-10-24T19:28:55.643Z",
+        "effectiveTheme": "light"
+      },
+      "extensions": {
+        "status": 200,
+        "storeState": "read",
+        "plugins": {
+          "state": "read",
+          "code": null,
+          "items": 0
+        }
+      },
+      "menuStatus": "身份：已登录 · 运行时：已连接",
+      "profile": {
+        "heading": "个人资料",
+        "identity": {
+          "label": "已登录",
+          "small": "Sage 身份会话（本机）",
+          "logoutButton": "退出登录"
+        },
+        "subscriptionState": "未接线"
+      },
+      "extensionsDom": {
+        "heading": "扩展管理",
+        "pluginCount": "0",
+        "empty": "暂无已安装扩展"
+      }
+    },
+    "attribution": {
+      "electronPid": 83881,
+      "devDebugPid": 83874,
+      "userData": "/Users/pray/Library/Application Support/Sage Dev/electron/user-data"
+    },
+    "relaunch": {
+      "pid": 86811,
+      "command": "node /Users/pray/project/Sage_hub/Sage/apps/sage-shell/scripts/dev-debug.mjs --no-build --no-materialize",
+      "via": "spawn detached (scripts/lib/real-node.mjs nodeCommand)"
+    }
+  },
+  "screenshots": [
+    {
+      "name": "sage-p06-settings-profile-320.png",
+      "width": 320,
+      "height": 800
+    },
+    {
+      "name": "sage-p04-installed-plugins-320.png",
+      "width": 320,
+      "height": 800
+    },
+    {
+      "name": "sage-p04-installed-plugins-after-restart.png",
+      "width": 1280,
+      "height": 808
+    }
+  ],
+  "assertions": [
+    {
+      "id": "window-content-width-1270",
+      "ok": true,
+      "detail": "inner width 1270"
+    },
+    {
+      "id": "user-menu-open-observed",
+      "ok": true,
+      "detail": "{\"status\":\"身份：已登录 · 运行时：已连接\",\"items\":[\"退出登录\",\"外观\",\"账号与设置页\"]}"
+    },
+    {
+      "id": "user-menu-escape-closes-and-focus-returns",
+      "ok": true,
+      "detail": "closed=true focus=\"账号与设置\""
+    },
+    {
+      "id": "appearance-menu-observed",
+      "ok": true,
+      "detail": "{\"labels\":[\"明暗模式\",\"语言\",\"字体风格\",\"内容宽度\"],\"optionsOk\":true,\"valuesOk\":true}"
+    },
+    {
+      "id": "appearance-values-match-get-readback",
+      "ok": true,
+      "detail": "[[\"明暗模式\",\"system\"],[\"语言\",\"zh\"],[\"字体风格\",\"sans\"],[\"内容宽度\",\"standard\"]]"
+    },
+    {
+      "id": "appearance-blocked-save-degrades",
+      "ok": true,
+      "detail": "\"偏好不可读（device-preferences-unavailable）\""
+    },
+    {
+      "id": "appearance-recovers-after-unblock",
+      "ok": true,
+      "detail": "{\"status\":200,\"contentWidth\":\"standard\"}"
+    },
+    {
+      "id": "profile-entry-observed",
+      "ok": true,
+      "detail": "{\"present\":true,\"hasBack\":true,\"hasSearch\":true,\"profileButtonPresent\":true,\"navItemCount\":24}"
+    },
+    {
+      "id": "profile-default-observed",
+      "ok": true,
+      "detail": "{\"heading\":\"个人资料\",\"identity\":{\"label\":\"已登录\",\"small\":\"Sage 身份会话（本机）\",\"logoutButton\":\"退出登录\"},\"subscription\":{\"plan\":\"当前计划\",\"note\":\"当前订阅套餐读数未接线；不显示估算套餐。\",\"state\":\"未接线\"}}"
+    },
+    {
+      "id": "profile-unwired-states-honest",
+      "ok": true,
+      "detail": "{\"metering\":\"用量与活跃统计未接线：没有真实计量服务，不显示估算数字。\",\"state\":\"未接线\"}"
+    },
+    {
+      "id": "profile-320-no-horizontal-overflow",
+      "ok": true,
+      "detail": "html=320 body=320"
+    },
+    {
+      "id": "profile-focus-walk-armed",
+      "ok": true,
+      "detail": "armed=true"
+    },
+    {
+      "id": "profile-focus-stops-present",
+      "ok": true,
+      "detail": "1 in-pane stops"
+    },
+    {
+      "id": "profile-no-overflow-1270",
+      "ok": true,
+      "detail": "html=1270 body=1270 iw=1270"
+    },
+    {
+      "id": "extensions-default-observed",
+      "ok": true,
+      "detail": "{\"heading\":\"扩展管理\",\"pluginCount\":\"0\",\"empty\":[\"暂无已安装扩展\",\"从市场安装或本地上传的扩展会显示在这里。\"]}"
+    },
+    {
+      "id": "extensions-store-read-zero",
+      "ok": true,
+      "detail": "{\"status\":200,\"storeState\":\"read\",\"plugins\":{\"state\":\"read\",\"code\":null,\"items\":0}}"
+    },
+    {
+      "id": "extensions-add-refusal",
+      "ok": true,
+      "detail": "\"创建/上传尚未接通：扩展安装治理链未建立；不会创建或安装。\""
+    },
+    {
+      "id": "extensions-store-still-empty-after-refusal",
+      "ok": true,
+      "detail": "暂无已安装扩展"
+    },
+    {
+      "id": "extensions-320-no-horizontal-overflow",
+      "ok": true,
+      "detail": "html=320 body=320"
+    },
+    {
+      "id": "extensions-focus-walk-armed",
+      "ok": true,
+      "detail": "armed=true"
+    },
+    {
+      "id": "extensions-focus-stops-present",
+      "ok": true,
+      "detail": "8 in-pane stops"
+    },
+    {
+      "id": "extensions-no-overflow-1270",
+      "ok": true,
+      "detail": "html=1270 body=1270 iw=1270"
+    },
+    {
+      "id": "qdr-obs04-appearance-color-mode-open-change-roundtrip",
+      "ok": true,
+      "detail": "{\"key\":\"theme\",\"changedTo\":\"dark\",\"restoredTo\":\"system\",\"dataset\":{\"requested\":\"system\",\"effective\":\"light\",\"density\":\"comfortable\"}}"
+    },
+    {
+      "id": "qdr-obs04-appearance-language-open-change-roundtrip",
+      "ok": true,
+      "detail": "{\"key\":\"language\",\"changedTo\":\"en\",\"restoredTo\":\"zh\",\"dataset\":{\"requested\":\"system\",\"effective\":\"light\",\"density\":\"comfortable\"}}"
+    },
+    {
+      "id": "qdr-obs04-appearance-font-style-open-change-roundtrip",
+      "ok": true,
+      "detail": "{\"key\":\"fontStyle\",\"changedTo\":\"serif\",\"restoredTo\":\"sans\",\"dataset\":{\"requested\":\"system\",\"effective\":\"light\",\"density\":\"comfortable\"}}"
+    },
+    {
+      "id": "qdr-obs04-appearance-content-width-open-change-roundtrip",
+      "ok": true,
+      "detail": "{\"key\":\"contentWidth\",\"changedTo\":\"wide\",\"restoredTo\":\"standard\",\"dataset\":{\"requested\":\"system\",\"effective\":\"light\",\"density\":\"comfortable\"}}"
+    },
+    {
+      "id": "appearance-restored-to-original",
+      "ok": true,
+      "detail": "{\"theme\":\"system\",\"language\":\"zh\",\"density\":\"comfortable\",\"fontStyle\":\"sans\",\"contentWidth\":\"standard\",\"terminalTheme\":\"follow\",\"fileIcons\":\"product\",\"iconAppearance\":\"system\"}"
+    },
+    {
+      "id": "menu-focus-walk-armed",
+      "ok": true,
+      "detail": "armed=true"
+    },
+    {
+      "id": "menu-focus-stops-present",
+      "ok": true,
+      "detail": "4 in-menu stops"
+    },
+    {
+      "id": "restart-restores-device-preferences",
+      "ok": true,
+      "detail": "{\"theme\":\"system\",\"language\":\"zh\",\"density\":\"comfortable\",\"fontStyle\":\"sans\",\"contentWidth\":\"standard\",\"terminalTheme\":\"follow\",\"fileIcons\":\"product\",\"iconAppearance\":\"system\"}"
+    },
+    {
+      "id": "restart-restores-extensions-and-bootstrap",
+      "ok": true,
+      "detail": "{\"auth\":{\"status\":200,\"auth\":\"signed-in\",\"runtime\":\"ready\"},\"extensions\":200,\"dom\":[\"扩展管理\",\"0\",\"暂无已安装扩展\"]}"
+    },
+    {
+      "id": "restart-keeps-menu-and-profile-honest",
+      "ok": true,
+      "detail": "{\"menu\":\"身份：已登录 · 运行时：已连接\",\"profile\":[\"个人资料\",\"已登录\",\"未接线\"]}"
+    },
+    {
+      "id": "nine-rows-observed",
+      "ok": true,
+      "detail": "QDR.OBS04.user.menu.open:true, QDR.OBS04.appearance.menu.open:true, QDR.OBS04.appearance.color-mode.open:true, QDR.OBS04.appearance.language.open:true, QDR.OBS04.appearance.font-style.open:true, QDR.OBS04.appearance.content-width.open:true, QDR.P06.settings.profile.entry:true, QDR.P06.settings.profile.default:true, QDR.P04.installed.plugins.empty:true"
+    },
+    {
+      "id": "restart-performed",
+      "ok": true,
+      "detail": "performed=true"
+    }
+  ],
+  "notices": [
+    {
+      "item": "account menu 320px reflow",
+      "reading": "popover menus are positioned relative to the sidebar opener; a 320px override reading was not asserted because the popover is not a page surface. Profile and extensions pages carry the required 320 readings.",
+      "judgment": "VA boundary for owner review if a 320 popover reading is required."
+    }
+  ],
+  "passed": true,
+  "finishedAt": "2026-10-24T19:28:58.406Z"
+}

@@ -11,7 +11,7 @@ import { createInstanceCredentialController } from './instance-credential.js'
 import { createModelRoutesController } from './model-routes.js'
 import { createSettingsController } from './settings-controller.js'
 import { createExtensionsController, type ExtensionsController, type ExtensionsControllerSnapshot } from './extensions-controller.js'
-import { ModelSelector } from './model-selector.js'
+import { ModelSelector, selectionLabel } from './model-selector.js'
 import type { ModelRoutesController } from './model-routes.js'
 import { archiveDesktopMatter, renameDesktopMatter, restoreDesktopMatter, type MatterAdminActionResult } from './matter-admin-actions.js'
 import { createDesktopMatterGroup, removeDesktopMatterGroup, renameDesktopMatterGroup, type MatterGroupsActionResult } from './matter-groups-actions.js'
@@ -20,7 +20,8 @@ import { DesktopSettingsView } from './settings-view.js'
 import { useDesktopSession, type DesktopReadState } from './session-controller.js'
 import { NewMatterPanel } from './new-matter.js'
 import { SUBMIT_GATE_LABEL, type DesktopClarificationAnswer, type DesktopPlans, type DesktopSession, type DesktopSubmitGate } from './session.js'
-import type { DesktopArtifacts } from './client.js'
+import type { DesktopArtifacts, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
+import { ComposerModeChip, ComposerSiteChip, ComposerSkillChip, SiteTemplatesPanel } from './composer-context-extras.js'
 import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference, type DesktopFileCandidate } from './files.js'
 import { McpForm } from './mcp-form.js'
 import { ExtensionsMarketView } from './extensions-market.js'
@@ -251,9 +252,28 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
   const autoSetup = useRef(new Set<string>())
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
+  // P1 follow-up: when exactly one candidate exists, both link selects prefill themselves —
+  // the user confirms with one click instead of picking from two dropdowns. The explicit
+  // `prefillWorkspaceId` prop (adopt outcome, home chip) always wins, and a just-created
+  // matter keeps its own pre-selection.
+  useEffect(() => {
+    if (prefillWorkspaceId !== undefined || state.kind !== 'read') return
+    const workspaces = state.workspaces
+    if (workspaces?.state === 'read' && workspaces.entries.length === 1 && linkWorkspaceRef === '') {
+      setLinkWorkspaceRef(workspaces.entries[0]!.workspaceId)
+    }
+  }, [state, linkWorkspaceRef, prefillWorkspaceId])
   useEffect(() => {
     if (prefillWorkspaceId !== undefined) setLinkWorkspaceRef(prefillWorkspaceId)
   }, [prefillWorkspaceId])
+  useEffect(() => {
+    if (createdMatterRef !== null || state.kind !== 'read') return
+    const matterList = state.matterList
+    if (matterList?.state !== 'read' || linkMatterRef !== '') return
+    const candidates = matterList.items.filter((item) => item.lifecycle === 'active' && item.matterRef !== null
+      && item.matterRef !== '' && item.matterRef.trim() === item.matterRef)
+    if (candidates.length === 1) setLinkMatterRef(candidates[0]!.matterRef!)
+  }, [state, linkMatterRef, createdMatterRef])
   // P1-T21: every hook in this component must run on every render. The read-state fields are
   // therefore read before the early returns, so the auto-bind effect below stays unconditional.
   const read = state.kind === 'read' ? state : undefined
@@ -489,12 +509,14 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
   </section>
 }
 
-function WorkspacePage({ state, retry, refreshNow, navigate }: {
+function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefillWorkspaceId }: {
   readonly state: DesktopReadState
   readonly retry: () => void
   /** Background refresh: the draft section must not unmount on a cancel answer. */
   readonly refreshNow?: () => void
   readonly navigate: (page: Page) => void
+  /** P1 follow-up: a workspace chip on the home page deep-links here with that id pre-selected. */
+  readonly initialPrefillWorkspaceId?: string
 }): ReactNode {
   const [adoptBusy, setAdoptBusy] = useState(false)
   // Workspace mutations. A settled answer changes the row; anything else leaves the list alone
@@ -504,7 +526,7 @@ function WorkspacePage({ state, retry, refreshNow, navigate }: {
   const [renameText, setRenameText] = useState('')
   const [mutateNote, setMutateNote] = useState('')
   const [adoptNotice, setAdoptNotice] = useState('')
-  const [prefillWorkspaceId, setPrefillWorkspaceId] = useState<string | undefined>(undefined)
+  const [prefillWorkspaceId, setPrefillWorkspaceId] = useState<string | undefined>(initialPrefillWorkspaceId)
   // Loop-Q R12 line A: the create form's draft state lives here — above the read-branch render —
   // so a retry()'s transient loading read never discards what the user already picked.
   const [createDir, setCreateDir] = useState<{ readonly title: string; readonly path: string } | null>(null)
@@ -565,6 +587,9 @@ function WorkspacePage({ state, retry, refreshNow, navigate }: {
       else if (outcome.state === 'cancelled') setAdoptNotice('已取消目录选择；没有创建或绑定任何工作区。')
       else {
         setAdoptNotice(`已接入工作区 ${outcome.title}；列表以下一次读取为准。`)
+        // P1 follow-up: the adopted workspace is immediately pre-selected in the link select,
+        // so the next click binds it instead of the user re-picking it from the dropdown.
+        setPrefillWorkspaceId(outcome.workspaceId)
         retry()
       }
     })
@@ -650,7 +675,15 @@ function WorkspacePage({ state, retry, refreshNow, navigate }: {
         {createDir === null
           ? <><span className="workspace-create-dir-empty">未选择文件夹</span>
             <button type="button" className="text-button" aria-label="选择文件夹" disabled={createBusy}
-              onClick={pickCreateFolder}>选择文件夹</button></>
+              onClick={pickCreateFolder}>选择文件夹</button>
+            {state.workspaces?.state === 'read' && state.workspaces.entries.length > 0
+              ? <button type="button" className="text-button" aria-label="使用已接入目录" disabled={createBusy}
+                onClick={() => {
+                  const first = state.workspaces!.entries[0]!
+                  setCreateDir({ title: first.title, path: first.path })
+                  setCreateNote(`已选用工作区 ${first.title}；名称、图标和颜色尚未保存。`)
+                }}>使用已接入目录</button>
+              : null}</>
           : <p className="workspace-create-dir-row">
             <strong>{createDir.title}</strong><span className="workspace-create-primary" aria-label="主要">主要</span>
             <small>{createDir.path}</small>
@@ -846,6 +879,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
     return <section className="extensions-page" aria-label="扩展市场">
       <ExtensionsMarketView kind={kind === '智能体' ? '插件' : kind} onKind={setMarketKind}
         onBack={() => setMarket(false)}
+        installedPluginsCount={pluginsCount}
         onAddConnector={() => { setMarket(false); setKind('连接器'); setAdding(true) }} />
     </section>
   }
@@ -1166,7 +1200,7 @@ function knowledgeBasesView(slot: DesktopReadoutKnowledge | undefined): ReactNod
 }
 
 
-function UsageEntry(): ReactNode {
+function UsageEntry({ monitor }: { readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } } } = {}): ReactNode {
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   const root = useRef<HTMLDivElement>(null)
@@ -1182,13 +1216,16 @@ function UsageEntry(): ReactNode {
     document.addEventListener('pointerdown', outside)
     return () => document.removeEventListener('pointerdown', outside)
   }, [open])
+  const monitorStatus = monitor?.state === 'read' ? `运行监控已读（记录 ${String(monitor.steps.observedRecords)} 条）` : null
   return <div className="usage-root" ref={root}
     onKeyDown={open ? (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() } } : undefined}>
     <button type="button" ref={opener} className="sidebar-row" aria-label="用量" aria-haspopup="dialog" aria-expanded={open}
       onClick={() => { if (open) close(); else setOpen(true) }}><Icon name="monitor" />用量</button>
-    {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-label="用量">
+    {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-label="用量"
+      data-usage-monitor={monitor?.state ?? 'unverified'}>
       <p className="usage-heading">套餐额度</p>
       <p className="usage-row" role="status">用量读数未接通（usage-provider-unavailable）</p>
+      {monitorStatus !== null ? <p className="usage-row">{monitorStatus}</p> : null}
       <p className="usage-heading">资源包</p>
       <p className="usage-row">资源包读数未接通</p>
       <div className="usage-actions">
@@ -1315,7 +1352,7 @@ function AccountEntry({ account, navigate, preferences }: { readonly account: De
   </div>
 }
 
-function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null> }): ReactNode {
+function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } } }): ReactNode {
   const [collapsed, setCollapsed] = useState(false)
   const row = (label: Page, icon: DesktopIconName) => <button type="button"
     className={`sidebar-row ${page === label ? 'active' : ''}`} aria-label={label}
@@ -1341,7 +1378,7 @@ function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchT
       </div>
       <div className="sidebar-bottom">
         {navigation.map(item => <div key={item.label}>{row(item.label, item.icon)}</div>)}
-        <UsageEntry />
+        <UsageEntry {...(monitor === undefined ? {} : { monitor })} />
         <div className="sidebar-divider" />
         <AccountEntry account={account} navigate={navigate} preferences={preferences} />
       </div>
@@ -1349,12 +1386,13 @@ function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchT
   </aside>
 }
 
-function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], boundWorkspaceId }: {
+function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], boundWorkspaceId, onSelectWorkspace }: {
   readonly navigate: (page: Page) => void
   readonly suggest: (text: string) => void
   readonly workspace: WorkspaceSummaryCard
   readonly availableWorkspaces?: readonly { readonly workspaceId: string; readonly title: string }[]
   readonly boundWorkspaceId?: string
+  readonly onSelectWorkspace?: (workspaceId: string) => void
 }): ReactNode {
   const [tab, setTab] = useState<'会话' | 'Credits'>('会话')
   return <div className="welcome-content">
@@ -1370,7 +1408,7 @@ function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], b
         {availableWorkspaces.map((entry) => <button key={entry.workspaceId} type="button" className="workspace-chip"
           aria-label={`打开工作区 ${entry.title}`}
           aria-current={boundWorkspaceId === entry.workspaceId ? 'true' : undefined}
-          onClick={() => navigate('工作区')}><Icon name="folder" size={12} />{entry.title}</button>)}
+          onClick={() => { if (onSelectWorkspace === undefined) navigate('工作区'); else onSelectWorkspace(entry.workspaceId) }}><Icon name="folder" size={12} />{entry.title}</button>)}
       </div>
       : null}
     <section className="activity-card" aria-label="活动概览">
@@ -1397,12 +1435,23 @@ type FilesMenuState =
   | { readonly kind: 'read'; readonly entries: readonly DesktopFileCandidate[]; readonly truncated: boolean }
   | { readonly kind: 'refused'; readonly code: string }
 
-function ContextMenu({ notice, workspaceRoot, matterRef }: {
+function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, navigate, onPickMode, onPickSite, onPickSkill }: {
   readonly notice: (message: string) => void
   readonly workspaceRoot?: string
   /** The active matter, needed by the file-reference half: a workspace path alone cannot
    *  identify a scope, so main binds the reference to this matter. */
   readonly matterRef?: string
+  /** W5 O02: the skill/plugin projection the 技能/插件 submenus render (GET /.sage/state). */
+  readonly inputSelections?: DesktopInputSelections
+  /** 管理技能/插件 and 探索更多 land on the extensions page — the only navigation these
+   *  menus perform. */
+  readonly navigate: (page: Page) => void
+  /** QB5-01/02: 目标/计划 are composer-local modes; the composer owns the chip + focus. */
+  readonly onPickMode: (mode: 'goal' | 'plan') => void
+  /** QB5-03: 站点 inserts the composer's site chip and opens the template panel. */
+  readonly onPickSite: () => void
+  /** A user-invocable skill pick becomes a local composer chip; nothing is posted. */
+  readonly onPickSkill: (skill: DesktopInputSkill) => void
 }): ReactNode {
   const [open, setOpen] = useState(false)
   // ADR-0311: the 工作区文件 submenu — real candidates from the T03 route. The local substring
@@ -1411,6 +1460,12 @@ function ContextMenu({ notice, workspaceRoot, matterRef }: {
   const [filesOpen, setFilesOpen] = useState(false)
   const [filesQuery, setFilesQuery] = useState('')
   const [files, setFiles] = useState<FilesMenuState>({ kind: 'idle' })
+  // W5 O02: the 技能/插件 submenus consume the inputSelections projection; the local substring
+  // filter mirrors the files submenu's registered inference (no filtering was observed).
+  const [skillsOpen, setSkillsOpen] = useState(false)
+  const [skillsQuery, setSkillsQuery] = useState('')
+  const [pluginsOpen, setPluginsOpen] = useState(false)
+  const [pluginsQuery, setPluginsQuery] = useState('')
   // Picking a candidate mints a reference. The reference is run-local (main keeps it in memory),
   // so what this menu can honestly report is "referenced" or the service's own refusal — never
   // a promise that the file's contents are now attached.
@@ -1427,11 +1482,19 @@ function ContextMenu({ notice, workspaceRoot, matterRef }: {
   const filesItem = useRef<HTMLButtonElement>(null)
   const filesInput = useRef<HTMLInputElement>(null)
   const filesEpoch = useRef(0)
+  const skillsItem = useRef<HTMLButtonElement>(null)
+  const skillsInput = useRef<HTMLInputElement>(null)
+  const pluginsItem = useRef<HTMLButtonElement>(null)
+  const pluginsInput = useRef<HTMLInputElement>(null)
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   // Every close path goes through the same reset: a stale submenu must never resurface on reopen.
-  const resetSubmenu = () => { setFilesOpen(false); setFilesQuery(''); setFiles({ kind: 'idle' }); filesEpoch.current += 1 }
+  const resetSubmenu = () => {
+    setFilesOpen(false); setFilesQuery(''); setFiles({ kind: 'idle' }); filesEpoch.current += 1
+    setSkillsOpen(false); setSkillsQuery('')
+    setPluginsOpen(false); setPluginsQuery('')
+  }
   const close = () => { setOpen(false); resetSubmenu(); opener.current?.focus() }
   const openFilesMenu = () => {
     if (workspaceRoot === undefined) return
@@ -1447,7 +1510,11 @@ function ContextMenu({ notice, workspaceRoot, matterRef }: {
         : { kind: 'refused', code: result.code })
     })
   }
-  const backToRoot = () => { resetSubmenu(); filesItem.current?.focus() }
+  const backToRoot = () => {
+    const rootItem = filesOpen ? filesItem.current : skillsOpen ? skillsItem.current : pluginsItem.current
+    resetSubmenu()
+    rootItem?.focus()
+  }
   /**
    * Mint one reference for the picked candidate. The route answers a record (id + opaque
    * version); the file's contents stay in main until a draft is generated from it. So this
@@ -1505,7 +1572,9 @@ function ContextMenu({ notice, workspaceRoot, matterRef }: {
   }
   useEffect(() => {
     if (filesOpen) filesInput.current?.focus()
-  }, [filesOpen])
+    if (skillsOpen) skillsInput.current?.focus()
+    if (pluginsOpen) pluginsInput.current?.focus()
+  }, [filesOpen, skillsOpen, pluginsOpen])
   useEffect(() => {
     if (!open) return
     menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
@@ -1518,15 +1587,17 @@ function ContextMenu({ notice, workspaceRoot, matterRef }: {
   const keys = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return
     if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(); return }
-    // While the file submenu is open the root item cycling stays quiet; Left returns to the root.
-    if (filesOpen) {
+    // While a submenu is open the root item cycling stays quiet; Left returns to the root.
+    if (filesOpen || skillsOpen || pluginsOpen) {
       if (event.key === 'ArrowLeft') { event.preventDefault(); event.stopPropagation(); backToRoot() }
       return
     }
     // Observed exit, second half: Left at the context root returns to the input entry.
     if (event.key === 'ArrowLeft') { event.preventDefault(); event.stopPropagation(); close(); return }
     if (!['ArrowDown', 'ArrowUp', 'Home', 'End'].includes(event.key)) return
-    const items = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]') ?? [])
+    // Disabled rows (model-only skills, plugin projections, busy file rows) cannot take focus —
+    // focus() on them is a no-op, so cycling must skip them or it would stall on one forever.
+    const items = Array.from(menu.current?.querySelectorAll<HTMLButtonElement>('[role="menuitem"]:not(:disabled)') ?? [])
     if (!items.length) return
     event.preventDefault()
     const index = items.findIndex(item => item === document.activeElement)
@@ -1539,9 +1610,24 @@ function ContextMenu({ notice, workspaceRoot, matterRef }: {
     <button className="icon-button" aria-label="添加上下文" aria-haspopup="menu" aria-expanded={open}
       aria-controls={open ? 'desktop-context-menu' : undefined} ref={opener}
       onClick={() => { if (open) close(); else setOpen(true) }}><Icon name="plus" /></button>
-    {open && <div className={`small-menu context-menu${filesOpen ? ' files-open' : ''}`} id="desktop-context-menu" ref={menu} role="menu" aria-label="上下文类型">
-      {contextItems.map(item => item.label === '工作区文件' && workspaceRoot !== undefined
-        ? <div key={item.label} className="context-files">
+    {open && <div className={`small-menu context-menu${filesOpen ? ' files-open' : ''}${skillsOpen || pluginsOpen ? ' submenu-open' : ''}`} id="desktop-context-menu" ref={menu} role="menu" aria-label="上下文类型">
+      {contextItems.map(item => {
+        // The unavailable face stays for what this renderer genuinely cannot do yet: 工作区文件
+        // without a workspace root. 目标/计划/站点 are composer-local; 技能/插件 always answer
+        // with their submenu's honest projection (never the root-level 不可用).
+        if (item.label !== '工作区文件' && item.label !== '技能' && item.label !== '插件') {
+          const pick = item.label === '目标' ? () => onPickMode('goal')
+            : item.label === '计划' ? () => onPickMode('plan')
+            : item.label === '站点' ? onPickSite
+            : null
+          if (pick === null) throw new Error(`unhandled context item ${item.label}`)
+          return <button type="button" role="menuitem" key={item.label} aria-label={item.label}
+            onClick={() => { close(); pick() }}>
+            <span className="composer-context-item"><Icon name={item.icon} size={14} />{item.label}</span>
+          </button>
+        }
+        if (item.label === '工作区文件' && workspaceRoot !== undefined) {
+          return <div key={item.label} className="context-files">
           <button type="button" role="menuitem" ref={filesItem} aria-label="工作区文件" aria-haspopup="menu"
             aria-expanded={filesOpen} className={filesOpen ? 'active' : ''}
             onClick={() => { if (filesOpen) backToRoot(); else openFilesMenu() }}>
@@ -1590,16 +1676,94 @@ function ContextMenu({ notice, workspaceRoot, matterRef }: {
               })()
               : null}
           </div>}
+          </div>
+        }
+        if (item.label === '工作区文件') {
+          return <button type="button" role="menuitem" key={item.label} aria-label={`${item.label}：不可用`}
+            onClick={() => { notice(`${item.label}尚未接通，当前不可用；未添加上下文，草稿已保留。`); close() }}>
+            <span className="composer-context-item"><Icon name={item.icon} size={14} />{item.label}</span><small>不可用</small>
+          </button>
+        }
+        if (item.label === '技能') {
+          return <div key={item.label} className="context-files">
+            <button type="button" role="menuitem" ref={skillsItem} aria-label="技能" aria-haspopup="menu"
+              aria-expanded={skillsOpen} className={skillsOpen ? 'active' : ''}
+              onClick={() => { if (skillsOpen) backToRoot(); else { setSkillsOpen(true); setSkillsQuery('') } }}>
+              <span className="composer-context-item"><Icon name={item.icon} size={14} />{item.label}</span>
+            </button>
+            {skillsOpen && <div className="small-menu context-submenu" role="menu" aria-label="技能选择">
+              <input ref={skillsInput} className="context-files-search" aria-label="搜索技能" placeholder="搜索技能"
+                value={skillsQuery}
+                onChange={(event) => setSkillsQuery(event.target.value)}
+                onKeyDown={(event) => {
+                  // Left keeps the files submenu's caret semantics: empty query = back to root.
+                  if (event.key === 'ArrowLeft') { event.stopPropagation(); if (skillsQuery === '') { event.preventDefault(); backToRoot() } }
+                }} />
+              {inputSelections === undefined || inputSelections.state === 'unavailable'
+                ? <p className="context-files-note" role="status">技能清单未接通（{inputSelections?.code ?? 'skills-unavailable'}）</p>
+                : null}
+              {inputSelections !== undefined && inputSelections.state === 'read' ? (() => {
+                const query = skillsQuery.trim().toLowerCase()
+                const rows = query === '' ? inputSelections.skills : inputSelections.skills.filter((entry) => entry.name.toLowerCase().includes(query))
+                return rows.length === 0
+                  ? <p className="context-files-note" role="status">没有匹配的技能</p>
+                  : rows.map((entry) => <button type="button" role="menuitem" key={entry.name} aria-label={`选择技能 ${entry.name}`}
+                    disabled={!entry.userInvocable}
+                    onClick={() => { close(); onPickSkill(entry) }}>
+                    <span className="composer-context-item"><Icon name="bolt" size={14} />{entry.name}</span>
+                    {entry.userInvocable ? null : <small>仅模型可调用</small>}
+                  </button>)
+              })() : null}
+              {inputSelections?.state === 'read' && inputSelections.skillsNote !== null
+                ? <p className="context-files-note" role="status">{inputSelections.skillsNote}</p>
+                : null}
+              <button type="button" role="menuitem" aria-label="管理技能" onClick={() => { close(); navigate('扩展') }}>管理技能</button>
+              <button type="button" role="menuitem" aria-label="探索更多技能" onClick={() => { close(); navigate('扩展') }}>探索更多技能</button>
+            </div>}
+          </div>
+        }
+        return <div key={item.label} className="context-files">
+          <button type="button" role="menuitem" ref={pluginsItem} aria-label="插件" aria-haspopup="menu"
+            aria-expanded={pluginsOpen} className={pluginsOpen ? 'active' : ''}
+            onClick={() => { if (pluginsOpen) backToRoot(); else { setPluginsOpen(true); setPluginsQuery('') } }}>
+            <span className="composer-context-item"><Icon name={item.icon} size={14} />{item.label}</span>
+          </button>
+          {pluginsOpen && <div className="small-menu context-submenu" role="menu" aria-label="插件选择">
+            <input ref={pluginsInput} className="context-files-search" aria-label="搜索插件" placeholder="搜索插件"
+              value={pluginsQuery}
+              onChange={(event) => setPluginsQuery(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === 'ArrowLeft') { event.stopPropagation(); if (pluginsQuery === '') { event.preventDefault(); backToRoot() } }
+              }} />
+            {inputSelections?.state !== 'read'
+              ? <>
+                {inputSelections?.pluginsNote != null ? <p className="context-files-note" role="status">{inputSelections.pluginsNote}</p> : null}
+                <p className="context-files-note" role="status">插件清单未接通（{inputSelections?.code ?? 'plugins-unavailable'}）</p>
+              </>
+              : null}
+            {inputSelections !== undefined && inputSelections.state === 'read' ? (() => {
+              const query = pluginsQuery.trim().toLowerCase()
+              const rows = query === '' ? inputSelections.plugins : inputSelections.plugins.filter((entry) => entry.identity.toLowerCase().includes(query))
+              return rows.length === 0
+                ? <button type="button" role="menuitem" disabled>未找到匹配的插件</button>
+                : rows.map((entry) => <button type="button" role="menuitem" key={entry.identity} aria-label={`插件 ${entry.identity}`} disabled>
+                  <span className="composer-context-item"><Icon name="grid" size={14} />{entry.identity}</span>
+                  {entry.version !== null ? <small>{entry.version}</small> : null}
+                </button>)
+            })() : null}
+            {inputSelections?.state === 'read' && inputSelections.pluginsNote !== null
+              ? <p className="context-files-note" role="status">{inputSelections.pluginsNote}</p>
+              : null}
+            <button type="button" role="menuitem" aria-label="管理插件" onClick={() => { close(); navigate('扩展') }}>管理插件</button>
+            <button type="button" role="menuitem" aria-label="探索更多插件" onClick={() => { close(); navigate('扩展') }}>探索更多插件</button>
+          </div>}
         </div>
-        : <button type="button" role="menuitem" key={item.label} aria-label={`${item.label}：不可用`}
-          onClick={() => { notice(`${item.label}尚未接通，当前不可用；未添加上下文，草稿已保留。`); close() }}>
-          <span className="composer-context-item"><Icon name={item.icon} size={14} />{item.label}</span><small>不可用</small>
-        </button>)}
+      })}
     </div>}
   </div>
 }
 
-function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, matterRef, canSubmit, submitBlocked }: {
+function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, siteTemplates, sessionPlanMode }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -1615,14 +1779,29 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   readonly modelRoutesController: ModelRoutesController
   /** P7-O4: the default model name read at mount for the first-screen label. */
   readonly catalogDefault?: string
+  /** Deep link: opens Settings on the 模型 pane from the selector's 前往模型设置 entry. */
+  readonly onConfigureModels?: () => void
   /** The active matter: main binds a file reference to it, so the renderer cannot invent one. */
   readonly matterRef?: string
   /** The session's own submit gate (session.ts). Absent = no session slot; the click reaches the
    *  controller, which answers '发送尚未接通'. `false` disables the button and names the reason. */
   readonly canSubmit?: boolean
   readonly submitBlocked?: DesktopSubmitGate | null
+  /** W5 O02: the input-area projections the context submenus render (GET /.sage/state slots). */
+  readonly inputSelections?: DesktopInputSelections
+  readonly siteTemplates?: DesktopSiteTemplates
+  readonly sessionPlanMode?: DesktopSessionPlanMode
 }): ReactNode {
   const composing = useRef(false)
+  const inputRef = useRef<HTMLTextAreaElement>(null)
+  const focusInput = () => inputRef.current?.focus({ preventScroll: true })
+  // W5 O02 composer-local modes (QB5-01..03): goal/plan are mutually exclusive and purely local;
+  // the site chip + template panel survive until the user removes or collapses them. None of
+  // these post anything — the exits are local restores, never a task send.
+  const [mode, setMode] = useState<'goal' | 'plan' | null>(null)
+  const [site, setSite] = useState(false)
+  const [templatesOpen, setTemplatesOpen] = useState(false)
+  const [skill, setSkill] = useState<DesktopInputSkill | null>(null)
   const draftBytes = new TextEncoder().encode(draft).length
   // Attachment pick. The route opens the OS dialog, so it gets its own long budget and its own
   // honesty rule: `cancelled` is a user decision (not a failure), and a timeout is `unknown`
@@ -1672,7 +1851,14 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     null
   return <div className="home-composer">
     <div className="composer composer-with-context">
-      <textarea aria-label="任务输入" placeholder="描述你想完成的任务…" value={draft}
+      {templatesOpen && <SiteTemplatesPanel {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} />}
+      {(mode !== null || site || skill !== null) && <div className="composer-chips">
+        {mode !== null && <ComposerModeChip mode={mode} {...(sessionPlanMode === undefined ? {} : { planMode: sessionPlanMode })} onClose={() => { setMode(null); focusInput() }} />}
+        {skill !== null && <ComposerSkillChip skill={skill} onRemove={() => { setSkill(null); focusInput() }} />}
+        {site && <ComposerSiteChip templatesOpen={templatesOpen} onToggle={() => setTemplatesOpen(value => !value)}
+          onRemove={() => { setSite(false); setTemplatesOpen(false); focusInput() }} />}
+      </div>}
+      <textarea ref={inputRef} aria-label="任务输入" placeholder="描述你想完成的任务…" value={draft}
         onChange={event => changeDraft(event.target.value)}
         onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
         onKeyDown={event => {
@@ -1681,8 +1867,12 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
           }
         }} />
       <div className="composer-toolbar"><div className="composer-tools">
-        <ContextMenu notice={setNotice} {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
-          {...(matterRef === undefined ? {} : { matterRef })} />
+        <ContextMenu notice={setNotice} navigate={navigate} {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
+          {...(matterRef === undefined ? {} : { matterRef })}
+          {...(inputSelections === undefined ? {} : { inputSelections })}
+          onPickMode={(picked) => { setMode(picked); focusInput() }}
+          onPickSite={() => { setSite(true); setTemplatesOpen(true); focusInput() }}
+          onPickSkill={(picked) => { setSkill(picked); focusInput() }} />
         {workspaceRoot === undefined || matterRef === undefined
           ? null
           : <button type="button" className="text-button" aria-label="附加文件"
@@ -1690,7 +1880,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
             onClick={() => { void pickFiles(workspaceRoot, matterRef) }}>
             {pickNote === 'picking' ? '选择中…' : '选择文件'}
           </button>}
-        <ModelSelector controller={modelRoutesController} {...(catalogDefault !== undefined ? { initialDefault: catalogDefault } : {})} />
+        <ModelSelector controller={modelRoutesController} {...(catalogDefault !== undefined ? { initialDefault: catalogDefault } : {})}
+          {...(onConfigureModels === undefined ? {} : { onConfigureModels })} />
       </div>
         {executing && <button className="text-button composer-stop-button" aria-label="停止生成" disabled={busy || uncertain} onClick={() => { void onAction('stop') }}>停止生成</button>}
         {paused && <button className="text-button" aria-label="继续会话" disabled={busy || uncertain} onClick={() => { void onAction('resume') }}>继续会话</button>}
@@ -1817,6 +2008,25 @@ export function DesktopPage({
   const [accountRead, setAccountRead] = useState<DesktopBootstrapRead | { readonly kind: 'loading' }>({ kind: 'loading' })
   const [accountBusy, setAccountBusy] = useState(false)
   const [loginConverging, setLoginConverging] = useState(false)
+  // P7-O4: the composer's first-screen model label. One catalog read, only once the desktop
+  // holds a real read AND the account is signed-in — before that the label stays neutral and
+  // mount issues no extra request.
+  const [catalogDefault, setCatalogDefault] = useState<string | undefined>(undefined)
+  const catalogPreRead = useRef(false)
+  useEffect(() => {
+    if (catalogPreRead.current || state.kind !== 'read') return
+    if (accountRead.kind !== 'read' || accountRead.state.auth !== 'signed-in') return
+    catalogPreRead.current = true
+    void modelRoutesController.catalog().then((outcome) => {
+      if (outcome.kind === 'read' && outcome.catalog.default !== null) setCatalogDefault(selectionLabel(outcome.catalog))
+    })
+  }, [state, accountRead, modelRoutesController])
+  // Settings deep link: 前往模型设置 opens Settings directly on the 模型 pane; ordinary
+  // navigation resets the landing pane to 外观与显示.
+  const [settingsInitialPane, setSettingsInitialPane] = useState<'appearance' | 'models'>('appearance')
+  // P1 follow-up: a workspace chip on the home page carries its id into the workspace page's
+  // link prefill instead of dropping the user back to an unselected dropdown.
+  const [homePrefillWorkspaceId, setHomePrefillWorkspaceId] = useState<string | undefined>(undefined)
   const refreshAccount = async () => {
     setAccountRead({ kind: 'loading' })
     const next = await readBootstrap().catch((): DesktopBootstrapRead => ({ kind: 'unavailable', code: null }))
@@ -1897,8 +2107,9 @@ export function DesktopPage({
       void refreshAccount()
     }
   }
-  const navigate = (next: Page) => {
+  const navigate = (next: Page, settingsPane: 'appearance' | 'models' = 'appearance') => {
     if (next === '新任务' && draft.length > 0) setNotice('草稿已保留；返回输入不会创建任务，也不会清空已有内容。')
+    setSettingsInitialPane(settingsPane)
     setPage(next)
   }
   const suggest = (text: string) => {
@@ -1922,17 +2133,27 @@ export function DesktopPage({
   const taskSurface = page === '新任务' || page === '通用'
   const composerSurface = taskSurface || page === '工作区'
   return <div className="sage-desktop product-window">
-    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} />
+    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} />
     <main className="product-surface" aria-label="Sage 桌面">
       <div className="home-page">
         {taskSurface ? <div className="home-top"><span />
-          <button className="text-button" onClick={() => navigate('移动端')}><Icon name="monitor" size={15} />下载移动端 <Icon name="chevron" size={12} /></button>
+          <div className="home-top-actions">
+            <button type="button" className="text-button" aria-label="终端"
+              data-terminal-state={session?.terminal?.state ?? 'unverified'}
+              onClick={() => setNotice(session?.terminal?.state === 'read'
+                ? `工作台独立终端面板尚未接通；当前会话已记录 ${String(session.terminal.terminals.length)} 个只读终端输出。`
+                : '工作台独立终端面板尚未接通；会话内只读终端输出见当前会话的集成终端区。')}>
+              <Icon name="monitor" size={14} />终端
+            </button>
+            <button className="text-button" onClick={() => navigate('移动端')}><Icon name="monitor" size={15} />下载移动端 <Icon name="chevron" size={12} /></button>
+          </div>
         </div> : null}
         {composerSurface ? <ReadStatus state={state} retry={retry} busy={busy} /> : null}
         {taskSurface
           ? (session === undefined ? <HomeContent navigate={navigate} suggest={suggest} workspace={boundWorkspace}
               availableWorkspaces={availableWorkspaces}
-              {...(boundWorkspaceId === undefined ? {} : { boundWorkspaceId })} />
+              {...(boundWorkspaceId === undefined ? {} : { boundWorkspaceId })}
+              onSelectWorkspace={(workspaceId) => { setHomePrefillWorkspaceId(workspaceId); navigate('工作区') }} />
             : <DesktopSessionView title={session.title} execution={session.execution} lastTurnEnd={session.lastTurnEnd}
               paused={session.paused} streamBroken={session.streamBroken} messages={session.messages}
               streaming={streamingText}
@@ -1965,6 +2186,7 @@ export function DesktopPage({
                 ? { onObserve: () => runObserve(session.context.matterRef, boundWorkspace.path) }
                 : {})}
               onOpenExternal={(url) => runOpenExternal(url)}
+              onSuggest={suggest}
               {...archive} />)
           : page === '专家'
             ? <ExpertsPage />
@@ -1978,9 +2200,14 @@ export function DesktopPage({
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
                 : {})} />
           : page === '站点'
-            ? <SitesPage />
+            ? <SitesPage
+              {...(state.kind === 'read' && state.siteTemplates !== undefined ? { siteTemplates: state.siteTemplates } : {})}
+              onRefresh={async () => { refreshNow(); await new Promise((resolve) => setTimeout(resolve, 180)) }} />
           : page === '自动化'
-            ? <AutomationPage onBack={() => navigate('新任务')} />
+            ? <AutomationPage onBack={() => navigate('新任务')}
+              {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
+                ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
+                : {})} />
           : page === '移动端'
             ? <MobilePage onBack={() => navigate('新任务')} />
           : page === '运行模式'
@@ -1990,11 +2217,13 @@ export function DesktopPage({
               {...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {})}
               navigate={navigate} />
           : page === '工作区'
-            ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate} />
+            ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate}
+              {...(homePrefillWorkspaceId === undefined ? {} : { initialPrefillWorkspaceId: homePrefillWorkspaceId })} />
             : page === '搜索'
               ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} />
               : page === '账号与设置'
                 ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController} settings={settingsController}
+                  initialPane={settingsInitialPane}
                   {...(state.kind === 'read' && state.settingsLeaves !== undefined ? { leaves: state.settingsLeaves } : {})}
                   onBack={() => navigate('新任务')}
                   {...(accountRead.kind === 'read'
@@ -2017,6 +2246,11 @@ export function DesktopPage({
           })()}
           onAction={actOnSession}
           modelRoutesController={modelRoutesController}
+          onConfigureModels={() => navigate('账号与设置', 'models')}
+          {...(catalogDefault !== undefined ? { catalogDefault } : {})}
+          {...(state.kind === 'read' && state.inputSelections !== undefined ? { inputSelections: state.inputSelections } : {})}
+          {...(state.kind === 'read' && state.siteTemplates !== undefined ? { siteTemplates: state.siteTemplates } : {})}
+          {...(state.kind === 'read' && state.sessionPlanMode !== undefined ? { sessionPlanMode: state.sessionPlanMode } : {})}
           {...(session === undefined ? {} : { matterRef: session.context.matterRef })} /> : null}
       </div>
     </main>

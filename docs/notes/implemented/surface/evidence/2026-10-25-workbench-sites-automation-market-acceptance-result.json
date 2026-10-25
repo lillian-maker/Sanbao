@@ -1,0 +1,628 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.workbench-sites-automation-market-acceptance.v1",
+  "recordedBy": "apps/sage-shell/scripts/capture-workbench-sites-automation-market-visual.mjs",
+  "capturedAt": "2026-10-25T08:42:37.721Z",
+  "port": 9222,
+  "devRoot": "<HOME>/Library/Application Support/Sage Dev",
+  "main": {
+    "pid": 91105,
+    "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data",
+    "bounds": {
+      "x": 200,
+      "y": 30,
+      "width": 1270,
+      "height": 939
+    },
+    "focused": false
+  },
+  "auth": {
+    "runtime": {
+      "status": "ready"
+    },
+    "auth": {
+      "status": "signed-in"
+    },
+    "display": {
+      "theme": "system",
+      "density": "comfortable"
+    },
+    "identityFailure": null
+  },
+  "window": {
+    "innerWidth": 1270,
+    "innerHeight": 907,
+    "devicePixelRatio": 2
+  },
+  "rows": [
+    {
+      "id": "QDR.P13.create.empty",
+      "input": {
+        "observed": true,
+        "trigger": "侧栏进入工作区查看新建工作区表单"
+      },
+      "result": {
+        "observed": true,
+        "emptyDir": "未选择文件夹",
+        "icons": [
+          "方格",
+          "闪电",
+          "星标"
+        ],
+        "colors": [
+          "绿",
+          "蓝",
+          "橙"
+        ]
+      },
+      "screenshot": "sage-p13-create-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P01.home.workspace",
+      "input": {
+        "observed": true,
+        "trigger": "绑定工作区后进入新任务"
+      },
+      "result": {
+        "observed": true,
+        "chipText": "Sage 运行模式未知",
+        "sidebarWs": "Sage"
+      },
+      "screenshot": "sage-p01-home-workspace.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.O01.context.menu.open",
+      "input": {
+        "observed": true,
+        "trigger": "点击输入区“添加上下文”按钮"
+      },
+      "result": {
+        "observed": true,
+        "menuPresent": true,
+        "items": [
+          "目标",
+          "计划",
+          "站点",
+          "工作区文件",
+          "插件",
+          "技能"
+        ]
+      },
+      "screenshot": "sage-o01-context-menu-open.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P14.terminal.entry",
+      "input": {
+        "observed": true,
+        "trigger": "点击工作台顶栏“终端”入口按钮"
+      },
+      "result": {
+        "observed": true,
+        "btnPresent": true,
+        "terminalState": "no-session",
+        "note": "工作台独立终端面板尚未接通；会话内只读终端输出见当前会话的集成终端区。"
+      },
+      "screenshot": "sage-p14-terminal-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P14.sidepanel.entry",
+      "input": {
+        "observed": true,
+        "trigger": "会话顶栏点击“侧面板”按钮"
+      },
+      "result": {
+        "observed": true,
+        "btnPresent": true,
+        "pressed": "false",
+        "rail": "closed"
+      },
+      "screenshot": "sage-p14-sidepanel-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P02.search.empty",
+      "input": {
+        "observed": true,
+        "trigger": "搜索页输入查询并执行搜索"
+      },
+      "result": {
+        "observed": true,
+        "statuses": [
+          "搜索不可用（search-result-unrecognised）；没有返回任何结果。"
+        ],
+        "hits": 0
+      },
+      "screenshot": "sage-p02-search-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS01.usage.open",
+      "input": {
+        "observed": true,
+        "trigger": "点击侧栏左下角“用量”入口"
+      },
+      "result": {
+        "observed": true,
+        "dialogPresent": true,
+        "hasQuotaHeading": true,
+        "hasPackHeading": true,
+        "monitorAttr": "read"
+      },
+      "screenshot": "sage-obs01-usage-open.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P03.list.empty",
+      "input": {
+        "observed": true,
+        "trigger": "侧栏进入自动化"
+      },
+      "result": {
+        "observed": true,
+        "pagePresent": true,
+        "tabs": [
+          "自动化",
+          "模板",
+          "执行记录"
+        ],
+        "wsCount": "1"
+      },
+      "screenshot": "sage-p03-list-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P03.create.empty",
+      "input": {
+        "observed": true,
+        "trigger": "自动化 → 新建自动化"
+      },
+      "result": {
+        "observed": true,
+        "dialogPresent": true,
+        "wsPlaceholder": "可选工作区：Sage",
+        "createDisabled": true
+      },
+      "screenshot": "sage-p03-create-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS03.sites.entry",
+      "input": {
+        "observed": true,
+        "trigger": "侧栏点击“站点”进入我的站点"
+      },
+      "result": {
+        "observed": true,
+        "pagePresent": true,
+        "myTabSelected": "true",
+        "status": "站点服务未接通（sites-store-unavailable）"
+      },
+      "screenshot": "sage-obs03-sites-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS03.sites.empty",
+      "input": {
+        "observed": true,
+        "trigger": "侧栏点击“站点”进入我的站点"
+      },
+      "result": {
+        "observed": true,
+        "pagePresent": true,
+        "myTabSelected": "true",
+        "status": "站点服务未接通（sites-store-unavailable）"
+      },
+      "screenshot": "sage-obs03-sites-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS03.sites.shared.empty",
+      "input": {
+        "observed": true,
+        "trigger": "站点 → 共享给我的"
+      },
+      "result": {
+        "observed": true,
+        "sharedSelected": "true",
+        "status": "站点服务未接通（sites-store-unavailable）"
+      },
+      "screenshot": "sage-obs03-sites-shared-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS03.sites.loading",
+      "input": {
+        "observed": true,
+        "trigger": "从共享给我的切回我的站点捕获加载中"
+      },
+      "result": {
+        "observed": true,
+        "loadingAttr": "true",
+        "loadingText": "正在加载我的站点…",
+        "settledAfterLoad": true
+      },
+      "screenshot": "sage-obs03-sites-loading.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.market.plugins.default",
+      "input": {
+        "observed": true,
+        "trigger": "扩展管理 → 市场（插件默认页）"
+      },
+      "result": {
+        "observed": true,
+        "h1": "发现 Plugins",
+        "countAttr": "0"
+      },
+      "screenshot": "sage-p04-market-plugins-default.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.market.skills.default",
+      "input": {
+        "observed": true,
+        "trigger": "扩展市场 → 技能默认页"
+      },
+      "result": {
+        "observed": true,
+        "h1": "发现 Skills",
+        "countAttr": "0"
+      },
+      "screenshot": "sage-p04-market-skills-default.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.market.connectors.default",
+      "input": {
+        "observed": true,
+        "trigger": "扩展市场 → 连接器默认页"
+      },
+      "result": {
+        "observed": true,
+        "h1": "发现 Connectors",
+        "countAttr": "0"
+      },
+      "screenshot": "sage-p04-market-connectors-default.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "extensionsState": "read",
+          "matterItemsCount": 4
+        }
+      },
+      "satisfiable": true
+    }
+  ],
+  "va": {
+    "activeContextSetup": {
+      "activeState": "active",
+      "matterId": "matter:d4234b5b-7da2-4385-b007-5d34f8dacfcf"
+    },
+    "market320": {
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "theme": "light",
+      "density": "comfortable"
+    }
+  },
+  "screenshots": [
+    {
+      "name": "sage-p13-create-empty.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p01-home-workspace.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-o01-context-menu-open.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p14-terminal-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p14-sidepanel-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p02-search-empty.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs01-usage-open.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p03-list-empty.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p03-create-empty.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs03-sites-empty.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs03-sites-shared-empty.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs03-sites-loading.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-plugins-default.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-skills-default.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-connectors-default.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-market-320.png",
+      "width": 320,
+      "height": 700
+    },
+    {
+      "name": "sage-wsam-after-restart.png",
+      "width": 2560,
+      "height": 1616
+    }
+  ],
+  "restart": {
+    "performed": true,
+    "attribution": {
+      "electronPid": 91105,
+      "devDebugPid": 91092,
+      "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data"
+    },
+    "after": {
+      "workspacesState": "read",
+      "extensionsState": "read",
+      "matterItemsCount": 4
+    }
+  },
+  "assertions": [
+    {
+      "id": "p13-create-empty",
+      "ok": true,
+      "detail": "{\"emptyDir\":\"未选择文件夹\",\"icons\":[\"方格\",\"闪电\",\"星标\"],\"colors\":[\"绿\",\"蓝\",\"橙\"]}"
+    },
+    {
+      "id": "p01-home-workspace",
+      "ok": true,
+      "detail": "{\"chipText\":\"Sage 运行模式未知\",\"sidebarWs\":\"Sage\"}"
+    },
+    {
+      "id": "o01-context-menu-open",
+      "ok": true,
+      "detail": "{\"menuPresent\":true,\"items\":[\"目标\",\"计划\",\"站点\",\"工作区文件\",\"插件\",\"技能\"]}"
+    },
+    {
+      "id": "p14-terminal-entry",
+      "ok": true,
+      "detail": "{\"btnPresent\":true,\"terminalState\":\"no-session\",\"note\":\"工作台独立终端面板尚未接通；会话内只读终端输出见当前会话的集成终端区。\"}"
+    },
+    {
+      "id": "p14-sidepanel-entry",
+      "ok": true,
+      "detail": "{\"btnPresent\":true,\"pressed\":\"false\",\"rail\":\"closed\"}"
+    },
+    {
+      "id": "p02-search-empty",
+      "ok": true,
+      "detail": "{\"statuses\":[\"搜索不可用（search-result-unrecognised）；没有返回任何结果。\"],\"hits\":0}"
+    },
+    {
+      "id": "obs01-usage-open",
+      "ok": true,
+      "detail": "{\"dialogPresent\":true,\"hasQuotaHeading\":true,\"hasPackHeading\":true,\"monitorAttr\":\"read\"}"
+    },
+    {
+      "id": "p03-list-empty",
+      "ok": true,
+      "detail": "{\"pagePresent\":true,\"tabs\":[\"自动化\",\"模板\",\"执行记录\"],\"wsCount\":\"1\"}"
+    },
+    {
+      "id": "p03-create-empty",
+      "ok": true,
+      "detail": "{\"dialogPresent\":true,\"wsPlaceholder\":\"可选工作区：Sage\",\"createDisabled\":true}"
+    },
+    {
+      "id": "obs03-sites-entry-and-empty",
+      "ok": true,
+      "detail": "{\"pagePresent\":true,\"myTabSelected\":\"true\",\"status\":\"站点服务未接通（sites-store-unavailable）\"}"
+    },
+    {
+      "id": "obs03-sites-shared-empty",
+      "ok": true,
+      "detail": "{\"sharedSelected\":\"true\",\"status\":\"站点服务未接通（sites-store-unavailable）\"}"
+    },
+    {
+      "id": "obs03-sites-loading",
+      "ok": true,
+      "detail": "{\"loadingAttr\":\"true\",\"loadingText\":\"正在加载我的站点…\"}"
+    },
+    {
+      "id": "p04-market-plugins-default",
+      "ok": true,
+      "detail": "{\"h1\":\"发现 Plugins\",\"countAttr\":\"0\"}"
+    },
+    {
+      "id": "p04-market-skills-default",
+      "ok": true,
+      "detail": "{\"h1\":\"发现 Skills\",\"countAttr\":\"0\"}"
+    },
+    {
+      "id": "p04-market-connectors-default",
+      "ok": true,
+      "detail": "{\"h1\":\"发现 Connectors\",\"countAttr\":\"0\"}"
+    },
+    {
+      "id": "market-320-no-horizontal-overflow",
+      "ok": true,
+      "detail": "{\"innerWidth\":320,\"scrollWidth\":320,\"theme\":\"light\",\"density\":\"comfortable\"}"
+    },
+    {
+      "id": "restart-restores-state-and-extensions",
+      "ok": true,
+      "detail": "{\"workspacesState\":\"read\",\"extensionsState\":\"read\",\"matterItemsCount\":4}"
+    },
+    {
+      "id": "sixteen-rows-satisfiable",
+      "ok": true,
+      "detail": "QDR.P13.create.empty:true, QDR.P01.home.workspace:true, QDR.O01.context.menu.open:true, QDR.P14.terminal.entry:true, QDR.P14.sidepanel.entry:true, QDR.P02.search.empty:true, QDR.OBS01.usage.open:true, QDR.P03.list.empty:true, QDR.P03.create.empty:true, QDR.OBS03.sites.entry:true, QDR.OBS03.sites.empty:true, QDR.OBS03.sites.shared.empty:true, QDR.OBS03.sites.loading:true, QDR.P04.market.plugins.default:true, QDR.P04.market.skills.default:true, QDR.P04.market.connectors.default:true"
+    }
+  ],
+  "passed": true,
+  "finishedAt": "2026-10-25T08:42:43.993Z"
+}

@@ -49,8 +49,8 @@ async function post(path: string, body: Record<string, unknown>): Promise<unknow
 /** The closed draft-status shape: a malformed body never becomes a draft id. */
 function draftIdOf(value: unknown): string | null {
   if (!isRecord(value) || value.state !== 'unlocked' || !Array.isArray(value.drafts)) return null
-  const first = value.drafts[0]
-  return isRecord(first) && typeof first.draftId === 'string' && first.draftId !== '' ? first.draftId : null
+  const latest = value.drafts.at(-1)
+  return isRecord(latest) && typeof latest.draftId === 'string' && latest.draftId !== '' ? latest.draftId : null
 }
 
 function failureOf(value: unknown, fallback: string): { readonly code: string, readonly stage: string | null, readonly retryable: boolean | null } {

@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { ExtensionsPage } from '../../src/product/app/desktop/page.js'
-import { classifyExtensionsRead } from '../../src/product/app/desktop/extensions-controller.js'
+import { createExtensionsController, classifyExtensionsRead } from '../../src/product/app/desktop/extensions-controller.js'
 import type { ExtensionsController, ExtensionsRead } from '../../src/product/app/desktop/extensions-controller.js'
 
 beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
@@ -343,5 +343,234 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
       await click(tab(container, '连接器'))
       expect(statusNote(container).textContent, code).toBe('这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败')
     }
+  })
+
+  /**
+   * ADR-0383 D1/D2.6 re-earn for QDR.P04.installed.plugins.empty: no stubbed controller prop —
+   * the pane runs the production `createExtensionsController()`, which captures the stubbed
+   * global fetch and drives the raw wire body through `classifyExtensionsRead` into the pane.
+   * Positive: an empty plugins list renders count 0 and the observed empty copy. Negative
+   * controls: a non-empty list renders its entries (never the empty copy), and the route's real
+   * four-key refusal body renders the service sentence (never the empty copy).
+   */
+  it('drives the real store controller over a stubbed global fetch through classification into the pane (QDR.P04.installed.plugins.empty)', async () => {
+    let wire: unknown = {
+      state: 'read',
+      capturedAt: '2026-10-21T00:00:00.000Z',
+      entries: {
+        plugins: { state: 'read', items: [] },
+        skills: { state: 'unavailable', code: 'extensions-home-absent' },
+        connectors: { state: 'unavailable', code: 'extensions-home-absent' },
+        agents: { state: 'unavailable', code: 'extensions-home-absent' },
+      },
+    }
+    const fetcher = vi.fn(async (url: string) => Response.json(wire))
+    vi.stubGlobal('fetch', fetcher)
+    // Positive: the empty read reaches the pane — a real 0 with the observed empty copy.
+    const empty = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
+    expect(fetcher.mock.calls.map(([url]) => url)).toEqual(['/.sage/extensions'])
+    expect(tab(empty, '插件').textContent).toContain('0')
+    expect(empty.textContent).toContain('暂无已安装扩展')
+    expect(empty.textContent).toContain('从市场安装或本地上传的扩展会显示在这里。')
+    // Negative control 1: a non-empty read renders its entries and never the empty copy.
+    wire = {
+      state: 'read',
+      capturedAt: '2026-10-21T00:00:00.000Z',
+      entries: {
+        plugins: { state: 'read', items: [{ id: 'plugin:alpha', displayName: 'Alpha 插件', version: '1.2.0', origin: 'user' }] },
+        skills: { state: 'unavailable', code: 'extensions-home-absent' },
+        connectors: { state: 'unavailable', code: 'extensions-home-absent' },
+        agents: { state: 'unavailable', code: 'extensions-home-absent' },
+      },
+    }
+    const populated = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
+    expect(tab(populated, '插件').textContent).toContain('1')
+    expect(populated.textContent).toContain('Alpha 插件')
+    expect(populated.textContent).toContain('1.2.0')
+    expect(populated.textContent).not.toContain('暂无已安装扩展')
+    // Negative control 2: the route's named refusal (the body extensions-routes.spec pins) keeps
+    // the service sentence and the honest dash — never the plugins empty copy.
+    wire = { code: 'extensions-store-unavailable', stage: 'local-system', retryable: true, correlation: 'corr:w1-as-reearn' }
+    const refused = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
+    expect(statusNote(refused).textContent).toBe('扩展服务未接通（extensions-store-unavailable）')
+    expect(refused.textContent).not.toContain('暂无已安装扩展')
+    expect(tab(refused, '插件').textContent).toContain('—')
+  })
+
+  it('drives the real store controller over a stubbed global fetch for skills, connectors, agents, and the add menus with positive and negative controls (QDR.P04.installed.skills.empty / connectors.empty / agents.empty / plugins.add.open / skills.add.open)', async () => {
+    let wire: unknown = {
+      state: 'read',
+      capturedAt: '2026-10-25T00:00:00.000Z',
+      entries: {
+        plugins: { state: 'read', items: [] },
+        skills: { state: 'unavailable', code: 'extensions-home-absent' },
+        connectors: { state: 'unavailable', code: 'extensions-home-absent' },
+        agents: { state: 'unavailable', code: 'extensions-home-absent' },
+      },
+    }
+    const fetcher = vi.fn(async () => Response.json(wire))
+    vi.stubGlobal('fetch', fetcher)
+
+    const container = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
+    expect(fetcher).toHaveBeenCalledWith('/.sage/extensions', expect.any(Object))
+
+    // 1. QDR.P04.installed.plugins.add.open over real controller
+    await click(control(container, '添加插件'))
+    const pluginMenu = container.querySelector('[role="menu"][aria-label="插件添加菜单"]')
+    expect(pluginMenu).not.toBeNull()
+    expect(pluginMenu?.textContent).toContain('通过 Qoder 创建')
+    expect(pluginMenu?.textContent).toContain('上传 Plugin')
+
+    // 2. QDR.P04.installed.skills.empty + QDR.P04.installed.skills.add.open over real controller
+    await click(tab(container, '技能'))
+    expect(tab(container, '技能').textContent).toContain('—')
+    expect(statusNote(container).textContent).toBe('这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败')
+    await click(control(container, '添加技能'))
+    const skillMenu = container.querySelector('[role="menu"][aria-label="技能添加菜单"]')
+    expect(skillMenu).not.toBeNull()
+    expect(skillMenu?.textContent).toContain('通过 Qoder 创建')
+    expect(skillMenu?.textContent).toContain('上传 Skill')
+
+    // 3. QDR.P04.installed.connectors.empty over real controller
+    await click(tab(container, '连接器'))
+    expect(tab(container, '连接器').textContent).toContain('—')
+    expect(statusNote(container).textContent).toBe('这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败')
+
+    // 4. QDR.P04.installed.agents.empty over real controller
+    await click(tab(container, '智能体'))
+    expect(tab(container, '智能体').textContent).toContain('—')
+    expect(statusNote(container).textContent).toBe('这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败')
+
+    // Negative control: when the store route refuses with extensions-store-unavailable, none of the tabs show extensions-home-absent
+    wire = { code: 'extensions-store-unavailable', stage: 'local-system', retryable: true, correlation: 'corr:p04-neg' }
+    const refused = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
+    for (const label of ['技能', '连接器', '智能体']) {
+      await click(tab(refused, label))
+      expect(statusNote(refused).textContent).toBe('扩展服务未接通（extensions-store-unavailable）')
+      expect(statusNote(refused).textContent).not.toContain('extensions-home-absent')
+    }
+  })
+
+  it('drives the market default views (skills, plugins, connectors) over the real extensions controller with read vs unavailable negative controls (QDR.P04.market.skills.default / plugins.default / connectors.default)', async () => {
+    let wire: unknown = {
+      state: 'read',
+      capturedAt: '2026-10-25T00:00:00.000Z',
+      entries: {
+        plugins: { state: 'read', items: [] },
+        skills: { state: 'unavailable', code: 'extensions-home-absent' },
+        connectors: { state: 'unavailable', code: 'extensions-home-absent' },
+        agents: { state: 'unavailable', code: 'extensions-home-absent' },
+      },
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(wire)))
+
+    const readMarket = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
+    await click(control(readMarket, '市场'))
+    const topbar = readMarket.querySelector('[aria-label="市场工具"]')!
+    expect(topbar.getAttribute('data-installed-plugins-count')).toBe('0')
+    expect(readMarket.querySelector('h1')?.textContent).toBe('发现 Plugins')
+    await click(readMarket.querySelector('[role="tab"][aria-label="技能"]') as HTMLElement)
+    expect(readMarket.querySelector('h1')?.textContent).toBe('发现 Skills')
+    expect(readMarket.querySelector('[aria-label="市场工具"]')?.getAttribute('data-installed-plugins-count')).toBe('0')
+    await click(readMarket.querySelector('[role="tab"][aria-label="连接器"]') as HTMLElement)
+    expect(readMarket.querySelector('h1')?.textContent).toBe('发现 Connectors')
+    expect(readMarket.querySelector('[aria-label="市场工具"]')?.getAttribute('data-installed-plugins-count')).toBe('0')
+
+    // Negative control: when the extensions route refuses, data-installed-plugins-count is unverified
+    wire = { code: 'extensions-store-unavailable', stage: 'local-system', retryable: true, correlation: 'corr:mkt-neg' }
+    const unavailMarket = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
+    await click(control(unavailMarket, '市场'))
+    expect(unavailMarket.querySelector('[aria-label="市场工具"]')?.getAttribute('data-installed-plugins-count')).toBe('unverified')
+    expect(unavailMarket.querySelector('.market-snapshot-grid')).toBeNull()
+  })
+
+  it('drives the 11 market search, filter (featured/latest) and detail states over the real extensions controller with positive and negative controls (QDR.P04.market.*)', async () => {
+    const wire = {
+      state: 'read',
+      capturedAt: '2026-10-25T00:00:00.000Z',
+      entries: {
+        plugins: { state: 'read', items: [] },
+        skills: { state: 'unavailable', code: 'extensions-home-absent' },
+        connectors: { state: 'unavailable', code: 'extensions-home-absent' },
+        agents: { state: 'unavailable', code: 'extensions-home-absent' },
+      },
+    }
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json(wire)))
+
+    const container = await mount(createElement(ExtensionsPage, { controller: createExtensionsController() }))
+    await click(control(container, '市场'))
+
+    // 1. QDR.P04.market.plugins.ppt.detail
+    await click(control(container, '查看 PPT 详情'))
+    expect(container.querySelector('section[aria-label="PPT 插件详情"]')).not.toBeNull()
+    expect(container.textContent).toContain('v0.1.1')
+    expect(container.textContent).toContain('office')
+    await click(control(container, '返回插件市场'))
+
+    // 2. QDR.P04.market.plugins.superpowers.detail & 3. QDR.P04.market.plugins.superpowers.expanded
+    await click(control(container, '查看 Superpowers 详情'))
+    expect(container.querySelector('section[aria-label="Superpowers插件详情"]')).not.toBeNull()
+    expect(container.querySelectorAll('#market-plugin-skill-list .extension-detail-skill-row')).toHaveLength(6)
+    await click(control(container, '展开全部'))
+    expect(container.querySelectorAll('#market-plugin-skill-list .extension-detail-skill-row')).toHaveLength(14)
+    await click(control(container, '收起技能列表'))
+    expect(container.querySelectorAll('#market-plugin-skill-list .extension-detail-skill-row')).toHaveLength(6)
+    await click(control(container, '返回插件市场'))
+
+    // 4. QDR.P04.market.plugins.context7.detail & 5. QDR.P04.market.connectors.context7.error
+    await click(control(container, '查看 Context7 详情'))
+    expect(container.querySelector('section[aria-label="Context7插件详情"]')).not.toBeNull()
+    expect(container.textContent).toContain('context7-mcp')
+    await click(control(container, 'context7 连接器'))
+    expect(container.querySelector('section[aria-label="context7连接器读取失败"]')).not.toBeNull()
+    expect(container.textContent).toContain('暂时无法读取详情')
+    await click(control(container, '重试读取详情'))
+    expect(container.textContent).toContain('第 1 次重试')
+    await click(control(container, '返回 Context7 详情'))
+    await click(control(container, '返回插件市场'))
+
+    // Switch to Skills market
+    await click(container.querySelector('[role="tab"][aria-label="技能"]') as HTMLElement)
+
+    // 6. QDR.P04.market.skills.featured
+    const featuredBtn = [...container.querySelectorAll<HTMLButtonElement>('[aria-label="市场类别"] button')].find(b => b.textContent === '精选')!
+    await click(featuredBtn)
+    expect(featuredBtn.getAttribute('aria-pressed')).toBe('true')
+    expect(container.textContent).toContain('创建计划')
+
+    // Reset to 全部 and test 7. QDR.P04.market.skills.latest
+    const allBtn = [...container.querySelectorAll<HTMLButtonElement>('[aria-label="市场类别"] button')].find(b => b.textContent === '全部')!
+    await click(allBtn)
+    const latestBtn = [...container.querySelectorAll<HTMLButtonElement>('[aria-label="市场排序"] button')].find(b => b.textContent === '最新')!
+    await click(latestBtn)
+    expect(latestBtn.getAttribute('aria-pressed')).toBe('true')
+    expect(container.textContent).toContain('夸克｜图片转 Excel')
+    const hotBtn = [...container.querySelectorAll<HTMLButtonElement>('[aria-label="市场排序"] button')].find(b => b.textContent === '热门')!
+    await click(hotBtn)
+
+    // 8. QDR.P04.market.skills.search.match & 9. QDR.P04.market.skills.search.empty
+    const search = container.querySelector<HTMLInputElement>('input[aria-label="搜索市场"]')!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, '深入研究')
+    await act(async () => { search.dispatchEvent(new Event('input', { bubbles: true })) })
+    expect(container.querySelectorAll('.market-snapshot-card')).toHaveLength(1)
+    expect(container.textContent).toContain('深入研究')
+
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'sanbao-fixture-no-match-20260921')
+    await act(async () => { search.dispatchEvent(new Event('input', { bubbles: true })) })
+    expect(container.querySelector('[aria-label="没有匹配的扩展"]')).not.toBeNull()
+    await click(control(container, '清空市场搜索'))
+
+    // 10. QDR.P04.market.skills.deep-research.detail
+    await click(control(container, '查看 深入研究 详情'))
+    expect(container.querySelector('section[aria-label="深入研究技能详情"]')).not.toBeNull()
+    expect(container.textContent).toContain('Decision Tree')
+    await click(control(container, '返回技能市场'))
+
+    // 11. QDR.P04.market.connectors.github.detail
+    await click(container.querySelector('[role="tab"][aria-label="连接器"]') as HTMLElement)
+    await click(control(container, '查看 GitHub 详情'))
+    expect(container.querySelector('section[aria-label="GitHub连接器详情"]')).not.toBeNull()
+    expect(container.textContent).toContain('https://api.githubcopilot.com/mcp/')
+    await click(control(container, '返回连接器市场'))
   })
 })

@@ -31,7 +31,72 @@ export type DesktopRead =
       readonly drafts?: DesktopDrafts
       /** Ticket 027: the matter edit-draft shelf. Main already scopes it to the active matter. */
       readonly editDrafts?: DesktopEditDraftSlot
+      /** Ticket 038 (W5 O02): the input-area skill/plugin projection behind the 技能/插件 submenus. */
+      readonly inputSelections?: DesktopInputSelections
+      /** Ticket 039 (W5 O02): the plan/goal collaboration mode's cropped projection. */
+      readonly sessionPlanMode?: DesktopSessionPlanMode
+      /** Ticket 040 (W5 O02): the site starting-template catalog behind the 站点起步模板 panel. */
+      readonly siteTemplates?: DesktopSiteTemplates
     }
+
+/** Ticket 038: one mounted skill as the desktop renders it — display facts only; selection is a
+ *  per-request reference, never an enablement write. */
+export interface DesktopInputSkill {
+  readonly name: string
+  readonly description: string | null
+  readonly source: string | null
+  readonly provider: string | null
+  readonly userInvocable: boolean
+  readonly modelInvocable: boolean
+}
+
+/** Ticket 038: one mounted plugin row (identity + optional version/digest). */
+export interface DesktopInputPlugin {
+  readonly identity: string
+  readonly version: string | null
+  readonly digestShort: string | null
+}
+
+export interface DesktopInputSelected {
+  readonly kind: 'skill' | 'plugin'
+  readonly ref: string
+}
+
+/** Ticket 038: the read-only skill/plugin projection. `unavailable` keeps the named code — an
+ *  absent provider is never shown as an empty catalog. */
+export interface DesktopInputSelections {
+  readonly state: 'read' | 'unavailable'
+  readonly skills: readonly DesktopInputSkill[]
+  /** Set when skill discovery was incomplete — explicitly NOT a claim that any skill is gone. */
+  readonly skillsNote: string | null
+  readonly plugins: readonly DesktopInputPlugin[]
+  readonly pluginsNote: string | null
+  readonly selected: readonly DesktopInputSelected[]
+  readonly code: string | null
+  readonly at: string | null
+}
+
+/** Ticket 039: the plan/goal mode as the service projects it. `active === null` when not read —
+ *  never a manufactured default. */
+export type DesktopSessionPlanMode =
+  | { readonly state: 'read'; readonly reason: null; readonly active: boolean; readonly pending: boolean }
+  | { readonly state: 'no-session'; readonly reason: null; readonly active: null; readonly pending: false }
+  | { readonly state: 'unavailable'; readonly reason: string; readonly active: null; readonly pending: false }
+
+/** Ticket 040: one catalog entry — read-only; the prompt text stays main-side unless carried. */
+export interface DesktopSiteTemplate {
+  readonly templateId: string
+  readonly name: string
+  readonly source: string
+  readonly version: string
+  readonly prompt: string | null
+}
+
+/** Ticket 040: the site-template catalog read. `unavailable` names its reason; an empty list is
+ *  only ever a real empty catalog, never a not-wired note. */
+export type DesktopSiteTemplates =
+  | { readonly state: 'read'; readonly reason: null; readonly entries: readonly DesktopSiteTemplate[] }
+  | { readonly state: 'unavailable'; readonly reason: string; readonly entries: readonly [] }
 
 /** ADR-0312: one settings leaf as the desktop renders it — title + honest state + where the fact
  *  comes from. No write entry exists (the machine offers none). */
@@ -427,6 +492,109 @@ function parseActiveContext(value: unknown): DesktopActiveContext | null {
   return { state, contextGeneration, matterId, revisionId, workspaceRef, frameGeneration }
 }
 
+// W5 O02 slot parsers (Tickets 038/039/040): closed-world like the other slots — a malformed
+// slot is omitted from the read instead of failing the whole projection.
+function parseInputSkill(value: unknown): DesktopInputSkill | null {
+  if (!isRecord(value)) return null
+  const { name, description, source, provider, userInvocable, modelInvocable } = value
+  return typeof name === 'string' && name !== ''
+    && (description === null || typeof description === 'string')
+    && (source === null || typeof source === 'string')
+    && (provider === null || typeof provider === 'string')
+    && typeof userInvocable === 'boolean' && typeof modelInvocable === 'boolean'
+    ? { name, description, source, provider, userInvocable, modelInvocable }
+    : null
+}
+
+function parseInputPlugin(value: unknown): DesktopInputPlugin | null {
+  if (!isRecord(value)) return null
+  const { identity, version, digestShort } = value
+  return typeof identity === 'string' && identity !== ''
+    && (version === null || typeof version === 'string')
+    && (digestShort === null || typeof digestShort === 'string')
+    ? { identity, version, digestShort }
+    : null
+}
+
+function parseInputSelections(value: unknown): DesktopInputSelections | null {
+  if (!isRecord(value) || (value.state !== 'read' && value.state !== 'unavailable')) return null
+  if (!Array.isArray(value.skills) || !Array.isArray(value.plugins) || !Array.isArray(value.selected)) return null
+  if ((value.skillsNote !== null && typeof value.skillsNote !== 'string')
+    || (value.pluginsNote !== null && typeof value.pluginsNote !== 'string')
+    || (value.code !== null && typeof value.code !== 'string')
+    || (value.at !== null && typeof value.at !== 'string')) return null
+  const skills: DesktopInputSkill[] = []
+  for (const candidate of value.skills) {
+    const skill = parseInputSkill(candidate)
+    if (skill === null) return null
+    skills.push(skill)
+  }
+  const plugins: DesktopInputPlugin[] = []
+  for (const candidate of value.plugins) {
+    const plugin = parseInputPlugin(candidate)
+    if (plugin === null) return null
+    plugins.push(plugin)
+  }
+  const selected: DesktopInputSelected[] = []
+  for (const candidate of value.selected) {
+    if (!isRecord(candidate)
+      || (candidate.kind !== 'skill' && candidate.kind !== 'plugin')
+      || typeof candidate.ref !== 'string' || candidate.ref === '') return null
+    selected.push({ kind: candidate.kind, ref: candidate.ref })
+  }
+  return {
+    state: value.state, skills, skillsNote: value.skillsNote, plugins,
+    pluginsNote: value.pluginsNote, selected, code: value.code, at: value.at,
+  }
+}
+
+function parseSessionPlanMode(value: unknown): DesktopSessionPlanMode | null {
+  if (!isRecord(value)) return null
+  if (value.state === 'unavailable') {
+    return typeof value.reason === 'string' && value.reason !== ''
+      && value.active === null && value.pending === false
+      ? { state: 'unavailable', reason: value.reason, active: null, pending: false }
+      : null
+  }
+  if (value.state === 'no-session') {
+    return value.reason === null && value.active === null && value.pending === false
+      ? { state: 'no-session', reason: null, active: null, pending: false }
+      : null
+  }
+  if (value.state !== 'read' || value.reason !== null
+    || typeof value.active !== 'boolean' || typeof value.pending !== 'boolean') return null
+  return { state: 'read', reason: null, active: value.active, pending: value.pending }
+}
+
+function parseSiteTemplate(value: unknown): DesktopSiteTemplate | null {
+  if (!isRecord(value)) return null
+  const { templateId, name, source, version, prompt } = value
+  return typeof templateId === 'string' && templateId !== ''
+    && typeof name === 'string' && name !== ''
+    && typeof source === 'string' && source !== ''
+    && typeof version === 'string' && version !== ''
+    && (prompt === null || typeof prompt === 'string')
+    ? { templateId, name, source, version, prompt }
+    : null
+}
+
+function parseSiteTemplates(value: unknown): DesktopSiteTemplates | null {
+  if (!isRecord(value) || (value.state !== 'read' && value.state !== 'unavailable')) return null
+  if (value.state === 'unavailable') {
+    return typeof value.reason === 'string' && value.reason !== '' && Array.isArray(value.entries) && value.entries.length === 0
+      ? { state: 'unavailable', reason: value.reason, entries: [] }
+      : null
+  }
+  if (value.reason !== null || !Array.isArray(value.entries)) return null
+  const entries: DesktopSiteTemplate[] = []
+  for (const candidate of value.entries) {
+    const entry = parseSiteTemplate(candidate)
+    if (entry === null) return null
+    entries.push(entry)
+  }
+  return { state: 'read', reason: null, entries }
+}
+
 export function classifyDesktopState(input: unknown): DesktopRead {
   if (!isRecord(input)) return { kind: 'unavailable' }
   if (typeof input.code === 'string' && READ_DENIALS.has(input.code)
@@ -456,6 +624,9 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const matterGroups = parseMatterGroups(input.matterGroups)
   const drafts = parseDrafts(input.draft)
   const editDrafts = parseEditDraftSlot(input.editDrafts)
+  const inputSelections = parseInputSelections(input.inputSelections)
+  const sessionPlanMode = parseSessionPlanMode(input.sessionPlanMode)
+  const siteTemplates = parseSiteTemplates(input.siteTemplates)
   const readout = isRecord(input.readout) ? input.readout : null
   const readoutKnowledge = parseReadoutKnowledge(readout === null ? null : readout.knowledge)
   return {
@@ -474,6 +645,9 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(matterGroups === null ? {} : { matterGroups }),
     ...(drafts === null ? {} : { drafts }),
     ...(editDrafts === null ? {} : { editDrafts }),
+    ...(inputSelections === null ? {} : { inputSelections }),
+    ...(sessionPlanMode === null ? {} : { sessionPlanMode }),
+    ...(siteTemplates === null ? {} : { siteTemplates }),
   }
 }
 

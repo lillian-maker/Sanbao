@@ -6,12 +6,22 @@
  * value the voice pane consumes), reads the general family read-only, and saves one closed voice
  * patch through the family route. The general family has no save path.
  */
-import { readGeneralSettingsValues, type GeneralSettingsValues } from '../../../appservice/contracts.js'
+import {
+  parseVoiceSettingsPatch,
+  readGeneralSettingsValues,
+  readVoiceSettingsValues,
+  type GeneralSettingsValues,
+  type VoiceSettingsValues,
+} from '../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SETTINGS_PATH } from '../../contracts.js'
 
 export interface SettingsVoiceState {
   readonly correctionWords: readonly string[]
   readonly general: GeneralSettingsValues
+  readonly inputDevice?: string
+  readonly speakVoice?: string
+  readonly speakSpeed?: 'slow' | 'normal' | 'fast'
+  readonly recordingMaxMinutes?: number
 }
 
 export type SettingsRead =
@@ -79,9 +89,17 @@ export function classifySettingsRead(input: unknown): SettingsRead {
   // The general family is read-only. A payload from before it existed falls back to the family's
   // own defaults through the shared reader — this reader never restates the key table.
   const general = isRecord(families) ? families.general : undefined
+  const parsedVoice = readVoiceSettingsValues(voice)
   return {
     kind: 'read',
-    value: { correctionWords: [...words] as string[], general: readGeneralSettingsValues(general) },
+    value: {
+      correctionWords: [...words] as string[],
+      general: readGeneralSettingsValues(general),
+      inputDevice: parsedVoice.inputDevice,
+      speakVoice: parsedVoice.speakVoice,
+      speakSpeed: parsedVoice.speakSpeed,
+      recordingMaxMinutes: parsedVoice.recordingMaxMinutes,
+    },
     savedAt,
   }
 }
@@ -103,13 +121,8 @@ export async function readSettings(
   }
 }
 
-function normalizePatch(patch: Partial<SettingsVoiceState>): { readonly correctionWords: readonly string[] } | null {
-  if (!isRecord(patch)) return null
-  const keys = Object.keys(patch)
-  if (keys.length !== 1 || keys[0] !== 'correctionWords') return null
-  const words = patch.correctionWords
-  if (!Array.isArray(words) || !words.every(word => typeof word === 'string' && word.length > 0)) return null
-  return { correctionWords: words }
+function normalizePatch(patch: Partial<SettingsVoiceState>): Partial<VoiceSettingsValues> | null {
+  return parseVoiceSettingsPatch(patch) ?? null
 }
 
 async function postSettingsPatch(

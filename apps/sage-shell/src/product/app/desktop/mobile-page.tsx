@@ -1,9 +1,24 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
+import type { SettingsController } from './settings-controller.js'
 
 /** Qoder 0.4.4 观测结构：移动端页面本体（assets/qoder-reference/screenshots/base-20261013/settings-mobile-mint-light-1270x919.png）。
  *  同时服务首页右上「下载移动端」入口与设置侧栏「移动端」子页（单一实现家）。
  *  严格遵守 zero-fabrication：不伪造二维码、外部下载链接或配对状态；开关保持禁用并带具名未接通说明。 */
-export function MobilePage({ onBack }: { readonly onBack?: () => void }): ReactNode {
+export function MobilePage({ onBack, settings }: { readonly onBack?: () => void; readonly settings?: SettingsController }): ReactNode {
+  const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
+  useEffect(() => {
+    if (settings === undefined) return
+    const unsubscribe = settings.subscribe((snapshot) => {
+      setReadKind(snapshot.read.kind === 'read' ? 'read' : 'unavailable')
+    })
+    void settings.refresh()
+    return unsubscribe
+  }, [settings])
+  const remoteNote = settings === undefined
+    ? '尚未接通：本机未采集远程控制开关的保存与设备授权。'
+    : readKind === 'read'
+      ? '本机设置已读取；尚未接通远程控制开关的保存与设备授权。'
+      : '本机设置读取不可用；尚未接通远程控制开关的保存与设备授权。'
   return <section className="mobile-page" aria-label="移动端">
     <header className="mobile-header">
       <div>
@@ -20,7 +35,7 @@ export function MobilePage({ onBack }: { readonly onBack?: () => void }): ReactN
     </section>
     <section className="mobile-card" aria-label="启用远程控制">
       <h2>启用远程控制 · 尚未接通</h2>
-      <p className="page-note">尚未接通：本机未采集远程控制开关的保存与设备授权。</p>
+      <p className="page-note">{remoteNote}</p>
       <div className="mobile-switch-row">
         <div>
           <strong>允许移动端控制此设备</strong>

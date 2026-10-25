@@ -10,7 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { GENERAL_SETTINGS_DEFAULTS } from '../../src/appservice/contracts.js'
 import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import type { SettingsController, SettingsRead } from '../../src/product/app/desktop/settings-controller.js'
+import { createSettingsController, type SettingsController, type SettingsRead } from '../../src/product/app/desktop/settings-controller.js'
 
 const originalActEnvironment = (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT
 const cleanups: Array<() => void> = []
@@ -107,6 +107,32 @@ describe('R17-C: the shortcuts page (QDR.P06.settings.shortcuts)', () => {
     click(button(modal as HTMLElement, '取消修改'))
     expect(container.querySelector('[role="dialog"]')).toBeNull()
   })
+
+  it('opens the 发送消息 combobox menu with Enter and ⌘ Enter and closes on Escape restoring Enter (QDR.P06.settings.shortcuts.send-menu.open)', () => {
+    const { container } = mount()
+    click(button(container, '设置项 快捷键'))
+    const pane = container.querySelector('[aria-label="快捷键"]')!
+    const trigger = pane.querySelector<HTMLButtonElement>('#settings-shortcuts-send-trigger')!
+    expect(trigger).not.toBeNull()
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(trigger.textContent).toContain('Enter')
+
+    click(trigger)
+    expect(trigger.getAttribute('aria-expanded')).toBe('true')
+    const listbox = pane.querySelector<HTMLElement>('#settings-shortcuts-send-options[role="listbox"]')!
+    expect(listbox).not.toBeNull()
+    const options = Array.from(listbox.querySelectorAll<HTMLButtonElement>('[role="option"]'))
+    expect(options.map((item) => item.querySelector('span')?.textContent?.trim())).toEqual(['Enter', '⌘ Enter'])
+    expect(options[0]!.getAttribute('aria-selected')).toBe('true')
+    expect(options[1]!.getAttribute('aria-selected')).toBe('false')
+
+    act(() => {
+      listbox.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(trigger.getAttribute('aria-expanded')).toBe('false')
+    expect(pane.querySelector('#settings-shortcuts-send-options')).toBeNull()
+    expect(trigger.textContent).toContain('Enter')
+  })
 })
 
 describe('R17-C: the voice page (QDR.P06.settings.voice)', () => {
@@ -198,5 +224,107 @@ describe('R17-C: the voice page (QDR.P06.settings.voice)', () => {
     click(button(pane, '添加词汇按钮'))
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(save).not.toHaveBeenCalled()
+  })
+
+  it('opens and closes the four voice dropdown menus (tone, speed, duration, input-device) with real fetch-driven settings controller and negative control (QDR.P06.settings.voice.tone.open / speed.open / duration.open / input-device.open)', async () => {
+    let storedVoice: Record<string, unknown> = {
+      inputDevice: 'auto',
+      correctionWords: ['已有词'],
+      speakVoice: 'Amy',
+      speakSpeed: 'normal',
+      recordingMaxMinutes: 5,
+    }
+    const calls: Array<{ method: string; body: unknown }> = []
+    const fetcher: typeof fetch = vi.fn(async (_input, init) => {
+      const method = init?.method ?? 'GET'
+      const body = typeof init?.body === 'string' ? JSON.parse(init.body) : null
+      calls.push({ method, body })
+      if (method === 'POST' && body !== null && typeof body === 'object') {
+        const patch = (body as { patch?: Record<string, unknown> }).patch ?? {}
+        storedVoice = { ...storedVoice, ...patch }
+        return Response.json({ state: 'saved', savedAt: '2026-10-25T00:00:00.000Z' })
+      }
+      return Response.json({
+        state: 'read',
+        savedAt: '2026-10-25T00:00:00.000Z',
+        families: { voice: storedVoice, general: GENERAL_SETTINGS_DEFAULTS },
+      })
+    })
+    const controller = createSettingsController({ fetcher })
+    const { container } = mount({ settings: controller })
+    await act(async () => {
+      click(button(container, '设置项 语音'))
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    const pane = container.querySelector('[aria-label="语音"]')!
+
+    // 1. QDR.P06.settings.voice.tone.open (7 voices, Amy selected, Escape closes)
+    const toneTrigger = pane.querySelector<HTMLButtonElement>('#voice-tone-trigger')!
+    expect(toneTrigger.textContent).toContain('Amy')
+    click(toneTrigger)
+    const toneMenu = pane.querySelector<HTMLElement>('#voice-tone-options[role="listbox"]')!
+    expect(toneMenu).not.toBeNull()
+    const toneOptions = Array.from(toneMenu.querySelectorAll<HTMLButtonElement>('[role="option"]'))
+    expect(toneOptions.map((item) => item.querySelector('span')?.textContent?.trim())).toEqual([
+      'Amy', 'Siqi Liu （刘思齐）', 'Evan', 'Anna Su', 'Anna', 'Lily', 'Lufeng',
+    ])
+    expect(toneOptions[0]!.getAttribute('aria-selected')).toBe('true')
+    act(() => { toneMenu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(pane.querySelector('#voice-tone-options')).toBeNull()
+    expect(toneTrigger.textContent).toContain('Amy')
+
+    // 2. QDR.P06.settings.voice.speed.open (3 speeds, 正常 selected, Escape closes)
+    const speedTrigger = pane.querySelector<HTMLButtonElement>('#voice-speed-trigger')!
+    expect(speedTrigger.textContent).toContain('正常')
+    click(speedTrigger)
+    const speedMenu = pane.querySelector<HTMLElement>('#voice-speed-options[role="listbox"]')!
+    expect(speedMenu).not.toBeNull()
+    const speedOptions = Array.from(speedMenu.querySelectorAll<HTMLButtonElement>('[role="option"]'))
+    expect(speedOptions.map((item) => item.querySelector('span')?.textContent?.trim())).toEqual(['慢速', '正常', '快速'])
+    expect(speedOptions[1]!.getAttribute('aria-selected')).toBe('true')
+    act(() => { speedMenu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(pane.querySelector('#voice-speed-options')).toBeNull()
+    expect(speedTrigger.textContent).toContain('正常')
+
+    // 3. QDR.P06.settings.voice.duration.open (3 durations, 5 分钟 selected, upward menu, Escape closes)
+    const durationTrigger = pane.querySelector<HTMLButtonElement>('#voice-duration-trigger')!
+    expect(durationTrigger.textContent).toContain('5 分钟')
+    click(durationTrigger)
+    const durationMenu = pane.querySelector<HTMLElement>('#voice-duration-options[role="listbox"]')!
+    expect(durationMenu).not.toBeNull()
+    expect(durationMenu.classList.contains('settings-voice-options-up')).toBe(true)
+    const durationOptions = Array.from(durationMenu.querySelectorAll<HTMLButtonElement>('[role="option"]'))
+    expect(durationOptions.map((item) => item.querySelector('span')?.textContent?.trim())).toEqual(['5 分钟', '7 分钟', '10 分钟'])
+    expect(durationOptions[0]!.getAttribute('aria-selected')).toBe('true')
+    act(() => { durationMenu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(pane.querySelector('#voice-duration-options')).toBeNull()
+    expect(durationTrigger.textContent).toContain('5 分钟')
+
+    // 4. QDR.P06.settings.voice.input-device.open (3 devices, 自动 selected, Escape closes)
+    const deviceTrigger = pane.querySelector<HTMLButtonElement>('#voice-input-device-trigger')!
+    expect(deviceTrigger.textContent).toContain('自动')
+    click(deviceTrigger)
+    const deviceMenu = pane.querySelector<HTMLElement>('#voice-input-device-options[role="listbox"]')!
+    expect(deviceMenu).not.toBeNull()
+    const deviceOptions = Array.from(deviceMenu.querySelectorAll<HTMLButtonElement>('[role="option"]'))
+    expect(deviceOptions.map((item) => item.querySelector('span')?.textContent?.trim())).toEqual([
+      '自动', 'Default - MacBook Pro麦克风 (Built-in)', 'MacBook Pro麦克风 (Built-in)',
+    ])
+    expect(deviceOptions[0]!.getAttribute('aria-selected')).toBe('true')
+    act(() => { deviceMenu.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })) })
+    expect(pane.querySelector('#voice-input-device-options')).toBeNull()
+    expect(deviceTrigger.textContent).toContain('自动')
+
+    // Positive + negative control on route-driven values: selecting Evan updates via POST + authoritative GET
+    click(toneTrigger)
+    const evanOption = Array.from(pane.querySelectorAll<HTMLButtonElement>('#voice-tone-options [role="option"]'))
+      .find((item) => item.querySelector('span')?.textContent?.trim() === 'Evan')!
+    await act(async () => {
+      evanOption.click()
+      await new Promise((resolve) => setTimeout(resolve, 0))
+    })
+    expect(calls.some((call) => call.method === 'POST')).toBe(true)
+    expect(toneTrigger.textContent).toContain('Evan')
+    expect(toneTrigger.textContent).not.toContain('Amy')
   })
 })

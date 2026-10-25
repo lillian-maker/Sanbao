@@ -474,4 +474,136 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     const receipts = [...page.querySelectorAll('[role="status"]')]
     expect(receipts.at(-1)?.textContent).toContain('生成知识卡片尚未接通')
   })
+
+  it('drives Sites, Automation, Usage, Search, Home Workspace, Workspace Create, Context Menu and Terminal/Sidepanel over stubbed global fetch with positive and negative controls (QDR.OBS03.sites.* / QDR.P03.* / QDR.OBS01.usage.open / QDR.P02.search.empty / QDR.P01.home.workspace / QDR.P13.create.* / QDR.O01.context.menu.open / QDR.P14.*)', async () => {
+    const basePayload = desktopSessionPayload()
+    let wire: unknown = {
+      ...basePayload,
+      siteTemplates: {
+        state: 'read',
+        reason: null,
+        entries: [{ templateId: 'tpl:1', name: 'Orbit', source: 'builtin', version: '1.0.0', prompt: null }],
+      },
+      terminal: {
+        state: 'read',
+        reason: null,
+        terminals: [{ terminalId: 'term:1', name: 'build', type: 'shell', status: { kind: 'running' } }],
+      },
+    }
+
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === '/.sage/state') return Response.json(wire)
+      if (url === '/.sage/search') {
+        return Response.json({
+          state: 'read',
+          query: 'no-hit',
+          matters: [],
+          sessions: { state: 'available', items: [], hasMore: false },
+        })
+      }
+      if (url === '/.sage/workspace/adopt') {
+        return Response.json({ state: 'adopted', workspaceId: 'workspace:two', path: '/tmp/example-dir', title: '示例目录' })
+      }
+      return Response.json({ state: 'unavailable', code: 'stub-unwired' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(createElement(DesktopPage, {
+        readBootstrap: unavailableBootstrap,
+        preferencesController: inertPreferencesController,
+      }))
+    })
+    cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
+
+    // 1. QDR.P14.terminal.entry + QDR.P14.sidepanel.entry + QDR.O01.context.menu.open
+    const termBtn = control(container, '终端')
+    expect(termBtn.getAttribute('data-terminal-state')).toBe('read')
+    await click(termBtn)
+    expect(container.textContent).toContain('当前会话已记录 1 个只读终端输出')
+    const sideBtn = control(container, '侧面板')
+    expect(sideBtn.getAttribute('aria-pressed')).toBe('true')
+    await click(sideBtn)
+    expect(sideBtn.getAttribute('aria-pressed')).toBe('false')
+    await click(control(container, '添加上下文'))
+    expect(container.querySelector('[role="menu"][aria-label="上下文类型"]')).not.toBeNull()
+    await click(control(container, '添加上下文'))
+
+    // 2. QDR.OBS03.sites.entry / empty / shared.empty / loading
+    await click(control(container, '站点'))
+    const sitesPage = section(container, '站点')
+    expect(sitesPage.textContent).toContain('起步模板目录已读取（1 项）')
+    await click(control(sitesPage, '共享给我的'))
+    expect(sitesPage.querySelector('[role="tab"][aria-label="共享给我的"]')?.getAttribute('aria-selected')).toBe('true')
+    await act(async () => {
+      control(sitesPage, '我的站点').click()
+    })
+    expect(sitesPage.getAttribute('data-sites-loading')).toBe('true')
+    expect(sitesPage.querySelector('.sites-loading')?.textContent).toContain('正在加载我的站点…')
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 220)) })
+    expect(sitesPage.getAttribute('data-sites-loading')).toBe('false')
+
+    // 3. QDR.P03.list.empty / create.empty
+    await click(control(container, '自动化'))
+    const autoPage = section(container, '自动化')
+    expect(autoPage.getAttribute('data-automation-workspaces')).toBe('1')
+    expect(autoPage.textContent).toContain('已读取可用工作区：1 个')
+    await click(control(autoPage, '新建自动化'))
+    const autoDialog = autoPage.querySelector('[role="dialog"][aria-label="新建自动化"]')!
+    expect(autoDialog.querySelector<HTMLInputElement>('input[aria-label="工作区"]')?.placeholder).toBe('可选工作区：工作区')
+    await click(control(autoDialog as HTMLElement, '取消'))
+
+    // 4. QDR.OBS01.usage.open
+    await click(control(container, '用量'))
+    const usageDialog = container.querySelector('[role="dialog"][aria-label="用量"]')!
+    expect(usageDialog.getAttribute('data-usage-monitor')).toBe('read')
+    expect(usageDialog.textContent).toContain('运行监控已读（记录 2 条）')
+    await click(control(container, '用量'))
+
+    // 5. QDR.P02.search.empty
+    await click(control(container, '搜索'))
+    const searchArea = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="搜索查询"]')!
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(searchArea, 'no-hit')
+    await act(async () => { searchArea.dispatchEvent(new Event('input', { bubbles: true })) })
+    await click(control(container, '执行搜索'))
+    expect(container.textContent).toContain('没有事项命中。')
+    expect(container.textContent).toContain('没有会话命中。')
+
+    // 6. QDR.P13.create.empty / create.ready
+    await click(control(container, '工作区'))
+    const wsPage = section(container, '工作区')
+    expect(wsPage.textContent).toContain('未选择文件夹')
+    await click(control(wsPage, '选择文件夹'))
+    expect(wsPage.textContent).toContain('示例目录')
+    expect(wsPage.querySelector('[aria-label="主要"]')?.textContent).toBe('主要')
+
+    // Negative control: when state slots are unavailable, none of the read-only indicators appear
+    wire = {
+      ...basePayload,
+      sessionChannel: { ...basePayload.sessionChannel, state: 'unavailable' },
+      workspaces: { source: 'workspace-follow', state: 'unavailable', reason: 'not-read', entries: [], order: [], archivedSessions: 0, frames: 0, unapplied: 0 },
+      siteTemplates: { state: 'unavailable', reason: 'site-templates-provider-unavailable', entries: [] },
+      runMonitor: { state: 'unavailable', steps: { state: 'unavailable', lastTurnEnd: null, observedRecords: 0, reason: 'monitor-not-read' }, axes: [] },
+    }
+    const negContainer = document.createElement('div')
+    document.body.append(negContainer)
+    const negRoot = createRoot(negContainer)
+    await act(async () => {
+      negRoot.render(createElement(DesktopPage, {
+        readBootstrap: unavailableBootstrap,
+        preferencesController: inertPreferencesController,
+      }))
+    })
+    cleanups.push(() => { act(() => { negRoot.unmount() }); negContainer.remove() })
+    expect(negContainer.querySelector('[aria-label="工作区状态未知"]')).not.toBeNull()
+    await click(control(negContainer, '站点'))
+    expect(negContainer.textContent).not.toContain('起步模板目录已读取')
+    await click(control(negContainer, '自动化'))
+    expect(negContainer.querySelector('section[aria-label="自动化"]')?.getAttribute('data-automation-workspaces')).toBe('unverified')
+    await click(control(negContainer, '用量'))
+    expect(negContainer.querySelector('[role="dialog"][aria-label="用量"]')?.getAttribute('data-usage-monitor')).toBe('unavailable')
+  })
 })

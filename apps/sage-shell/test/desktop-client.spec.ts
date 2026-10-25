@@ -46,6 +46,9 @@ describe('desktop service response classification', () => {
       // The edit-draft shelf rides the state read too. Main scopes it to the active matter,
       // so `unavailable` here means "no matter selected or no port", never "no drafts".
       editDrafts: { state: 'unavailable', drafts: [] },
+      inputSelections: { state: 'unavailable', skills: [], skillsNote: null, plugins: [], pluginsNote: null, selected: [], code: 'input-selections-unavailable', at: null },
+      sessionPlanMode: { state: 'unavailable', reason: 'plan-mode-provider-unavailable', active: null, pending: false },
+      siteTemplates: { state: 'unavailable', reason: 'site-templates-provider-unavailable', entries: [] },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       monitor: {
         state: 'unavailable',
@@ -263,6 +266,9 @@ describe('desktop service response classification', () => {
       // The edit-draft shelf rides the state read too. Main scopes it to the active matter,
       // so `unavailable` here means "no matter selected or no port", never "no drafts".
       editDrafts: { state: 'unavailable', drafts: [] },
+      inputSelections: { state: 'unavailable', skills: [], skillsNote: null, plugins: [], pluginsNote: null, selected: [], code: 'input-selections-unavailable', at: null },
+      sessionPlanMode: { state: 'unavailable', reason: 'plan-mode-provider-unavailable', active: null, pending: false },
+      siteTemplates: { state: 'unavailable', reason: 'site-templates-provider-unavailable', entries: [] },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       monitor: {
         state: 'unavailable',

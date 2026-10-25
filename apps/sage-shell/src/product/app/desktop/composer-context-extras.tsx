@@ -1,0 +1,125 @@
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+
+import { Icon } from './icons.js'
+import type { DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
+
+/**
+ * W5 O02 composer context extras (QDR.O02.goal.mode.active / plan.mode.active /
+ * sites.templates.open): the chips and the 站点起步模板 panel live here so `page.tsx` keeps
+ * owning only the wiring. Anatomy follows the observed product (batch05 QB5-01..03) and the
+ * prototype's ComposerContextExtras.tsx; every state the service does not answer is named, never
+ * fabricated.
+ */
+
+/** The observed 落地页 catalog (sanbao ComposerContextExtras.tsx:4-9): names only, original
+ *  placeholders — the other five categories were never observed, so they say so. */
+const LANDING_TEMPLATES: readonly (readonly [name: string, description: string])[] = [
+  ['数字粒子', '企业官网'], ['Orbit', 'SaaS 产品官网'], ['山间来信', '咖啡馆'],
+  ['Lattice', 'AI 产品官网'], ['Meridian', 'AI 研究官网'], ['Korva', '电商产品详情'],
+  ['Popcorn', '产品营销卡片'], ['Signal Conference', '活动大会'],
+  ['Maison Aubel', '餐厅预约'], ['Wander', '旅行目的地'],
+]
+const TEMPLATE_CATEGORIES = ['落地页', '作品集', '博客与内容', '数据看板', '内部工具', '其他'] as const
+
+export function SiteTemplatesPanel({ catalog, onCollapse }: {
+  /** The `siteTemplates` slot of `GET /.sage/state`; absent = the projection was not carried. */
+  readonly catalog?: DesktopSiteTemplates
+  readonly onCollapse: () => void
+}): ReactNode {
+  const [category, setCategory] = useState<string>('落地页')
+  const tabsRef = useRef<HTMLDivElement>(null)
+  const selectCategory = (value: string) => setCategory(value)
+  const tabKeys = (event: ReactKeyboardEvent) => {
+    if (event.nativeEvent.isComposing || !['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) return
+    event.preventDefault()
+    const current = TEMPLATE_CATEGORIES.indexOf(category as (typeof TEMPLATE_CATEGORIES)[number])
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? TEMPLATE_CATEGORIES.length - 1
+      : (current + (event.key === 'ArrowRight' ? 1 : -1) + TEMPLATE_CATEGORIES.length) % TEMPLATE_CATEGORIES.length
+    const nextCategory = TEMPLATE_CATEGORIES[next]
+    if (nextCategory === undefined) return
+    selectCategory(nextCategory)
+    tabsRef.current?.querySelectorAll<HTMLButtonElement>('[role="tab"]')[next]?.focus()
+  }
+  return <section className="composer-site-templates" aria-label="站点起步模板" onKeyDown={(event) => {
+    if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); onCollapse() }
+  }}>
+    <header><strong>站点起步模板</strong><button type="button" aria-label="收起模板" onClick={onCollapse}>收起模板</button></header>
+    <div className="composer-site-category-row">
+      <div className="composer-site-tabs" ref={tabsRef} role="tablist" aria-label="站点模板分类" onKeyDown={tabKeys}>
+        {TEMPLATE_CATEGORIES.map((item) => <button type="button" key={item} role="tab" aria-selected={category === item}
+          tabIndex={category === item ? 0 : -1} onClick={() => selectCategory(item)}>{item}</button>)}
+      </div>
+    </div>
+    <div role="tabpanel" aria-label={`站点模板 ${category}`}>
+      {category === '落地页'
+        ? <ul className="composer-site-entries">
+          {LANDING_TEMPLATES.map(([name, description]) => <li key={name} className="composer-site-entry">
+            <span>{name}</span><small>· {description}</small><small className="composer-site-tag">原创占位</small>
+          </li>)}
+        </ul>
+        : <p className="composer-site-note" role="status">「{category}」分类的模板内容尚未采集。</p>}
+    </div>
+    {catalog === undefined
+      ? null
+      : catalog.state === 'read'
+        ? (catalog.entries.length === 0
+          ? <p className="composer-site-note" role="status">起步模板目录为空。</p>
+          : <div className="composer-site-catalog" aria-label="起步模板目录">
+            {catalog.entries.map((entry) => <p key={entry.templateId} className="composer-site-entry">
+              <span>{entry.name}</span><small>· {entry.source} · {entry.version}</small>
+              {entry.prompt === null ? <small className="composer-site-tag">未携带提示词</small> : null}
+            </p>)}
+          </div>)
+        : <p className="composer-site-note" role="status">起步模板目录未接通（{catalog.reason}）。</p>}
+  </section>
+}
+
+/** The goal/plan mode chip (QB5-01/02): the observed exit control is 关闭目标模式 / 关闭计划模式;
+ *  goal and plan are mutually exclusive — activating one clears the other. When the
+ *  `sessionPlanMode` slot of `GET /.sage/state` is present, its read/unavailable status is
+ *  carried on the chip so the consumer reflects the authoritative projection. */
+export function ComposerModeChip({ mode, planMode, onClose }: {
+  readonly mode: 'goal' | 'plan'
+  readonly planMode?: DesktopSessionPlanMode
+  readonly onClose: () => void
+}): ReactNode {
+  const label = mode === 'goal' ? '目标' : '计划'
+  const icon = mode === 'goal' ? 'bolt' : 'file'
+  const statusNote = planMode === undefined ? null
+    : planMode.state === 'read' ? (planMode.active ? '已同步' : planMode.pending ? '待同步' : '本地')
+    : planMode.state === 'no-session' ? '无会话'
+    : planMode.reason
+  return <span className="composer-mode-chip" aria-label={`${label}模式已开启`}
+    data-plan-mode-state={planMode?.state}>
+    <Icon name={icon} size={12} />{label}
+    {statusNote !== null ? <small className="composer-site-tag">{statusNote}</small> : null}
+    <button type="button" aria-label={mode === 'goal' ? '关闭目标模式' : '关闭计划模式'} onClick={onClose}>×</button>
+  </span>
+}
+
+/** The selected-skill chip: a local composer fact — nothing was posted, so the chip never
+ *  claims the skill is attached to a request. */
+export function ComposerSkillChip({ skill, onRemove }: {
+  readonly skill: DesktopInputSkill
+  readonly onRemove: () => void
+}): ReactNode {
+  return <span className="composer-mode-chip" aria-label={`已选技能 ${skill.name}`}>
+    <Icon name="bolt" size={12} />{skill.name}
+    <button type="button" aria-label={`移除技能 ${skill.name}`} onClick={onRemove}>×</button>
+  </span>
+}
+
+/** The site chip (QB5-03): 展开站点模板 reopens the panel, 移除站点 removes the chip and the
+ *  panel together — collapsing the panel alone always keeps the chip. */
+export function ComposerSiteChip({ templatesOpen, onToggle, onRemove }: {
+  readonly templatesOpen: boolean
+  readonly onToggle: () => void
+  readonly onRemove: () => void
+}): ReactNode {
+  return <span className="composer-context-chip site">
+    <button type="button" aria-label="展开站点模板" aria-expanded={templatesOpen} onClick={onToggle}>
+      <Icon name="globe" size={12} />站点
+    </button>
+    <button type="button" aria-label="移除站点" onClick={onRemove}>×</button>
+  </span>
+}

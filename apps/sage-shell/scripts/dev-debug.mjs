@@ -1,6 +1,6 @@
 /** Build, materialize and launch the default Sage desktop in an isolated development root. */
 import { spawn } from 'node:child_process'
-import { existsSync, mkdirSync, rmSync, writeFileSync, createWriteStream } from 'node:fs'
+import { chmodSync, existsSync, mkdirSync, rmSync, writeFileSync, createWriteStream } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -36,7 +36,8 @@ if (flag('--reset')) {
     process.exit(2)
   }
 }
-mkdirSync(join(devRoot, 'logs'), { recursive: true })
+mkdirSync(join(devRoot, 'logs'), { recursive: true, mode: 0o700 })
+try { chmodSync(devRoot, 0o700) } catch {}
 writeFileSync(marker, `Sage 本地开发调试根（dev-debug.mjs 管理）\n创建于 ${new Date().toISOString()}\n`)
 
 function run(label, command, commandArgs, env) {
@@ -80,6 +81,10 @@ delete electronEnv.SAGE_FIXTURE_PROJECTION
 delete electronEnv.SAGE_FIXTURE_STAGE
 delete electronEnv.SAGE_SANBAO_SURFACE
 delete electronEnv.SAGE_SANBAO_SURFACE_ROOT
+// ADR-0371: 本地开发默认进入试用模式（生成的试用组织策略，首次启动即已登录）。
+// `--no-trial` 显式退出；环境里已带 SAGE_TRIAL_MODE=0 时也不覆盖。
+if (flag('--no-trial')) delete electronEnv.SAGE_TRIAL_MODE
+else if (electronEnv.SAGE_TRIAL_MODE !== '0') electronEnv.SAGE_TRIAL_MODE = '1'
 const child = spawn(electron, electronArgs, {
   cwd: shellRoot,
   env: electronEnv,

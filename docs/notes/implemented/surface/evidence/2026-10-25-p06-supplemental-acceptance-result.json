@@ -1,0 +1,626 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.p06-supplemental-acceptance.v1",
+  "recordedBy": "apps/sage-shell/scripts/capture-p06-supplemental-visual.mjs",
+  "capturedAt": "2026-10-25T07:52:49.687Z",
+  "port": 9222,
+  "devRoot": "<HOME>/Library/Application Support/Sage Dev",
+  "main": {
+    "pid": 94223,
+    "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data",
+    "bounds": {
+      "x": 200,
+      "y": 30,
+      "width": 1270,
+      "height": 939
+    },
+    "focused": false
+  },
+  "auth": {
+    "runtime": {
+      "status": "ready"
+    },
+    "auth": {
+      "status": "signed-in"
+    },
+    "display": {
+      "theme": "system",
+      "density": "comfortable"
+    },
+    "identityFailure": null
+  },
+  "window": {
+    "innerWidth": 1270,
+    "innerHeight": 907,
+    "devicePixelRatio": 2
+  },
+  "rows": [
+    {
+      "id": "QDR.P06.settings.pet.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“桌面宠物”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 3
+      },
+      "screenshot": "sage-p06-settings-pet-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.memory.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“记忆”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 2
+      },
+      "screenshot": "sage-p06-settings-memory-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.import.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“数据导入”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 2
+      },
+      "screenshot": "sage-p06-settings-import-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.extensions.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“扩展管理”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 1
+      },
+      "screenshot": "sage-p06-settings-extensions-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.hooks.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“钩子”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 1
+      },
+      "screenshot": "sage-p06-settings-hooks-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.computer-control.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“电脑操控”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 1
+      },
+      "screenshot": "sage-p06-settings-computer-control-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.git.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“Git”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 1
+      },
+      "screenshot": "sage-p06-settings-git-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.worktrees.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“Worktrees”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 1
+      },
+      "screenshot": "sage-p06-settings-worktrees-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.workspace-index.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“工作区索引”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 1
+      },
+      "screenshot": "sage-p06-settings-workspace-index-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.connections.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“连接”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 1
+      },
+      "screenshot": "sage-p06-settings-connections-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.security.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“安全”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 3
+      },
+      "screenshot": "sage-p06-settings-security-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.archived-tasks.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“已归档”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 1
+      },
+      "screenshot": "sage-p06-settings-archived-tasks-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.experiments.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“实验功能”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 1
+      },
+      "screenshot": "sage-p06-settings-experiments-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.network.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“网络”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 1
+      },
+      "screenshot": "sage-p06-settings-network-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.playground.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“QQQ 游乐场”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 1
+      },
+      "screenshot": "sage-p06-settings-playground-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.mobile.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“移动端”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "hasSettingsRead": true,
+        "hasDownloadCard": true,
+        "switches": [
+          {
+            "label": "允许移动端控制此设备",
+            "disabled": true
+          },
+          {
+            "label": "保持此设备唤醒",
+            "disabled": true
+          }
+        ]
+      },
+      "screenshot": "sage-p06-settings-mobile-partial.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.mobile.partial",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“移动端”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "hasSettingsRead": true,
+        "hasDownloadCard": true,
+        "switches": [
+          {
+            "label": "允许移动端控制此设备",
+            "disabled": true
+          },
+          {
+            "label": "保持此设备唤醒",
+            "disabled": true
+          }
+        ]
+      },
+      "screenshot": "sage-p06-settings-mobile-partial.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    }
+  ],
+  "va": {
+    "mobile320": {
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "theme": "light",
+      "density": "comfortable"
+    }
+  },
+  "screenshots": [
+    {
+      "name": "sage-p06-settings-pet-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-memory-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-import-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-extensions-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-hooks-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-computer-control-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-git-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-worktrees-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-workspace-index-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-connections-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-security-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-archived-tasks-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-experiments-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-network-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-playground-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-mobile-partial.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-mobile-320.png",
+      "width": 320,
+      "height": 700
+    },
+    {
+      "name": "sage-p06-supplemental-after-restart.png",
+      "width": 2560,
+      "height": 1616
+    }
+  ],
+  "restart": {
+    "performed": true,
+    "attribution": {
+      "electronPid": 94223,
+      "devDebugPid": 94211,
+      "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data"
+    },
+    "after": {
+      "settingsState": "read"
+    }
+  },
+  "assertions": [
+    {
+      "id": "QDR.P06.settings.pet.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":3}"
+    },
+    {
+      "id": "QDR.P06.settings.memory.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":2}"
+    },
+    {
+      "id": "QDR.P06.settings.import.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":2}"
+    },
+    {
+      "id": "QDR.P06.settings.extensions.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":1}"
+    },
+    {
+      "id": "QDR.P06.settings.hooks.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":1}"
+    },
+    {
+      "id": "QDR.P06.settings.computer-control.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":1}"
+    },
+    {
+      "id": "QDR.P06.settings.git.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":1}"
+    },
+    {
+      "id": "QDR.P06.settings.worktrees.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":1}"
+    },
+    {
+      "id": "QDR.P06.settings.workspace-index.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":1}"
+    },
+    {
+      "id": "QDR.P06.settings.connections.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":1}"
+    },
+    {
+      "id": "QDR.P06.settings.security.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":3}"
+    },
+    {
+      "id": "QDR.P06.settings.archived-tasks.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":1}"
+    },
+    {
+      "id": "QDR.P06.settings.experiments.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":1}"
+    },
+    {
+      "id": "QDR.P06.settings.network.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":1}"
+    },
+    {
+      "id": "QDR.P06.settings.playground.entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":1}"
+    },
+    {
+      "id": "p06-settings-mobile-entry-and-partial",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"hasSettingsRead\":true,\"hasDownloadCard\":true,\"switches\":[{\"label\":\"允许移动端控制此设备\",\"disabled\":true},{\"label\":\"保持此设备唤醒\",\"disabled\":true}]}"
+    },
+    {
+      "id": "mobile-320-no-horizontal-overflow",
+      "ok": true,
+      "detail": "{\"innerWidth\":320,\"scrollWidth\":320,\"theme\":\"light\",\"density\":\"comfortable\"}"
+    },
+    {
+      "id": "restart-restores-settings",
+      "ok": true,
+      "detail": "{\"settingsState\":\"read\"}"
+    },
+    {
+      "id": "seventeen-rows-satisfiable",
+      "ok": true,
+      "detail": "QDR.P06.settings.pet.entry:true, QDR.P06.settings.memory.entry:true, QDR.P06.settings.import.entry:true, QDR.P06.settings.extensions.entry:true, QDR.P06.settings.hooks.entry:true, QDR.P06.settings.computer-control.entry:true, QDR.P06.settings.git.entry:true, QDR.P06.settings.worktrees.entry:true, QDR.P06.settings.workspace-index.entry:true, QDR.P06.settings.connections.entry:true, QDR.P06.settings.security.entry:true, QDR.P06.settings.archived-tasks.entry:true, QDR.P06.settings.experiments.entry:true, QDR.P06.settings.network.entry:true, QDR.P06.settings.playground.entry:true, QDR.P06.settings.mobile.entry:true, QDR.P06.settings.mobile.partial:true"
+    }
+  ],
+  "passed": true,
+  "finishedAt": "2026-10-25T07:52:53.723Z"
+}

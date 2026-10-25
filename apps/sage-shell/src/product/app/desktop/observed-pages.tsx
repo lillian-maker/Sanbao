@@ -8,7 +8,7 @@
 import { useState, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
-import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge } from './client.js'
+import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge, type DesktopSiteTemplates } from './client.js'
 
 function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason: string): ReactNode {
   if (slot !== undefined && slot.state === 'read') return null
@@ -359,18 +359,31 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, query, selected, onS
   </>
 }
 
-export function SitesPage(): ReactNode {
+export function SitesPage({ siteTemplates, onRefresh }: {
+  readonly siteTemplates?: DesktopSiteTemplates
+  readonly onRefresh?: () => Promise<void>
+} = {}): ReactNode {
   const [view, setView] = useState<'我的站点' | '共享给我的'>('我的站点')
   const [layout, setLayout] = useState<'卡片' | '列表'>('卡片')
   const [query, setQuery] = useState('')
   const [note, setNote] = useState('')
-  return <section className="sites-page" aria-label="站点">
+  const [loading, setLoading] = useState(false)
+  const switchToMySites = () => {
+    const fromShared = view === '共享给我的'
+    setView('我的站点')
+    setNote('')
+    if (fromShared && onRefresh !== undefined) {
+      setLoading(true)
+      void onRefresh().finally(() => setLoading(false))
+    }
+  }
+  return <section className="sites-page" aria-label="站点" data-sites-loading={loading ? 'true' : 'false'}>
     <div className="sites-topbar">
       <div className="page-tabs sites-tabs" role="tablist" aria-label="站点视图">
         <button type="button" role="tab" aria-label="我的站点" aria-selected={view === '我的站点'} className={view === '我的站点' ? 'active' : ''}
-          onClick={() => { setView('我的站点'); setNote('') }}>我的站点</button>
+          onClick={switchToMySites}>我的站点</button>
         <button type="button" role="tab" aria-label="共享给我的" aria-selected={view === '共享给我的'} className={view === '共享给我的' ? 'active' : ''}
-          onClick={() => { setView('共享给我的'); setNote('') }}>共享给我的</button>
+          onClick={() => { setView('共享给我的'); setNote(''); setLoading(false) }}>共享给我的</button>
       </div>
       <div className="page-tools">
         <input aria-label="搜索站点" placeholder="搜索站点" value={query} onChange={(event) => setQuery(event.target.value)} />
@@ -383,7 +396,12 @@ export function SitesPage(): ReactNode {
       </div>
     </div>
     <h1>站点</h1>
-    <div className="empty-card"><p className="page-note" role="status">站点服务未接通（sites-store-unavailable）</p></div>
+    {loading
+      ? <div className="empty-card sites-loading" aria-busy="true"><p className="page-note" role="status">正在加载我的站点…</p></div>
+      : <div className="empty-card"><p className="page-note" role="status">站点服务未接通（sites-store-unavailable）</p></div>}
+    {siteTemplates !== undefined && siteTemplates.state === 'read'
+      ? <p className="page-note sites-template-status">{`起步模板目录已读取（${String(siteTemplates.entries.length)} 项）`}</p>
+      : null}
     {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
   </section>
 }
@@ -395,7 +413,10 @@ export function SitesPage(): ReactNode {
  *  refusal because the automation service is not wired. 到期日 is present and off (the
  *  observation recorded it as closed), 执行授权 defaults to on (the observation recorded that).
  */
-function AutomationForm({ onClose }: { readonly onClose: () => void }): ReactNode {
+function AutomationForm({ onClose, workspaces }: {
+  readonly onClose: () => void
+  readonly workspaces?: readonly KnowledgeWorkspaceOption[]
+}): ReactNode {
   const [name, setName] = useState('')
   const [task, setTask] = useState('')
   const [context, setContext] = useState('')
@@ -409,6 +430,9 @@ function AutomationForm({ onClose }: { readonly onClose: () => void }): ReactNod
   const [authorized, setAuthorized] = useState(true)
   const [notice, setNotice] = useState('')
   const canCreate = name.trim() !== '' && task.trim() !== ''
+  const workspacePlaceholder = workspaces !== undefined && workspaces.length > 0
+    ? `可选工作区：${workspaces.map((item) => item.title).join('、')}`
+    : '工作区未核验'
   return <div className="automation-dialog" role="dialog" aria-label="新建自动化">
     <header className="knowledge-dialog-header">
       <strong>新建自动化</strong>
@@ -427,7 +451,7 @@ function AutomationForm({ onClose }: { readonly onClose: () => void }): ReactNod
         <input aria-label="上下文" value={context} onChange={(event) => setContext(event.target.value)} />
       </label>
       <label className="mcp-field">工作区
-        <input aria-label="工作区" value={workspace} onChange={(event) => setWorkspace(event.target.value)} />
+        <input aria-label="工作区" placeholder={workspacePlaceholder} value={workspace} onChange={(event) => setWorkspace(event.target.value)} />
       </label>
       <label className="mcp-field">模型
         <input aria-label="模型" value={model} onChange={(event) => setModel(event.target.value)} />
@@ -463,12 +487,16 @@ function AutomationForm({ onClose }: { readonly onClose: () => void }): ReactNod
   </div>
 }
 
-export function AutomationPage({ onBack }: { readonly onBack: () => void }): ReactNode {
+export function AutomationPage({ onBack, workspaces }: {
+  readonly onBack: () => void
+  readonly workspaces?: readonly KnowledgeWorkspaceOption[]
+}): ReactNode {
   const [tab, setTab] = useState<'自动化' | '模板' | '执行记录'>('自动化')
   const [scope, setScope] = useState<'全部' | '本地' | '云端'>('全部')
   const [note, setNote] = useState('')
   const [creating, setCreating] = useState(false)
-  return <section className="automation-page" aria-label="自动化">
+  return <section className="automation-page" aria-label="自动化"
+    data-automation-workspaces={workspaces === undefined ? 'unverified' : String(workspaces.length)}>
     <header className="automation-header">
       <div>
         <h1>自动化</h1>
@@ -503,7 +531,11 @@ export function AutomationPage({ onBack }: { readonly onBack: () => void }): Rea
     <section className="empty-card outstanding-feature" role="status">
       <p>自动化尚未接通。暂时不能安排任务或启动定时运行。</p>
     </section>
+    {workspaces !== undefined
+      ? <p className="page-note automation-workspace-status">{`已读取可用工作区：${String(workspaces.length)} 个`}</p>
+      : null}
     {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
-    {creating ? <div className="settings-modal-backdrop" role="presentation"><AutomationForm onClose={() => setCreating(false)} /></div> : null}
+    {creating ? <div className="settings-modal-backdrop" role="presentation"><AutomationForm onClose={() => setCreating(false)}
+      {...(workspaces === undefined ? {} : { workspaces })} /></div> : null}
   </section>
 }

@@ -1122,3 +1122,376 @@ describe('default desktop session submission lifecycle', () => {
     expect(container.querySelector('[aria-label="当前会话"]')).not.toBeNull()
   })
 })
+
+describe('the review summary through the real state read (QDR.P16.review.summary, ADR-0383 D1/D2.6)', () => {
+  /** No injected readState port: <DesktopPage /> mounts with its production `readDesktopState`,
+   *  so the wire body rides the real client (`/.sage/state` → `classifyDesktopState` →
+   *  MonitorPage) and only global fetch is stubbed. The other two mount reads (bootstrap,
+   *  device preferences) are answered unavailable and never reach the review card. */
+  async function mountProduction(): Promise<HTMLElement> {
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => { root.render(createElement(DesktopPage)) })
+    cleanups.push(() => { act(() => root.unmount()); container.remove() })
+    return container
+  }
+
+  it('drives the real readDesktopState over a stubbed global fetch: the review card carries the turn facts, an all-null turnProcess carries none, and an unavailable monitor stays named (QDR.P16.review.summary)', async () => {
+    const payload = desktopSessionPayload()
+    let wire: unknown = {
+      ...payload,
+      sessionChannel: { ...payload.sessionChannel, turnProcess: { durationMs: 12000, endedAt: 1760000000000, iterations: 3, fileWrites: [] } },
+      runMonitor: { state: 'read', steps: { state: 'idle', lastTurnEnd: 'completed', observedRecords: 4, reason: null }, axes: [] },
+    }
+    const fetcher = vi.fn(async (url: string) => url === '/.sage/state'
+      ? Response.json(wire)
+      : Response.json({ state: 'unavailable', code: 'w1-stub-unwired' }))
+    vi.stubGlobal('fetch', fetcher)
+    // Positive: the wire body reaches the review card through the real read client.
+    const positive = await mountProduction()
+    expect(fetcher.mock.calls.filter(([url]) => url === '/.sage/state')).toHaveLength(1)
+    await click(control(positive, '运行模式'))
+    const card = positive.querySelector('.review-card')
+    expect(card).not.toBeNull()
+    expect(card?.textContent).toContain('本轮回顾')
+    expect(card?.querySelector('.review-updated')?.textContent).toContain('更新于')
+    expect(card?.textContent).toContain('耗时 12s')
+    expect(card?.textContent).toContain('3 步')
+    // Negative control 1: an all-null turnProcess renders the honest unknowns, never the facts.
+    wire = payload
+    const emptyTurn = await mountProduction()
+    await click(control(emptyTurn, '运行模式'))
+    const emptyCard = emptyTurn.querySelector('.review-card')
+    expect(emptyCard).not.toBeNull()
+    expect(emptyCard?.querySelector('.review-updated')?.textContent).toContain('更新时间未知')
+    expect(emptyCard?.textContent).not.toContain('耗时 12s')
+    expect(emptyCard?.textContent).not.toContain('3 步')
+    // Negative control 2: an unavailable monitor names the unreadable steps, never a zero.
+    wire = { ...payload, runMonitor: { state: 'unavailable' } }
+    const unreadable = await mountProduction()
+    await click(control(unreadable, '运行模式'))
+    expect(unreadable.textContent).toContain('步骤：不可读（monitor-not-read）')
+  })
+
+  it('drives the real readDesktopState and clarification answer route for waiting, custom answer, and submitted receipts with negative control (QDR.S02.clarification.waiting / custom / submitted)', async () => {
+    const payload = desktopSessionPayload()
+    let wire: unknown = {
+      ...payload,
+      sessionClarifications: {
+        state: 'read',
+        code: null,
+        pending: [{
+          requestId: 'clar:live',
+          questions: [{
+            questionId: 'q1',
+            question: '这次优先验证哪一部分？',
+            header: '范围确认',
+            detail: '仅影响当前回合',
+            options: [
+              { label: '小型示例', description: '最小闭环' },
+              { label: '完整流程', description: '端到端' },
+            ],
+            multiSelect: false,
+            intentKind: null,
+            approveLabel: '确认选择',
+          }],
+          run: { runSeq: 1, turn: 1 },
+          raisedAt: '2026-10-25T00:00:00Z',
+        }],
+        deferred: [],
+        receipts: [{
+          requestId: 'clar:0',
+          state: 'effective',
+          submittedAt: '2026-10-25T00:00:00Z',
+          code: null,
+          verifyOnly: false,
+        }],
+      },
+    }
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === '/.sage/state') return Response.json(wire)
+      if (url === '/.sage/session/clarification-answer') {
+        return Response.json({ state: 'recorded', receipt: { requestId: 'clar:live', state: 'accepted', submittedAt: '2026-10-25T00:00:01Z', code: null, verifyOnly: false } })
+      }
+      return Response.json({ state: 'unavailable', code: 'w6-stub-unwired' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+
+    const positive = await mountProduction()
+    const section = positive.querySelector('.clarifications-section')
+    expect(section).not.toBeNull()
+    expect(section?.textContent).toContain('这次优先验证哪一部分？')
+    expect(section?.textContent).toContain('clar:0 · 已生效')
+
+    await click(control(positive, '自定义答案 这次优先验证哪一部分？'))
+    const customArea = positive.querySelector<HTMLTextAreaElement>('textarea[aria-label="输入自定义答案 这次优先验证哪一部分？"]')!
+    expect(customArea).not.toBeNull()
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(customArea, '  先完成小型示例  ')
+    await act(async () => { customArea.dispatchEvent(new Event('input', { bubbles: true })) })
+    await click(control(positive, '确认选择'))
+
+    const postCall = fetcher.mock.calls.find(([url]) => url === '/.sage/session/clarification-answer')
+    expect(postCall).toBeDefined()
+    expect(JSON.parse(String(postCall?.[1]?.body))).toEqual({
+      matterRef: 'matter:one',
+      requestId: 'clar:live',
+      answers: [{ questionId: 'q1', selected: [], custom: '先完成小型示例' }],
+    })
+
+    // Negative control: when sessionClarifications is empty/unavailable, no clarification card renders.
+    wire = { ...payload, sessionClarifications: { state: 'read', code: null, pending: [], deferred: [], receipts: [] } }
+    const negative = await mountProduction()
+    expect(negative.querySelector('.clarifications-section')).toBeNull()
+  })
+
+  it('renders completed reply actions and suggestion chips on a completed turn and omits them while executing (QDR.M01.reply.actions)', async () => {
+    const payload = desktopSessionPayload()
+    let wire: unknown = payload
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/.sage/state'
+      ? Response.json(wire)
+      : Response.json({ state: 'unavailable', code: 'w6-stub-unwired' })))
+
+    const completed = await mountProduction()
+    const actions = completed.querySelector('.reply-actions')
+    expect(actions).not.toBeNull()
+    expect(control(completed, '复制回复')).toBeDefined()
+    expect(control(completed, '评价回复')).toBeDefined()
+    expect(control(completed, '从回复分支')).toBeDefined()
+    expect(control(completed, '更多回复操作')).toBeDefined()
+
+    await click(control(completed, '更多回复操作'))
+    expect(completed.querySelector('[aria-label="更多回复操作菜单"]')?.textContent).toContain('反馈此回复')
+
+    const chips = completed.querySelector('.suggestion-chips')
+    expect(chips).not.toBeNull()
+    await click(control(completed, '建议 按计划创建页面'))
+    expect(completed.querySelector<HTMLTextAreaElement>('textarea[aria-label="任务输入"]')?.value).toBe('按计划创建页面')
+
+    // Negative control: while executing, reply actions and suggestion chips do not render.
+    wire = {
+      ...payload,
+      sessionChannel: { ...payload.sessionChannel, execution: 'executing', lastTurnEnd: null },
+    }
+    const running = await mountProduction()
+    expect(running.querySelector('.reply-actions')).toBeNull()
+    expect(running.querySelector('.suggestion-chips')).toBeNull()
+  })
+
+  it('opens the message-anchor float preview, reads/locates via POST /.sage/session/anchors, and closes on Escape or composer click (QDR.P01.anchor.preview)', async () => {
+    const payload = desktopSessionPayload()
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      if (url === '/.sage/state') return Response.json(payload)
+      if (url === '/.sage/session/anchors') {
+        const body = JSON.parse(String(init?.body ?? '{}')) as { action?: string; runSeq?: number }
+        if (body.action === 'read') {
+          return Response.json({
+            state: 'read',
+            anchors: [{ runSeq: 1, turn: 1, promptPreview: '请给我三步计划', at: '2026-10-05T00:00:01Z' }],
+          })
+        }
+        return Response.json({
+          state: 'located',
+          runSeq: body.runSeq ?? 1,
+          turn: 1,
+          promptPreview: '请给我三步计划',
+          at: '2026-10-05T00:00:01Z',
+        })
+      }
+      return Response.json({ state: 'unavailable', code: 'w6-stub-unwired' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+
+    const container = await mountProduction()
+    const anchorBtn = control(container, '预览最后一轮消息')
+    expect(anchorBtn.getAttribute('aria-expanded')).toBe('false')
+    expect(container.querySelector('#message-anchor-preview')).toBeNull()
+
+    await click(anchorBtn)
+    expect(anchorBtn.getAttribute('aria-expanded')).toBe('true')
+    const popover = container.querySelector('#message-anchor-preview')
+    expect(popover).not.toBeNull()
+    expect(popover?.textContent).toContain('请给我三步计划')
+    expect(popover?.textContent).toContain('实际回复')
+
+    await click(control(container, '定位到最后一轮消息'))
+    expect(popover?.textContent).toContain('已定位到运行 @1')
+
+    await act(async () => {
+      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
+    })
+    expect(container.querySelector('#message-anchor-preview')).toBeNull()
+
+    // Negative control: when the transcript is empty, the message-anchor trigger is absent.
+    const emptyPayload = {
+      ...payload,
+      sessionChannel: { ...payload.sessionChannel, transcript: [] },
+    }
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/.sage/state'
+      ? Response.json(emptyPayload)
+      : Response.json({ state: 'unavailable', code: 'w6-stub-unwired' })))
+    const emptyContainer = await mountProduction()
+    expect(emptyContainer.querySelector('.message-anchor')).toBeNull()
+  })
+
+  it('renders the workbench terminal entry button in the top bar and reports its boundary on click (QDR.P14.terminal.entry)', async () => {
+    const payload = desktopSessionPayload()
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/.sage/state'
+      ? Response.json(payload)
+      : Response.json({ state: 'unavailable', code: 'w6-stub-unwired' })))
+
+    const container = await mountProduction()
+    const termBtn = control(container, '终端')
+    expect(termBtn).toBeDefined()
+    await click(termBtn)
+    expect(container.textContent).toContain('工作台独立终端面板尚未接通')
+  })
+
+  it('drives the real readDesktopState over stubbed global fetch for session running, file writing, completed reply, changes summary, diff review, edit expanded, HTML artifact card, HTML preview, and interrupted/continued turns with negative controls (QDR.S01.session.running / QDR.M01.reply.completed / QDR.M02.file.writing / QDR.A02.output.html / QDR.A01.changes.created / QDR.P14.preview.html / QDR.A01.diff.created / QDR.M02.edit.expanded / QDR.A01.diff.modified / QDR.S08.reply.interrupted / QDR.S08.reply.continued)', async () => {
+    const payload = desktopSessionPayload()
+
+    // 1. QDR.S01.session.running & QDR.M02.file.writing (executing + running write row)
+    let wire: unknown = {
+      ...payload,
+      sessionChannel: {
+        ...payload.sessionChannel,
+        execution: 'executing',
+        lastTurnEnd: null,
+        turnProcess: {
+          durationMs: null,
+          endedAt: null,
+          iterations: 1,
+          fileWrites: [{ name: 'write', file: 'demo.html', state: 'running', durationMs: null, added: null, removed: null, hunks: [] }],
+        },
+      },
+    }
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/.sage/state') return Response.json(wire)
+      if (url === '/.sage/session/stream') {
+        return new Response(new ReadableStream<Uint8Array>({ start() {} }), { headers: { 'content-type': 'text/event-stream' } })
+      }
+      return Response.json({ state: 'unavailable', code: 'stub-unwired' })
+    }))
+    const runningContainer = await mountProduction()
+    expect(runningContainer.querySelector('[data-session-state="executing"]')?.textContent).toBe('正在执行')
+    expect(runningContainer.querySelector('.process-live')?.textContent).toContain('正在写入 demo.html')
+    expect(runningContainer.querySelector('[data-turn-end="completed"]')).toBeNull()
+
+    // 2. QDR.M01.reply.completed + QDR.A01.changes.created + QDR.A01.diff.created + QDR.M02.edit.expanded + QDR.A01.diff.modified + QDR.A02.output.html + QDR.P14.preview.html
+    wire = {
+      ...payload,
+      sessionChannel: {
+        ...payload.sessionChannel,
+        execution: 'idle',
+        lastTurnEnd: 'completed',
+        turnProcess: {
+          durationMs: 12000,
+          endedAt: 1760000000000,
+          iterations: 4,
+          fileWrites: [
+            {
+              name: 'write',
+              file: 'demo.html',
+              state: 'done',
+              durationMs: 2000,
+              added: 67,
+              removed: 0,
+              hunks: [{ old: null, new: '<!doctype html>\n<h1>纸飞机清单</h1>' }],
+            },
+            {
+              name: 'edit',
+              file: 'demo.html',
+              state: 'done',
+              durationMs: 1000,
+              added: 4,
+              removed: 4,
+              hunks: [{ old: '<h1>纸飞机清单</h1>', new: '<h1>今日纸飞机</h1>' }],
+            },
+          ],
+        },
+      },
+      artifacts: {
+        state: 'read',
+        cards: [{
+          artifactId: 'artifact:demo',
+          name: 'demo.html',
+          kind: 'html',
+          bytes: 2048,
+          state: 'ready',
+          source: 'changes-observed',
+          observedAt: '2026-10-25T00:00:00Z',
+          version: 'v1',
+        }],
+        preview: {
+          state: 'ready',
+          artifactId: 'artifact:demo',
+          name: 'demo.html',
+          kind: 'html',
+          version: 'v1',
+          expanded: false,
+          window: false,
+        },
+      },
+    }
+    const openFetcher = vi.fn(async (url: string) => {
+      if (url === '/.sage/state') return Response.json(wire)
+      if (url === '/.sage/artifacts/open') {
+        return Response.json({ state: 'opened', preview: (wire as { artifacts: { preview: unknown } }).artifacts.preview })
+      }
+      return Response.json({ state: 'unavailable', code: 'stub-unwired' })
+    })
+    vi.stubGlobal('fetch', openFetcher)
+    const completedContainer = await mountProduction()
+    expect(completedContainer.querySelector('.turn-process[data-turn-end="completed"]')?.textContent).toContain('已完成 · 耗时 12s · 4 步')
+    expect(completedContainer.querySelector('.turn-process-summary')?.textContent).toContain('1 个文件 · +71/-4')
+    await click(control(completedContainer, '审阅本轮修改'))
+    expect(completedContainer.querySelector('.turn-process-files')?.textContent).toContain('写入 demo.html · 完成 · 2s · +67/-0')
+    expect(completedContainer.querySelector('.turn-process-files')?.textContent).toContain('编辑 demo.html · 完成 · 1s · +4/-4')
+    const diffNews = Array.from(completedContainer.querySelectorAll('.diff-new')).map((node) => node.textContent)
+    expect(diffNews[0]).toContain('+ <h1>纸飞机清单</h1>')
+    expect(completedContainer.querySelector('.diff-old')?.textContent).toContain('- <h1>纸飞机清单</h1>')
+    expect(diffNews[1]).toContain('+ <h1>今日纸飞机</h1>')
+    expect(completedContainer.querySelector('.artifact-name')?.textContent).toBe('demo.html')
+    expect(completedContainer.querySelector('.session-layout.preview-open')).not.toBeNull()
+    expect(completedContainer.querySelector('[data-artifact-preview="ready"]')?.textContent).toContain('demo.html')
+    await click(control(completedContainer, '面板打开 demo.html'))
+    expect(openFetcher.mock.calls.some(([url]) => url === '/.sage/artifacts/open')).toBe(true)
+
+    // 3. QDR.S08.reply.interrupted & QDR.S08.reply.continued over POST /.sage/session/stop & POST /.sage/session/resume
+    let pausedState = true
+    vi.stubGlobal('fetch', vi.fn(async (url: string) => {
+      if (url === '/.sage/state') {
+        return Response.json(pausedState
+          ? {
+            ...payload,
+            sessionChannel: { ...payload.sessionChannel, execution: 'idle', lastTurnEnd: 'aborted', paused: true },
+          }
+          : {
+            ...payload,
+            sessionChannel: {
+              ...payload.sessionChannel,
+              execution: 'idle',
+              lastTurnEnd: 'completed',
+              paused: false,
+              transcript: [
+                ...payload.sessionChannel.transcript,
+                { role: 'user', text: '继续生成后三段', source: 'history', at: '2026-10-25T00:00:05Z', attachments: [], messageRef: 'req:2' },
+                { role: 'assistant', text: '已继续完成剩余内容', source: 'history', at: '2026-10-25T00:00:06Z', attachments: [] },
+              ],
+            },
+          })
+      }
+      if (url === '/.sage/session/resume') {
+        pausedState = false
+        return Response.json({ state: 'resumed', paused: false, drained: [], consumed: [], code: null })
+      }
+      return Response.json({ state: 'unavailable', code: 'stub-unwired' })
+    }))
+    const interruptedContainer = await mountProduction()
+    expect(interruptedContainer.querySelector('[data-session-state="paused"]')?.textContent).toBe('已暂停')
+    expect(interruptedContainer.textContent).not.toContain('已继续完成剩余内容')
+    await click(control(interruptedContainer, '继续会话'))
+    expect(interruptedContainer.textContent).toContain('继续生成后三段')
+    expect(interruptedContainer.textContent).toContain('已继续完成剩余内容')
+  })
+})

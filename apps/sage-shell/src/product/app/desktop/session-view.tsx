@@ -71,6 +71,8 @@ export interface DesktopSessionViewProps {
   readonly observeNote?: string | null
   /** Main owns the one external-link path and its scheme allowlist; links are buttons. */
   readonly onOpenExternal?: (url: string) => void
+  /** QDR.M01.reply.actions: suggestion chips fill the composer draft without overwriting existing text. */
+  readonly onSuggest?: (text: string) => void
 }
 
 function formatDuration(ms: number): string {
@@ -950,13 +952,54 @@ export function DesktopSessionView({
   onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
   onReadAnchors, onLocateAnchor, onSelectInput, onClearInput,
-  onObserve, observeBusy, observeNote, onOpenExternal,
+  onObserve, observeBusy, observeNote, onOpenExternal, onSuggest,
 }: DesktopSessionViewProps): ReactNode {
   // ADR-0309 + WP-3e: the four-section right rail is open by default on wide viewports and collapses
   // into a drawer when the viewport is narrow (≤950px); the header button toggles it at any width.
   const [railClosed, setRailClosed] = useState(() =>
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       && window.matchMedia('(max-width: 950px)').matches)
+  const [replyMenuOpen, setReplyMenuOpen] = useState(false)
+  const [replyNote, setReplyNote] = useState('')
+  const [anchorOpen, setAnchorOpen] = useState(false)
+  const [anchorPreviewOutcome, setAnchorPreviewOutcome] = useState<DesktopAnchorOutcome | null>(anchors)
+  const [anchorLocated, setAnchorLocated] = useState<DesktopAnchorLocateOutcome | null>(null)
+  useEffect(() => {
+    if (anchors !== null) setAnchorPreviewOutcome(anchors)
+  }, [anchors])
+  useEffect(() => {
+    if (!anchorOpen) return
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape' || event.defaultPrevented) return
+      event.preventDefault()
+      setAnchorOpen(false)
+    }
+    const closeOnComposerPointer = (event: PointerEvent) => {
+      if (event.target instanceof Element && event.target.closest('.home-composer, .composer')) {
+        setAnchorOpen(false)
+      }
+    }
+    window.addEventListener('keydown', closeOnEscape)
+    document.addEventListener('pointerdown', closeOnComposerPointer)
+    return () => {
+      window.removeEventListener('keydown', closeOnEscape)
+      document.removeEventListener('pointerdown', closeOnComposerPointer)
+    }
+  }, [anchorOpen])
+  const toggleAnchorPreview = () => {
+    if (anchorOpen) {
+      setAnchorOpen(false)
+      return
+    }
+    setAnchorOpen(true)
+    if (anchorPreviewOutcome === null && onReadAnchors !== undefined) {
+      void onReadAnchors().then((outcome) => setAnchorPreviewOutcome(outcome))
+    }
+  }
+  const locateFromPreview = (runSeq: number) => {
+    if (onLocateAnchor === undefined) return
+    void onLocateAnchor(runSeq).then((outcome) => setAnchorLocated(outcome))
+  }
   const runningWrite = execution === 'executing'
     ? turnProcess?.fileWrites.find((item) => item.state === 'running')
     : undefined
@@ -981,11 +1024,45 @@ export function DesktopSessionView({
     ended: '本轮已结束',
     idle: '待命',
   }[state]
+  const lastAssistantIndex = (() => {
+    for (let idx = messages.length - 1; idx >= 0; idx -= 1) {
+      if (messages[idx]?.role === 'assistant') return idx
+    }
+    return -1
+  })()
+  const showCompletedReplyActions = execution === 'idle' && !paused && !streamBroken
+    && (lastTurnEnd === 'completed' || (lastTurnEnd === null && lastAssistantIndex >= 0))
+  const lastUserPrompt = [...messages].reverse().find((item) => item.role === 'user')?.text ?? null
+  const lastAssistantText = lastAssistantIndex >= 0 ? messages[lastAssistantIndex]?.text ?? null : null
+  const latestAnchor: DesktopAnchor | null = anchorPreviewOutcome?.kind === 'read' && anchorPreviewOutcome.anchors.length > 0
+    ? anchorPreviewOutcome.anchors[0] ?? null
+    : null
 
   return <section className="session-page" aria-label="当前会话" data-rail={railVisible ? 'open' : 'closed'}>
     <header className="session-header">
       <strong>{title}</strong>
       <span className="session-state" data-session-state={state} role="status">{label}</span>
+      {messages.length > 0
+        ? <div className="message-anchor-wrap">
+          <button type="button" className="text-button message-anchor" aria-label="预览最后一轮消息"
+            aria-expanded={anchorOpen} aria-controls={anchorOpen ? 'message-anchor-preview' : undefined}
+            onClick={toggleAnchorPreview}>━</button>
+          {anchorOpen
+            ? <div id="message-anchor-preview" className="anchor-popover" role="dialog" aria-label="会话锚点内容预览">
+              <strong>{latestAnchor?.promptPreview ?? lastUserPrompt ?? title}</strong>
+              <p>{lastAssistantText ?? '当前回合尚无助手回复摘要。'}</p>
+              {latestAnchor !== null && onLocateAnchor !== undefined
+                ? <button type="button" className="text-button" aria-label="定位到最后一轮消息"
+                  onClick={() => locateFromPreview(latestAnchor.runSeq)}>定位到此轮消息</button>
+                : null}
+              {anchorLocated !== null && anchorLocated.kind === 'located'
+                ? <small className="control-note" role="status">{`已定位到运行 @${String(anchorLocated.runSeq)}`}</small>
+                : null}
+              <button type="button" className="text-button" aria-label="收起锚点预览" onClick={() => setAnchorOpen(false)}>收起预览</button>
+            </div>
+            : null}
+        </div>
+        : null}
       <button type="button" className="text-button side-panel-toggle" aria-label="侧面板"
         aria-pressed={railVisible} onClick={() => setRailClosed((value) => !value)}>侧面板</button>
     </header>
@@ -1010,6 +1087,42 @@ export function DesktopSessionView({
               : <div className="assistant-message" key={index}>
                 <div className="assistant-heading"><strong>Sage</strong></div>
                 <div className="reply-body"><MarkdownText text={message.text} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} /></div>
+                {showCompletedReplyActions && index === lastAssistantIndex
+                  ? <>
+                    <div className="reply-actions" role="group" aria-label="回复操作">
+                      <button type="button" className="icon-button" aria-label="复制回复"
+                        onClick={() => setReplyNote('回复复制入口已记录；本版本不直接改写系统剪贴板。')}><Icon name="file" size={14} /></button>
+                      <button type="button" className="icon-button" aria-label="评价回复"
+                        onClick={() => setReplyNote('评价回复尚未接通服务写路径。')}>♧</button>
+                      <button type="button" className="icon-button" aria-label="从回复分支"
+                        onClick={() => setReplyNote('从回复分支尚未接通。')}>⑂</button>
+                      <div className="reply-more-wrap">
+                        <button type="button" className="icon-button" aria-label="更多回复操作"
+                          aria-expanded={replyMenuOpen}
+                          onClick={() => setReplyMenuOpen((value) => !value)}>⋯</button>
+                        {replyMenuOpen
+                          ? <div className="small-menu reply-more-menu" role="menu" aria-label="更多回复操作菜单">
+                            <button type="button" role="menuitem" onClick={() => { setReplyMenuOpen(false); setReplyNote('回复操作 · 待采集') }}>回复操作 · 待采集</button>
+                            <button type="button" role="menuitem" onClick={() => { setReplyMenuOpen(false); setReplyNote('反馈此回复尚未接通自动提交。') }}>反馈此回复</button>
+                          </div>
+                          : null}
+                      </div>
+                    </div>
+                    {replyNote !== '' ? <p className="control-note" role="status">{replyNote}</p> : null}
+                    <div className="suggestion-chips" role="group" aria-label="后续建议">
+                      {['按计划创建页面', '进一步明确设计', '查看示例产物'].map((chip) => (
+                        <button key={chip} type="button" className="text-button suggestion-chip"
+                          aria-label={`建议 ${chip}`}
+                          onClick={() => {
+                            if (onSuggest !== undefined) onSuggest(chip)
+                            else setReplyNote(`已选择建议：${chip}`)
+                          }}>
+                          <span>{chip}</span><Icon name="arrow" size={12} />
+                        </button>
+                      ))}
+                    </div>
+                  </>
+                  : null}
               </div>)}
           {runningWrite !== undefined ? <LiveProcessRow item={runningWrite} key={runningWrite.file ?? runningWrite.name} /> : null}
           {streaming !== null && streaming !== ''

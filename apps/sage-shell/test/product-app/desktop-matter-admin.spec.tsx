@@ -89,7 +89,11 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     const workspace = container.querySelector<HTMLSelectElement>('select[aria-label="关联工作区"]')
     expect(Array.from(matter?.options ?? []).map(option => option.value)).toEqual(['', 'matter:one'])
     expect(Array.from(workspace?.options ?? []).map(option => option.value)).toEqual(['', 'workspace:one'])
-    expect(control(container, '关联并选择事项').disabled).toBe(true)
+    // P1 follow-up: one candidate matter and one workspace prefill both selects, so the
+    // one-click bind is armed without the user picking from two dropdowns.
+    expect(matter?.value).toBe('matter:one')
+    expect(workspace?.value).toBe('workspace:one')
+    expect(control(container, '关联并选择事项').disabled).toBe(false)
     expect(control(container, '选择事项 走查事项').disabled).toBe(true)
     await act(async () => {
       Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(matter, 'matter:one')

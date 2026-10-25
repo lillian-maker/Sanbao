@@ -1,0 +1,120 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.p13-ready-acceptance.v1",
+  "recordedBy": "apps/sage-shell/scripts/capture-p13-ready-visual.mjs",
+  "capturedAt": "2026-10-25T09:39:38.988Z",
+  "port": 9222,
+  "devRoot": "<HOME>/Library/Application Support/Sage Dev",
+  "main": {
+    "pid": 78709,
+    "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data",
+    "bounds": {
+      "x": 200,
+      "y": 30,
+      "width": 1270,
+      "height": 937
+    },
+    "focused": false
+  },
+  "auth": {
+    "runtime": {
+      "status": "ready"
+    },
+    "auth": {
+      "status": "signed-in"
+    },
+    "display": {
+      "theme": "system",
+      "density": "comfortable"
+    },
+    "identityFailure": null
+  },
+  "window": {
+    "innerWidth": 1270,
+    "innerHeight": 905,
+    "devicePixelRatio": 2
+  },
+  "rows": [
+    {
+      "id": "QDR.P13.create.ready",
+      "input": {
+        "observed": true,
+        "trigger": "工作区新建表单 → 点击“使用已接入目录”选中唯一工作区目录"
+      },
+      "result": {
+        "observed": true,
+        "title": "Sage",
+        "primary": "主要",
+        "note": "已选用工作区 Sage；名称、图标和颜色尚未保存。"
+      },
+      "screenshot": "sage-p13-create-ready.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read"
+        }
+      },
+      "satisfiable": true
+    }
+  ],
+  "va": {
+    "workspace320": {
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "theme": "light",
+      "density": "comfortable"
+    }
+  },
+  "screenshots": [
+    {
+      "name": "sage-p13-create-ready.png",
+      "width": 2540,
+      "height": 1810
+    },
+    {
+      "name": "sage-p13-create-ready-320.png",
+      "width": 320,
+      "height": 700
+    },
+    {
+      "name": "sage-p13-create-ready-after-restart.png",
+      "width": 2560,
+      "height": 1616
+    }
+  ],
+  "restart": {
+    "performed": true,
+    "attribution": {
+      "electronPid": 78709,
+      "devDebugPid": 78698,
+      "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data"
+    },
+    "after": {
+      "workspacesState": "read"
+    }
+  },
+  "assertions": [
+    {
+      "id": "p13-create-ready",
+      "ok": true,
+      "detail": "{\"title\":\"Sage\",\"primary\":\"主要\",\"note\":\"已选用工作区 Sage；名称、图标和颜色尚未保存。\"}"
+    },
+    {
+      "id": "p13-320-no-horizontal-overflow",
+      "ok": true,
+      "detail": "{\"innerWidth\":320,\"scrollWidth\":320,\"theme\":\"light\",\"density\":\"comfortable\"}"
+    },
+    {
+      "id": "restart-restores-workspaces",
+      "ok": true,
+      "detail": "{\"workspacesState\":\"read\"}"
+    },
+    {
+      "id": "one-row-satisfiable",
+      "ok": true,
+      "detail": "QDR.P13.create.ready:true"
+    }
+  ],
+  "passed": true,
+  "finishedAt": "2026-10-25T09:39:41.131Z"
+}

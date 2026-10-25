@@ -1,0 +1,557 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.o02-voice-acceptance.v1",
+  "recordedBy": "apps/sage-shell/scripts/capture-o02-voice-shortcuts-visual.mjs",
+  "capturedAt": "2026-10-25T06:48:23.882Z",
+  "port": 9222,
+  "devRoot": "<HOME>/Library/Application Support/Sage Dev",
+  "main": {
+    "pid": 93768,
+    "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data",
+    "bounds": {
+      "x": 200,
+      "y": 30,
+      "width": 1270,
+      "height": 939
+    },
+    "focused": false
+  },
+  "auth": {
+    "runtime": {
+      "status": "ready"
+    },
+    "auth": {
+      "status": "signed-in"
+    },
+    "display": {
+      "theme": "system",
+      "density": "comfortable"
+    },
+    "identityFailure": null
+  },
+  "window": {
+    "innerWidth": 1270,
+    "innerHeight": 907,
+    "devicePixelRatio": 2
+  },
+  "rows": [
+    {
+      "id": "QDR.O02.goal.mode.active",
+      "input": {
+        "observed": true,
+        "trigger": "添加上下文 → 目标"
+      },
+      "result": {
+        "observed": true,
+        "chipPresent": true,
+        "text": "目标×",
+        "activeElementLabel": "任务输入",
+        "exitRestored": true
+      },
+      "screenshot": "sage-o02-goal-mode-active.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "runtime": {
+              "status": "ready"
+            },
+            "auth": {
+              "status": "signed-in"
+            },
+            "display": {
+              "theme": "system",
+              "density": "comfortable"
+            },
+            "identityFailure": null
+          },
+          "settingsState": "read",
+          "speakVoice": "default"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.O02.plan.mode.active",
+      "input": {
+        "observed": true,
+        "trigger": "添加上下文 → 计划"
+      },
+      "result": {
+        "observed": true,
+        "chipPresent": true,
+        "text": "计划×",
+        "goalChipPresent": false,
+        "exitRestored": true
+      },
+      "screenshot": "sage-o02-plan-mode-active.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "runtime": {
+              "status": "ready"
+            },
+            "auth": {
+              "status": "signed-in"
+            },
+            "display": {
+              "theme": "system",
+              "density": "comfortable"
+            },
+            "identityFailure": null
+          },
+          "settingsState": "read",
+          "speakVoice": "default"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.O02.sites.templates.open",
+      "input": {
+        "observed": true,
+        "trigger": "添加上下文 → 站点"
+      },
+      "result": {
+        "observed": true,
+        "panelPresent": true,
+        "siteChipPresent": true,
+        "tabs": [
+          "落地页",
+          "作品集",
+          "博客与内容",
+          "数据看板",
+          "内部工具",
+          "其他"
+        ],
+        "cards": [
+          "数字粒子",
+          "Orbit",
+          "山间来信",
+          "Lattice",
+          "Meridian",
+          "Korva",
+          "Popcorn",
+          "Signal Conference",
+          "Maison Aubel",
+          "Wander"
+        ],
+        "siteChipSurvivedAfterCollapse": true
+      },
+      "screenshot": "sage-o02-sites-templates-open.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "runtime": {
+              "status": "ready"
+            },
+            "auth": {
+              "status": "signed-in"
+            },
+            "display": {
+              "theme": "system",
+              "density": "comfortable"
+            },
+            "identityFailure": null
+          },
+          "settingsState": "read",
+          "speakVoice": "default"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.O02.skills.menu.open",
+      "input": {
+        "observed": true,
+        "trigger": "添加上下文 → 技能"
+      },
+      "result": {
+        "observed": true,
+        "menuPresent": true,
+        "searchPresent": true,
+        "note": "技能清单未接通（input-selections-unavailable）",
+        "itemCount": 2
+      },
+      "screenshot": "sage-o02-skills-menu-open.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "runtime": {
+              "status": "ready"
+            },
+            "auth": {
+              "status": "signed-in"
+            },
+            "display": {
+              "theme": "system",
+              "density": "comfortable"
+            },
+            "identityFailure": null
+          },
+          "settingsState": "read",
+          "speakVoice": "default"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.O02.plugins.menu.open",
+      "input": {
+        "observed": true,
+        "trigger": "添加上下文 → 插件"
+      },
+      "result": {
+        "observed": true,
+        "menuPresent": true,
+        "searchPresent": true,
+        "note": "插件清单未接通（input-selections-unavailable）",
+        "itemCount": 2
+      },
+      "screenshot": "sage-o02-plugins-menu-open.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "runtime": {
+              "status": "ready"
+            },
+            "auth": {
+              "status": "signed-in"
+            },
+            "display": {
+              "theme": "system",
+              "density": "comfortable"
+            },
+            "identityFailure": null
+          },
+          "settingsState": "read",
+          "speakVoice": "default"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.voice.tone.open",
+      "input": {
+        "observed": true,
+        "trigger": "打开语音设置的音色下拉"
+      },
+      "result": {
+        "observed": true,
+        "expanded": "true",
+        "options": [
+          "Amy",
+          "Siqi Liu （刘思齐）",
+          "Evan",
+          "Anna Su",
+          "Anna",
+          "Lily",
+          "Lufeng"
+        ],
+        "selected": "Amy",
+        "afterEscape": "Amy"
+      },
+      "screenshot": "sage-p06-voice-tone-open.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "runtime": {
+              "status": "ready"
+            },
+            "auth": {
+              "status": "signed-in"
+            },
+            "display": {
+              "theme": "system",
+              "density": "comfortable"
+            },
+            "identityFailure": null
+          },
+          "settingsState": "read",
+          "speakVoice": "default"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.voice.speed.open",
+      "input": {
+        "observed": true,
+        "trigger": "打开语音设置的语速下拉"
+      },
+      "result": {
+        "observed": true,
+        "expanded": "true",
+        "options": [
+          "慢速",
+          "正常",
+          "快速"
+        ],
+        "selected": "正常",
+        "afterEscape": "正常"
+      },
+      "screenshot": "sage-p06-voice-speed-open.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "runtime": {
+              "status": "ready"
+            },
+            "auth": {
+              "status": "signed-in"
+            },
+            "display": {
+              "theme": "system",
+              "density": "comfortable"
+            },
+            "identityFailure": null
+          },
+          "settingsState": "read",
+          "speakVoice": "default"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.voice.duration.open",
+      "input": {
+        "observed": true,
+        "trigger": "打开语音设置的录音纪要最长时长下拉"
+      },
+      "result": {
+        "observed": true,
+        "expanded": "true",
+        "options": [
+          "5 分钟",
+          "7 分钟",
+          "10 分钟"
+        ],
+        "selected": "5 分钟",
+        "upward": true,
+        "afterEscape": "5 分钟"
+      },
+      "screenshot": "sage-p06-voice-duration-open.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "runtime": {
+              "status": "ready"
+            },
+            "auth": {
+              "status": "signed-in"
+            },
+            "display": {
+              "theme": "system",
+              "density": "comfortable"
+            },
+            "identityFailure": null
+          },
+          "settingsState": "read",
+          "speakVoice": "default"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.voice.input-device.open",
+      "input": {
+        "observed": true,
+        "trigger": "打开语音设置的输入设备菜单"
+      },
+      "result": {
+        "observed": true,
+        "expanded": "true",
+        "options": [
+          "自动",
+          "Default - MacBook Pro麦克风 (Built-in)",
+          "MacBook Pro麦克风 (Built-in)"
+        ],
+        "selected": "自动",
+        "afterEscape": "自动"
+      },
+      "screenshot": "sage-p06-voice-input-device-open.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "auth": {
+            "runtime": {
+              "status": "ready"
+            },
+            "auth": {
+              "status": "signed-in"
+            },
+            "display": {
+              "theme": "system",
+              "density": "comfortable"
+            },
+            "identityFailure": null
+          },
+          "settingsState": "read",
+          "speakVoice": "default"
+        }
+      },
+      "satisfiable": true
+    }
+  ],
+  "va": {
+    "voice320": {
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "theme": "light",
+      "density": "comfortable"
+    }
+  },
+  "screenshots": [
+    {
+      "name": "sage-o02-goal-mode-active.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-o02-plan-mode-active.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-o02-sites-templates-open.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-o02-skills-menu-open.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-o02-plugins-menu-open.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-voice-tone-open.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-voice-speed-open.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-voice-duration-open.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-voice-input-device-open.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-voice-320.png",
+      "width": 320,
+      "height": 700
+    },
+    {
+      "name": "sage-o02-voice-after-restart.png",
+      "width": 2560,
+      "height": 1616
+    }
+  ],
+  "restart": {
+    "performed": true,
+    "attribution": {
+      "electronPid": 93768,
+      "devDebugPid": 93759,
+      "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data"
+    },
+    "after": {
+      "auth": {
+        "runtime": {
+          "status": "ready"
+        },
+        "auth": {
+          "status": "signed-in"
+        },
+        "display": {
+          "theme": "system",
+          "density": "comfortable"
+        },
+        "identityFailure": null
+      },
+      "settingsState": "read",
+      "speakVoice": "default"
+    }
+  },
+  "assertions": [
+    {
+      "id": "o02-goal-mode-active",
+      "ok": true,
+      "detail": "{\"chipPresent\":true,\"text\":\"目标×\",\"activeElementLabel\":\"任务输入\"}"
+    },
+    {
+      "id": "o02-plan-mode-active",
+      "ok": true,
+      "detail": "{\"chipPresent\":true,\"text\":\"计划×\",\"goalChipPresent\":false}"
+    },
+    {
+      "id": "o02-sites-templates-open",
+      "ok": true,
+      "detail": "{\"tabs\":6,\"cards\":10,\"siteChipSurvived\":true}"
+    },
+    {
+      "id": "o02-skills-menu-open",
+      "ok": true,
+      "detail": "{\"menuPresent\":true,\"searchPresent\":true,\"note\":\"技能清单未接通（input-selections-unavailable）\",\"itemCount\":2}"
+    },
+    {
+      "id": "o02-plugins-menu-open",
+      "ok": true,
+      "detail": "{\"menuPresent\":true,\"searchPresent\":true,\"note\":\"插件清单未接通（input-selections-unavailable）\",\"itemCount\":2}"
+    },
+    {
+      "id": "p06-voice-tone-open",
+      "ok": true,
+      "detail": "{\"expanded\":\"true\",\"options\":[\"Amy\",\"Siqi Liu （刘思齐）\",\"Evan\",\"Anna Su\",\"Anna\",\"Lily\",\"Lufeng\"],\"selected\":\"Amy\",\"afterEscape\":\"Amy\"}"
+    },
+    {
+      "id": "p06-voice-speed-open",
+      "ok": true,
+      "detail": "{\"expanded\":\"true\",\"options\":[\"慢速\",\"正常\",\"快速\"],\"selected\":\"正常\",\"afterEscape\":\"正常\"}"
+    },
+    {
+      "id": "p06-voice-duration-open",
+      "ok": true,
+      "detail": "{\"expanded\":\"true\",\"options\":[\"5 分钟\",\"7 分钟\",\"10 分钟\"],\"selected\":\"5 分钟\",\"upward\":true,\"afterEscape\":\"5 分钟\"}"
+    },
+    {
+      "id": "p06-voice-input-device-open",
+      "ok": true,
+      "detail": "{\"expanded\":\"true\",\"options\":[\"自动\",\"Default - MacBook Pro麦克风 (Built-in)\",\"MacBook Pro麦克风 (Built-in)\"],\"selected\":\"自动\",\"afterEscape\":\"自动\"}"
+    },
+    {
+      "id": "voice-320-no-horizontal-overflow",
+      "ok": true,
+      "detail": "{\"innerWidth\":320,\"scrollWidth\":320,\"theme\":\"light\",\"density\":\"comfortable\"}"
+    },
+    {
+      "id": "restart-restores-auth-and-settings",
+      "ok": true,
+      "detail": "{\"auth\":{\"runtime\":{\"status\":\"ready\"},\"auth\":{\"status\":\"signed-in\"},\"display\":{\"theme\":\"system\",\"density\":\"comfortable\"},\"identityFailure\":null},\"settingsState\":\"read\",\"speakVoice\":\"default\"}"
+    },
+    {
+      "id": "nine-rows-satisfiable",
+      "ok": true,
+      "detail": "QDR.O02.goal.mode.active:true, QDR.O02.plan.mode.active:true, QDR.O02.sites.templates.open:true, QDR.O02.skills.menu.open:true, QDR.O02.plugins.menu.open:true, QDR.P06.settings.voice.tone.open:true, QDR.P06.settings.voice.speed.open:true, QDR.P06.settings.voice.duration.open:true, QDR.P06.settings.voice.input-device.open:true"
+    }
+  ],
+  "passed": true,
+  "finishedAt": "2026-10-25T06:48:27.550Z"
+}

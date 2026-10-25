@@ -1,0 +1,644 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.p04-p06-batch-acceptance.v1",
+  "recordedBy": "apps/sage-shell/scripts/capture-p04-p06-batch-visual.mjs",
+  "capturedAt": "2026-10-25T07:37:11.382Z",
+  "port": 9222,
+  "devRoot": "<HOME>/Library/Application Support/Sage Dev",
+  "main": {
+    "pid": 23175,
+    "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data",
+    "bounds": {
+      "x": 200,
+      "y": 30,
+      "width": 1270,
+      "height": 939
+    },
+    "focused": false
+  },
+  "auth": {
+    "runtime": {
+      "status": "ready"
+    },
+    "auth": {
+      "status": "signed-in"
+    },
+    "display": {
+      "theme": "system",
+      "density": "comfortable"
+    },
+    "identityFailure": null
+  },
+  "window": {
+    "innerWidth": 1270,
+    "innerHeight": 907,
+    "devicePixelRatio": 2
+  },
+  "rows": [
+    {
+      "id": "QDR.P04.installed.plugins.add.open",
+      "input": {
+        "observed": true,
+        "trigger": "扩展管理 → 插件 → 添加插件"
+      },
+      "result": {
+        "observed": true,
+        "menuPresent": true,
+        "items": [
+          "通过 Qoder 创建",
+          "上传 Plugin"
+        ]
+      },
+      "screenshot": "sage-p04-installed-plugins-add-open.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.installed.skills.empty",
+      "input": {
+        "observed": true,
+        "trigger": "扩展管理 → 技能标签"
+      },
+      "result": {
+        "observed": true,
+        "selected": "true",
+        "count": "—",
+        "status": "这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败"
+      },
+      "screenshot": "sage-p04-installed-skills-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.installed.skills.add.open",
+      "input": {
+        "observed": true,
+        "trigger": "扩展管理 → 技能 → 添加技能"
+      },
+      "result": {
+        "observed": true,
+        "menuPresent": true,
+        "items": [
+          "通过 Qoder 创建",
+          "上传 Skill"
+        ]
+      },
+      "screenshot": "sage-p04-installed-skills-add-open.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.installed.connectors.empty",
+      "input": {
+        "observed": true,
+        "trigger": "扩展管理 → 连接器标签"
+      },
+      "result": {
+        "observed": true,
+        "selected": "true",
+        "count": "—",
+        "status": "这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败",
+        "addMcp": true
+      },
+      "screenshot": "sage-p04-installed-connectors-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P04.installed.agents.empty",
+      "input": {
+        "observed": true,
+        "trigger": "扩展管理 → 智能体标签"
+      },
+      "result": {
+        "observed": true,
+        "selected": "true",
+        "count": "—",
+        "status": "这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败",
+        "anyAdd": false
+      },
+      "screenshot": "sage-p04-installed-agents-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.general.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“常规”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "rowCount": 19
+      },
+      "screenshot": "sage-p06-settings-general-entry.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.mode.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“模式配置”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "groups": [
+          "编程",
+          "通用"
+        ],
+        "rowCount": 12
+      },
+      "screenshot": "sage-p06-settings-mode-default.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.mode.default",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“模式配置”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "groups": [
+          "编程",
+          "通用"
+        ],
+        "rowCount": 12
+      },
+      "screenshot": "sage-p06-settings-mode-default.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.task-monitor.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“任务监控”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "groups": [
+          "展示方式",
+          "进度与上下文",
+          "执行活动",
+          "结果与来源",
+          "辅助入口"
+        ],
+        "rowCount": 14,
+        "reviewBtnDisabled": true
+      },
+      "screenshot": "sage-p06-settings-task-monitor-default.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.task-monitor.default",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“任务监控”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。",
+        "groups": [
+          "展示方式",
+          "进度与上下文",
+          "执行活动",
+          "结果与来源",
+          "辅助入口"
+        ],
+        "rowCount": 14,
+        "reviewBtnDisabled": true
+      },
+      "screenshot": "sage-p06-settings-task-monitor-default.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.shortcuts.entry",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“快捷键”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "搜索并查看内置命令的快捷键。本机设置已读取，录制与保存尚未开放。",
+        "rowCount": 16
+      },
+      "screenshot": "sage-p06-settings-shortcuts-default.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.shortcuts.default",
+      "input": {
+        "observed": true,
+        "trigger": "设置导航点击“快捷键”"
+      },
+      "result": {
+        "observed": true,
+        "current": "page",
+        "headerP": "搜索并查看内置命令的快捷键。本机设置已读取，录制与保存尚未开放。",
+        "rowCount": 16
+      },
+      "screenshot": "sage-p06-settings-shortcuts-default.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.shortcuts.search.voice",
+      "input": {
+        "observed": true,
+        "trigger": "快捷键搜索输入“语音”"
+      },
+      "result": {
+        "observed": true,
+        "rowCount": 4,
+        "rows": [
+          "开始或停止语音输入",
+          "实时语音快捷键",
+          "静音或恢复实时语音播报",
+          "启用或禁用实时语音麦克风"
+        ]
+      },
+      "screenshot": "sage-p06-settings-shortcuts-search-voice.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.shortcuts.search.empty",
+      "input": {
+        "observed": true,
+        "trigger": "快捷键搜索输入专用无匹配查询"
+      },
+      "result": {
+        "observed": true,
+        "emptyText": "没有找到包含“sanbao-fixture-no-match-20260921”的命令、说明或组合键。清空搜索",
+        "rowCount": 0,
+        "clearedRestored": true
+      },
+      "screenshot": "sage-p06-settings-shortcuts-search-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.shortcuts.send-menu.open",
+      "input": {
+        "observed": true,
+        "trigger": "快捷键 → 打开发送消息组合框"
+      },
+      "result": {
+        "observed": true,
+        "expanded": "true",
+        "options": [
+          "Enter",
+          "⌘ Enter"
+        ],
+        "selected": "Enter",
+        "exitRestored": true
+      },
+      "screenshot": "sage-p06-settings-shortcuts-send-menu-open.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.shortcuts.edit.settings",
+      "input": {
+        "observed": true,
+        "trigger": "点击“修改 设置 快捷键”"
+      },
+      "result": {
+        "observed": true,
+        "modalPresent": true,
+        "recordDisabled": true,
+        "saveDisabled": true,
+        "exitRestored": true
+      },
+      "screenshot": "sage-p06-settings-shortcuts-edit-settings.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.P06.settings.voice.shortcut.edit",
+      "input": {
+        "observed": true,
+        "trigger": "语音设置 → 点击“修改 实时语音快捷键 快捷键”"
+      },
+      "result": {
+        "observed": true,
+        "modalPresent": true,
+        "recordDisabled": true,
+        "saveDisabled": true,
+        "exitRestored": true
+      },
+      "screenshot": "sage-p06-settings-voice-shortcut-edit.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "extensionsState": "read",
+          "settingsState": "read"
+        }
+      },
+      "satisfiable": true
+    }
+  ],
+  "va": {
+    "shortcuts320": {
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "theme": "light",
+      "density": "comfortable"
+    }
+  },
+  "screenshots": [
+    {
+      "name": "sage-p04-installed-plugins-add-open.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-installed-skills-empty.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-installed-skills-add-open.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-installed-connectors-empty.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p04-installed-agents-empty.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-general-entry.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-mode-default.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-task-monitor-default.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-shortcuts-default.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-shortcuts-search-voice.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-shortcuts-search-empty.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-shortcuts-send-menu-open.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-shortcuts-edit-settings.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-voice-shortcut-edit.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-p06-settings-shortcuts-320.png",
+      "width": 320,
+      "height": 700
+    },
+    {
+      "name": "sage-p04-p06-batch-after-restart.png",
+      "width": 2560,
+      "height": 1616
+    }
+  ],
+  "restart": {
+    "performed": true,
+    "attribution": {
+      "electronPid": 23175,
+      "devDebugPid": 23164,
+      "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data"
+    },
+    "after": {
+      "extensionsState": "read",
+      "settingsState": "read"
+    }
+  },
+  "assertions": [
+    {
+      "id": "p04-installed-plugins-add-open",
+      "ok": true,
+      "detail": "{\"menuPresent\":true,\"items\":[\"通过 Qoder 创建\",\"上传 Plugin\"]}"
+    },
+    {
+      "id": "p04-installed-skills-empty",
+      "ok": true,
+      "detail": "{\"selected\":\"true\",\"count\":\"—\",\"status\":\"这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败\"}"
+    },
+    {
+      "id": "p04-installed-skills-add-open",
+      "ok": true,
+      "detail": "{\"menuPresent\":true,\"items\":[\"通过 Qoder 创建\",\"上传 Skill\"]}"
+    },
+    {
+      "id": "p04-installed-connectors-empty",
+      "ok": true,
+      "detail": "{\"selected\":\"true\",\"count\":\"—\",\"status\":\"这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败\",\"addMcp\":true}"
+    },
+    {
+      "id": "p04-installed-agents-empty",
+      "ok": true,
+      "detail": "{\"selected\":\"true\",\"count\":\"—\",\"status\":\"这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败\",\"anyAdd\":false}"
+    },
+    {
+      "id": "p06-settings-general-entry",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"rowCount\":19}"
+    },
+    {
+      "id": "p06-settings-mode-entry-and-default",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"groups\":[\"编程\",\"通用\"],\"rowCount\":12}"
+    },
+    {
+      "id": "p06-settings-task-monitor-entry-and-default",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。\",\"groups\":[\"展示方式\",\"进度与上下文\",\"执行活动\",\"结果与来源\",\"辅助入口\"],\"rowCount\":14,\"reviewBtnDisabled\":true}"
+    },
+    {
+      "id": "p06-settings-shortcuts-entry-and-default",
+      "ok": true,
+      "detail": "{\"current\":\"page\",\"headerP\":\"搜索并查看内置命令的快捷键。本机设置已读取，录制与保存尚未开放。\",\"rowCount\":16}"
+    },
+    {
+      "id": "p06-settings-shortcuts-search-voice",
+      "ok": true,
+      "detail": "{\"rowCount\":4,\"rows\":[\"开始或停止语音输入\",\"实时语音快捷键\",\"静音或恢复实时语音播报\",\"启用或禁用实时语音麦克风\"]}"
+    },
+    {
+      "id": "p06-settings-shortcuts-search-empty",
+      "ok": true,
+      "detail": "{\"emptyText\":\"没有找到包含“sanbao-fixture-no-match-20260921”的命令、说明或组合键。清空搜索\",\"rowCount\":0}"
+    },
+    {
+      "id": "p06-settings-shortcuts-send-menu-open",
+      "ok": true,
+      "detail": "{\"expanded\":\"true\",\"options\":[\"Enter\",\"⌘ Enter\"],\"selected\":\"Enter\"}"
+    },
+    {
+      "id": "p06-settings-shortcuts-edit-settings",
+      "ok": true,
+      "detail": "{\"modalPresent\":true,\"recordDisabled\":true,\"saveDisabled\":true}"
+    },
+    {
+      "id": "p06-settings-voice-shortcut-edit",
+      "ok": true,
+      "detail": "{\"modalPresent\":true,\"recordDisabled\":true,\"saveDisabled\":true}"
+    },
+    {
+      "id": "shortcuts-320-no-horizontal-overflow",
+      "ok": true,
+      "detail": "{\"innerWidth\":320,\"scrollWidth\":320,\"theme\":\"light\",\"density\":\"comfortable\"}"
+    },
+    {
+      "id": "restart-restores-extensions-and-settings",
+      "ok": true,
+      "detail": "{\"extensionsState\":\"read\",\"settingsState\":\"read\"}"
+    },
+    {
+      "id": "seventeen-rows-satisfiable",
+      "ok": true,
+      "detail": "QDR.P04.installed.plugins.add.open:true, QDR.P04.installed.skills.empty:true, QDR.P04.installed.skills.add.open:true, QDR.P04.installed.connectors.empty:true, QDR.P04.installed.agents.empty:true, QDR.P06.settings.general.entry:true, QDR.P06.settings.mode.entry:true, QDR.P06.settings.mode.default:true, QDR.P06.settings.task-monitor.entry:true, QDR.P06.settings.task-monitor.default:true, QDR.P06.settings.shortcuts.entry:true, QDR.P06.settings.shortcuts.default:true, QDR.P06.settings.shortcuts.search.voice:true, QDR.P06.settings.shortcuts.search.empty:true, QDR.P06.settings.shortcuts.send-menu.open:true, QDR.P06.settings.shortcuts.edit.settings:true, QDR.P06.settings.voice.shortcut.edit:true"
+    }
+  ],
+  "passed": true,
+  "finishedAt": "2026-10-25T07:37:15.777Z"
+}

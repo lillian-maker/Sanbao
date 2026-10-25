@@ -39,6 +39,23 @@ const readCatalog: ModelCatalogOutcome = {
   },
 }
 
+const effortCatalog: ModelCatalogOutcome = {
+  kind: 'read',
+  catalog: {
+    default: { provider: 'deepseek-official', model: 'deepseek-flash', reasoningEffort: 'high' },
+    groups: [
+      {
+        id: 'deepseek-official', name: 'DeepSeek',
+        models: [
+          { id: 'deepseek-flash', name: 'Flash', reasoningEfforts: [{ id: 'low' }, { id: 'high' }] },
+          { id: 'deepseek-lite', name: 'Lite' },
+        ],
+      },
+    ],
+    failures: [],
+  },
+}
+
 function stubController(options: {
   readonly catalog?: ModelCatalogOutcome | (() => Promise<ModelCatalogOutcome>)
   readonly setDefault?: () => Promise<ModelDefaultOutcome>
@@ -60,11 +77,11 @@ function stubController(options: {
   return { controller, catalogMock, setDefaultMock }
 }
 
-async function mount(controller?: ModelRoutesController) {
+async function mount(controller?: ModelRoutesController, extraProps: Record<string, unknown> = {}) {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
-  act(() => { root.render(createElement(ModelSelector, controller === undefined ? {} : { controller })) })
+  act(() => { root.render(createElement(ModelSelector, { ...(controller === undefined ? {} : { controller }), ...extraProps })) })
   cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
   await act(async () => {})
   return { container }
@@ -137,6 +154,54 @@ describe('ADR-0340: the composer model selector', () => {
     expect(container.querySelector('[role="menu"]')).toBeNull()
     expect(trigger(container).textContent).toContain('Chat via gateway')
     expect(container.textContent).toContain('默认模型已切换为 deepseek-chat；对下一次请求生效。')
+  })
+
+  it('carries the current reasoning effort only to models that declare it', async () => {
+    // The previous default's effort (high) is valid on Flash but not on Lite; sending it to
+    // Lite would come back bridge-model-effort-unknown and block the switch. The switch is
+    // stubbed to refuse so the menu stays open across both clicks.
+    const { controller, setDefaultMock } = stubController({
+      catalog: effortCatalog,
+      setDefault: async () => ({ kind: 'refused', code: 'unreachable' }),
+    })
+    const { container } = await mount(controller)
+    await openMenu(container)
+    const items = Array.from(container.querySelectorAll('[role="menuitemradio"]'))
+    const flash = items.find(item => item.getAttribute('aria-label') === '选择模型 Flash')! as HTMLElement
+    const lite = items.find(item => item.getAttribute('aria-label') === '选择模型 Lite')! as HTMLElement
+    await act(async () => { lite.click() })
+    expect(setDefaultMock).toHaveBeenCalledWith({ provider: 'deepseek-official', model: 'deepseek-lite' })
+    await act(async () => { flash.click() })
+    expect(setDefaultMock).toHaveBeenLastCalledWith({ provider: 'deepseek-official', model: 'deepseek-flash', reasoningEffort: 'high' })
+  })
+
+  it('offers the way to the model settings pane when the parent supplies onConfigureModels', async () => {
+    const onConfigureModels = vi.fn()
+    const { controller } = stubController()
+    const { container } = await mount(controller, { onConfigureModels })
+    await openMenu(container)
+    const menu = container.querySelector('[role="menu"]')!
+    const entry = menu.querySelector('button[aria-label="前往模型设置"]')
+    expect(entry).not.toBeNull()
+    await act(async () => { (entry as HTMLElement).click() })
+    expect(onConfigureModels).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('[role="menu"]')).toBeNull()
+  })
+
+  it('still offers 前往模型设置 when the catalog is unavailable or empty', async () => {
+    for (const catalog of [
+      { kind: 'unavailable', code: 'bridge-provider-unavailable' },
+      { kind: 'read', catalog: { default: null, groups: [], failures: [] } },
+    ] as const satisfies ModelCatalogOutcome[]) {
+      const onConfigureModels = vi.fn()
+      const { controller } = stubController({ catalog })
+      const { container } = await mount(controller, { onConfigureModels })
+      await openMenu(container)
+      const menu = container.querySelector('[role="menu"]')!
+      expect(menu.querySelector('button[aria-label="前往模型设置"]')).not.toBeNull()
+      await act(async () => { (menu.querySelector('button[aria-label="前往模型设置"]') as HTMLElement).click() })
+      expect(onConfigureModels).toHaveBeenCalledTimes(1)
+    }
   })
 
   it('names a refused switch and keeps the menu open', async () => {

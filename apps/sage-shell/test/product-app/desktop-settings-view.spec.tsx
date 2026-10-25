@@ -214,8 +214,31 @@ describe('desktop settings appearance view', () => {
   })
 })
 
-describe('the settings leaf region (ADR-0312)', () => {
-  const LEAVES: readonly DesktopSettingsLeaf[] = [
+describe('the settings deep-link pane', () => {
+  it('opens on the named pane when initialPane is provided (ModelSelector deep link)', async () => {
+    const controller = createDevicePreferencesController({ root: null, createSignal: signal, fetcher: async () => Response.json(initial) })
+    vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    act(() => { root.render(createElement(DesktopSettingsView, { controller, initialPane: 'models' })) })
+    await act(async () => {
+      await vi.waitFor(() => expect(container.querySelector('[aria-label="模型"]')).not.toBeNull())
+    })
+    mounted.push(() => { act(() => root.unmount()); container.remove() })
+    expect(container.querySelector('.settings-appearance')).toBeNull()
+    expect(container.querySelector('[aria-current="page"]')?.textContent).toBe('模型')
+  })
+
+  it('keeps the observed 外观与显示 landing when initialPane is absent', async () => {
+    const controller = createDevicePreferencesController({ root: null, createSignal: signal, fetcher: async () => Response.json(initial) })
+    const container = await mount(controller)
+    expect(container.querySelector('.settings-appearance')).not.toBeNull()
+    expect(container.querySelector('[aria-label="模型"]')).toBeNull()
+  })
+})
+
+describe('the settings leaf region (ADR-0312)', () => {  const LEAVES: readonly DesktopSettingsLeaf[] = [
     { leafId: 'connection', title: '连接', state: 'read', source: '运行时启动观察', note: 'Host 本次启动处于活跃世代；连接细节以运行时清单页为准。' },
     { leafId: 'desktop-pet', title: '桌面宠物', state: 'unavailable', source: 'provider-not-wired', note: '未核验：这一版还没有桌面宠物 provider。' },
   ]

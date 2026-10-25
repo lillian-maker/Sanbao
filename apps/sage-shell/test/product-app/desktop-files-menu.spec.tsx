@@ -146,7 +146,8 @@ describe('the workspace-files context submenu (ADR-0311)', () => {
     await act(async () => { search.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', bubbles: true })) })
     expect(container.querySelector('.context-files-menu')).toBeNull()
     // Back at the root menu, with its items still present and focus on the files item.
-    expect(control(container, '目标：不可用')).not.toBeNull()
+    // W5 O02: 目标 is a real root item now, so the probe checks the enabled label.
+    expect(control(container, '目标')).not.toBeNull()
     expect(document.activeElement).toBe(control(container, '工作区文件'))
     // Second half of the observed exit: Left at the root returns to the input entry.
     await act(async () => {

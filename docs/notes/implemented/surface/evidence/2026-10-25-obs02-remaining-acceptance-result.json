@@ -1,0 +1,490 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.obs02-remaining-acceptance.v1",
+  "recordedBy": "apps/sage-shell/scripts/capture-obs02-remaining-visual.mjs",
+  "capturedAt": "2026-10-25T07:13:31.421Z",
+  "port": 9222,
+  "devRoot": "<HOME>/Library/Application Support/Sage Dev",
+  "main": {
+    "pid": 94795,
+    "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data",
+    "bounds": {
+      "x": 200,
+      "y": 30,
+      "width": 1270,
+      "height": 939
+    },
+    "focused": false
+  },
+  "auth": {
+    "runtime": {
+      "status": "ready"
+    },
+    "auth": {
+      "status": "signed-in"
+    },
+    "display": {
+      "theme": "system",
+      "density": "comfortable"
+    },
+    "identityFailure": null
+  },
+  "window": {
+    "innerWidth": 1270,
+    "innerHeight": 907,
+    "devicePixelRatio": 2
+  },
+  "rows": [
+    {
+      "id": "QDR.OBS02.knowledge.workspace-filter.open",
+      "input": {
+        "observed": true,
+        "trigger": "知识库 → 全部工作区"
+      },
+      "result": {
+        "observed": true,
+        "menuPresent": true,
+        "items": [
+          "全部工作区",
+          "Sage"
+        ],
+        "pickedButtonText": "Sage"
+      },
+      "screenshot": "sage-obs02-knowledge-workspace-filter-open.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "workspaceTitles": [
+            "Sage"
+          ],
+          "repoWikiProjects": [
+            "Sage"
+          ]
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS02.knowledge.create.workspace",
+      "input": {
+        "observed": true,
+        "trigger": "创建知识库弹窗 → 工作区生效范围 → 选择工作区"
+      },
+      "result": {
+        "observed": true,
+        "menuPresent": true,
+        "options": [
+          "Sage"
+        ],
+        "createDisabled": true
+      },
+      "screenshot": "sage-obs02-knowledge-create-workspace.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "workspaceTitles": [
+            "Sage"
+          ],
+          "repoWikiProjects": [
+            "Sage"
+          ]
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS02.knowledge.create.ready",
+      "input": {
+        "observed": true,
+        "trigger": "勾选工作区并输入示例知识库名称"
+      },
+      "result": {
+        "observed": true,
+        "nameVal": "示例知识库",
+        "chips": [
+          "Sage"
+        ],
+        "createDisabled": false
+      },
+      "screenshot": "sage-obs02-knowledge-create-ready.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "workspaceTitles": [
+            "Sage"
+          ],
+          "repoWikiProjects": [
+            "Sage"
+          ]
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS02.repo-wiki.default",
+      "input": {
+        "observed": true,
+        "trigger": "知识中心 → Repo Wiki"
+      },
+      "result": {
+        "observed": true,
+        "layout": "卡片",
+        "titles": [
+          "Sage"
+        ],
+        "statuses": [
+          "未生成"
+        ],
+        "filters": [
+          {
+            "label": "全部",
+            "pressed": "true"
+          },
+          {
+            "label": "已生成",
+            "pressed": "false"
+          },
+          {
+            "label": "未生成",
+            "pressed": "false"
+          }
+        ]
+      },
+      "screenshot": "sage-obs02-repo-wiki-default.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "workspaceTitles": [
+            "Sage"
+          ],
+          "repoWikiProjects": [
+            "Sage"
+          ]
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS02.repo-wiki.generated.empty",
+      "input": {
+        "observed": true,
+        "trigger": "Repo Wiki 默认项目页 → 已生成"
+      },
+      "result": {
+        "observed": true,
+        "hasGeneratedEmptyCopy": true,
+        "projectListPresent": false,
+        "exitRestored": true
+      },
+      "screenshot": "sage-obs02-repo-wiki-generated-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "workspaceTitles": [
+            "Sage"
+          ],
+          "repoWikiProjects": [
+            "Sage"
+          ]
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS02.repo-wiki.list",
+      "input": {
+        "observed": true,
+        "trigger": "Repo Wiki 全部筛选 → 列表视图"
+      },
+      "result": {
+        "observed": true,
+        "layout": "列表",
+        "rowCount": 1
+      },
+      "screenshot": "sage-obs02-repo-wiki-list.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "workspaceTitles": [
+            "Sage"
+          ],
+          "repoWikiProjects": [
+            "Sage"
+          ]
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS02.repo-wiki.search.empty",
+      "input": {
+        "observed": true,
+        "trigger": "Repo Wiki 搜索框输入专用无匹配查询"
+      },
+      "result": {
+        "observed": true,
+        "queryVal": "sanbao-fixture-no-match-20260921",
+        "hasNoMatchCopy": true,
+        "clearedRestored": true
+      },
+      "screenshot": "sage-obs02-repo-wiki-search-empty.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "workspaceTitles": [
+            "Sage"
+          ],
+          "repoWikiProjects": [
+            "Sage"
+          ]
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS02.repo-wiki.setup",
+      "input": {
+        "observed": true,
+        "trigger": "点击项目行进入未生成项目配置"
+      },
+      "result": {
+        "observed": true,
+        "heading": "生成 Repo Wiki · Sage",
+        "hasUngeneratedPageCopy": true
+      },
+      "screenshot": "sage-obs02-repo-wiki-setup.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "workspaceTitles": [
+            "Sage"
+          ],
+          "repoWikiProjects": [
+            "Sage"
+          ]
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS02.repo-wiki.knowledge-cards",
+      "input": {
+        "observed": true,
+        "trigger": "在项目配置页点击左侧知识卡片页签"
+      },
+      "result": {
+        "observed": true,
+        "heading": "生成知识卡片 · Sage",
+        "hasExportPath": true,
+        "hasJointSentence": false,
+        "searchDisabled": true
+      },
+      "screenshot": "sage-obs02-repo-wiki-knowledge-cards.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "workspaceTitles": [
+            "Sage"
+          ],
+          "repoWikiProjects": [
+            "Sage"
+          ]
+        }
+      },
+      "satisfiable": true
+    },
+    {
+      "id": "QDR.OBS02.repo-wiki.knowledge-cards.wide",
+      "input": {
+        "observed": true,
+        "trigger": "在知识卡片配置视图点击宽阅读视图"
+      },
+      "result": {
+        "observed": true,
+        "dataWide": "true",
+        "configPresent": false,
+        "openBtnPresent": true,
+        "exitRestored": true
+      },
+      "screenshot": "sage-obs02-repo-wiki-knowledge-cards-wide.png",
+      "restart": {
+        "observed": true,
+        "after": {
+          "workspacesState": "read",
+          "workspaceTitles": [
+            "Sage"
+          ],
+          "repoWikiProjects": [
+            "Sage"
+          ]
+        }
+      },
+      "satisfiable": true
+    }
+  ],
+  "va": {
+    "repoWiki320": {
+      "innerWidth": 320,
+      "scrollWidth": 320,
+      "theme": "light",
+      "density": "comfortable"
+    }
+  },
+  "screenshots": [
+    {
+      "name": "sage-obs02-knowledge-workspace-filter-open.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs02-knowledge-create-workspace.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs02-knowledge-create-ready.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs02-repo-wiki-default.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs02-repo-wiki-generated-empty.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs02-repo-wiki-list.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs02-repo-wiki-search-empty.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs02-repo-wiki-setup.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs02-repo-wiki-knowledge-cards.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs02-repo-wiki-knowledge-cards-wide.png",
+      "width": 2540,
+      "height": 1814
+    },
+    {
+      "name": "sage-obs02-repo-wiki-320.png",
+      "width": 320,
+      "height": 700
+    },
+    {
+      "name": "sage-obs02-remaining-after-restart.png",
+      "width": 2560,
+      "height": 1616
+    }
+  ],
+  "restart": {
+    "performed": true,
+    "attribution": {
+      "electronPid": 94795,
+      "devDebugPid": 94787,
+      "userData": "<HOME>/Library/Application Support/Sage Dev/electron/user-data"
+    },
+    "after": {
+      "workspacesState": "read",
+      "workspaceTitles": [
+        "Sage"
+      ],
+      "repoWikiProjects": [
+        "Sage"
+      ]
+    }
+  },
+  "assertions": [
+    {
+      "id": "obs02-workspace-filter-open",
+      "ok": true,
+      "detail": "{\"menuPresent\":true,\"items\":[\"全部工作区\",\"Sage\"],\"filterButtonText\":\"Sage\"}"
+    },
+    {
+      "id": "obs02-knowledge-create-workspace",
+      "ok": true,
+      "detail": "{\"menuPresent\":true,\"options\":[\"Sage\"],\"createDisabled\":true}"
+    },
+    {
+      "id": "obs02-knowledge-create-ready",
+      "ok": true,
+      "detail": "{\"nameVal\":\"示例知识库\",\"chips\":[\"Sage\"],\"createDisabled\":false}"
+    },
+    {
+      "id": "obs02-repo-wiki-default",
+      "ok": true,
+      "detail": "{\"layout\":\"卡片\",\"titles\":[\"Sage\"],\"statuses\":[\"未生成\"],\"filters\":[{\"label\":\"全部\",\"pressed\":\"true\"},{\"label\":\"已生成\",\"pressed\":\"false\"},{\"label\":\"未生成\",\"pressed\":\"false\"}]}"
+    },
+    {
+      "id": "obs02-repo-wiki-generated-empty",
+      "ok": true,
+      "detail": "{\"hasGeneratedEmptyCopy\":true,\"projectListPresent\":false}"
+    },
+    {
+      "id": "obs02-repo-wiki-list",
+      "ok": true,
+      "detail": "{\"layout\":\"列表\",\"rowCount\":1}"
+    },
+    {
+      "id": "obs02-repo-wiki-search-empty",
+      "ok": true,
+      "detail": "{\"queryVal\":\"sanbao-fixture-no-match-20260921\",\"hasNoMatchCopy\":true}"
+    },
+    {
+      "id": "obs02-repo-wiki-setup",
+      "ok": true,
+      "detail": "{\"heading\":\"生成 Repo Wiki · Sage\",\"hasUngeneratedPageCopy\":true}"
+    },
+    {
+      "id": "obs02-repo-wiki-knowledge-cards",
+      "ok": true,
+      "detail": "{\"heading\":\"生成知识卡片 · Sage\",\"hasExportPath\":true,\"hasJointSentence\":false,\"searchDisabled\":true}"
+    },
+    {
+      "id": "obs02-repo-wiki-knowledge-cards-wide",
+      "ok": true,
+      "detail": "{\"dataWide\":\"true\",\"configPresent\":false,\"openBtnPresent\":true}"
+    },
+    {
+      "id": "repo-wiki-320-no-horizontal-overflow",
+      "ok": true,
+      "detail": "{\"innerWidth\":320,\"scrollWidth\":320,\"theme\":\"light\",\"density\":\"comfortable\"}"
+    },
+    {
+      "id": "restart-restores-workspaces-and-repowiki",
+      "ok": true,
+      "detail": "{\"workspacesState\":\"read\",\"workspaceTitles\":[\"Sage\"],\"repoWikiProjects\":[\"Sage\"]}"
+    },
+    {
+      "id": "ten-rows-satisfiable",
+      "ok": true,
+      "detail": "QDR.OBS02.knowledge.workspace-filter.open:true, QDR.OBS02.knowledge.create.workspace:true, QDR.OBS02.knowledge.create.ready:true, QDR.OBS02.repo-wiki.default:true, QDR.OBS02.repo-wiki.generated.empty:true, QDR.OBS02.repo-wiki.list:true, QDR.OBS02.repo-wiki.search.empty:true, QDR.OBS02.repo-wiki.setup:true, QDR.OBS02.repo-wiki.knowledge-cards:true, QDR.OBS02.repo-wiki.knowledge-cards.wide:true"
+    }
+  ],
+  "passed": true,
+  "finishedAt": "2026-10-25T07:13:35.882Z"
+}
