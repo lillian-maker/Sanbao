@@ -919,6 +919,21 @@ const CHECKS = [
     },
   },
   {
+    name: 'feishu-progress-scripts-selftest',
+    remediation:
+      '跑 node --test scripts/sync-feishu-progress.test.mjs scripts/notify-feishu-progress.test.mjs；'
+      + '伞行必须记「待展开」且不得导入 blocker、integrated 必须优先于 blocked、'
+      + '缺分类必须回传给调用方、最后同步 时间戳不得触发全量更新、富文本段数组必须按文本比较、'
+      + 'required 分母必须排除伞行与 N/A 行、零 required 时必须走 0.0% 而不是除零。'
+      + '这两个脚本一轮只写外部表与群消息、不写仓库文件，所以只能靠单测守住它们的投影语义。',
+    run() {
+      // runNodeTestFile 只接受单个路径：两个脚本的投影语义各自独立，分开跑才能点名到文件。
+      const sync = runNodeTestFile('scripts/sync-feishu-progress.test.mjs', '飞书同步脚本（表投影）的反向自测失败')
+      if (!sync.passed) return sync
+      return runNodeTestFile('scripts/notify-feishu-progress.test.mjs', '飞书群推送脚本（消息投影）的反向自测失败')
+    },
+  },
+  {
     name: 'sage-policy-grant-reconcile',
     remediation:
       '运行 node scripts/gates/sage-policy-grant-reconcile.mjs；'
@@ -2875,6 +2890,7 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-sanbao-state-matrix-selftest',
   'sage-progress-taxonomy',
   'sage-progress-taxonomy-selftest',
+  'feishu-progress-scripts-selftest',
   'sage-packaging-contract-manifest',
   'sage-packaging-contracts',
   'sage-packaging-contracts-selftest',

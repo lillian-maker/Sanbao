@@ -48,6 +48,7 @@ const REQUIRED_SAGE_CHECKS = [
   'sage-sanbao-state-matrix-selftest',
   'sage-progress-taxonomy',
   'sage-progress-taxonomy-selftest',
+  'feishu-progress-scripts-selftest',
   'sage-packaging-contract-manifest',
   'sage-packaging-contracts',
   'sage-packaging-contracts-selftest',
