@@ -130,15 +130,14 @@
         "verified": 148
       },
       "visualAcceptance": {
-        "implementing": 18,
         "not-applicable": 3,
         "pending": 55,
-        "verified": 130
+        "verified": 148
       },
       "integration": {
-        "integrated": 130,
+        "integrated": 148,
         "not-applicable": 3,
-        "pending": 73
+        "pending": 55
       }
     }
   },
@@ -908,23 +907,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -1046,23 +1050,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -1174,23 +1183,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -1302,23 +1316,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -1436,23 +1455,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -1558,23 +1582,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -1675,23 +1704,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -1795,23 +1829,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -2139,23 +2178,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -2262,23 +2306,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -2384,23 +2433,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -2508,23 +2562,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -2631,23 +2690,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -2753,23 +2817,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -2875,23 +2944,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -3004,23 +3078,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -3133,23 +3212,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
@@ -3252,23 +3336,28 @@
           ]
         },
         "visualAcceptance": {
-          "status": "implementing",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "decision-note",
               "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
-              "countsAsVerification": false
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-visual-signoff.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
+          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
         ]
       }
     },
