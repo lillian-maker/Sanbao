@@ -12,6 +12,16 @@ import { provideCmdline } from '@deepseek-ai/dsh-cmdline'
 import { DSH_LAUNCH_ENVIRONMENT_KEY } from '@deepseek-ai/dsh-launch-environment'
 // Type-only: loads the module augmentation that declares ctx.get('connection') as HostConnectionHandle.
 import type {} from '@deepseek-ai/dsh-client-connection'
+
+declare module '@deepseek-ai/cordis' {
+  interface Events {
+    'fs/observed'(
+      target: { readonly targetKey?: unknown, readonly displayPath?: unknown },
+      observation: { readonly kind?: unknown, readonly version?: unknown },
+      actor?: unknown,
+    ): void
+  }
+}
 import {
   BRIDGE_ENDPOINTS,
   MAX_BRIDGE_STREAM_FRAMES,
@@ -28,7 +38,7 @@ import {
   type HostEvent,
   type HostRequestFrame,
 } from '../protocol.js'
-import { resolveBridgeCall, resolveBridgeStreamCall, type BridgeOutcome, type BridgeStreamEmitter } from './bridge-endpoints.js'
+import { resolveBridgeCall, resolveBridgeStreamCall, type BridgeOutcome, type BridgeStreamEmitter, type ObservedWorkspaceClue } from './bridge-endpoints.js'
 import { createAttachmentUploads } from './attachment-uploads.js'
 import { createSessionPageSource } from './session-page.js'
 import { createUserQuestionsRelay, installUserQuestionsRelay } from './user-questions-relay.js'
@@ -197,6 +207,27 @@ export async function runShellHost(input: {
   // Ticket 041: the approval question rides the same relay shape — the Shell is the answerer.
   const approvalRelay = createApprovalRelay({ now: () => new Date().toISOString(), mintId: () => randomUUID() })
   installApprovalRelay(ctx, approvalRelay)
+  // Ticket 015: record per-boot `fs/observed` clues so a post-turn `workspaceFiles/changes` read
+  // sees files written or edited during the turn before the bounded watch opened.
+  const observedFiles = new Map<string, ObservedWorkspaceClue>()
+  ctx.on('fs/observed', (target: { readonly targetKey?: unknown, readonly displayPath?: unknown }, observation: { readonly kind?: unknown, readonly version?: unknown }) => {
+    const rawPath = typeof target?.targetKey === 'string' && target.targetKey !== ''
+      ? target.targetKey
+      : typeof target?.displayPath === 'string' && target.displayPath !== ''
+        ? target.displayPath
+        : undefined
+    if (rawPath === undefined) return
+    if (observation?.kind === 'absent') {
+      observedFiles.set(rawPath, { absolutePath: rawPath, absent: true })
+    } else if (observation?.kind === 'present' && typeof observation.version === 'string' && observation.version !== '') {
+      observedFiles.set(rawPath, { absolutePath: rawPath, version: observation.version })
+    }
+    while (observedFiles.size > 256) {
+      const oldest = observedFiles.keys().next().value
+      if (oldest === undefined) break
+      observedFiles.delete(oldest)
+    }
+  })
   let disposing: Promise<void> | undefined
 
   const dispose = async (): Promise<void> => {
@@ -268,8 +299,13 @@ export async function runShellHost(input: {
     bridgeCall: (endpoint, payload = []) => resolveBridgeCall(ctx, endpoint, payload, {
       uploads: attachmentUploads,
       pageSource: sessionPageSource,
+      observedFiles,
     }),
-    bridgeStream: (endpoint, payload, emit) => resolveBridgeStreamCall(ctx, endpoint, payload, emit),
+    bridgeStream: (endpoint, payload, emit) => resolveBridgeStreamCall(ctx, endpoint, payload, emit, undefined, {
+      uploads: attachmentUploads,
+      pageSource: sessionPageSource,
+      observedFiles,
+    }),
     dispose,
   }
 }

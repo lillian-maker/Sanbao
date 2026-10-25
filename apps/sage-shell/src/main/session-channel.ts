@@ -277,6 +277,30 @@ function baseNameOf(value: unknown): string | null {
   return name === undefined || name === '' ? null : name
 }
 
+/** Parse tool/call `arguments`: the base log stores either a plain object or a JSON-encoded string. */
+function toolArgumentsOf(raw: unknown): Record<string, unknown> | undefined {
+  if (isRecord(raw)) return raw
+  if (typeof raw === 'string' && raw !== '') {
+    try {
+      const parsed: unknown = JSON.parse(raw)
+      return isRecord(parsed) ? parsed : undefined
+    } catch {
+      return undefined
+    }
+  }
+  return undefined
+}
+
+/** Extract the call id from a `tool/result` message: the base writes `toolCallId` (and `source.callId`), while older fixtures use `callId`. */
+function toolResultCallIdOf(message: unknown): string | null {
+  if (!isRecord(message)) return null
+  if (typeof message.callId === 'string' && message.callId !== '') return message.callId
+  if (typeof message.toolCallId === 'string' && message.toolCallId !== '') return message.toolCallId
+  const source = message.source
+  if (isRecord(source) && typeof source.callId === 'string' && source.callId !== '') return source.callId
+  return null
+}
+
 interface Fold {
   readonly assistantText: string | null
   readonly cursor: number
@@ -421,7 +445,7 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
     }
     // ADR-0301: only the write/edit family feeds the file-process list; basename only.
     if (!WRITE_LIKE_TOOLS.has(name)) return { ...fold, cursor: seq, openToolCalls }
-    const args = isRecord(data) ? (isRecord(data.arguments) ? data.arguments : undefined) : undefined
+    const args = isRecord(data) ? toolArgumentsOf(data.arguments) : undefined
     const file = args === undefined ? null : baseNameOf(args.file_path) ?? baseNameOf(args.path)
     const createContent = name === 'write' && args !== undefined && typeof args.content === 'string' ? args.content : null
     const item: FoldTurnItem = {
@@ -436,7 +460,7 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
   }
   if (event.type === 'tool/result') {
     const message = isRecord(data) ? data.message : undefined
-    const callId = isRecord(message) && typeof message.callId === 'string' ? message.callId : null
+    const callId = toolResultCallIdOf(message)
     if (callId === null) return { ...fold, cursor: seq }
     const toolName = fold.openToolCalls.get(callId) ?? null
     const openToolCalls = new Map(fold.openToolCalls)

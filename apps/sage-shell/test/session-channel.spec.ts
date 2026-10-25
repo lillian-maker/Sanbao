@@ -117,6 +117,17 @@ describe('the turn process fold (ADR-0301)', () => {
     expect(createdView.fileWrites[0]).toMatchObject({ file: 'new.html', added: 3, removed: 0, state: 'done' })
     expect(createdView.fileWrites[0]?.hunks).toEqual([{ old: null, new: 'l1\nl2\nl3' }])
     expect(JSON.stringify(createdView)).not.toContain('/w/')
+
+    // Live Host wire shape: `tool/call.data.arguments` is a JSON-encoded string, and `tool/result.data.message`
+    // carries `toolCallId` (plus `source.callId`) rather than `callId`.
+    const liveWire = foldSessionFrames([
+      { type: 'event', event: { type: 'turn/start', seq: 1, time: 100, data: { turn: 1 } } },
+      { type: 'event', event: { type: 'tool/call', seq: 2, time: 120, data: { turn: 1, step: 1, callId: 'call_live_1', name: 'write', arguments: JSON.stringify({ file_path: '/w/demo.html', content: '<h1>Hello</h1>\n<p>World</p>' }) } } },
+      { type: 'event', event: { type: 'tool/result', seq: 3, time: 200, data: { turn: 1, step: 1, message: { role: 'toolResult', toolCallId: 'call_live_1', source: { kind: 'tool', callId: 'call_live_1' }, content: [{ type: 'text', text: 'Created file' }], isError: false }, meta: { operation: 'create', diffs: [] } } } },
+    ])
+    const liveView = turnProcessView(liveWire.turnProcess)
+    expect(liveView.fileWrites[0]).toMatchObject({ name: 'write', file: 'demo.html', state: 'done', durationMs: 80, added: 2, removed: 0 })
+    expect(liveView.fileWrites[0]?.hunks).toEqual([{ old: null, new: '<h1>Hello</h1>\n<p>World</p>' }])
   })
 
   it('folds the snapshot context-pressure projection when the host carries one (ADR-0303)', () => {

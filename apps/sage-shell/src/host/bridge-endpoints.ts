@@ -126,9 +126,18 @@ interface WorkspaceFilesProvider {
   readBytes(scope: WorkspaceFileScopeLike, path: string, range: unknown, signal: AbortSignal): unknown
   readAll(scope: WorkspaceFileScopeLike, path: string, signal: AbortSignal): unknown
 }
-/** Ticket 015: the filesystem-observation feed (clues only — the OS is not watched). */
+/** Ticket 015: the filesystem-observation feed (clues only — the OS is not watched).
+ *  Pinned 0.2.0-rc.2 `WorkspaceFiles.changes` takes `(scope, path, signal)`; older test stubs pass
+ *  `(scope, signal)`. Both are accepted here, and per-boot `fs/observed` clues recorded by the host
+ *  during turns are replayed after the `ready` frame so post-turn `observe()` sees files created or
+ *  modified before the bounded `changes` stream was opened. */
 interface WorkspaceFilesChangesProvider {
-  changes(scope: WorkspaceFileScopeLike, signal: AbortSignal): unknown
+  changes(scope: WorkspaceFileScopeLike, pathOrSignal: string | AbortSignal, signal?: AbortSignal): unknown
+}
+export interface ObservedWorkspaceClue {
+  readonly absolutePath: string
+  readonly version?: string
+  readonly absent?: true
 }
 interface WorkspaceFileScopeLike {
   readonly sessionId: string
@@ -149,6 +158,7 @@ interface FileUploadsProvider {
 export interface BridgeCallDeps {
   readonly uploads?: AttachmentUploads
   readonly pageSource?: SessionPageSource
+  readonly observedFiles?: ReadonlyMap<string, ObservedWorkspaceClue>
 }
 
 /** One canonical base64 chunk: strict decoding only, so a lenient encode cannot smuggle bytes. */
@@ -1749,6 +1759,7 @@ export async function resolveBridgeStreamCall(
   payload: readonly unknown[],
   emit: BridgeStreamEmitter,
   quietMs: number = BRIDGE_STREAM_QUIET_MS,
+  deps: BridgeCallDeps = {},
 ): Promise<BridgeOutcome> {
   const kind = Object.hasOwn(BRIDGE_ENDPOINTS, endpoint) ? BRIDGE_ENDPOINTS[endpoint] : undefined
   if (kind !== 'stream') return { ok: false, code: 'bridge-endpoint-unsupported' }
@@ -1842,7 +1853,14 @@ export async function resolveBridgeStreamCall(
     const cancellation = new AbortController()
     let frames = 0
     try {
-      const iterator = (files.changes(scope, cancellation.signal) as AsyncIterable<unknown>)[Symbol.asyncIterator]()
+      // Pinned 0.2.0-rc.2 `WorkspaceFiles.changes(scope, path, signal)` has length 3; older test
+      // stubs pass `(scope, signal)`.
+      const stream = files.changes.length >= 3
+        ? files.changes(scope, '.', cancellation.signal)
+        : files.changes(scope, cancellation.signal)
+      const iterator = (stream as AsyncIterable<unknown>)[Symbol.asyncIterator]()
+      let replayedObserved = false
+      const rootPrefix = scope.workspaceRoot.endsWith('/') ? scope.workspaceRoot : `${scope.workspaceRoot}/`
       for (;;) {
         const next = await nextFrameOrQuiet(iterator, quietMs)
         if (next === 'quiet' || next.done === true) return { ok: true, result: { frames } }
@@ -1851,6 +1869,21 @@ export async function resolveBridgeStreamCall(
         if (frames >= MAX_BRIDGE_STREAM_FRAMES) return { ok: false, code: 'bridge-stream-overflow' }
         frames += 1
         if (!emit(frame)) return { ok: false, code: 'bridge-stream-closed' }
+        if (!replayedObserved && isRecord(frame) && frame.kind === 'ready' && deps.observedFiles !== undefined) {
+          replayedObserved = true
+          for (const clue of deps.observedFiles.values()) {
+            if (!clue.absolutePath.startsWith(rootPrefix)) continue
+            const replayFrame = clue.absent === true
+              ? { kind: 'change', change: { absolutePath: clue.absolutePath, absent: true } }
+              : typeof clue.version === 'string' && clue.version !== ''
+                ? { kind: 'change', change: { absolutePath: clue.absolutePath, version: clue.version } }
+                : undefined
+            if (replayFrame === undefined) continue
+            if (frames >= MAX_BRIDGE_STREAM_FRAMES) return { ok: false, code: 'bridge-stream-overflow' }
+            frames += 1
+            if (!emit(replayFrame)) return { ok: false, code: 'bridge-stream-closed' }
+          }
+        }
       }
     } catch (error) {
       return { ok: false, code: classifyProviderFailure(error) }

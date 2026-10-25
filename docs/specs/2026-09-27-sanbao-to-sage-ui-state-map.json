@@ -121,17 +121,18 @@
       },
       "hostIntegration": {
         "not-applicable": 134,
-        "pending": 71,
-        "verified": 1
+        "pending": 55,
+        "verified": 17
       },
       "electronAcceptance": {
         "not-applicable": 3,
-        "pending": 73,
-        "verified": 130
+        "pending": 55,
+        "verified": 148
       },
       "visualAcceptance": {
+        "implementing": 18,
         "not-applicable": 3,
-        "pending": 73,
+        "pending": 55,
         "verified": 130
       },
       "integration": {
@@ -874,20 +875,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-s01-session-running-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "session projection rendering and send/stop/resume contract consumption verified against production refusal; a real session chain needs login + T04 custody + T05/T06 backend"
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -994,19 +1031,38 @@
           ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the live region is driven by the real client code against the real SSE wire format: `consumeSessionStream` (session.ts:739) reads `data: {\"text\":...}` frames off `GET /.sage/session/stream`, and desktop-session.spec.tsx mounts the real `useDesktopSession` controller (page.tsx:2211) with only `readState` stubbed, so a heading and a list item that arrive mid-stream paint as an `<h2>` and an `<li>` (ADR-0298/0299). The route is compliant (projection-read-admission-unavailable-first) and its record states the stream never becomes history",
-          "the negative half is asserted, not assumed: an unparseable frame, a frame whose `text` is not a string, and a frame carrying no `data: ` line each leave the live region empty, and a well-formed frame after them still paints — so the skip in `session.ts:757` is a tested filter, not a comment. projection-read-routes.spec.ts covers the other refusal: with no read runner assembled the route fails closed before its raw provider with the named `session-stream-unavailable`. On the packaged machine the whole file passes 38/38 (2026-10-24), including this case at 8ms, so the filter above is measured on the real runner and not only reasoned about here",
-          "no single test covers the whole chain end to end: the host-side chunk stream (`session-channel.ts:1055 followLive`, covered by session-channel.spec.ts:266-302 for ordering, re-subscribe dedupe, abort without re-subscribe, and a snapshot that already carries the finished turn) and the renderer-side SSE consumption are joined by contract, not by one test. Carrying this as a caveat rather than as a closed loop",
-          "hostIntegration/electronAcceptance/visualAcceptance still pending: the real on-device SSE path (chunk cadence against a live host session, and abort/cancel against a real turn) has not been walked through on a packaged build"
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -1085,20 +1141,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-s02-clarification-waiting-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "ui + applicationService verified on the reachable desktop renderer: desktop-session.spec.tsx drives the real readDesktopState over GET /.sage/state and POST /.sage/session/clarification-answer with a stubbed global fetch, asserting the pending question card, the empty-pending negative control, and the answer submission. Real multi-turn host execution and visual/electron acceptance remain pending."
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -1177,20 +1269,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-s02-clarification-custom-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "ui + applicationService verified on the reachable desktop renderer: desktop-session.spec.tsx opens the custom answer textarea, types a custom answer, submits over POST /.sage/session/clarification-answer, and asserts the preset-only negative control (no custom field sent when only preset options are picked). Real host execution and visual/electron acceptance remain pending."
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -1275,20 +1403,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-s02-clarification-submitted-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "ui + applicationService verified on the reachable desktop renderer: desktop-session.spec.tsx drives the real readDesktopState over GET /.sage/state and POST /.sage/session/clarification-answer, asserting submitted clarification receipts and history readback. Real host execution and visual/electron acceptance remain pending."
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -1361,20 +1525,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-m01-reply-completed-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the completion footer renders outcome/duration/iterations from the durable fold (duration only when the log carries millisecond stamps; never guessed); the observed three-step plan body depends on the model output itself; applicationService/hostIntegration/visualAcceptance still pending"
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -1442,20 +1642,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-m01-reply-actions-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "ui + applicationService verified on the reachable desktop renderer: DesktopSessionView renders the completed reply-actions group (复制回复, 评价回复, 从回复分支, 更多回复操作 menu) and the 3 suggestion chips (which fill the composer draft without overwriting existing text) when GET /.sage/state reports a completed turn, and omits them while executing (negative control in desktop-session.spec.tsx). Real host execution and visual/electron acceptance remain pending."
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -1544,16 +1780,38 @@
           "notApplicableRationale": "the run-review card is served by a read-only main-owned projection: GET /.sage/state terminates in Electron main behind projection-read admission; the card makes no Host or capability call"
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "applicationService re-earned: desktop-session.spec.tsx drives the real readDesktopState over a stubbed global fetch('GET /.sage/state') into MonitorPage (.review-card) with positive (durationMs/endedAt/iterations rendered) and negative controls; electronAcceptance and visualAcceptance remain pending."
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -1848,20 +2106,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-m02-file-writing-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the live write row shows the observed basename and elapsed-since-observation (not a base-provided timer); real write flows need the real session chain; visualAcceptance pending"
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -1935,20 +2229,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-a02-output-html-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "desktop right-rail cards render from the observed feed; the open-as menu is minimal (panel / separate window); a real HTML artifact needs the real session chain; applicationService/hostIntegration/visualAcceptance still pending"
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -2021,20 +2351,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-a01-changes-created-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the round change summary renders from the durable fold (files · +A/-R) with a working review entry; the 撤销 (undo) and per-file open entries are NOT wired (write-back and file-open surfaces unassembled); applicationService/hostIntegration/visualAcceptance still pending"
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -2109,20 +2475,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-p14-preview-html-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the right-side preview reuses the controlled WebContentsView (no address bar / browser-and-page tabs: the controlled container has no navigation chrome, ADR-0178 D3); visual acceptance pending; real HTML artifacts need the real session chain"
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -2196,20 +2598,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-a01-diff-created-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "the review surface is inline in the turn flow (expandable list + bounded hunks), not a right-side review panel; copy-path and file-tree entries are NOT wired; only hunks carried by the log persist (created-file fallback from the call content); visualAcceptance pending"
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -2282,20 +2720,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-m02-edit-expanded-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "completed edit/write items list with file basename, per-item duration and +A/-R, each with a 查看本次修改 diff entry (bounded hunks, ADR-0302); visualAcceptance pending"
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -2368,20 +2842,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-a01-diff-modified-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "red/green replacement lines render from the tool result meta hunks (bounded 4 hunks × 60 lines); unchanged-line folding is the log’s own hunk granularity; the right-side panel update behavior is the inline surface; visualAcceptance pending"
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -2461,20 +2971,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-s08-reply-interrupted-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "frontend stop wiring and the authorised read path verified; real interruption semantics still require T05-T06 backend with a signed-in session"
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -2554,21 +3100,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-s08-reply-continued-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "UI 已验证：停止后点「继续会话」走独立的 /.sage/session/resume 路由，随后到位的 projection 渲染出新的用户回合与 assistant 回复；续作不是从回执臆造。",
-          "Application Service 仍 blocked：真实新 attempt 的继续运行需要 T05-T06 后端与已登录会话；本行不证明断点续写精度（原观察记录模型重新编号 1–3，未接续第 17 段）。"
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
@@ -2638,20 +3219,56 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-p01-anchor-preview-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+          ]
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "implementing",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-25-session-18-rows-acceptance-result.json",
+              "countsAsVerification": false
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/surface/2026-10-25-session-18-rows-electron-acceptance.md",
+              "countsAsVerification": false
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "ui + applicationService verified on the reachable desktop renderer: DesktopSessionView renders the message-anchor trigger and float preview popover (#message-anchor-preview), reads/locates anchors through POST /.sage/session/anchors, closes on Escape or composer click, and omits the trigger when the transcript is empty (negative control in desktop-session.spec.tsx). Real host execution and visual/electron acceptance remain pending."
+          "ui, applicationService, hostIntegration (or ADR-0379 D2 not-applicable for P16), and electronAcceptance are verified on the real default BrowserWindow against live DeepSeek Host turns (2026-10-25); visualAcceptance evidence package is pending-user-review per ADR-0379 D3."
         ]
       }
     },
