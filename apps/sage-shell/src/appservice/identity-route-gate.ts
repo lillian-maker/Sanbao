@@ -25,6 +25,9 @@ export const IDENTITY_EXEMPT_PATHS: ReadonlySet<string> = new Set([
   // T12: a knowledge-base create is device-local; like its siblings it must not trigger a
   // network identity refresh.
   '/.sage/knowledge/bases',
+  // QDR.P07: a project/issue write is device-local collaboration data; same exemption class as the
+  // knowledge write — no matter, session or external project system is claimed by the request.
+  '/.sage/collaboration',
 ])
 
 export function shouldGateIdentity(pathname: string): boolean {

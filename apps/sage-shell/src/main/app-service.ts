@@ -60,6 +60,8 @@ import type {
   ActiveMatterContextStatus,
   ActiveMatterSelectionOutcome,
   ActiveMatterSelectionRequest,
+  CollaborationWriteReceipt,
+  CollaborationWriteRequest,
   KnowledgeBaseCreateRequest,
 } from '../appservice/contracts.js'
 import type { ProtectedEffectAdmissionPorts } from '../appservice/protected-effect-admission.js'
@@ -205,6 +207,13 @@ export interface SageAppServiceOptions {
   readonly settingsSave?: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => SettingsStatus | undefined
   /** T12: the local knowledge-base create port; absent keeps the named store denial. */
   readonly knowledgeCreate?: (request: KnowledgeBaseCreateRequest) => KnowledgeBaseCreate | undefined
+  /** QDR.P07: the collaboration write port (project / issue create + status move). Absent keeps the
+   *  named store denial. A domain refusal is returned as `{state:'rejected'}` so the route can
+   *  answer with its own code — never collapsed into the store-unavailable path. */
+  readonly collaborationWrite?: (request: CollaborationWriteRequest) =>
+    | { readonly state: 'committed', readonly receipt: CollaborationWriteReceipt }
+    | { readonly state: 'rejected', readonly code: string, readonly message: string }
+    | undefined
   /** P04: the local extensions store read behind `/.sage/extensions`. */
   readonly extensions?: () => ExtensionsStoreStatus
   /** ADR-0334: the instance credential port (`describe` / `set` / `unset`); values are write-only. */
@@ -933,6 +942,75 @@ function createSettingsWriteRunner(options: SageAppServiceOptions): (request: { 
   }
 }
 
+/** QDR.P07: the collaboration write half — same local-system family as the knowledge write.
+ *
+ *  A project/issue is device-local data that binds no matter or session, so it enters the same
+ *  kernel: caller, ready frame, the write itself, then post-write freshness. The receipt is the
+ *  store's own read-back (entity id + resulting status + stamp), never a re-derived projection.
+ *
+ *  Every domain refusal arrives as `rejected` with its own code and a 200 body, mirroring the
+ *  knowledge path: a 200 transport is not a success claim, the body carries the verdict. */
+function createCollaborationWriteRunner(options: SageAppServiceOptions): (request: CollaborationWriteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<CollaborationWriteOutcome>({
+      correlation,
+      unavailableCode: 'collaboration-store-unavailable',
+      validatesWriteValue: isCollaborationWriteOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          // A domain refusal is a determinate answer, not an admission failure: it must not be
+          // collapsed into `unavailable`, or the caller cannot tell "wrong move" from "store dead".
+          // The refusal therefore travels as the written value, and the receipt validator accepts
+          // both shapes so the kernel's own freshness re-check still runs after it.
+          const written = options.collaborationWrite?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(isCollaborationRejection(result.value) ? collaborationRejectionBody(result.value, correlation) : result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+/** The store's refusal, narrowed out of the admitted value. The kernel treats both shapes as a
+ *  written value so its freshness re-check still runs; the route then picks the body. */
+type CollaborationWriteOutcome =
+  | { readonly state: 'committed', readonly receipt: CollaborationWriteReceipt }
+  | { readonly state: 'rejected', readonly code: string, readonly message: string }
+
+function isCollaborationRejection(value: unknown): value is { readonly state: 'rejected', readonly code: string, readonly message: string } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return record.state === 'rejected' && typeof record.code === 'string' && typeof record.message === 'string'
+}
+
+function collaborationRejectionBody(
+  value: { readonly code: string, readonly message: string },
+  correlation: string,
+): Record<string, string | boolean> {
+  return { code: value.code, stage: 'intent', retryable: false, correlation }
+}
+
 /** T12: the knowledge-base create half. Same local-system family as the settings write — a base is
  *  device-local data that binds no matter or session — so it enters the same kernel, which decides
  *  caller, ready frame, the write itself and the post-write freshness before any receipt stands. */
@@ -1043,6 +1121,24 @@ function isSettingsStoredRead(value: unknown): value is { readonly state: 'read'
   const families = record.families
   return families !== null && typeof families === 'object' && !Array.isArray(families)
     && Object.hasOwn(families, 'voice')
+}
+
+/** QDR.P07: the collaboration write receipt. Exact keys, a store-stamped time, and a status from
+ *  the closed set — nothing the store did not itself produce. */
+function isCollaborationWriteReceipt(value: unknown): value is CollaborationWriteReceipt {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (!hasExactKeys(record, ['entity', 'id', 'savedAt', 'state', 'status'])) return false
+  return record.state === 'saved'
+    && (record.entity === 'project' || record.entity === 'issue')
+    && typeof record.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(record.id)
+    && (record.status === 'backlog' || record.status === 'active' || record.status === 'review' || record.status === 'done')
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+
+/** The admitted value is either the receipt or the store's own refusal — never a third shape. */
+function isCollaborationWriteOutcome(value: unknown): value is CollaborationWriteOutcome {
+  return isCollaborationWriteReceipt(value) || isCollaborationRejection(value)
 }
 
 /** The closed save receipt: one exact family, the confirmed timestamp, the saved marker. */
@@ -1612,6 +1708,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     settingsRead: createSettingsReadRunner(options),
     settingsWrite: createSettingsWriteRunner(options),
     knowledgeWrite: createKnowledgeWriteRunner(options),
+    collaborationWrite: createCollaborationWriteRunner(options),
     extensionsRead: createExtensionsReadRunner(options),
     protectedEffectPorts: sessionCoreAssembly.ports,
     matterGovernancePorts: sessionCoreAssembly.matterPorts,

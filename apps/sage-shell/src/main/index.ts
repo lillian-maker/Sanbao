@@ -16,7 +16,7 @@ import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './startup-failure.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { DraftRecord } from './draft-store.js'
-import type { DraftConversionRequest, DraftStatus, VoiceSettingsValues, WorkspaceListStatus } from '../appservice/contracts.js'
+import type { CollaborationWriteRequest, DraftConversionRequest, DraftStatus, VoiceSettingsValues, WorkspaceListStatus } from '../appservice/contracts.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
 import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'
 import { ShellHostProcess, type ShellHostRuntimeSnapshot } from './host-process.js'
@@ -126,6 +126,7 @@ import { projectionReadScope } from './projection-read-scope.js'
 import { SANBAO_SCHEME_REGISTRATION } from './sanbao-surface.js'
 import { assertDesktopBundleAvailable, serveDesktopDocument } from './desktop-document.js'
 import { createKnowledgeBase, readKnowledgeBases } from './knowledge-store.js'
+import { addIssue, addProject, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 
 const SCHEME = 'dsh-app'
 
@@ -529,6 +530,61 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const knowledgeWiring = {
     knowledgeCreate: (request: { readonly name: string, readonly scope: 'user' | 'workspace', readonly workspaceRefs: readonly string[] }) =>
       createKnowledgeBase(paths.root, request),
+  }
+  /** QDR.P07: the collaboration write port. Same reason as the knowledge port — the store needs the
+   *  data root, which only main holds. The store's own `rejected` verdict is passed through so the
+   *  route can answer with the domain code instead of collapsing it into store-unavailable. */
+  const collaborationWiring = {
+    collaborationWrite: (request: CollaborationWriteRequest) => {
+      const now = new Date().toISOString()
+      if (request.kind === 'project-create') {
+        const result = addProject(paths.root, {
+          projectId: request.projectId,
+          title: request.title,
+          ...(request.summary === undefined ? {} : { summary: request.summary }),
+          ...(request.status === undefined ? {} : { status: request.status }),
+          now,
+        })
+        if (result.state === 'unavailable') return undefined
+        if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
+        return {
+          state: 'committed' as const,
+          receipt: { state: 'saved' as const, entity: 'project' as const, id: result.value.projectId, status: result.value.status, savedAt: result.value.updatedAt },
+        }
+      }
+      if (request.kind === 'project-move') {
+        const result = moveProject(paths.root, { projectId: request.projectId, status: request.status, now })
+        if (result.state === 'unavailable') return undefined
+        if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
+        return {
+          state: 'committed' as const,
+          receipt: { state: 'saved' as const, entity: 'project' as const, id: result.value.projectId, status: result.value.status, savedAt: result.value.updatedAt },
+        }
+      }
+      if (request.kind === 'issue-create') {
+        const result = addIssue(paths.root, {
+          issueId: request.issueId,
+          projectId: request.projectId,
+          title: request.title,
+          ...(request.summary === undefined ? {} : { summary: request.summary }),
+          ...(request.status === undefined ? {} : { status: request.status }),
+          now,
+        })
+        if (result.state === 'unavailable') return undefined
+        if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
+        return {
+          state: 'committed' as const,
+          receipt: { state: 'saved' as const, entity: 'issue' as const, id: result.value.issueId, status: result.value.status, savedAt: result.value.updatedAt },
+        }
+      }
+      const result = moveIssue(paths.root, { issueId: request.issueId, status: request.status, now })
+      if (result.state === 'unavailable') return undefined
+      if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
+      return {
+        state: 'committed' as const,
+        receipt: { state: 'saved' as const, entity: 'issue' as const, id: result.value.issueId, status: result.value.status, savedAt: result.value.updatedAt },
+      }
+    },
   }
 
   const pendingInputs = createPendingInputs({

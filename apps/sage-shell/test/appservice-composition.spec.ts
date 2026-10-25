@@ -146,6 +146,7 @@ describe('matter projection slot (WT-02D.1)', () => {
       'cancelAttachment',
       'cancelDraftConfirm',
       'closeArtifact',
+      'collaborationWrite',
       'completeActionItem',
       'convertDraft',
       'createActionItem',

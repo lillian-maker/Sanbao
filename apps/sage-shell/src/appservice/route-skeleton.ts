@@ -8,7 +8,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { parseVoiceSettingsPatch } from './contracts.js'
-import type { KnowledgeBaseCreateRequest } from './contracts.js'
+import type { KnowledgeBaseCreateRequest, CollaborationWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -24,6 +24,9 @@ const SAGE_SETTINGS_PATH = '/.sage/settings'
 const SAGE_EXTENSIONS_PATH = '/.sage/extensions'
 /** T12: the local knowledge-base write half. The read half rides `/.sage/state`'s readout. */
 const SAGE_KNOWLEDGE_BASES_PATH = '/.sage/knowledge/bases'
+/** QDR.P07: the collaboration write half (project / issue create + status move).
+ *  The read half rides `/.sage/state`'s readout, same split as the knowledge family. */
+const SAGE_COLLABORATION_PATH = '/.sage/collaboration'
 /** CTX-01B: the only product route allowed to select/replace the main-owned active matter. */
 const SAGE_CONTEXT_SELECT_PATH = '/.sage/context/select'
 const SAGE_ACTIONS_PATH = '/.sage/actions'
@@ -246,6 +249,20 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-knowledge-write', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.knowledgeWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_COLLABORATION_PATH) {
+    // Write-only, same split as the knowledge family: the read half rides `/.sage/state`.
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseCollaborationWrite(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-collaboration-write', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.collaborationWrite(parsed)
   }
 
   if (url.pathname === SAGE_EXTENSIONS_PATH) {
@@ -1033,6 +1050,94 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
   if (scope === 'workspace' && refs.length === 0) return undefined
   if (new Set(refs).size !== refs.length) return undefined
   return { name: trimmed, scope, workspaceRefs: refs }
+}
+
+/** QDR.P07: four closed collaboration writes, each an exact key set.
+ *
+ *  Why one route and four `kind`s rather than four routes: the objects share one store and one
+ *  admission family, and every extra route enlarges the authority surface @sagesanbao-state-matrix
+ *  and route-authority have to pin. The `kind` discriminator is checked against the exact key set,
+ *  so a body cannot smuggle a field that belongs to another kind.
+ *
+ *  Timestamps are never accepted here: the store stamps them. `status` is refused on a create for
+ *  `issue-move`/`project-move` because a status change must walk the transition graph as its own
+ *  command, not ride a create. */
+export function parseCollaborationWrite(body: string): CollaborationWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const kind = record.kind
+  const STATUSES = ['backlog', 'active', 'review', 'done'] as const
+  const isStatus = (candidate: unknown): candidate is (typeof STATUSES)[number] =>
+    typeof candidate === 'string' && (STATUSES as readonly string[]).includes(candidate)
+  const ID = /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u
+  const text = (candidate: unknown, max: number): string | undefined => {
+    if (typeof candidate !== 'string') return undefined
+    const trimmed = candidate.trim()
+    if (trimmed === '' || trimmed.length > max) return undefined
+    return trimmed
+  }
+
+  if (kind === 'project-create') {
+    const keys = Object.keys(record).sort().join()
+    if (keys !== 'kind,projectId,title' && keys !== 'kind,projectId,status,title'
+      && keys !== 'kind,projectId,summary,title' && keys !== 'kind,projectId,status,summary,title') return undefined
+    const projectId = record.projectId
+    if (typeof projectId !== 'string' || !ID.test(projectId)) return undefined
+    const title = text(record.title, 200)
+    if (title === undefined) return undefined
+    const summary = record.summary === undefined ? undefined : text(record.summary, 2000)
+    if (record.summary !== undefined && summary === undefined) return undefined
+    const status = record.status === undefined ? undefined : record.status
+    if (status !== undefined && !isStatus(status)) return undefined
+    return { kind, projectId, title, ...(summary === undefined ? {} : { summary }), ...(status === undefined ? {} : { status }) }
+  }
+
+  if (kind === 'project-move') {
+    if (Object.keys(record).sort().join() !== 'kind,projectId,status') return undefined
+    const projectId = record.projectId
+    if (typeof projectId !== 'string' || !ID.test(projectId)) return undefined
+    if (!isStatus(record.status)) return undefined
+    return { kind, projectId, status: record.status }
+  }
+
+  if (kind === 'issue-create') {
+    const keys = Object.keys(record).sort().join()
+    const base = ['issueId', 'kind', 'projectId', 'title']
+    const withSummary = ['issueId', 'kind', 'projectId', 'summary', 'title']
+    const withStatus = ['issueId', 'kind', 'projectId', 'status', 'title']
+    const withBoth = ['issueId', 'kind', 'projectId', 'status', 'summary', 'title']
+    if (![base.join(), withSummary.join(), withStatus.join(), withBoth.join()].includes(keys)) return undefined
+    const issueId = record.issueId
+    const projectId = record.projectId
+    if (typeof issueId !== 'string' || !ID.test(issueId)) return undefined
+    if (typeof projectId !== 'string' || !ID.test(projectId)) return undefined
+    const title = text(record.title, 200)
+    if (title === undefined) return undefined
+    const summary = record.summary === undefined ? undefined : text(record.summary, 2000)
+    if (record.summary !== undefined && summary === undefined) return undefined
+    const status = record.status === undefined ? undefined : record.status
+    if (status !== undefined && !isStatus(status)) return undefined
+    return {
+      kind,
+      issueId,
+      projectId,
+      title,
+      ...(summary === undefined ? {} : { summary }),
+      ...(status === undefined ? {} : { status }),
+    }
+  }
+
+  if (kind === 'issue-move') {
+    if (Object.keys(record).sort().join() !== 'issueId,kind,status') return undefined
+    const issueId = record.issueId
+    if (typeof issueId !== 'string' || !ID.test(issueId)) return undefined
+    if (!isStatus(record.status)) return undefined
+    return { kind, issueId, status: record.status }
+  }
+
+  return undefined
 }
 
 /** `{action:'describe'|'set', name, value?}` — the credential names stay host-allowlisted; this

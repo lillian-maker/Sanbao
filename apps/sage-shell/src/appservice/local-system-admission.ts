@@ -24,7 +24,7 @@ export interface LocalSystemReadPorts {
   >
 }
 
-export type LocalSystemUnavailableCode = 'bootstrap-unavailable' | 'device-preferences-unavailable' | 'settings-unavailable' | 'extensions-store-unavailable' | 'knowledge-store-unavailable'
+export type LocalSystemUnavailableCode = 'bootstrap-unavailable' | 'device-preferences-unavailable' | 'settings-unavailable' | 'extensions-store-unavailable' | 'knowledge-store-unavailable' | 'collaboration-store-unavailable'
 
 export type LocalSystemReadResult<T> =
   | { readonly state: 'read', readonly correlation: string, readonly value: T }

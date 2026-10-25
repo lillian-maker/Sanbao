@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 67,
+    "expected": 68,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -191,6 +191,37 @@
       ],
       "persistence": "appends one base to the Sage-owned index knowledge/bases/index.json under the data root; the id is minted by the store, never accepted from the caller",
       "runtimeLevel": "L4 device-local knowledge store behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_COLLABORATION_PATH",
+      "path": "/.sage/collaboration",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "create",
+        "move"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local collaboration index (projects / issues); no matter, session, workspace or external project system",
+      "providers": [
+        "collaborationWrite"
+      ],
+      "persistence": "appends or moves one record in the Sage-owned index collaboration/index.json under the data root; the store stamps createdAt/updatedAt and never accepts a caller timestamp",
+      "runtimeLevel": "L4 device-local collaboration store behind local-system admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false

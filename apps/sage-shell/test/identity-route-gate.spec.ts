@@ -27,8 +27,11 @@ describe('identity route gate (A3)', () => {
     // are local projections that must never trigger a network refresh. `/.sage/preferences`
     // joined on 2026-10-21 (ADR-0384): its write lands only in <Sage root>/preferences/.
     // T12 joined 2026-10-24: a knowledge-base create writes only inside the Sage data root.
+    // QDR.P07 joined 2026-10-25: a project/issue write is device-local collaboration data and
+    // claims no matter, session or external project system — same exemption class as the above.
     expect([...IDENTITY_EXEMPT_PATHS].sort()).toEqual([
       '/.sage/bootstrap',
+      '/.sage/collaboration',
       '/.sage/device-preferences',
       '/.sage/extensions',
       '/.sage/knowledge/bases',

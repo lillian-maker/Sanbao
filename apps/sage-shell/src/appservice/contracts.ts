@@ -691,6 +691,48 @@ export interface KnowledgeBaseCreateRequest {
   readonly workspaceRefs: readonly string[]
 }
 
+/** QDR.P07 (Collaboration business objects): the one named write.
+ *
+ *  `kind` selects the object; every field is required for that kind, and nothing else is accepted.
+ *  The caller never supplies timestamps — the store stamps them — and never supplies a status on
+ *  an update: a status change is its own command so the transition graph is the only way in. */
+export type CollaborationWriteRequest =
+  | {
+    readonly kind: 'project-create'
+    readonly projectId: string
+    readonly title: string
+    readonly summary?: string
+    readonly status?: 'backlog' | 'active' | 'review' | 'done'
+  }
+  | {
+    readonly kind: 'project-move'
+    readonly projectId: string
+    readonly status: 'backlog' | 'active' | 'review' | 'done'
+  }
+  | {
+    readonly kind: 'issue-create'
+    readonly issueId: string
+    readonly projectId: string
+    readonly title: string
+    readonly summary?: string
+    readonly status?: 'backlog' | 'active' | 'review' | 'done'
+  }
+  | {
+    readonly kind: 'issue-move'
+    readonly issueId: string
+    readonly status: 'backlog' | 'active' | 'review' | 'done'
+  }
+
+/** The receipt a committed collaboration write returns. It is a receipt, not a projection: the
+ *  renderer must re-read `/.sage/state` for the new list rather than paint this as the list. */
+export interface CollaborationWriteReceipt {
+  readonly state: 'saved'
+  readonly entity: 'project' | 'issue'
+  readonly id: string
+  readonly status: 'backlog' | 'active' | 'review' | 'done'
+  readonly savedAt: string
+}
+
 export interface KnowledgeBaseSummary {
   readonly baseId: string
   readonly name: string
@@ -2136,6 +2178,9 @@ export interface ServiceProviders {
   readonly settingsWrite: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => Promise<Response>
   /** T12: the local knowledge-base write half. The read half rides `/.sage/state`'s readout. */
   readonly knowledgeWrite: (request: KnowledgeBaseCreateRequest) => Promise<Response>
+  /** QDR.P07: the collaboration write half (project / issue create + status move). The read half
+   *  rides `/.sage/state`'s readout, same split as the knowledge family. */
+  readonly collaborationWrite: (request: CollaborationWriteRequest) => Promise<Response>
   /** P04: the local extensions store read — the user-layer plugin declarations as a closed
    *  per-category state; categories without a home answer their own named unavailable. */
   readonly extensionsRead: () => Promise<Response>
