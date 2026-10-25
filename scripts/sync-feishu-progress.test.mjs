@@ -30,6 +30,41 @@ test('deriveStatus：integrated 优先于 blocked —— 行已交付时不得�
   })), '已完成')
 })
 
+test('deriveStatus：伞行记「待展开」，不得读成阻塞（ADR-0379 D1）', () => {
+  // 55 条 *.scope.unexpanded 的 applicationService 一律 blocked，但那是「组未展开、无叶可派」
+  const umbrella = {
+    sourceStateId: 'QDR.P01.scope.unexpanded',
+    source: { title: '新任务组占位' },
+    delivery: {
+      applicability: 'unreviewed',
+      applicationService: { status: 'blocked' },
+      integrationStatus: 'pending',
+    },
+  }
+  assert.equal(deriveStatus(umbrella), '待展开')
+  // 同样的 delivery 形状但不是伞行 → 仍是真阻塞
+  const realLeaf = { ...umbrella, sourceStateId: 'QDR.P01.some.leaf' }
+  assert.equal(deriveStatus(realLeaf), '阻塞')
+  // 伞行也必须是 not-applicable 优先
+  assert.equal(deriveStatus({
+    ...umbrella,
+    delivery: { ...umbrella.delivery, integrationStatus: 'not-applicable' },
+  }), '不适用')
+})
+
+test('blockerFor：待展开伞行不得把展开说明导入成阻塞原因', () => {
+  const umbrella = {
+    sourceStateId: 'QDR.P01.scope.unexpanded',
+    delivery: {
+      applicability: 'unreviewed',
+      applicationService: { status: 'blocked' },
+      integrationStatus: 'pending',
+      blockers: ['group expanded 2/2 leaves implementing'],
+    },
+  }
+  assert.equal(blockerFor('待展开', umbrella), null)
+})
+
 test('lastEvidenceDate：取证据文件名里的最新日期，无证据返回 null', () => {
   const withDates = row({
     ui: { status: 'verified', evidenceRefs: [{ ref: 'docs/a/2026-10-20-x.json' }] },

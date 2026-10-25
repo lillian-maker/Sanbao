@@ -46,6 +46,8 @@ const REQUIRED_SAGE_CHECKS = [
   'sage-policy-grant-reconcile-selftest',
   'sage-sanbao-state-matrix',
   'sage-sanbao-state-matrix-selftest',
+  'sage-progress-taxonomy',
+  'sage-progress-taxonomy-selftest',
   'sage-packaging-contract-manifest',
   'sage-packaging-contracts',
   'sage-packaging-contracts-selftest',

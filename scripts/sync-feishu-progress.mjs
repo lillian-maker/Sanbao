@@ -32,14 +32,29 @@ const ISO_DATE = /20\d{2}-\d{2}-\d{2}/
 
 const readJson = (rel) => JSON.parse(readFileSync(join(repoRoot, rel), 'utf8'))
 
-/** 矩阵行 → 完成状态。与矩阵 integrationStatus 同词汇，不另造词。 */
+/**
+ * 矩阵行 → 完成状态。与矩阵 integrationStatus 同词汇，不另造词。
+ *
+ * 伞行（applicability=unreviewed 且 id 以 .scope.unexpanded 结尾）单独记「待展开」：
+ * 它们的 applicationService 一律 blocked，但那是「组未展开、没有叶可派」的结构状态，
+ * 不是交付被卡住。按 ADR-0379 D1，伞行不进 required 分母——
+ * 把它们报成「阻塞」会让 55 行占位冒充满屏 P0 阻塞项。
+ */
 export function deriveStatus(row) {
   const d = row.delivery ?? {}
   if (d.integrationStatus === 'integrated') return '已完成'
+  if (d.integrationStatus === 'not-applicable') return '不适用'
+  if (isUnexpandedScope(row)) return '待展开'
   if (d.applicationService?.status === 'blocked') return '阻塞'
   if (DIMENSIONS.some(k => d[k]?.status === 'verified')) return '进行中'
-  if (d.integrationStatus === 'not-applicable') return '不适用'
   return '未开始'
+}
+
+/** 组级范围占位（ADR-0379 D1）：无自身 UI，核销只能由组内叶状态表达。 */
+export function isUnexpandedScope(row) {
+  return row.delivery?.applicability === 'unreviewed'
+    && typeof row.sourceStateId === 'string'
+    && row.sourceStateId.endsWith('.scope.unexpanded')
 }
 
 /** 实际完成日期：证据文件名里的最新日期；无证据则 null（不猜）。 */
@@ -54,7 +69,13 @@ export function lastEvidenceDate(row) {
   return dates.sort().at(-1) ?? null
 }
 
-/** 已完成行的 blocker 是历史备注，不得当现状导入（实测 18 行已脱节）。 */
+/**
+ * blockerFor：只有「阻塞」行才带 blocker 文本。
+ *
+ * 已完成行的 blocker 是历史备注（实测 18 行已脱节，例如仍写着「Application Service 仍 blocked」
+ * 而该行的 AS 早已 verified）。待展开伞行的 blocker 是「组内有几叶、还差哪叶」的展开说明，
+ * 不是阻塞原因——它们也不得被当成 P0 阻塞项导入。
+ */
 export function blockerFor(status, row) {
   return status === '阻塞' ? (row.delivery?.blockers ?? []).join('') || null : null
 }
@@ -85,7 +106,7 @@ export function buildDesiredRows(matrix, taxonomy) {
       '三级分类': cls.l3,
       '事项明细': state.source.title,
       '完成状态': status,
-      '优先级': status === '阻塞' ? 'P0' : status === '不适用' ? 'P3' : 'P2',
+      '优先级': status === '阻塞' ? 'P0' : status === '不适用' || status === '待展开' ? 'P3' : 'P2',
       '预计完成日期': null, // 仓库无此事实，留空待人填
       '实际完成日期': dateMs(done),
       'UI 状态': state.delivery?.ui?.status ?? null,

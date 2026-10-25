@@ -47,6 +47,7 @@ import { checkSageRouteAuthority } from './gates/sage-route-authority.mjs'
 import { checkSageHookOrder } from './gates/sage-hook-order.mjs'
 import { checkPolicyGrantReconcile } from './gates/sage-policy-grant-reconcile.mjs'
 import { MATRIX_REL_PATH as SAGE_SANBAO_MATRIX_PATH, checkMatrixFile as checkSageSanbaoStateMatrix } from './gates/sage-sanbao-state-matrix.mjs'
+import { TAXONOMY_REL_PATH as SAGE_PROGRESS_TAXONOMY_PATH, validateTaxonomy as checkSageProgressTaxonomy } from './gates/sage-progress-taxonomy.mjs'
 import {
   SAGE_PACKAGING_PURE_TEST_COUNT,
   checkSagePackagingContractManifest,
@@ -869,6 +870,51 @@ const CHECKS = [
       return runNodeTestFile(
         'scripts/gates/sage-sanbao-state-matrix.test.mjs',
         'Sanbao → Sage 206 行矩阵反向自测失败',
+      )
+    },
+  },
+  {
+    name: 'sage-progress-taxonomy',
+    remediation:
+      '跑 node scripts/gates/sage-progress-taxonomy.mjs 看命中的 sourceStateId；'
+      + 'docs/specs/sage-product-progress-taxonomy.json 是飞书读数投影的三级分类唯一来源，'
+      + '矩阵增行时必须同步补分类（缺一行 sync-feishu-progress 就会 fail closed 整轮不同步），'
+      + '不得为了变绿删行、改 kind/source、或把同一个 l2/l3 挂到两个上级。',
+    run() {
+      const issues = checkSageProgressTaxonomy({ repoRoot })
+      let discovered = 0
+      try {
+        const ledger = JSON.parse(readRepoText(SAGE_PROGRESS_TAXONOMY_PATH))
+        discovered = Object.keys(ledger.entries ?? {}).length
+      } catch {
+        discovered = 0
+      }
+      const passed = issues.length === 0 && discovered === 206
+      return {
+        status: passed ? 'pass' : 'fail',
+        expected: 206,
+        discovered,
+        checked: passed ? 206 : 0,
+        skipped: 0,
+        failed: passed ? 0 : 206,
+        typedSkips: [],
+        reason: passed
+          ? '进度分类台账覆盖 206 行且三级层级自洽'
+          : `进度分类台账不合格：${issues.length} 处`,
+        violations: issues.map(issue => `${issue.code}${issue.subject ? ` ${issue.subject}` : ''}: ${issue.detail}`),
+        note: `台账=${SAGE_PROGRESS_TAXONOMY_PATH}；飞书表不持有原创事实，分类错不会在表里显形`,
+      }
+    },
+  },
+  {
+    name: 'sage-progress-taxonomy-selftest',
+    remediation:
+      '跑 node --test scripts/gates/sage-progress-taxonomy.test.mjs；缺分类/外部分类/缺级/多级/空级/'
+      + 'l2 跨 l1/l3 跨 l2/override 指向未知行/source 漂移/kind 漂移都必须具名判红。',
+    run() {
+      return runNodeTestFile(
+        'scripts/gates/sage-progress-taxonomy.test.mjs',
+        '进度分类台账一致性判据的反向自测失败',
       )
     },
   },
@@ -2827,6 +2873,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-policy-grant-reconcile-selftest',
   'sage-sanbao-state-matrix',
   'sage-sanbao-state-matrix-selftest',
+  'sage-progress-taxonomy',
+  'sage-progress-taxonomy-selftest',
   'sage-packaging-contract-manifest',
   'sage-packaging-contracts',
   'sage-packaging-contracts-selftest',

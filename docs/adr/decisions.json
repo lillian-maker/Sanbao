@@ -14458,6 +14458,51 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0400",
+      "title": "ADR-0400 · 进度分类台账是飞书读投影的三级分类唯一来源",
+      "status": "accepted（2026-10-25，owner 授权接手并行工作产出）",
+      "date": "2026-10-25",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "三级分类归属写在 docs/specs/sage-product-progress-taxonomy.json，矩阵保持只记录交付事实。",
+          "constraints": [
+            "classification never enters the delivery matrix",
+            "taxonomy and matrix drift independently"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "deriveStatus 对 applicability=unreviewed 且 sourceStateId 以 .scope.unexpanded 结尾的伞行返回「待展开」，优先级 P3，不导入 blocker 文本。",
+          "constraints": [
+            "integrated and not-applicable both take precedence over the umbrella branch",
+            "umbrella rows must never surface as P0 blockers",
+            "ADR-0379 D1 keeps umbrella rows out of the required denominator"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增 sage-progress-taxonomy 与 sage-progress-taxonomy-selftest 进 quick 门禁，判据为覆盖 206 行、三层字段唯一、层级自洽、override ref 可达、source/kind 正确。",
+          "constraints": [
+            "tracked taxonomy must cover exactly the matrix state ids",
+            "no l2 may hang under two l1",
+            "no l3 may hang under two l2",
+            "the allowlist snapshot in gate-scope.test.mjs must be updated explicitly"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "飞书表是只读投影，按事项ID 幂等 upsert，不写回仓库文件。",
+          "constraints": [
+            "classification from the taxonomy",
+            "status and evidence from the matrix",
+            "dates parsed from evidence filenames, never guessed",
+            "credentials only via environment variables"
+          ]
+        }
+      ]
     }
   ]
 }
