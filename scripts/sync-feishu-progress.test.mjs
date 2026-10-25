@@ -1,0 +1,85 @@
+import assert from 'node:assert/strict'
+import { test } from 'node:test'
+
+import {
+  blockerFor,
+  buildDesiredRows,
+  deriveStatus,
+  diffRows,
+  lastEvidenceDate,
+} from './sync-feishu-progress.mjs'
+
+const row = (over = {}) => ({
+  sourceStateId: 'QDR.X.y',
+  source: { title: '样例' },
+  delivery: { integrationStatus: 'pending', ...over },
+})
+
+test('deriveStatus：与矩阵同词汇，不另造词', () => {
+  assert.equal(deriveStatus(row({ integrationStatus: 'integrated' })), '已完成')
+  assert.equal(deriveStatus(row({ applicationService: { status: 'blocked' } })), '阻塞')
+  assert.equal(deriveStatus(row({ ui: { status: 'verified' } })), '进行中')
+  assert.equal(deriveStatus(row({ integrationStatus: 'not-applicable' })), '不适用')
+  assert.equal(deriveStatus(row({})), '未开始')
+})
+
+test('deriveStatus：integrated 优先于 blocked —— 行已交付时不得读成阻塞', () => {
+  assert.equal(deriveStatus(row({
+    integrationStatus: 'integrated',
+    applicationService: { status: 'blocked' },
+  })), '已完成')
+})
+
+test('lastEvidenceDate：取证据文件名里的最新日期，无证据返回 null', () => {
+  const withDates = row({
+    ui: { status: 'verified', evidenceRefs: [{ ref: 'docs/a/2026-10-20-x.json' }] },
+    visualAcceptance: { status: 'verified', evidenceRefs: [{ ref: 'docs/a/2026-10-24-y.md' }] },
+  })
+  assert.equal(lastEvidenceDate(withDates), '2026-10-24')
+  assert.equal(lastEvidenceDate(row({})), null)
+})
+
+test('blockerFor：已完成行不导入历史 blocker 文本（实测 18 行已脱节）', () => {
+  const stale = row({ integrationStatus: 'integrated', blockers: ['自动化 Application Service 仍 blocked：…'] })
+  assert.equal(blockerFor('已完成', stale), null)
+  const blocked = row({ blockers: ['缺设计输入'] })
+  assert.equal(blockerFor('阻塞', blocked), '缺设计输入')
+})
+
+test('buildDesiredRows：台账缺分类的行必须报出来，不得静默丢弃', () => {
+  const matrix = { states: [row({}), { ...row({}), sourceStateId: 'QDR.MISSING' }] }
+  const taxonomy = { entries: { 'QDR.X.y': { l1: 'L1', l2: 'L2', l3: 'L3' } } }
+  const { rows, unclassified } = buildDesiredRows(matrix, taxonomy)
+  assert.equal(rows.length, 1)
+  assert.deepEqual(unclassified, ['QDR.MISSING'])
+})
+
+test('diffRows：新增 / 更新 / 未变 / 多余 四分类', () => {
+  const desired = [
+    { '事项ID': 'A', '完成状态': '已完成', '实际完成日期': null, '最后同步': 1 },
+    { '事项ID': 'B', '完成状态': '阻塞', '实际完成日期': null, '最后同步': 1 },
+  ]
+  const existing = [
+    { record_id: 'recA', fields: { '事项ID': 'A', '完成状态': '已完成', '实际完成日期': null } },
+    { record_id: 'recB', fields: { '事项ID': 'B', '完成状态': '已完成', '实际完成日期': null } },
+    { record_id: 'recC', fields: { '事项ID': 'C', '完成状态': '已完成' } },
+  ]
+  const diff = diffRows(desired, existing)
+  assert.equal(diff.create.length, 0)
+  assert.equal(diff.update.length, 1)
+  assert.equal(diff.update[0].recordId, 'recB')
+  assert.equal(diff.unchanged, 1)
+  assert.deepEqual(diff.stale, ['recC'])
+})
+
+test('diffRows：最后同步 时间戳不触发全量更新', () => {
+  const desired = [{ '事项ID': 'A', '完成状态': '已完成', '最后同步': 999 }]
+  const existing = [{ record_id: 'r', fields: { '事项ID': 'A', '完成状态': '已完成', '最后同步': 1 } }]
+  assert.equal(diffRows(desired, existing).unchanged, 1)
+})
+
+test('diffRows：富文本段数组按文本比较，不因形状差异误判变更', () => {
+  const desired = [{ '事项ID': 'A', '事项明细': '自动化空列表' }]
+  const existing = [{ record_id: 'r', fields: { '事项ID': 'A', '事项明细': [{ type: 'text', text: '自动化空列表' }] } }]
+  assert.equal(diffRows(desired, existing).unchanged, 1)
+})
