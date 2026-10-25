@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { classifyDesktopState, readDesktopState } from '../src/product/app/desktop/client.js'
-import { parseDesktopSession, submitDesktopSession } from '../src/product/app/desktop/session.js'
+import { parseDesktopSession } from '../src/product/app/desktop/session.js'
+import { submitDesktopSession } from '../src/product/app/desktop/session-transport.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createMatterList, type MatterListDraftFact } from '../src/main/matter-list.js'

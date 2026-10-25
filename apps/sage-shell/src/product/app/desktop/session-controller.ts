@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DesktopRead } from './client.js'
-import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession, SUBMIT_GATE_SENTENCE, type DesktopSessionContext, type DesktopSessionAction } from './session.js'
+import { SUBMIT_GATE_SENTENCE, type DesktopSessionContext, type DesktopSessionAction } from './session.js'
+import { consumeSessionStream, queryDesktopAttemptStatus, submitDesktopSession } from './session-transport.js'
 
 export type DesktopReadState = DesktopRead | { readonly kind: 'loading' }
 
