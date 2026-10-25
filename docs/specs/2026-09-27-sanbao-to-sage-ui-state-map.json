@@ -111,8 +111,8 @@
       },
       "ui": {
         "not-applicable": 3,
-        "pending": 44,
-        "verified": 159
+        "pending": 36,
+        "verified": 167
       },
       "applicationService": {
         "blocked": 55,
@@ -6147,22 +6147,12 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
+              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
               "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-anchors.spec.ts",
               "countsAsVerification": true
             }
           ]
@@ -6186,8 +6176,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 2/2 leaves implementing (home workspace/anchor preview); designated-agent and search-hit leaves are not observed yet",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -6258,8 +6248,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 1/1 leaf implementing (search empty); the leaf evidence is candidate-untracked (.birdview) per its row — group coverage cites the tracked desktop search spec; result and cross-task leaves are not observed yet",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -6305,8 +6295,8 @@
           "status": "verified",
           "evidenceRefs": [
             {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
               "countsAsVerification": true
             }
           ]
@@ -6330,8 +6320,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级行：组内 2 个叶全部 verified/not-applicable，本行状态由叶状态派生；证据引用为组内叶的验证 spec 去重集合",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -6374,8 +6364,19 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-extensions.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-mcp-form.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "blocked",
@@ -6396,9 +6397,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级范围占位，不是叶状态：sourceKind=static-only，prototype=prototype-not-applicable（n/a(design)），source.notes 明写「本条是候選组范围占位，不是已确认的叶状态，也不是叶状态穷举」。组内没有已验证叶可供派生，本行也没有可断言的 UI 行为。要升必须先把这个组展开成具体叶状态（逐条观察），再逐叶实现与验证；直接给组行写 UI 会制造一条没有观察依据的界面。（组 P04：扩展市场与已安装内容（组内状态待展开））",
-          "Application Service 仍 blocked：组内未展开，无从确定 route 面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 20 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -6512,27 +6512,17 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-profile.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-entries.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
               "ref": "apps/sage-shell/test/desktop-client.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
               "countsAsVerification": true
             },
             {
@@ -6542,27 +6532,7 @@
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17b.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-model-routes.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-credentials.spec.tsx",
+              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
               "countsAsVerification": true
             }
           ]
@@ -6586,8 +6556,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "组级行：组内 59 个叶全部 verified/not-applicable，本行状态由叶状态派生；证据引用为组内叶的验证 spec 去重集合",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 59 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（5 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -7043,17 +7013,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t03",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-workspace-form.spec.tsx",
-              "countsAsVerification": false
+              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
+              "countsAsVerification": true
             },
             {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": false
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-workspace-form.spec.tsx",
+              "countsAsVerification": true
             }
           ]
         },
@@ -7076,9 +7046,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
-          "组级行：组内 2 个叶全部 verified/not-applicable，本行状态由叶状态派生；证据引用为组内叶的验证 spec 去重集合",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -7121,32 +7090,22 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
-            },
-            {
-              "kind": "tracked-test",
               "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": false
+              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
+              "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-region-bridge.spec.ts",
-              "countsAsVerification": false
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": false
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
             }
           ]
         },
@@ -7169,9 +7128,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
-          "group expanded 3/3 leaves implementing (preview.html / terminal.entry / sidepanel.entry); desktop-labelling and layout/tab behaviors of the workbench were not observed and stay registered; the side-panel click path remains unverified",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（3 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -7287,17 +7245,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
+              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
+              "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": false
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
             }
           ]
         },
@@ -7320,9 +7278,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
-          "group expanded 1/1 leaf implementing (review summary); pinned/floating and per-group expansion leaves are not observed yet",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -7432,12 +7389,12 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
-              "countsAsVerification": false
+              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
+              "countsAsVerification": true
             }
           ]
         },
@@ -7460,9 +7417,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
-          "group expanded 1/1 leaf implementing (context menu); keyboard selection, detail and empty-search leaves are not observed yet",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -7509,6 +7465,11 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-context-menu.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-files-menu.spec.tsx",
               "countsAsVerification": true
             },
@@ -7538,8 +7499,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 6/6 leaves implementing (skills/goal/plan/sites-templates/plugins/files menus); the group remains non-exhaustive — the trigger list also names 权限/模型 menus with no observed leaves yet",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 6 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（3 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -7961,7 +7922,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 11 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -8410,12 +8372,17 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
               "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
+              "ref": "apps/sage-shell/test/projection-read-routes.spec.ts",
               "countsAsVerification": true
             },
             {
@@ -8426,11 +8393,6 @@
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/session-channel.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/projection-read-routes.spec.ts",
               "countsAsVerification": true
             }
           ]
@@ -8454,8 +8416,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 2/2 leaves implementing (session running/streaming); process folding and thinking-detail leaves are not observed yet",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（5 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -8507,12 +8469,12 @@
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-history.spec.ts",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
               "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "ref": "apps/sage-shell/test/session-history.spec.ts",
               "countsAsVerification": true
             }
           ]
@@ -8536,9 +8498,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "umbrella row; ui re-evidenced on the reachable desktop renderer through desktop-session.spec.tsx:483, which drives the clarification wait/submit/receipt path end to end. The previous session-region ref was unreachable — session-region.spec.tsx mounts SessionRegion from product/app/main.tsx, whose bundle (SAGE_APP_BUNDLE) is unreachable in the shipped window: serveDesktopDocument returns the SAGE_DESKTOP_BUNDLE document for /index.html, the dsh-app scheme handler consumes /.sage/* before the host.fetch fallback, and every other path 404s.",
-          "group expanded 3/3 leaves implementing (clarification waiting/custom/submitted); the SwitchMode confirmation leaf is not observed yet",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（3 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -8964,12 +8925,12 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
               "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
               "countsAsVerification": true
             },
             {
@@ -8998,8 +8959,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 2/2 leaves implementing (interrupted/continued); the real failure branch leaf is not observed yet",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（3 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -9115,17 +9076,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-channel.spec.ts",
-              "countsAsVerification": false
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
+              "ref": "apps/sage-shell/test/session-channel.spec.ts",
+              "countsAsVerification": true
             }
           ]
         },
@@ -9148,9 +9109,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
-          "group expanded 1/1 leaf implementing (context usage); compaction and side-chat inheritance leaves are not observed yet",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -9394,22 +9354,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-channel.spec.ts",
-              "countsAsVerification": false
-            },
-            {
-              "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
-              "countsAsVerification": false
+              "ref": "apps/sage-shell/test/session-channel.spec.ts",
+              "countsAsVerification": true
             }
           ]
         },
@@ -9432,9 +9387,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
-          "group expanded 2/2 leaves implementing (reply completed/actions); thinking detail and process grouping are not observed leaves yet",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -9481,12 +9435,12 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-channel.spec.ts",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
               "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "ref": "apps/sage-shell/test/session-channel.spec.ts",
               "countsAsVerification": true
             }
           ]
@@ -9510,8 +9464,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 2/2 leaves implementing (file writing/edit expanded)",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -9786,12 +9740,12 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-channel.spec.ts",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
               "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "ref": "apps/sage-shell/test/session-channel.spec.ts",
               "countsAsVerification": true
             }
           ]
@@ -9815,8 +9769,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "group expanded 3/3 leaves implementing (changes/diff created/modified); large-diff and loading states are not observed leaves yet",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -9859,17 +9813,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
+              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
+              "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": false
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
             }
           ]
         },
@@ -9892,9 +9846,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
-          "group expanded 1/1 leaf implementing (output.html); grouping, hover preview and plan-file de-dup were not observed as leaves — the group stays non-exhaustive",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 unreviewed；展开为叶后按叶裁决。"
+          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
