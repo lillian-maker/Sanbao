@@ -20,6 +20,8 @@ export type DesktopRead =
       readonly monitor?: DesktopRunMonitor
       /** Loop-Q R9: the knowledge readout slot ({state, reason} only). */
       readonly readoutKnowledge?: DesktopReadoutKnowledge
+      /** QDR.P07: the collaboration readout slot — real projects/issues, or the named unavailable. */
+      readonly readoutCollaboration?: DesktopReadoutCollaboration
       /** ADR-0312: the eleven settings leaves (Ticket 046 machine, read-only rows). */
       readonly settingsLeaves?: readonly DesktopSettingsLeaf[]
       /** ADR-0316 (R16 shell batch): the matter roster and the O04 administration reads. */
@@ -136,6 +138,119 @@ export type DesktopReadoutKnowledge =
     readonly repoWiki: { readonly projects: readonly DesktopRepoWikiProject[] }
   }
   | { readonly state: 'unavailable'; readonly reason: string }
+
+/** QDR.P07: one collaboration record as the desktop displays it. Mirrors the domain shape exactly;
+ *  the renderer never invents a field the store did not commit. */
+export interface DesktopCollaborationProject {
+  readonly projectId: string
+  readonly title: string
+  readonly summary: string
+  readonly status: 'backlog' | 'active' | 'review' | 'done'
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
+export interface DesktopCollaborationIssue {
+  readonly issueId: string
+  readonly projectId: string
+  readonly title: string
+  readonly summary: string
+  readonly status: 'backlog' | 'active' | 'review' | 'done'
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
+/** The read half. `unavailable` carries no arrays: "no store" must never render as "no projects". */
+export type DesktopReadoutCollaboration =
+  | {
+    readonly state: 'read'
+    readonly projects: readonly DesktopCollaborationProject[]
+    readonly issues: readonly DesktopCollaborationIssue[]
+  }
+  | { readonly state: 'unavailable'; readonly reason: string }
+
+const COLLAB_STATUSES = ['backlog', 'active', 'review', 'done'] as const
+type CollaborationStatus = (typeof COLLAB_STATUSES)[number]
+
+const isCollaborationStatus = (value: unknown): value is CollaborationStatus =>
+  typeof value === 'string' && (COLLAB_STATUSES as readonly string[]).includes(value)
+
+const parseCollaborationProject = (input: unknown): DesktopCollaborationProject | null => {
+  if (!isRecord(input)) return null
+  const { projectId, title, summary, status, createdAt, updatedAt } = input
+  if (typeof projectId !== 'string' || projectId === '') return null
+  if (typeof title !== 'string' || title === '') return null
+  if (typeof summary !== 'string') return null
+  if (!isCollaborationStatus(status)) return null
+  if (typeof createdAt !== 'string' || Number.isNaN(Date.parse(createdAt))) return null
+  if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
+  return { projectId, title, summary, status, createdAt, updatedAt }
+}
+
+const parseCollaborationIssue = (input: unknown): DesktopCollaborationIssue | null => {
+  if (!isRecord(input)) return null
+  const { issueId, projectId, title, summary, status, createdAt, updatedAt } = input
+  if (typeof issueId !== 'string' || issueId === '') return null
+  if (typeof projectId !== 'string' || projectId === '') return null
+  if (typeof title !== 'string' || title === '') return null
+  if (typeof summary !== 'string') return null
+  if (!isCollaborationStatus(status)) return null
+  if (typeof createdAt !== 'string' || Number.isNaN(Date.parse(createdAt))) return null
+  if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
+  return { issueId, projectId, title, summary, status, createdAt, updatedAt }
+}
+
+export function parseReadoutCollaboration(input: unknown): DesktopReadoutCollaboration | null {
+  if (!isRecord(input)) return null
+  if (input.state === 'unavailable') {
+    return typeof input.reason === 'string' && input.reason !== ''
+      ? { state: 'unavailable', reason: input.reason }
+      : null
+  }
+  if (input.state !== 'read') return null
+  if (!Array.isArray(input.projects) || !Array.isArray(input.issues)) return null
+  const projects: DesktopCollaborationProject[] = []
+  for (const entry of input.projects) {
+    const project = parseCollaborationProject(entry)
+    if (project === null) return null
+    projects.push(project)
+  }
+  const issues: DesktopCollaborationIssue[] = []
+  for (const entry of input.issues) {
+    const issue = parseCollaborationIssue(entry)
+    if (issue === null) return null
+    issues.push(issue)
+  }
+  return { state: 'read', projects, issues }
+}
+
+/** The write half. A receipt is not a projection: the caller re-reads `/.sage/state` for the list. */
+export type DesktopCollaborationWrite =
+  | { readonly kind: 'project-create', readonly projectId: string, readonly title: string, readonly summary?: string }
+  | { readonly kind: 'project-move', readonly projectId: string, readonly status: CollaborationStatus }
+  | { readonly kind: 'issue-create', readonly issueId: string, readonly projectId: string, readonly title: string, readonly summary?: string }
+  | { readonly kind: 'issue-move', readonly issueId: string, readonly status: CollaborationStatus }
+
+export async function postDesktopCollaboration(
+  request: DesktopCollaborationWrite,
+): Promise<{ readonly ok: boolean, readonly code: string | null }> {
+  try {
+    const response = await fetch('/.sage/collaboration', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const result: unknown = await response.json()
+    if (response.ok && isRecord(result) && result.state === 'saved') return { ok: true, code: null }
+    return {
+      ok: false,
+      code: isRecord(result) && typeof result.code === 'string' && result.code !== ''
+        ? result.code : 'collaboration-store-unavailable',
+    }
+  } catch {
+    return { ok: false, code: 'collaboration-store-unavailable' }
+  }
+}
 
 const parseKnowledgeBase = (input: unknown): DesktopKnowledgeBase | null => {
   if (!isRecord(input)) return null
@@ -629,6 +744,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const siteTemplates = parseSiteTemplates(input.siteTemplates)
   const readout = isRecord(input.readout) ? input.readout : null
   const readoutKnowledge = parseReadoutKnowledge(readout === null ? null : readout.knowledge)
+  const readoutCollaboration = parseReadoutCollaboration(readout === null ? null : readout.collaboration)
   return {
     kind: 'read',
     runtime: { status: runtime.status, message: RUNTIME_MESSAGES[runtime.status], retryable: runtime.retryable },
@@ -639,6 +755,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(artifacts === null ? {} : { artifacts }),
     ...(monitor === null ? {} : { monitor }),
     ...(readoutKnowledge === null ? {} : { readoutKnowledge }),
+    ...(readoutCollaboration === null ? {} : { readoutCollaboration }),
     ...(settingsLeaves === null ? {} : { settingsLeaves }),
     ...(matterList === null ? {} : { matterList }),
     ...(matterAdmin === null ? {} : { matterAdmin }),

@@ -28,6 +28,7 @@ import { ExtensionsMarketView } from './extensions-market.js'
 import { ExpertsPage } from './experts.js'
 import { MobilePage } from './mobile-page.js'
 import { AutomationPage, KnowledgePage, SitesPage } from './observed-pages.js'
+import { CollaborationPage } from './collaboration-page.js'
 import { DEVICE_PREFERENCE_OPTIONS, type DevicePreferencePatch } from './device-preferences.js'
 import { DesktopSessionView, TurnProcessFooter } from './session-view.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
@@ -59,9 +60,10 @@ const ACCOUNT_CONVERGENCE_MAX_ATTEMPTS = 150
 
 // Sanbao b861d04: ProductPages.tsx:31–36,73–75 and Controls.tsx:199–234.
 // Keep the research desktop's structure, not its routes, fixtures or optimistic send/clear behavior.
-type Page = '新任务' | '通用' | '搜索' | '工作区' | '专家' | '知识中心' | '站点' | '自动化' | '扩展' | '账号与设置' | '移动端' | '运行模式'
+type Page = '新任务' | '通用' | '搜索' | '工作区' | '专家' | '知识中心' | '协作' | '站点' | '自动化' | '扩展' | '账号与设置' | '移动端' | '运行模式'
 const navigation = [
-  { label: '专家', icon: 'bolt' }, { label: '知识中心', icon: 'book' }, { label: '站点', icon: 'globe' },
+  { label: '专家', icon: 'bolt' }, { label: '知识中心', icon: 'book' },
+  { label: '协作', icon: 'folder' }, { label: '站点', icon: 'globe' },
   { label: '自动化', icon: 'clock' }, { label: '扩展', icon: 'grid' },
 ] as const
 const contextItems = [
@@ -2199,6 +2201,10 @@ export function DesktopPage({
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
                 : {})} />
+          : page === '协作'
+            ? <CollaborationPage
+              onChanged={refreshNow}
+              {...(state.kind === 'read' && state.readoutCollaboration !== undefined ? { readoutCollaboration: state.readoutCollaboration } : {})} />
           : page === '站点'
             ? <SitesPage
               {...(state.kind === 'read' && state.siteTemplates !== undefined ? { siteTemplates: state.siteTemplates } : {})}
