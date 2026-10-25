@@ -1,0 +1,225 @@
+/**
+ * Collaboration store (QDR.P07 / P08 / P09 / O12): Project 与 Issue 的本地持久化。
+ *
+ * 存储形态沿用 `knowledge-store.ts` 的范式：单一 Sage-owned JSON 文件，0600，写在 0700 root 内。
+ *
+ *   $SAGE_ROOT/collaboration/index.json   (0600)
+ *
+ * 诚实读数规则（与 knowledge 存储一致，不能折扣）：
+ *  - 文件不存在 = 诚实的空集合（store 可用，持有 0 条）。
+ *  - 文件损坏 / 不可读 / 是符号链接 / 不是普通文件 = `unavailable`，**不得**读成空集合。
+ *    「没有 provider」不能被说成「没有项目」——这正是 fixture-not-business 要消除的那种谎。
+ *
+ * 写入是原子的：写临时文件 -> fsync -> rename。中途崩溃不会留下半份索引。
+ */
+import { randomUUID } from 'node:crypto'
+import { closeSync, constants, fsyncSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, rmSync, writeSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+
+import {
+  CollaborationEntityError,
+  createIssue,
+  createProject,
+  transitionIssue,
+  transitionProject,
+  type IssueRecord,
+  type IssueStatus,
+  type ProjectRecord,
+  type ProjectStatus,
+} from '../domain/collaboration.js'
+
+const { O_WRONLY, O_CREAT, O_EXCL, O_NOFOLLOW, O_RDONLY } = constants
+
+export const COLLABORATION_SCHEMA = 'sage.collaboration.index.v1'
+
+export interface CollaborationIndex {
+  readonly schema: typeof COLLABORATION_SCHEMA
+  readonly projects: readonly ProjectRecord[]
+  readonly issues: readonly IssueRecord[]
+}
+
+export type CollaborationRead =
+  | { readonly state: 'read'; readonly projects: readonly ProjectRecord[]; readonly issues: readonly IssueRecord[] }
+  | { readonly state: 'unavailable'; readonly reason: 'collaboration-store-unavailable' }
+
+export function collaborationIndexPath(root: string): string {
+  return join(root, 'collaboration', 'index.json')
+}
+
+const emptyIndex = (): CollaborationIndex => ({ schema: COLLABORATION_SCHEMA, projects: [], issues: [] })
+
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === 'object' && value !== null && !Array.isArray(value)
+
+function readIndexFile(path: string): CollaborationRead {
+  let stat
+  try {
+    stat = lstatSync(path)
+  } catch (error) {
+    // 只有 ENOENT 才是「诚实的空集合」。其它 errno（EACCES、ELOOP、EIO…）都是不可用。
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
+      return { state: 'read', projects: [], issues: [] }
+    }
+    return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
+  }
+  if (stat.isSymbolicLink() || !stat.isFile()) {
+    return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
+  }
+
+  let fd: number | undefined
+  try {
+    fd = openSync(path, O_RDONLY | O_NOFOLLOW)
+    const raw = readFileSync(fd, 'utf8')
+    const parsed: unknown = JSON.parse(raw)
+    if (!isRecord(parsed) || parsed.schema !== COLLABORATION_SCHEMA) {
+      return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
+    }
+    if (!Array.isArray(parsed.projects) || !Array.isArray(parsed.issues)) {
+      return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
+    }
+    return {
+      state: 'read',
+      projects: parsed.projects as readonly ProjectRecord[],
+      issues: parsed.issues as readonly IssueRecord[],
+    }
+  } catch {
+    return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
+  } finally {
+    if (fd !== undefined) closeSync(fd)
+  }
+}
+
+/** 原子写入：临时文件 -> fsync -> rename。失败时删除临时文件并抛出。 */
+function writeIndexFile(path: string, index: CollaborationIndex): void {
+  mkdirSync(dirname(path), { recursive: true, mode: 0o700 })
+  const temp = `${path}.${randomUUID()}.tmp`
+  let fd: number | undefined
+  try {
+    fd = openSync(temp, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+    const payload = `${JSON.stringify(index, null, 2)}\n`
+    writeSync(fd, payload)
+    fsyncSync(fd)
+    closeSync(fd)
+    fd = undefined
+    renameSync(temp, path)
+  } catch (error) {
+    if (fd !== undefined) { try { closeSync(fd) } catch { /* 已关闭或从未打开 */ } }
+    try { rmSync(temp, { force: true }) } catch { /* 清理失败不掩盖原始错误 */ }
+    throw error
+  }
+}
+
+export type CollaborationMutationResult<T> =
+  | { readonly state: 'committed'; readonly value: T }
+  | { readonly state: 'rejected'; readonly code: string; readonly message: string }
+  | { readonly state: 'unavailable'; readonly reason: 'collaboration-store-unavailable' }
+
+type MutationOutcome<T> =
+  | { readonly state: 'ok'; readonly next: CollaborationIndex; readonly value: T }
+  | { readonly state: 'rejected'; readonly code: string; readonly message: string }
+
+function withIndex<T>(
+  root: string,
+  mutate: (index: CollaborationIndex) => MutationOutcome<T>,
+): CollaborationMutationResult<T> {
+  const read = readIndexFile(collaborationIndexPath(root))
+  if (read.state === 'unavailable') return read
+  const current: CollaborationIndex = { schema: COLLABORATION_SCHEMA, projects: read.projects, issues: read.issues }
+  const result = mutate(current)
+  if (result.state === 'rejected') return result
+  try {
+    writeIndexFile(collaborationIndexPath(root), result.next)
+  } catch {
+    return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
+  }
+  return { state: 'committed', value: result.value }
+}
+
+/** 域内错误转成拒绝；其它异常向上抛，不吞。 */
+function guard<T>(run: () => MutationOutcome<T>): MutationOutcome<T> {
+  try {
+    return run()
+  } catch (error) {
+    if (error instanceof CollaborationEntityError) {
+      return { state: 'rejected', code: error.code, message: error.message }
+    }
+    throw error
+  }
+}
+
+export function readCollaboration(root: string): CollaborationRead {
+  return readIndexFile(collaborationIndexPath(root))
+}
+
+export interface CreateProjectCommand {
+  readonly projectId: string
+  readonly title: string
+  readonly summary?: string
+  readonly status?: ProjectStatus
+  readonly now: string
+}
+
+export function addProject(root: string, command: CreateProjectCommand): CollaborationMutationResult<ProjectRecord> {
+  return withIndex(root, index => guard(() => {
+    const project = createProject(command, index.projects)
+    return { state: 'ok', next: { ...index, projects: [...index.projects, project] }, value: project }
+  }))
+}
+
+export interface TransitionProjectCommand {
+  readonly projectId: string
+  readonly status: ProjectStatus
+  readonly now: string
+}
+
+export function moveProject(root: string, command: TransitionProjectCommand): CollaborationMutationResult<ProjectRecord> {
+  return withIndex(root, index => guard(() => {
+    const found = index.projects.find(project => project.projectId === command.projectId)
+    if (found === undefined) {
+      return { state: 'rejected', code: 'not-found', message: `project ${command.projectId} not found` }
+    }
+    const updated = transitionProject(found, command.status, command.now)
+    return {
+      state: 'ok',
+      next: { ...index, projects: index.projects.map(project => project.projectId === updated.projectId ? updated : project) },
+      value: updated,
+    }
+  }))
+}
+
+export interface CreateIssueCommand {
+  readonly issueId: string
+  readonly projectId: string
+  readonly title: string
+  readonly summary?: string
+  readonly status?: IssueStatus
+  readonly now: string
+}
+
+export function addIssue(root: string, command: CreateIssueCommand): CollaborationMutationResult<IssueRecord> {
+  return withIndex(root, index => guard(() => {
+    const issue = createIssue(command, index.issues, index.projects)
+    return { state: 'ok', next: { ...index, issues: [...index.issues, issue] }, value: issue }
+  }))
+}
+
+export interface TransitionIssueCommand {
+  readonly issueId: string
+  readonly status: IssueStatus
+  readonly now: string
+}
+
+export function moveIssue(root: string, command: TransitionIssueCommand): CollaborationMutationResult<IssueRecord> {
+  return withIndex(root, index => guard(() => {
+    const found = index.issues.find(issue => issue.issueId === command.issueId)
+    if (found === undefined) {
+      return { state: 'rejected', code: 'not-found', message: `issue ${command.issueId} not found` }
+    }
+    const updated = transitionIssue(found, command.status, command.now)
+    return {
+      state: 'ok',
+      next: { ...index, issues: index.issues.map(issue => issue.issueId === updated.issueId ? updated : issue) },
+      value: updated,
+    }
+  }))
+}
