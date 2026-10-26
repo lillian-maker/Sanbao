@@ -88,6 +88,15 @@ const INVALID_ACTION_DENIAL: IdentityPolicyResolution = Object.freeze({
   reason: 'The action type is not registered for authorization.',
 })
 
+/** QDR.P07: what the collaboration store port hands back.
+ *
+ *  `receipt` is the store's own read-back (id + resulting status + stamp) — the admitted value
+ *  the kernel validates. `rejected` is a determinate domain refusal (e.g. `invalid-transition`);
+ *  it travels as a written value too, so the kernel's freshness re-check still runs and the route
+ *  can answer with the domain code instead of collapsing every failure into store-unavailable. */
+export type CollaborationWriteOutcome =
+  | CollaborationWriteReceipt
+  | { readonly state: 'rejected', readonly code: string, readonly message: string }
 export interface SageAppServiceOptions {
   readonly viewState: SageViewState
   readonly vault: TokenVault
@@ -210,10 +219,7 @@ export interface SageAppServiceOptions {
   /** QDR.P07: the collaboration write port (project / issue create + status move). Absent keeps the
    *  named store denial. A domain refusal is returned as `{state:'rejected'}` so the route can
    *  answer with its own code — never collapsed into the store-unavailable path. */
-  readonly collaborationWrite?: (request: CollaborationWriteRequest) =>
-    | { readonly state: 'committed', readonly receipt: CollaborationWriteReceipt }
-    | { readonly state: 'rejected', readonly code: string, readonly message: string }
-    | undefined
+  readonly collaborationWrite?: (request: CollaborationWriteRequest) => CollaborationWriteOutcome | undefined
   /** P04: the local extensions store read behind `/.sage/extensions`. */
   readonly extensions?: () => ExtensionsStoreStatus
   /** ADR-0334: the instance credential port (`describe` / `set` / `unset`); values are write-only. */
@@ -991,12 +997,6 @@ function createCollaborationWriteRunner(options: SageAppServiceOptions): (reques
       : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
   }
 }
-
-/** The store's refusal, narrowed out of the admitted value. The kernel treats both shapes as a
- *  written value so its freshness re-check still runs; the route then picks the body. */
-type CollaborationWriteOutcome =
-  | { readonly state: 'committed', readonly receipt: CollaborationWriteReceipt }
-  | { readonly state: 'rejected', readonly code: string, readonly message: string }
 
 function isCollaborationRejection(value: unknown): value is { readonly state: 'rejected', readonly code: string, readonly message: string } {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false

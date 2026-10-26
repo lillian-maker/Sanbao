@@ -919,6 +919,20 @@ const CHECKS = [
     },
   },
   {
+    name: 'collaboration-wiring',
+    remediation:
+      '跑 node --test scripts/gates/collaboration-wiring.test.mjs；这一项守的是真机才暴露的断层：'
+      + 'wiring 定义了但没 spread 进 providers（每次写都答 unavailable），'
+      + '以及 wiring 返回 committed 信封而 validator 只认 saved（存储已提交但调用方被判失败）。'
+      + '两件事单元测试都测不到——注入 port 的测试不能证明 port 被接线。',
+    run() {
+      return runNodeTestFile(
+        'scripts/gates/collaboration-wiring.test.mjs',
+        '协作 wiring 与 receipt 形状的接线自测失败',
+      )
+    },
+  },
+  {
     name: 'feishu-progress-scripts-selftest',
     remediation:
       '跑 node --test scripts/sync-feishu-progress.test.mjs scripts/notify-feishu-progress.test.mjs；'
@@ -2890,6 +2904,7 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-sanbao-state-matrix-selftest',
   'sage-progress-taxonomy',
   'sage-progress-taxonomy-selftest',
+  'collaboration-wiring',
   'feishu-progress-scripts-selftest',
   'sage-packaging-contract-manifest',
   'sage-packaging-contracts',

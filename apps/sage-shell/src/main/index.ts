@@ -547,19 +547,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         })
         if (result.state === 'unavailable') return undefined
         if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
-        return {
-          state: 'committed' as const,
-          receipt: { state: 'saved' as const, entity: 'project' as const, id: result.value.projectId, status: result.value.status, savedAt: result.value.updatedAt },
-        }
+        return { state: 'saved' as const, entity: 'project' as const, id: result.value.projectId, status: result.value.status, savedAt: result.value.updatedAt }
       }
       if (request.kind === 'project-move') {
         const result = moveProject(paths.root, { projectId: request.projectId, status: request.status, now })
         if (result.state === 'unavailable') return undefined
         if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
-        return {
-          state: 'committed' as const,
-          receipt: { state: 'saved' as const, entity: 'project' as const, id: result.value.projectId, status: result.value.status, savedAt: result.value.updatedAt },
-        }
+        return { state: 'saved' as const, entity: 'project' as const, id: result.value.projectId, status: result.value.status, savedAt: result.value.updatedAt }
       }
       if (request.kind === 'issue-create') {
         const result = addIssue(paths.root, {
@@ -572,18 +566,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         })
         if (result.state === 'unavailable') return undefined
         if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
-        return {
-          state: 'committed' as const,
-          receipt: { state: 'saved' as const, entity: 'issue' as const, id: result.value.issueId, status: result.value.status, savedAt: result.value.updatedAt },
-        }
+        return { state: 'saved' as const, entity: 'issue' as const, id: result.value.issueId, status: result.value.status, savedAt: result.value.updatedAt }
       }
       const result = moveIssue(paths.root, { issueId: request.issueId, status: request.status, now })
       if (result.state === 'unavailable') return undefined
       if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
-      return {
-        state: 'committed' as const,
-        receipt: { state: 'saved' as const, entity: 'issue' as const, id: result.value.issueId, status: result.value.status, savedAt: result.value.updatedAt },
-      }
+      return { state: 'saved' as const, entity: 'issue' as const, id: result.value.issueId, status: result.value.status, savedAt: result.value.updatedAt }
     },
   }
 
@@ -1612,6 +1600,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         // Wave voice: the local settings store (voice family read + write).
         ...settingsWiring,
         ...knowledgeWiring,
+        ...collaborationWiring,
         // P04: the local extensions store (user-layer plugin declarations).
         extensions: () => readExtensionsUserLayer(paths),
         // ADR-0334: the instance credential surface. Signed-out sessions are refused by the port

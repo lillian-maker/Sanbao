@@ -542,6 +542,44 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .knowledge-workspace-menu { position: static; margin-top: 4px; }
 .sage-desktop .knowledge-chips { display: flex; gap: 6px; flex-wrap: wrap; }
 .sage-desktop .knowledge-chip { padding: 2px 10px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: 12px; color: var(--sage-ink); }
+/* QDR.P07: the collaboration workbench. Geometry only — palette from product/theme-tokens.ts.
+   The three data states (undefined / unavailable / read-with-zero) render the same empty-card
+   shell on purpose: the WORDS differ, not the box, so a reader cannot mistake "no store" for
+   "no rows" by layout alone. */
+.sage-desktop .collaboration-page { width: min(740px, calc(100% - 80px)); margin: 0 auto 27px; display: flex; flex-direction: column; gap: 16px; padding: 26px 0; overflow-y: auto; }
+.sage-desktop .collaboration-page h1 { margin: 0; font-size: 24px; font-weight: 500; }
+.sage-desktop .collaboration-topbar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sage-desktop .collaboration-topbar-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
+.sage-desktop .collaboration-topbar-tools input { min-width: 140px; max-width: 220px; padding: 5px 9px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; }
+.sage-desktop .collaboration-topbar-tools input::placeholder { color: var(--sage-faint); }
+.sage-desktop .collaboration-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .collaboration-row { min-width: 0; display: flex; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-surface); }
+.sage-desktop .collaboration-row-main { flex: 1; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "title status" "summary summary" "meta meta"; gap: 3px 10px; padding: 10px 12px; border: 0; background: none; text-align: start; color: var(--sage-ink); font: inherit; cursor: pointer; }
+.sage-desktop .collaboration-row-main:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; border-radius: 8px; }
+.sage-desktop .collaboration-row-main strong { grid-area: title; font-size: 13px; font-weight: 500; overflow-wrap: anywhere; }
+.sage-desktop .collaboration-row-main > span:nth-of-type(1) { grid-area: summary; font-size: 12px; color: var(--sage-muted); overflow-wrap: anywhere; }
+.sage-desktop .collaboration-row-main .collaboration-status { grid-area: status; align-self: start; white-space: nowrap; padding: 1px 8px; border-radius: 999px; font-size: 11px; color: var(--sage-muted); background: var(--sage-overlay); }
+.sage-desktop .collaboration-row-main .collaboration-status.active { color: var(--sage-success); }
+.sage-desktop .collaboration-row-main .collaboration-status.waiting { color: var(--sage-warning); }
+.sage-desktop .collaboration-row-main .collaboration-status.done { color: var(--sage-quaternary); }
+.sage-desktop .collaboration-row-main .collaboration-meta { grid-area: meta; font-size: 11px; color: var(--sage-faint); overflow-wrap: anywhere; }
+.sage-desktop .collaboration-detail { display: flex; flex-direction: column; gap: 8px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
+.sage-desktop .collaboration-detail strong { font-size: 16px; font-weight: 600; color: var(--sage-ink); overflow-wrap: anywhere; }
+.sage-desktop .collaboration-detail ul { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .collaboration-draft { display: flex; flex-direction: column; gap: 10px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
+.sage-desktop .collaboration-draft input, .sage-desktop .collaboration-draft textarea { box-sizing: border-box; width: 100%; min-height: var(--sage-density-control-min-height); padding: 6px 10px; border: 1px solid var(--sage-border); border-radius: 7px; background: var(--sage-raised); color: var(--sage-ink); font: inherit; }
+.sage-desktop .collaboration-draft textarea { min-height: 64px; resize: vertical; }
+.sage-desktop .collaboration-draft input:focus-visible, .sage-desktop .collaboration-draft textarea:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; }
+.sage-desktop .collaboration-draft .primary-button { align-self: flex-start; }
+/* 320px reflow: the row drops to a single column so the status chip never pushes the title off
+   the viewport. Measured target is scrollWidth === clientWidth (VA evidence). */
+@media (max-width: 480px) {
+  .sage-desktop .collaboration-page { width: calc(100% - 32px); }
+  .sage-desktop .collaboration-row-main { grid-template-columns: minmax(0, 1fr); grid-template-areas: "title" "status" "summary" "meta"; }
+  .sage-desktop .collaboration-row-main .collaboration-status { justify-self: start; }
+  .sage-desktop .collaboration-topbar-tools input { max-width: none; width: 100%; }
+}
+
 /* QDR.OBS02.repo-wiki.*: the two-column Repo Wiki shape. Until now none of these classes had a
  * rule, so the observed "left directory, right configuration" layout was two stacked divs and the
  * 卡片/列表 toggle had no geometry to switch. Directory column is fluid, configuration is fixed. */
