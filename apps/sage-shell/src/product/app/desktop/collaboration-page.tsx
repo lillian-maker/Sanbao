@@ -485,8 +485,10 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
           </label>
           : null}
         {section === 'my-work'
-          ? <input aria-label="上下文" placeholder="上下文（可留空，例如：今天 · 设计评审）" value={draftMeta} maxLength={200}
-            onChange={(event) => setDraftMeta(event.target.value)} />
+          ? <label className="page-note">上下文
+            <input aria-label="上下文" placeholder="可留空，例如：今天 · 设计评审" value={draftMeta} maxLength={200}
+              onChange={(event) => setDraftMeta(event.target.value)} />
+          </label>
           : null}
         <textarea aria-label="摘要" placeholder="摘要（可留空）" value={draftSummary} maxLength={2000}
           onChange={(event) => setDraftSummary(event.target.value)} />
@@ -515,7 +517,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
     {view === 'list' && readoutCollaboration?.state === 'read'
       ? <p className="page-note" role="status">
         {section === 'my-work'
-          ? `本地工作项 ${readoutCollaboration.workItems.length} 条`
+          ? `本地工作项共 ${readoutCollaboration.workItems.length} 条`
           : section === 'discussions'
           ? `本地讨论 ${readoutCollaboration.discussions.length} 条`
           : `本地项目 ${readoutCollaboration.projects.length} 条 · 本地 Issue ${readoutCollaboration.issues.length} 条`}

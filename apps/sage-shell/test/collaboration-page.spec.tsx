@@ -419,4 +419,26 @@ describe('CollaborationPage — discussion section (QDR.P08)', () => {
     // Absent, not an empty string: the parser rejects a meta key carrying nothing meaningful.
     expect('meta' in sent).toBe(false)
   })
+
+  it('labels the context field, so a filled value is not an anonymous box', async () => {
+    // Live screenshot caught this: with only a placeholder, a filled 上下文 became a nameless box.
+    const container = await mount(read([], []))
+    await click(byLabel(container, '我的工作')!)
+    await click(byLabel(container, '新建工作项')!)
+    const field = byLabel(container, '上下文') as HTMLInputElement
+    expect(field).not.toBeNull()
+    const label = field.closest('label')
+    expect(label, 'context field must sit inside a visible label').not.toBeNull()
+    expect(label!.textContent).toContain('上下文')
+  })
+
+  it('words the my-work count as a total, so an empty filtered view is not a contradiction', async () => {
+    // Live screenshot: empty card said 「没有本地工作项」 while the line below said 「1 条」.
+    const container = await mount(read([], [], [], [workItem({ kind: 'needs' })]))
+    await click(byLabel(container, '我的工作')!)
+    await click(byLabel(container, '我的工作 动态')!)
+    expect(text(container)).toContain('当前筛选下没有本地工作项。')
+    // The number that is still on screen must announce itself as a total, not a filtered count.
+    expect(text(container)).toContain('本地工作项共 1 条')
+  })
 })

@@ -1,0 +1,397 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.va.evidence-pack.v1",
+  "producedAt": "2026-10-26T11:36:12.282Z",
+  "subject": "QDR.P09 my-work workbench (list / detail / draft)",
+  "screenshotDir": "assets/sage-reference/screenshots/2026-10-26-mywork-va",
+  "screenshots": [
+    "01-empty-state-1440-light.png",
+    "02-draft-form-1440-light.png",
+    "03-list-real-data-1440-light.png",
+    "04-detail-1440-light.png",
+    "05-list-320-light.png"
+  ],
+  "extraScreenshots": [
+    "06-list-320-row-complete.png"
+  ],
+  "readings": [
+    {
+      "label": "empty-1440",
+      "scrollWidth": 740,
+      "clientWidth": 740,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "rowComputed": null,
+      "statusColor": null,
+      "htmlLang": "zh-CN",
+      "themeEffective": "light",
+      "density": "comfortable",
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "label": "项目与 Issue",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "讨论",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 全部",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 待处理",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 澄清",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 动态",
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "label": "搜索我的工作",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建工作项",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "重置筛选",
+          "disabled": false
+        }
+      ],
+      "text": "项目与 Issue / 讨论 / 我的工作 / 全部 / 待处理 / 澄清 / 动态 / 新建工作项 / 我的工作 /  / 当前筛选下没有本地工作项。 /  / 本地工作项共 0 条 /  / 重置筛选"
+    },
+    {
+      "label": "draft-1440",
+      "scrollWidth": 740,
+      "clientWidth": 740,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "rowComputed": null,
+      "statusColor": null,
+      "htmlLang": "zh-CN",
+      "themeEffective": "light",
+      "density": "comfortable",
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "label": "项目与 Issue",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "讨论",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 全部",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 待处理",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 澄清",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 动态",
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "label": "搜索我的工作",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建工作项",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "返回列表",
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "label": "标题",
+          "disabled": false
+        },
+        {
+          "tag": "SELECT",
+          "label": "种类",
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "label": "上下文",
+          "disabled": false
+        },
+        {
+          "tag": "TEXTAREA",
+          "label": "摘要",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "提交",
+          "disabled": false
+        }
+      ],
+      "text": "项目与 Issue / 讨论 / 我的工作 / 全部 / 待处理 / 澄清 / 动态 / 新建工作项 / 返回列表 / 我的工作 /  / 新建本地工作项 /  / 种类 / 待处理 / 需要澄清 / 动态 / 上下文 / 提交"
+    },
+    {
+      "label": "list-1440",
+      "scrollWidth": 740,
+      "clientWidth": 740,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "rowComputed": {
+        "width": 738,
+        "height": 80
+      },
+      "statusColor": "rgb(239, 176, 65)",
+      "htmlLang": "zh-CN",
+      "themeEffective": "light",
+      "density": "comfortable",
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "label": "项目与 Issue",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "讨论",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 全部",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 待处理",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 澄清",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 动态",
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "label": "搜索我的工作",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建工作项",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "澄清：原生视觉参考条件等待稳定中性页面后再补两个参考状态。需要澄清本周 · 取证",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "重置筛选",
+          "disabled": false
+        }
+      ],
+      "text": "项目与 Issue / 讨论 / 我的工作 / 全部 / 待处理 / 澄清 / 动态 / 新建工作项 / 我的工作 / 澄清：原生视觉参考条件 / 等待稳定中性页面后再补两个参考状态。 / 需要澄清 / 本周 · 取证边界 /  / 本地工作项共 1 条 /  / 重置筛选"
+    },
+    {
+      "label": "detail-1440",
+      "scrollWidth": 740,
+      "clientWidth": 740,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "rowComputed": null,
+      "statusColor": null,
+      "htmlLang": "zh-CN",
+      "themeEffective": "light",
+      "density": "comfortable",
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "label": "项目与 Issue",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "讨论",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 全部",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 待处理",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 澄清",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 动态",
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "label": "搜索我的工作",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建工作项",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "返回列表",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "重置筛选",
+          "disabled": false
+        }
+      ],
+      "text": "项目与 Issue / 讨论 / 我的工作 / 全部 / 待处理 / 澄清 / 动态 / 新建工作项 / 返回列表 / 我的工作 / 澄清：原生视觉参考条件 /  / 等待稳定中性页面后再补两个参考状态。 /  / 种类：需要澄清 · 更新于 2026-10-26T11:35:06.029Z /  / 本周 · 取证边界 /  / 本地工作项没有处置入口：源工作台的处置动作只产生日志式反馈，不改变状态。 /  / 重置筛选"
+    },
+    {
+      "label": "list-320",
+      "scrollWidth": 278,
+      "clientWidth": 278,
+      "docScrollWidth": 320,
+      "docClientWidth": 320,
+      "rowComputed": {
+        "width": 276,
+        "height": 102
+      },
+      "statusColor": "rgb(239, 176, 65)",
+      "htmlLang": "zh-CN",
+      "themeEffective": "light",
+      "density": "comfortable",
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "label": "项目与 Issue",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "讨论",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 全部",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 待处理",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 澄清",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "我的工作 动态",
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "label": "搜索我的工作",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建工作项",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "澄清：原生视觉参考条件等待稳定中性页面后再补两个参考状态。需要澄清本周 · 取证",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "重置筛选",
+          "disabled": false
+        }
+      ],
+      "text": "项目与 Issue / 讨论 / 我的工作 / 全部 / 待处理 / 澄清 / 动态 / 新建工作项 / 我的工作 / 澄清：原生视觉参考条件 / 等待稳定中性页面后再补两个参考状态。 / 需要澄清 / 本周 · 取证边界 /  / 本地工作项共 1 条 /  / 重置筛选"
+    }
+  ],
+  "notes": [
+    "三处宽度相等证明无横向溢出：列表容器、行、文档三层各自 sw===cw。",
+    "320px 行高 102、宽 276：标题/摘要/种类 chip/上下文四者各占一行，卡片未被截断。",
+    "空态截图来自「动态」筛选下无匹配，是真实空态（store 可读），不是 unavailable；计数行写作「共 N 条」，与筛选后为空不矛盾。",
+    "数据由真实写入产生（两次新建），列表由 /.sage/state 重读，不是 receipt 直接投影。",
+    "本轮真机发现并修复两处缺陷：上下文输入缺可见标签（填值后成为无名输入框）、计数行在空态下自相矛盾。"
+  ]
+}
