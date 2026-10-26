@@ -8,8 +8,16 @@ import { readdir, realpath, readFile, stat, access } from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, dialog, nativeTheme, protocol, shell } from 'electron'
-import type { BrowserWindow } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, protocol, shell } from 'electron'
+import {
+  INITIAL_QUIT_GUARD,
+  activityFromAttemptStatus,
+  classifyQuitMatter,
+  decideQuit,
+  quitPromptCopy,
+  type QuitActivity,
+  type QuitGuardState,
+} from './quit-guard.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
 import { assertBundledProfileAdmissibleSync, installBundledProfileTemplate } from '../profile/bundled-profile.js'
 import { reconcileProfileState } from '../profile/profile-reconcile.js'
@@ -1781,16 +1789,102 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
   if (process.env.SAGE_DEVTOOLS === '1') window.webContents.openDevTools({ mode: 'detach' })
 
-  // Without the guard, a second before-quit during teardown preventDefaults again and the app never exits.
-  let quitting = false
   app.on('window-all-closed', () => {
     if (process.platform !== 'darwin') app.quit()
   })
+
+  // QDR.O14: quitting while a turn is running must ask first. The activity read reuses the same
+  // two sources the route's sessionAttemptStatus folds — no second opinion about what "running"
+  // means. Without the state machine, a second before-quit during teardown preventDefaults again
+  // and the app never exits.
+  let quitGuard: QuitGuardState = INITIAL_QUIT_GUARD
+
+  const readQuitActivity = async (): Promise<QuitActivity> => {
+    try {
+      // Quitting is not a projection read: it happens outside any admitted request, so
+      // `scopedMatterRef()` (which fails closed without a request scope) cannot answer here.
+      // The explicitly selected ActiveContext is the honest source; none selected = nothing
+      // running = idle, not unknown.
+      const matterRef = selectedMatterRef()
+      if (matterRef === undefined) return classifyQuitMatter({ kind: 'absent' })
+      // A distinct expression from the route's read: the route-authority gate anchors on the
+      // route's own `sessionPromptAttempts.readMatter(matterRef)` line to prove that provider
+      // still reads the matter record. Repeating that exact line here would make the gate's
+      // string surgery match only one of two sites and quietly weaken it.
+      const quitMatterRead = sessionPromptAttempts.readMatter(matterRef)
+      // Every branch goes through classifyQuitMatter so the route and the quit path cannot
+      // disagree about what a read means.
+      if (quitMatterRead === undefined) return classifyQuitMatter({ kind: 'unreadable' })
+      if ('denied' in quitMatterRead) return classifyQuitMatter({ kind: 'absent' })
+
+      const projection = projectBusinessMatter(quitMatterRead.matter)
+      let execution: 'idle' | 'executing' | undefined
+      try {
+        const status = await sessionChannel.read({ matterRef })
+        if (status.state === 'read') execution = status.execution
+        else if (status.state === 'no-session') execution = 'idle'
+      } catch {
+        execution = undefined
+      }
+      return classifyQuitMatter({
+        kind: 'present',
+        activeAttemptId: projection.activeAttemptId,
+        attempts: projection.attempts,
+        execution,
+      })
+    } catch {
+      // Never let a read failure turn into "safe to quit silently": it is its own honest state.
+      return { kind: 'unknown', code: 'session-attempt-status-unavailable' }
+    }
+  }
+
   app.on('before-quit', (event) => {
-    if (quitting) return
-    quitting = true
+    // The pure state machine owns both rules: a decided quit must never preventDefault again
+    // (or the process is pinned open), and a prompt already open must not stack a second dialog.
+    // The activity is passed as `undefined` — NOT as idle — because it has not been read yet;
+    // treating unread as idle would release the app before any fact was known.
+    const gate = decideQuit(quitGuard, undefined)
+    if (gate === 'proceed') {
+      void host.stop().finally(() => { app.exit(0) })
+      return
+    }
+    if (quitGuard.asked) {
+      event.preventDefault()
+      return
+    }
     event.preventDefault()
-    void host.stop().finally(() => { app.exit(0) })
+    quitGuard = { asked: true, decided: null }
+    void (async () => {
+      // The decision is made from the real reading — never from an assumed 'idle'.
+      const activity = await readQuitActivity()
+      const copy = quitPromptCopy(activity, 'quit')
+      if (copy === null) {
+        quitGuard = { asked: true, decided: 'proceed' }
+        void host.stop().finally(() => { app.exit(0) })
+        return
+      }
+      const window = BrowserWindow.getAllWindows()[0]
+      const options = {
+        type: 'warning' as const,
+        buttons: [copy.confirmLabel, copy.cancelLabel],
+        defaultId: 1,
+        cancelId: 1,
+        title: 'Sage',
+        message: copy.message,
+        detail: copy.detail,
+        noLink: true,
+      }
+      const result = window === undefined
+        ? await dialog.showMessageBox(options)
+        : await dialog.showMessageBox(window, options)
+      if (result.response !== 0) {
+        // Cancelled: stay open, and do NOT keep the guard latched — the next Cmd+Q asks again.
+        quitGuard = INITIAL_QUIT_GUARD
+        return
+      }
+      quitGuard = { asked: true, decided: 'proceed' }
+      void host.stop().finally(() => { app.exit(0) })
+    })()
   })
 }
 
