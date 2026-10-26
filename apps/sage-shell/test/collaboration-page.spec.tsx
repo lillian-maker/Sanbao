@@ -87,6 +87,8 @@ describe('CollaborationPage', () => {
     const container = await mount(read([], []))
     expect(text(container)).toContain('当前筛选下没有本地项目或 Issue。')
     expect(text(container)).not.toContain('协作存储不可用')
+    // Here a reset IS meaningful: the store is readable and the filter is the reason for no rows.
+    expect(container.querySelector('button[aria-label="重置筛选"]')).not.toBeNull()
   })
 
   it('renders the named unavailable and does NOT claim an empty list', async () => {
@@ -94,6 +96,12 @@ describe('CollaborationPage', () => {
     expect(text(container)).toContain('协作存储不可用（collaboration-store-unavailable）')
     // The negative control: "no store" must never be worded as "no projects".
     expect(text(container)).not.toContain('当前筛选下没有本地项目或 Issue。')
+    // ...and it must not wear the empty-state skin: an alert, not a hollow card.
+    const alert = container.querySelector('[role="alert"]')
+    expect(alert).not.toBeNull()
+    expect(alert!.textContent).toContain('collaboration-store-unavailable')
+    // A reset control here would imply the empty result came from a filter — it did not.
+    expect(container.querySelector('button[aria-label="重置筛选"]')).toBeNull()
   })
 
   it('renders the undefined slot as not-yet-read, distinct from both above', async () => {
@@ -101,6 +109,8 @@ describe('CollaborationPage', () => {
     expect(text(container)).toContain('协作数据尚未读取。')
     expect(text(container)).not.toContain('协作存储不可用')
     expect(text(container)).not.toContain('当前筛选下没有本地项目或 Issue。')
+    expect(container.querySelector('.collaboration-pending')).not.toBeNull()
+    expect(container.querySelector('button[aria-label="重置筛选"]')).toBeNull()
   })
 
   it('lists real projects and issues with per-project issue counts', async () => {

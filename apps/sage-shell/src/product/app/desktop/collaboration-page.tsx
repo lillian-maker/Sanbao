@@ -67,11 +67,12 @@ function collaborationBody(
   issueCountOf: (projectId: string) => number,
 ): ReactNode {
   if (readout === undefined) {
-    return <div className="empty-card"><p className="page-note" role="status">协作数据尚未读取。</p></div>
+    return <div className="collaboration-pending" role="status"><p className="page-note">协作数据尚未读取。</p></div>
   }
   if (readout.state === 'unavailable') {
-    // 具名不可用：不显示 0 行，也不显示「还没有项目」。
-    return <div className="empty-card"><p className="page-note" role="status">{`协作存储不可用（${readout.reason}）`}</p></div>
+    // 具名不可用：不显示 0 行，也不显示「还没有项目」。它也不穿空态的虚线外衣——
+    // 虚线卡片在视觉上读作「这里什么都没有」，而这里是「读不到」。
+    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{`协作存储不可用（${readout.reason}）`}</p></div>
   }
 
   if (view === 'detail' && selected !== null) {
@@ -263,16 +264,12 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
         setView('detail')
       }, issueCountOf)}
 
-    {view === 'list'
-      ? <p className="page-note" role="status">
-        {readoutCollaboration === undefined
-          ? '尚未读取协作数据'
-          : readoutCollaboration.state === 'unavailable'
-            ? `协作存储不可用（${readoutCollaboration.reason}）`
-            : `本地项目 ${readoutCollaboration.projects.length} 条 · 本地 Issue ${readoutCollaboration.issues.length} 条`}
-      </p>
+    {view === 'list' && readoutCollaboration?.state === 'read'
+      ? <p className="page-note" role="status">{`本地项目 ${readoutCollaboration.projects.length} 条 · 本地 Issue ${readoutCollaboration.issues.length} 条`}</p>
       : null}
-    {view !== 'draft'
+    {/* 重置筛选 只在「有筛选可重置」时出现。存储不可用或还没读取时，重置筛选既无效又误导：
+        它暗示当前无结果与筛选有关，而实际是读不到。 */}
+    {view === 'detail' || (view === 'list' && readoutCollaboration?.state === 'read')
       ? <button type="button" className="text-button" aria-label="重置筛选" onClick={reset}>重置筛选</button>
       : null}
   </section>

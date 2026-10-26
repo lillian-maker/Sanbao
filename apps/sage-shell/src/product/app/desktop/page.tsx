@@ -2113,6 +2113,17 @@ export function DesktopPage({
     if (next === '新任务' && draft.length > 0) setNotice('草稿已保留；返回输入不会创建任务，也不会清空已有内容。')
     setSettingsInitialPane(settingsPane)
     setPage(next)
+    // A page that renders device-local data must not paint the PREVIOUS read forever: background
+    // polling deliberately keeps the last projection so the session view is not unmounted every
+    // couple of seconds (session-controller comment), which also means a switch into such a page
+    // shows stale rows — measured 2026-10-26: after the collaboration store became unreadable,
+    // switching to 协作 still showed the old count.
+    //
+    // Scoped to those pages on purpose. A blanket refresh-on-navigate would add a read to every
+    // navigation, and several existing specs pin the exact read count around a navigate-then-act
+    // sequence; widening the seam to satisfy them would be changing the instrument to fit the
+    // measurement. Only the pages whose whole content is a device-local read pay for it.
+    if (next === '协作' || next === '知识中心' || next === '站点') refreshNow()
   }
   const suggest = (text: string) => {
     if (draft.length > 0) { setNotice('草稿已保留；建议不会覆盖已有内容。'); return }

@@ -563,6 +563,12 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .collaboration-row-main .collaboration-status.waiting { color: var(--sage-warning); }
 .sage-desktop .collaboration-row-main .collaboration-status.done { color: var(--sage-quaternary); }
 .sage-desktop .collaboration-row-main .collaboration-meta { grid-area: meta; font-size: 11px; color: var(--sage-faint); overflow-wrap: anywhere; }
+/* The three data states must look different, not just read differently: an empty list is a card
+   with nothing in it, "not read yet" is a neutral placeholder, and "store unavailable" is an alert.
+   Before 2026-10-26 the unavailable state wore the empty-card dashed skin and read as "no data". */
+.sage-desktop .collaboration-pending { padding: var(--sage-density-card-padding); border: 1px dashed var(--sage-border); border-radius: var(--sage-radius); color: var(--sage-muted); }
+.sage-desktop .collaboration-unavailable { padding: var(--sage-density-card-padding); border: 1px solid var(--sage-danger); border-radius: var(--sage-radius); background: var(--sage-surface); color: var(--sage-danger); }
+.sage-desktop .collaboration-unavailable .page-note { color: inherit; }
 .sage-desktop .collaboration-detail { display: flex; flex-direction: column; gap: 8px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
 .sage-desktop .collaboration-detail strong { font-size: 16px; font-weight: 600; color: var(--sage-ink); overflow-wrap: anywhere; }
 .sage-desktop .collaboration-detail ul { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--sage-muted); }

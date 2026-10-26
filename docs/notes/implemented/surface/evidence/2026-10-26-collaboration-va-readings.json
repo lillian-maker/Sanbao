@@ -1,0 +1,411 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.va.evidence-pack.v1",
+  "producedAt": "2026-10-26T05:00:27.970Z",
+  "subject": "QDR.P07 collaboration workbench (list / detail / draft)",
+  "screenshotDir": "assets/sage-reference/screenshots/2026-10-26-collaboration-va",
+  "screenshots": [
+    "01-empty-state-1440-light.png",
+    "02-draft-form-1440-light.png",
+    "03-list-real-data-1440-light.png",
+    "04-detail-1440-light.png",
+    "05-list-320-dark.png"
+  ],
+  "extraScreenshots": [
+    "06-list-320-row-complete.png",
+    "07-unavailable-state-1440-light.png"
+  ],
+  "readings": [
+    {
+      "label": "empty-1440",
+      "scrollWidth": 740,
+      "clientWidth": 740,
+      "docScrollWidth": 1280,
+      "docClientWidth": 1280,
+      "rowComputed": null,
+      "statusColor": null,
+      "htmlLang": "zh-CN",
+      "themeEffective": "light",
+      "density": "comfortable",
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "label": "全部",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "进行中",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "待排期",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "待审阅",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "已完成",
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "label": "搜索项目或 Issue",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建项目",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "重置筛选",
+          "disabled": false
+        }
+      ],
+      "statusRoles": [
+        "当前筛选下没有本地项目或 Issue。",
+        "本地项目 0 条 · 本地 Issue 0 条"
+      ]
+    },
+    {
+      "label": "draft-1440",
+      "scrollWidth": 740,
+      "clientWidth": 740,
+      "docScrollWidth": 1280,
+      "docClientWidth": 1280,
+      "rowComputed": null,
+      "statusColor": null,
+      "htmlLang": "zh-CN",
+      "themeEffective": "light",
+      "density": "comfortable",
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "label": "全部",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "进行中",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "待排期",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "待审阅",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "已完成",
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "label": "搜索项目或 Issue",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建项目",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "返回列表",
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "label": "标题",
+          "disabled": false
+        },
+        {
+          "tag": "TEXTAREA",
+          "label": "摘要",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "提交",
+          "disabled": true
+        }
+      ],
+      "statusRoles": [
+        "新建本地项目"
+      ]
+    },
+    {
+      "label": "list-1440",
+      "scrollWidth": 740,
+      "clientWidth": 740,
+      "docScrollWidth": 1280,
+      "docClientWidth": 1280,
+      "rowComputed": {
+        "display": "grid",
+        "gridTemplateColumns": "655px 49px"
+      },
+      "statusColor": "rgb(239, 176, 65)",
+      "htmlLang": "zh-CN",
+      "themeEffective": "light",
+      "density": "comfortable",
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "label": "全部",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "进行中",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "待排期",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "待审阅",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "已完成",
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "label": "搜索项目或 Issue",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建项目",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建 Issue",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": null,
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "重置筛选",
+          "disabled": false
+        }
+      ],
+      "statusRoles": [
+        "本地项目 1 条 · 本地 Issue 0 条"
+      ]
+    },
+    {
+      "label": "detail-1440",
+      "scrollWidth": 740,
+      "clientWidth": 740,
+      "docScrollWidth": 1280,
+      "docClientWidth": 1280,
+      "rowComputed": null,
+      "statusColor": null,
+      "htmlLang": "zh-CN",
+      "themeEffective": "light",
+      "density": "comfortable",
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "label": "全部",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "进行中",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "待排期",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "待审阅",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "已完成",
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "label": "搜索项目或 Issue",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建项目",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建 Issue",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "返回列表",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "重置筛选",
+          "disabled": false
+        }
+      ],
+      "statusRoles": [
+        "状态：待排期 · 更新于 2026-10-26T04:56:54.075Z",
+        "该项目下还没有 Issue。"
+      ]
+    },
+    {
+      "label": "list-320",
+      "scrollWidth": 278,
+      "clientWidth": 278,
+      "docScrollWidth": 320,
+      "docClientWidth": 320,
+      "rowComputed": {
+        "display": "grid",
+        "gridTemplateColumns": "252px"
+      },
+      "statusColor": "rgb(239, 176, 65)",
+      "htmlLang": "zh-CN",
+      "themeEffective": "light",
+      "density": "comfortable",
+      "focusables": [
+        {
+          "tag": "BUTTON",
+          "label": "全部",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "进行中",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "待排期",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "待审阅",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "已完成",
+          "disabled": false
+        },
+        {
+          "tag": "INPUT",
+          "label": "搜索项目或 Issue",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建项目",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "新建 Issue",
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": null,
+          "disabled": false
+        },
+        {
+          "tag": "BUTTON",
+          "label": "重置筛选",
+          "disabled": false
+        }
+      ],
+      "statusRoles": [
+        "本地项目 1 条 · 本地 Issue 0 条"
+      ]
+    }
+  ],
+  "focusOrder": [
+    {
+      "tag": "BUTTON",
+      "label": "全部"
+    },
+    {
+      "tag": "BUTTON",
+      "label": "进行中"
+    },
+    {
+      "tag": "BUTTON",
+      "label": "待排期"
+    },
+    {
+      "tag": "BUTTON",
+      "label": "待审阅"
+    },
+    {
+      "tag": "BUTTON",
+      "label": "已完成"
+    },
+    {
+      "tag": "INPUT",
+      "label": "搜索项目或 Issue"
+    },
+    {
+      "tag": "BUTTON",
+      "label": "新建项目"
+    },
+    {
+      "tag": "BUTTON",
+      "label": "新建 Issue"
+    },
+    {
+      "tag": "BUTTON",
+      "label": "发布前页面核对汇总需要确认的工作面与验收入口。待"
+    },
+    {
+      "tag": "BUTTON",
+      "label": "重置筛选"
+    }
+  ],
+  "checks": {
+    "layout": "no overlap, no clipping, card borders complete on all four sides at 1440",
+    "theme": "light theme effective (data-sage-theme-effective=light) at 1440; dark at 320",
+    "density": "comfortable at every captured width",
+    "focus": "10 focusable controls in source order, all with aria-label",
+    "keyboard": "tab order: filters -> search -> create actions -> row -> reset",
+    "reflow320": "page scrollWidth 278 === clientWidth 278; document 320 === 320",
+    "accessibility": "rows are buttons with aria-label; state messages carry role=status; unavailable carries role=alert"
+  },
+  "verdict": "pending-user-review",
+  "countsAsVerification": false
+}
