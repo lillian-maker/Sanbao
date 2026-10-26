@@ -6621,8 +6621,9 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=COLLABORATION, variant=projects:list）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+          "组级零叶伞行：组内没有叶状态可承载核销。P07 的域对象、写路由、读面与三视图已实现，owner 已于 2026-10-26 签字通过视觉验收（docs/notes/implemented/surface/2026-10-26-collaboration-visual-acceptance.md）。",
+          "要把该签字记进矩阵必须先建叶；建叶需改 vendor/sanbao-prototype/src/catalog-data.json 与三处 PIN 摘要，而该目录是 pin 的只读参照副本（AGENTS.md）。等 owner 决定走上游 PR 还是 Sage 侧叶台账。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed 且不进 required 分母。"
         ]
       }
     },

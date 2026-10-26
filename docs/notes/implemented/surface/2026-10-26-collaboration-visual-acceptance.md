@@ -1,9 +1,9 @@
 ---
-title: QDR.P07 协作工作面视觉验收证据包（待 owner 签字）
+title: QDR.P07 协作工作面视觉验收签字（owner，2026-10-26）
 doc_type: workflow
 module: sage-shell
 topic: collaboration-p07-visual-acceptance
-status: proposed
+status: stable
 created: 2026-10-26
 updated: 2026-10-26
 owner: self
@@ -17,9 +17,35 @@ source: human+ai
 - 截图目录：`assets/sage-reference/screenshots/2026-10-26-collaboration-va/`
 - 实现记录：[P07 UI](../architecture/2026-10-25-collaboration-ui-p07.md)
 
-## 状态
+## 签字
 
-**pending-user-review。** 本页不构成 `visualAcceptance: verified`。按 ADR-0379 D3，视觉保真的最终判断由 owner 做，AI 自签等于自证。
+**owner 于 2026-10-26 签字通过，四项确认全部成立。**
+
+| 确认项 | owner 裁定 |
+| --- | --- |
+| 三种数据状态的说法与视觉 | 通过 |
+| 列表行信息密度（标题 / 摘要 / 状态 chip / Issue 计数） | 通过 |
+| 320px 单列降级 | 通过 |
+| 本批是否接状态迁移控件 | 同意签字；迁移控件留待后续批次 |
+
+### 签字的矩阵落点：一处必须说明的边界
+
+签字成立，但**矩阵里没有一行可以承载它**。
+
+`QDR.P07.scope.unexpanded` 是组级伞行，`applicability = unreviewed`，组内零叶。按 [ADR-0379](../../../adr/ADR-0379.md) D1：
+
+- 伞行不承载自身 UI，核销只能由**组内叶状态**表达；
+- 伞行不进 required 分母（`required = 148` 不变）。
+
+所以本页记录的是 P07 这一批实现的视觉裁决，矩阵中该行保持 `pending`，blocker 写明等待建叶。
+
+三条不会做的替代方案，逐条说明为什么不做：
+
+| 做法 | 为什么不做 |
+| --- | --- |
+| 把伞行 `visualAcceptance` 直接置 `verified` | 违反 ADR-0379 D1：伞行不承载自身 UI，它没有可验收的界面 |
+| 手改矩阵 JSON 加一行叶 | 矩阵是生成物，`gen-sage-sanbao-state-matrix.mjs` 钉死 `states.length === 206`，手改即判红 |
+| 改生成器的 206 断言 | 那是改判据去迁就结果——本仓反复记录过的失败模式 |
 
 ## 截图清单
 
@@ -92,4 +118,8 @@ source: human+ai
 3. 320px 单列降级是否可接受。
 4. 是否需要在此批就接状态迁移控件（`project-move` / `issue-move` 路由已支持，UI 未接）。
 
-签字后矩阵中 P07 的 `visualAcceptance` 才能置 `verified`。在此之前它保持 `pending`，`integrationStatus` 保持 `pending`。
+## 下一步（建叶）
+
+要把这次签字记进矩阵，必须先建叶。建叶的实质是往 `vendor/sanbao-prototype/src/catalog-data.json` 加 state 行，并同步 ledger 与三处 PIN 摘要；而 AGENTS.md 规定该目录是 pin 的只读参照副本（upstream `github.com/zjgulai/sanbao_ui`）。
+
+所以建叶需要 owner 决定走哪条路：改上游仓并提 PR，还是另立 Sage 侧叶台账。这一决定不在本次签字范围内。
