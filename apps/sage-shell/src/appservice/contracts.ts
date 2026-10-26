@@ -1,5 +1,5 @@
 /** WT-02D.0.1 contracts: the main-owned /.sage/* service surface. */
-import type { IssueRecord, ProjectRecord } from '../domain/collaboration.js'
+import type { DiscussionRecord, IssueRecord, ProjectRecord } from '../domain/collaboration.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -723,14 +723,27 @@ export type CollaborationWriteRequest =
     readonly issueId: string
     readonly status: 'backlog' | 'active' | 'review' | 'done'
   }
+  | {
+    readonly kind: 'discussion-create'
+    readonly discussionId: string
+    readonly title: string
+    readonly summary?: string
+  }
+  | {
+    readonly kind: 'discussion-move'
+    readonly discussionId: string
+    readonly status: 'open' | 'waiting' | 'resolved'
+  }
 
 /** The receipt a committed collaboration write returns. It is a receipt, not a projection: the
  *  renderer must re-read `/.sage/state` for the new list rather than paint this as the list. */
 export interface CollaborationWriteReceipt {
   readonly state: 'saved'
-  readonly entity: 'project' | 'issue'
+  readonly entity: 'project' | 'issue' | 'discussion'
   readonly id: string
-  readonly status: 'backlog' | 'active' | 'review' | 'done'
+  /** Project/Issue use the four work states; a discussion uses open/waiting/resolved. The receipt
+   *  reports whatever the store committed — it does not translate between the two vocabularies. */
+  readonly status: 'backlog' | 'active' | 'review' | 'done' | 'open' | 'waiting' | 'resolved'
   readonly savedAt: string
 }
 
@@ -771,6 +784,7 @@ export type ReadoutCollaboration =
     readonly state: 'read'
     readonly projects: readonly ProjectRecord[]
     readonly issues: readonly IssueRecord[]
+    readonly discussions: readonly DiscussionRecord[]
   }
   | { readonly state: 'unavailable'; readonly reason: 'collaboration-store-unavailable' }
 

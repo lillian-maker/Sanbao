@@ -66,7 +66,7 @@ describe('collaboration readout rides /.sage/state', () => {
 
     const body = JSON.parse(await readThroughRoute({
       state: 'read', projects: read.projects, issues: read.issues,
-    })) as { readoutCollaboration?: { state: string, projects: unknown[], issues: unknown[] } }
+    })) as { readoutCollaboration?: { state: string, projects: unknown[], issues: unknown[], discussions: unknown[] } }
     const carried = body.readout?.collaboration
     assert.ok(carried, JSON.stringify(body).slice(0, 400))
     assert.equal(carried.state, 'read')
@@ -79,7 +79,7 @@ describe('collaboration readout rides /.sage/state', () => {
     // Valid JSON but the wrong schema: this is the branch that decides whether a foreign document
     // is read as "no store" or as "no projects". Unparseable JSON would trip the catch instead and
     // prove nothing about the schema rule.
-    writeFileSync(collaborationIndexPath(root), JSON.stringify({ schema: 'some-other.v9', projects: [], issues: [] }), 'utf8')
+    writeFileSync(collaborationIndexPath(root), JSON.stringify({ schema: 'some-other.v9', projects: [], issues: [], discussions: [] }), 'utf8')
     const { readCollaboration } = await import('../src/persistence/collaboration-store.js')
     // The store must NOT hand back a `read` here: a foreign schema is unavailable, and the only
     // shape that proves it is the one the route would actually receive.
@@ -93,5 +93,27 @@ describe('collaboration readout rides /.sage/state', () => {
     assert.equal(carried.reason, 'collaboration-store-unavailable')
     // The critical negative: "no store" must not be worded as "no projects".
     expect(carried.projects).toBeUndefined()
+  })
+})
+
+describe('discussion readout (QDR.P08)', () => {
+  it('carries discussions through /.sage/state alongside projects and issues', async () => {
+    const root = await import('node:fs').then(fs => fs.mkdtempSync(require('node:path').join(require('node:os').tmpdir(), 'sage-disc-ro-')))
+    try {
+      const { addDiscussion, readCollaboration } = await import('../src/persistence/collaboration-store.js')
+      addDiscussion(root, { discussionId: 'd1', title: '发布流程需要确认', now: '2026-10-25T08:00:00.000Z' })
+      const read = readCollaboration(root)
+      assert.ok(read.state === 'read')
+      const payload = JSON.parse(await readThroughRoute({
+        state: 'read', projects: read.projects, issues: read.issues, discussions: read.discussions,
+      })) as { readout?: { collaboration?: { discussions?: { discussionId: string, status: string }[] } } }
+      const carried = payload.readout?.collaboration?.discussions
+      assert.ok(carried, JSON.stringify(payload).slice(0, 400))
+      expect(carried.length).toBe(1)
+      expect(carried[0]!.discussionId).toBe('d1')
+      expect(carried[0]!.status).toBe('open')
+    } finally {
+      await import('node:fs').then(fs => fs.rmSync(root, { recursive: true, force: true }))
+    }
   })
 })

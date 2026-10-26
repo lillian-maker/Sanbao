@@ -1130,9 +1130,10 @@ function isCollaborationWriteReceipt(value: unknown): value is CollaborationWrit
   const record = value as Record<string, unknown>
   if (!hasExactKeys(record, ['entity', 'id', 'savedAt', 'state', 'status'])) return false
   return record.state === 'saved'
-    && (record.entity === 'project' || record.entity === 'issue')
+    && (record.entity === 'project' || record.entity === 'issue' || record.entity === 'discussion')
     && typeof record.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(record.id)
-    && (record.status === 'backlog' || record.status === 'active' || record.status === 'review' || record.status === 'done')
+    && (record.status === 'backlog' || record.status === 'active' || record.status === 'review' || record.status === 'done'
+      || record.status === 'open' || record.status === 'waiting' || record.status === 'resolved')
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }
 

@@ -1137,6 +1137,31 @@ export function parseCollaborationWrite(body: string): CollaborationWriteRequest
     return { kind, issueId, status: record.status }
   }
 
+  // Discussion has its own three-state vocabulary; it must not borrow the issue/project enum.
+  const DISCUSSION_STATUSES = ['open', 'waiting', 'resolved'] as const
+  const isDiscussionStatus = (candidate: unknown): candidate is (typeof DISCUSSION_STATUSES)[number] =>
+    typeof candidate === 'string' && (DISCUSSION_STATUSES as readonly string[]).includes(candidate)
+
+  if (kind === 'discussion-create') {
+    const keys = Object.keys(record).sort().join()
+    if (keys !== 'discussionId,kind,title' && keys !== 'discussionId,kind,summary,title') return undefined
+    const discussionId = record.discussionId
+    if (typeof discussionId !== 'string' || !ID.test(discussionId)) return undefined
+    const title = text(record.title, 200)
+    if (title === undefined) return undefined
+    const summary = record.summary === undefined ? undefined : text(record.summary, 2000)
+    if (record.summary !== undefined && summary === undefined) return undefined
+    return { kind, discussionId, title, ...(summary === undefined ? {} : { summary }) }
+  }
+
+  if (kind === 'discussion-move') {
+    if (Object.keys(record).sort().join() !== 'discussionId,kind,status') return undefined
+    const discussionId = record.discussionId
+    if (typeof discussionId !== 'string' || !ID.test(discussionId)) return undefined
+    if (!isDiscussionStatus(record.status)) return undefined
+    return { kind, discussionId, status: record.status }
+  }
+
   return undefined
 }
 

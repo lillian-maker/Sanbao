@@ -86,3 +86,36 @@ describe('parseCollaborationWrite', () => {
     }
   })
 })
+
+describe('parseCollaborationWrite — discussion kinds', () => {
+  it('accepts a discussion create with its own three-state vocabulary absent', () => {
+    assert.deepEqual(
+      parseCollaborationWrite(body({ kind: 'discussion-create', discussionId: 'd1', title: '发布流程需要确认' })),
+      { kind: 'discussion-create', discussionId: 'd1', title: '发布流程需要确认' },
+    )
+  })
+
+  it('rejects a discussion create carrying a work-state status', () => {
+    // 'active' belongs to project/issue; letting it through would make the store's graph meaningless.
+    assert.equal(parseCollaborationWrite(body({
+      kind: 'discussion-create', discussionId: 'd1', title: 't', status: 'active',
+    })), undefined)
+  })
+
+  it('accepts only open/waiting/resolved on a discussion move', () => {
+    for (const status of ['open', 'waiting', 'resolved']) {
+      assert.deepEqual(
+        parseCollaborationWrite(body({ kind: 'discussion-move', discussionId: 'd1', status })),
+        { kind: 'discussion-move', discussionId: 'd1', status },
+      )
+    }
+    assert.equal(parseCollaborationWrite(body({ kind: 'discussion-move', discussionId: 'd1', status: 'active' })), undefined)
+    assert.equal(parseCollaborationWrite(body({ kind: 'discussion-move', discussionId: 'd1', status: 'done' })), undefined)
+  })
+
+  it('rejects a discussion move carrying a foreign field', () => {
+    assert.equal(parseCollaborationWrite(body({
+      kind: 'discussion-move', discussionId: 'd1', status: 'open', title: 't',
+    })), undefined)
+  })
+})

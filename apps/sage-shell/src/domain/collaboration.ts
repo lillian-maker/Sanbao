@@ -220,3 +220,107 @@ export function filterIssues(
 export function issueCountByProject(issues: readonly IssueRecord[], projectId: string): number {
   return issues.filter(issue => issue.projectId === projectId).length
 }
+
+/** Discussion 状态与源工作台的筛选器一一对应（`FILTERS.discussions`）。
+ *
+ *  与 Project/Issue 的四个状态不同：讨论只有三个状态，且 `resolved` 是终态而非可回退状态。
+ *  这是源产品的语义，不是本文件的选择。 */
+export type DiscussionStatus = 'open' | 'waiting' | 'resolved'
+
+export const DISCUSSION_STATUSES: readonly DiscussionStatus[] = ['open', 'waiting', 'resolved']
+
+const DISCUSSION_TRANSITIONS: Readonly<Record<DiscussionStatus, readonly DiscussionStatus[]>> = {
+  open: ['waiting', 'resolved'],
+  waiting: ['open', 'resolved'],
+  // 已解决可以重开——源工作台允许「已解决」的条目重新回到开放，
+  // 但必须先经过 open，不能直接跳回 waiting。
+  resolved: ['open'],
+}
+
+export interface DiscussionRecord {
+  readonly discussionId: string
+  readonly title: string
+  readonly summary: string
+  readonly status: DiscussionStatus
+  /** 本地参与者数。源工作台的 meta 是「N 位本地参与者」，不是成员列表。 */
+  readonly participantCount: number
+  /** 本地消息数。源工作台的 meta 是「N 条消息」，本页不发送消息。 */
+  readonly messageCount: number
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
+const MAX_PARTICIPANTS = 999
+const MAX_MESSAGES = 99999
+
+function requireCount(value: unknown, field: string, max: number): number {
+  if (typeof value !== 'number' || !Number.isSafeInteger(value) || value < 0 || value > max) {
+    throw new CollaborationEntityError('invalid-input', `${field} must be an integer in 0..${max}`)
+  }
+  return value
+}
+
+export interface CreateDiscussionInput {
+  readonly discussionId: string
+  readonly title: string
+  readonly summary?: string
+  readonly status?: DiscussionStatus
+  readonly participantCount?: number
+  readonly messageCount?: number
+  readonly now: string
+}
+
+export function createDiscussion(
+  input: CreateDiscussionInput,
+  existing: readonly DiscussionRecord[],
+): DiscussionRecord {
+  const discussionId = requireId(input.discussionId, 'discussionId')
+  if (existing.some(discussion => discussion.discussionId === discussionId)) {
+    throw new CollaborationEntityError('duplicate-id', `discussion ${discussionId} already exists`)
+  }
+  const status = input.status ?? 'open'
+  if (!DISCUSSION_STATUSES.includes(status)) {
+    throw new CollaborationEntityError('invalid-input', `unknown discussion status ${String(status)}`)
+  }
+  return {
+    discussionId,
+    title: requireText(input.title, 'title', MAX_TITLE),
+    summary: input.summary === undefined ? '' : requireText(input.summary, 'summary', MAX_SUMMARY),
+    status,
+    participantCount: input.participantCount === undefined ? 0 : requireCount(input.participantCount, 'participantCount', MAX_PARTICIPANTS),
+    messageCount: input.messageCount === undefined ? 0 : requireCount(input.messageCount, 'messageCount', MAX_MESSAGES),
+    createdAt: requireTimestamp(input.now, 'now'),
+    updatedAt: requireTimestamp(input.now, 'now'),
+  }
+}
+
+export function transitionDiscussion(
+  discussion: DiscussionRecord,
+  next: DiscussionStatus,
+  now: string,
+): DiscussionRecord {
+  if (!DISCUSSION_STATUSES.includes(next)) {
+    throw new CollaborationEntityError('invalid-input', `unknown discussion status ${String(next)}`)
+  }
+  if (discussion.status === next) return discussion
+  if (!DISCUSSION_TRANSITIONS[discussion.status].includes(next)) {
+    throw new CollaborationEntityError(
+      'invalid-transition',
+      `discussion ${discussion.discussionId} cannot move ${discussion.status} -> ${next}`,
+    )
+  }
+  return { ...discussion, status: next, updatedAt: requireTimestamp(now, 'now') }
+}
+
+/** 讨论列表筛选。`all` 是源工作台 `FILTERS.discussions[0].id` 的同名语义。 */
+export function filterDiscussions(
+  discussions: readonly DiscussionRecord[],
+  filter: DiscussionStatus | 'all',
+  query?: string,
+): readonly DiscussionRecord[] {
+  const needle = (query ?? '').trim().toLocaleLowerCase('zh-CN')
+  return discussions.filter(discussion => (
+    (filter === 'all' || discussion.status === filter)
+    && (needle === '' || `${discussion.title} ${discussion.summary}`.toLocaleLowerCase('zh-CN').includes(needle))
+  ))
+}

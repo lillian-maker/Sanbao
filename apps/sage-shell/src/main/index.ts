@@ -126,7 +126,7 @@ import { projectionReadScope } from './projection-read-scope.js'
 import { SANBAO_SCHEME_REGISTRATION } from './sanbao-surface.js'
 import { assertDesktopBundleAvailable, serveDesktopDocument } from './desktop-document.js'
 import { createKnowledgeBase, readKnowledgeBases } from './knowledge-store.js'
-import { addIssue, addProject, moveIssue, moveProject, readCollaboration } from '../persistence/collaboration-store.js'
+import { addDiscussion, addIssue, addProject, moveDiscussion, moveIssue, moveProject, readCollaboration } from '../persistence/collaboration-store.js'
 
 const SCHEME = 'dsh-app'
 
@@ -568,10 +568,27 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
         return { state: 'saved' as const, entity: 'issue' as const, id: result.value.issueId, status: result.value.status, savedAt: result.value.updatedAt }
       }
-      const result = moveIssue(paths.root, { issueId: request.issueId, status: request.status, now })
+      if (request.kind === 'issue-move') {
+        const result = moveIssue(paths.root, { issueId: request.issueId, status: request.status, now })
+        if (result.state === 'unavailable') return undefined
+        if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
+        return { state: 'saved' as const, entity: 'issue' as const, id: result.value.issueId, status: result.value.status, savedAt: result.value.updatedAt }
+      }
+      if (request.kind === 'discussion-create') {
+        const result = addDiscussion(paths.root, {
+          discussionId: request.discussionId,
+          title: request.title,
+          ...(request.summary === undefined ? {} : { summary: request.summary }),
+          now,
+        })
+        if (result.state === 'unavailable') return undefined
+        if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
+        return { state: 'saved' as const, entity: 'discussion' as const, id: result.value.discussionId, status: result.value.status, savedAt: result.value.updatedAt }
+      }
+      const result = moveDiscussion(paths.root, { discussionId: request.discussionId, status: request.status, now })
       if (result.state === 'unavailable') return undefined
       if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
-      return { state: 'saved' as const, entity: 'issue' as const, id: result.value.issueId, status: result.value.status, savedAt: result.value.updatedAt }
+      return { state: 'saved' as const, entity: 'discussion' as const, id: result.value.discussionId, status: result.value.status, savedAt: result.value.updatedAt }
     },
   }
 
@@ -1673,7 +1690,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
               ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: [] } }
               : knowledge,
             collaboration: collaboration.state === 'read'
-              ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues }
+              ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues, discussions: collaboration.discussions }
               : collaboration,
             diagnostics: classifyDiagnostics({
               snapshot: snapshot.kind === 'active'

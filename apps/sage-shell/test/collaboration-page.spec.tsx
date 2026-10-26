@@ -8,6 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import type {
+  DesktopCollaborationDiscussion,
   DesktopCollaborationIssue,
   DesktopCollaborationProject,
   DesktopReadoutCollaboration,
@@ -37,10 +38,23 @@ const issue = (over: Partial<DesktopCollaborationIssue> = {}): DesktopCollaborat
   ...over,
 })
 
+const discussion = (over: Partial<DesktopCollaborationDiscussion> = {}): DesktopCollaborationDiscussion => ({
+  discussionId: 'd1',
+  title: '发布流程需要确认',
+  summary: '预览入口',
+  status: 'open',
+  participantCount: 3,
+  messageCount: 2,
+  createdAt: '2026-10-25T08:00:00.000Z',
+  updatedAt: '2026-10-25T08:00:00.000Z',
+  ...over,
+})
+
 const read = (
   projects: readonly DesktopCollaborationProject[],
   issues: readonly DesktopCollaborationIssue[],
-): DesktopReadoutCollaboration => ({ state: 'read', projects, issues })
+  discussions: readonly DesktopCollaborationDiscussion[] = [],
+): DesktopReadoutCollaboration => ({ state: 'read', projects, issues, discussions })
 
 async function mount(readout: DesktopReadoutCollaboration | undefined, onChanged?: () => void): Promise<HTMLElement> {
   const container = document.createElement('div')
@@ -191,5 +205,47 @@ describe('CollaborationPage', () => {
     // A refusal must not erase what the user typed.
     expect((byLabel(container, '标题') as HTMLInputElement).value).toBe('新项目')
     expect(onChanged).not.toHaveBeenCalled()
+  })
+})
+
+describe('CollaborationPage — discussion section (QDR.P08)', () => {
+  it('switches to the discussion section and shows the same three-state honesty', async () => {
+    const container = await mount(read([], [], []))
+    await click(byLabel(container, '讨论')!)
+    expect(text(container)).toContain('当前筛选下没有本地讨论。')
+    expect(text(container)).not.toContain('协作存储不可用')
+  })
+
+  it('renders the named unavailable in the discussion section too', async () => {
+    const container = await mount({ state: 'unavailable', reason: 'collaboration-store-unavailable' })
+    await click(byLabel(container, '讨论')!)
+    expect(text(container)).toContain('协作存储不可用（collaboration-store-unavailable）')
+    expect(text(container)).not.toContain('当前筛选下没有本地讨论。')
+  })
+
+  it('lists discussions with participants and message counts', async () => {
+    const container = await mount(read([], [], [discussion()]))
+    await click(byLabel(container, '讨论')!)
+    expect(text(container)).toContain('发布流程需要确认')
+    expect(text(container)).toContain('3 位本地参与者 · 2 条消息')
+    expect(text(container)).toContain('本地讨论 1 条')
+  })
+
+  it('filters discussions by the three-state vocabulary, not the work states', async () => {
+    const container = await mount(read([], [], [discussion({ discussionId: 'd1', status: 'open' }), discussion({ discussionId: 'd2', title: '范围边界补充', status: 'waiting' })]))
+    await click(byLabel(container, '讨论')!)
+    await click(byLabel(container, '讨论 等待')!)
+    expect(text(container)).not.toContain('发布流程需要确认')
+    expect(text(container)).toContain('范围边界补充')
+  })
+
+  it('opens a discussion detail with its participant line', async () => {
+    const container = await mount(read([], [], [discussion()]))
+    await click(byLabel(container, '讨论')!)
+    await click(byLabel(container, '讨论列表')!.querySelector('button')!)
+    const detail = byLabel(container, '讨论详情')
+    expect(detail).not.toBeNull()
+    expect(detail!.textContent).toContain('3 位本地参与者 · 2 条消息')
+    expect(detail!.textContent).toContain('状态：开放')
   })
 })

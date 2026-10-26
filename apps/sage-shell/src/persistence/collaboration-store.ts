@@ -18,10 +18,14 @@ import { dirname, join } from 'node:path'
 
 import {
   CollaborationEntityError,
+  createDiscussion,
   createIssue,
   createProject,
+  transitionDiscussion,
   transitionIssue,
   transitionProject,
+  type DiscussionRecord,
+  type DiscussionStatus,
   type IssueRecord,
   type IssueStatus,
   type ProjectRecord,
@@ -36,17 +40,23 @@ export interface CollaborationIndex {
   readonly schema: typeof COLLABORATION_SCHEMA
   readonly projects: readonly ProjectRecord[]
   readonly issues: readonly IssueRecord[]
+  readonly discussions: readonly DiscussionRecord[]
 }
 
 export type CollaborationRead =
-  | { readonly state: 'read'; readonly projects: readonly ProjectRecord[]; readonly issues: readonly IssueRecord[] }
+  | {
+    readonly state: 'read'
+    readonly projects: readonly ProjectRecord[]
+    readonly issues: readonly IssueRecord[]
+    readonly discussions: readonly DiscussionRecord[]
+  }
   | { readonly state: 'unavailable'; readonly reason: 'collaboration-store-unavailable' }
 
 export function collaborationIndexPath(root: string): string {
   return join(root, 'collaboration', 'index.json')
 }
 
-const emptyIndex = (): CollaborationIndex => ({ schema: COLLABORATION_SCHEMA, projects: [], issues: [] })
+const emptyIndex = (): CollaborationIndex => ({ schema: COLLABORATION_SCHEMA, projects: [], issues: [], discussions: [] })
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -58,7 +68,7 @@ function readIndexFile(path: string): CollaborationRead {
   } catch (error) {
     // 只有 ENOENT 才是「诚实的空集合」。其它 errno（EACCES、ELOOP、EIO…）都是不可用。
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return { state: 'read', projects: [], issues: [] }
+      return { state: 'read', projects: [], issues: [], discussions: [] }
     }
     return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
   }
@@ -77,10 +87,14 @@ function readIndexFile(path: string): CollaborationRead {
     if (!Array.isArray(parsed.projects) || !Array.isArray(parsed.issues)) {
       return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
     }
+    // A pre-P08 index has no `discussions` key. That is a readable older document, not damage:
+    // the missing collection is an empty one. Anything malformed still fails the checks above.
+    const discussions = Array.isArray(parsed.discussions) ? parsed.discussions as readonly DiscussionRecord[] : []
     return {
       state: 'read',
       projects: parsed.projects as readonly ProjectRecord[],
       issues: parsed.issues as readonly IssueRecord[],
+      discussions,
     }
   } catch {
     return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
@@ -124,7 +138,7 @@ function withIndex<T>(
 ): CollaborationMutationResult<T> {
   const read = readIndexFile(collaborationIndexPath(root))
   if (read.state === 'unavailable') return read
-  const current: CollaborationIndex = { schema: COLLABORATION_SCHEMA, projects: read.projects, issues: read.issues }
+  const current: CollaborationIndex = { schema: COLLABORATION_SCHEMA, projects: read.projects, issues: read.issues, discussions: read.discussions }
   const result = mutate(current)
   if (result.state === 'rejected') return result
   try {
@@ -219,6 +233,44 @@ export function moveIssue(root: string, command: TransitionIssueCommand): Collab
     return {
       state: 'ok',
       next: { ...index, issues: index.issues.map(issue => issue.issueId === updated.issueId ? updated : issue) },
+      value: updated,
+    }
+  }))
+}
+
+export interface CreateDiscussionCommand {
+  readonly discussionId: string
+  readonly title: string
+  readonly summary?: string
+  readonly status?: DiscussionStatus
+  readonly participantCount?: number
+  readonly messageCount?: number
+  readonly now: string
+}
+
+export function addDiscussion(root: string, command: CreateDiscussionCommand): CollaborationMutationResult<DiscussionRecord> {
+  return withIndex(root, index => guard(() => {
+    const discussion = createDiscussion(command, index.discussions)
+    return { state: 'ok', next: { ...index, discussions: [...index.discussions, discussion] }, value: discussion }
+  }))
+}
+
+export interface TransitionDiscussionCommand {
+  readonly discussionId: string
+  readonly status: DiscussionStatus
+  readonly now: string
+}
+
+export function moveDiscussion(root: string, command: TransitionDiscussionCommand): CollaborationMutationResult<DiscussionRecord> {
+  return withIndex(root, index => guard(() => {
+    const found = index.discussions.find(discussion => discussion.discussionId === command.discussionId)
+    if (found === undefined) {
+      return { state: 'rejected', code: 'not-found', message: `discussion ${command.discussionId} not found` }
+    }
+    const updated = transitionDiscussion(found, command.status, command.now)
+    return {
+      state: 'ok',
+      next: { ...index, discussions: index.discussions.map(discussion => discussion.discussionId === updated.discussionId ? updated : discussion) },
       value: updated,
     }
   }))

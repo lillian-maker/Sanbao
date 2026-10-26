@@ -161,11 +161,23 @@ export interface DesktopCollaborationIssue {
 }
 
 /** The read half. `unavailable` carries no arrays: "no store" must never render as "no projects". */
+export interface DesktopCollaborationDiscussion {
+  readonly discussionId: string
+  readonly title: string
+  readonly summary: string
+  readonly status: 'open' | 'waiting' | 'resolved'
+  readonly participantCount: number
+  readonly messageCount: number
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
 export type DesktopReadoutCollaboration =
   | {
     readonly state: 'read'
     readonly projects: readonly DesktopCollaborationProject[]
     readonly issues: readonly DesktopCollaborationIssue[]
+    readonly discussions: readonly DesktopCollaborationDiscussion[]
   }
   | { readonly state: 'unavailable'; readonly reason: string }
 
@@ -185,6 +197,25 @@ const parseCollaborationProject = (input: unknown): DesktopCollaborationProject 
   if (typeof createdAt !== 'string' || Number.isNaN(Date.parse(createdAt))) return null
   if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
   return { projectId, title, summary, status, createdAt, updatedAt }
+}
+
+const DISCUSSION_STATUSES = ['open', 'waiting', 'resolved'] as const
+type DiscussionStatus = (typeof DISCUSSION_STATUSES)[number]
+const isDiscussionStatus = (value: unknown): value is DiscussionStatus =>
+  typeof value === 'string' && (DISCUSSION_STATUSES as readonly string[]).includes(value)
+
+const parseCollaborationDiscussion = (input: unknown): DesktopCollaborationDiscussion | null => {
+  if (!isRecord(input)) return null
+  const { discussionId, title, summary, status, participantCount, messageCount, createdAt, updatedAt } = input
+  if (typeof discussionId !== 'string' || discussionId === '') return null
+  if (typeof title !== 'string' || title === '') return null
+  if (typeof summary !== 'string') return null
+  if (!isDiscussionStatus(status)) return null
+  if (typeof participantCount !== 'number' || !Number.isSafeInteger(participantCount) || participantCount < 0) return null
+  if (typeof messageCount !== 'number' || !Number.isSafeInteger(messageCount) || messageCount < 0) return null
+  if (typeof createdAt !== 'string' || Number.isNaN(Date.parse(createdAt))) return null
+  if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
+  return { discussionId, title, summary, status, participantCount, messageCount, createdAt, updatedAt }
 }
 
 const parseCollaborationIssue = (input: unknown): DesktopCollaborationIssue | null => {
@@ -221,11 +252,23 @@ export function parseReadoutCollaboration(input: unknown): DesktopReadoutCollabo
     if (issue === null) return null
     issues.push(issue)
   }
-  return { state: 'read', projects, issues }
+  // A pre-P08 payload has no discussions key; that is an older document, not damage.
+  const discussions: DesktopCollaborationDiscussion[] = []
+  if (input.discussions !== undefined) {
+    if (!Array.isArray(input.discussions)) return null
+    for (const entry of input.discussions) {
+      const discussion = parseCollaborationDiscussion(entry)
+      if (discussion === null) return null
+      discussions.push(discussion)
+    }
+  }
+  return { state: 'read', projects, issues, discussions }
 }
 
 /** The write half. A receipt is not a projection: the caller re-reads `/.sage/state` for the list. */
 export type DesktopCollaborationWrite =
+  | { readonly kind: 'discussion-create', readonly discussionId: string, readonly title: string, readonly summary?: string }
+  | { readonly kind: 'discussion-move', readonly discussionId: string, readonly status: 'open' | 'waiting' | 'resolved' }
   | { readonly kind: 'project-create', readonly projectId: string, readonly title: string, readonly summary?: string }
   | { readonly kind: 'project-move', readonly projectId: string, readonly status: CollaborationStatus }
   | { readonly kind: 'issue-create', readonly issueId: string, readonly projectId: string, readonly title: string, readonly summary?: string }

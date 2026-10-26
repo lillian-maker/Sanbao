@@ -6,17 +6,22 @@ import { afterEach, beforeEach, describe, it } from 'vitest'
 
 import {
   CollaborationEntityError,
+  createDiscussion,
   createIssue,
   createProject,
+  filterDiscussions,
   filterProjects,
   issueCountByProject,
+  transitionDiscussion,
   transitionIssue,
   transitionProject,
 } from '../src/domain/collaboration.js'
 import {
+  addDiscussion,
   addIssue,
   addProject,
   collaborationIndexPath,
+  moveDiscussion,
   moveIssue,
   moveProject,
   readCollaboration,
@@ -113,7 +118,7 @@ describe('collaboration store', () => {
   })
 
   it('reads an absent index as an honest empty collection, not unavailable', () => {
-    assert.deepEqual(readCollaboration(root), { state: 'read', projects: [], issues: [] })
+    assert.deepEqual(readCollaboration(root), { state: 'read', projects: [], issues: [], discussions: [] })
   })
 
   it('persists a project and reads it back in a fresh read', () => {
@@ -188,5 +193,86 @@ describe('collaboration store', () => {
     writeFileSync(target, JSON.stringify({ schema: 'sage.collaboration.index.v1', projects: [], issues: [] }), 'utf8')
     symlinkSync(target, path)
     assert.deepEqual(readCollaboration(root), { state: 'unavailable', reason: 'collaboration-store-unavailable' })
+  })
+})
+
+describe('discussion domain (QDR.P08)', () => {
+  let root: string
+  beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'sage-disc-')) })
+  afterEach(() => { rmSync(root, { recursive: true, force: true }) })
+
+  it('creates a discussion with the source workbench three-state vocabulary', () => {
+    const d = createDiscussion({ discussionId: 'd1', title: '发布流程需要确认', now: NOW }, [])
+    assert.equal(d.status, 'open')
+    assert.equal(d.participantCount, 0)
+    assert.equal(d.messageCount, 0)
+    assert.throws(
+      () => createDiscussion({ discussionId: 'd2', title: 'x', status: 'active' as never, now: NOW }, []),
+      (error: unknown) => error instanceof CollaborationEntityError && error.code === 'invalid-input',
+    )
+  })
+
+  it('enforces the discussion graph: resolved must reopen through open', () => {
+    const d = createDiscussion({ discussionId: 'd1', title: 'x', now: NOW }, [])
+    const waiting = transitionDiscussion(d, 'waiting', LATER)
+    assert.equal(waiting.status, 'waiting')
+    const resolved = transitionDiscussion(waiting, 'resolved', LATER)
+    assert.equal(resolved.status, 'resolved')
+    // resolved -> waiting is not in the graph: it has to pass through open first.
+    assert.throws(
+      () => transitionDiscussion(resolved, 'waiting', LATER),
+      (error: unknown) => error instanceof CollaborationEntityError && error.code === 'invalid-transition',
+    )
+    assert.equal(transitionDiscussion(resolved, 'open', LATER).status, 'open')
+  })
+
+  it('counts participants and messages as bounded integers', () => {
+    assert.throws(
+      () => createDiscussion({ discussionId: 'd1', title: 'x', participantCount: -1, now: NOW }, []),
+      (error: unknown) => error instanceof CollaborationEntityError && error.code === 'invalid-input',
+    )
+    assert.throws(
+      () => createDiscussion({ discussionId: 'd1', title: 'x', messageCount: 1.5, now: NOW }, []),
+      (error: unknown) => error instanceof CollaborationEntityError && error.code === 'invalid-input',
+    )
+  })
+
+  it('filters discussions by status and query', () => {
+    const a = createDiscussion({ discussionId: 'd1', title: '发布流程需要确认', summary: '预览入口', now: NOW }, [])
+    const b = createDiscussion({ discussionId: 'd2', title: '范围边界补充', status: 'waiting', now: NOW }, [a])
+    assert.equal(filterDiscussions([a, b], 'all').length, 2)
+    assert.equal(filterDiscussions([a, b], 'waiting').length, 1)
+    assert.equal(filterDiscussions([a, b], 'all', '边界').length, 1)
+  })
+
+  it('persists a discussion and moves it through the graph without half-writing', () => {
+    const created = addDiscussion(root, { discussionId: 'd1', title: '发布流程', now: NOW })
+    assert.equal(created.state, 'committed')
+    const read = readCollaboration(root)
+    assert.ok(read.state === 'read')
+    assert.equal(read.discussions.length, 1)
+
+    const illegal = moveDiscussion(root, { discussionId: 'd1', status: 'resolved', now: LATER })
+    assert.equal(illegal.state, 'committed')
+    const after = readCollaboration(root)
+    assert.ok(after.state === 'read')
+    assert.equal(after.discussions[0]?.status, 'resolved')
+
+    const back = moveDiscussion(root, { discussionId: 'd1', status: 'waiting', now: LATER })
+    assert.equal(back.state, 'rejected')
+    assert.ok(back.state === 'rejected')
+    assert.equal(back.code, 'invalid-transition')
+    const still = readCollaboration(root)
+    assert.ok(still.state === 'read')
+    assert.equal(still.discussions[0]?.status, 'resolved')
+  })
+
+  it('reads a pre-P08 index (no discussions key) as an honest empty collection', () => {
+    const path = collaborationIndexPath(root)
+    mkdirSync(join(root, 'collaboration'), { recursive: true })
+    writeFileSync(path, JSON.stringify({ schema: 'sage.collaboration.index.v1', projects: [], issues: [] }), 'utf8')
+    const read = readCollaboration(root)
+    assert.ok(read.state === 'read')
+    assert.deepEqual(read.discussions, [])
   })
 })
