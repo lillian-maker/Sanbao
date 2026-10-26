@@ -454,7 +454,21 @@ describe('reply actions and suggestions (React region)', () => {
     setRegion(store, 'session', readSlot({ channel: channel({ reply: { text: '回复正文', actions: ['copy', 'quote', 'retry'], failed: true, endKind: 'error' } }) }))
     const buttons = node(container, '#reply-actions').querySelectorAll('[data-reply-action]')
     expect(Array.from(buttons).map((button) => button.getAttribute('data-reply-action'))).toEqual(['copy', 'quote', 'retry'])
-    expect(node(container, '#reply-note').textContent).toBe('上一轮以确定失败结束（error）：只提供已核实动作——复制、引用、重试。')
+    // QDR.S12: the failure sentence now explains the cause instead of echoing `endKind`.
+    // This fixture carries no `error`, so the honest answer is "no identifiable cause".
+    expect(node(container, '#reply-note').textContent).toContain('回合失败')
+    expect(node(container, '#reply-note').textContent).toContain('没有拿到可识别的失败原因')
+
+    // QDR.S12: when the durable log carries a code, the note must name the cause and the step —
+    // and keep the raw code so the message can still be matched against the log.
+    setRegion(store, 'session', readSlot({ channel: channel({ reply: { text: '回复正文', actions: ['copy', 'quote', 'retry'], failed: true, endKind: 'error', error: { code: 'MISSING_CREDENTIAL', message: 'no credential' } } }) }))
+    expect(node(container, '#reply-note').textContent).toContain('缺少凭证')
+    expect(node(container, '#reply-note').textContent).toContain('补上凭证')
+    expect(node(container, '#reply-note').textContent).toContain('MISSING_CREDENTIAL')
+
+    // A code Sage has no fact for must not be turned into a cause it cannot prove.
+    setRegion(store, 'session', readSlot({ channel: channel({ reply: { text: '回复正文', actions: ['copy', 'quote', 'retry'], failed: true, endKind: 'error', error: { code: 'QUOTA_EXHAUSTED', message: 'quota' } } }) }))
+    expect(node(container, '#reply-note').textContent).not.toContain('配额')
 
     setRegion(store, 'session', readSlot({ channel: channel({ streamBroken: true, reply: { text: '回复正文', actions: ['copy', 'quote', 'retry'], failed: false, endKind: null } }) }))
     expect(node(container, '#reply-actions').querySelectorAll('[data-reply-action="retry"]')).toHaveLength(0)

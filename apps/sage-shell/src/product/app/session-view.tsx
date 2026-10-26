@@ -10,6 +10,7 @@
  * pending states, notice timing and the legacy-parity resets on every projection message.
  */
 import { useEffect, useState, useSyncExternalStore } from 'react'
+import { turnFailureSentence } from './turn-failure.js'
 import type { JSX } from 'react'
 
 import { regionMessage, type AppBridgeStore, type SessionRegionMessage } from './bridge.js'
@@ -118,6 +119,15 @@ export function SessionRegion({ store, container }: SessionRegionProps): JSX.Ele
   const replyActionsList = reply !== null ? (Array.isArray(reply.actions) ? reply.actions.filter((entry): entry is string => typeof entry === 'string') : []) : []
   const replyUncertain = known && state === 'read' && channel?.streamBroken === true
   const replyText = reply !== null && typeof reply.text === 'string' ? reply.text : null
+  // The channel payload arrives as a loose record; the failure scalars get an explicit narrow
+  // rather than a cast, so a shapeless error reads as absent (not as a guessed cause).
+  const replyError = ((): { readonly code: string, readonly message: string } | undefined => {
+    const error = reply === null ? undefined : asRecord(reply.error)
+    if (error === null || error === undefined) return undefined
+    return typeof error.code === 'string' && typeof error.message === 'string'
+      ? { code: error.code, message: error.message }
+      : undefined
+  })()
   const storedCount = attachmentItems.filter((item) => item.stage === 'stored').length
 
   const [inputText, setInputText] = useState('')
@@ -714,7 +724,7 @@ export function SessionRegion({ store, container }: SessionRegionProps): JSX.Ele
     : state === 'no-session' ? '还没有为这个事项建立会话；发出第一条输入时才会创建。'
       : reply === null || replyText === null ? '还没有可操作的回复（读到回复文本后才会出现操作）。'
         : replyUncertain ? '会话流已断：状态未知——只给核对入口，不给重试。'
-          : reply !== null && reply.failed === true ? '上一轮以确定失败结束（' + String(reply.endKind) + '）：只提供已核实动作——复制、引用、重试。'
+          : reply !== null && reply.failed === true ? turnFailureSentence(replyError)
             : '回复操作只提供已核实动作（复制、引用）；本版不会在非确定失败时提供重试。'
   const replyNote = replyNoteOverride ?? replyNoteDerived
   const suggestionNoteDerived = suggestions === null ? '后续建议未核验：方案投影未接线（不以固定文案冒充建议）。'
