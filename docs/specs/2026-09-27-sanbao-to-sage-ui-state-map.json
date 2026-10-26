@@ -9,11 +9,11 @@
     "runtimeDependencyAllowed": false,
     "catalog": {
       "path": "src/catalog-data.json",
-      "sha256": "d84a0a567c4f03a4f70fbb380d130614389d9b80ec54e1b687e8d0197dd666c3",
-      "normalizedRowsSha256": "d2aa4708e336afb962e5c24feef008bec617b6030fa665d5fdb42ccda3b193bb",
-      "stateIdsSha256": "7a8e1b93fa73996d8c01419b45d89d28ed88550f0549fbf92e065dd0c3344dcb",
+      "sha256": "880d39a615ed86afe022eb8740a85c77a41567412025b1771fed25dbc1b79be2",
+      "normalizedRowsSha256": "34643f83b543379caeb61b7feae98ef1bd916b9421fcf8999040879af93e079a",
+      "stateIdsSha256": "a676646babe64b2f4d921c85031c23643389f333284ed417dccd013331647a50",
       "groups": 59,
-      "states": 209,
+      "states": 211,
       "sourceKinds": {
         "observed": 123,
         "entry-observed": 28,
@@ -22,9 +22,9 @@
     },
     "prototypeLedger": {
       "path": "evidence/wiring/ledger.csv",
-      "sha256": "081b57a3e746e32b05e70f8a11055b0db0a01d9085457ddaa1d64aa6a730d1c3",
-      "normalizedRowsSha256": "036a5932ed851ae5d63027e1048e2be9c8048ec8f07a0ee301d0d81b64364a67",
-      "rows": 209
+      "sha256": "243d922299568cfd010b88ac5aaa7e6824af5b35dad61518345c1bff1f33571d",
+      "normalizedRowsSha256": "ed69aa34134309630a8adf7e28b2d1f5c7ef66f2e300d7371945ed19cb3e9704",
+      "rows": 211
     }
   },
   "migration": {
@@ -53,14 +53,14 @@
     ]
   },
   "summary": {
-    "rows": 209,
+    "rows": 211,
     "sourceKinds": {
       "entry-observed": 28,
-      "observed": 126,
+      "observed": 128,
       "static-only": 55
     },
     "sourceImplementedFlags": {
-      "false": 209
+      "false": 211
     },
     "prototype": {
       "rawStatus": {
@@ -70,7 +70,7 @@
         "n/a(local)": 2,
         "n/a(product-face-absent)": 2,
         "n/a(research-only)": 7,
-        "wired(read)": 39,
+        "wired(read)": 41,
         "wired(read+entry)": 1,
         "wired(read+write)": 6,
         "wired(write)": 1
@@ -78,18 +78,18 @@
       "normalizedStatus": {
         "honest-unwired": 55,
         "prototype-entry-verified": 2,
-        "prototype-host-wired": 47,
+        "prototype-host-wired": 49,
         "prototype-not-applicable": 105
       }
     },
     "legacyReview": {
       "reviewStatus": {
-        "default-unreviewed": 194,
+        "default-unreviewed": 196,
         "explicit": 15
       },
       "disposition": {
         "adapt": 13,
-        "defer": 196
+        "defer": 198
       }
     },
     "delivery": {
@@ -100,43 +100,43 @@
         "T07": 8,
         "T08": 7,
         "T09": 18,
-        "T10": 54,
+        "T10": 56,
         "T11": 3,
         "T12": 17,
         "T13": 74
       },
       "applicability": {
         "not-applicable": 3,
-        "required": 151,
+        "required": 153,
         "unreviewed": 55
       },
       "ui": {
         "not-applicable": 3,
         "pending": 35,
-        "verified": 171
+        "verified": 173
       },
       "applicationService": {
         "blocked": 55,
         "not-applicable": 14,
-        "verified": 140
+        "verified": 142
       },
       "hostIntegration": {
-        "not-applicable": 137,
+        "not-applicable": 139,
         "pending": 55,
         "verified": 17
       },
       "electronAcceptance": {
         "not-applicable": 3,
         "pending": 55,
-        "verified": 151
+        "verified": 153
       },
       "visualAcceptance": {
         "not-applicable": 3,
         "pending": 55,
-        "verified": 151
+        "verified": 153
       },
       "integration": {
-        "integrated": 151,
+        "integrated": 153,
         "not-applicable": 3,
         "pending": 55
       }
@@ -6958,6 +6958,224 @@
           "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
           "owner 于 2026-10-26 签字通过 P07 视觉验收；三个叶分别为 projects.list / projects.detail / projects.draft，均带真机读数与签字证据。",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed 且不进 required 分母；其余四维保持 pending/blocked，展开为叶后按叶裁决。"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.P08.discussions.list",
+      "source": {
+        "title": "讨论列表（含状态筛选与空态）",
+        "groupIds": [
+          "P08"
+        ],
+        "page": "discovery",
+        "variant": "discussions-list",
+        "sourceKind": "observed",
+        "trigger": "协作页切到「讨论」后默认渲染讨论列表；状态页签（全部/开放/等待/已解决）与搜索同时作用于列表。",
+        "exit": "点击行进入详情；点击「返回列表」回到本视图；切到「项目与 Issue」离开本区。",
+        "evidence": "Sanbao CollaborationCollectionWorkbench.tsx:16-20,123-228（section=discussions, view=list）；Sage 实现 apps/sage-shell/src/product/app/desktop/collaboration-page.tsx discussionBody；真实 store apps/sage-shell/src/persistence/collaboration-store.ts；真机读数 2026-10-26",
+        "observationIds": [],
+        "notes": "叶状态由真实 store 读取驱动：read + 0 行显示「当前筛选下没有本地讨论」，unavailable 显示具名原因，二者不得混同。讨论用 open/waiting/resolved 三态，不借用项目族的四态。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "read",
+        "rawStatus": "wired(read)",
+        "normalizedStatus": "prototype-host-wired",
+        "evidence": "apps/sage-shell/src/product/app/desktop/collaboration-page.tsx discussionBody + persistence/collaboration-store.ts（真机读数 2026-10-26）",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "collaboration",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T10",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
+        "applicability": "required",
+        "ui": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/collaboration-page.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "applicationService": {
+          "status": "verified",
+          "routeRefs": [
+            "POST /.sage/collaboration",
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/collaboration-route.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/collaboration-store.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/collaboration-readout.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "hostIntegration": {
+          "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该状态的全部数据来自 Sage 自有本地 store（collaboration/index.json），交付路径不触发任何 Host/capability 调用；routeRefs 只有 identity-exempt 的 /.sage/collaboration 与 /.sage/state readout。",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-26-collaboration-va-readings.json",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "visualAcceptance": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-26-collaboration-va-readings.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-26-collaboration-visual-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "integrationStatus": "integrated",
+        "blockers": [
+          "owner 于 2026-10-26 签字通过 P07/P08 协作工作面视觉验收；真机读数 docs/notes/implemented/surface/evidence/2026-10-26-collaboration-va-readings.json；截图 assets/sage-reference/screenshots/2026-10-26-collaboration-va/03-list-real-data-1440-light.png"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.P08.discussions.detail",
+      "source": {
+        "title": "讨论详情（含参与者与消息计数）",
+        "groupIds": [
+          "P08"
+        ],
+        "page": "discovery",
+        "variant": "discussions-detail",
+        "sourceKind": "observed",
+        "trigger": "在讨论列表点击任一行进入详情；详情展示摘要、状态、更新时间与本地参与者/消息计数。",
+        "exit": "点击「返回列表」回到列表；选中项若已不在读取结果中，显示「选中的条目已不在当前协作数据中」而非空详情。",
+        "evidence": "Sanbao CollaborationCollectionWorkbench.tsx（view=detail, section=discussions）；Sage collaboration-page.tsx discussionDetail；真机读数 2026-10-26",
+        "observationIds": [],
+        "notes": "参与者与消息数是计数，不是成员名单或消息正文——源工作台的 meta 就是「N 位本地参与者 · N 条消息」。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "read",
+        "rawStatus": "wired(read)",
+        "normalizedStatus": "prototype-host-wired",
+        "evidence": "apps/sage-shell/src/product/app/desktop/collaboration-page.tsx discussionDetail（真机读数 2026-10-26）",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "collaboration",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T10",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
+        "applicability": "required",
+        "ui": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/collaboration-page.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "applicationService": {
+          "status": "verified",
+          "routeRefs": [
+            "POST /.sage/collaboration",
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/collaboration-route.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/collaboration-store.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/collaboration-readout.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "hostIntegration": {
+          "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该状态的全部数据来自 Sage 自有本地 store（collaboration/index.json），交付路径不触发任何 Host/capability 调用；routeRefs 只有 identity-exempt 的 /.sage/collaboration 与 /.sage/state readout。",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-26-collaboration-va-readings.json",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "visualAcceptance": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-26-collaboration-va-readings.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-26-collaboration-visual-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "integrationStatus": "integrated",
+        "blockers": [
+          "owner 于 2026-10-26 签字通过 P07/P08 协作工作面视觉验收；真机读数 docs/notes/implemented/surface/evidence/2026-10-26-collaboration-va-readings.json；截图 assets/sage-reference/screenshots/2026-10-26-collaboration-va/04-detail-1440-light.png"
         ]
       }
     },

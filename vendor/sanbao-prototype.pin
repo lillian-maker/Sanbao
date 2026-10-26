@@ -8,9 +8,9 @@
 # 本目录是异机交接的唯一本地权威副本；Sage 同级快照仓布局仅作本机历史回退，不再是唯一入口。
 upstream-url: https://github.com/zjgulai/sanbao_ui
 upstream-branch: main
-upstream-sha: 3e743c3ae7c877d5002504b07e854ab77526d30e
-catalog-sha256: d84a0a567c4f03a4f70fbb380d130614389d9b80ec54e1b687e8d0197dd666c3
-ledger-sha256: 081b57a3e746e32b05e70f8a11055b0db0a01d9085457ddaa1d64aa6a730d1c3
+upstream-sha: b1c2ff79d58ebf94e8c748574c2b541dc20cac92
+catalog-sha256: 880d39a615ed86afe022eb8740a85c77a41567412025b1771fed25dbc1b79be2
+ledger-sha256: 243d922299568cfd010b88ac5aaa7e6824af5b35dad61518345c1bff1f33571d
 site-main-sha256: b51e0ad2fbdfa8ac6b069b68c27c2f12696659beafa3c62c9a7d93f4b9370dac
 site-index-sha256: be08c10a352960ca81528016c05d4bd51c9b78cc554ff0cb83b8d876744f987e
 copy-date: 2026-10-17
