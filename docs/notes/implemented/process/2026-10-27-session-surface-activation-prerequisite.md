@@ -96,11 +96,30 @@ return { state: 'refused', code: 'active-context-unavailable', retryable: true }
 | 组 | 是否依赖会话面 | 能否真机验证 |
 | --- | --- | --- |
 | S12 失败可解释 | 是（失败来自回合） | 否，除非有真实 matter |
-| O12 执行记录 | 是（Issue 执行记录） | 需确认是否同为 matter 作用域 |
+| O12 执行记录 | 是（Issue 执行记录） | 需确认 |
 | S06 执行步骤 | 是（回合步骤） | 否 |
-| O04 批量操作 | 否（会话侧栏分组/归档） | 可能可以 |
+| O04 批量操作 | **是**（见下） | **否** |
 
-O04 是会话**侧栏**的操作（归档、重命名、分组、批量），不依赖 matter 作用域，可能是四条里唯一能真机验证的。
+**更正（2026-10-27，实测推翻了初版判断）**：初版这里写「O04 不依赖 matter 作用域，可能是唯一能真机验证的」。错的。
+
+matter-groups 的四个写命令都走 `admitMatterGovernanceProtectedEffect`，`kind: 'active-session'`：
+
+```ts
+const admission = await admitMatterGovernanceProtectedEffect(
+  options, 'matter.groups.create', { kind: 'active-session' }, { name: request.name },
+)
+```
+
+没有已激活上下文，建组就直接 `protected-effect-unavailable`。实测：
+
+```
+POST /.sage/matter-groups {action:create,name:"交付跟进"}
+→ {"status":200,"state":"refused","code":"protected-effect-unavailable"}
+```
+
+而且读侧也空：`matterGroups.state = read` 但 0 组、`matterList.state = read` 但 0 项，所以分组抽屉根本不渲染，成员候选也是空。
+
+**结论：B 档四条全部依赖同一个前置。** O04 并不例外。
 
 ## 如果要打通会话面
 

@@ -235,7 +235,10 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     expect(section?.textContent).toContain('1 项')
     expect(section?.textContent).toContain('最近成员批量（加入）：受理 1 / 未变 0 / 拒绝 0')
     expect(section?.textContent).toContain('批量与分组写路径尚未接通（L1-B 与选择态）')
-    expect(section?.textContent).toContain('成员变更尚未接通（选择态随后续批）')
+    // QDR.O04: membership is wired. The old sentence said it was not — it had been false since
+    // Ticket 049 put `assign` on the route; the client half was the only thing missing.
+    expect(section?.textContent).toContain('并把所选事项加入或移出')
+    expect(section?.textContent).not.toContain('成员变更尚未接通')
     // L1-A.2: the current matter (fixture session context = matter:one) carries the real entries —
     // rename + the two archive grounds; matter:two is archived but NOT current, so no restore here.
     expect(section?.querySelector('button[aria-label="重命名当前事项"]')).not.toBeNull()

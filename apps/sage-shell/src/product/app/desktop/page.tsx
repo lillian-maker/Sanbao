@@ -14,7 +14,7 @@ import { createExtensionsController, type ExtensionsController, type ExtensionsC
 import { ModelSelector, selectionLabel } from './model-selector.js'
 import type { ModelRoutesController } from './model-routes.js'
 import { archiveDesktopMatter, renameDesktopMatter, restoreDesktopMatter, type MatterAdminActionResult } from './matter-admin-actions.js'
-import { createDesktopMatterGroup, removeDesktopMatterGroup, renameDesktopMatterGroup, type MatterGroupsActionResult } from './matter-groups-actions.js'
+import { assignDesktopMatterGroup, createDesktopMatterGroup, removeDesktopMatterGroup, renameDesktopMatterGroup, type MatterGroupsActionResult } from './matter-groups-actions.js'
 import { describeControlRefusal } from './session-controls.js'
 import { DesktopSettingsView } from './settings-view.js'
 import { useDesktopSession, type DesktopReadState } from './session-controller.js'
@@ -118,7 +118,9 @@ const GROUP_TRAIL_LABEL: Record<string, string> = {
   create: '建立', rename: '改名', remove: '移除', 'add-members': '加入成员', 'remove-members': '移出成员',
 }
 const MATTER_ADMIN_NOTE = '批量与分组写路径尚未接通（L1-B 与选择态）；可在此重命名、归档或恢复当前事项。'
-const GROUPS_UNWIRED_NOTE = '成员变更尚未接通（选择态随后续批）；可在此建立、改名或移除分组。'
+// QDR.O04: membership is wired now. The old sentence said it was not — that was false and had
+// been false since Ticket 049 put `assign` on the route; only the client half was missing.
+const GROUPS_UNWIRED_NOTE = '可在此建立、改名、移除分组，并把所选事项加入或移出。'
 
 /** L1-A.2 (ADR-0320): the real action entries — rename / archive / restore for the CURRENT
  *  matter (the active context's matterRef), all riding the admitted route. The read-backs below
@@ -249,6 +251,11 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
   const [linkBusy, setLinkBusy] = useState(false)
   const [linkNote, setLinkNote] = useState('')
   const [newGroupName, setNewGroupName] = useState('')
+  // QDR.O04: membership. `memberGroupId` names the group being edited so only one roster is open;
+  // `memberTargets` holds the picked matter refs. A single matter is a one-element array — the
+  // route takes targets as a batch either way, so there is no separate single-item path.
+  const [memberGroupId, setMemberGroupId] = useState<string | null>(null)
+  const [memberTargets, setMemberTargets] = useState<readonly string[]>([])
   const [newMatterOpen, setNewMatterOpen] = useState(false)
   const [createdMatterRef, setCreatedMatterRef] = useState<string | null>(null)
   const autoSetup = useRef(new Set<string>())
@@ -313,6 +320,12 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
     ? matterList.items.filter((item) => item.lifecycle === 'active' && item.matterRef !== null
       && item.matterRef !== '' && item.matterRef.trim() === item.matterRef)
     : []
+  // QDR.O04: the member roster is the same candidate set the link step uses — an item that can be
+  // linked is an item that can join a group. Naming it separately keeps the two reads identical
+  // without pretending they are different facts.
+  const memberCandidates = linkCandidates.flatMap((item) => item.matterRef === null
+    ? []
+    : [{ matterRef: item.matterRef, title: item.title }])
   const workspaceCandidates = workspaces?.state === 'read'
     ? workspaces.order.flatMap((id) => workspaces.entries.filter((entry) => entry.workspaceId === id))
     : []
@@ -480,7 +493,49 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
                   <button type="button" className="text-button" aria-label={`移除分组 ${group.name}`}
                     disabled={groupsBusy}
                     onClick={() => runGroup(() => removeDesktopMatterGroup(group.groupId), '分组移除已提交（以服务回读为准）。')}>移除</button>
+                  <button type="button" className="text-button" aria-label={`管理成员 ${group.name}`}
+                    disabled={groupsBusy || memberCandidates.length === 0}
+                    onClick={() => {
+                      // Toggling closed clears the picks: a stale selection under a different
+                      // group name is how a bulk write lands on the wrong roster.
+                      if (memberGroupId === group.groupId) { setMemberGroupId(null); setMemberTargets([]); return }
+                      setMemberGroupId(group.groupId); setMemberTargets([])
+                    }}>{memberGroupId === group.groupId ? '收起成员' : '管理成员'}</button>
                 </>}
+              {memberGroupId === group.groupId ? <div className="matter-admin-actions" aria-label={`成员选择 ${group.name}`}>
+                {memberCandidates.length === 0
+                  ? <p className="control-note" role="status">当前没有可加入的事项（需要已存在且处于活动状态的事项）。</p>
+                  : <ul className="workspace-list" aria-label={`可选事项 ${group.name}`}>
+                    {memberCandidates.map((candidate) => {
+                      const picked = memberTargets.includes(candidate.matterRef)
+                      return <li key={candidate.matterRef} className="matter-row">
+                        <button type="button" className="text-button"
+                          aria-label={`${picked ? '取消选择' : '选择'} ${candidate.title} 加入 ${group.name}`}
+                          aria-pressed={picked} disabled={groupsBusy}
+                          onClick={() => setMemberTargets(picked
+                            ? memberTargets.filter((ref) => ref !== candidate.matterRef)
+                            : [...memberTargets, candidate.matterRef])}>
+                          {picked ? `已选：${candidate.title}` : candidate.title}
+                        </button>
+                      </li>
+                    })}
+                  </ul>}
+                <p className="control-note" role="status">{memberTargets.length === 0
+                  ? '尚未选择事项；单条与多条走同一条批量写入。'
+                  : `已选 ${String(memberTargets.length)} 项，将一次提交。`}</p>
+                <button type="button" className="text-button" aria-label={`加入所选到 ${group.name}`}
+                  disabled={groupsBusy || memberTargets.length === 0}
+                  onClick={() => runGroup(() => assignDesktopMatterGroup(group.groupId, 'add', memberTargets).then((result) => {
+                    if (result.ok) { setMemberTargets([]); setMemberGroupId(null) }
+                    return result
+                  }), '成员加入已提交（以服务回读为准）。')}>加入所选</button>
+                <button type="button" className="text-button" aria-label={`从 ${group.name} 移出所选`}
+                  disabled={groupsBusy || memberTargets.length === 0}
+                  onClick={() => runGroup(() => assignDesktopMatterGroup(group.groupId, 'remove', memberTargets).then((result) => {
+                    if (result.ok) { setMemberTargets([]); setMemberGroupId(null) }
+                    return result
+                  }), '成员移出已提交（以服务回读为准）。')}>移出所选</button>
+              </div> : null}
             </li>)}</ul>}
           <div className="matter-admin-actions" aria-label="新建分组">
             <input type="text" aria-label="新分组名称" placeholder="新分组名称" value={newGroupName}
