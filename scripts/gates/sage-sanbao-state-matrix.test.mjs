@@ -213,11 +213,13 @@ const INTEGRATED_BASELINE = [
   'QDR.P07.projects.draft',
   'QDR.P08.discussions.list',
   'QDR.P08.discussions.detail',
+  'QDR.P09.mywork.list',
+  'QDR.P09.mywork.detail',
 ]
 
-test('tracked baseline is exactly 211 rows and the only integrated rows are the ones with an owner signoff', () => {
+test('tracked baseline is exactly 213 rows and the only integrated rows are the ones with an owner signoff', () => {
   assert.deepEqual(validateMatrix(baseline, options), [])
-  assert.equal(baseline.summary.rows, 211)
+  assert.equal(baseline.summary.rows, 213)
   const integrated = baseline.states
     .filter(row => row.delivery.integrationStatus === 'integrated')
     .map(row => row.sourceStateId)

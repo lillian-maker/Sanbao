@@ -846,16 +846,16 @@ const CHECKS = [
       } catch {
         discovered = 0
       }
-      const passed = issues.length === 0 && discovered === 211
+      const passed = issues.length === 0 && discovered === 213
       return {
         status: passed ? 'pass' : 'fail',
-        expected: 211,
+        expected: 213,
         discovered,
-        checked: passed ? 211 : 0,
+        checked: passed ? 213 : 0,
         skipped: 0,
-        failed: passed ? 0 : 211,
+        failed: passed ? 0 : 213,
         typedSkips: [],
-        reason: passed ? 'Sanbao → Sage 211 行交付矩阵完整且证据边界合格' : `211 行交付矩阵不合格：${issues.length} 处`,
+        reason: passed ? 'Sanbao → Sage 213 行交付矩阵完整且证据边界合格' : `213 行交付矩阵不合格：${issues.length} 处`,
         violations: issues.map(issue => `${issue.code}${issue.stateId ? ` ${issue.stateId}` : ''}: ${issue.detail}`),
         note: `tracked matrix=${SAGE_SANBAO_MATRIX_PATH}；prototype、fixture、ignored、Pages 与旧 renderer 均不能充当 Sage 完成证据`,
       }
@@ -869,7 +869,7 @@ const CHECKS = [
     run() {
       return runNodeTestFile(
         'scripts/gates/sage-sanbao-state-matrix.test.mjs',
-        'Sanbao → Sage 211 行矩阵反向自测失败',
+        'Sanbao → Sage 213 行矩阵反向自测失败',
       )
     },
   },
@@ -889,17 +889,17 @@ const CHECKS = [
       } catch {
         discovered = 0
       }
-      const passed = issues.length === 0 && discovered === 211
+      const passed = issues.length === 0 && discovered === 213
       return {
         status: passed ? 'pass' : 'fail',
-        expected: 211,
+        expected: 213,
         discovered,
-        checked: passed ? 211 : 0,
+        checked: passed ? 213 : 0,
         skipped: 0,
-        failed: passed ? 0 : 211,
+        failed: passed ? 0 : 213,
         typedSkips: [],
         reason: passed
-          ? '进度分类台账覆盖 211 行且三级层级自洽'
+          ? '进度分类台账覆盖 213 行且三级层级自洽'
           : `进度分类台账不合格：${issues.length} 处`,
         violations: issues.map(issue => `${issue.code}${issue.subject ? ` ${issue.subject}` : ''}: ${issue.detail}`),
         note: `台账=${SAGE_PROGRESS_TAXONOMY_PATH}；飞书表不持有原创事实，分类错不会在表里显形`,
