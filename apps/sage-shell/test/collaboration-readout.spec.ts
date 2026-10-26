@@ -117,3 +117,46 @@ describe('discussion readout (QDR.P08)', () => {
     }
   })
 })
+
+describe('work item readout (QDR.P09)', () => {
+  it('carries workItems through /.sage/state with the kind intact', async () => {
+    const fs = await import('node:fs')
+    const path = await import('node:path')
+    const os = await import('node:os')
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sage-work-ro-'))
+    try {
+      const { addWorkItem, readCollaboration } = await import('../src/persistence/collaboration-store.js')
+      addWorkItem(root, { workItemId: 'w1', title: '审阅：侧聊', kind: 'needs', meta: '今天 · 设计评审', now: '2026-10-25T08:00:00.000Z' })
+      const read = readCollaboration(root)
+      assert.ok(read.state === 'read')
+      const payload = JSON.parse(await readThroughRoute({
+        state: 'read', projects: read.projects, issues: read.issues, discussions: read.discussions, workItems: read.workItems,
+      })) as { readout?: { collaboration?: { workItems?: { workItemId: string, kind: string, status?: string }[] } } }
+      const carried = payload.readout?.collaboration?.workItems
+      assert.ok(carried, JSON.stringify(payload).slice(0, 400))
+      expect(carried.length).toBe(1)
+      expect(carried[0]!.workItemId).toBe('w1')
+      expect(carried[0]!.kind).toBe('needs')
+      // The absence must survive the JSON round-trip: no status is invented in transit.
+      expect(carried[0]!.status).toBeUndefined()
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('reports an empty workItems array on an absent index, not an omitted key', async () => {
+    const fs = await import('node:fs')
+    const path = await import('node:path')
+    const os = await import('node:os')
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'sage-work-empty-'))
+    try {
+      const { readCollaboration } = await import('../src/persistence/collaboration-store.js')
+      const read = readCollaboration(root)
+      assert.ok(read.state === 'read')
+      const payload = JSON.parse(await readThroughRoute(read)) as { readout?: { collaboration?: { workItems?: unknown[] } } }
+      expect(payload.readout?.collaboration?.workItems).toEqual([])
+    } finally {
+      fs.rmSync(root, { recursive: true, force: true })
+    }
+  })
+})

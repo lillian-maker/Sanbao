@@ -324,3 +324,74 @@ export function filterDiscussions(
     && (needle === '' || `${discussion.title} ${discussion.summary}`.toLocaleLowerCase('zh-CN').includes(needle))
   ))
 }
+
+/** WorkItem 的种类与源工作台的筛选器一一对应（`FILTERS['my-work']`）。
+ *
+ *  与前两族不同：my-work 的筛选不是「状态」而是「种类」——待处理 / 澄清 / 动态。
+ *  源工作台的条目同时带一个展示用 status 文案（待处理/需要澄清/动态），
+ *  但筛选键是 kind。把 kind 当状态做迁移图会造出源产品没有的语义。 */
+export type WorkItemKind = 'needs' | 'clarification' | 'updates'
+
+export const WORK_ITEM_KINDS: readonly WorkItemKind[] = ['needs', 'clarification', 'updates']
+
+export interface WorkItemRecord {
+  readonly workItemId: string
+  readonly title: string
+  readonly summary: string
+  readonly kind: WorkItemKind
+  /** 源工作台的 meta 是「今天 · 设计评审」这类自由文本，不是时间戳字段。 */
+  readonly meta: string
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
+export interface CreateWorkItemInput {
+  readonly workItemId: string
+  readonly title: string
+  readonly summary?: string
+  readonly kind: WorkItemKind
+  readonly meta?: string
+  readonly now: string
+}
+
+const MAX_META = 200
+
+export function createWorkItem(
+  input: CreateWorkItemInput,
+  existing: readonly WorkItemRecord[],
+): WorkItemRecord {
+  const workItemId = requireId(input.workItemId, 'workItemId')
+  if (existing.some(item => item.workItemId === workItemId)) {
+    throw new CollaborationEntityError('duplicate-id', `work item ${workItemId} already exists`)
+  }
+  if (!WORK_ITEM_KINDS.includes(input.kind)) {
+    throw new CollaborationEntityError('invalid-input', `unknown work item kind ${String(input.kind)}`)
+  }
+  return {
+    workItemId,
+    title: requireText(input.title, 'title', MAX_TITLE),
+    summary: input.summary === undefined ? '' : requireText(input.summary, 'summary', MAX_SUMMARY),
+    kind: input.kind,
+    meta: input.meta === undefined ? '' : requireText(input.meta, 'meta', MAX_META),
+    createdAt: requireTimestamp(input.now, 'now'),
+    updatedAt: requireTimestamp(input.now, 'now'),
+  }
+}
+
+/** my-work 没有状态迁移：源工作台的处置动作只产生日志式反馈，不改状态。
+ *
+ *  这不是遗漏。加一个迁移图会造出「这条工作项从待处理变成了已完成」的语义，
+ *  而源产品明确写着「不会变更任务、审批或真实会话」。改 kind 是另一件事，
+ *  需要先有「处置」这个域概念——不在本批范围。 */
+
+export function filterWorkItems(
+  items: readonly WorkItemRecord[],
+  filter: WorkItemKind | 'all',
+  query?: string,
+): readonly WorkItemRecord[] {
+  const needle = (query ?? '').trim().toLocaleLowerCase('zh-CN')
+  return items.filter(item => (
+    (filter === 'all' || item.kind === filter)
+    && (needle === '' || `${item.title} ${item.summary} ${item.meta}`.toLocaleLowerCase('zh-CN').includes(needle))
+  ))
+}

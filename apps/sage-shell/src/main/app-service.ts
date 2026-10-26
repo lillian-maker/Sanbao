@@ -1128,13 +1128,18 @@ function isSettingsStoredRead(value: unknown): value is { readonly state: 'read'
 function isCollaborationWriteReceipt(value: unknown): value is CollaborationWriteReceipt {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
+  const idOk = typeof record.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(record.id)
+  const savedOk = typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+  if (record.state !== 'saved' || !idOk || !savedOk) return false
+  // A work item has no status; it has a kind. Two shapes, each with its own exact key set.
+  if (record.entity === 'work-item') {
+    if (!hasExactKeys(record, ['entity', 'id', 'savedAt', 'state', 'workItemKind'])) return false
+    return record.workItemKind === 'needs' || record.workItemKind === 'clarification' || record.workItemKind === 'updates'
+  }
   if (!hasExactKeys(record, ['entity', 'id', 'savedAt', 'state', 'status'])) return false
-  return record.state === 'saved'
-    && (record.entity === 'project' || record.entity === 'issue' || record.entity === 'discussion')
-    && typeof record.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(record.id)
+  return (record.entity === 'project' || record.entity === 'issue' || record.entity === 'discussion')
     && (record.status === 'backlog' || record.status === 'active' || record.status === 'review' || record.status === 'done'
       || record.status === 'open' || record.status === 'waiting' || record.status === 'resolved')
-    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }
 
 /** The admitted value is either the receipt or the store's own refusal — never a third shape. */

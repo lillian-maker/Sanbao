@@ -574,6 +574,9 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .collaboration-detail ul { margin: 0; padding-inline-start: 18px; display: flex; flex-direction: column; gap: 4px; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .collaboration-draft { display: flex; flex-direction: column; gap: 10px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
 .sage-desktop .collaboration-draft input, .sage-desktop .collaboration-draft textarea { box-sizing: border-box; width: 100%; min-height: var(--sage-density-control-min-height); padding: 6px 10px; border: 1px solid var(--sage-border); border-radius: 7px; background: var(--sage-raised); color: var(--sage-ink); font: inherit; }
+.sage-desktop .collaboration-draft label { display: flex; flex-direction: column; gap: 4px; }
+.sage-desktop .collaboration-draft select { box-sizing: border-box; width: 100%; min-height: var(--sage-density-control-min-height); padding: 6px 10px; border: 1px solid var(--sage-border); border-radius: 7px; background: var(--sage-raised); color: var(--sage-ink); font: inherit; }
+.sage-desktop .collaboration-draft select:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; }
 .sage-desktop .collaboration-draft textarea { min-height: 64px; resize: vertical; }
 .sage-desktop .collaboration-draft input:focus-visible, .sage-desktop .collaboration-draft textarea:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; }
 .sage-desktop .collaboration-draft .primary-button { align-self: flex-start; }

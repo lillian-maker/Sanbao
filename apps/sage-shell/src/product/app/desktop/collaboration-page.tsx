@@ -22,6 +22,7 @@ import {
   type DesktopCollaborationDiscussion,
   type DesktopCollaborationProject,
   type DesktopCollaborationIssue,
+  type DesktopCollaborationWorkItem,
   type DesktopReadoutCollaboration,
 } from './client.js'
 
@@ -38,6 +39,23 @@ const DISCUSSION_FILTER_LABEL: Record<DiscussionFilter, string> = {
   open: '开放',
   waiting: '等待',
   resolved: '已解决',
+}
+
+const WORK_ITEM_KINDS = ['needs', 'clarification', 'updates'] as const
+type WorkItemKind = (typeof WORK_ITEM_KINDS)[number]
+/** my-work 的筛选是「种类」不是「状态」。源工作台 FILTERS['my-work'] 就是这四个键。 */
+type WorkItemFilter = 'all' | WorkItemKind
+const WORK_ITEM_FILTERS: readonly WorkItemFilter[] = ['all', 'needs', 'clarification', 'updates']
+const WORK_ITEM_KIND_LABEL: Record<WorkItemKind, string> = {
+  needs: '待处理',
+  clarification: '需要澄清',
+  updates: '动态',
+}
+const WORK_ITEM_FILTER_LABEL: Record<WorkItemFilter, string> = {
+  all: '全部',
+  needs: '待处理',
+  clarification: '澄清',
+  updates: '动态',
 }
 
 const STATUS_LABEL: Record<'backlog' | 'active' | 'review' | 'done', string> = {
@@ -59,8 +77,18 @@ const FILTER_LABEL: Record<Filter, string> = {
 }
 
 type View = 'list' | 'detail' | 'draft'
-/** 源工作台的 section 维度：项目/Issue 一族，与讨论一族。 */
-type Section = 'projects' | 'discussions'
+/** 源工作台的 section 维度：项目/Issue 一族、讨论一族、我的工作一族。 */
+type Section = 'projects' | 'discussions' | 'my-work'
+const SEARCH_LABEL: Record<Section, string> = {
+  projects: '搜索项目或 Issue',
+  discussions: '搜索讨论',
+  'my-work': '搜索我的工作',
+}
+const SECTION_LABEL: Record<Section, string> = {
+  projects: '项目与 Issue',
+  discussions: '讨论',
+  'my-work': '我的工作',
+}
 
 /** 提交态：UI 只区分「还没提交」「提交中」「被拒绝」，不猜原因。 */
 type SubmitState =
@@ -80,7 +108,7 @@ function collaborationBody(
   view: View,
   filter: Filter,
   query: string,
-  selected: { readonly kind: 'project' | 'issue' | 'discussion', readonly id: string } | null,
+  selected: { readonly kind: 'project' | 'issue' | 'discussion' | 'work-item', readonly id: string } | null,
   onSelect: (target: { readonly kind: 'project' | 'issue', readonly id: string }) => void,
   issueCountOf: (projectId: string) => number,
 ): ReactNode {
@@ -189,7 +217,7 @@ function discussionBody(
   view: View,
   filter: DiscussionFilter,
   query: string,
-  selected: { readonly kind: 'project' | 'issue' | 'discussion', readonly id: string } | null,
+  selected: { readonly kind: 'project' | 'issue' | 'discussion' | 'work-item', readonly id: string } | null,
   onSelect: (id: string) => void,
 ): ReactNode {
   if (readout === undefined) {
@@ -225,6 +253,61 @@ function discussionBody(
   </ul>
 }
 
+function workItemDetail(item: DesktopCollaborationWorkItem): ReactNode {
+  return <section className="collaboration-detail" aria-label="工作项详情">
+    <strong>{item.title}</strong>
+    <p className="page-note">{item.summary === '' ? '无摘要' : item.summary}</p>
+    <p className="page-note" role="status">{`种类：${WORK_ITEM_KIND_LABEL[item.kind]} · 更新于 ${item.updatedAt}`}</p>
+    <p className="page-note">{item.meta === '' ? '无上下文' : item.meta}</p>
+    {/* 源工作台对工作项的处置只写日志，不改状态、不动真实任务。这里如实说明没有处置入口，
+        而不是画一个按了不生效的按钮。 */}
+    <p className="page-note">本地工作项没有处置入口：源工作台的处置动作只产生日志式反馈，不改变状态。</p>
+  </section>
+}
+
+/** 我的工作列：与另两族同一套三态诚实规则，说三句不同的话。 */
+function workItemBody(
+  readout: DesktopReadoutCollaboration | undefined,
+  view: View,
+  filter: WorkItemFilter,
+  query: string,
+  selected: { readonly kind: 'project' | 'issue' | 'discussion' | 'work-item', readonly id: string } | null,
+  onSelect: (id: string) => void,
+): ReactNode {
+  if (readout === undefined) {
+    return <div className="collaboration-pending" role="status"><p className="page-note">协作数据尚未读取。</p></div>
+  }
+  if (readout.state === 'unavailable') {
+    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{`协作存储不可用（${readout.reason}）`}</p></div>
+  }
+  if (view === 'detail' && selected !== null) {
+    const found = selected.kind === 'work-item'
+      ? readout.workItems.find((row) => row.workItemId === selected.id)
+      : undefined
+    if (found !== undefined) return workItemDetail(found)
+    return <div className="empty-card"><p className="page-note" role="status">选中的条目已不在当前协作数据中。</p></div>
+  }
+  const needle = query.trim().toLocaleLowerCase('zh-CN')
+  const rows = readout.workItems.filter((row) => (
+    (filter === 'all' || row.kind === filter)
+    // 搜索达到 meta：源工作台把「今天 · 设计评审」这类上下文放在那一行。
+    && (needle === '' || `${row.title} ${row.summary} ${row.meta}`.toLocaleLowerCase('zh-CN').includes(needle))
+  ))
+  if (rows.length === 0) {
+    return <div className="empty-card"><p className="page-note" role="status">当前筛选下没有本地工作项。</p></div>
+  }
+  return <ul className="collaboration-list" aria-label="工作项列表">
+    {rows.map((row) => <li key={row.workItemId} className="collaboration-row">
+      <button type="button" className="collaboration-row-main" onClick={() => onSelect(row.workItemId)}>
+        <strong>{row.title}</strong>
+        <span>{row.summary === '' ? '—' : row.summary}</span>
+        <span className={`collaboration-status ${row.kind === 'updates' ? 'done' : 'waiting'}`}>{WORK_ITEM_KIND_LABEL[row.kind]}</span>
+        <span className="collaboration-meta">{row.meta === '' ? '—' : row.meta}</span>
+      </button>
+    </li>)}
+  </ul>
+}
+
 export function CollaborationPage({ readoutCollaboration, onChanged }: {
   readonly readoutCollaboration?: DesktopReadoutCollaboration
   /** 写成功后重读 `/.sage/state`。receipt 不是投影。 */
@@ -234,15 +317,18 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
   const [view, setView] = useState<View>('list')
   const [filter, setFilter] = useState<Filter>('all')
   const [discussionFilter, setDiscussionFilter] = useState<DiscussionFilter>('all')
+  const [workItemFilter, setWorkItemFilter] = useState<WorkItemFilter>('all')
   const [query, setQuery] = useState('')
-  const [selected, setSelected] = useState<{ readonly kind: 'project' | 'issue' | 'discussion', readonly id: string } | null>(null)
+  const [selected, setSelected] = useState<{ readonly kind: 'project' | 'issue' | 'discussion' | 'work-item', readonly id: string } | null>(null)
   const [submit, setSubmit] = useState<SubmitState>({ kind: 'idle' })
   const [draftTitle, setDraftTitle] = useState('')
   const [draftSummary, setDraftSummary] = useState('')
   const [draftProject, setDraftProject] = useState<string | null>(null)
+  const [draftKind, setDraftKind] = useState<WorkItemKind>('needs')
 
   const projects = readoutCollaboration?.state === 'read' ? readoutCollaboration.projects : []
   const discussions = readoutCollaboration?.state === 'read' ? readoutCollaboration.discussions : []
+  const workItems = readoutCollaboration?.state === 'read' ? readoutCollaboration.workItems : []
   const issueCountOf = (projectId: string): number =>
     readoutCollaboration?.state === 'read'
       ? readoutCollaboration.issues.filter((row) => row.projectId === projectId).length
@@ -252,12 +338,14 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
     setView('list')
     setFilter('all')
     setDiscussionFilter('all')
+    setWorkItemFilter('all')
     setQuery('')
     setSelected(null)
     setSubmit({ kind: 'idle' })
     setDraftTitle('')
     setDraftSummary('')
     setDraftProject(null)
+    setDraftKind('needs')
   }
 
   const submitDraft = async (): Promise<void> => {
@@ -268,7 +356,15 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
     // id 由 UI 铸造前缀 + 时间戳：域内要求 id 匹配 `[A-Za-z0-9][A-Za-z0-9._-]{0,63}`，
     // 且 store 拒绝重复。这是本地对象，不是服务端签发的身份。
     const stamp = Date.now().toString(36)
-    const result = section === 'discussions'
+    const result = section === 'my-work'
+      ? await postDesktopCollaboration({
+        kind: 'work-item-create',
+        workItemId: `work-item-${stamp}`,
+        title,
+        workItemKind: draftKind,
+        ...(draftSummary.trim() === '' ? {} : { summary: draftSummary.trim() }),
+      })
+      : section === 'discussions'
       ? await postDesktopCollaboration({
         kind: 'discussion-create',
         discussionId: `discussion-${stamp}`,
@@ -304,12 +400,12 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
   return <section className="collaboration-page" aria-label="协作">
     <div className="collaboration-topbar">
       <div className="page-tabs" role="tablist" aria-label="对象类型">
-        {(['projects', 'discussions'] as const).map((value) => <button key={value} type="button" role="tab"
-          aria-label={value === 'projects' ? '项目与 Issue' : '讨论'}
+        {(['projects', 'discussions', 'my-work'] as const).map((value) => <button key={value} type="button" role="tab"
+          aria-label={SECTION_LABEL[value]}
           aria-selected={section === value}
           className={section === value ? 'active' : ''}
           onClick={() => { setSection(value); setView('list'); setSelected(null) }}>
-          {value === 'projects' ? '项目与 Issue' : '讨论'}
+          {SECTION_LABEL[value]}
         </button>)}
       </div>
       <div className="page-tabs" role="tablist" aria-label="协作筛选">
@@ -318,28 +414,42 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
             aria-label={FILTER_LABEL[value]} aria-selected={filter === value}
             className={filter === value ? 'active' : ''}
             onClick={() => { setFilter(value); setView('list'); setSelected(null) }}>{FILTER_LABEL[value]}</button>)
-          : DISCUSSION_FILTERS.map((value) => <button key={value} type="button" role="tab"
+          : section === 'discussions'
+          ? DISCUSSION_FILTERS.map((value) => <button key={value} type="button" role="tab"
             aria-label={`讨论 ${DISCUSSION_FILTER_LABEL[value]}`} aria-selected={discussionFilter === value}
             className={discussionFilter === value ? 'active' : ''}
             onClick={() => { setDiscussionFilter(value); setView('list'); setSelected(null) }}>
             {DISCUSSION_FILTER_LABEL[value]}
+          </button>)
+          : WORK_ITEM_FILTERS.map((value) => <button key={value} type="button" role="tab"
+            aria-label={`我的工作 ${WORK_ITEM_FILTER_LABEL[value]}`} aria-selected={workItemFilter === value}
+            className={workItemFilter === value ? 'active' : ''}
+            onClick={() => { setWorkItemFilter(value); setView('list'); setSelected(null) }}>
+            {WORK_ITEM_FILTER_LABEL[value]}
           </button>)}
       </div>
       <div className="collaboration-topbar-tools">
-        <input aria-label={section === 'projects' ? '搜索项目或 Issue' : '搜索讨论'}
-          placeholder={section === 'projects' ? '搜索项目或 Issue' : '搜索讨论'} value={query}
+        <input aria-label={SEARCH_LABEL[section]} placeholder={SEARCH_LABEL[section]} value={query}
           onChange={(event) => setQuery(event.target.value)} />
+        {section === 'my-work'
+          ? <button type="button" className="primary-button" aria-label="新建工作项"
+            onClick={() => { setDraftTitle(''); setDraftSummary(''); setDraftKind('needs'); setView('draft'); setSubmit({ kind: 'idle' }) }}>
+            <Icon name="plus" size={13} />新建工作项
+          </button>
+          : null}
         {section === 'discussions'
           ? <button type="button" className="primary-button" aria-label="新建讨论"
             onClick={() => { setDraftTitle(''); setDraftSummary(''); setView('draft'); setSubmit({ kind: 'idle' }) }}>
             <Icon name="plus" size={13} />新建讨论
           </button>
           : null}
-        <button type="button" className={section === 'discussions' ? 'text-button' : 'primary-button'} aria-label="新建项目"
-          onClick={() => { setDraftProject(null); setDraftTitle(''); setDraftSummary(''); setView('draft'); setSubmit({ kind: 'idle' }) }}>
-          <Icon name="plus" size={13} />新建项目
-        </button>
-        {projects.length > 0
+        {section === 'projects'
+          ? <button type="button" className="primary-button" aria-label="新建项目"
+            onClick={() => { setDraftProject(null); setDraftTitle(''); setDraftSummary(''); setView('draft'); setSubmit({ kind: 'idle' }) }}>
+            <Icon name="plus" size={13} />新建项目
+          </button>
+          : null}
+        {section === 'projects' && projects.length > 0
           ? <button type="button" className="text-button" aria-label="新建 Issue"
             onClick={() => { setDraftProject(projects[0]?.projectId ?? null); setDraftTitle(''); setDraftSummary(''); setView('draft'); setSubmit({ kind: 'idle' }) }}>
             新建 Issue
@@ -350,13 +460,24 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
           : null}
       </div>
     </div>
-    <h1>{section === 'discussions' ? '讨论' : '项目与 Issue'}</h1>
+    <h1>{SECTION_LABEL[section]}</h1>
 
     {view === 'draft'
       ? <section className="collaboration-draft" aria-label="新建表单">
-        <p className="page-note" role="status">{section === 'discussions' ? '新建本地讨论' : draftProject === null ? '新建本地项目' : `在 ${draftProject} 下新建本地 Issue`}</p>
+        <p className="page-note" role="status">{section === 'my-work'
+          ? '新建本地工作项'
+          : section === 'discussions'
+            ? '新建本地讨论'
+            : draftProject === null ? '新建本地项目' : `在 ${draftProject} 下新建本地 Issue`}</p>
         <input aria-label="标题" placeholder="标题" value={draftTitle} maxLength={200}
           onChange={(event) => setDraftTitle(event.target.value)} />
+        {section === 'my-work'
+          ? <label className="page-note">种类
+            <select aria-label="种类" value={draftKind} onChange={(event) => setDraftKind(event.target.value as WorkItemKind)}>
+              {WORK_ITEM_KINDS.map((kind) => <option key={kind} value={kind}>{WORK_ITEM_KIND_LABEL[kind]}</option>)}
+            </select>
+          </label>
+          : null}
         <textarea aria-label="摘要" placeholder="摘要（可留空）" value={draftSummary} maxLength={2000}
           onChange={(event) => setDraftSummary(event.target.value)} />
         {submit.kind === 'refused'
@@ -366,7 +487,12 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
           disabled={submit.kind === 'busy' || draftTitle.trim() === ''}
           onClick={() => { void submitDraft() }}>{submit.kind === 'busy' ? '提交中…' : '提交'}</button>
       </section>
-      : section === 'discussions'
+      : section === 'my-work'
+        ? workItemBody(readoutCollaboration, view, workItemFilter, query, selected, (id) => {
+          setSelected({ kind: 'work-item', id })
+          setView('detail')
+        })
+        : section === 'discussions'
         ? discussionBody(readoutCollaboration, view, discussionFilter, query, selected, (id) => {
           setSelected({ kind: 'discussion', id })
           setView('detail')
@@ -378,7 +504,9 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
 
     {view === 'list' && readoutCollaboration?.state === 'read'
       ? <p className="page-note" role="status">
-        {section === 'discussions'
+        {section === 'my-work'
+          ? `本地工作项 ${readoutCollaboration.workItems.length} 条`
+          : section === 'discussions'
           ? `本地讨论 ${readoutCollaboration.discussions.length} 条`
           : `本地项目 ${readoutCollaboration.projects.length} 条 · 本地 Issue ${readoutCollaboration.issues.length} 条`}
       </p>

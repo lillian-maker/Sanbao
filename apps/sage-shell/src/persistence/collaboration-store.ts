@@ -21,11 +21,14 @@ import {
   createDiscussion,
   createIssue,
   createProject,
+  createWorkItem,
   transitionDiscussion,
   transitionIssue,
   transitionProject,
   type DiscussionRecord,
   type DiscussionStatus,
+  type WorkItemKind,
+  type WorkItemRecord,
   type IssueRecord,
   type IssueStatus,
   type ProjectRecord,
@@ -41,6 +44,7 @@ export interface CollaborationIndex {
   readonly projects: readonly ProjectRecord[]
   readonly issues: readonly IssueRecord[]
   readonly discussions: readonly DiscussionRecord[]
+  readonly workItems: readonly WorkItemRecord[]
 }
 
 export type CollaborationRead =
@@ -49,6 +53,7 @@ export type CollaborationRead =
     readonly projects: readonly ProjectRecord[]
     readonly issues: readonly IssueRecord[]
     readonly discussions: readonly DiscussionRecord[]
+    readonly workItems: readonly WorkItemRecord[]
   }
   | { readonly state: 'unavailable'; readonly reason: 'collaboration-store-unavailable' }
 
@@ -56,7 +61,7 @@ export function collaborationIndexPath(root: string): string {
   return join(root, 'collaboration', 'index.json')
 }
 
-const emptyIndex = (): CollaborationIndex => ({ schema: COLLABORATION_SCHEMA, projects: [], issues: [], discussions: [] })
+const emptyIndex = (): CollaborationIndex => ({ schema: COLLABORATION_SCHEMA, projects: [], issues: [], discussions: [], workItems: [] })
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
@@ -68,7 +73,7 @@ function readIndexFile(path: string): CollaborationRead {
   } catch (error) {
     // 只有 ENOENT 才是「诚实的空集合」。其它 errno（EACCES、ELOOP、EIO…）都是不可用。
     if ((error as NodeJS.ErrnoException).code === 'ENOENT') {
-      return { state: 'read', projects: [], issues: [], discussions: [] }
+      return { state: 'read', projects: [], issues: [], discussions: [], workItems: [] }
     }
     return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
   }
@@ -90,11 +95,13 @@ function readIndexFile(path: string): CollaborationRead {
     // A pre-P08 index has no `discussions` key. That is a readable older document, not damage:
     // the missing collection is an empty one. Anything malformed still fails the checks above.
     const discussions = Array.isArray(parsed.discussions) ? parsed.discussions as readonly DiscussionRecord[] : []
+    const workItems = Array.isArray(parsed.workItems) ? parsed.workItems as readonly WorkItemRecord[] : []
     return {
       state: 'read',
       projects: parsed.projects as readonly ProjectRecord[],
       issues: parsed.issues as readonly IssueRecord[],
       discussions,
+      workItems,
     }
   } catch {
     return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
@@ -138,7 +145,7 @@ function withIndex<T>(
 ): CollaborationMutationResult<T> {
   const read = readIndexFile(collaborationIndexPath(root))
   if (read.state === 'unavailable') return read
-  const current: CollaborationIndex = { schema: COLLABORATION_SCHEMA, projects: read.projects, issues: read.issues, discussions: read.discussions }
+  const current: CollaborationIndex = { schema: COLLABORATION_SCHEMA, projects: read.projects, issues: read.issues, discussions: read.discussions, workItems: read.workItems }
   const result = mutate(current)
   if (result.state === 'rejected') return result
   try {
@@ -273,5 +280,21 @@ export function moveDiscussion(root: string, command: TransitionDiscussionComman
       next: { ...index, discussions: index.discussions.map(discussion => discussion.discussionId === updated.discussionId ? updated : discussion) },
       value: updated,
     }
+  }))
+}
+
+export interface CreateWorkItemCommand {
+  readonly workItemId: string
+  readonly title: string
+  readonly summary?: string
+  readonly kind: WorkItemKind
+  readonly meta?: string
+  readonly now: string
+}
+
+export function addWorkItem(root: string, command: CreateWorkItemCommand): CollaborationMutationResult<WorkItemRecord> {
+  return withIndex(root, index => guard(() => {
+    const workItem = createWorkItem(command, index.workItems)
+    return { state: 'ok', next: { ...index, workItems: [...index.workItems, workItem] }, value: workItem }
   }))
 }

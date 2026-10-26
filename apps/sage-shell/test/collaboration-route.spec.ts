@@ -119,3 +119,43 @@ describe('parseCollaborationWrite — discussion kinds', () => {
     })), undefined)
   })
 })
+
+describe('work item write parsing (QDR.P09)', () => {
+  it('accepts the minimal work-item create and each optional field', () => {
+    assert.deepEqual(
+      parseCollaborationWrite(body({ kind: 'work-item-create', workItemId: 'w1', title: '审阅：侧聊', workItemKind: 'needs' })),
+      { kind: 'work-item-create', workItemId: 'w1', title: '审阅：侧聊', workItemKind: 'needs' },
+    )
+    assert.deepEqual(
+      parseCollaborationWrite(body({ kind: 'work-item-create', workItemId: 'w1', title: 't', workItemKind: 'updates', meta: '刚刚 · 本地回放' })),
+      { kind: 'work-item-create', workItemId: 'w1', title: 't', workItemKind: 'updates', meta: '刚刚 · 本地回放' },
+    )
+    assert.deepEqual(
+      parseCollaborationWrite(body({ kind: 'work-item-create', workItemId: 'w1', title: 't', workItemKind: 'clarification', summary: 's', meta: 'm' })),
+      { kind: 'work-item-create', workItemId: 'w1', title: 't', workItemKind: 'clarification', summary: 's', meta: 'm' },
+    )
+  })
+
+  it('rejects a work-item create carrying a status', () => {
+    // This is the load-bearing negative: a work item has no status. Accepting one would let a
+    // caller invent a transition the source workbench explicitly does not have.
+    assert.equal(parseCollaborationWrite(body({
+      kind: 'work-item-create', workItemId: 'w1', title: 't', workItemKind: 'needs', status: 'open',
+    })), undefined)
+  })
+
+  it('rejects a work item whose kind is a project/issue work state', () => {
+    for (const workItemKind of ['backlog', 'active', 'review', 'done', 'open', 'waiting', 'resolved']) {
+      assert.equal(parseCollaborationWrite(body({
+        kind: 'work-item-create', workItemId: 'w1', title: 't', workItemKind,
+      })), undefined, `accepted ${workItemKind} as a work item kind`)
+    }
+  })
+
+  it('has no work-item move kind at all', () => {
+    // Disposition produces log feedback in the source workbench; it does not change state.
+    assert.equal(parseCollaborationWrite(body({
+      kind: 'work-item-move', workItemId: 'w1', status: 'done',
+    })), undefined)
+  })
+})

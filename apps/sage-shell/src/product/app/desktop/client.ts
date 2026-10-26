@@ -172,12 +172,25 @@ export interface DesktopCollaborationDiscussion {
   readonly updatedAt: string
 }
 
+/** QDR.P09 我的工作：种类即筛选键。没有 status 字段——源工作台的处置动作只产生日志式
+ *  反馈，不改状态；给它一个 status 就等于发明一个源产品没有的迁移。 */
+export interface DesktopCollaborationWorkItem {
+  readonly workItemId: string
+  readonly title: string
+  readonly summary: string
+  readonly kind: 'needs' | 'clarification' | 'updates'
+  readonly meta: string
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
 export type DesktopReadoutCollaboration =
   | {
     readonly state: 'read'
     readonly projects: readonly DesktopCollaborationProject[]
     readonly issues: readonly DesktopCollaborationIssue[]
     readonly discussions: readonly DesktopCollaborationDiscussion[]
+    readonly workItems: readonly DesktopCollaborationWorkItem[]
   }
   | { readonly state: 'unavailable'; readonly reason: string }
 
@@ -216,6 +229,24 @@ const parseCollaborationDiscussion = (input: unknown): DesktopCollaborationDiscu
   if (typeof createdAt !== 'string' || Number.isNaN(Date.parse(createdAt))) return null
   if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
   return { discussionId, title, summary, status, participantCount, messageCount, createdAt, updatedAt }
+}
+
+const WORK_ITEM_KINDS = ['needs', 'clarification', 'updates'] as const
+type WorkItemKind = (typeof WORK_ITEM_KINDS)[number]
+const isWorkItemKind = (value: unknown): value is WorkItemKind =>
+  typeof value === 'string' && (WORK_ITEM_KINDS as readonly string[]).includes(value)
+
+const parseCollaborationWorkItem = (input: unknown): DesktopCollaborationWorkItem | null => {
+  if (!isRecord(input)) return null
+  const { workItemId, title, summary, kind, meta, createdAt, updatedAt } = input
+  if (typeof workItemId !== 'string' || workItemId === '') return null
+  if (typeof title !== 'string' || title === '') return null
+  if (typeof summary !== 'string') return null
+  if (!isWorkItemKind(kind)) return null
+  if (typeof meta !== 'string') return null
+  if (typeof createdAt !== 'string' || Number.isNaN(Date.parse(createdAt))) return null
+  if (typeof updatedAt !== 'string' || Number.isNaN(Date.parse(updatedAt))) return null
+  return { workItemId, title, summary, kind, meta, createdAt, updatedAt }
 }
 
 const parseCollaborationIssue = (input: unknown): DesktopCollaborationIssue | null => {
@@ -262,7 +293,17 @@ export function parseReadoutCollaboration(input: unknown): DesktopReadoutCollabo
       discussions.push(discussion)
     }
   }
-  return { state: 'read', projects, issues, discussions }
+  // Same tolerance as discussions: a pre-P09 payload has no workItems key.
+  const workItems: DesktopCollaborationWorkItem[] = []
+  if (input.workItems !== undefined) {
+    if (!Array.isArray(input.workItems)) return null
+    for (const entry of input.workItems) {
+      const workItem = parseCollaborationWorkItem(entry)
+      if (workItem === null) return null
+      workItems.push(workItem)
+    }
+  }
+  return { state: 'read', projects, issues, discussions, workItems }
 }
 
 /** The write half. A receipt is not a projection: the caller re-reads `/.sage/state` for the list. */
@@ -273,6 +314,7 @@ export type DesktopCollaborationWrite =
   | { readonly kind: 'project-move', readonly projectId: string, readonly status: CollaborationStatus }
   | { readonly kind: 'issue-create', readonly issueId: string, readonly projectId: string, readonly title: string, readonly summary?: string }
   | { readonly kind: 'issue-move', readonly issueId: string, readonly status: CollaborationStatus }
+  | { readonly kind: 'work-item-create', readonly workItemId: string, readonly title: string, readonly summary?: string, readonly workItemKind: WorkItemKind, readonly meta?: string }
 
 export async function postDesktopCollaboration(
   request: DesktopCollaborationWrite,

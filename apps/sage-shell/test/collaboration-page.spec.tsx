@@ -11,6 +11,7 @@ import type {
   DesktopCollaborationDiscussion,
   DesktopCollaborationIssue,
   DesktopCollaborationProject,
+  DesktopCollaborationWorkItem,
   DesktopReadoutCollaboration,
 } from '../src/product/app/desktop/client.js'
 import { CollaborationPage } from '../src/product/app/desktop/collaboration-page.js'
@@ -50,11 +51,23 @@ const discussion = (over: Partial<DesktopCollaborationDiscussion> = {}): Desktop
   ...over,
 })
 
+const workItem = (over: Partial<DesktopCollaborationWorkItem> = {}): DesktopCollaborationWorkItem => ({
+  workItemId: 'w1',
+  title: '审阅：多窗格侧聊工作面',
+  summary: '检查创建、关闭确认与恢复动作的状态连续性。',
+  kind: 'needs',
+  meta: '今天 · 设计评审',
+  createdAt: '2026-10-25T08:00:00.000Z',
+  updatedAt: '2026-10-25T08:00:00.000Z',
+  ...over,
+})
+
 const read = (
   projects: readonly DesktopCollaborationProject[],
   issues: readonly DesktopCollaborationIssue[],
   discussions: readonly DesktopCollaborationDiscussion[] = [],
-): DesktopReadoutCollaboration => ({ state: 'read', projects, issues, discussions })
+  workItems: readonly DesktopCollaborationWorkItem[] = [],
+): DesktopReadoutCollaboration => ({ state: 'read', projects, issues, discussions, workItems })
 
 async function mount(readout: DesktopReadoutCollaboration | undefined, onChanged?: () => void): Promise<HTMLElement> {
   const container = document.createElement('div')
@@ -247,5 +260,125 @@ describe('CollaborationPage — discussion section (QDR.P08)', () => {
     expect(detail).not.toBeNull()
     expect(detail!.textContent).toContain('3 位本地参与者 · 2 条消息')
     expect(detail!.textContent).toContain('状态：开放')
+  })
+
+  it('renders the my-work section with its own emptiness sentence, not the project one', async () => {
+    const container = await mount(read([], []))
+    await click(byLabel(container, '我的工作')!)
+    // Three families, three sentences: a work-item empty must not borrow the project wording.
+    expect(text(container)).toContain('当前筛选下没有本地工作项。')
+    expect(text(container)).not.toContain('当前筛选下没有本地项目或 Issue。')
+    expect(text(container)).not.toContain('当前筛选下没有本地讨论。')
+  })
+
+  it('offers the three my-work kind filters and no status vocabulary', async () => {
+    const container = await mount(read([], []))
+    await click(byLabel(container, '我的工作')!)
+    for (const label of ['我的工作 全部', '我的工作 待处理', '我的工作 澄清', '我的工作 动态']) {
+      expect(byLabel(container, label), label).not.toBeNull()
+    }
+    // The load-bearing negative: work states belong to project/issue and must not appear here.
+    for (const label of ['进行中', '待排期', '待审阅', '已完成']) {
+      expect(byLabel(container, label), label).toBeNull()
+    }
+  })
+
+  it('lists a real work item with its kind label and context line', async () => {
+    const container = await mount(read([], [], [], [workItem()]))
+    await click(byLabel(container, '我的工作')!)
+    const list = byLabel(container, '工作项列表')
+    expect(list).not.toBeNull()
+    expect(list!.textContent).toContain('审阅：多窗格侧聊工作面')
+    expect(list!.textContent).toContain('待处理')
+    expect(list!.textContent).toContain('今天 · 设计评审')
+  })
+
+  it('filters work items by kind, and each kind gives a different result set', async () => {
+    const rows = [
+      workItem({ workItemId: 'w1', title: '审阅：侧聊', kind: 'needs' }),
+      workItem({ workItemId: 'w2', title: '澄清：视觉参考', kind: 'clarification' }),
+      workItem({ workItemId: 'w3', title: '动态：目录回归', kind: 'updates' }),
+    ]
+    const container = await mount(read([], [], [], rows))
+    await click(byLabel(container, '我的工作')!)
+    const listText = (): string => byLabel(container, '工作项列表')?.textContent ?? ''
+
+    expect(listText()).toContain('审阅：侧聊')
+    await click(byLabel(container, '我的工作 澄清')!)
+    expect(listText()).toContain('澄清：视觉参考')
+    expect(listText()).not.toContain('审阅：侧聊')
+    // 'updates' is not a synonym for 'needs': switching must change the set, not just the chip.
+    await click(byLabel(container, '我的工作 动态')!)
+    expect(listText()).toContain('动态：目录回归')
+    expect(listText()).not.toContain('澄清：视觉参考')
+  })
+
+  it('searches the work-item context line, which is where the source keeps its meta', async () => {
+    const container = await mount(read([], [], [], [
+      workItem({ workItemId: 'w1', title: '审阅：侧聊', meta: '今天 · 设计评审' }),
+      workItem({ workItemId: 'w2', title: '澄清：视觉参考', meta: '本周 · 取证边界' }),
+    ]))
+    await click(byLabel(container, '我的工作')!)
+    await typeInto(byLabel(container, '搜索我的工作') as HTMLInputElement, '取证边界')
+    const listText = byLabel(container, '工作项列表')?.textContent ?? ''
+    expect(listText).toContain('澄清：视觉参考')
+    expect(listText).not.toContain('审阅：侧聊')
+  })
+
+  it('opens a work-item detail that says plainly there is no disposition entry', async () => {
+    const container = await mount(read([], [], [], [workItem()]))
+    await click(byLabel(container, '我的工作')!)
+    await click(byLabel(container, '工作项列表')!.querySelector('button')!)
+    const detail = byLabel(container, '工作项详情')
+    expect(detail).not.toBeNull()
+    expect(detail!.textContent).toContain('种类：待处理')
+    // The honest statement, not a button that presses and does nothing.
+    expect(detail!.textContent).toContain('没有处置入口')
+  })
+
+  it('creates a work item through the real write path and re-reads instead of trusting the receipt', async () => {
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({ state: 'saved', entity: 'work-item', id: 'work-item-x', workItemKind: 'clarification', savedAt: '2026-10-25T08:00:00.000Z' }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    ))
+    vi.stubGlobal('fetch', fetchMock)
+    const onChanged = vi.fn()
+    const container = await mount(read([], []), onChanged)
+    await click(byLabel(container, '我的工作')!)
+    await click(byLabel(container, '新建工作项')!)
+    await typeInto(byLabel(container, '标题') as HTMLInputElement, '澄清：本地范围')
+
+    // The kind is a real choice, not a fixed default baked into the request.
+    const select = byLabel(container, '种类') as HTMLSelectElement
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, 'clarification')
+    await act(async () => { select.dispatchEvent(new Event('change', { bubbles: true })) })
+
+    await click(byLabel(container, '提交')!)
+
+    const call = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    const sent = JSON.parse(String(call[1].body)) as Record<string, unknown>
+    expect(sent.kind).toBe('work-item-create')
+    expect(sent.workItemKind).toBe('clarification')
+    expect(sent.title).toBe('澄清：本地范围')
+    // No status: a work item has none, and sending one would invent a transition.
+    expect('status' in sent).toBe(false)
+    // The list is re-read; the receipt is not painted as a row.
+    expect(onChanged).toHaveBeenCalledTimes(1)
+  })
+
+  it('keeps the draft and shows the refusal code when the write is rejected', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(
+      JSON.stringify({ state: 'rejected', code: 'duplicate-id', message: 'exists' }),
+      { status: 409, headers: { 'content-type': 'application/json' } },
+    )))
+    const container = await mount(read([], []))
+    await click(byLabel(container, '我的工作')!)
+    await click(byLabel(container, '新建工作项')!)
+    await typeInto(byLabel(container, '标题') as HTMLInputElement, '澄清：本地范围')
+    await click(byLabel(container, '提交')!)
+    // Still in the draft, with the user's text intact and the reason named.
+    expect(byLabel(container, '新建表单')).not.toBeNull()
+    expect(text(container)).toContain('提交被拒绝（duplicate-id）')
+    expect((byLabel(container, '标题') as HTMLInputElement).value).toBe('澄清：本地范围')
   })
 })

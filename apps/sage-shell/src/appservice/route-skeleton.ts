@@ -1154,6 +1154,35 @@ export function parseCollaborationWrite(body: string): CollaborationWriteRequest
     return { kind, discussionId, title, ...(summary === undefined ? {} : { summary }) }
   }
 
+  if (kind === 'work-item-create') {
+    // my-work has no status: its filter is a KIND, and the source workbench's disposition action
+    // only produces log feedback. There is deliberately no work-item-move kind.
+    const keys = Object.keys(record).sort().join()
+    const base = ['kind', 'title', 'workItemId', 'workItemKind']
+    const withMeta = ['kind', 'meta', 'title', 'workItemId', 'workItemKind']
+    const withSummary = ['kind', 'summary', 'title', 'workItemId', 'workItemKind']
+    const withBoth = ['kind', 'meta', 'summary', 'title', 'workItemId', 'workItemKind']
+    if (![base.join(), withMeta.join(), withSummary.join(), withBoth.join()].includes(keys)) return undefined
+    const workItemId = record.workItemId
+    if (typeof workItemId !== 'string' || !ID.test(workItemId)) return undefined
+    const title = text(record.title, 200)
+    if (title === undefined) return undefined
+    const workItemKind = record.workItemKind
+    if (workItemKind !== 'needs' && workItemKind !== 'clarification' && workItemKind !== 'updates') return undefined
+    const summary = record.summary === undefined ? undefined : text(record.summary, 2000)
+    if (record.summary !== undefined && summary === undefined) return undefined
+    const meta = record.meta === undefined ? undefined : text(record.meta, 200)
+    if (record.meta !== undefined && meta === undefined) return undefined
+    return {
+      kind,
+      workItemId,
+      title,
+      workItemKind,
+      ...(summary === undefined ? {} : { summary }),
+      ...(meta === undefined ? {} : { meta }),
+    }
+  }
+
   if (kind === 'discussion-move') {
     if (Object.keys(record).sort().join() !== 'discussionId,kind,status') return undefined
     const discussionId = record.discussionId

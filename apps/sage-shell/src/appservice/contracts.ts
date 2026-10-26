@@ -1,5 +1,5 @@
 /** WT-02D.0.1 contracts: the main-owned /.sage/* service surface. */
-import type { DiscussionRecord, IssueRecord, ProjectRecord } from '../domain/collaboration.js'
+import type { DiscussionRecord, IssueRecord, ProjectRecord, WorkItemRecord } from '../domain/collaboration.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -734,18 +734,38 @@ export type CollaborationWriteRequest =
     readonly discussionId: string
     readonly status: 'open' | 'waiting' | 'resolved'
   }
+  | {
+    readonly kind: 'work-item-create'
+    readonly workItemId: string
+    readonly title: string
+    readonly summary?: string
+    readonly workItemKind: 'needs' | 'clarification' | 'updates'
+    readonly meta?: string
+  }
 
 /** The receipt a committed collaboration write returns. It is a receipt, not a projection: the
  *  renderer must re-read `/.sage/state` for the new list rather than paint this as the list. */
-export interface CollaborationWriteReceipt {
-  readonly state: 'saved'
-  readonly entity: 'project' | 'issue' | 'discussion'
-  readonly id: string
-  /** Project/Issue use the four work states; a discussion uses open/waiting/resolved. The receipt
-   *  reports whatever the store committed — it does not translate between the two vocabularies. */
-  readonly status: 'backlog' | 'active' | 'review' | 'done' | 'open' | 'waiting' | 'resolved'
-  readonly savedAt: string
-}
+/** The receipt reports exactly what the store committed — it never translates vocabularies.
+ *
+ *  Two shapes, because two facts. Project/Issue/Discussion commit a *status*; a work item commits
+ *  a *kind* and has no status at all (see `createWorkItem`). Folding kind into `status` would push
+ *  「待处理 / 需要澄清 / 动态」into the status vocabulary the first two families own. */
+export type CollaborationWriteReceipt =
+  | {
+    readonly state: 'saved'
+    readonly entity: 'project' | 'issue' | 'discussion'
+    /** Project/Issue use the four work states; a discussion uses open/waiting/resolved. */
+    readonly status: 'backlog' | 'active' | 'review' | 'done' | 'open' | 'waiting' | 'resolved'
+    readonly id: string
+    readonly savedAt: string
+  }
+  | {
+    readonly state: 'saved'
+    readonly entity: 'work-item'
+    readonly workItemKind: 'needs' | 'clarification' | 'updates'
+    readonly id: string
+    readonly savedAt: string
+  }
 
 export interface KnowledgeBaseSummary {
   readonly baseId: string
@@ -785,6 +805,7 @@ export type ReadoutCollaboration =
     readonly projects: readonly ProjectRecord[]
     readonly issues: readonly IssueRecord[]
     readonly discussions: readonly DiscussionRecord[]
+    readonly workItems: readonly WorkItemRecord[]
   }
   | { readonly state: 'unavailable'; readonly reason: 'collaboration-store-unavailable' }
 

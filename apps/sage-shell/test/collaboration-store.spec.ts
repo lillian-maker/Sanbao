@@ -9,8 +9,10 @@ import {
   createDiscussion,
   createIssue,
   createProject,
+  createWorkItem,
   filterDiscussions,
   filterProjects,
+  filterWorkItems,
   issueCountByProject,
   transitionDiscussion,
   transitionIssue,
@@ -18,6 +20,7 @@ import {
 } from '../src/domain/collaboration.js'
 import {
   addDiscussion,
+  addWorkItem,
   addIssue,
   addProject,
   collaborationIndexPath,
@@ -118,7 +121,7 @@ describe('collaboration store', () => {
   })
 
   it('reads an absent index as an honest empty collection, not unavailable', () => {
-    assert.deepEqual(readCollaboration(root), { state: 'read', projects: [], issues: [], discussions: [] })
+    assert.deepEqual(readCollaboration(root), { state: 'read', projects: [], issues: [], discussions: [], workItems: [] })
   })
 
   it('persists a project and reads it back in a fresh read', () => {
@@ -273,6 +276,68 @@ describe('discussion domain (QDR.P08)', () => {
     writeFileSync(path, JSON.stringify({ schema: 'sage.collaboration.index.v1', projects: [], issues: [] }), 'utf8')
     const read = readCollaboration(root)
     assert.ok(read.state === 'read')
+    assert.deepEqual(read.discussions, [])
+  })
+})
+
+describe('work item domain (QDR.P09)', () => {
+  let root: string
+  beforeEach(() => { root = mkdtempSync(join(tmpdir(), 'sage-work-')) })
+  afterEach(() => { rmSync(root, { recursive: true, force: true }) })
+
+  it('creates a work item whose kind is its filter, and refuses an unknown kind', () => {
+    const item = createWorkItem({ workItemId: 'w1', title: '审阅：多窗格侧聊工作面', kind: 'needs', now: NOW }, [])
+    assert.equal(item.kind, 'needs')
+    assert.equal(item.summary, '')
+    assert.equal(item.meta, '')
+    // A work item has no status field at all — the absence is the contract.
+    assert.equal('status' in item, false)
+
+    assert.throws(
+      () => createWorkItem({ workItemId: 'w2', title: 't', kind: 'done' as never, now: NOW }, []),
+      CollaborationEntityError,
+    )
+    assert.throws(
+      () => createWorkItem({ workItemId: 'w1', title: '重复', kind: 'updates', now: NOW }, [item]),
+      CollaborationEntityError,
+    )
+  })
+
+  it('filters work items by kind and by free text over title/summary/meta', () => {
+    const a = createWorkItem({ workItemId: 'a', title: '审阅：侧聊', kind: 'needs', meta: '今天 · 设计评审', now: NOW }, [])
+    const b = createWorkItem({ workItemId: 'b', title: '澄清：视觉参考', kind: 'clarification', meta: '本周 · 取证边界', now: NOW }, [])
+    const c = createWorkItem({ workItemId: 'c', title: '动态：目录回归', kind: 'updates', meta: '刚刚 · 本地回放', now: NOW }, [])
+    const all = [a, b, c]
+
+    assert.equal(filterWorkItems(all, 'all').length, 3)
+    assert.equal(filterWorkItems(all, 'needs').length, 1)
+    assert.equal(filterWorkItems(all, 'clarification').length, 1)
+    // Three kinds, three distinct result sets: no kind is a synonym for another.
+    assert.deepEqual(filterWorkItems(all, 'needs').map(i => i.workItemId), ['a'])
+    assert.deepEqual(filterWorkItems(all, 'updates').map(i => i.workItemId), ['c'])
+    // The query reaches meta, which is where the source workbench puts its context line.
+    assert.equal(filterWorkItems(all, 'all', '取证边界').length, 1)
+    assert.equal(filterWorkItems(all, 'needs', '目录回归').length, 0)
+  })
+
+  it('persists a work item and reads it back in a fresh read', () => {
+    const created = addWorkItem(root, { workItemId: 'w1', title: '审阅：多窗格侧聊工作面', kind: 'needs', meta: '今天 · 设计评审', now: NOW })
+    assert.equal(created.state, 'committed')
+    const read = readCollaboration(root)
+    assert.ok(read.state === 'read')
+    assert.equal(read.workItems.length, 1)
+    assert.equal(read.workItems[0]?.kind, 'needs')
+    assert.equal(read.workItems[0]?.meta, '今天 · 设计评审')
+  })
+
+  it('reads a pre-P09 index (no workItems key) as an honest empty collection', () => {
+    const path = collaborationIndexPath(root)
+    mkdirSync(join(root, 'collaboration'), { recursive: true })
+    writeFileSync(path, JSON.stringify({ schema: 'sage.collaboration.index.v1', projects: [], issues: [], discussions: [] }), 'utf8')
+    const read = readCollaboration(root)
+    assert.ok(read.state === 'read')
+    assert.deepEqual(read.workItems, [])
+    // The older collections are still there: adding a key must not drop the existing ones.
     assert.deepEqual(read.discussions, [])
   })
 })

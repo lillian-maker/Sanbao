@@ -126,7 +126,7 @@ import { projectionReadScope } from './projection-read-scope.js'
 import { SANBAO_SCHEME_REGISTRATION } from './sanbao-surface.js'
 import { assertDesktopBundleAvailable, serveDesktopDocument } from './desktop-document.js'
 import { createKnowledgeBase, readKnowledgeBases } from './knowledge-store.js'
-import { addDiscussion, addIssue, addProject, moveDiscussion, moveIssue, moveProject, readCollaboration } from '../persistence/collaboration-store.js'
+import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject, readCollaboration } from '../persistence/collaboration-store.js'
 
 const SCHEME = 'dsh-app'
 
@@ -573,6 +573,19 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         if (result.state === 'unavailable') return undefined
         if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
         return { state: 'saved' as const, entity: 'issue' as const, id: result.value.issueId, status: result.value.status, savedAt: result.value.updatedAt }
+      }
+      if (request.kind === 'work-item-create') {
+        const result = addWorkItem(paths.root, {
+          workItemId: request.workItemId,
+          title: request.title,
+          ...(request.summary === undefined ? {} : { summary: request.summary }),
+          kind: request.workItemKind,
+          ...(request.meta === undefined ? {} : { meta: request.meta }),
+          now,
+        })
+        if (result.state === 'unavailable') return undefined
+        if (result.state === 'rejected') return { state: 'rejected' as const, code: result.code, message: result.message }
+        return { state: 'saved' as const, entity: 'work-item' as const, id: result.value.workItemId, workItemKind: result.value.kind, savedAt: result.value.updatedAt }
       }
       if (request.kind === 'discussion-create') {
         const result = addDiscussion(paths.root, {
@@ -1690,7 +1703,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
               ? { state: 'read' as const, bases: knowledge.bases, repoWiki: { projects: [] } }
               : knowledge,
             collaboration: collaboration.state === 'read'
-              ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues, discussions: collaboration.discussions }
+              ? { state: 'read' as const, projects: collaboration.projects, issues: collaboration.issues, discussions: collaboration.discussions, workItems: collaboration.workItems }
               : collaboration,
             diagnostics: classifyDiagnostics({
               snapshot: snapshot.kind === 'active'
