@@ -24,7 +24,9 @@ source: human+ai
 
 **保留 legacy 路径**。
 
-盘点证据：[B1-T3 本机数据根元数据命令与原始输出](../../../../tmp/outputs/p0-5-t2-20261015/b1-t3-sage-root-metadata-20261016.txt)。
+盘点证据：B1-T3 本机数据根元数据命令与原始输出。
+
+> 原文此处是指向 `tmp/outputs/p0-5-t2-20261015/b1-t3-sage-root-metadata-20261016.txt` 的相对链接。该目录受 `.gitignore` 的 `tmp/outputs` 规则忽略、从未入仓，本机清理后已不存在，链接因此不可达。路径与文件名保留如上，供重新取证时对齐；不要把这条当作可点击的证据。
 
 - **已证实**：`apps/sage-shell/src/profile/paths.ts:149-150` 的默认路径为 `join(home, 'Library', 'Application Support', 'Sage')`。检查 shell 无 `SAGE_ROOT` override；默认根存在，`lstat` 返回 `root.entry=directory size=352 mode=0700`。
 - **无法证实**：本 Note 原盘点声明为「用户数据根（`$SAGE_ROOT`）中存在由早期构建写入的 `DraftAttempt` 记录，其中 `draftVersion` 和 `intentDigest` 字段均缺失。」本轮对 `drafts/` 与 `data/business-matter/` 的元数据列举被自动权限审查拒绝；本轮没有记录条目读数。该声明既未证实，也未否证。
