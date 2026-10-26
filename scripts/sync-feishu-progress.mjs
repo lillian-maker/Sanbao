@@ -85,7 +85,12 @@ export function evidenceFor(row) {
   for (const k of DIMENSIONS) for (const ref of row.delivery?.[k]?.evidenceRefs ?? []) {
     if (ref?.ref) set.add(ref.ref)
   }
-  return [...set].slice(0, 12).join('\n') || null
+  const tracked = [...set].slice(0, 12).join('\n')
+  if (tracked !== '') return tracked
+  // A row with no tracked evidence still has something to say when it is deferred: the reason it
+  // is deferred. Putting it here (not in 阻塞原因) keeps the two facts apart — 阻塞原因 answers
+  // "what stops this row", while a deferral answers "why we are not doing it yet".
+  return row.legacyUi00Review?.rationale ?? null
 }
 
 const dateMs = (iso) => (iso ? new Date(`${iso}T00:00:00+08:00`).getTime() : null)

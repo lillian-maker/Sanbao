@@ -6,6 +6,7 @@ import {
   buildDesiredRows,
   deriveStatus,
   diffRows,
+  evidenceFor,
   lastEvidenceDate,
 } from './sync-feishu-progress.mjs'
 
@@ -117,4 +118,23 @@ test('diffRows：富文本段数组按文本比较，不因形状差异误判变
   const desired = [{ '事项ID': 'A', '事项明细': '自动化空列表' }]
   const existing = [{ record_id: 'r', fields: { '事项ID': 'A', '事项明细': [{ type: 'text', text: '自动化空列表' }] } }]
   assert.equal(diffRows(desired, existing).unchanged, 1)
+})
+
+test('evidenceFor：有待展开理由但无 tracked 证据时，理由进「实现与证据」而不是「阻塞原因」', () => {
+  const deferred = {
+    ...row(),
+    legacyUi00Review: { rationale: 'A档-数据安全前置' },
+  }
+  // 这条待展开行没有任何 tracked 证据，但它的延期理由是真实信息，不该丢。
+  assert.equal(evidenceFor(deferred), 'A档-数据安全前置')
+  // 同时它不得被读成阻塞：那是另一件事的另一栏。
+  assert.equal(blockerFor(deriveStatus(deferred), deferred), null)
+})
+
+test('evidenceFor：有 tracked 证据时优先用证据，不掺入延期理由', () => {
+  const integrated = {
+    ...row({ integrationStatus: 'integrated', ui: { status: 'verified', evidenceRefs: [{ ref: 'apps/x.spec.tsx', countsAsVerification: true }] } }),
+    legacyUi00Review: { rationale: '不该出现在这里' },
+  }
+  assert.equal(evidenceFor(integrated), 'apps/x.spec.tsx')
 })
