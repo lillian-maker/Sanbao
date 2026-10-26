@@ -16,19 +16,34 @@ P07/P08/P09 三组闭合后，owner 决定不再机械按顺序往下推。理�
 1. 复用红利已用完。这三组共用 `CollaborationCollectionWorkbench` 与同一个 store、同一条路由，每组约 6–7 轮。往后每组都是新工作台、新域模型、新存储。
 2. 剩余 32 条若按同节奏推进，是 150+ 轮的量级。这个投入需要先回答「值不值」，而不是「能不能」。
 
-## 一个必须先说清的事实
+## 一个必须先说清的事实（2026-10-26 更正）
 
-**32 条零叶组全部是 `static-only` 单行。**
+初版这里写的是「32 条零叶组全部是 `static-only` 单行，没有一条有可读实现，所以做任何一条都要先补观察」。**这条是错的。**
 
-```text
-每条的证据都只是 out/renderer/assets/index-DDa3WwIe.js 里的静态 bundle 锚点
-（路由字符串或 data-* 属性名）。
-没有一条有运行观察、截图或交互记录。
-```
+`catalog-data.json` 里那些行的 `sourceKind` 确实是 `static-only`——那说的是**矩阵收录时的证据等级**，不是「源仓里没有实现」。
 
-这决定了分流的性质：**不能「挑价值最高的几组做」，因为做任何一条都要先补观察。** 静态锚点只能证明「这个路由字符串存在于某个 bundle」，不能证明当前版本可达、呈现如何、交互如何。
+实测：在 `vendor/sanbao-prototype/src/pages/` 里逐组搜索 `QDR.<组>.` 引用，**32 条里有 30 条都有可读的工作台实现**：
 
-P07/P08/P09 之所以能做，是因为它们在 `CollaborationCollectionWorkbench.tsx` 里有完整实现，可以直接读源码当观察证据。剩下 32 条没有这个条件。
+| 工作台 | 行数 | 覆盖的零叶组 |
+| --- | --- | --- |
+| `SessionResilienceWorkbench` | 135 | S11 / S12 / S13 |
+| `ExecutionLifecycleWorkbench` | 164 | S05 / S06 / S07 |
+| `TaskSearchWorkspaceWorkbench` | 169 | O04 |
+| `CollaborationCollectionWorkbench` | — | O12（含 `IssueRunTranscript` 三处） |
+| `ArtifactWorkspaceWorkbench` | — | P12 / O10 / O11 / A03 / A05 / A06 |
+| `AgentRuntimeWorkbench` | — | P10 / P11 / O06 |
+| `SettingsExtensionWorkbench` | — | P05 / O09 |
+| `EntrySystemWorkbench` | — | P17 / O13 / O14 |
+| `ComposerDesignWorkbench` | — | O03 / O05 / O07 |
+| `WorkspaceMultipaneWorkbench` | — | P15 |
+| `ToolResultWorkbench` | — | M03 / M04 / M05 |
+| `SessionInteractionWorkbench` | — | S09 |
+
+只有 **S03（权限申请与外部授权等待）与 S04（计划预览与确认）** 没有对应工作台。
+
+所以正确的判断是：**多数组的观察条件与 P07–P09 相同**——有可读实现，可以读源码当证据；只有 S03/S04 需要另找证据来源（而 S04 的源记录已明确否决照抄，见下）。
+
+这条更正不改变四档分类的结论，但改变了「下一步能不能直接做」的答案：B 档四条都有工作台，**不需要额外的 crawl 或真机取证工序**。
 
 ## 判据
 
