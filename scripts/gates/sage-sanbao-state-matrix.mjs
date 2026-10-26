@@ -14,11 +14,11 @@ export const ROUTE_MATRIX_REL_PATH = 'apps/sage-shell/src/appservice/route-autho
 
 export const PIN = Object.freeze({
   commit: '879f1f14d42f0d704095aa434aca545483541743',
-  catalogSha256: '9eaf593a5bdc214ec0d938951e7aaa6859111823c361a2719c736210276398d3',
-  ledgerSha256: '0244bd8b25cd2d9323b0f22e54123515cfa37ea8b08b45b4a24dc692e3a3a63e',
-  stateIdsSha256: 'a89ad30a082d23b67616a67402c734e781dae0094d1c6af12e061609e6df4698',
-  sourceRowsSha256: '905780c52acbfa7e52ac59c37a1f5a5ad0fb84f255280caac43ed46ac2572caf',
-  prototypeRowsSha256: '9b246b8a876e15ff129a7ee34376428d63a1f71e3eb62e25c2d253e0b23e9e78',
+  catalogSha256: 'd84a0a567c4f03a4f70fbb380d130614389d9b80ec54e1b687e8d0197dd666c3',
+  ledgerSha256: '081b57a3e746e32b05e70f8a11055b0db0a01d9085457ddaa1d64aa6a730d1c3',
+  stateIdsSha256: '7a8e1b93fa73996d8c01419b45d89d28ed88550f0549fbf92e065dd0c3344dcb',
+  sourceRowsSha256: 'd2aa4708e336afb962e5c24feef008bec617b6030fa665d5fdb42ccda3b193bb',
+  prototypeRowsSha256: '036a5932ed851ae5d63027e1048e2be9c8048ec8f07a0ee301d0d81b64364a67',
 })
 
 const SOURCE_KINDS = new Set(['observed', 'entry-observed', 'static-only'])
@@ -246,7 +246,7 @@ export function validateMatrix(matrix, options = {}) {
   if (matrix.policy?.fixtureCountsAsVerification !== false) push(issues, 'fixture-boundary', null, 'fixtures must never count as verification')
 
   const states = Array.isArray(matrix.states) ? matrix.states : []
-  if (states.length !== 206) push(issues, 'row-count', null, `expected 206, got ${states.length}`)
+  if (states.length !== 209) push(issues, 'row-count', null, `expected 209, got ${states.length}`)
   const ids = states.map(row => row?.sourceStateId)
   const seen = new Set()
   for (const id of ids) {
@@ -351,7 +351,7 @@ export function validateMatrix(matrix, options = {}) {
 
   if (uniqueGroups.size !== 59) push(issues, 'group-count', null, `expected 59, got ${uniqueGroups.size}`)
   if (explicitReview !== 15) push(issues, 'explicit-review-count', null, `expected 15, got ${explicitReview}`)
-  if (defaultReview !== 191) push(issues, 'default-review-count', null, `expected 191, got ${defaultReview}`)
+  if (defaultReview !== 194) push(issues, 'default-review-count', null, `expected 194, got ${defaultReview}`)
 
   const sourceDigest = sha256(stableJson(sourceRowsForDigest(states)))
   const prototypeDigest = sha256(stableJson(prototypeRowsForDigest(states)))
@@ -362,16 +362,16 @@ export function validateMatrix(matrix, options = {}) {
 
   const derived = deriveSummary(states)
   if (stableJson(matrix.summary) !== stableJson(derived)) push(issues, 'summary-drift', null, 'summary must be derived from rows')
-  if (derived.sourceKinds.observed !== 123 || derived.sourceKinds['entry-observed'] !== 28 || derived.sourceKinds['static-only'] !== 55) {
+  if (derived.sourceKinds.observed !== 126 || derived.sourceKinds['entry-observed'] !== 28 || derived.sourceKinds['static-only'] !== 55) {
     push(issues, 'source-kind-counts', null, stableJson(derived.sourceKinds))
   }
-  if (derived.prototype.normalizedStatus['prototype-host-wired'] !== 44
+  if (derived.prototype.normalizedStatus['prototype-host-wired'] !== 47
     || derived.prototype.normalizedStatus['honest-unwired'] !== 55
     || derived.prototype.normalizedStatus['prototype-not-applicable'] !== 105
     || derived.prototype.normalizedStatus['prototype-entry-verified'] !== 2) {
     push(issues, 'prototype-counts', null, stableJson(derived.prototype.normalizedStatus))
   }
-  if (derived.legacyReview.disposition.adapt !== 13 || derived.legacyReview.disposition.defer !== 193) {
+  if (derived.legacyReview.disposition.adapt !== 13 || derived.legacyReview.disposition.defer !== 196) {
     push(issues, 'legacy-disposition-counts', null, stableJson(derived.legacyReview.disposition))
   }
   if ((derived.delivery.integration.integrated ?? 0) !== 0 && options.requireInitialZero === true) {

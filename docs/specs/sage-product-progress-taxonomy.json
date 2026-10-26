@@ -1,1076 +1,1091 @@
 {
- "schemaVersion": 1,
- "kind": "sage.product-progress-taxonomy",
- "generatedAt": "2026-10-25",
- "source": "docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json",
- "note": "一级=页面族，二级=模块，三级=功能组。分类来自对 8 个页族代码与矩阵的并行分析；重复归属按页面实际渲染位置裁定。",
- "overrides": [
-  {
-   "ref": "QDR.P01.home.workspace",
-   "kept": "新任务（含会话面）/新任务首页",
-   "dropped": "工作区/工作区入口与深链"
-  },
-  {
-   "ref": "QDR.P04.installed.plugins.empty",
-   "kept": "扩展/扩展管理（已安装项）",
-   "dropped": "账号与设置 + 全局面/扩展管理"
-  },
-  {
-   "ref": "QDR.P04.installed.skills.empty",
-   "kept": "扩展/扩展管理（已安装项）",
-   "dropped": "账号与设置 + 全局面/扩展管理"
-  },
-  {
-   "ref": "QDR.P04.installed.connectors.empty",
-   "kept": "扩展/扩展管理（已安装项）",
-   "dropped": "账号与设置 + 全局面/扩展管理"
-  },
-  {
-   "ref": "QDR.P04.installed.agents.empty",
-   "kept": "扩展/扩展管理（已安装项）",
-   "dropped": "账号与设置 + 全局面/扩展管理"
-  },
-  {
-   "ref": "QDR.P04.installed.plugins.add.open",
-   "kept": "扩展/扩展管理（已安装项）",
-   "dropped": "账号与设置 + 全局面/扩展管理"
-  },
-  {
-   "ref": "QDR.P04.installed.skills.add.open",
-   "kept": "扩展/扩展管理（已安装项）",
-   "dropped": "账号与设置 + 全局面/扩展管理"
+  "schemaVersion": 1,
+  "kind": "sage.product-progress-taxonomy",
+  "generatedAt": "2026-10-25",
+  "source": "docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json",
+  "note": "一级=页面族，二级=模块，三级=功能组。分类来自对 8 个页族代码与矩阵的并行分析；重复归属按页面实际渲染位置裁定。",
+  "overrides": [
+    {
+      "ref": "QDR.P01.home.workspace",
+      "kept": "新任务（含会话面）/新任务首页",
+      "dropped": "工作区/工作区入口与深链"
+    },
+    {
+      "ref": "QDR.P04.installed.plugins.empty",
+      "kept": "扩展/扩展管理（已安装项）",
+      "dropped": "账号与设置 + 全局面/扩展管理"
+    },
+    {
+      "ref": "QDR.P04.installed.skills.empty",
+      "kept": "扩展/扩展管理（已安装项）",
+      "dropped": "账号与设置 + 全局面/扩展管理"
+    },
+    {
+      "ref": "QDR.P04.installed.connectors.empty",
+      "kept": "扩展/扩展管理（已安装项）",
+      "dropped": "账号与设置 + 全局面/扩展管理"
+    },
+    {
+      "ref": "QDR.P04.installed.agents.empty",
+      "kept": "扩展/扩展管理（已安装项）",
+      "dropped": "账号与设置 + 全局面/扩展管理"
+    },
+    {
+      "ref": "QDR.P04.installed.plugins.add.open",
+      "kept": "扩展/扩展管理（已安装项）",
+      "dropped": "账号与设置 + 全局面/扩展管理"
+    },
+    {
+      "ref": "QDR.P04.installed.skills.add.open",
+      "kept": "扩展/扩展管理（已安装项）",
+      "dropped": "账号与设置 + 全局面/扩展管理"
+    }
+  ],
+  "entries": {
+    "QDR.OBS03.sites.entry": {
+      "l1": "站点与自动化",
+      "l2": "站点浏览页",
+      "l3": "主导航入口与页签"
+    },
+    "QDR.OBS03.sites.empty": {
+      "l1": "站点与自动化",
+      "l2": "站点浏览页",
+      "l3": "我的站点与共享空态"
+    },
+    "QDR.OBS03.sites.shared.empty": {
+      "l1": "站点与自动化",
+      "l2": "站点浏览页",
+      "l3": "我的站点与共享空态"
+    },
+    "QDR.OBS03.sites.loading": {
+      "l1": "站点与自动化",
+      "l2": "站点浏览页",
+      "l3": "我的站点加载态"
+    },
+    "QDR.P03.list.empty": {
+      "l1": "站点与自动化",
+      "l2": "自动化调度页",
+      "l3": "自动化列表与空态"
+    },
+    "QDR.P03.create.empty": {
+      "l1": "站点与自动化",
+      "l2": "自动化调度页",
+      "l3": "新建自动化表单"
+    },
+    "QDR.P03.scope.unexpanded": {
+      "l1": "站点与自动化",
+      "l2": "自动化调度页",
+      "l3": "编辑与执行记录"
+    },
+    "QDR.P02.search.empty": {
+      "l1": "搜索",
+      "l2": "结果呈现与三态",
+      "l3": "空结果态"
+    },
+    "QDR.P02.scope.unexpanded": {
+      "l1": "搜索",
+      "l2": "未展开的范围",
+      "l3": "组级范围：搜索、结果、跨任务定位、会话搜索弹层"
+    },
+    "QDR.P10.scope.unexpanded": {
+      "l1": "专家与知识中心",
+      "l2": "Agent 与 Squad 配置",
+      "l3": "Agent/Squad 列表与创建"
+    },
+    "QDR.P11.scope.unexpanded": {
+      "l1": "专家与知识中心",
+      "l2": "Runtime 配置与环境",
+      "l3": "运行环境 profile 与连接状态"
+    },
+    "QDR.OBS02.knowledge.entry": {
+      "l1": "专家与知识中心",
+      "l2": "知识库管理",
+      "l3": "导航入口与页签"
+    },
+    "QDR.OBS02.knowledge.empty": {
+      "l1": "专家与知识中心",
+      "l2": "知识库管理",
+      "l3": "知识库列表与空态"
+    },
+    "QDR.OBS02.knowledge.workspace-filter.open": {
+      "l1": "专家与知识中心",
+      "l2": "知识库管理",
+      "l3": "工作区筛选与列表工具"
+    },
+    "QDR.OBS02.knowledge.create.open": {
+      "l1": "专家与知识中心",
+      "l2": "知识库管理",
+      "l3": "创建知识库对话框"
+    },
+    "QDR.OBS02.knowledge.create.workspace": {
+      "l1": "专家与知识中心",
+      "l2": "知识库管理",
+      "l3": "创建知识库对话框"
+    },
+    "QDR.OBS02.knowledge.create.ready": {
+      "l1": "专家与知识中心",
+      "l2": "知识库管理",
+      "l3": "创建知识库对话框"
+    },
+    "QDR.OBS02.repo-wiki.default": {
+      "l1": "专家与知识中心",
+      "l2": "Repo Wiki",
+      "l3": "项目目录与筛选"
+    },
+    "QDR.OBS02.repo-wiki.generated.empty": {
+      "l1": "专家与知识中心",
+      "l2": "Repo Wiki",
+      "l3": "项目目录与筛选"
+    },
+    "QDR.OBS02.repo-wiki.list": {
+      "l1": "专家与知识中心",
+      "l2": "Repo Wiki",
+      "l3": "项目目录与筛选"
+    },
+    "QDR.OBS02.repo-wiki.search.empty": {
+      "l1": "专家与知识中心",
+      "l2": "Repo Wiki",
+      "l3": "项目目录与筛选"
+    },
+    "QDR.OBS02.repo-wiki.setup": {
+      "l1": "专家与知识中心",
+      "l2": "Repo Wiki",
+      "l3": "生成配置与知识卡片"
+    },
+    "QDR.OBS02.repo-wiki.knowledge-cards": {
+      "l1": "专家与知识中心",
+      "l2": "Repo Wiki",
+      "l3": "生成配置与知识卡片"
+    },
+    "QDR.OBS02.repo-wiki.knowledge-cards.wide": {
+      "l1": "专家与知识中心",
+      "l2": "Repo Wiki",
+      "l3": "生成配置与知识卡片"
+    },
+    "QDR.O01.context.menu.open": {
+      "l1": "通用与输入区",
+      "l2": "输入区上下文菜单",
+      "l3": "添加上下文菜单本体与键盘导航"
+    },
+    "QDR.O02.files.menu.open": {
+      "l1": "通用与输入区",
+      "l2": "输入区上下文菜单",
+      "l3": "工作区文件子菜单与文件引用"
+    },
+    "QDR.O02.skills.menu.open": {
+      "l1": "通用与输入区",
+      "l2": "输入区上下文菜单",
+      "l3": "技能与插件子菜单"
+    },
+    "QDR.O02.plugins.menu.open": {
+      "l1": "通用与输入区",
+      "l2": "输入区上下文菜单",
+      "l3": "技能与插件子菜单"
+    },
+    "QDR.O01.scope.unexpanded": {
+      "l1": "通用与输入区",
+      "l2": "输入区上下文菜单",
+      "l3": "上下文建议、详情与来源（未展开）"
+    },
+    "QDR.O02.goal.mode.active": {
+      "l1": "通用与输入区",
+      "l2": "输入区模式与模板",
+      "l3": "目标与计划模式 chip"
+    },
+    "QDR.O02.plan.mode.active": {
+      "l1": "通用与输入区",
+      "l2": "输入区模式与模板",
+      "l3": "目标与计划模式 chip"
+    },
+    "QDR.O02.sites.templates.open": {
+      "l1": "通用与输入区",
+      "l2": "输入区模式与模板",
+      "l3": "站点起步模板面板"
+    },
+    "QDR.O02.scope.unexpanded": {
+      "l1": "通用与输入区",
+      "l2": "输入区模型选择",
+      "l3": "模型项与未展开的权限项"
+    },
+    "QDR.O03.scope.unexpanded": {
+      "l1": "通用与输入区",
+      "l2": "输入区语音与规格",
+      "l3": "输入区尺寸、规格模式、语音与录音便签"
+    },
+    "QDR.O08.mcp.form.empty": {
+      "l1": "通用与输入区",
+      "l2": "MCP 连接器表单",
+      "l3": "表单与 JSON 双模式及传输字段"
+    },
+    "QDR.O08.mcp.form.http": {
+      "l1": "通用与输入区",
+      "l2": "MCP 连接器表单",
+      "l3": "表单与 JSON 双模式及传输字段"
+    },
+    "QDR.O08.mcp.form.sse": {
+      "l1": "通用与输入区",
+      "l2": "MCP 连接器表单",
+      "l3": "表单与 JSON 双模式及传输字段"
+    },
+    "QDR.O08.mcp.form.stdio": {
+      "l1": "通用与输入区",
+      "l2": "MCP 连接器表单",
+      "l3": "表单与 JSON 双模式及传输字段"
+    },
+    "QDR.O08.mcp.transport.open": {
+      "l1": "通用与输入区",
+      "l2": "MCP 连接器表单",
+      "l3": "表单与 JSON 双模式及传输字段"
+    },
+    "QDR.O08.mcp.json.default": {
+      "l1": "通用与输入区",
+      "l2": "MCP 连接器表单",
+      "l3": "表单与 JSON 双模式及传输字段"
+    },
+    "QDR.O08.mcp.http.header-row": {
+      "l1": "通用与输入区",
+      "l2": "MCP 连接器表单",
+      "l3": "动态行与名称预览"
+    },
+    "QDR.O08.mcp.stdio.argument-row": {
+      "l1": "通用与输入区",
+      "l2": "MCP 连接器表单",
+      "l3": "动态行与名称预览"
+    },
+    "QDR.O08.mcp.stdio.environment-row": {
+      "l1": "通用与输入区",
+      "l2": "MCP 连接器表单",
+      "l3": "动态行与名称预览"
+    },
+    "QDR.O08.mcp.name.preview": {
+      "l1": "通用与输入区",
+      "l2": "MCP 连接器表单",
+      "l3": "动态行与名称预览"
+    },
+    "QDR.O08.mcp.discard.open": {
+      "l1": "通用与输入区",
+      "l2": "MCP 连接器表单",
+      "l3": "放弃未保存修改确认"
+    },
+    "QDR.O08.scope.unexpanded": {
+      "l1": "通用与输入区",
+      "l2": "MCP 连接器表单",
+      "l3": "保存、替换与导入（未接通）"
+    },
+    "QDR.O04.scope.unexpanded": {
+      "l1": "通用与输入区",
+      "l2": "事项操作与分组",
+      "l3": "任务操作、分组与归档（伞状态）"
+    },
+    "QDR.O05.scope.unexpanded": {
+      "l1": "通用与输入区",
+      "l2": "权限与运行环境入口",
+      "l3": "文件夹与全部访问权限"
+    },
+    "QDR.O06.scope.unexpanded": {
+      "l1": "通用与输入区",
+      "l2": "权限与运行环境入口",
+      "l3": "SSH 连接与任务交接"
+    },
+    "QDR.O07.scope.unexpanded": {
+      "l1": "通用与输入区",
+      "l2": "权限与运行环境入口",
+      "l3": "Git 分支与发布"
+    },
+    "QDR.P01.home.workspace": {
+      "l1": "新任务（含会话面）",
+      "l2": "新任务首页",
+      "l3": "工作区绑定卡片"
+    },
+    "QDR.P01.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "新任务首页",
+      "l3": "任务列表与指定任务"
+    },
+    "QDR.S10.context.usage": {
+      "l1": "新任务（含会话面）",
+      "l2": "任务输入器",
+      "l3": "上下文占用提示"
+    },
+    "QDR.S10.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "任务输入器",
+      "l3": "上下文占用提示"
+    },
+    "QDR.S01.session.running": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "运行状态与流式输出"
+    },
+    "QDR.S01.session.streaming": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "运行状态与流式输出"
+    },
+    "QDR.S01.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "运行状态与流式输出"
+    },
+    "QDR.M01.reply.completed": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "回复完成与后续操作"
+    },
+    "QDR.M01.reply.actions": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "回复完成与后续操作"
+    },
+    "QDR.M01.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "回复完成与后续操作"
+    },
+    "QDR.S08.reply.interrupted": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "中断与继续"
+    },
+    "QDR.S08.reply.continued": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "中断与继续"
+    },
+    "QDR.S08.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "中断与继续"
+    },
+    "QDR.P01.anchor.preview": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "消息锚点预览"
+    },
+    "QDR.S02.clarification.waiting": {
+      "l1": "新任务（含会话面）",
+      "l2": "澄清与排队",
+      "l3": "原生澄清卡"
+    },
+    "QDR.S02.clarification.custom": {
+      "l1": "新任务（含会话面）",
+      "l2": "澄清与排队",
+      "l3": "原生澄清卡"
+    },
+    "QDR.S02.clarification.submitted": {
+      "l1": "新任务（含会话面）",
+      "l2": "澄清与排队",
+      "l3": "原生澄清卡"
+    },
+    "QDR.S02.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "澄清与排队",
+      "l3": "原生澄清卡"
+    },
+    "QDR.M02.file.writing": {
+      "l1": "新任务（含会话面）",
+      "l2": "执行过程与工具",
+      "l3": "文件写入与编辑过程"
+    },
+    "QDR.M02.edit.expanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "执行过程与工具",
+      "l3": "文件写入与编辑过程"
+    },
+    "QDR.M02.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "执行过程与工具",
+      "l3": "文件写入与编辑过程"
+    },
+    "QDR.M03.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "执行过程与工具",
+      "l3": "网络与终端工具"
+    },
+    "QDR.M04.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "执行过程与工具",
+      "l3": "专用结果 UI"
+    },
+    "QDR.M05.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "执行过程与工具",
+      "l3": "工具详情与结果图片"
+    },
+    "QDR.A01.changes.created": {
+      "l1": "新任务（含会话面）",
+      "l2": "文件变更与产出物",
+      "l3": "文件变更摘要与 Diff"
+    },
+    "QDR.A01.diff.created": {
+      "l1": "新任务（含会话面）",
+      "l2": "文件变更与产出物",
+      "l3": "文件变更摘要与 Diff"
+    },
+    "QDR.A01.diff.modified": {
+      "l1": "新任务（含会话面）",
+      "l2": "文件变更与产出物",
+      "l3": "文件变更摘要与 Diff"
+    },
+    "QDR.A01.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "文件变更与产出物",
+      "l3": "文件变更摘要与 Diff"
+    },
+    "QDR.A02.output.html": {
+      "l1": "新任务（含会话面）",
+      "l2": "文件变更与产出物",
+      "l3": "输出文件卡"
+    },
+    "QDR.A02.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "文件变更与产出物",
+      "l3": "输出文件卡"
+    },
+    "QDR.P14.preview.html": {
+      "l1": "新任务（含会话面）",
+      "l2": "文件变更与产出物",
+      "l3": "产出物侧栏与内置预览"
+    },
+    "QDR.P14.terminal.entry": {
+      "l1": "新任务（含会话面）",
+      "l2": "工作台与侧面板",
+      "l3": "工作台入口与侧面板"
+    },
+    "QDR.P14.sidepanel.entry": {
+      "l1": "新任务（含会话面）",
+      "l2": "工作台与侧面板",
+      "l3": "工作台入口与侧面板"
+    },
+    "QDR.P14.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "工作台与侧面板",
+      "l3": "工作台入口与侧面板"
+    },
+    "QDR.P15.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "工作台与侧面板",
+      "l3": "侧聊与多窗格"
+    },
+    "QDR.P16.review.summary": {
+      "l1": "新任务（含会话面）",
+      "l2": "任务监控",
+      "l3": "本轮回顾卡"
+    },
+    "QDR.P16.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "任务监控",
+      "l3": "任务监控面板与计划步骤"
+    },
+    "QDR.OBS01.usage.open": {
+      "l1": "新任务（含会话面）",
+      "l2": "用量与额度",
+      "l3": "普通用量浮层"
+    },
+    "QDR.P13.create.empty": {
+      "l1": "工作区",
+      "l2": "工作区接入与创建",
+      "l3": "接入已有目录表单（空态 / 已选目录 + 图标颜色预览）"
+    },
+    "QDR.P13.create.ready": {
+      "l1": "工作区",
+      "l2": "工作区接入与创建",
+      "l3": "接入已有目录表单（空态 / 已选目录 + 图标颜色预览）"
+    },
+    "QDR.P13.scope.unexpanded": {
+      "l1": "工作区",
+      "l2": "工作区登记管理",
+      "l3": "工作区编辑与远端工作区（组内未展开）"
+    },
+    "QDR.P07.scope.unexpanded": {
+      "l1": "工作区",
+      "l2": "工作发现与协作",
+      "l3": "项目与 Issue"
+    },
+    "QDR.P08.scope.unexpanded": {
+      "l1": "工作区",
+      "l2": "工作发现与协作",
+      "l3": "讨论及参与者"
+    },
+    "QDR.P09.scope.unexpanded": {
+      "l1": "工作区",
+      "l2": "工作发现与协作",
+      "l3": "我的工作、待处理、澄清、动态"
+    },
+    "QDR.P04.installed.plugins.empty": {
+      "l1": "扩展",
+      "l2": "扩展管理（已安装项）",
+      "l3": "已安装插件列表与计数"
+    },
+    "QDR.P04.installed.skills.empty": {
+      "l1": "扩展",
+      "l2": "扩展管理（已安装项）",
+      "l3": "技能/连接器/智能体数据区"
+    },
+    "QDR.P04.installed.connectors.empty": {
+      "l1": "扩展",
+      "l2": "扩展管理（已安装项）",
+      "l3": "技能/连接器/智能体数据区"
+    },
+    "QDR.P04.installed.agents.empty": {
+      "l1": "扩展",
+      "l2": "扩展管理（已安装项）",
+      "l3": "技能/连接器/智能体数据区"
+    },
+    "QDR.P04.installed.plugins.add.open": {
+      "l1": "扩展",
+      "l2": "扩展管理（已安装项）",
+      "l3": "添加菜单（插件/技能）"
+    },
+    "QDR.P04.installed.skills.add.open": {
+      "l1": "扩展",
+      "l2": "扩展管理（已安装项）",
+      "l3": "添加菜单（插件/技能）"
+    },
+    "QDR.P04.market.skills.default": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "市场外壳与类型切换"
+    },
+    "QDR.P04.market.plugins.default": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "市场外壳与类型切换"
+    },
+    "QDR.P04.market.connectors.default": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "市场外壳与类型切换"
+    },
+    "QDR.P04.market.skills.featured": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "分类与排序"
+    },
+    "QDR.P04.market.skills.latest": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "分类与排序"
+    },
+    "QDR.P04.market.skills.search.match": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "市场搜索"
+    },
+    "QDR.P04.market.skills.search.empty": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "市场搜索"
+    },
+    "QDR.P04.market.plugins.ppt.detail": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "插件详情页"
+    },
+    "QDR.P04.market.plugins.superpowers.detail": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "插件详情页"
+    },
+    "QDR.P04.market.plugins.superpowers.expanded": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "插件详情页"
+    },
+    "QDR.P04.market.plugins.context7.detail": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "插件详情页"
+    },
+    "QDR.P04.market.skills.deep-research.detail": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "技能与连接器详情页"
+    },
+    "QDR.P04.market.connectors.github.detail": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "技能与连接器详情页"
+    },
+    "QDR.P04.market.connectors.context7.error": {
+      "l1": "扩展",
+      "l2": "扩展市场",
+      "l3": "技能与连接器详情页"
+    },
+    "QDR.P04.scope.unexpanded": {
+      "l1": "扩展",
+      "l2": "未展开组范围",
+      "l3": "P04 组范围伞行"
+    },
+    "QDR.P05.scope.unexpanded": {
+      "l1": "扩展",
+      "l2": "未展开组范围",
+      "l3": "插件页面与插件设置页"
+    },
+    "QDR.O09.scope.unexpanded": {
+      "l1": "扩展",
+      "l2": "未展开组范围",
+      "l3": "扩展深链安装确认"
+    },
+    "QDR.P06.scope.unexpanded": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "设置框架与导航",
+      "l3": "设置总入口与子页范围"
+    },
+    "QDR.P06.settings.appearance.default": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "外观与显示",
+      "l3": "颜色模式与界面密度"
+    },
+    "QDR.P06.settings.appearance.color-mode.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "外观与显示",
+      "l3": "颜色模式与界面密度"
+    },
+    "QDR.P06.settings.appearance.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "外观与显示",
+      "l3": "颜色模式与界面密度"
+    },
+    "QDR.P06.settings.appearance.terminal-theme.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "外观与显示",
+      "l3": "终端主题"
+    },
+    "QDR.P06.settings.appearance.language.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "外观与显示",
+      "l3": "语言"
+    },
+    "QDR.P06.settings.appearance.font-style.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "外观与显示",
+      "l3": "字体风格"
+    },
+    "QDR.P06.settings.appearance.content-width.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "外观与显示",
+      "l3": "内容宽度"
+    },
+    "QDR.P06.settings.appearance.file-icons.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "外观与显示",
+      "l3": "文件图标与图标外观"
+    },
+    "QDR.P06.settings.appearance.icon-appearance.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "外观与显示",
+      "l3": "文件图标与图标外观"
+    },
+    "QDR.P06.settings.profile.default": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "个人资料",
+      "l3": "身份状态与登录退出"
+    },
+    "QDR.P06.settings.profile.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "个人资料",
+      "l3": "身份状态与登录退出"
+    },
+    "QDR.P06.settings.general.default": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "常规设置",
+      "l3": "任务与工具／通知／隐私／托盘与菜单栏"
+    },
+    "QDR.P06.settings.general.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "常规设置",
+      "l3": "任务与工具／通知／隐私／托盘与菜单栏"
+    },
+    "QDR.P06.settings.mode.default": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "模式配置",
+      "l3": "编程与通用模式设置项"
+    },
+    "QDR.P06.settings.mode.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "模式配置",
+      "l3": "编程与通用模式设置项"
+    },
+    "QDR.P06.settings.task-monitor.default": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "任务监控（设置）",
+      "l3": "展示方式／进度与上下文／执行活动／结果与来源／辅助入口"
+    },
+    "QDR.P06.settings.task-monitor.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "任务监控（设置）",
+      "l3": "展示方式／进度与上下文／执行活动／结果与来源／辅助入口"
+    },
+    "QDR.P06.settings.shortcuts.default": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "快捷键设置",
+      "l3": "命令目录与分组"
+    },
+    "QDR.P06.settings.shortcuts.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "快捷键设置",
+      "l3": "命令目录与分组"
+    },
+    "QDR.P06.settings.shortcuts.search.voice": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "快捷键设置",
+      "l3": "本地搜索与无结果"
+    },
+    "QDR.P06.settings.shortcuts.search.empty": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "快捷键设置",
+      "l3": "本地搜索与无结果"
+    },
+    "QDR.P06.settings.shortcuts.send-menu.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "快捷键设置",
+      "l3": "发送键菜单与修改弹窗"
+    },
+    "QDR.P06.settings.shortcuts.edit.settings": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "快捷键设置",
+      "l3": "发送键菜单与修改弹窗"
+    },
+    "QDR.P06.settings.voice.default": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "语音设置",
+      "l3": "语音页结构"
+    },
+    "QDR.P06.settings.voice.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "语音设置",
+      "l3": "语音页结构"
+    },
+    "QDR.P06.settings.voice.input-device.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "语音设置",
+      "l3": "输入设备"
+    },
+    "QDR.P06.settings.voice.word.draft": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "语音设置",
+      "l3": "常用词纠正"
+    },
+    "QDR.P06.settings.voice.shortcut.edit": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "语音设置",
+      "l3": "实时语音（快捷键/音色/语速）"
+    },
+    "QDR.P06.settings.voice.tone.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "语音设置",
+      "l3": "实时语音（快捷键/音色/语速）"
+    },
+    "QDR.P06.settings.voice.speed.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "语音设置",
+      "l3": "实时语音（快捷键/音色/语速）"
+    },
+    "QDR.P06.settings.voice.duration.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "语音设置",
+      "l3": "录音纪要"
+    },
+    "QDR.P06.settings.models.default": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "模型与凭证",
+      "l3": "自定义模型列表"
+    },
+    "QDR.P06.settings.models.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "模型与凭证",
+      "l3": "自定义模型列表"
+    },
+    "QDR.P06.settings.models.add.default": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "模型与凭证",
+      "l3": "添加与编辑模型表单"
+    },
+    "QDR.P06.settings.models.provider.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "模型与凭证",
+      "l3": "添加与编辑模型表单"
+    },
+    "QDR.P06.settings.models.deepseek.type.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "模型与凭证",
+      "l3": "添加与编辑模型表单"
+    },
+    "QDR.P06.settings.models.add.openai-compatible": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "模型与凭证",
+      "l3": "添加与编辑模型表单"
+    },
+    "QDR.P06.settings.models.openai-compatible.api-type.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "模型与凭证",
+      "l3": "添加与编辑模型表单"
+    },
+    "QDR.P06.settings.models.add.anthropic-compatible": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "模型与凭证",
+      "l3": "添加与编辑模型表单"
+    },
+    "QDR.P06.settings.models.add.deepseek": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "模型与凭证",
+      "l3": "DeepSeek 官方供应商"
+    },
+    "QDR.P06.settings.models.deepseek.models.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "模型与凭证",
+      "l3": "DeepSeek 官方供应商"
+    },
+    "QDR.P06.settings.models.discard.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "模型与凭证",
+      "l3": "放弃未保存配置"
+    },
+    "QDR.P06.settings.mobile.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "移动端设置",
+      "l3": "移动端页与远程控制开关"
+    },
+    "QDR.P06.settings.mobile.partial": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "移动端设置",
+      "l3": "移动端页与远程控制开关"
+    },
+    "QDR.P06.settings.extensions.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "扩展管理",
+      "l3": "已安装扩展空态"
+    },
+    "QDR.P06.settings.pet.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "个人类占位子页",
+      "l3": "桌面宠物"
+    },
+    "QDR.P06.settings.memory.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "个人类占位子页",
+      "l3": "记忆"
+    },
+    "QDR.P06.settings.import.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "个人类占位子页",
+      "l3": "数据导入"
+    },
+    "QDR.P06.settings.hooks.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "集成类占位子页",
+      "l3": "钩子"
+    },
+    "QDR.P06.settings.computer-control.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "集成类占位子页",
+      "l3": "电脑操控"
+    },
+    "QDR.P06.settings.git.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "编码类占位子页",
+      "l3": "Git"
+    },
+    "QDR.P06.settings.worktrees.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "编码类占位子页",
+      "l3": "Worktrees"
+    },
+    "QDR.P06.settings.workspace-index.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "编码类占位子页",
+      "l3": "工作区索引"
+    },
+    "QDR.P06.settings.connections.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "编码类占位子页",
+      "l3": "连接"
+    },
+    "QDR.P06.settings.security.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "编码类占位子页",
+      "l3": "安全"
+    },
+    "QDR.P06.settings.archived-tasks.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "归档与其他子页",
+      "l3": "已归档"
+    },
+    "QDR.P06.settings.experiments.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "归档与其他子页",
+      "l3": "实验功能"
+    },
+    "QDR.P06.settings.network.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "归档与其他子页",
+      "l3": "网络"
+    },
+    "QDR.P06.settings.playground.entry": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "归档与其他子页",
+      "l3": "QQQ 游乐场与新手引导"
+    },
+    "QDR.P17.scope.unexpanded": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "归档与其他子页",
+      "l3": "QQQ 游乐场与新手引导"
+    },
+    "QDR.OBS04.user.menu.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "账号菜单与快捷外观",
+      "l3": "用户菜单展开与账号动作"
+    },
+    "QDR.OBS04.appearance.menu.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "账号菜单与快捷外观",
+      "l3": "快捷外观四项"
+    },
+    "QDR.OBS04.appearance.language.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "账号菜单与快捷外观",
+      "l3": "快捷外观四项"
+    },
+    "QDR.OBS04.appearance.color-mode.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "账号菜单与快捷外观",
+      "l3": "快捷外观四项"
+    },
+    "QDR.OBS04.appearance.font-style.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "账号菜单与快捷外观",
+      "l3": "快捷外观四项"
+    },
+    "QDR.OBS04.appearance.content-width.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "账号菜单与快捷外观",
+      "l3": "快捷外观四项"
+    },
+    "QDR.OBS04.appearance.theme.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "账号菜单与快捷外观",
+      "l3": "未采纳的三项"
+    },
+    "QDR.OBS04.appearance.text-size.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "账号菜单与快捷外观",
+      "l3": "未采纳的三项"
+    },
+    "QDR.OBS04.appearance.ui-scale.open": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "账号菜单与快捷外观",
+      "l3": "未采纳的三项"
+    },
+    "QDR.O13.scope.unexpanded": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "全局登录与关于入口",
+      "l3": "登录／组织域名／反馈／关于／架构提示"
+    },
+    "QDR.O14.scope.unexpanded": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "退出与更新提示",
+      "l3": "退出／更新运行与未保存提示"
+    },
+    "QDR.S12.scope.unexpanded": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "全局错误与恢复面",
+      "l3": "额度／模型／许可证／网络错误"
+    },
+    "QDR.S13.scope.unexpanded": {
+      "l1": "账号与设置 + 全局面",
+      "l2": "全局错误与恢复面",
+      "l3": "分区错误与局部恢复"
+    },
+    "QDR.O10.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "图片预览与生成图（未展开）"
+    },
+    "QDR.O11.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "Mermaid 全屏与链接预览（未展开）"
+    },
+    "QDR.O12.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "编辑重发与 Issue 执行记录（未展开）"
+    },
+    "QDR.S03.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "澄清与排队",
+      "l3": "外部授权等待（未展开）"
+    },
+    "QDR.S04.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "澄清与排队",
+      "l3": "计划预览与确认（未展开）"
+    },
+    "QDR.S05.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "澄清与排队",
+      "l3": "模型排队与重试（未展开）"
+    },
+    "QDR.S06.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "执行过程与工具",
+      "l3": "执行步骤与阻塞步骤（未展开）"
+    },
+    "QDR.S07.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "澄清与排队",
+      "l3": "运行时追加输入（未展开）"
+    },
+    "QDR.S09.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "工作台与侧面板",
+      "l3": "后台 Agent 与侧聊（未展开）"
+    },
+    "QDR.S11.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "会话消息流",
+      "l3": "工作区失效与历史缺失（未展开）"
+    },
+    "QDR.A03.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "文件变更与产出物",
+      "l3": "表格/文档/缩略图预览（未展开）"
+    },
+    "QDR.A04.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "文件变更与产出物",
+      "l3": "HTML/文本/图片产物（未展开）"
+    },
+    "QDR.A05.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "文件变更与产出物",
+      "l3": "产物版本与运行槽（未展开）"
+    },
+    "QDR.A06.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "文件变更与产出物",
+      "l3": "语音讨论摘要（未展开）"
+    },
+    "QDR.P12.scope.unexpanded": {
+      "l1": "新任务（含会话面）",
+      "l2": "文件变更与产出物",
+      "l3": "产物独立预览窗口（未展开）"
+    },
+    "QDR.P07.projects.list": {
+      "l1": "新任务（含会话面）",
+      "l2": "协作工作面",
+      "l3": "项目列表"
+    },
+    "QDR.P07.projects.detail": {
+      "l1": "新任务（含会话面）",
+      "l2": "协作工作面",
+      "l3": "项目详情"
+    },
+    "QDR.P07.projects.draft": {
+      "l1": "新任务（含会话面）",
+      "l2": "协作工作面",
+      "l3": "新建表单"
+    }
   }
- ],
- "entries": {
-  "QDR.OBS03.sites.entry": {
-   "l1": "站点与自动化",
-   "l2": "站点浏览页",
-   "l3": "主导航入口与页签"
-  },
-  "QDR.OBS03.sites.empty": {
-   "l1": "站点与自动化",
-   "l2": "站点浏览页",
-   "l3": "我的站点与共享空态"
-  },
-  "QDR.OBS03.sites.shared.empty": {
-   "l1": "站点与自动化",
-   "l2": "站点浏览页",
-   "l3": "我的站点与共享空态"
-  },
-  "QDR.OBS03.sites.loading": {
-   "l1": "站点与自动化",
-   "l2": "站点浏览页",
-   "l3": "我的站点加载态"
-  },
-  "QDR.P03.list.empty": {
-   "l1": "站点与自动化",
-   "l2": "自动化调度页",
-   "l3": "自动化列表与空态"
-  },
-  "QDR.P03.create.empty": {
-   "l1": "站点与自动化",
-   "l2": "自动化调度页",
-   "l3": "新建自动化表单"
-  },
-  "QDR.P03.scope.unexpanded": {
-   "l1": "站点与自动化",
-   "l2": "自动化调度页",
-   "l3": "编辑与执行记录"
-  },
-  "QDR.P02.search.empty": {
-   "l1": "搜索",
-   "l2": "结果呈现与三态",
-   "l3": "空结果态"
-  },
-  "QDR.P02.scope.unexpanded": {
-   "l1": "搜索",
-   "l2": "未展开的范围",
-   "l3": "组级范围：搜索、结果、跨任务定位、会话搜索弹层"
-  },
-  "QDR.P10.scope.unexpanded": {
-   "l1": "专家与知识中心",
-   "l2": "Agent 与 Squad 配置",
-   "l3": "Agent/Squad 列表与创建"
-  },
-  "QDR.P11.scope.unexpanded": {
-   "l1": "专家与知识中心",
-   "l2": "Runtime 配置与环境",
-   "l3": "运行环境 profile 与连接状态"
-  },
-  "QDR.OBS02.knowledge.entry": {
-   "l1": "专家与知识中心",
-   "l2": "知识库管理",
-   "l3": "导航入口与页签"
-  },
-  "QDR.OBS02.knowledge.empty": {
-   "l1": "专家与知识中心",
-   "l2": "知识库管理",
-   "l3": "知识库列表与空态"
-  },
-  "QDR.OBS02.knowledge.workspace-filter.open": {
-   "l1": "专家与知识中心",
-   "l2": "知识库管理",
-   "l3": "工作区筛选与列表工具"
-  },
-  "QDR.OBS02.knowledge.create.open": {
-   "l1": "专家与知识中心",
-   "l2": "知识库管理",
-   "l3": "创建知识库对话框"
-  },
-  "QDR.OBS02.knowledge.create.workspace": {
-   "l1": "专家与知识中心",
-   "l2": "知识库管理",
-   "l3": "创建知识库对话框"
-  },
-  "QDR.OBS02.knowledge.create.ready": {
-   "l1": "专家与知识中心",
-   "l2": "知识库管理",
-   "l3": "创建知识库对话框"
-  },
-  "QDR.OBS02.repo-wiki.default": {
-   "l1": "专家与知识中心",
-   "l2": "Repo Wiki",
-   "l3": "项目目录与筛选"
-  },
-  "QDR.OBS02.repo-wiki.generated.empty": {
-   "l1": "专家与知识中心",
-   "l2": "Repo Wiki",
-   "l3": "项目目录与筛选"
-  },
-  "QDR.OBS02.repo-wiki.list": {
-   "l1": "专家与知识中心",
-   "l2": "Repo Wiki",
-   "l3": "项目目录与筛选"
-  },
-  "QDR.OBS02.repo-wiki.search.empty": {
-   "l1": "专家与知识中心",
-   "l2": "Repo Wiki",
-   "l3": "项目目录与筛选"
-  },
-  "QDR.OBS02.repo-wiki.setup": {
-   "l1": "专家与知识中心",
-   "l2": "Repo Wiki",
-   "l3": "生成配置与知识卡片"
-  },
-  "QDR.OBS02.repo-wiki.knowledge-cards": {
-   "l1": "专家与知识中心",
-   "l2": "Repo Wiki",
-   "l3": "生成配置与知识卡片"
-  },
-  "QDR.OBS02.repo-wiki.knowledge-cards.wide": {
-   "l1": "专家与知识中心",
-   "l2": "Repo Wiki",
-   "l3": "生成配置与知识卡片"
-  },
-  "QDR.O01.context.menu.open": {
-   "l1": "通用与输入区",
-   "l2": "输入区上下文菜单",
-   "l3": "添加上下文菜单本体与键盘导航"
-  },
-  "QDR.O02.files.menu.open": {
-   "l1": "通用与输入区",
-   "l2": "输入区上下文菜单",
-   "l3": "工作区文件子菜单与文件引用"
-  },
-  "QDR.O02.skills.menu.open": {
-   "l1": "通用与输入区",
-   "l2": "输入区上下文菜单",
-   "l3": "技能与插件子菜单"
-  },
-  "QDR.O02.plugins.menu.open": {
-   "l1": "通用与输入区",
-   "l2": "输入区上下文菜单",
-   "l3": "技能与插件子菜单"
-  },
-  "QDR.O01.scope.unexpanded": {
-   "l1": "通用与输入区",
-   "l2": "输入区上下文菜单",
-   "l3": "上下文建议、详情与来源（未展开）"
-  },
-  "QDR.O02.goal.mode.active": {
-   "l1": "通用与输入区",
-   "l2": "输入区模式与模板",
-   "l3": "目标与计划模式 chip"
-  },
-  "QDR.O02.plan.mode.active": {
-   "l1": "通用与输入区",
-   "l2": "输入区模式与模板",
-   "l3": "目标与计划模式 chip"
-  },
-  "QDR.O02.sites.templates.open": {
-   "l1": "通用与输入区",
-   "l2": "输入区模式与模板",
-   "l3": "站点起步模板面板"
-  },
-  "QDR.O02.scope.unexpanded": {
-   "l1": "通用与输入区",
-   "l2": "输入区模型选择",
-   "l3": "模型项与未展开的权限项"
-  },
-  "QDR.O03.scope.unexpanded": {
-   "l1": "通用与输入区",
-   "l2": "输入区语音与规格",
-   "l3": "输入区尺寸、规格模式、语音与录音便签"
-  },
-  "QDR.O08.mcp.form.empty": {
-   "l1": "通用与输入区",
-   "l2": "MCP 连接器表单",
-   "l3": "表单与 JSON 双模式及传输字段"
-  },
-  "QDR.O08.mcp.form.http": {
-   "l1": "通用与输入区",
-   "l2": "MCP 连接器表单",
-   "l3": "表单与 JSON 双模式及传输字段"
-  },
-  "QDR.O08.mcp.form.sse": {
-   "l1": "通用与输入区",
-   "l2": "MCP 连接器表单",
-   "l3": "表单与 JSON 双模式及传输字段"
-  },
-  "QDR.O08.mcp.form.stdio": {
-   "l1": "通用与输入区",
-   "l2": "MCP 连接器表单",
-   "l3": "表单与 JSON 双模式及传输字段"
-  },
-  "QDR.O08.mcp.transport.open": {
-   "l1": "通用与输入区",
-   "l2": "MCP 连接器表单",
-   "l3": "表单与 JSON 双模式及传输字段"
-  },
-  "QDR.O08.mcp.json.default": {
-   "l1": "通用与输入区",
-   "l2": "MCP 连接器表单",
-   "l3": "表单与 JSON 双模式及传输字段"
-  },
-  "QDR.O08.mcp.http.header-row": {
-   "l1": "通用与输入区",
-   "l2": "MCP 连接器表单",
-   "l3": "动态行与名称预览"
-  },
-  "QDR.O08.mcp.stdio.argument-row": {
-   "l1": "通用与输入区",
-   "l2": "MCP 连接器表单",
-   "l3": "动态行与名称预览"
-  },
-  "QDR.O08.mcp.stdio.environment-row": {
-   "l1": "通用与输入区",
-   "l2": "MCP 连接器表单",
-   "l3": "动态行与名称预览"
-  },
-  "QDR.O08.mcp.name.preview": {
-   "l1": "通用与输入区",
-   "l2": "MCP 连接器表单",
-   "l3": "动态行与名称预览"
-  },
-  "QDR.O08.mcp.discard.open": {
-   "l1": "通用与输入区",
-   "l2": "MCP 连接器表单",
-   "l3": "放弃未保存修改确认"
-  },
-  "QDR.O08.scope.unexpanded": {
-   "l1": "通用与输入区",
-   "l2": "MCP 连接器表单",
-   "l3": "保存、替换与导入（未接通）"
-  },
-  "QDR.O04.scope.unexpanded": {
-   "l1": "通用与输入区",
-   "l2": "事项操作与分组",
-   "l3": "任务操作、分组与归档（伞状态）"
-  },
-  "QDR.O05.scope.unexpanded": {
-   "l1": "通用与输入区",
-   "l2": "权限与运行环境入口",
-   "l3": "文件夹与全部访问权限"
-  },
-  "QDR.O06.scope.unexpanded": {
-   "l1": "通用与输入区",
-   "l2": "权限与运行环境入口",
-   "l3": "SSH 连接与任务交接"
-  },
-  "QDR.O07.scope.unexpanded": {
-   "l1": "通用与输入区",
-   "l2": "权限与运行环境入口",
-   "l3": "Git 分支与发布"
-  },
-  "QDR.P01.home.workspace": {
-   "l1": "新任务（含会话面）",
-   "l2": "新任务首页",
-   "l3": "工作区绑定卡片"
-  },
-  "QDR.P01.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "新任务首页",
-   "l3": "任务列表与指定任务"
-  },
-  "QDR.S10.context.usage": {
-   "l1": "新任务（含会话面）",
-   "l2": "任务输入器",
-   "l3": "上下文占用提示"
-  },
-  "QDR.S10.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "任务输入器",
-   "l3": "上下文占用提示"
-  },
-  "QDR.S01.session.running": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "运行状态与流式输出"
-  },
-  "QDR.S01.session.streaming": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "运行状态与流式输出"
-  },
-  "QDR.S01.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "运行状态与流式输出"
-  },
-  "QDR.M01.reply.completed": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "回复完成与后续操作"
-  },
-  "QDR.M01.reply.actions": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "回复完成与后续操作"
-  },
-  "QDR.M01.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "回复完成与后续操作"
-  },
-  "QDR.S08.reply.interrupted": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "中断与继续"
-  },
-  "QDR.S08.reply.continued": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "中断与继续"
-  },
-  "QDR.S08.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "中断与继续"
-  },
-  "QDR.P01.anchor.preview": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "消息锚点预览"
-  },
-  "QDR.S02.clarification.waiting": {
-   "l1": "新任务（含会话面）",
-   "l2": "澄清与排队",
-   "l3": "原生澄清卡"
-  },
-  "QDR.S02.clarification.custom": {
-   "l1": "新任务（含会话面）",
-   "l2": "澄清与排队",
-   "l3": "原生澄清卡"
-  },
-  "QDR.S02.clarification.submitted": {
-   "l1": "新任务（含会话面）",
-   "l2": "澄清与排队",
-   "l3": "原生澄清卡"
-  },
-  "QDR.S02.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "澄清与排队",
-   "l3": "原生澄清卡"
-  },
-  "QDR.M02.file.writing": {
-   "l1": "新任务（含会话面）",
-   "l2": "执行过程与工具",
-   "l3": "文件写入与编辑过程"
-  },
-  "QDR.M02.edit.expanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "执行过程与工具",
-   "l3": "文件写入与编辑过程"
-  },
-  "QDR.M02.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "执行过程与工具",
-   "l3": "文件写入与编辑过程"
-  },
-  "QDR.M03.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "执行过程与工具",
-   "l3": "网络与终端工具"
-  },
-  "QDR.M04.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "执行过程与工具",
-   "l3": "专用结果 UI"
-  },
-  "QDR.M05.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "执行过程与工具",
-   "l3": "工具详情与结果图片"
-  },
-  "QDR.A01.changes.created": {
-   "l1": "新任务（含会话面）",
-   "l2": "文件变更与产出物",
-   "l3": "文件变更摘要与 Diff"
-  },
-  "QDR.A01.diff.created": {
-   "l1": "新任务（含会话面）",
-   "l2": "文件变更与产出物",
-   "l3": "文件变更摘要与 Diff"
-  },
-  "QDR.A01.diff.modified": {
-   "l1": "新任务（含会话面）",
-   "l2": "文件变更与产出物",
-   "l3": "文件变更摘要与 Diff"
-  },
-  "QDR.A01.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "文件变更与产出物",
-   "l3": "文件变更摘要与 Diff"
-  },
-  "QDR.A02.output.html": {
-   "l1": "新任务（含会话面）",
-   "l2": "文件变更与产出物",
-   "l3": "输出文件卡"
-  },
-  "QDR.A02.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "文件变更与产出物",
-   "l3": "输出文件卡"
-  },
-  "QDR.P14.preview.html": {
-   "l1": "新任务（含会话面）",
-   "l2": "文件变更与产出物",
-   "l3": "产出物侧栏与内置预览"
-  },
-  "QDR.P14.terminal.entry": {
-   "l1": "新任务（含会话面）",
-   "l2": "工作台与侧面板",
-   "l3": "工作台入口与侧面板"
-  },
-  "QDR.P14.sidepanel.entry": {
-   "l1": "新任务（含会话面）",
-   "l2": "工作台与侧面板",
-   "l3": "工作台入口与侧面板"
-  },
-  "QDR.P14.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "工作台与侧面板",
-   "l3": "工作台入口与侧面板"
-  },
-  "QDR.P15.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "工作台与侧面板",
-   "l3": "侧聊与多窗格"
-  },
-  "QDR.P16.review.summary": {
-   "l1": "新任务（含会话面）",
-   "l2": "任务监控",
-   "l3": "本轮回顾卡"
-  },
-  "QDR.P16.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "任务监控",
-   "l3": "任务监控面板与计划步骤"
-  },
-  "QDR.OBS01.usage.open": {
-   "l1": "新任务（含会话面）",
-   "l2": "用量与额度",
-   "l3": "普通用量浮层"
-  },
-  "QDR.P13.create.empty": {
-   "l1": "工作区",
-   "l2": "工作区接入与创建",
-   "l3": "接入已有目录表单（空态 / 已选目录 + 图标颜色预览）"
-  },
-  "QDR.P13.create.ready": {
-   "l1": "工作区",
-   "l2": "工作区接入与创建",
-   "l3": "接入已有目录表单（空态 / 已选目录 + 图标颜色预览）"
-  },
-  "QDR.P13.scope.unexpanded": {
-   "l1": "工作区",
-   "l2": "工作区登记管理",
-   "l3": "工作区编辑与远端工作区（组内未展开）"
-  },
-  "QDR.P07.scope.unexpanded": {
-   "l1": "工作区",
-   "l2": "工作发现与协作",
-   "l3": "项目与 Issue"
-  },
-  "QDR.P08.scope.unexpanded": {
-   "l1": "工作区",
-   "l2": "工作发现与协作",
-   "l3": "讨论及参与者"
-  },
-  "QDR.P09.scope.unexpanded": {
-   "l1": "工作区",
-   "l2": "工作发现与协作",
-   "l3": "我的工作、待处理、澄清、动态"
-  },
-  "QDR.P04.installed.plugins.empty": {
-   "l1": "扩展",
-   "l2": "扩展管理（已安装项）",
-   "l3": "已安装插件列表与计数"
-  },
-  "QDR.P04.installed.skills.empty": {
-   "l1": "扩展",
-   "l2": "扩展管理（已安装项）",
-   "l3": "技能/连接器/智能体数据区"
-  },
-  "QDR.P04.installed.connectors.empty": {
-   "l1": "扩展",
-   "l2": "扩展管理（已安装项）",
-   "l3": "技能/连接器/智能体数据区"
-  },
-  "QDR.P04.installed.agents.empty": {
-   "l1": "扩展",
-   "l2": "扩展管理（已安装项）",
-   "l3": "技能/连接器/智能体数据区"
-  },
-  "QDR.P04.installed.plugins.add.open": {
-   "l1": "扩展",
-   "l2": "扩展管理（已安装项）",
-   "l3": "添加菜单（插件/技能）"
-  },
-  "QDR.P04.installed.skills.add.open": {
-   "l1": "扩展",
-   "l2": "扩展管理（已安装项）",
-   "l3": "添加菜单（插件/技能）"
-  },
-  "QDR.P04.market.skills.default": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "市场外壳与类型切换"
-  },
-  "QDR.P04.market.plugins.default": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "市场外壳与类型切换"
-  },
-  "QDR.P04.market.connectors.default": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "市场外壳与类型切换"
-  },
-  "QDR.P04.market.skills.featured": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "分类与排序"
-  },
-  "QDR.P04.market.skills.latest": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "分类与排序"
-  },
-  "QDR.P04.market.skills.search.match": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "市场搜索"
-  },
-  "QDR.P04.market.skills.search.empty": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "市场搜索"
-  },
-  "QDR.P04.market.plugins.ppt.detail": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "插件详情页"
-  },
-  "QDR.P04.market.plugins.superpowers.detail": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "插件详情页"
-  },
-  "QDR.P04.market.plugins.superpowers.expanded": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "插件详情页"
-  },
-  "QDR.P04.market.plugins.context7.detail": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "插件详情页"
-  },
-  "QDR.P04.market.skills.deep-research.detail": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "技能与连接器详情页"
-  },
-  "QDR.P04.market.connectors.github.detail": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "技能与连接器详情页"
-  },
-  "QDR.P04.market.connectors.context7.error": {
-   "l1": "扩展",
-   "l2": "扩展市场",
-   "l3": "技能与连接器详情页"
-  },
-  "QDR.P04.scope.unexpanded": {
-   "l1": "扩展",
-   "l2": "未展开组范围",
-   "l3": "P04 组范围伞行"
-  },
-  "QDR.P05.scope.unexpanded": {
-   "l1": "扩展",
-   "l2": "未展开组范围",
-   "l3": "插件页面与插件设置页"
-  },
-  "QDR.O09.scope.unexpanded": {
-   "l1": "扩展",
-   "l2": "未展开组范围",
-   "l3": "扩展深链安装确认"
-  },
-  "QDR.P06.scope.unexpanded": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "设置框架与导航",
-   "l3": "设置总入口与子页范围"
-  },
-  "QDR.P06.settings.appearance.default": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "外观与显示",
-   "l3": "颜色模式与界面密度"
-  },
-  "QDR.P06.settings.appearance.color-mode.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "外观与显示",
-   "l3": "颜色模式与界面密度"
-  },
-  "QDR.P06.settings.appearance.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "外观与显示",
-   "l3": "颜色模式与界面密度"
-  },
-  "QDR.P06.settings.appearance.terminal-theme.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "外观与显示",
-   "l3": "终端主题"
-  },
-  "QDR.P06.settings.appearance.language.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "外观与显示",
-   "l3": "语言"
-  },
-  "QDR.P06.settings.appearance.font-style.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "外观与显示",
-   "l3": "字体风格"
-  },
-  "QDR.P06.settings.appearance.content-width.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "外观与显示",
-   "l3": "内容宽度"
-  },
-  "QDR.P06.settings.appearance.file-icons.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "外观与显示",
-   "l3": "文件图标与图标外观"
-  },
-  "QDR.P06.settings.appearance.icon-appearance.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "外观与显示",
-   "l3": "文件图标与图标外观"
-  },
-  "QDR.P06.settings.profile.default": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "个人资料",
-   "l3": "身份状态与登录退出"
-  },
-  "QDR.P06.settings.profile.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "个人资料",
-   "l3": "身份状态与登录退出"
-  },
-  "QDR.P06.settings.general.default": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "常规设置",
-   "l3": "任务与工具／通知／隐私／托盘与菜单栏"
-  },
-  "QDR.P06.settings.general.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "常规设置",
-   "l3": "任务与工具／通知／隐私／托盘与菜单栏"
-  },
-  "QDR.P06.settings.mode.default": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "模式配置",
-   "l3": "编程与通用模式设置项"
-  },
-  "QDR.P06.settings.mode.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "模式配置",
-   "l3": "编程与通用模式设置项"
-  },
-  "QDR.P06.settings.task-monitor.default": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "任务监控（设置）",
-   "l3": "展示方式／进度与上下文／执行活动／结果与来源／辅助入口"
-  },
-  "QDR.P06.settings.task-monitor.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "任务监控（设置）",
-   "l3": "展示方式／进度与上下文／执行活动／结果与来源／辅助入口"
-  },
-  "QDR.P06.settings.shortcuts.default": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "快捷键设置",
-   "l3": "命令目录与分组"
-  },
-  "QDR.P06.settings.shortcuts.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "快捷键设置",
-   "l3": "命令目录与分组"
-  },
-  "QDR.P06.settings.shortcuts.search.voice": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "快捷键设置",
-   "l3": "本地搜索与无结果"
-  },
-  "QDR.P06.settings.shortcuts.search.empty": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "快捷键设置",
-   "l3": "本地搜索与无结果"
-  },
-  "QDR.P06.settings.shortcuts.send-menu.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "快捷键设置",
-   "l3": "发送键菜单与修改弹窗"
-  },
-  "QDR.P06.settings.shortcuts.edit.settings": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "快捷键设置",
-   "l3": "发送键菜单与修改弹窗"
-  },
-  "QDR.P06.settings.voice.default": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "语音设置",
-   "l3": "语音页结构"
-  },
-  "QDR.P06.settings.voice.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "语音设置",
-   "l3": "语音页结构"
-  },
-  "QDR.P06.settings.voice.input-device.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "语音设置",
-   "l3": "输入设备"
-  },
-  "QDR.P06.settings.voice.word.draft": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "语音设置",
-   "l3": "常用词纠正"
-  },
-  "QDR.P06.settings.voice.shortcut.edit": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "语音设置",
-   "l3": "实时语音（快捷键/音色/语速）"
-  },
-  "QDR.P06.settings.voice.tone.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "语音设置",
-   "l3": "实时语音（快捷键/音色/语速）"
-  },
-  "QDR.P06.settings.voice.speed.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "语音设置",
-   "l3": "实时语音（快捷键/音色/语速）"
-  },
-  "QDR.P06.settings.voice.duration.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "语音设置",
-   "l3": "录音纪要"
-  },
-  "QDR.P06.settings.models.default": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "模型与凭证",
-   "l3": "自定义模型列表"
-  },
-  "QDR.P06.settings.models.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "模型与凭证",
-   "l3": "自定义模型列表"
-  },
-  "QDR.P06.settings.models.add.default": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "模型与凭证",
-   "l3": "添加与编辑模型表单"
-  },
-  "QDR.P06.settings.models.provider.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "模型与凭证",
-   "l3": "添加与编辑模型表单"
-  },
-  "QDR.P06.settings.models.deepseek.type.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "模型与凭证",
-   "l3": "添加与编辑模型表单"
-  },
-  "QDR.P06.settings.models.add.openai-compatible": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "模型与凭证",
-   "l3": "添加与编辑模型表单"
-  },
-  "QDR.P06.settings.models.openai-compatible.api-type.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "模型与凭证",
-   "l3": "添加与编辑模型表单"
-  },
-  "QDR.P06.settings.models.add.anthropic-compatible": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "模型与凭证",
-   "l3": "添加与编辑模型表单"
-  },
-  "QDR.P06.settings.models.add.deepseek": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "模型与凭证",
-   "l3": "DeepSeek 官方供应商"
-  },
-  "QDR.P06.settings.models.deepseek.models.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "模型与凭证",
-   "l3": "DeepSeek 官方供应商"
-  },
-  "QDR.P06.settings.models.discard.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "模型与凭证",
-   "l3": "放弃未保存配置"
-  },
-  "QDR.P06.settings.mobile.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "移动端设置",
-   "l3": "移动端页与远程控制开关"
-  },
-  "QDR.P06.settings.mobile.partial": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "移动端设置",
-   "l3": "移动端页与远程控制开关"
-  },
-  "QDR.P06.settings.extensions.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "扩展管理",
-   "l3": "已安装扩展空态"
-  },
-  "QDR.P06.settings.pet.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "个人类占位子页",
-   "l3": "桌面宠物"
-  },
-  "QDR.P06.settings.memory.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "个人类占位子页",
-   "l3": "记忆"
-  },
-  "QDR.P06.settings.import.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "个人类占位子页",
-   "l3": "数据导入"
-  },
-  "QDR.P06.settings.hooks.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "集成类占位子页",
-   "l3": "钩子"
-  },
-  "QDR.P06.settings.computer-control.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "集成类占位子页",
-   "l3": "电脑操控"
-  },
-  "QDR.P06.settings.git.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "编码类占位子页",
-   "l3": "Git"
-  },
-  "QDR.P06.settings.worktrees.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "编码类占位子页",
-   "l3": "Worktrees"
-  },
-  "QDR.P06.settings.workspace-index.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "编码类占位子页",
-   "l3": "工作区索引"
-  },
-  "QDR.P06.settings.connections.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "编码类占位子页",
-   "l3": "连接"
-  },
-  "QDR.P06.settings.security.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "编码类占位子页",
-   "l3": "安全"
-  },
-  "QDR.P06.settings.archived-tasks.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "归档与其他子页",
-   "l3": "已归档"
-  },
-  "QDR.P06.settings.experiments.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "归档与其他子页",
-   "l3": "实验功能"
-  },
-  "QDR.P06.settings.network.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "归档与其他子页",
-   "l3": "网络"
-  },
-  "QDR.P06.settings.playground.entry": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "归档与其他子页",
-   "l3": "QQQ 游乐场与新手引导"
-  },
-  "QDR.P17.scope.unexpanded": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "归档与其他子页",
-   "l3": "QQQ 游乐场与新手引导"
-  },
-  "QDR.OBS04.user.menu.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "账号菜单与快捷外观",
-   "l3": "用户菜单展开与账号动作"
-  },
-  "QDR.OBS04.appearance.menu.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "账号菜单与快捷外观",
-   "l3": "快捷外观四项"
-  },
-  "QDR.OBS04.appearance.language.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "账号菜单与快捷外观",
-   "l3": "快捷外观四项"
-  },
-  "QDR.OBS04.appearance.color-mode.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "账号菜单与快捷外观",
-   "l3": "快捷外观四项"
-  },
-  "QDR.OBS04.appearance.font-style.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "账号菜单与快捷外观",
-   "l3": "快捷外观四项"
-  },
-  "QDR.OBS04.appearance.content-width.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "账号菜单与快捷外观",
-   "l3": "快捷外观四项"
-  },
-  "QDR.OBS04.appearance.theme.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "账号菜单与快捷外观",
-   "l3": "未采纳的三项"
-  },
-  "QDR.OBS04.appearance.text-size.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "账号菜单与快捷外观",
-   "l3": "未采纳的三项"
-  },
-  "QDR.OBS04.appearance.ui-scale.open": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "账号菜单与快捷外观",
-   "l3": "未采纳的三项"
-  },
-  "QDR.O13.scope.unexpanded": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "全局登录与关于入口",
-   "l3": "登录／组织域名／反馈／关于／架构提示"
-  },
-  "QDR.O14.scope.unexpanded": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "退出与更新提示",
-   "l3": "退出／更新运行与未保存提示"
-  },
-  "QDR.S12.scope.unexpanded": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "全局错误与恢复面",
-   "l3": "额度／模型／许可证／网络错误"
-  },
-  "QDR.S13.scope.unexpanded": {
-   "l1": "账号与设置 + 全局面",
-   "l2": "全局错误与恢复面",
-   "l3": "分区错误与局部恢复"
-  },
-  "QDR.O10.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "图片预览与生成图（未展开）"
-  },
-  "QDR.O11.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "Mermaid 全屏与链接预览（未展开）"
-  },
-  "QDR.O12.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "编辑重发与 Issue 执行记录（未展开）"
-  },
-  "QDR.S03.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "澄清与排队",
-   "l3": "外部授权等待（未展开）"
-  },
-  "QDR.S04.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "澄清与排队",
-   "l3": "计划预览与确认（未展开）"
-  },
-  "QDR.S05.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "澄清与排队",
-   "l3": "模型排队与重试（未展开）"
-  },
-  "QDR.S06.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "执行过程与工具",
-   "l3": "执行步骤与阻塞步骤（未展开）"
-  },
-  "QDR.S07.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "澄清与排队",
-   "l3": "运行时追加输入（未展开）"
-  },
-  "QDR.S09.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "工作台与侧面板",
-   "l3": "后台 Agent 与侧聊（未展开）"
-  },
-  "QDR.S11.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "会话消息流",
-   "l3": "工作区失效与历史缺失（未展开）"
-  },
-  "QDR.A03.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "文件变更与产出物",
-   "l3": "表格/文档/缩略图预览（未展开）"
-  },
-  "QDR.A04.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "文件变更与产出物",
-   "l3": "HTML/文本/图片产物（未展开）"
-  },
-  "QDR.A05.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "文件变更与产出物",
-   "l3": "产物版本与运行槽（未展开）"
-  },
-  "QDR.A06.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "文件变更与产出物",
-   "l3": "语音讨论摘要（未展开）"
-  },
-  "QDR.P12.scope.unexpanded": {
-   "l1": "新任务（含会话面）",
-   "l2": "文件变更与产出物",
-   "l3": "产物独立预览窗口（未展开）"
-  }
- }
 }
