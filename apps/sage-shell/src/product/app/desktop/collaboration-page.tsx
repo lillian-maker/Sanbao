@@ -325,6 +325,9 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
   const [draftSummary, setDraftSummary] = useState('')
   const [draftProject, setDraftProject] = useState<string | null>(null)
   const [draftKind, setDraftKind] = useState<WorkItemKind>('needs')
+  // meta 是源工作台那一行的上下文（「今天 · 设计评审」）。列表与搜索都读它，
+  // 没有输入就等于每一条都画成「—」，而搜索那一维永远搜不到东西。
+  const [draftMeta, setDraftMeta] = useState('')
 
   const projects = readoutCollaboration?.state === 'read' ? readoutCollaboration.projects : []
   const discussions = readoutCollaboration?.state === 'read' ? readoutCollaboration.discussions : []
@@ -346,6 +349,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
     setDraftSummary('')
     setDraftProject(null)
     setDraftKind('needs')
+    setDraftMeta('')
   }
 
   const submitDraft = async (): Promise<void> => {
@@ -363,6 +367,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
         title,
         workItemKind: draftKind,
         ...(draftSummary.trim() === '' ? {} : { summary: draftSummary.trim() }),
+        ...(draftMeta.trim() === '' ? {} : { meta: draftMeta.trim() }),
       })
       : section === 'discussions'
       ? await postDesktopCollaboration({
@@ -394,6 +399,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
     setView('list')
     setDraftTitle('')
     setDraftSummary('')
+    setDraftMeta('')
     onChanged?.()
   }
 
@@ -433,7 +439,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
           onChange={(event) => setQuery(event.target.value)} />
         {section === 'my-work'
           ? <button type="button" className="primary-button" aria-label="新建工作项"
-            onClick={() => { setDraftTitle(''); setDraftSummary(''); setDraftKind('needs'); setView('draft'); setSubmit({ kind: 'idle' }) }}>
+            onClick={() => { setDraftTitle(''); setDraftSummary(''); setDraftKind('needs'); setDraftMeta(''); setView('draft'); setSubmit({ kind: 'idle' }) }}>
             <Icon name="plus" size={13} />新建工作项
           </button>
           : null}
@@ -477,6 +483,10 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
               {WORK_ITEM_KINDS.map((kind) => <option key={kind} value={kind}>{WORK_ITEM_KIND_LABEL[kind]}</option>)}
             </select>
           </label>
+          : null}
+        {section === 'my-work'
+          ? <input aria-label="上下文" placeholder="上下文（可留空，例如：今天 · 设计评审）" value={draftMeta} maxLength={200}
+            onChange={(event) => setDraftMeta(event.target.value)} />
           : null}
         <textarea aria-label="摘要" placeholder="摘要（可留空）" value={draftSummary} maxLength={2000}
           onChange={(event) => setDraftSummary(event.target.value)} />

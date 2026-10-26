@@ -381,4 +381,42 @@ describe('CollaborationPage — discussion section (QDR.P08)', () => {
     expect(text(container)).toContain('提交被拒绝（duplicate-id）')
     expect((byLabel(container, '标题') as HTMLInputElement).value).toBe('澄清：本地范围')
   })
+
+  it('sends the context line when one is typed, so the row is not a permanent dash', async () => {
+    // Live run caught this: without a meta input every work item rendered '—' in the context
+    // slot, and the search dimension that reads meta could never match anything.
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({ state: 'saved', entity: 'work-item', id: 'work-item-y', workItemKind: 'needs', savedAt: '2026-10-25T08:00:00.000Z' }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    ))
+    vi.stubGlobal('fetch', fetchMock)
+    const container = await mount(read([], []))
+    await click(byLabel(container, '我的工作')!)
+    await click(byLabel(container, '新建工作项')!)
+    await typeInto(byLabel(container, '标题') as HTMLInputElement, '审阅：侧聊')
+    await typeInto(byLabel(container, '上下文') as HTMLInputElement, '今天 · 设计评审')
+    await click(byLabel(container, '提交')!)
+
+    const call = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    const sent = JSON.parse(String(call[1].body)) as Record<string, unknown>
+    expect(sent.meta).toBe('今天 · 设计评审')
+  })
+
+  it('omits meta entirely when the context line is left empty', async () => {
+    const fetchMock = vi.fn(async () => new Response(
+      JSON.stringify({ state: 'saved', entity: 'work-item', id: 'work-item-z', workItemKind: 'needs', savedAt: '2026-10-25T08:00:00.000Z' }),
+      { status: 200, headers: { 'content-type': 'application/json' } },
+    ))
+    vi.stubGlobal('fetch', fetchMock)
+    const container = await mount(read([], []))
+    await click(byLabel(container, '我的工作')!)
+    await click(byLabel(container, '新建工作项')!)
+    await typeInto(byLabel(container, '标题') as HTMLInputElement, '审阅：侧聊')
+    await click(byLabel(container, '提交')!)
+
+    const call = fetchMock.mock.calls[0] as unknown as [string, RequestInit]
+    const sent = JSON.parse(String(call[1].body)) as Record<string, unknown>
+    // Absent, not an empty string: the parser rejects a meta key carrying nothing meaningful.
+    expect('meta' in sent).toBe(false)
+  })
 })
