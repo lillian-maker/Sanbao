@@ -563,6 +563,10 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .collaboration-row-main .collaboration-status.waiting { color: var(--sage-warning); }
 .sage-desktop .collaboration-row-main .collaboration-status.done { color: var(--sage-quaternary); }
 .sage-desktop .collaboration-row-main .collaboration-meta { grid-area: meta; font-size: 11px; color: var(--sage-faint); overflow-wrap: anywhere; }
+/* A run's output is a <pre>, and a <pre> defaults to white-space:pre — model output is one long
+   line, so the detail pane scrolled sideways (measured 1302px of content in a 740px pane on
+   2026-10-27). Wrap and break instead: the record is for reading, not for copying a fixed layout. */
+.sage-desktop .collaboration-run-output { margin: 0; padding: 8px 10px; border: 0; border-radius: var(--sage-radius); background: var(--sage-raised); white-space: pre-wrap; overflow-wrap: anywhere; word-break: break-word; font-size: 12px; max-height: 320px; overflow-y: auto; }
 /* The three data states must look different, not just read differently: an empty list is a card
    with nothing in it, "not read yet" is a neutral placeholder, and "store unavailable" is an alert.
    Before 2026-10-26 the unavailable state wore the empty-card dashed skin and read as "no data". */

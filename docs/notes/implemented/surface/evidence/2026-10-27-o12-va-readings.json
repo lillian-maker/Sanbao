@@ -1,0 +1,64 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.va.evidence-pack.v1",
+  "passed": true,
+  "producedAt": "2026-10-27T09:20:00.000Z",
+  "subject": "QDR.O12 run history (list / detail) inside the collaboration surface",
+  "screenshotDir": "assets/sage-reference/screenshots/2026-10-27-o12-va",
+  "screenshots": [
+    "01-list-1440-light.png",
+    "02-detail-1440-light.png"
+  ],
+  "environment": {
+    "mode": "SAGE_TRIAL_MODE=1, unpackaged Electron from apps/sage-shell",
+    "root": "fresh canonical data root under $TMPDIR/opencode/sage-o12b, mode 0700",
+    "workspace": "separate directory via SAGE_TRIAL_WORKSPACE",
+    "driver": "CDP on 127.0.0.1:9222, PID ownership confirmed after restart (Electron 7482)",
+    "viewport": "Emulation.setDeviceMetricsOverride 1440x900; Browser domain is not available on a page-level socket, so the real window was not resized"
+  },
+  "data": {
+    "source": "real turn, not a fixture",
+    "runSeq": 4,
+    "turn": 1,
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "endReason": "completed",
+    "messages": 5,
+    "endSeq": 23,
+    "route": "POST /.sage/session/history {action:'list'}",
+    "turnProcess": { "durationMs": 5248, "iterations": 2, "retries": 0 },
+    "outputPreview": "**第一步先把异常落实到具体单据上**：调出该订单的下单时间、支付状态、履约与发货状态以及实付金额，确认这个异常是真实的，并排除重复单、测试单和状态同步延迟造成的误判。"
+  },
+  "readings": [
+    {
+      "label": "list-1440",
+      "sectionScrollWidth": 740,
+      "sectionClientWidth": 740,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "hasOutputPre": false,
+      "hasBackControl": false,
+      "visibleText": "执行记录 第 4 次运行 deepseek-official/deepseek-flash · 已完成 · 5 条消息 执行记录（当前事项的会话）"
+    },
+    {
+      "label": "detail-1440",
+      "sectionScrollWidth": 740,
+      "sectionClientWidth": 740,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440,
+      "hasOutputPre": true,
+      "outputPreScrollWidth": 695,
+      "outputPreClientWidth": 695,
+      "hasBackControl": true,
+      "visibleText": "第 4 次运行 deepseek-official/deepseek-flash · 已完成 + model output原文 + 返回执行记录"
+    }
+  ],
+  "notes": [
+    "三处宽度相等证明无横向溢出：section 740=740、pre 695=695、document 1440=1440。修复前详情 section 是 1302/740——模型输出是一整行，<pre> 默认 white-space:pre 不折行。",
+    "结局措辞只有一个家 runOutcomeLabel：列表与详情都读它。真机曾出现列表说「已完成」而详情说「结局：completed」。",
+    "执行记录区没有筛选维度，也没有可重置的东西：筛选行与「重置筛选」在该 section 均不渲染（已用真机 DOM 复核，两者都不在按钮清单里）。",
+    "面板挂载时不自动读；未点击「读取执行记录」前显示「尚未读取执行记录——历史需要显式读取，不在此处断言有没有」。",
+    "运行是「当前激活事项的会话」的记录，不假装某次运行属于某条 Issue：IssueRecord 只有 issueId/projectId/title/summary/status，SessionHistoryRunView 只有 runSeq/turn/provider/model/endSeq/endReason/messages，没有字段把两者连起来。",
+    "上下文激活是内存态：重启 Electron 后必须重新 context/select，否则 matter 维 provider 全部短路，面板读不到运行。"
+  ]
+}

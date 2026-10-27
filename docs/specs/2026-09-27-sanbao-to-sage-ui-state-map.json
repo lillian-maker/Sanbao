@@ -5,26 +5,26 @@
   "source": {
     "repository": "zjgulai/sanbao_ui",
     "branch": "main",
-    "commit": "879f1f14d42f0d704095aa434aca545483541743",
+    "commit": "31c438a21d60f510cc5df49ece782a8f66dcd95d",
     "runtimeDependencyAllowed": false,
     "catalog": {
       "path": "src/catalog-data.json",
-      "sha256": "369f9a739e55e43762a87e15cd7b2df9b949e2ebea575aee08e89d15fed9a568",
-      "normalizedRowsSha256": "39d6dd3dd38ad7386fd7d887f1b0b273028c713717f19d0d9c7a11bffa153aa9",
-      "stateIdsSha256": "309537b906d219413ee181aaa29dfb2fc74834eb1912a894406b2807073d3b49",
+      "sha256": "b39a939e37f64237ab9723ab355adac578d13a07b6b2cef7bed1844318cedb71",
+      "normalizedRowsSha256": "5d9037f0711296e9f7f950174639f4887c610e00d2521b68a9e64c9b423e34de",
+      "stateIdsSha256": "357b3c870922352ad6357cb7e99b56abde9466ff85d708a055ed2b81602687c5",
       "groups": 59,
-      "states": 213,
+      "states": 215,
       "sourceKinds": {
-        "observed": 123,
         "entry-observed": 28,
+        "observed": 132,
         "static-only": 55
       }
     },
     "prototypeLedger": {
       "path": "evidence/wiring/ledger.csv",
-      "sha256": "bf56db34f9cb0a96d919a5780035f21071f5939dde79e3b964c4b049d42bfa8f",
-      "normalizedRowsSha256": "04e883994cff162113afa101976fa5aa41370123ea1efd97916924ae4eec839f",
-      "rows": 213
+      "sha256": "35927b77be0bcb73a4021edec67478226973a4d461311f504104b092c22cc10a",
+      "normalizedRowsSha256": "839fa2382ac26cb881cf32fde6648b8bd6dcd81548f0de36baba638bc9ed9396",
+      "rows": 215
     }
   },
   "migration": {
@@ -53,14 +53,14 @@
     ]
   },
   "summary": {
-    "rows": 213,
+    "rows": 215,
     "sourceKinds": {
       "entry-observed": 28,
-      "observed": 130,
+      "observed": 132,
       "static-only": 55
     },
     "sourceImplementedFlags": {
-      "false": 213
+      "false": 215
     },
     "prototype": {
       "rawStatus": {
@@ -70,7 +70,7 @@
         "n/a(local)": 2,
         "n/a(product-face-absent)": 2,
         "n/a(research-only)": 7,
-        "wired(read)": 43,
+        "wired(read)": 45,
         "wired(read+entry)": 1,
         "wired(read+write)": 6,
         "wired(write)": 1
@@ -78,18 +78,18 @@
       "normalizedStatus": {
         "honest-unwired": 55,
         "prototype-entry-verified": 2,
-        "prototype-host-wired": 51,
+        "prototype-host-wired": 53,
         "prototype-not-applicable": 105
       }
     },
     "legacyReview": {
       "reviewStatus": {
-        "default-unreviewed": 198,
+        "default-unreviewed": 200,
         "explicit": 15
       },
       "disposition": {
         "adapt": 13,
-        "defer": 200
+        "defer": 202
       }
     },
     "delivery": {
@@ -98,7 +98,7 @@
         "T03": 8,
         "T06": 16,
         "T07": 8,
-        "T08": 7,
+        "T08": 9,
         "T09": 18,
         "T10": 58,
         "T11": 3,
@@ -107,38 +107,38 @@
       },
       "applicability": {
         "not-applicable": 3,
-        "required": 155,
+        "required": 157,
         "unreviewed": 55
       },
       "ui": {
         "not-applicable": 3,
         "pending": 33,
-        "verified": 177
+        "verified": 179
       },
       "applicationService": {
         "blocked": 55,
         "not-applicable": 14,
-        "verified": 144
+        "verified": 146
       },
       "hostIntegration": {
-        "not-applicable": 141,
+        "not-applicable": 143,
         "pending": 55,
         "verified": 17
       },
       "electronAcceptance": {
         "not-applicable": 3,
         "pending": 55,
-        "verified": 155
+        "verified": 157
       },
       "visualAcceptance": {
         "not-applicable": 3,
-        "pending": 55,
+        "pending": 57,
         "verified": 155
       },
       "integration": {
         "integrated": 155,
         "not-applicable": 3,
-        "pending": 55
+        "pending": 57
       }
     }
   },
@@ -8895,6 +8895,194 @@
         "blockers": [
           "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=diagram）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.O12.runs.list",
+      "source": {
+        "title": "执行记录列表（按运行列出真实回合）",
+        "groupIds": [
+          "O12"
+        ],
+        "page": "discovery",
+        "variant": "runs-list",
+        "sourceKind": "observed",
+        "trigger": "协作页切到「执行记录」后，需显式点击「读取执行记录」才发请求；读到后按运行列出每一次回合。",
+        "exit": "点击任一行进入运行详情；切到其它 section 离开本区。",
+        "evidence": "Sanbao CollaborationCollectionWorkbench.tsx:220,273-279（IssueRunTranscriptDialog，源自注「不是真实执行日志」）；Sage 实现 apps/sage-shell/src/product/app/desktop/run-history-panel.ts + collaboration-page.tsx runsBody；真实数据源 /.sage/session/history；真机读数 2026-10-27（runSeq 4 / deepseek-official / completed / 4 条消息）",
+        "observationIds": [],
+        "notes": "四条状态各说各话：没读过／没有会话／读不出／真的空。没读过不自动读——没被问过的问题不该看起来有答案。运行是当前激活事项的会话，不假装属于某条 Issue（Issue 与 run 之间没有关联事实）。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "read",
+        "rawStatus": "wired(read)",
+        "normalizedStatus": "prototype-host-wired",
+        "evidence": "apps/sage-shell/src/product/app/desktop/run-history-panel.ts + collaboration-page.tsx runsBody（真机读数 2026-10-27）",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "collaboration",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T08",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
+        "applicability": "required",
+        "ui": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/collaboration-page.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "applicationService": {
+          "status": "verified",
+          "routeRefs": [
+            "POST /.sage/session/history",
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/session-history.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/run-history-panel.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "hostIntegration": {
+          "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该状态的数据来自 Sage 自有本地会话历史（/.sage/session/history 的 durable log），交付路径不触发任何 Host/capability 调用。",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-27-o12-va-readings.json",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "visualAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "integrationStatus": "pending",
+        "blockers": [
+          "owner 尚未对 O12 执行记录做视觉验收（ADR-0379 D3：签字只能由 owner 给）。真机读数与截图已就位：docs/notes/implemented/surface/evidence/2026-10-27-o12-va-readings.json、assets/sage-reference/screenshots/2026-10-27-o12-va/。",
+          "运行是「当前激活事项的会话」的记录，不假装某次运行属于某条 Issue——两者之间没有关联事实。"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.O12.runs.detail",
+      "source": {
+        "title": "执行记录详情（结局与输出原文）",
+        "groupIds": [
+          "O12"
+        ],
+        "page": "discovery",
+        "variant": "runs-detail",
+        "sourceKind": "observed",
+        "trigger": "在记录列表点击任一行进入详情；详情展示运行序号、模型、结局与输出原文。",
+        "exit": "点击「返回执行记录」回到列表。",
+        "evidence": "Sanbao CollaborationCollectionWorkbench.tsx（IssueRunTranscript 的步骤回放）；Sage collaboration-page.tsx runDetailBody + session-family.ts readDesktopRunDetail；真机读数 2026-10-27",
+        "observationIds": [],
+        "notes": "结局措辞只有一个家 runOutcomeLabel，列表与详情共用——真机曾出现列表说「已完成」而详情说「结局：completed」的分裂。输出用 pre 原样展示，不渲染 markdown。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "read",
+        "rawStatus": "wired(read)",
+        "normalizedStatus": "prototype-host-wired",
+        "evidence": "apps/sage-shell/src/product/app/desktop/collaboration-page.tsx runDetailBody + session-family.ts readDesktopRunDetail（真机读数 2026-10-27）",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "collaboration",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T08",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
+        "applicability": "required",
+        "ui": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/collaboration-page.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "applicationService": {
+          "status": "verified",
+          "routeRefs": [
+            "POST /.sage/session/history",
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/session-history.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/run-history-panel.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "hostIntegration": {
+          "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "该状态的数据来自 Sage 自有本地会话历史（/.sage/session/history 的 durable log），交付路径不触发任何 Host/capability 调用。",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-27-o12-va-readings.json",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "visualAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "integrationStatus": "pending",
+        "blockers": [
+          "owner 尚未对 O12 执行记录做视觉验收（ADR-0379 D3：签字只能由 owner 给）。真机读数与截图已就位：docs/notes/implemented/surface/evidence/2026-10-27-o12-va-readings.json、assets/sage-reference/screenshots/2026-10-27-o12-va/。",
+          "运行是「当前激活事项的会话」的记录，不假装某次运行属于某条 Issue——两者之间没有关联事实。"
         ]
       }
     },
