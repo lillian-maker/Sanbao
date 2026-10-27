@@ -18,6 +18,14 @@ import { useState, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
 import {
+  readRunHistory,
+  readRunHistoryDetail,
+  runOutcomeLabel,
+  runSummaryLine,
+  type RunDetailRead,
+  type RunHistoryRead,
+} from './run-history-panel.js'
+import {
   postDesktopCollaboration,
   type DesktopCollaborationDiscussion,
   type DesktopCollaborationProject,
@@ -78,16 +86,19 @@ const FILTER_LABEL: Record<Filter, string> = {
 
 type View = 'list' | 'detail' | 'draft'
 /** 源工作台的 section 维度：项目/Issue 一族、讨论一族、我的工作一族。 */
-type Section = 'projects' | 'discussions' | 'my-work'
+type Section = 'projects' | 'discussions' | 'my-work' | 'runs'
 const SEARCH_LABEL: Record<Section, string> = {
   projects: '搜索项目或 Issue',
   discussions: '搜索讨论',
   'my-work': '搜索我的工作',
+  // Runs are keyed by sequence, not text — this section hides the search box instead.
+  runs: '执行记录不支持搜索',
 }
 const SECTION_LABEL: Record<Section, string> = {
   projects: '项目与 Issue',
   discussions: '讨论',
   'my-work': '我的工作',
+  runs: '执行记录',
 }
 
 /** 提交态：UI 只区分「还没提交」「提交中」「被拒绝」，不猜原因。 */
@@ -308,6 +319,69 @@ function workItemBody(
   </ul>
 }
 
+/** QDR.O12：执行记录。四种「空」各说各话，且没读过不自动读。 */
+function runsBody(read: RunHistoryRead | null, busy: boolean, onRead: () => void, onOpenRun: (runSeq: number) => void): ReactNode {
+  if (read === null) {
+    return <div className="collaboration-pending" role="status">
+      <p className="page-note">尚未读取执行记录——历史需要显式读取，不在此处断言有没有。</p>
+      <button type="button" className="text-button" aria-label="读取执行记录" disabled={busy} onClick={onRead}>
+        {busy ? '读取中…' : '读取执行记录'}
+      </button>
+    </div>
+  }
+  if (read.kind === 'unknown') {
+    return <div className="collaboration-unavailable" role="alert"><p className="page-note">执行记录读取未完成（网络或超时）——这不表示没有历史。</p></div>
+  }
+  if (read.kind === 'no-session') {
+    return <div className="empty-card"><p className="page-note" role="status">这个事项还没有建立会话；发出第一条输入后才有执行记录。</p></div>
+  }
+  if (read.kind === 'refused') {
+    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{`执行记录不可用（${read.code}）`}</p></div>
+  }
+  if (read.runs.length === 0) {
+    return <div className="empty-card"><p className="page-note" role="status">这个会话还没有执行过的运行。</p></div>
+  }
+  return <ul className="collaboration-list" aria-label="执行记录列表">
+    {read.runs.map((run) => <li key={run.runSeq} className="collaboration-row">
+      <button type="button" className="collaboration-row-main" onClick={() => { onOpenRun(run.runSeq) }}>
+        <strong>{`第 ${String(run.runSeq)} 次运行`}</strong>
+        <span>{runSummaryLine(run).replace(/^第 \d+ 次运行 · /u, '')}</span>
+      </button>
+    </li>)}
+  </ul>
+}
+
+/** 一次运行的详情。没读到时说「正在读」，读不出时说读不出，不拿空详情冒充。 */
+function runDetailBody(read: RunDetailRead | null, runSeq: number, onBack: () => void): ReactNode {
+  if (read === null) {
+    return <div className="collaboration-pending" role="status"><p className="page-note">{`正在读取第 ${String(runSeq)} 次运行…`}</p></div>
+  }
+  if (read.kind === 'unknown') {
+    return <div className="collaboration-unavailable" role="alert"><p className="page-note">这次运行的详情读取未完成（网络或超时）——不据此断言内容。</p></div>
+  }
+  if (read.kind === 'no-session') {
+    return <div className="empty-card"><p className="page-note" role="status">这个事项还没有建立会话。</p></div>
+  }
+  if (read.kind === 'missing') {
+    return <div className="empty-card"><p className="page-note" role="status">{`找不到第 ${String(runSeq)} 次运行（${read.code}）。`}</p></div>
+  }
+  if (read.kind === 'refused') {
+    return <div className="collaboration-unavailable" role="alert"><p className="page-note">{`运行详情不可用（${read.code}）`}</p></div>
+  }
+  const detail = read.detail
+  return <section className="collaboration-detail" aria-label="运行详情">
+    <strong>{`第 ${String(detail.runSeq)} 次运行`}</strong>
+    <p className="page-note" role="status">{detail.provider === null || detail.model === null
+      ? '未记录模型'
+      : `${detail.provider}/${detail.model}`}{` · ${runOutcomeLabel(detail.endReason)}`}</p>
+    {detail.errorCode === null ? null : <p className="page-note">{`错误：${detail.errorCode}${detail.errorMessage === null ? '' : ` · ${detail.errorMessage}`}`}</p>}
+    {detail.outputPreview === null
+      ? <p className="page-note" role="status">这次运行没有留下输出。</p>
+      : <pre className="collaboration-run-output">{detail.outputPreview}{detail.outputTruncated ? '\n…（已截断）' : ''}</pre>}
+    <button type="button" className="text-button" aria-label="返回执行记录" onClick={onBack}>返回执行记录</button>
+  </section>
+}
+
 export function CollaborationPage({ readoutCollaboration, onChanged }: {
   readonly readoutCollaboration?: DesktopReadoutCollaboration
   /** 写成功后重读 `/.sage/state`。receipt 不是投影。 */
@@ -325,6 +399,12 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
   const [draftSummary, setDraftSummary] = useState('')
   const [draftProject, setDraftProject] = useState<string | null>(null)
   const [draftKind, setDraftKind] = useState<WorkItemKind>('needs')
+  // QDR.O12: execution records. `null` = not read yet, which is NOT the same as "no runs" — the
+  // section reads only when asked, so an unasked question never looks answered.
+  const [runsRead, setRunsRead] = useState<RunHistoryRead | null>(null)
+  const [runsBusy, setRunsBusy] = useState(false)
+  const [openRunSeq, setOpenRunSeq] = useState<number | null>(null)
+  const [runDetail, setRunDetail] = useState<RunDetailRead | null>(null)
   // meta 是源工作台那一行的上下文（「今天 · 设计评审」）。列表与搜索都读它，
   // 没有输入就等于每一条都画成「—」，而搜索那一维永远搜不到东西。
   const [draftMeta, setDraftMeta] = useState('')
@@ -406,7 +486,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
   return <section className="collaboration-page" aria-label="协作">
     <div className="collaboration-topbar">
       <div className="page-tabs" role="tablist" aria-label="对象类型">
-        {(['projects', 'discussions', 'my-work'] as const).map((value) => <button key={value} type="button" role="tab"
+        {(['projects', 'discussions', 'my-work', 'runs'] as const).map((value) => <button key={value} type="button" role="tab"
           aria-label={SECTION_LABEL[value]}
           aria-selected={section === value}
           className={section === value ? 'active' : ''}
@@ -414,7 +494,9 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
           {SECTION_LABEL[value]}
         </button>)}
       </div>
-      <div className="page-tabs" role="tablist" aria-label="协作筛选">
+      {/* QDR.O12: execution records have no filter dimension — the row would be four buttons
+          that change nothing. It is omitted rather than rendered inert. */}
+      {section === 'runs' ? null : <div className="page-tabs" role="tablist" aria-label="协作筛选">
         {section === 'projects'
           ? STATUS_ORDER.map((value) => <button key={value} type="button" role="tab"
             aria-label={FILTER_LABEL[value]} aria-selected={filter === value}
@@ -433,10 +515,12 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
             onClick={() => { setWorkItemFilter(value); setView('list'); setSelected(null) }}>
             {WORK_ITEM_FILTER_LABEL[value]}
           </button>)}
-      </div>
+      </div>}
       <div className="collaboration-topbar-tools">
-        <input aria-label={SEARCH_LABEL[section]} placeholder={SEARCH_LABEL[section]} value={query}
-          onChange={(event) => setQuery(event.target.value)} />
+        {section === 'runs'
+          ? null
+          : <input aria-label={SEARCH_LABEL[section]} placeholder={SEARCH_LABEL[section]} value={query}
+            onChange={(event) => setQuery(event.target.value)} />}
         {section === 'my-work'
           ? <button type="button" className="primary-button" aria-label="新建工作项"
             onClick={() => { setDraftTitle(''); setDraftSummary(''); setDraftKind('needs'); setDraftMeta(''); setView('draft'); setSubmit({ kind: 'idle' }) }}>
@@ -499,6 +583,17 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
           disabled={submit.kind === 'busy' || draftTitle.trim() === ''}
           onClick={() => { void submitDraft() }}>{submit.kind === 'busy' ? '提交中…' : '提交'}</button>
       </section>
+      : section === 'runs'
+        ? (openRunSeq === null
+          ? runsBody(runsRead, runsBusy, () => {
+            setRunsBusy(true)
+            void readRunHistory().then((read) => { setRunsRead(read); setRunsBusy(false) })
+          }, (runSeq) => {
+            setOpenRunSeq(runSeq)
+            setRunDetail(null)
+            void readRunHistoryDetail(runSeq).then(setRunDetail)
+          })
+          : runDetailBody(runDetail, openRunSeq, () => { setOpenRunSeq(null); setRunDetail(null) }))
       : section === 'my-work'
         ? workItemBody(readoutCollaboration, view, workItemFilter, query, selected, (id) => {
           setSelected({ kind: 'work-item', id })
@@ -516,7 +611,9 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
 
     {view === 'list' && readoutCollaboration?.state === 'read'
       ? <p className="page-note" role="status">
-        {section === 'my-work'
+        {section === 'runs'
+          ? `执行记录（当前事项的会话）`
+          : section === 'my-work'
           ? `本地工作项共 ${readoutCollaboration.workItems.length} 条`
           : section === 'discussions'
           ? `本地讨论 ${readoutCollaboration.discussions.length} 条`
@@ -525,7 +622,9 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
       : null}
     {/* 重置筛选 只在「有筛选可重置」时出现。存储不可用或还没读取时，重置筛选既无效又误导：
         它暗示当前无结果与筛选有关，而实际是读不到。 */}
-    {view === 'detail' || (view === 'list' && readoutCollaboration?.state === 'read')
+    {/* QDR.O12: the records section has neither a filter nor a search, so a reset control here
+        would imply a filter it does not have. */}
+    {section !== 'runs' && (view === 'detail' || (view === 'list' && readoutCollaboration?.state === 'read'))
       ? <button type="button" className="text-button" aria-label="重置筛选" onClick={reset}>重置筛选</button>
       : null}
   </section>

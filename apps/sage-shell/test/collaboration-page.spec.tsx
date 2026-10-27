@@ -441,4 +441,81 @@ describe('CollaborationPage — discussion section (QDR.P08)', () => {
     // The number that is still on screen must announce itself as a total, not a filtered count.
     expect(text(container)).toContain('本地工作项共 1 条')
   })
+
+  it('renders the execution-records tab unread at first, never claiming there are none', async () => {
+    // QDR.O12: an unasked question must not look answered.
+    const container = await mount(read([], []))
+    await click(byLabel(container, '执行记录')!)
+    expect(text(container)).toContain('尚未读取执行记录')
+    // The negative: it must not claim emptiness before any read happened.
+    expect(text(container)).not.toContain('这个会话还没有执行过的运行')
+  })
+
+  it('reads a real run list on demand and names each run by what it did', async () => {
+    const container = await mount(read([], []))
+    await click(byLabel(container, '执行记录')!)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({
+      state: 'read',
+      runs: [{ runSeq: 4, turn: 1, provider: 'deepseek-official', model: 'deepseek-flash', endSeq: 18, endReason: 'completed', messages: 4 }],
+      hasMore: false,
+      nextBeforeSeq: null,
+    }), { status: 200, headers: { 'content-type': 'application/json' } })))
+    await click(byLabel(container, '读取执行记录')!)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    const list = byLabel(container, '执行记录列表')
+    expect(list).not.toBeNull()
+    expect(list!.textContent).toContain('第 4 次运行')
+    expect(list!.textContent).toContain('deepseek-official/deepseek-flash')
+    expect(list!.textContent).toContain('已完成')
+  })
+
+  it('says "no session" for a matter that never sent, not "empty history"', async () => {
+    const container = await mount(read([], []))
+    await click(byLabel(container, '执行记录')!)
+    vi.stubGlobal('fetch', vi.fn(async () => new Response(JSON.stringify({ state: 'no-session' }),
+      { status: 200, headers: { 'content-type': 'application/json' } })))
+    await click(byLabel(container, '读取执行记录')!)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(text(container)).toContain('还没有建立会话')
+    // The load-bearing negative: "no session" is not "no runs".
+    expect(text(container)).not.toContain('这个会话还没有执行过的运行')
+  })
+
+  it('does not turn a transport failure into an empty history', async () => {
+    const container = await mount(read([], []))
+    await click(byLabel(container, '执行记录')!)
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network down') }))
+    await click(byLabel(container, '读取执行记录')!)
+    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
+    expect(text(container)).toContain('读取未完成')
+    expect(text(container)).not.toContain('这个会话还没有执行过的运行')
+  })
+
+  it('has no search box in the records section, because runs are keyed by sequence', async () => {
+    const container = await mount(read([], []))
+    await click(byLabel(container, '执行记录')!)
+    expect(byLabel(container, '搜索我的工作')).toBeNull()
+    expect(byLabel(container, '搜索讨论')).toBeNull()
+  })
+
+  it('hides the filter row in the records section, because runs have no filter', async () => {
+    // Live screenshot caught this: 全部/待处理/澄清/动态 stayed visible on the records tab,
+    // where none of them changes anything.
+    const container = await mount(read([], []))
+    await click(byLabel(container, '执行记录')!)
+    expect(byLabel(container, '我的工作 全部')).toBeNull()
+    expect(byLabel(container, '全部')).toBeNull()
+    // ...while the object sections keep their own filters.
+    await click(byLabel(container, '我的工作')!)
+    expect(byLabel(container, '我的工作 全部')).not.toBeNull()
+  })
+
+  it('offers no reset control in the records section, because nothing can be reset', async () => {
+    const container = await mount(read([], []))
+    await click(byLabel(container, '执行记录')!)
+    // A reset button here would imply a filter the section does not have.
+    expect(byLabel(container, '重置筛选')).toBeNull()
+    await click(byLabel(container, '项目与 Issue')!)
+    expect(byLabel(container, '重置筛选')).not.toBeNull()
+  })
 })
