@@ -5,7 +5,10 @@
   "producedAt": "2026-10-27T10:55:00.000Z",
   "subject": "QDR.S12 failed-turn explanation on the real session surface",
   "screenshotDir": "assets/sage-reference/screenshots/2026-10-27-s12-va",
-  "screenshots": ["01-failure-1440-light.png"],
+  "screenshots": [
+    "01-failure-1440-light.png",
+    "02-success-1440-light.png"
+  ],
   "environment": {
     "mode": "SAGE_TRIAL_MODE=1, unpackaged Electron, DEEPSEEK_API_KEY deliberately absent (env -u)",
     "root": "same canonical 0700 data root as the O12 run",
@@ -49,6 +52,26 @@
   "notes": [
     "三层信息分开：红色标签（哪一类）、正文（发生了什么 + 下一步）、灰色等宽行（原始 code 与 message）。机器事实不在文案里消失。",
     "下一个回合开始即清空上一轮正文；成功的连续两轮仍各自保留自己的文本（测试守住两个方向）。",
-    "没有 error 时显示「未知失败」并原样展示，不猜原因——分类集合只含 Sage 真的知道的 code。"
-  ]
+    "没有 error 时显示「未知失败」并原样展示，不猜原因——分类集合只含 Sage 真的知道的 code。",
+    "成功轮由真实密钥驱动（同一数据根，重启后 context/select 再发送）：runSeq 67 / completed / 2 条消息，failureNotePresent=false。"
+  ],
+  "subjects": {
+    "failure": "失败回合的说明（三层信息）",
+    "success": "成功回合的正常回复（回归：fold 改动未破坏成功路径）"
+  },
+  "successRun": {
+    "runSeq": 67,
+    "turn": 6,
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "endReason": "completed",
+    "messages": 2,
+    "replyTextPresent": true,
+    "replyFailed": false,
+    "failureNotePresent": false,
+    "footerEnd": "completed",
+    "replyCount": 1,
+    "purpose": "确认 turn/start 清空 assistantText 的改动没有破坏成功路径"
+  },
+  "regressionScope": "fold 改动（turn/start 清 assistantText）只影响新回合起点：失败轮不再继承上一轮正文，成功轮仍各自保留自己的文本。两个方向都有真机读数。"
 }
