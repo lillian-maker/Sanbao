@@ -270,6 +270,34 @@
       "actionScope": "matter.groups",
       "effectClass": "local-write",
       "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.admin.rename",
+      "actionScope": "matter.admin",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.admin.archive",
+      "actionScope": "matter.admin",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.admin.restore",
+      "actionScope": "matter.admin",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.admin.batch",
+      "actionScope": "matter.admin",
+      "effectClass": "local-write",
+      "requiresDecision": false
     }
   ]
 }

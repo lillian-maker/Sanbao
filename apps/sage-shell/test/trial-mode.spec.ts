@@ -374,7 +374,6 @@ describe('the shipped template grants only what the trial loop needs', () => {
     const operations = shipped.grants.map((grant) => grant.operation)
     for (const withheld of [
       'session.stop', 'session.resume', 'start-attempt',
-      'matter.admin.archive', 'matter.admin.rename', 'matter.admin.restore', 'matter.admin.batch',
       'session.approval.answer', 'session.approval.withdraw',
       'session.pending.edit', 'session.pending.remove',
       'session.queue.edit', 'session.queue.remove',
@@ -398,6 +397,24 @@ describe('the shipped template grants only what the trial loop needs', () => {
     for (const grant of groupGrants) {
       expect(grant.effectClass, `${grant.operation} must stay local-write`).toBe('local-write')
       expect(grant.actionScope).toBe('matter.groups')
+    }
+  })
+
+  // Owner decision 2026-10-27 (第二次): the four matter.admin commands are granted in trial.
+  // They were already defined in action-authority-table.ts as local-write; the template was the
+  // only thing missing, which is why O04 admin.rename / archive / batch answered
+  // protected-effect-denied on a real run.
+  it('grants the four matter.admin commands, and only those, as local-write', () => {
+    const adminGrants = shipped.grants.filter((grant) => grant.operation.startsWith('matter.admin.'))
+    expect(adminGrants.map((grant) => grant.operation).sort()).toEqual([
+      'matter.admin.archive',
+      'matter.admin.batch',
+      'matter.admin.rename',
+      'matter.admin.restore',
+    ])
+    for (const grant of adminGrants) {
+      expect(grant.effectClass, `${grant.operation} must stay local-write`).toBe('local-write')
+      expect(grant.actionScope).toBe('matter.admin')
     }
   })
 
