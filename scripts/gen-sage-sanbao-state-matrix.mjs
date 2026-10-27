@@ -186,8 +186,8 @@ export function buildMatrix({ catalog, ledgerRows, previous, candidateRows, sour
   if (catalogSha256 !== PIN.catalogSha256) throw new Error(`catalog SHA-256 mismatch: ${catalogSha256}`)
   if (ledgerSha256 !== PIN.ledgerSha256) throw new Error(`ledger SHA-256 mismatch: ${ledgerSha256}`)
   if (!Array.isArray(catalog.groups) || catalog.groups.length !== 59) throw new Error(`expected 59 catalog groups, got ${catalog.groups?.length}`)
-  if (!Array.isArray(catalog.states) || catalog.states.length !== 220) throw new Error(`expected 220 catalog states, got ${catalog.states?.length}`)
-  if (ledgerRows.length !== 220) throw new Error(`expected 220 ledger rows, got ${ledgerRows.length}`)
+  if (!Array.isArray(catalog.states) || catalog.states.length !== 224) throw new Error(`expected 224 catalog states, got ${catalog.states?.length}`)
+  if (ledgerRows.length !== 224) throw new Error(`expected 224 ledger rows, got ${ledgerRows.length}`)
   const catalogIds = assertUnique(catalog.states, 'id', 'catalog')
   const ledgerIds = assertUnique(ledgerRows, 'state_id', 'ledger')
   const candidateIds = candidateRows ? assertUnique(candidateRows, 'state_id', 'candidate') : null
@@ -247,7 +247,7 @@ export function buildMatrix({ catalog, ledgerRows, previous, candidateRows, sour
         stateIdsSha256,
         groups: catalog.groups.length,
         states: catalog.states.length,
-        sourceKinds: { observed: 137, 'entry-observed': 28, 'static-only': 55 },
+        sourceKinds: { observed: 141, 'entry-observed': 28, 'static-only': 55 },
       },
       prototypeLedger: {
         path: LEDGER_REL_PATH,
