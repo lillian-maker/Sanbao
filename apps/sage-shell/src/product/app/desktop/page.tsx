@@ -2224,6 +2224,7 @@ export function DesktopPage({
               onSelectWorkspace={(workspaceId) => { setHomePrefillWorkspaceId(workspaceId); navigate('工作区') }} />
             : <DesktopSessionView title={session.title} execution={session.execution} lastTurnEnd={session.lastTurnEnd}
               paused={session.paused} streamBroken={session.streamBroken} messages={session.messages}
+              {...(session.replyError === undefined ? {} : { replyError: session.replyError })}
               streaming={streamingText}
               turnProcess={session.turnProcess}
               approvals={session.approvals}

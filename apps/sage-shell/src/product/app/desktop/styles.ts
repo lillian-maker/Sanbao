@@ -342,6 +342,13 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .turn-process-label { display: flex; align-items: center; gap: 8px; color: var(--sage-muted); }
 .sage-desktop .turn-process-label::before { content: counter(turn-step, decimal); counter-increment: turn-step; width: 20px; height: 20px; display: inline-grid; place-items: center; border-radius: 50%; background: var(--sage-overlay); color: var(--sage-ink); font-size: 11px; }
 .sage-desktop .message-scroll { counter-reset: turn-step; }
+/* QDR.S12: a failed turn reads as three separated facts — what kind of failure, what to do, and the
+   raw machine line in a quieter voice. Model output was never shown for a failed turn, so this note
+   is the only thing in the transcript; it must not look like prose from the assistant. */
+.sage-desktop .turn-failure-note { margin: 0 0 20px; padding: 10px 12px; border: 1px solid var(--sage-danger); border-radius: var(--sage-radius); background: var(--sage-surface); display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.sage-desktop .turn-failure-label { font-size: 12px; font-weight: 500; color: var(--sage-danger); }
+.sage-desktop .turn-failure-summary { font-size: 12px; color: var(--sage-ink); overflow-wrap: anywhere; }
+.sage-desktop .turn-failure-raw { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 11px; color: var(--sage-faint); overflow-wrap: anywhere; word-break: break-word; }
 /* ADR-0306: the extension-management page and the add-custom-MCP form. */
 /* ADR-0313: the session-control surfaces (S03/S05/S07) and the plans roster (S06). */
 .sage-desktop .approvals-section { display: flex; flex-direction: column; gap: 8px; margin: 0 30px 14px; padding: 12px 14px; border: 0; border-left: 3px solid var(--sage-warning); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); }

@@ -1,0 +1,54 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.va.evidence-pack.v1",
+  "passed": true,
+  "producedAt": "2026-10-27T10:55:00.000Z",
+  "subject": "QDR.S12 failed-turn explanation on the real session surface",
+  "screenshotDir": "assets/sage-reference/screenshots/2026-10-27-s12-va",
+  "screenshots": ["01-failure-1440-light.png"],
+  "environment": {
+    "mode": "SAGE_TRIAL_MODE=1, unpackaged Electron, DEEPSEEK_API_KEY deliberately absent (env -u)",
+    "root": "same canonical 0700 data root as the O12 run",
+    "trigger": "real POST /.sage/session/send against a real matter with no credential available",
+    "viewport": "Emulation.setDeviceMetricsOverride 1440x900"
+  },
+  "data": {
+    "failureSource": "real turn failure, not a fixture",
+    "runSeq": 47,
+    "turn": 4,
+    "provider": "deepseek-official",
+    "model": "deepseek-flash",
+    "endReason": "error",
+    "errorCode": "MISSING_CREDENTIAL",
+    "replyText": null,
+    "replyFailed": true,
+    "replyActions": []
+  },
+  "readings": [
+    {
+      "label": "failure-1440",
+      "notePresent": true,
+      "noteLabel": "缺少凭证",
+      "noteSummary": "这次调用没有可用的凭证，请求没有发出去。 到设置的模型配置里补上凭证后重新发送。",
+      "rawLineLength": 346,
+      "insideScrollRegion": true,
+      "noteLeft": 258,
+      "scrollLeft": 228,
+      "noteWidth": 919,
+      "scrollWidth": 979,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440
+    }
+  ],
+  "defectsFoundOnRealRun": [
+    "失败轮继承了上一轮成功回复的正文：sessionChannel.reply 是 { text: <上一轮文本>, failed: true }，界面因此在「回合失败」上方展示了一段看起来成功的答复。根因是 turn/start 清了 lastTurnEnd 却留着 assistantText。",
+    "失败没有任何解释：桌面会话视图从不渲染失败原因，只有页脚一个「回合失败」。turn-failure.ts 已存在但只被产品版 session-view 引用，桌面版没有接。",
+    "失败说明放在滚动容器外：文字贴窗口左边缘，不随消息滚动，与正文排版不一致。",
+    "原始 message 与用户建议混在一段里：一行 346 字的机器文本压过了「该怎么做」。"
+  ],
+  "notes": [
+    "三层信息分开：红色标签（哪一类）、正文（发生了什么 + 下一步）、灰色等宽行（原始 code 与 message）。机器事实不在文案里消失。",
+    "下一个回合开始即清空上一轮正文；成功的连续两轮仍各自保留自己的文本（测试守住两个方向）。",
+    "没有 error 时显示「未知失败」并原样展示，不猜原因——分类集合只含 Sage 真的知道的 code。"
+  ]
+}

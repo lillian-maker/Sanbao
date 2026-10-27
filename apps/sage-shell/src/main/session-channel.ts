@@ -405,8 +405,12 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
   const data = event.data
   if (event.type === 'turn/start') {
     const turn = isRecord(data) && typeof data.turn === 'number' ? data.turn : null
+    // A new turn starts with NO assistant text. Without this, a turn that fails before producing any
+    // output kept the previous turn's final text, and the surface showed a plausible answer above
+    // 「回合失败」 — measured 2026-10-27 with MISSING_CREDENTIAL, which rendered the prior successful reply.
     return {
-      ...fold, cursor: seq, executingTurn: turn, lastTurnEnd: null, lastTurnEndEdge: null,
+      ...fold, cursor: seq, executingTurn: turn, assistantText: null, lastTurnEnd: null, lastTurnEndEdge: null,
+      lastTurnError: null,
       turnProcess: { startedAt: eventTime(event), endedAt: null, steps: 0, retries: 0, lastRetryAt: null, items: [] },
     }
   }

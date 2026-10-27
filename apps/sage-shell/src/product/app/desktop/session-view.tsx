@@ -16,6 +16,7 @@ import type {
 import type { DesktopTerminalRead } from './terminal.js'
 import type { DesktopObserveOutcome } from './run-log.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
+import { explainTurnFailure, rawTurnFailureLine } from '../turn-failure.js'
 
 export interface DesktopSessionViewProps {
   readonly title: string
@@ -24,6 +25,8 @@ export interface DesktopSessionViewProps {
   readonly paused: boolean
   readonly streamBroken: boolean
   readonly messages: readonly { role: 'user' | 'assistant'; text: string }[]
+  /** QDR.S12: the failed turn's own scalars. Rendered as an explanation, never as a guess. */
+  readonly replyError?: { readonly code: string, readonly message: string }
   /** ADR-0298: the live delta text while the turn executes (null when nothing is streaming). */
   readonly streaming?: string | null
   /** ADR-0301: the last turn's process facts (footer + live file activity). */
@@ -944,8 +947,19 @@ function RunDetailBody({ detail }: { readonly detail: DesktopRunDetail }): React
   return <p className="control-note" role="status">详情读取被拒绝（{detail.code}）。</p>
 }
 
+function turnFailureLabel(error: { readonly code: string, readonly message: string } | undefined): string {
+  return explainTurnFailure(error).label
+}
+function turnFailureSummary(error: { readonly code: string, readonly message: string } | undefined): string {
+  const explained = explainTurnFailure(error)
+  return explained.nextStep === null ? explained.summary : `${explained.summary} ${explained.nextStep}`
+}
+function turnFailureRaw(error: { readonly code: string, readonly message: string } | undefined): string {
+  return rawTurnFailureLine(error) ?? ''
+}
+
 export function DesktopSessionView({
-  title, execution, lastTurnEnd, paused, streamBroken, messages, streaming = null,
+  title, execution, lastTurnEnd, paused, streamBroken, messages, replyError, streaming = null,
   turnProcess, artifacts, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [] },
   terminal = null, toolResults = null, sideChats = null,
@@ -1081,6 +1095,16 @@ export function DesktopSessionView({
           ? <ModelQueueCard queue={modelQueue} {...(onVerifyQueue === undefined ? {} : { onVerify: onVerifyQueue })} />
           : null}
         <div className="message-scroll" role="region" aria-label="会话消息" tabIndex={0} ref={scroller}>
+          {/* QDR.S12: the failure belongs to the transcript, not to the page chrome — it shares the
+              same padding and scrolls with the messages. Before 2026-10-27 it sat outside and touched
+              the window edge. */}
+          {lastTurnEnd === 'error'
+            ? <p className="turn-failure-note" role="alert" data-turn-failure="named">
+              <span className="turn-failure-label">{turnFailureLabel(replyError)}</span>
+              <span className="turn-failure-summary">{turnFailureSummary(replyError)}</span>
+              <span className="turn-failure-raw">{turnFailureRaw(replyError)}</span>
+            </p>
+            : null}
           {messages.length === 0 ? <p className="session-empty">当前会话尚无可读消息</p>
             : messages.map((message, index) => message.role === 'user'
               ? <div className="user-message" key={index}><span>{message.text}</span></div>

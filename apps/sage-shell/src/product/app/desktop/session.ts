@@ -35,6 +35,17 @@ export const SUBMIT_GATE_LABEL: Readonly<Record<DesktopSubmitGate, string>> = {
   'matter-not-ready': '事项未就绪',
 }
 
+/** QDR.S12: the reply's failure scalars, narrowed rather than cast. A shapeless error reads as
+ *  absent, so the surface never renders a guessed cause. */
+function parseReplyError(reply: unknown): { readonly code: string, readonly message: string } | null {
+  if (!isRecord(reply)) return null
+  const error = reply.error
+  if (!isRecord(error)) return null
+  return typeof error.code === 'string' && typeof error.message === 'string'
+    ? { code: error.code, message: error.message }
+    : null
+}
+
 export interface DesktopSession {
   readonly context: DesktopSessionContext
   readonly title: string
@@ -65,6 +76,9 @@ export interface DesktopSession {
   readonly sideChats: DesktopSideChats | null
   readonly paused: boolean
   readonly streamBroken: boolean
+  /** QDR.S12: the last turn's own failure scalars, when the log carried a structured error.
+   *  Absent means the log said nothing — it does NOT mean "no failure". */
+  readonly replyError?: { readonly code: string, readonly message: string }
   /** The renderer has a send candidate; each operation still requires fresh main-owned admission. */
   readonly canSubmit: boolean
   /** The named reason `canSubmit` is false, for the surfaces that have to say why. Optional:
@@ -645,6 +659,7 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
       sessionId: channel.sessionId as string | null,
     },
     title, messages, execution: channel.execution, lastTurnEnd: channel.lastTurnEnd,
+    ...(parseReplyError(channel.reply) === null ? {} : { replyError: parseReplyError(channel.reply) as { readonly code: string, readonly message: string } }),
     turnProcess: parseTurnProcess(channel.turnProcess),
     contextUsage: parseContextUsage(channel.contextUsage),
     approvals: parseApprovals(input.sessionApprovals),
