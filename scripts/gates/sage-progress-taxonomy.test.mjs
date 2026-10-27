@@ -17,8 +17,8 @@ const codes = (issues) => issues.map(issue => issue.code)
 test('tracked taxonomy covers every matrix row with a self-consistent three-level hierarchy', () => {
   assert.deepEqual(validateTaxonomy({ repoRoot }), [])
   const shape = describeTaxonomy(tracked())
-  assert.equal(shape.rows, 215)
-  assert.equal(shape.l1, 8)
+  assert.equal(shape.rows, 220)
+  assert.equal(shape.l1, 9)
   assert.ok(shape.l2 > 0 && shape.l3 > 0)
 })
 

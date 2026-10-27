@@ -5,6 +5,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 import { buildSummaryLines, dimensionReading } from './notify-feishu-progress.mjs'
+import { buildDesiredRows } from './sync-feishu-progress.mjs'
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), '..', '..')
 const readJson = (rel) => JSON.parse(readFileSync(join(repoRoot, rel), 'utf8'))
@@ -33,8 +34,24 @@ test('buildSummaryLines separates 待展开 umbrella rows from real 阻塞', () 
   assert.match(statusLine, /待展开 \d+/)
   assert.match(statusLine, /阻塞 \d+/)
 
+  // The invariant is the separation, not the number: umbrellas are 待展开, and every 阻塞 row
+  // carries a real blocker. Before 2026-10-27 the count happened to be 0, which made this
+  // assertion accidentally about "no blockers exist" rather than "umbrellas are not blockers".
   const blocking = lines.find(line => line.startsWith('阻塞：'))
-  assert.equal(blocking, '阻塞：0 条', 'umbrella rows must not surface as blockers')
+  const { rows } = buildDesiredRows(matrix(), taxonomy())
+  const umbrellaIds = new Set(
+    matrix().states.filter(s => s.sourceStateId.endsWith('.scope.unexpanded')).map(s => s.sourceStateId),
+  )
+  const realBlockers = rows.filter(row => row['完成状态'] === '阻塞')
+  assert.equal(
+    realBlockers.filter(row => umbrellaIds.has(row['事项ID'])).length,
+    0,
+    'umbrella rows must never be projected as 阻塞',
+  )
+  assert.equal(blocking, `阻塞：${realBlockers.length} 条`, blocking)
+  for (const row of realBlockers) {
+    assert.ok(String(row['阻塞原因'] ?? '').trim() !== '', `blocked row ${row['事项ID']} must carry a blocker reason`)
+  }
 })
 
 test('buildSummaryLines reads all five dimensions across required rows', () => {

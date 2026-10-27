@@ -13,12 +13,12 @@ export const TICKETS_REL_PATH = 'docs/plans/2026-10-05-sanbao-in-sage-integratio
 export const ROUTE_MATRIX_REL_PATH = 'apps/sage-shell/src/appservice/route-authority-matrix.json'
 
 export const PIN = Object.freeze({
-  commit: '31c438a21d60f510cc5df49ece782a8f66dcd95d',
-  catalogSha256: 'b39a939e37f64237ab9723ab355adac578d13a07b6b2cef7bed1844318cedb71',
-  ledgerSha256: '35927b77be0bcb73a4021edec67478226973a4d461311f504104b092c22cc10a',
-  stateIdsSha256: '357b3c870922352ad6357cb7e99b56abde9466ff85d708a055ed2b81602687c5',
-  sourceRowsSha256: '5d9037f0711296e9f7f950174639f4887c610e00d2521b68a9e64c9b423e34de',
-  prototypeRowsSha256: '839fa2382ac26cb881cf32fde6648b8bd6dcd81548f0de36baba638bc9ed9396',
+  commit: '9d891d257e940a9952c5896df7504028b05c280e',
+  catalogSha256: 'a287bd1e4c2a135cc88e31efb494ef6916fcbf4006e66c0a38f27ed1aaeaeef1',
+  ledgerSha256: '172eed5fbbf348f5a98933401eb52e90137c36747381a8802bdcfdb80aabb720',
+  stateIdsSha256: '39793f766aa54398c1d1e85ebcb1bcd42be82d1d5541f8e44d31d4c6106dc39d',
+  sourceRowsSha256: '0381ecd5e390efa8c1f4e1643a9abc9b8b3c89cfeac1f9c8ab26d3538e213505',
+  prototypeRowsSha256: '10d41c5f8d026e86ea8de28d51dbc676c998f988ab88cde1cfb8e2a8301fa43a',
 })
 
 const SOURCE_KINDS = new Set(['observed', 'entry-observed', 'static-only'])
@@ -246,7 +246,7 @@ export function validateMatrix(matrix, options = {}) {
   if (matrix.policy?.fixtureCountsAsVerification !== false) push(issues, 'fixture-boundary', null, 'fixtures must never count as verification')
 
   const states = Array.isArray(matrix.states) ? matrix.states : []
-  if (states.length !== 215) push(issues, 'row-count', null, `expected 215, got ${states.length}`)
+  if (states.length !== 220) push(issues, 'row-count', null, `expected 220, got ${states.length}`)
   const ids = states.map(row => row?.sourceStateId)
   const seen = new Set()
   for (const id of ids) {
@@ -351,7 +351,7 @@ export function validateMatrix(matrix, options = {}) {
 
   if (uniqueGroups.size !== 59) push(issues, 'group-count', null, `expected 59, got ${uniqueGroups.size}`)
   if (explicitReview !== 15) push(issues, 'explicit-review-count', null, `expected 15, got ${explicitReview}`)
-  if (defaultReview !== 200) push(issues, 'default-review-count', null, `expected 200, got ${defaultReview}`)
+  if (defaultReview !== 205) push(issues, 'default-review-count', null, `expected 205, got ${defaultReview}`)
 
   const sourceDigest = sha256(stableJson(sourceRowsForDigest(states)))
   const prototypeDigest = sha256(stableJson(prototypeRowsForDigest(states)))
@@ -362,16 +362,16 @@ export function validateMatrix(matrix, options = {}) {
 
   const derived = deriveSummary(states)
   if (stableJson(matrix.summary) !== stableJson(derived)) push(issues, 'summary-drift', null, 'summary must be derived from rows')
-  if (derived.sourceKinds.observed !== 132 || derived.sourceKinds['entry-observed'] !== 28 || derived.sourceKinds['static-only'] !== 55) {
+  if (derived.sourceKinds.observed !== 137 || derived.sourceKinds['entry-observed'] !== 28 || derived.sourceKinds['static-only'] !== 55) {
     push(issues, 'source-kind-counts', null, stableJson(derived.sourceKinds))
   }
-  if (derived.prototype.normalizedStatus['prototype-host-wired'] !== 53
-    || derived.prototype.normalizedStatus['honest-unwired'] !== 55
+  if (derived.prototype.normalizedStatus['prototype-host-wired'] !== 55
+    || derived.prototype.normalizedStatus['honest-unwired'] !== 58
     || derived.prototype.normalizedStatus['prototype-not-applicable'] !== 105
     || derived.prototype.normalizedStatus['prototype-entry-verified'] !== 2) {
     push(issues, 'prototype-counts', null, stableJson(derived.prototype.normalizedStatus))
   }
-  if (derived.legacyReview.disposition.adapt !== 13 || derived.legacyReview.disposition.defer !== 202) {
+  if (derived.legacyReview.disposition.adapt !== 13 || derived.legacyReview.disposition.defer !== 207) {
     push(issues, 'legacy-disposition-counts', null, stableJson(derived.legacyReview.disposition))
   }
   if ((derived.delivery.integration.integrated ?? 0) !== 0 && options.requireInitialZero === true) {

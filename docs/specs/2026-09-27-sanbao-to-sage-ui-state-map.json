@@ -5,26 +5,26 @@
   "source": {
     "repository": "zjgulai/sanbao_ui",
     "branch": "main",
-    "commit": "31c438a21d60f510cc5df49ece782a8f66dcd95d",
+    "commit": "9d891d257e940a9952c5896df7504028b05c280e",
     "runtimeDependencyAllowed": false,
     "catalog": {
       "path": "src/catalog-data.json",
-      "sha256": "b39a939e37f64237ab9723ab355adac578d13a07b6b2cef7bed1844318cedb71",
-      "normalizedRowsSha256": "5d9037f0711296e9f7f950174639f4887c610e00d2521b68a9e64c9b423e34de",
-      "stateIdsSha256": "357b3c870922352ad6357cb7e99b56abde9466ff85d708a055ed2b81602687c5",
+      "sha256": "a287bd1e4c2a135cc88e31efb494ef6916fcbf4006e66c0a38f27ed1aaeaeef1",
+      "normalizedRowsSha256": "0381ecd5e390efa8c1f4e1643a9abc9b8b3c89cfeac1f9c8ab26d3538e213505",
+      "stateIdsSha256": "39793f766aa54398c1d1e85ebcb1bcd42be82d1d5541f8e44d31d4c6106dc39d",
       "groups": 59,
-      "states": 215,
+      "states": 220,
       "sourceKinds": {
+        "observed": 137,
         "entry-observed": 28,
-        "observed": 132,
         "static-only": 55
       }
     },
     "prototypeLedger": {
       "path": "evidence/wiring/ledger.csv",
-      "sha256": "35927b77be0bcb73a4021edec67478226973a4d461311f504104b092c22cc10a",
-      "normalizedRowsSha256": "839fa2382ac26cb881cf32fde6648b8bd6dcd81548f0de36baba638bc9ed9396",
-      "rows": 215
+      "sha256": "172eed5fbbf348f5a98933401eb52e90137c36747381a8802bdcfdb80aabb720",
+      "normalizedRowsSha256": "10d41c5f8d026e86ea8de28d51dbc676c998f988ab88cde1cfb8e2a8301fa43a",
+      "rows": 220
     }
   },
   "migration": {
@@ -53,43 +53,43 @@
     ]
   },
   "summary": {
-    "rows": 215,
+    "rows": 220,
     "sourceKinds": {
       "entry-observed": 28,
-      "observed": 132,
+      "observed": 137,
       "static-only": 55
     },
     "sourceImplementedFlags": {
-      "false": 215
+      "false": 220
     },
     "prototype": {
       "rawStatus": {
         "entry-verified": 2,
-        "honest": 55,
+        "honest": 58,
         "n/a(design)": 94,
         "n/a(local)": 2,
         "n/a(product-face-absent)": 2,
         "n/a(research-only)": 7,
-        "wired(read)": 45,
+        "wired(read)": 47,
         "wired(read+entry)": 1,
         "wired(read+write)": 6,
         "wired(write)": 1
       },
       "normalizedStatus": {
-        "honest-unwired": 55,
+        "honest-unwired": 58,
         "prototype-entry-verified": 2,
-        "prototype-host-wired": 53,
+        "prototype-host-wired": 55,
         "prototype-not-applicable": 105
       }
     },
     "legacyReview": {
       "reviewStatus": {
-        "default-unreviewed": 200,
+        "default-unreviewed": 205,
         "explicit": 15
       },
       "disposition": {
         "adapt": 13,
-        "defer": 202
+        "defer": 207
       }
     },
     "delivery": {
@@ -98,7 +98,7 @@
         "T03": 8,
         "T06": 16,
         "T07": 8,
-        "T08": 9,
+        "T08": 14,
         "T09": 18,
         "T10": 58,
         "T11": 3,
@@ -107,38 +107,39 @@
       },
       "applicability": {
         "not-applicable": 3,
-        "required": 157,
+        "required": 162,
         "unreviewed": 55
       },
       "ui": {
         "not-applicable": 3,
-        "pending": 33,
-        "verified": 179
+        "pending": 36,
+        "verified": 181
       },
       "applicationService": {
-        "blocked": 55,
+        "blocked": 58,
         "not-applicable": 14,
-        "verified": 146
+        "verified": 148
       },
       "hostIntegration": {
-        "not-applicable": 143,
-        "pending": 55,
+        "not-applicable": 145,
+        "pending": 58,
         "verified": 17
       },
       "electronAcceptance": {
         "not-applicable": 3,
-        "pending": 55,
-        "verified": 157
+        "pending": 58,
+        "verified": 159
       },
       "visualAcceptance": {
         "not-applicable": 3,
-        "pending": 57,
+        "pending": 62,
         "verified": 155
       },
       "integration": {
+        "blocked": 3,
         "integrated": 155,
         "not-applicable": 3,
-        "pending": 57
+        "pending": 59
       }
     }
   },
@@ -10126,6 +10127,377 @@
         "blockers": [
           "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=RESILIENCE, variant=workspace-missing）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.S12.failure.network",
+      "source": {
+        "title": "网络不可用（失败说明与恢复路径）",
+        "groupIds": [
+          "S12"
+        ],
+        "page": "discovery",
+        "variant": "failure-network",
+        "sourceKind": "observed",
+        "trigger": "一个回合以 error 结束且日志带有可归类的失败码时，会话消息区显示失败说明（类别 / 发生了什么 / 下一步 / 原始 code 与 message）。",
+        "exit": "重新发送成功，或切换到另一个事项；说明随该回合留在记录里。",
+        "evidence": "Sanbao SessionResilienceWorkbench.tsx:33（view=network-offline，SANBAO.S12.F04）；Sage 实现 apps/sage-shell/src/product/app/turn-failure.ts（TRANSPORT/EPIPE/ETIMEDOUT/ENOTFOUND/ECONNREFUSED/ECONNRESET → network）+ desktop/session-view.tsx 失败说明；真机读数 2026-10-27（runSeq 47 / MISSING_CREDENTIAL 验证同一呈现机制）",
+        "observationIds": [],
+        "notes": "失败说明在滚动区内、与正文同内边距。三层信息分开：红色标签、正文建议、灰色等宽原始行。原始 code 与 message 必须保留，分类只是给人看的层。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "read",
+        "rawStatus": "wired(read)",
+        "normalizedStatus": "prototype-host-wired",
+        "evidence": "apps/sage-shell/src/product/app/turn-failure.ts + desktop/session-view.tsx（真机读数 2026-10-27）",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "session",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T08",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
+        "applicability": "required",
+        "ui": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/session-turn-failure.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "applicationService": {
+          "status": "verified",
+          "routeRefs": [
+            "POST /.sage/session/send",
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/turn-failure.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "hostIntegration": {
+          "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "失败码与文案全部来自 Sage 自有会话日志（turn/end 的 reason.error）与本地分类表，交付路径不触发任何 Host/capability 调用。",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-27-s12-va-readings.json",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "visualAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "integrationStatus": "pending",
+        "blockers": [
+          "owner 尚未对 S12 失败说明做视觉验收（ADR-0379 D3：签字只能由 owner 给）。真机读数与截图已就位。"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.S12.failure.credential",
+      "source": {
+        "title": "凭证缺失（本地可恢复）",
+        "groupIds": [
+          "S12"
+        ],
+        "page": "discovery",
+        "variant": "failure-credential",
+        "sourceKind": "observed",
+        "trigger": "模型路由解析所需的环境变量没有设置时，回合以 error 结束并给出可执行的恢复动作。",
+        "exit": "补上凭证后重新发送；本轮不重试，避免用同一缺失条件反复失败。",
+        "evidence": "Sage turn-failure.ts（MISSING_CREDENTIAL → credential）；真机读数 2026-10-27：env -u DEEPSEEK_API_KEY 后真实发送，reply.text=null、failed=true、code=MISSING_CREDENTIAL，界面显示「缺少凭证」与「到设置的模型配置里补上凭证后重新发送」",
+        "observationIds": [],
+        "notes": "源工作台的四条里没有这一条：它是 Sage 自己的失败码。建叶是为了让「本地可恢复」这一类在矩阵里可见，而不是混进配额或许可证。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "read",
+        "rawStatus": "wired(read)",
+        "normalizedStatus": "prototype-host-wired",
+        "evidence": "apps/sage-shell/src/product/app/turn-failure.ts（真机读数 2026-10-27 MISSING_CREDENTIAL）",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "session",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T08",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
+        "applicability": "required",
+        "ui": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/session-turn-failure.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "applicationService": {
+          "status": "verified",
+          "routeRefs": [
+            "POST /.sage/session/send",
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/turn-failure.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "hostIntegration": {
+          "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "失败码与文案全部来自 Sage 自有会话日志（turn/end 的 reason.error）与本地分类表，交付路径不触发任何 Host/capability 调用。",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-27-s12-va-readings.json",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "visualAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "integrationStatus": "pending",
+        "blockers": [
+          "owner 尚未对 S12 失败说明做视觉验收（ADR-0379 D3：签字只能由 owner 给）。真机读数与截图已就位。"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.S12.failure.quota",
+      "source": {
+        "title": "配额耗尽（Sage 无数据源）",
+        "groupIds": [
+          "S12"
+        ],
+        "page": "discovery",
+        "variant": "failure-quota",
+        "sourceKind": "observed",
+        "trigger": "源工作台在配额耗尽时展示中断说明；Sage 当前无法得知配额状态。",
+        "exit": "待配额读数接入后核验；当前不提供恢复动作。",
+        "evidence": "Sanbao SessionResilienceWorkbench.tsx:30（view=quota-exhausted，SANBAO.S12.F01）；Sage 现状：HostQuota 与 readUsage 均未接路由，turn-failure.ts 刻意不映射 QUOTA_EXHAUSTED——没有数据源就不编类别",
+        "observationIds": [],
+        "notes": "本条是已建成但阻塞的叶：叶存在、UI 机制存在，缺的是配额事实来源。不编造 QUOTA_EXHAUSTED 分类，也不画「重试配额」这类做不到的按钮。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "none",
+        "rawStatus": "honest",
+        "normalizedStatus": "honest-unwired",
+        "evidence": "无配额数据源；HostQuota/readUsage 未接路由",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "session",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T08",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
+        "applicability": "required",
+        "ui": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "applicationService": {
+          "status": "blocked",
+          "routeRefs": [],
+          "evidenceRefs": []
+        },
+        "hostIntegration": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "visualAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "integrationStatus": "blocked",
+        "blockers": [
+          "Sage 无配额数据源：HostQuota 与 readUsage 均未接路由，因此不映射 QUOTA_EXHAUSTED，也不画「重试配额」按钮。呈现机制已具备，缺的是事实来源。"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.S12.failure.throttled",
+      "source": {
+        "title": "模型限流（Sage 无数据源）",
+        "groupIds": [
+          "S12"
+        ],
+        "page": "discovery",
+        "variant": "failure-throttled",
+        "sourceKind": "observed",
+        "trigger": "源工作台在模型限流时展示等待与恢复路径；Sage 当前收不到限流信号。",
+        "exit": "待限流信号接入后核验；当前不提供恢复动作。",
+        "evidence": "Sanbao SessionResilienceWorkbench.tsx:31（view=model-throttled，SANBAO.S12.F02）；Sage 现状：无 429 / 限流信号的路由或字段，turn-failure.ts 不映射 RATE_LIMITED",
+        "observationIds": [],
+        "notes": "与配额同理：有叶、有呈现机制，缺信号来源。等待时长没有任何数据可依，不写。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "none",
+        "rawStatus": "honest",
+        "normalizedStatus": "honest-unwired",
+        "evidence": "无限流信号；无 429 字段或路由",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "session",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T08",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
+        "applicability": "required",
+        "ui": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "applicationService": {
+          "status": "blocked",
+          "routeRefs": [],
+          "evidenceRefs": []
+        },
+        "hostIntegration": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "visualAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "integrationStatus": "blocked",
+        "blockers": [
+          "Sage 无限流信号：没有 429 或等价字段到达会话日志，因此不映射 RATE_LIMITED。等待时长无数据可依，不写。"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.S12.failure.license",
+      "source": {
+        "title": "许可证不可用（Sage 无数据源）",
+        "groupIds": [
+          "S12"
+        ],
+        "page": "discovery",
+        "variant": "failure-license",
+        "sourceKind": "observed",
+        "trigger": "源工作台在许可证不可用时阻止继续；Sage 当前没有许可证事实可读。",
+        "exit": "待许可证权威接入后核验；当前不提供恢复动作。",
+        "evidence": "Sanbao SessionResilienceWorkbench.tsx:35（view=license-unavailable，SANBAO.S12.F03）；Sage 现状：无许可证权威（license authority），turn-failure.ts 不映射 LICENSE_UNAVAILABLE",
+        "observationIds": [],
+        "notes": "身份与授权边界见 Identity / Policy Resolver 记录：真实身份接入默认最小化并 fail closed。没有权威就不声称许可证状态。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "none",
+        "rawStatus": "honest",
+        "normalizedStatus": "honest-unwired",
+        "evidence": "无许可证权威",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "session",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T08",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
+        "applicability": "required",
+        "ui": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "applicationService": {
+          "status": "blocked",
+          "routeRefs": [],
+          "evidenceRefs": []
+        },
+        "hostIntegration": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "visualAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "integrationStatus": "blocked",
+        "blockers": [
+          "Sage 无许可证权威（license authority），不声称许可证状态。真实身份接入默认最小化并 fail closed。"
         ]
       }
     },
