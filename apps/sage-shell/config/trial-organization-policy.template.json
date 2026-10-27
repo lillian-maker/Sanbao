@@ -242,6 +242,34 @@
       "actionScope": "matter.read",
       "effectClass": "local-read",
       "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.groups.create",
+      "actionScope": "matter.groups",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.groups.rename",
+      "actionScope": "matter.groups",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.groups.remove",
+      "actionScope": "matter.groups",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "matter.groups.membership",
+      "actionScope": "matter.groups",
+      "effectClass": "local-write",
+      "requiresDecision": false
     }
   ]
 }

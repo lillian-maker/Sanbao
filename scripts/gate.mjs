@@ -836,7 +836,7 @@ const CHECKS = [
     name: 'sage-sanbao-state-matrix',
     remediation:
       '运行 node scripts/gen-sage-sanbao-state-matrix.mjs --check 与 node scripts/gates/sage-sanbao-state-matrix.mjs；'
-      + '修复 215 行主键、源 pin、summary、五维验证证据或 route ref 漂移，不得把 prototype/fixture/ignored/Pages 证据升格为 Sage 集成完成。',
+      + '修复 220 行主键、源 pin、summary、五维验证证据或 route ref 漂移，不得把 prototype/fixture/ignored/Pages 证据升格为 Sage 集成完成。',
     run() {
       const issues = checkSageSanbaoStateMatrix(repoRoot)
       let discovered = 0
@@ -846,16 +846,16 @@ const CHECKS = [
       } catch {
         discovered = 0
       }
-      const passed = issues.length === 0 && discovered === 215
+      const passed = issues.length === 0 && discovered === 220
       return {
         status: passed ? 'pass' : 'fail',
-        expected: 215,
+        expected: 220,
         discovered,
-        checked: passed ? 215 : 0,
+        checked: passed ? 220 : 0,
         skipped: 0,
-        failed: passed ? 0 : 215,
+        failed: passed ? 0 : 220,
         typedSkips: [],
-        reason: passed ? 'Sanbao → Sage 215 行交付矩阵完整且证据边界合格' : `215 行交付矩阵不合格：${issues.length} 处`,
+        reason: passed ? 'Sanbao → Sage 220 行交付矩阵完整且证据边界合格' : `220 行交付矩阵不合格：${issues.length} 处`,
         violations: issues.map(issue => `${issue.code}${issue.stateId ? ` ${issue.stateId}` : ''}: ${issue.detail}`),
         note: `tracked matrix=${SAGE_SANBAO_MATRIX_PATH}；prototype、fixture、ignored、Pages 与旧 renderer 均不能充当 Sage 完成证据`,
       }
@@ -869,7 +869,7 @@ const CHECKS = [
     run() {
       return runNodeTestFile(
         'scripts/gates/sage-sanbao-state-matrix.test.mjs',
-        'Sanbao → Sage 215 行矩阵反向自测失败',
+        'Sanbao → Sage 220 行矩阵反向自测失败',
       )
     },
   },
@@ -889,17 +889,17 @@ const CHECKS = [
       } catch {
         discovered = 0
       }
-      const passed = issues.length === 0 && discovered === 215
+      const passed = issues.length === 0 && discovered === 220
       return {
         status: passed ? 'pass' : 'fail',
-        expected: 215,
+        expected: 220,
         discovered,
-        checked: passed ? 215 : 0,
+        checked: passed ? 220 : 0,
         skipped: 0,
-        failed: passed ? 0 : 215,
+        failed: passed ? 0 : 220,
         typedSkips: [],
         reason: passed
-          ? '进度分类台账覆盖 215 行且三级层级自洽'
+          ? '进度分类台账覆盖 220 行且三级层级自洽'
           : `进度分类台账不合格：${issues.length} 处`,
         violations: issues.map(issue => `${issue.code}${issue.subject ? ` ${issue.subject}` : ''}: ${issue.detail}`),
         note: `台账=${SAGE_PROGRESS_TAXONOMY_PATH}；飞书表不持有原创事实，分类错不会在表里显形`,
@@ -4045,6 +4045,7 @@ function main() {
       : `${checks.map((check) => check.name).join('\n')}\n`)
     return
   }
+
 
   // 分母的两半由**同一个谓词**推出：跑哪些（`isCheckActive`）与哪些没跑
   // （`computeNotCovered` = 它的补集）。两者一旦各写各的，就会出现「既没跑、

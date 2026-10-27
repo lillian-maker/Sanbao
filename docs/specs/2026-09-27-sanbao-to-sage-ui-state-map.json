@@ -84,8 +84,8 @@
     },
     "legacyReview": {
       "reviewStatus": {
-        "default-unreviewed": 205,
-        "explicit": 15
+        "default-unreviewed": 204,
+        "explicit": 16
       },
       "disposition": {
         "adapt": 13,
@@ -8381,7 +8381,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "B档-经营闭环：任务操作、批量操作、分组、归档、重命名。批量动作是经营场景高频（批量改商品、批量应答）。需先补观察：当前只有静态锚点。"
+        "rationale": "B档-事项操作与分组：分组创建、重命名、删除与成员变更（matter.groups.*）。owner 于 2026-10-27 决定在试用策略模板中授予这四条 local-write 授权（33 → 37 条），因此 O04 不再受策略边界阻塞；建叶需真实业务对象，不是补页面。"
       },
       "delivery": {
         "ownerTicket": "T08",
@@ -9705,13 +9705,13 @@
         "countsAsSageIntegration": false
       },
       "legacyUi00Review": {
-        "reviewStatus": "default-unreviewed",
+        "reviewStatus": "explicit",
         "disposition": "defer",
         "family": null,
-        "sourceConfidence": "unreviewed",
-        "sageSurface": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "session",
         "businessMatterProjection": null,
-        "rationale": "B档-经营闭环：执行步骤与阻塞步骤。与 O12 同一理由的另一面：执行中看得见每步，才能判断卡在哪。需先补观察。"
+        "rationale": "已关闭（owner 决定 2026-10-27）：接受只有聚合量。Sage 的会话日志只给 iterations / durationMs / retries；FoldTurnProcess.items 只收写类工具，没有步骤名、步骤状态或阻塞维度，因此「执行步骤清单」没有事实来源。关闭指不再追求逐步视图，执行过程仍由聚合读数（耗时、迭代数、重试数、文件写入）表达。若将来日志新增逐步事件，需要新的证据与新的叶，不是本条复活。"
       },
       "delivery": {
         "ownerTicket": "T07",

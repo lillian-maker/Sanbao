@@ -350,8 +350,8 @@ export function validateMatrix(matrix, options = {}) {
   }
 
   if (uniqueGroups.size !== 59) push(issues, 'group-count', null, `expected 59, got ${uniqueGroups.size}`)
-  if (explicitReview !== 15) push(issues, 'explicit-review-count', null, `expected 15, got ${explicitReview}`)
-  if (defaultReview !== 205) push(issues, 'default-review-count', null, `expected 205, got ${defaultReview}`)
+  if (explicitReview !== 16) push(issues, 'explicit-review-count', null, `expected 16, got ${explicitReview}`)
+  if (defaultReview !== 204) push(issues, 'default-review-count', null, `expected 204, got ${defaultReview}`)
 
   const sourceDigest = sha256(stableJson(sourceRowsForDigest(states)))
   const prototypeDigest = sha256(stableJson(prototypeRowsForDigest(states)))

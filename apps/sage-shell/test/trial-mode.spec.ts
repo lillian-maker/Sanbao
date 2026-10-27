@@ -370,17 +370,34 @@ describe('the shipped template grants only what the trial loop needs', () => {
       .toEqual(['create-matter', 'session.send'])
   })
 
-  it('does not grant stop/resume, admin, groups, approvals or queue edits', () => {
+  it('does not grant stop/resume, admin, approvals or queue edits', () => {
     const operations = shipped.grants.map((grant) => grant.operation)
     for (const withheld of [
       'session.stop', 'session.resume', 'start-attempt',
       'matter.admin.archive', 'matter.admin.rename', 'matter.admin.restore', 'matter.admin.batch',
-      'matter.groups.create', 'matter.groups.rename', 'matter.groups.remove', 'matter.groups.membership',
       'session.approval.answer', 'session.approval.withdraw',
       'session.pending.edit', 'session.pending.remove',
       'session.queue.edit', 'session.queue.remove',
     ]) {
       expect(operations, `${withheld} must stay out of the trial policy`).not.toContain(withheld)
+    }
+  })
+
+  // Owner decision 2026-10-27: the four group commands are granted in trial. They were already
+  // defined in action-authority-table.ts; the template was the only thing missing, which is why
+  // O04 answered protected-effect-denied. All four are local-write — they touch the local group
+  // store and nothing external. See docs/notes/implemented/process/2026-10-27-owner-decisions-s06-o04-blocked-leaves.md
+  it('grants the four matter.groups commands, and only those, as local-write', () => {
+    const groupGrants = shipped.grants.filter((grant) => grant.operation.startsWith('matter.groups.'))
+    expect(groupGrants.map((grant) => grant.operation).sort()).toEqual([
+      'matter.groups.create',
+      'matter.groups.membership',
+      'matter.groups.remove',
+      'matter.groups.rename',
+    ])
+    for (const grant of groupGrants) {
+      expect(grant.effectClass, `${grant.operation} must stay local-write`).toBe('local-write')
+      expect(grant.actionScope).toBe('matter.groups')
     }
   })
 
