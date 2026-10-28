@@ -138,3 +138,26 @@ test('evidenceFor：有 tracked 证据时优先用证据，不掺入延期理由
   }
   assert.equal(evidenceFor(integrated), 'apps/x.spec.tsx')
 })
+
+test('an umbrella row leads with its tier, not with derived test paths', () => {
+  // 2026-10-27: 37 of 55 umbrellas showed test paths because their ui dimension is verified by
+  // derivation from their leaves. For a leaf "what proves this is done" is the right column; for
+  // an umbrella the useful fact is which tier it is in, so the rationale has to come first.
+  const umbrella = {
+    sourceStateId: 'QDR.ZZ.scope.unexpanded',
+    delivery: {
+      applicability: 'unreviewed',
+      integrationStatus: 'pending',
+      ui: { status: 'verified', evidenceRefs: [{ kind: 'tracked-test', ref: 'apps/sage-shell/test/some.spec.ts' }] },
+      applicationService: { status: 'blocked', routeRefs: [], evidenceRefs: [] },
+      hostIntegration: { status: 'pending', evidenceRefs: [] },
+      electronAcceptance: { status: 'pending', evidenceRefs: [] },
+      visualAcceptance: { status: 'pending', evidenceRefs: [] },
+      blockers: [],
+    },
+    legacyUi00Review: { rationale: 'A 档：源有工作台 + Sage 有契约字段，只差建叶流程。' },
+  }
+  const shown = evidenceFor(umbrella)
+  assert.ok(shown.startsWith('A 档'), shown)
+  assert.ok(!shown.includes('some.spec.ts'), shown)
+})

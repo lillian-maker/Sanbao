@@ -86,6 +86,12 @@ export function evidenceFor(row) {
     if (ref?.ref) set.add(ref.ref)
   }
   const tracked = [...set].slice(0, 12).join('\n')
+  // An umbrella row answers a different question than a leaf: not "what proves this is done"
+  // (it cannot be done — it carries no UI of its own) but "how big is this group and what is
+  // blocking it". Its ui dimension can be verified by derivation from leaves, so sorting by
+  // evidence would surface test paths and bury the tier. 2026-10-27: 37 of 55 umbrellas showed
+  // test paths instead of their tier for exactly this reason.
+  if (isUnexpandedScope(row)) return row.legacyUi00Review?.rationale ?? tracked
   if (tracked !== '') return tracked
   // A row with no tracked evidence still has something to say when it is deferred: the reason it
   // is deferred. Putting it here (not in 阻塞原因) keeps the two facts apart — 阻塞原因 answers
