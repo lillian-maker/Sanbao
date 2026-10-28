@@ -132,14 +132,14 @@
       },
       "visualAcceptance": {
         "not-applicable": 3,
-        "pending": 70,
-        "verified": 164
+        "pending": 67,
+        "verified": 167
       },
       "integration": {
         "blocked": 4,
-        "integrated": 164,
+        "integrated": 167,
         "not-applicable": 3,
-        "pending": 66
+        "pending": 63
       }
     }
   },
@@ -10443,19 +10443,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-s07-followup-acceptance.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "执行中追加输入（编辑区）：真机确认 execution=executing 时 composer 仍可输入并被受理（session-view.tsx:189 只校验文本非空）。 证据已备（docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json），等待 owner 视觉签字。ADR-0401 已 accepted 并实现。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {
@@ -10536,19 +10539,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-s07-followup-acceptance.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "追加输入排队：真机确认队列快照出现 1 项 position=queued，UI 显示「队列（1）…排队」，截图见 2026-10-28-s07-queued.png。 证据已备（docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json），等待 owner 视觉签字。ADR-0401 已 accepted 并实现。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {
@@ -10629,19 +10635,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-s07-followup-acceptance.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "追加输入已送达：真机确认队列 1→0 且该回合回复包含追加要求的内容（红字发票一节）。 证据已备（docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json），等待 owner 视觉签字。ADR-0401 已 accepted 并实现。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {

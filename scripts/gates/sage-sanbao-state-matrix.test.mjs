@@ -226,6 +226,12 @@ const INTEGRATED_BASELINE = [
   // 2026-10-28: owner signed M03 bash output and M05 tool detail.
   'QDR.M03.tool.bash-output',
   'QDR.M05.result.details',
+  // 2026-10-28: owner signed the S07 mid-turn followup trio after reading their live evidence pack
+  // (docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json) and the queue
+  // screenshot. ADR-0401 made the path exist; these three are the leaves it unblocked.
+  'QDR.S07.followup.compose',
+  'QDR.S07.followup.queued',
+  'QDR.S07.followup.delivered',
 ]
 
 test('tracked baseline is exactly 237 rows and the only integrated rows are the ones with an owner signoff', () => {

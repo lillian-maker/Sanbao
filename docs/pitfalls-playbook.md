@@ -1936,3 +1936,56 @@
 - **已落地机制**：当前无门禁拦这一类。`gate:sage-policy-grant-reconcile` 与 `gate:sage-policy-grant-reconcile-selftest` 覆盖的是 grant 三方集合本身，**不**断言「CLI 退出码与门禁结论一致」；`gate:sage-sanbao-state-matrix` 覆盖矩阵，**不**保证「新门禁文件被谁调用」可查。两条形态本轮都是人工发现的——这是缺口，不是成绩。形态 ② 目前唯一的可行做法是构造一个会被抓的输入看它是否报红（把一条 compliant route 改成 violation，矩阵门禁 `FAIL (8)`，改回 `PASS`），这比读代码可靠。
 - **下一版默认动作**：新增判据时，先把它的**入口清单**写下（谁调用它、从哪几个地方），再写实现；每条入口都跑一次并把退出码记进交付说明。验证一个「是否接入」的断言，不要用文件名命中次数——用「构造一个必然被它抓住的输入，看它是否报红」。若两条入口共享同一实现，把共享函数抽出来，让两侧都只经过它。
 - **详见**：[P0 遗留缺陷票](plans/2026-10-16-sage-p0-residual-defect-tickets.md)。
+
+## P-75 · 匹配窗口暗含语义前提：窗口没扩大，前提先失效了，于是「合法请求永远匹配不上」
+
+- **症状**：2026-10-28，S07 取证时发现一个 matter 的**每一次**普通发送都回
+  `refused / protected-effect-unavailable`（探针 `stage: persistence`），换数据根才「恢复」。
+  真因在 `hasMatchingTurn`（`session-turn-close.ts`）：它从 `turn/end` 往前翻到 `turn/start`，
+  要求途中那条 `user/message` 的 `source.rpcId` 等于 `req-${attemptId}`。
+  执行中追加输入（ADR-0401）让 turn 里多了一条**别人的** user/message（`req-0a28b4…`），
+  而 attempt 自己那条在 `turn/start` 之前 83 个事件——深扫证明它确实在日志里，只是永远扫不到。
+  attempt 因此永不收口，而领域层禁止并发 attempt（`startAttempt` 抛 `active-attempt`），
+  这个 matter 就被永久锁死。
+- **根因类**：**窗口的边界暗含了一个没有被写下来的前提**——「本 turn 内的 user/message 就是建立
+  attempt 的那条请求」。代码按前提写，前提成立时全绿；前提被新功能打破后，代码没变、判据没变，
+  只是它要匹配的东西已经不在窗口里了。与 P-72（仪器窗口窄于被测对象）同族但更深一层：
+  那里是窗口太小，这里是**窗口的位置本身基于一个已失效的假设**。这类缺陷的迷惑性在于
+  「其余证明全部成立」——end edge 对、turn 对、assistant 有正文、物理 end proof 也读得到，
+  四个绿灯夹着一个看不见的空洞，于是它长得像「偶发的收口失败」，每次都被换数据根绕过去。
+  2026-10-27 在 `sage-o04` 就发生过一次，当时绕开未查；本轮的代价是又绕了一次才查到。
+- **已落地机制**：`gate:sage-shell-quality`（全量测试，含新增的两条回归）与 `script:apps/sage-shell/test/session-turn-close.spec.ts` 守着修复后不复发；`hasMatchingTurn` 的 `turn/start` 分支不再立即 return——本 turn 自身能 settle 就
+  settle，否则继续向前翻页，直到碰到 attempt 自己的 `user/message`（且 `endKind` 非 `completed`
+  或 `assistant seq > request seq`）才收口；分页仍受 `MAX_PAGES` 与页内连续性约束。
+  **判定没有放松**：拿不到请求仍然 fail closed，两个方向都有回归
+  （`session-turn-close.spec.ts` 的 `a mid-turn followup moves the attempt request outside its turn`
+  两条用例，反证过：把 `continue` 改回 `return undefined` 新用例即红）。
+  定位过程需要按 return 逐一具名，但探针**不能留在生产代码里**——见 P-76。
+  复发入口已写进 [turn-close 记录](notes/implemented/process/2026-10-28-turn-close-request-outside-turn.md)
+  的「复现步骤」，含探针开关与六个关卡的读数。
+- **下一版默认动作**：凡写「在某个区间内找某个东西」的匹配逻辑，先把它暗含的前提**写进注释**：
+  这个区间为什么保证包含目标？谁可能让目标跑到区间外？新增功能若改变了区间内的内容构成，
+  必须回来重读这段匹配。绕开一个卡死状态之前，先问「它是必现还是偶发」——必现的绕开等于没修，
+  而且下次还会绕过同一个坑。
+
+## P-76 · 形状断言的门禁会拒绝「往生产代码塞调试代码」——这是它在守事实，不是误报
+
+- **症状**：为定位 P-75，我在 `session-turn-close.ts` 的 7 个 `return` 处加了具名探针
+  （默认关闭，`SAGE_TURN_CLOSE_PROBE=1` 才输出）。功能侧全绿：3027 测试通过、真机修复验证通过。
+  但 `pnpm run gate` 判红——`sage-route-authority` 报
+  `the closure must bind a newer edge to the durable request, turn and assistant reply`，
+  68 条 route 全部 failed。原因是该门禁**按源码形状**断言收口逻辑，其中一条字符串是
+  `if (sessionId === undefined) return false`，而我把它改成了带探针的块。
+- **根因类**：把「诊断代码」当成与「生产代码」同质的改动。形状断言门禁守的是「这段逻辑必须长这样」，
+  它对多出来的分支、被展开的单行、插入的 `console.error` 都敏感。这不属于门禁过严：
+  收口逻辑的形状本身就是被保护的事实（P-75 的教训正是这个形状的前提失效），
+  放宽它等于允许这些前提被随意改。真正的错在**把一次性诊断工具留在了生产路径上**。
+  与 P-04（写了但从没跑到）相反：这次代码跑了、起作用了，但它的存在改变了被门禁保护的形状，
+  于是「验证通过」与「门禁通过」短暂冲突——冲突的正确解读是「探针该走了」，不是「门禁错了」。
+- **已落地机制**：`gate:sage-route-authority` 就是拦这类改动的那道门（本轮它确实判红了，判对了）；探针全部删除，定位结论改由文档承载
+  （[turn-close 记录](notes/implemented/process/2026-10-28-turn-close-request-outside-turn.md) 的
+  「复现步骤」保留了六个关卡名称与读法）。`sage-route-authority` 未改动——它这次判红是对的。
+  这条与 AGENTS.md「改动的验收方式」一致：门禁是硬门槛，绿灯要靠正确代码，不靠改判据。
+- **下一版默认动作**：诊断探针一律走「临时加 → 取证 → 立刻删」三步，删完再跑一次门禁确认形状恢复；
+  想长期保留就必须先问「它会不会改变某个形状断言的输入」，会，就不要留，把结论写进文档。
+  门禁因探针判红时，第一反应是删探针，不是查门禁是否过严——**除非能指出该断言保护的事实已经不再成立**。
