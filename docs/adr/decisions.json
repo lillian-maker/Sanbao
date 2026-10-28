@@ -14551,6 +14551,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0402",
+      "title": "ADR-0402 · S05 模型排队三态判为不适用：前件（真实 provider 失败）不可控",
+      "status": "accepted（2026-10-28，owner 决定）",
+      "date": "2026-10-28",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "S05 三条（pending/retrying/ready）判为 not-applicable，因前件「真实 provider 失败」在受控验收环境里不可控。",
+          "constraints": [
+            "the antecedent is a real provider failure, which cannot be scheduled",
+            "the product must not carry a failure-injection switch"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "N/A 只针对真机呈现，不否认实现：判定逻辑与界面文案都有测试覆盖。",
+          "constraints": [
+            "N/A never means the row does not exist",
+            "test coverage is not a substitute for a live reading"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "若将来出现真实失败、引入受控失败通道，或查清 request-error 触发路径，可随时改判回 required，无需新 ADR。",
+          "constraints": [
+            "re-arming only updates this ADR's consequences and the matrix rows",
+            "a controlled failure channel never enters a public build"
+          ]
+        }
+      ]
     }
   ]
 }

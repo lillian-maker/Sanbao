@@ -106,19 +106,19 @@
         "T13": 74
       },
       "applicability": {
-        "not-applicable": 3,
-        "required": 179,
+        "not-applicable": 6,
+        "required": 176,
         "unreviewed": 55
       },
       "ui": {
-        "not-applicable": 3,
-        "pending": 43,
+        "not-applicable": 6,
+        "pending": 40,
         "verified": 191
       },
       "applicationService": {
         "blocked": 59,
-        "not-applicable": 14,
-        "verified": 164
+        "not-applicable": 17,
+        "verified": 161
       },
       "hostIntegration": {
         "not-applicable": 161,
@@ -126,20 +126,20 @@
         "verified": 17
       },
       "electronAcceptance": {
-        "not-applicable": 3,
-        "pending": 65,
+        "not-applicable": 6,
+        "pending": 62,
         "verified": 169
       },
       "visualAcceptance": {
-        "not-applicable": 3,
-        "pending": 65,
+        "not-applicable": 6,
+        "pending": 62,
         "verified": 169
       },
       "integration": {
         "blocked": 4,
         "integrated": 169,
-        "not-applicable": 3,
-        "pending": 61
+        "not-applicable": 6,
+        "pending": 58
       }
     }
   },
@@ -10023,42 +10023,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/state"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/app-service-wiring.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "routeRefs": [],
+          "evidenceRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该状态的数据来自 Sage 自有会话投影（/.sage/state 的 sessionChannel 槽），交付路径不触发任何 Host/capability 调用。",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "blocker 已修正（2026-10-28）：原写「执行中追加输入的产品路径不存在」，那个判断是错的——S05 三条读的是 modelQueue.verdict，它的产生条件是基座的 llm/retry 与 llm/retry-started 事件（model-queue.ts:148-166），与执行中追加无关。verdict=waiting 要求 retries.length>0 且 !last.started && turnOpen，也就是需要一次真实的模型派发失败并进入等待。无稳定构造手段：正常 provider 不失败。见 docs/notes/implemented/process/2026-10-28-s05-model-queue-verdicts.md。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0402.md",
+        "notApplicableRationale": "S05 三条要求呈现 modelQueue.verdict 的 waiting/retrying/ready，三个值都要求基座写下过 llm/retry——一次真实的模型派发失败。机制已查到底（重试执行器已装配、默认策略存在、SERVER 在可重试集合、500 正确映射为 SERVER），但事件未产生；最可能因 fixture 的失败发生在 agent loop 的 agent/request-error waterfall 之外，未验证到底。前件不可控：正常 provider 不失败、产品不该有注入失败的开关、真实限流与服务端故障不可预约。按 ADR-0379 D2 判 N/A。这不否认实现：model-queue.ts 三分支有单测、session-view.tsx:691-693 有三段文案。"
       }
     },
     {
@@ -10098,42 +10088,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/state"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/app-service-wiring.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "routeRefs": [],
+          "evidenceRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该状态的数据来自 Sage 自有会话投影（/.sage/state 的 sessionChannel 槽），交付路径不触发任何 Host/capability 调用。",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "真机无法构造：verdict=retrying 要求存在重试记录且 turnOpen（model-queue.ts:158）。需要一次真实派发失败，无稳定构造手段。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0402.md",
+        "notApplicableRationale": "S05 三条要求呈现 modelQueue.verdict 的 waiting/retrying/ready，三个值都要求基座写下过 llm/retry——一次真实的模型派发失败。机制已查到底（重试执行器已装配、默认策略存在、SERVER 在可重试集合、500 正确映射为 SERVER），但事件未产生；最可能因 fixture 的失败发生在 agent loop 的 agent/request-error waterfall 之外，未验证到底。前件不可控：正常 provider 不失败、产品不该有注入失败的开关、真实限流与服务端故障不可预约。按 ADR-0379 D2 判 N/A。这不否认实现：model-queue.ts 三分支有单测、session-view.tsx:691-693 有三段文案。"
       }
     },
     {
@@ -10173,42 +10153,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "verified",
-          "routeRefs": [
-            "GET /.sage/state"
-          ],
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/app-service-wiring.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "routeRefs": [],
+          "evidenceRefs": []
         },
         "hostIntegration": {
           "status": "not-applicable",
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该状态的数据来自 Sage 自有会话投影（/.sage/state 的 sessionChannel 槽），交付路径不触发任何 Host/capability 调用。",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "真机无法构造：verdict=ready 要求 retries.length > 0 且该次重试已 recovered（model-queue.ts:156）。空闲时 verdict 是 idle，不是 ready。需要一次真实派发失败并恢复，无稳定构造手段。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0402.md",
+        "notApplicableRationale": "S05 三条要求呈现 modelQueue.verdict 的 waiting/retrying/ready，三个值都要求基座写下过 llm/retry——一次真实的模型派发失败。机制已查到底（重试执行器已装配、默认策略存在、SERVER 在可重试集合、500 正确映射为 SERVER），但事件未产生；最可能因 fixture 的失败发生在 agent loop 的 agent/request-error waterfall 之外，未验证到底。前件不可控：正常 provider 不失败、产品不该有注入失败的开关、真实限流与服务端故障不可预约。按 ADR-0379 D2 判 N/A。这不否认实现：model-queue.ts 三分支有单测、session-view.tsx:691-693 有三段文案。"
       }
     },
     {
