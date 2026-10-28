@@ -1740,21 +1740,31 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
             // An unreadable queue never blocks a followup the base itself would still take.
             return { state: 'executing' as const, queueAccepting: status.queue.state !== 'unavailable' }
           },
-          midTurnFollowup: async (request: { readonly matterRef: string, readonly text: string }) => {
+          midTurnFollowup: async (request: {
+            readonly matterRef: string
+            readonly text: string
+            readonly mode: 'queue' | 'steer'
+          }) => {
             const links = options.matterLinks?.()
             const defaults = links === undefined || links.state !== 'read'
               ? []
               : links.links.filter((link) => link.matterRef === request.matterRef && link.isDefault)
             const workspaceRoot = defaults.length === 1 ? defaults[0]?.workspacePath : undefined
             if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
+            // The base owns the queue/steer difference; Sage forwards the user's own choice.
             const outcome = await options.sessionSend!({
               matterRef: request.matterRef,
               workspaceRoot,
               text: request.text,
-              mode: 'queue',
+              mode: request.mode,
             })
             if (outcome.state === 'accepted') {
-              return { state: 'accepted' as const, sessionId: outcome.sessionId, requestId: outcome.requestId }
+              return {
+                state: 'accepted' as const,
+                sessionId: outcome.sessionId,
+                requestId: outcome.requestId,
+                mode: outcome.mode,
+              }
             }
             if (outcome.state === 'refused') return { state: 'refused' as const, code: outcome.code }
             // deferred/unknown: no receipt we can trust, and nothing durable to settle.

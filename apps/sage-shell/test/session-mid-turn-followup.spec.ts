@@ -67,7 +67,7 @@ const call = async (options: {
 
 describe('a mid-turn followup never builds an attempt (ADR-0401 D1)', () => {
   it('dispatch rides the followup port and never reaches prepare', async () => {
-    const followup = vi.fn(async () => ({ state: 'accepted' as const, sessionId: 'session:followup', requestId: 'req-1' }))
+    const followup = vi.fn(async () => ({ state: 'accepted' as const, sessionId: 'session:followup', requestId: 'req-1', mode: 'queue' as const }))
     const prepare = vi.fn(async () => ({ state: 'not-needed' as const }))
 
     const body = await call({ midTurn: { state: 'executing', queueAccepting: true }, followup, prepare })
@@ -75,7 +75,7 @@ describe('a mid-turn followup never builds an attempt (ADR-0401 D1)', () => {
     expect(body.state).toBe('accepted')
     expect(body.mode).toBe('queue')
     expect(body.requestId).toBe('req-1')
-    expect(followup).toHaveBeenCalledWith({ matterRef: MATTER_ID, text: '追加一句' })
+    expect(followup).toHaveBeenCalledWith({ matterRef: MATTER_ID, text: '追加一句', mode: 'queue' })
     // The whole point: no attempt-building chain runs for a followup.
     expect(prepare).not.toHaveBeenCalled()
   })
@@ -127,16 +127,26 @@ describe('every other send keeps the pre-ADR path', () => {
     expect(body).toEqual({ state: 'refused', code: 'prepare-refused-probe' })
   })
 
-  it('an explicit steer send stays on the attempt chain even while executing', async () => {
-    const followup = vi.fn()
-    const prepare = vi.fn(async () => ({ state: 'refused' as const, code: 'prepare-refused-probe' }))
+  it('a steer send rides the same branch and forwards its own mode', async () => {
+    const followup = vi.fn(async () => ({
+      state: 'accepted' as const,
+      sessionId: 'session:followup',
+      requestId: 'req-steer-1',
+      mode: 'steer' as const,
+    }))
+    const prepare = vi.fn(async () => ({ state: 'not-needed' as const }))
 
     const body = await call({ midTurn: { state: 'executing', queueAccepting: true }, followup, prepare, mode: 'steer' })
 
-    // ADR-0401 scoped the followup branch to `queue` only; steer keeps its governed path.
-    expect(followup).not.toHaveBeenCalled()
-    expect(prepare).toHaveBeenCalledTimes(1)
-    expect(body).toEqual({ state: 'refused', code: 'prepare-refused-probe' })
+    // The base owns the difference (agent.steer vs agent.followup); Sage forwards the user's own choice.
+    expect(followup).toHaveBeenCalledWith({ matterRef: MATTER_ID, text: '追加一句', mode: 'steer' })
+    expect(prepare).not.toHaveBeenCalled()
+    expect(body).toEqual({
+      state: 'accepted',
+      sessionId: 'session:followup',
+      requestId: 'req-steer-1',
+      mode: 'steer',
+    })
   })
 
   it('an unwired deployment behaves exactly as before the ADR', async () => {

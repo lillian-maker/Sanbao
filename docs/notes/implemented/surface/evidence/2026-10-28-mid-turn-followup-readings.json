@@ -1,5 +1,5 @@
 {
-  "schemaVersion": "sage.mid-turn-followup.v1",
+  "schemaVersion": "sage.mid-turn-followup.v2",
   "capturedAt": "2026-10-28T10:35:00Z",
   "adr": "ADR-0401",
   "root": "sage-a1 (fresh)",
@@ -53,11 +53,37 @@
     "the base queues it as one occurrence with position=queued",
     "the same turn consumes it (the marker text appears in the final reply)",
     "the queue drains to empty and the channel returns to idle",
-    "no attempt event is authored for the followup: 6 sends produced 5 attempt-started rows"
+    "no attempt event is authored for the followup: 6 sends produced 5 attempt-started rows",
+    "a mid-turn steer is accepted with mode=steer, queues as position=steering, and is consumed by the same turn",
+    "steer authors no attempt either: 2 sends produced 1 attempt-started row"
   ],
   "doesNotProve": [
-    "steer behaviour (ADR-0401 scopes the branch to queue only)",
     "queue-full refusal (no reproduction of a full queue)",
     "that a followup survives a mid-turn stop"
-  ]
+  ],
+  "steerReading": {
+    "root": "sage-a2 (fresh)",
+    "firstSend": {
+      "state": "accepted"
+    },
+    "executionObservedWhileSending": "executing",
+    "midTurnSteer": {
+      "state": "accepted",
+      "mode": "steer",
+      "requestIdPrefix": "req-"
+    },
+    "queueAfterSteer": {
+      "state": "read",
+      "occurrences": 1,
+      "position": "steering"
+    },
+    "consumedBySameTurn": true,
+    "consumedMarker": "电子发票",
+    "replyLength": 2278,
+    "eventStoreAudit": {
+      "sendsIssued": 2,
+      "attemptStarted": 1,
+      "note": "2 sends, 1 attempt-started: the steer authored no attempt"
+    }
+  }
 }

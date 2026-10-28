@@ -14512,7 +14512,7 @@
       "decisions": [
         {
           "id": "D1",
-          "text": "执行中的追加输入走基座 followup，跳过 session.prepare 与 attempt 建立。",
+          "text": "执行中的追加输入走基座的 followup 或 steer，跳过 session.prepare 与 attempt 建立；两者由基座区分，Sage 只透传用户选择。",
           "constraints": [
             "no attempt is created for a mid-turn followup",
             "the base already queues followups on the agent"

@@ -112,8 +112,14 @@ export interface ServiceOptions {
   /** ADR-0401 D1: the followup dispatch itself — one `session/prompt` with `mode: 'queue'` and no
    *  attempt, no prepare and no durable governance event. Its own requestId is minted here and is
    *  used only for the base's queue dedup (`source.rpcId`); it never enters attempt closure. */
-  readonly midTurnFollowup?: (request: { readonly matterRef: string, readonly text: string }) => Promise<
-    | { readonly state: 'accepted'; readonly sessionId: string, readonly requestId: string }
+  readonly midTurnFollowup?: (request: {
+    readonly matterRef: string
+    readonly text: string
+    /** ADR-0401 D1: the base owns the difference — `queue` -> `agent.followup`,
+     *  `steer` -> `agent.steer`. Sage passes the user's own choice through unchanged. */
+    readonly mode: 'queue' | 'steer'
+  }) => Promise<
+    | { readonly state: 'accepted'; readonly sessionId: string, readonly requestId: string, readonly mode: 'queue' | 'steer' }
     | { readonly state: 'refused'; readonly code: string }
   >
   /** The verified request binding owns this correlation when assembled by Electron main. */
@@ -1093,11 +1099,10 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       // attempt. The domain forbids two open attempts (`startAttempt` answers `active-attempt`), so
       // routing this send into the attempt-building chain could only fail further down — and it
       // used to fail at persist behind `protected-effect-unavailable`, a code that names no cause.
-      // The branch is taken only while the channel is executing AND the caller asked for `queue`;
-      // every other case keeps the pre-ADR path unchanged, including the first send and `steer`.
-      if (options.readMidTurnSendState !== undefined
-        && (request.mode === undefined || request.mode === 'queue')
-        && options.midTurnFollowup !== undefined) {
+      // The branch is taken only while the channel is executing; every other case keeps the pre-ADR
+      // path unchanged, including the first send. `steer` rides the same branch because the base owns
+      // that difference (`agent.steer` vs `agent.followup`), and the channel already exposes both.
+      if (options.readMidTurnSendState !== undefined && options.midTurnFollowup !== undefined) {
         const midTurn = await options.readMidTurnSendState({ matterRef: request.matterRef })
         if (midTurn.state === 'executing') {
           if (!midTurn.queueAccepting) {
@@ -1105,7 +1110,11 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           }
           let followed
           try {
-            followed = await options.midTurnFollowup({ matterRef: request.matterRef, text: request.text })
+            followed = await options.midTurnFollowup({
+              matterRef: request.matterRef,
+              text: request.text,
+              mode: request.mode === 'steer' ? 'steer' : 'queue',
+            })
           } catch (error) {
             // The channel outcome is uncertain: the base may or may not have admitted the text.
             // ADR-0401 D5 keeps that its own named answer rather than a generic collapse.
@@ -1121,7 +1130,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
             state: 'accepted',
             sessionId: followed.sessionId,
             requestId: followed.requestId,
-            mode: 'queue',
+            mode: followed.mode,
           } satisfies SessionSendOutcome, 200)
         }
         if (midTurn.state === 'unavailable') {
