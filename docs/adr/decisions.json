@@ -14503,6 +14503,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0401",
+      "title": "ADR-0401 · 执行中追加输入不开启新 attempt，只向基座队列追加",
+      "status": "proposed（2026-10-28，待 owner 决定）",
+      "date": "2026-10-28",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "执行中的追加输入走基座 followup，跳过 session.prepare 与 attempt 建立。",
+          "constraints": [
+            "no attempt is created for a mid-turn followup",
+            "the base already queues followups on the agent"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "收口仍由原 attempt 承担，追加输入的 requestId 只用于基座队列去重，不进 attempt 收口链。",
+          "constraints": [
+            "attempt closure stays bound to its own requestId",
+            "a followup never becomes a second closure target"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "追加输入的持久记录走 pending store 的 submitted/consumed 态，不写 business-matter 事件。",
+          "constraints": [
+            "no governance event is authored for a followup",
+            "pending store remains the only local record"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "isIdleFirstSend 不放宽，其语义收窄为「建立 attempt 的那次发送必须空闲」。",
+          "constraints": [
+            "the idle gate keeps guarding attempt creation",
+            "the gate must not be bypassed for the first send"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "执行中追加的拒绝面必须具名，不得复用 protected-effect-unavailable。",
+          "constraints": [
+            "every followup refusal names its cause",
+            "fallback codes are never used for a distinguishable refusal"
+          ]
+        }
+      ]
     }
   ]
 }
