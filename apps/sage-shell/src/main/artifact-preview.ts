@@ -58,6 +58,24 @@ export interface ArtifactPreview {
   readonly state: () => ArtifactPreviewState
 }
 
+/** ADR-0403: the bridge REFUSES by throwing `BridgeCallError`, it does not return `{ok:false}` for
+ *  every refusal. Reading only the returned shape meant a missing file escaped as an exception all
+ *  the way to the route's bare catch, which answered `artifact-open-failed` — a fallback code that
+ *  names no cause — so `artifact-source-absent` was unreachable and the preview could never show
+ *  its own failure state. This adapter turns the throw back into the same named refusal. */
+async function callAnswer(
+  call: () => Promise<unknown>,
+): Promise<{ readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }> {
+  try {
+    return asAnswer(await call())
+  } catch (error) {
+    const code = error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string'
+      ? (error as { code: string }).code
+      : 'bridge-host-not-ready'
+    return { ok: false, code }
+  }
+}
+
 function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {
   if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
     return { ok: true, result: (value as { result?: unknown }).result }
@@ -176,7 +194,7 @@ export function createArtifactPreview(deps: ArtifactPreviewDeps): ArtifactPrevie
     }
     // 1) The exact version must still be the readable one — a moved file is a failure, never a
     //    silent switch to the newest version (US-035).
-    const stat = asAnswer(await deps.callBridge('workspaceFiles/stat', [{ workspaceRoot: record.workspaceRoot, path: record.path }]))
+    const stat = await callAnswer(() => deps.callBridge('workspaceFiles/stat', [{ workspaceRoot: record.workspaceRoot, path: record.path }]))
     if (mine !== generation) return { state: 'refused', code: 'artifact-superseded' }
     if (!stat.ok) {
       return fail(stat.code === 'bridge-file-not-found' ? 'artifact-source-absent' : stat.code, true)
@@ -186,7 +204,7 @@ export function createArtifactPreview(deps: ArtifactPreviewDeps): ArtifactPrevie
     // 2) Read the content for this kind through the content port.
     let load: PreviewLoad
     if (record.kind === 'image') {
-      const read = asAnswer(await deps.callBridge('workspaceFiles/readAll', [{ workspaceRoot: record.workspaceRoot, path: record.path }]))
+      const read = await callAnswer(() => deps.callBridge('workspaceFiles/readAll', [{ workspaceRoot: record.workspaceRoot, path: record.path }]))
       if (mine !== generation) return { state: 'refused', code: 'artifact-superseded' }
       if (!read.ok) return fail(read.code === 'bridge-file-too-large' ? 'artifact-too-large' : read.code, read.code === 'bridge-file-too-large')
       const data = isRecord(read.result) && typeof read.result.data === 'string' ? read.result.data : null
@@ -196,7 +214,7 @@ export function createArtifactPreview(deps: ArtifactPreviewDeps): ArtifactPrevie
       const extension = record.name.slice(record.name.lastIndexOf('.') + 1).toLowerCase()
       load = { kind: 'document', body: buildImageDocument({ name: record.name, mime: IMAGE_MIME[extension] ?? 'application/octet-stream', data, bytes: bytes ?? 0 }) }
     } else if (record.kind === 'pdf') {
-      const read = asAnswer(await deps.callBridge('workspaceFiles/readAll', [{ workspaceRoot: record.workspaceRoot, path: record.path }]))
+      const read = await callAnswer(() => deps.callBridge('workspaceFiles/readAll', [{ workspaceRoot: record.workspaceRoot, path: record.path }]))
       if (mine !== generation) return { state: 'refused', code: 'artifact-superseded' }
       if (!read.ok) return fail(read.code === 'bridge-file-too-large' ? 'artifact-too-large' : read.code, read.code === 'bridge-file-too-large')
       const data = isRecord(read.result) && typeof read.result.data === 'string' ? read.result.data : null
@@ -204,7 +222,7 @@ export function createArtifactPreview(deps: ArtifactPreviewDeps): ArtifactPrevie
       if (data === null || version !== record.version) return fail('artifact-version-changed', true)
       load = { kind: 'pdf', data }
     } else if (record.kind === 'html') {
-      const read = asAnswer(await deps.callBridge('workspaceFiles/readAll', [{ workspaceRoot: record.workspaceRoot, path: record.path }]))
+      const read = await callAnswer(() => deps.callBridge('workspaceFiles/readAll', [{ workspaceRoot: record.workspaceRoot, path: record.path }]))
       if (mine !== generation) return { state: 'refused', code: 'artifact-superseded' }
       if (!read.ok) return fail(read.code === 'bridge-file-too-large' ? 'artifact-too-large' : read.code, read.code === 'bridge-file-too-large')
       const data = isRecord(read.result) && typeof read.result.data === 'string' ? read.result.data : null

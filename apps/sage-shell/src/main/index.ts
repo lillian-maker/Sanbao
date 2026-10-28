@@ -1177,6 +1177,14 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     }),
     useFileReference: fileReferences.use,
     fileReferences: fileReferences.list,
+    // ADR-0403: the artifact id is a clue; the resolver returns only the two facts the kernel
+    // compares against the fresh scope. No path, no name, no version crosses this seam.
+    artifactScope: (artifactId: string) => {
+      const record = artifacts.recordFor(artifactId)
+      return record === undefined
+        ? undefined
+        : { matterRef: record.matterRef, workspaceRoot: record.workspaceRoot }
+    },
   }
 
   // Ticket 027: edit drafts over the same references; the writeback's one-time credential rides

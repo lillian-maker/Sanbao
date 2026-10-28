@@ -1,0 +1,54 @@
+{
+  "schemaVersion": "sage.artifact-preview.v1",
+  "capturedAt": "2026-10-28T18:40:00Z",
+  "adr": "ADR-0403",
+  "root": "sage-real (fresh)",
+  "matterRef": "matter:2bd6b824-b7c1-47e8-b92c-da0a39ea6ba8",
+  "surface": "product/app runtime page, 产物 rail",
+  "leaves": {
+    "QDR.S13.preview.unavailable": {
+      "claim": "产物预览装载失败时，失败范围限定在该预览内，其他摘要与导航仍可用",
+      "reading": {
+        "openOutcome": "opened",
+        "previewState": "failed",
+        "code": "artifact-source-absent",
+        "retryable": true,
+        "uiSelector": "[data-artifact-preview=failed]",
+        "uiText": "打开失败：文件已不在工作区",
+        "retryButton": "重试",
+        "artifactCardStillVisible": true,
+        "railSourcesStillVisible": true
+      },
+      "note": "失败只落在预览块内；产物卡片、任务脉络、来源三块仍正常显示"
+    },
+    "QDR.A05.artifact.version-failed": {
+      "claim": "产物版本确认失败或预览装载失败时，卡片与预览各自给出自己的失败状态",
+      "reading": {
+        "cardState": "ready（卡片仍显示 vfail-demo.md / markdown / 98 B）",
+        "previewState": "failed",
+        "code": "artifact-source-absent",
+        "cardAndPreviewDiffer": true
+      },
+      "note": "卡片与预览是两个独立状态：卡片保有最后一次观察到的版本，预览报源文件已消失"
+    }
+  },
+  "healthyPath": {
+    "openOutcome": "opened",
+    "previewState": "ready",
+    "artifact": "report-demo.md",
+    "note": "同一 artifact 在文件存在时正常打开，构成失败路径的对照"
+  },
+  "screenshot": "docs/notes/implemented/surface/evidence/2026-10-28-artifact-preview-failed.png",
+  "proves": [
+    "文件存在时预览能正常打开（ready）",
+    "文件消失后预览进入 failed 且 code 为 artifact-source-absent",
+    "retryable=true 且界面给出「重试」按钮",
+    "失败局限在预览块内，卡片与导航不受影响",
+    "卡片与预览各自独立报状态"
+  ],
+  "doesNotProve": [
+    "artifact-version-changed 这条分支（本轮只制造了源文件消失，没有造版本变更）",
+    "retry 后是否真的重新读取同一版本（未点重试）",
+    "非 markdown 类型（image / html）的失败呈现"
+  ]
+}

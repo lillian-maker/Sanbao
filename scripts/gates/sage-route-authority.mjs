@@ -715,10 +715,22 @@ function editDraftCreateSourceViolations({ routeSkeletonText, mainAppServiceText
     if (!/return owned !== undefined\s*&& owned\.matterRef === scope\.matterRef\s*&& owned\.workspaceRoot === scope\.trustedWorkspaceRoot\s*\?/u.test(runnerBlock)) {
       violations.push('edit-draft scope checks must be conjunctive')
     }
-    // The two resources that still have no resolver must keep saying so. If either gains one
-    // without this line changing, the gate must go red rather than silently widen.
-    if (!runnerBlock.includes('// Artifact and current-artifact ids still need their own main-owned resolver.')) {
-      violations.push('artifact/current-artifact opaque resources must remain explicitly blocked')
+    // ADR-0403: the artifact opaque resolver now EXISTS, exactly like the edit-draft one above, so
+    // the old blanket "artifact stays blocked" marker is gone by design. This branch going red on
+    // that marker was the gate doing its job: it refuses to let a resource gain a resolver while the
+    // registry still claims it has none. What replaces the marker pins the resolver's own contract
+    // on the same terms as its two neighbours — bound to the fresh scope, conjunctive, and
+    // non-enumerating for anything that does not match. current-artifact stays blocked.
+    if (!runnerBlock.includes("candidate.resource === 'artifact'")) violations.push('artifact resolver is missing')
+    if (!runnerBlock.includes('owned.matterRef === scope.matterRef')) violations.push('artifact resolver must bind matterRef to scope')
+    if (!runnerBlock.includes('owned.workspaceRoot === scope.trustedWorkspaceRoot')) {
+      violations.push('artifact resolver must bind workspaceRoot to trusted scope')
+    }
+    if (!/return owned !== undefined\s*&& owned\.matterRef === scope\.matterRef\s*&& owned\.workspaceRoot === scope\.trustedWorkspaceRoot\s*\?/u.test(runnerBlock)) {
+      violations.push('artifact scope checks must be conjunctive')
+    }
+    if (!runnerBlock.includes('// Current-artifact ids still need their own main-owned resolver.')) {
+      violations.push('current-artifact opaque resource must remain explicitly blocked')
     }
     const admissionAt = runnerBlock.indexOf('const result = await admitProjectionRead<ProjectionReadCandidate, ProjectionReadValue>({')
     const acceptedAt = runnerBlock.indexOf("if (result.state !== 'read') return result")

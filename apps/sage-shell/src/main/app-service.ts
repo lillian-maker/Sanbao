@@ -190,6 +190,11 @@ export interface SageAppServiceOptions {
   readonly createFileReference?: (request: { readonly workspaceRoot: string, readonly path: string }) => Promise<FileReferenceOutcome>
   readonly useFileReference?: (request: { readonly referenceId: string }) => Promise<FileReferenceUse>
   readonly fileReferences?: () => readonly FileReferenceRecord[]
+  /** ADR-0403: main-owned artifact scope for the opaque resolver. The artifact id is only a clue;
+   *  the record's own matter and workspace must match the fresh scope, exactly like
+   *  file-reference and edit-draft. Before this, `artifacts.open` could never pass candidate-match
+   *  (S13/A05 could not even reach their failure state) and preview was dead for every card. */
+  readonly artifactScope?: (artifactId: string) => { readonly matterRef: string, readonly workspaceRoot: string } | undefined
   /** Ticket 026: main-owned read of the four rear read-only families; absent shows the
    *  unavailable-first fallback rather than empty rows. */
   readonly readout?: ReadoutProvider
@@ -717,7 +722,20 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
               ? { state: 'allowed' as const, value: { candidateRef: `edit-draft:${candidate.id}` } }
               : { state: 'unavailable' as const }
           }
-          // Artifact and current-artifact ids still need their own main-owned resolver.
+          if (candidate.resource === 'artifact' && candidate.id !== undefined) {
+            const owned = options.artifactScope?.(candidate.id)
+            // ADR-0403: same conjunction and the same non-enumerating answer as file-reference and
+            // edit-draft — an unknown id, another matter's id and a record observed against a root
+            // that is no longer the trusted one all return `unavailable`. `artifacts.open` resolves
+            // the record again in main, so allowing a stale root here would let the preview read a
+            // file the fresh scope already rejected.
+            return owned !== undefined
+              && owned.matterRef === scope.matterRef
+              && owned.workspaceRoot === scope.trustedWorkspaceRoot
+              ? { state: 'allowed' as const, value: { candidateRef: `artifact:${candidate.id}` } }
+              : { state: 'unavailable' as const }
+          }
+          // Current-artifact ids still need their own main-owned resolver.
           return { state: 'unavailable' as const }
         },
         checkPreReadFreshness: async ({ scope }) => {
@@ -1784,6 +1802,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.createFileReference === undefined ? {} : { createFileReference: options.createFileReference }),
     ...(options.useFileReference === undefined ? {} : { useFileReference: options.useFileReference }),
     ...(options.fileReferences === undefined ? {} : { fileReferences: options.fileReferences }),
+    ...(options.artifactScope === undefined ? {} : { artifactScope: options.artifactScope }),
     ...(options.readout === undefined ? {} : { readout: options.readout }),
     ...(options.draftList === undefined ? {} : { draftList: options.draftList }),
     ...(options.draftCreate === undefined ? {} : { draftCreate: options.draftCreate }),

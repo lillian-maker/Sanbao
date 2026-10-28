@@ -197,6 +197,30 @@ describe('late results never override or reopen (US-036/037)', () => {
     expect(drifted.created()).toBe(0)
   })
 
+  it('turns a bridge refusal that THROWS into the named failure instead of escaping (ADR-0403)', async () => {
+    // Real bridge refusals are thrown `BridgeCallError`s, not `{ok:false}` returns. Reading only the
+    // returned shape let the throw escape to the route's bare catch, which answered the fallback
+    // `artifact-open-failed` — so `artifact-source-absent` was unreachable and the preview could
+    // never show its own failure state. This is the shape the live run produced.
+    const thrown = {
+      callBridge: async () => { throw Object.assign(new Error('bridge call refused with "bridge-file-not-found"'), { code: 'bridge-file-not-found' }) },
+      createContainer: () => ({ load: async () => undefined, destroy: () => undefined }),
+      now: () => 't',
+    }
+    const refusing = createArtifactPreview(thrown)
+    await expect(refusing.open(record()))
+      .resolves.toMatchObject({ preview: { state: 'failed', code: 'artifact-source-absent', retryable: true } })
+    expect(refusing.state()).toMatchObject({ state: 'failed', code: 'artifact-source-absent' })
+
+    // A throw that carries no code is still a named answer, never an escape.
+    const codeless = createArtifactPreview({
+      callBridge: async () => { throw new Error('socket closed') },
+      createContainer: () => ({ load: async () => undefined, destroy: () => undefined }),
+      now: () => 't',
+    })
+    await expect(codeless.open(record())).resolves.toMatchObject({ preview: { state: 'failed', retryable: true } })
+  })
+
   it('never lets a late result reopen a closed preview', async () => {
     const slowStat = deferred<unknown>()
     const h = harness({ stat: async () => slowStat.promise })

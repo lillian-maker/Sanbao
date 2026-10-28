@@ -14583,6 +14583,40 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0403",
+      "title": "ADR-0403 · artifact 的 opaque 解析器接线，且 bridge 拒绝以抛出表达时必须转成具名失败",
+      "status": "accepted（2026-10-28）",
+      "date": "2026-10-28",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "给 artifact 补 opaque 解析器，形状对齐 file-reference 与 edit-draft：绑定 matterRef 与 workspaceRoot，三项合取，不匹配即 unavailable。",
+          "constraints": [
+            "unknown ids, foreign-matter ids and stale-root records share one unavailable answer",
+            "the port returns only matterRef and workspaceRoot",
+            "current-artifact stays blocked"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "bridge 以抛出表达的拒绝，在 artifact-preview 的四处调用点转成具名失败；不改共享的 callBridge 语义。",
+          "constraints": [
+            "a thrown code becomes the same named refusal",
+            "a throw without a code becomes bridge-host-not-ready",
+            "callBridge keeps its throwing contract for other callers"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "sage-route-authority 的「必须保持阻塞」断言换成四条解析器契约断言，并单独断言 current-artifact 仍阻塞。",
+          "constraints": [
+            "the replacement is stricter than the marker it replaces",
+            "the gate must still go red if a resolver appears without its contract"
+          ]
+        }
+      ]
     }
   ]
 }
