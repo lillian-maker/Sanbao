@@ -11527,7 +11527,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "UI 维待真机取证；Application Service 维已由契约字段与 /.sage/state 投影核实。"
+          "真机确认产物预览打不开：artifact 的 opaque 解析器未接线（app-service.ts:719 自述「Artifact and current-artifact ids still need their own main-owned resolver」），/.sage/artifacts/open 一律返回 projection-read-unavailable / stage=candidate-match。这使本条要求的「预览装载失败」状态走不到——它在更前面的 candidate-match 就被拒。不能用 N/A 掩盖：这是功能路径断了，不是前件不可控。修好解析器后本条的失败状态（artifact-source-absent / artifact-version-changed）即可真机取证。见 docs/notes/implemented/process/2026-10-28-artifact-preview-open-blocked.md。"
         ]
       }
     },
@@ -12813,7 +12813,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "UI 维待真机取证；Application Service 维已由契约类型与 /.sage/state 投影核实。"
+          "真机确认产物预览打不开：artifact 的 opaque 解析器未接线（app-service.ts:719 自述「Artifact and current-artifact ids still need their own main-owned resolver」），/.sage/artifacts/open 一律返回 projection-read-unavailable / stage=candidate-match。这使本条要求的「预览装载失败」状态走不到——它在更前面的 candidate-match 就被拒。不能用 N/A 掩盖：这是功能路径断了，不是前件不可控。修好解析器后本条的失败状态（artifact-source-absent / artifact-version-changed）即可真机取证。见 docs/notes/implemented/process/2026-10-28-artifact-preview-open-blocked.md。"
         ]
       }
     },
