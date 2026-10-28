@@ -1,0 +1,45 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.va.evidence-pack.v1",
+  "passed": true,
+  "producedAt": "2026-10-28T03:40:00.000Z",
+  "subject": "M03 tool results and M05 tool detail on the real session surface",
+  "screenshotDir": "assets/sage-reference/screenshots/2026-10-28-tools-va",
+  "screenshots": ["01-tool-results-1440-light.png"],
+  "environment": {
+    "mode": "SAGE_TRIAL_MODE=1, unpackaged Electron, real DeepSeek credential, SAGE_DISPATCH_PROBE=1",
+    "root": "canonical 0700 data root under $TMPDIR/opencode/sage-o04",
+    "trigger": "a real turn that asked the model to run `ls -la` through the bash tool",
+    "viewport": "Emulation.setDeviceMetricsOverride 1440x1000"
+  },
+  "data": {
+    "source": "real tool calls, not fixtures",
+    "tool": "bash",
+    "results": 2,
+    "fieldKind": "text",
+    "firstResultText": "total 0\ndrwxr-xr-x@  2 pray  staff   64 10月 28 07:30 .\ndrwxr-xr-x@ 10 pray  staff  320 10月 28 07:30 ..",
+    "turnEnd": "completed",
+    "turnProcess": { "durationMs": 3000, "iterations": 2 }
+  },
+  "readings": [
+    {
+      "label": "tool-results-1440",
+      "toolResultsSection": true,
+      "toolNameRendered": true,
+      "outputTextRendered": true,
+      "resultCount": 2,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440
+    }
+  ],
+  "defectsFoundOnRealRun": [
+    "页面 reload 会让 dsh-app:// 窗口的帧策略失效：服务状态变成「不可用」，全部读数归零。这违反 AGENTS.md 的禁令（never Page.reload a dsh-app:// window），我犯了一次。恢复必须重启 Electron。",
+    "上下文激活是内存态：重启后 session 对象为空，页面落回首页 HomeContent，工具结果区不渲染。必须重新走 workspace/adopt → matter/link → set-default → context/select 才能进入会话面。"
+  ],
+  "notes": [
+    "工具结果走 sanitized 投影：字段是 {kind:'text', text}，没有原始 payload。",
+    "结果数 2 是真实的两次 bash 调用（历史累积），不是同一结果重复渲染。",
+    "无横向溢出：docScrollWidth 1440 = docClientWidth 1440。",
+    "M05.result.details 与 M03.tool.bash-output 共用这一份读数：详情就是字段展开后的结果本身。"
+  ]
+}

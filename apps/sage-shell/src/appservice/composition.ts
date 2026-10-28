@@ -1079,7 +1079,15 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         let prepared
         try {
           prepared = await options.prepareSessionPrompt({ matterRef: request.matterRef, text: request.text })
-        } catch {
+        } catch (error) {
+          // A bare `catch` here used to collapse every prepare failure into
+          // `protected-effect-unavailable`, which is a FALLBACK code — it names no cause. On
+          // 2026-10-28 a second send on a prepared matter was refused with exactly that code and
+          // the real reason was unreadable. Keep the refusal (the send must still fail closed) but
+          // make the cause retrievable under the same probe switch the admission probe uses.
+          if (process.env.SAGE_DISPATCH_PROBE === '1') {
+            console.error('PREPARE-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
+          }
           prepared = { state: 'refused' as const, code: 'protected-effect-unavailable' }
         }
         if (prepared.state === 'refused') {

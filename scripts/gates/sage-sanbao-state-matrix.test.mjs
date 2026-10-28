@@ -223,6 +223,9 @@ const INTEGRATED_BASELINE = [
   'QDR.O12.runs.detail',
   'QDR.S12.failure.network',
   'QDR.S12.failure.credential',
+  // 2026-10-28: owner signed M03 bash output and M05 tool detail.
+  'QDR.M03.tool.bash-output',
+  'QDR.M05.result.details',
 ]
 
 test('tracked baseline is exactly 237 rows and the only integrated rows are the ones with an owner signoff', () => {

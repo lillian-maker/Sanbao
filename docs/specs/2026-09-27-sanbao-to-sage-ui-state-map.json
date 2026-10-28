@@ -112,8 +112,8 @@
       },
       "ui": {
         "not-applicable": 3,
-        "pending": 50,
-        "verified": 184
+        "pending": 48,
+        "verified": 186
       },
       "applicationService": {
         "blocked": 59,
@@ -127,19 +127,19 @@
       },
       "electronAcceptance": {
         "not-applicable": 3,
-        "pending": 72,
-        "verified": 162
+        "pending": 70,
+        "verified": 164
       },
       "visualAcceptance": {
         "not-applicable": 3,
-        "pending": 72,
-        "verified": 162
+        "pending": 70,
+        "verified": 164
       },
       "integration": {
         "blocked": 4,
-        "integrated": 162,
+        "integrated": 164,
         "not-applicable": 3,
-        "pending": 68
+        "pending": 66
       }
     }
   },
@@ -10057,7 +10057,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "UI 维待真机取证；Application Service 维已由契约字段与 /.sage/state 投影核实。"
+          "真机无法构造：回合执行中发送第二条消息被 refused / protected-effect-unavailable，打开探针后真实原因为 bridge-stream-closed（并发流 abort 竞态）。见 docs/notes/implemented/process/2026-10-28-mid-turn-send-blocked-by-stream-close.md。修复该竞态是独立任务，不在取证范围内。"
         ]
       }
     },
@@ -10132,7 +10132,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "UI 维待真机取证；Application Service 维已由契约字段与 /.sage/state 投影核实。"
+          "真机无法构造：verdict=retrying 要求存在重试记录且 turnOpen（model-queue.ts:158）。需要一次真实派发失败，无稳定构造手段。"
         ]
       }
     },
@@ -10207,7 +10207,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "UI 维待真机取证；Application Service 维已由契约字段与 /.sage/state 投影核实。"
+          "真机无法构造：verdict=ready 要求 retries.length > 0 且该次重试已 recovered（model-queue.ts:156）。空闲时 verdict 是 idle，不是 ready。需要一次真实派发失败并恢复，无稳定构造手段。"
         ]
       }
     },
@@ -10436,7 +10436,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "UI 维待真机取证；Application Service 维已由契约字段与 /.sage/state 投影核实。"
+          "真机无法构造：回合执行中发送第二条消息被 refused / protected-effect-unavailable，打开探针后真实原因为 bridge-stream-closed（并发流 abort 竞态）。见 docs/notes/implemented/process/2026-10-28-mid-turn-send-blocked-by-stream-close.md。修复该竞态是独立任务，不在取证范围内。"
         ]
       }
     },
@@ -10511,7 +10511,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "UI 维待真机取证；Application Service 维已由契约字段与 /.sage/state 投影核实。"
+          "真机无法构造：回合执行中发送第二条消息被 refused / protected-effect-unavailable，打开探针后真实原因为 bridge-stream-closed（并发流 abort 竞态）。见 docs/notes/implemented/process/2026-10-28-mid-turn-send-blocked-by-stream-close.md。修复该竞态是独立任务，不在取证范围内。"
         ]
       }
     },
@@ -10586,7 +10586,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "UI 维待真机取证；Application Service 维已由契约字段与 /.sage/state 投影核实。"
+          "真机无法构造：回合执行中发送第二条消息被 refused / protected-effect-unavailable，打开探针后真实原因为 bridge-stream-closed（并发流 abort 竞态）。见 docs/notes/implemented/process/2026-10-28-mid-turn-send-blocked-by-stream-close.md。修复该竞态是独立任务，不在取证范围内。"
         ]
       }
     },
@@ -11907,8 +11907,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
         "applicability": "required",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "verified",
@@ -11930,16 +11936,33 @@
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-tools-va-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-tools-va-readings.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-tools-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "UI 维待真机取证；Application Service 维已由契约类型与 /.sage/state 投影核实。"
+          "owner 于 2026-10-28 签字通过 M03/M05 工具结果视觉验收；真机读数 docs/notes/implemented/surface/evidence/2026-10-28-tools-va-readings.json；截图 assets/sage-reference/screenshots/2026-10-28-tools-va/"
         ]
       }
     },
@@ -12125,8 +12148,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
         "applicability": "required",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "verified",
@@ -12148,16 +12177,33 @@
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-tools-va-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-tools-va-readings.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-tools-acceptance.md",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "pending",
+        "integrationStatus": "integrated",
         "blockers": [
-          "UI 维待真机取证；Application Service 维已由契约类型与 /.sage/state 投影核实。"
+          "owner 于 2026-10-28 签字通过 M03/M05 工具结果视觉验收；真机读数 docs/notes/implemented/surface/evidence/2026-10-28-tools-va-readings.json；截图 assets/sage-reference/screenshots/2026-10-28-tools-va/"
         ]
       }
     },
@@ -12232,7 +12278,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "UI 维待真机取证；Application Service 维已由契约类型与 /.sage/state 投影核实。"
+          "真机无法构造：unsupported 要求工具声明的字段类型不在 Sage 支持集内（tool-results.ts:135）。模型不会主动产出未知类型，无稳定构造手段。"
         ]
       }
     },
