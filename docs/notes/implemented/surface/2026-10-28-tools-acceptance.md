@@ -7,7 +7,7 @@ description: M03 工具结果与 M05 工具详情的真机验收记录，涵盖�
 
 - 证据包：[读数](evidence/2026-10-28-tools-va-readings.json)
 - 截图：`assets/sage-reference/screenshots/2026-10-28-tools-va/`
-- 同批受阻：[执行中追加输入被流关闭拒绝](../process/2026-10-28-mid-turn-send-blocked-by-stream-close.md)
+- 同批受阻：[执行中追加输入被流关闭拒绝](../process/2026-10-28-mid-turn-input-path-absent.md)
 
 ## 采集条件
 
