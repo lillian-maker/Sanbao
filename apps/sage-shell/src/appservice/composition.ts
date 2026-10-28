@@ -100,6 +100,22 @@ export interface ServiceOptions {
    *  a stuck active attempt from a turn the observer never saw ends, self-healed before this
    *  send's admission. Never denies the send; failures are swallowed on the reconcile side too. */
   readonly reconcileSessionAttempt?: (request: { readonly matterRef: string }) => Promise<void>
+  /** ADR-0401 D1: a mid-turn followup never creates an attempt. When the channel is executing and
+   *  the caller asked for `queue`, this port answers the channel fact that decides the branch —
+   *  the send then rides the base's own `agent.followup` instead of the attempt-building chain.
+   *  Absent keeps every send on the pre-ADR path, so an unwired shell behaves exactly as before. */
+  readonly readMidTurnSendState?: (request: { readonly matterRef: string }) => Promise<
+    | { readonly state: 'executing'; readonly queueAccepting: boolean }
+    | { readonly state: 'not-executing' }
+    | { readonly state: 'unavailable'; readonly code: string }
+  >
+  /** ADR-0401 D1: the followup dispatch itself — one `session/prompt` with `mode: 'queue'` and no
+   *  attempt, no prepare and no durable governance event. Its own requestId is minted here and is
+   *  used only for the base's queue dedup (`source.rpcId`); it never enters attempt closure. */
+  readonly midTurnFollowup?: (request: { readonly matterRef: string, readonly text: string }) => Promise<
+    | { readonly state: 'accepted'; readonly sessionId: string, readonly requestId: string }
+    | { readonly state: 'refused'; readonly code: string }
+  >
   /** The verified request binding owns this correlation when assembled by Electron main. */
   readonly protectedEffectCorrelation?: () => string
   /** Ticket 030: main-owned read of the live runtime roster; absent keeps the surface at 未核验. */
@@ -1071,6 +1087,45 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           await options.reconcileSessionAttempt({ matterRef: request.matterRef })
         } catch {
           // The reconcile is a repair step, not a gate: the honest downstream refusals stand.
+        }
+      }
+      // ADR-0401 D1: a mid-turn followup rides the base's own `agent.followup` and never builds an
+      // attempt. The domain forbids two open attempts (`startAttempt` answers `active-attempt`), so
+      // routing this send into the attempt-building chain could only fail further down — and it
+      // used to fail at persist behind `protected-effect-unavailable`, a code that names no cause.
+      // The branch is taken only while the channel is executing AND the caller asked for `queue`;
+      // every other case keeps the pre-ADR path unchanged, including the first send and `steer`.
+      if (options.readMidTurnSendState !== undefined
+        && (request.mode === undefined || request.mode === 'queue')
+        && options.midTurnFollowup !== undefined) {
+        const midTurn = await options.readMidTurnSendState({ matterRef: request.matterRef })
+        if (midTurn.state === 'executing') {
+          if (!midTurn.queueAccepting) {
+            return serviceJson({ state: 'refused', code: 'session-queue-full' } satisfies SessionSendOutcome, 200)
+          }
+          let followed
+          try {
+            followed = await options.midTurnFollowup({ matterRef: request.matterRef, text: request.text })
+          } catch (error) {
+            // The channel outcome is uncertain: the base may or may not have admitted the text.
+            // ADR-0401 D5 keeps that its own named answer rather than a generic collapse.
+            if (process.env.SAGE_DISPATCH_PROBE === '1') {
+              console.error('FOLLOWUP-PROBE', error instanceof Error ? `${error.name}: ${error.message}` : String(error))
+            }
+            return serviceJson({ state: 'unknown', code: 'session-followup-outcome-unknown' } satisfies SessionSendOutcome, 200)
+          }
+          if (followed.state !== 'accepted') {
+            return serviceJson({ state: 'refused', code: followed.code } satisfies SessionSendOutcome, 200)
+          }
+          return serviceJson({
+            state: 'accepted',
+            sessionId: followed.sessionId,
+            requestId: followed.requestId,
+            mode: 'queue',
+          } satisfies SessionSendOutcome, 200)
+        }
+        if (midTurn.state === 'unavailable') {
+          return serviceJson({ state: 'refused', code: midTurn.code } satisfies SessionSendOutcome, 200)
         }
       }
       // ADR-0290: the first send on a fresh matter enters its working revision first. The runner

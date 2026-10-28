@@ -1323,6 +1323,10 @@ export type SessionSendOutcome =
   /** Ticket 006: paused — the text is kept as a 待继续 item and never reached the inbox. */
   | { readonly state: 'deferred', readonly itemId: string }
   | { readonly state: 'unknown', readonly code: 'session-binding-outcome-unknown' }
+  /** ADR-0401 D5: a mid-turn followup whose channel answer never arrived. It owns no attempt,
+   *  so there is nothing to settle durably — the no-retry rule still applies, and the named
+   *  code keeps it distinguishable from the attempt-bound unknown above. */
+  | { readonly state: 'unknown', readonly code: 'session-followup-outcome-unknown' }
   | { readonly state: 'refused', readonly code: string }
 
 /** ADR-0297: one read-only look at the active matter's attempt state — the reconciliation entry

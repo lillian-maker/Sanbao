@@ -14507,7 +14507,7 @@
     {
       "id": "ADR-0401",
       "title": "ADR-0401 · 执行中追加输入不开启新 attempt，只向基座队列追加",
-      "status": "proposed（2026-10-28，待 owner 决定）",
+      "status": "accepted（2026-10-28，owner 采纳建议：只做 queue、Run History 单列一节）",
       "date": "2026-10-28",
       "decisions": [
         {

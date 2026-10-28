@@ -1723,6 +1723,44 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
       ? {}
       : { prepareSessionPrompt: sessionCoreAssembly.prepareSessionPrompt }),
     ...(options.sessionSendReconcile === undefined ? {} : { reconcileSessionAttempt: options.sessionSendReconcile }),
+    // ADR-0401 D1: a mid-turn followup rides the base's own `agent.followup` and never builds an
+    // attempt. Both ports ride the same channel and matter-link inputs the send chain already uses,
+    // so an unwired channel keeps every send on the pre-ADR path rather than widening the surface.
+    ...(options.readSendState === undefined || options.sessionSend === undefined
+      ? {}
+      : {
+          readMidTurnSendState: async (request: { readonly matterRef: string }) => {
+            const status = await options.readSendState!(request.matterRef)
+            if (status === undefined) return { state: 'unavailable' as const, code: 'session-read-unavailable' }
+            if (status.state !== 'read' && status.state !== 'no-session') {
+              return { state: 'unavailable' as const, code: status.code ?? 'session-read-unavailable' }
+            }
+            if (status.execution !== 'executing') return { state: 'not-executing' as const }
+            // The base owns queue capacity; Sage only reports whether the snapshot is readable.
+            // An unreadable queue never blocks a followup the base itself would still take.
+            return { state: 'executing' as const, queueAccepting: status.queue.state !== 'unavailable' }
+          },
+          midTurnFollowup: async (request: { readonly matterRef: string, readonly text: string }) => {
+            const links = options.matterLinks?.()
+            const defaults = links === undefined || links.state !== 'read'
+              ? []
+              : links.links.filter((link) => link.matterRef === request.matterRef && link.isDefault)
+            const workspaceRoot = defaults.length === 1 ? defaults[0]?.workspacePath : undefined
+            if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
+            const outcome = await options.sessionSend!({
+              matterRef: request.matterRef,
+              workspaceRoot,
+              text: request.text,
+              mode: 'queue',
+            })
+            if (outcome.state === 'accepted') {
+              return { state: 'accepted' as const, sessionId: outcome.sessionId, requestId: outcome.requestId }
+            }
+            if (outcome.state === 'refused') return { state: 'refused' as const, code: outcome.code }
+            // deferred/unknown: no receipt we can trust, and nothing durable to settle.
+            return { state: 'refused' as const, code: 'session-followup-outcome-unknown' }
+          },
+        }),
     ...(options.sessionAttemptStatus === undefined ? {} : { sessionAttemptStatus: options.sessionAttemptStatus }),
     ...(options.sessionStream === undefined ? {} : { sessionStream: options.sessionStream }),
     protectedEffectCorrelation: () => options.callerBinding?.correlation ?? randomUUID(),
