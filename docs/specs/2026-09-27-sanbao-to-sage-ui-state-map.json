@@ -132,14 +132,14 @@
       },
       "visualAcceptance": {
         "not-applicable": 6,
-        "pending": 62,
-        "verified": 169
+        "pending": 60,
+        "verified": 171
       },
       "integration": {
         "blocked": 4,
-        "integrated": 169,
+        "integrated": 171,
         "not-applicable": 6,
-        "pending": 58
+        "pending": 56
       }
     }
   },
@@ -11534,19 +11534,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-artifact-preview-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-artifact-preview-acceptance.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "预览失败已真机取证：文件删除后 open 返回 preview.state=failed / code=artifact-source-absent / retryable=true，界面显示「打开失败：文件已不在工作区」+「重试」按钮，且失败局限在预览块内（卡片、任务脉络、来源仍正常）。ADR-0403 修好了此前打不开的两个叠加缺陷。证据已备，等 owner 视觉签字。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {
@@ -12838,19 +12841,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-artifact-preview-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-artifact-preview-acceptance.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "卡片与预览各自独立报状态已真机取证：卡片仍显示 vfail-demo.md / markdown / 98 B（保留最后一次观察到的版本），预览同时报 artifact-source-absent。ADR-0403 修复。注意 artifact-version-changed 分支本轮未覆盖（只造了源文件消失）。证据已备，等 owner 视觉签字。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {

@@ -236,6 +236,12 @@ const INTEGRATED_BASELINE = [
   // (docs/notes/implemented/surface/evidence/2026-10-28-m03-web-readings.json).
   'QDR.M03.tool.web-search',
   'QDR.M03.tool.web-fetch',
+  // 2026-10-28: owner signed the artifact preview failure rows after ADR-0403 made the failure
+  // state reachable at all — before the fix, `artifacts.open` was refused at candidate-match and
+  // these two rows could not even be exercised
+  // (docs/notes/implemented/surface/evidence/2026-10-28-artifact-preview-readings.json).
+  'QDR.S13.preview.unavailable',
+  'QDR.A05.artifact.version-failed',
 ]
 
 test('tracked baseline is exactly 237 rows and the only integrated rows are the ones with an owner signoff', () => {
