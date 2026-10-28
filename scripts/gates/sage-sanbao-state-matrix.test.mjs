@@ -225,9 +225,9 @@ const INTEGRATED_BASELINE = [
   'QDR.S12.failure.credential',
 ]
 
-test('tracked baseline is exactly 224 rows and the only integrated rows are the ones with an owner signoff', () => {
+test('tracked baseline is exactly 231 rows and the only integrated rows are the ones with an owner signoff', () => {
   assert.deepEqual(validateMatrix(baseline, options), [])
-  assert.equal(baseline.summary.rows, 224)
+  assert.equal(baseline.summary.rows, 231)
   const integrated = baseline.states
     .filter(row => row.delivery.integrationStatus === 'integrated')
     .map(row => row.sourceStateId)
