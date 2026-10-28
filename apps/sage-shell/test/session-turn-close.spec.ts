@@ -690,3 +690,73 @@ describe('turn-end closure (ADR-0293)', () => {
     expect(projectBusinessMatter(loaded.matter).activeAttemptId).toBe('attempt:sage.close-1')
   })
 })
+
+describe('a mid-turn followup moves the attempt request outside its turn (ADR-0401 regression)', () => {
+  /** The 2026-10-28 defect: the turn's own user/message carries a DIFFERENT rpcId (the followup),
+   *  while the attempt's real request sits before `turn/start`. The old matcher returned at
+   *  `turn/start`, so such an attempt could never close and the matter stayed locked forever. */
+  const followupPage = (endSeq: number) => {
+    const turn = endSeq + 1
+    return {
+      sessionId: 'session:followup',
+      hasMore: false,
+      records: [
+        // The attempt's own request, far before the turn opens — and outside it.
+        { type: 'event', event: { type: 'user/message', seq: 8, data: { source: { kind: 'user', rpcId: 'req-sage.close-1' } } } },
+        { type: 'event', event: { type: 'turn/start', seq: endSeq - 6, data: { turn } } },
+        // The mid-turn followup: a user/message INSIDE the turn that is not the attempt's request.
+        { type: 'event', event: { type: 'user/message', seq: endSeq - 4, data: { source: { kind: 'user', rpcId: 'req-0a28b4-followup' } } } },
+        { type: 'event', event: { type: 'assistant/message', seq: endSeq - 1, data: { turn, message: { content: [{ type: 'text', text: 'durable reply' }] } } } },
+        { type: 'event', event: { type: 'turn/end', seq: endSeq, data: { turn, reason: { kind: 'completed' } } } },
+      ],
+    }
+  }
+
+  it('closes the attempt by finding its request before turn/start', async () => {
+    const { root, home } = await temporaryRoot('followup')
+    const { paths, store } = await seeded(root, home, true)
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    cleanups.push(() => attempts.close())
+    const close = createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }: { readonly throughSeq: number }) => followupPage(throughSeq),
+      readPersistedTurnEnd: async () => true,
+    })
+
+    await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '118:completed' })
+
+    const loaded = store.load(MATTER_ID)
+    expect(loaded.kind).toBe('loaded')
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    const projection = projectBusinessMatter(loaded.matter)
+    // The whole point: the matter is no longer locked by an unclosable attempt.
+    expect(projection.activeAttemptId).toBeUndefined()
+    expect(projection.attempts.map((attempt) => attempt.status)).toEqual(['succeeded'])
+  })
+
+  it('still refuses when the attempt request is nowhere in the durable log', async () => {
+    const { root, home } = await temporaryRoot('followup-missing')
+    const { paths, store } = await seeded(root, home, true)
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    cleanups.push(() => attempts.close())
+    const close = createSessionTurnClose({
+      attempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }: { readonly throughSeq: number }) => {
+        const page = followupPage(throughSeq)
+        // Drop the attempt's own request: nothing in the log can settle this attempt.
+        return { ...page, records: page.records.filter((record) => record.event.seq !== 8) }
+      },
+      readPersistedTurnEnd: async () => true,
+    })
+
+    await close({ matterRef: MATTER_ID, endKind: 'completed', edge: '118:completed' })
+
+    const loaded = store.load(MATTER_ID)
+    expect(loaded.kind).toBe('loaded')
+    if (loaded.kind !== 'loaded') throw new Error('expected loaded')
+    // Fail closed: no request identity means no closure, even though everything else matches.
+    expect(projectBusinessMatter(loaded.matter).activeAttemptId).toBe('attempt:sage.close-1')
+  })
+})

@@ -100,6 +100,7 @@ async function hasMatchingTurn(
   endKind: string,
   attemptId: string,
 ): Promise<string | undefined> {
+  let turnOpen = false
   let sessionId: string | undefined
   let beforeSeq: number | undefined
   let upperSeq = endSeq + 1
@@ -133,9 +134,21 @@ async function hasMatchingTurn(
         continue
       }
       if (event.type === 'turn/start') {
-        return data !== undefined && turnOf(data.turn) === turn && requestSeq !== undefined
-          && (endKind !== 'completed' || (assistantSeq !== undefined && assistantSeq > requestSeq))
-          ? sessionId : undefined
+        const sameTurn = data !== undefined && turnOf(data.turn) === turn
+        if (!sameTurn) return undefined
+        turnOpen = true
+        // ADR-0401 exposed a false premise here: this used to return as soon as the turn opened,
+        // which assumed the turn's own user/message was always the one that created the attempt.
+        // A mid-turn followup puts a DIFFERENT user/message inside the turn, so the attempt's real
+        // request can sit before `turn/start` (observed: 83 events earlier on 2026-10-28). The end
+        // edge, the turn identity, the durable assistant and the persisted end proof still all have
+        // to match; only the search window widens to the whole durable log.
+        if (requestSeq !== undefined && (endKind !== 'completed' || (assistantSeq !== undefined && assistantSeq > requestSeq))) {
+          return sessionId
+        }
+        // Not settled by this turn's own records: keep scanning earlier pages for the attempt's
+        // request. The scan is bounded by MAX_PAGES, and every page must still be contiguous.
+        continue
       }
       if (event.type === 'assistant/message' && data !== undefined && turnOf(data.turn) === turn && data.interrupted !== true) {
         const message = isRecord(data.message) ? data.message : undefined
@@ -144,7 +157,16 @@ async function hasMatchingTurn(
       }
       if (event.type === 'user/message' && data !== undefined) {
         const source = isRecord(data.source) ? data.source : undefined
-        if (source?.kind === 'user' && source.rpcId === sessionRequestIdForAttempt(attemptId)) requestSeq = seq
+        if (source?.kind === 'user' && source.rpcId === sessionRequestIdForAttempt(attemptId)) {
+          requestSeq = seq
+          // Reaching the attempt's own request is what settles the match once the turn already
+          // opened (the mid-turn followup case): every other proof was established on the way in.
+          if (turnOpen) {
+            const duration = assistantSeq !== undefined && assistantSeq > requestSeq
+            if (endKind !== 'completed' || duration) return sessionId
+            return undefined
+          }
+        }
       }
     }
     if (!page.hasMore) return undefined

@@ -1,0 +1,27 @@
+{
+  "schemaVersion": "sage.turn-close-fix.v1",
+  "capturedAt": "2026-10-28T13:55:00Z",
+  "defect": "docs/notes/implemented/process/2026-10-28-turn-close-request-outside-turn.md",
+  "root": "sage-a4 (fresh)",
+  "matterRef": "matter:e3afd10b-31eb-4724-b80d-b3d29f6e124b",
+  "scenario": "long-running turn + one mid-turn queue followup, then a later plain send",
+  "readings": {
+    "executionObservedWhileSending": "executing",
+    "followup": { "state": "accepted", "mode": "queue" },
+    "afterTurnEnd": {
+      "activeAttempt": null,
+      "lastAttempt": { "status": "succeeded" },
+      "note": "the attempt closed even though its own request sits before turn/start"
+    },
+    "subsequentPlainSend": { "state": "accepted" }
+  },
+  "proves": [
+    "an attempt whose request predates the turn still closes",
+    "the matter is not locked after a mid-turn followup",
+    "a later plain send is admitted again"
+  ],
+  "doesNotProve": [
+    "behaviour when the durable log is truncated below the attempt request (covered by the negative unit case, not by a live reading)",
+    "review-required scopes (ADR-0295 path unchanged; not exercised here)"
+  ]
+}
