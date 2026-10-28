@@ -232,6 +232,10 @@ const INTEGRATED_BASELINE = [
   'QDR.S07.followup.compose',
   'QDR.S07.followup.queued',
   'QDR.S07.followup.delivered',
+  // 2026-10-28: owner signed the two web-tool rows after a live turn that really invoked both
+  // (docs/notes/implemented/surface/evidence/2026-10-28-m03-web-readings.json).
+  'QDR.M03.tool.web-search',
+  'QDR.M03.tool.web-fetch',
 ]
 
 test('tracked baseline is exactly 237 rows and the only integrated rows are the ones with an owner signoff', () => {

@@ -132,14 +132,14 @@
       },
       "visualAcceptance": {
         "not-applicable": 3,
-        "pending": 67,
-        "verified": 167
+        "pending": 65,
+        "verified": 169
       },
       "integration": {
         "blocked": 4,
-        "integrated": 167,
+        "integrated": 169,
         "not-applicable": 3,
-        "pending": 63
+        "pending": 61
       }
     }
   },
@@ -11859,19 +11859,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-m03-web-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-m03-web-acceptance.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "网页检索：真机确认 web_search 结果 state=read、字段 text、带不可信数据声明，界面按 tool-result-head 单独渲染。 证据已备，等待 owner 视觉签字。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {
@@ -11952,19 +11955,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-m03-web-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-m03-web-acceptance.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "网页抓取：真机两次 web_fetch（HTTP 200），首行含完整 scheme+host 与状态码，界面单独渲染。 证据已备，等待 owner 视觉签字。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {
