@@ -6436,7 +6436,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-平台面：应用插件页面与设置页。延期条件：Sage 尚无插件装配契约（当前用独立数据根）。契约建立后可升档。"
+        "rationale": "D 档：两边都缺。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T10",
@@ -7578,7 +7578,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-平台面：Agent 与 Squad 配置。多 Agent 编排是能力面不是经营面；当前单 Agent 会话尚未稳定。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T10",
@@ -7644,7 +7644,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-平台面：Runtime 配置与环境创建。环境管理属平台运维，非经营闭环。"
+        "rationale": "B 档：源有工作台，Sage 缺契约，需先补能力。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T10",
@@ -7710,7 +7710,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-体验优化：产物独立预览窗口。单窗口内已有预览，独立窗口是增强不是缺失。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T09",
@@ -7946,7 +7946,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-平台面：会话多窗格与侧聊。IDE 式并行工作流，与经营场景弱相关。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T08",
@@ -8095,7 +8095,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-范围待定：QQQ／实验游乐场与新手引导。scope-undecided，范围本身未裁定，先裁范围再谈实现。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T13",
@@ -8315,7 +8315,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-体验优化：输入区调整大小、规格模式、语音与录音便签。输入体验增强，非阻塞。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T13",
@@ -8820,7 +8820,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-平台面：文件夹与全部访问权限。权限模型属平台层；Sage 尚无多用户。延期条件：真实身份接入（ADR-0164）后重估。"
+        "rationale": "B 档：源有工作台，Sage 缺契约，需先补能力。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T03",
@@ -8886,7 +8886,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-依赖外部：SSH 连接／认证与任务交接。deferred-real-integration，需真实 SSH 服务端才能验收。有环境后可升档。"
+        "rationale": "B 档：源有工作台，Sage 缺契约，需先补能力。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T03",
@@ -8952,7 +8952,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-依赖外部：Git 分支与发布。deferred-real-integration，需真实 Git 远端才能验收。有环境后可升档。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T03",
@@ -9095,7 +9095,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-平台面：扩展深链安装确认。依赖插件契约，与 P05 同一前置。"
+        "rationale": "C 档：源无工作台，Sage 有实现，需先补源观察。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T10",
@@ -9161,7 +9161,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-体验优化：图片预览、生成图、批注。批注属协作增强，非缺失。"
+        "rationale": "B 档：源有工作台，Sage 缺契约，需先补能力。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T09",
@@ -9227,7 +9227,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-体验优化：Mermaid 全屏与链接预览。渲染增强，非缺失。"
+        "rationale": "B 档：源有工作台，Sage 缺契约，需先补能力。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T09",
@@ -9569,7 +9569,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "C档-平台面：登录、组织域名、反馈、关于、架构提示。组织与身份面；真实身份接入默认最小化并 fail closed（ADR-0164），当前不展开。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T13",
@@ -9635,7 +9635,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "A档-数据安全前置：退出与更新时的运行中／未保存提示。缺它则任何「跑起来能用」的结论都不成立——用户关窗可能丢任务。与产品价值无关，是正确性要求。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T13",
@@ -9875,7 +9875,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "D档-待宿主演进：权限申请与外部授权等待。依赖 Host 授权链路；Sage 交付路径当前不触发 capability 调用。"
+        "rationale": "C 档：源无工作台，Sage 有实现，需先补源观察。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T07",
@@ -9952,7 +9952,7 @@
         "sourceConfidence": "unverified-group-placeholder",
         "sageSurface": "人工决定检查点",
         "businessMatterProjection": "clarification",
-        "rationale": "D档-源记录明确否决照抄：计划预览与确认。源观察记录写明「不是已观察叶状态」，Sage 须依据 decisionId／revisionId／actionScope 自主设计批准、拒绝、撤回与过期。"
+        "rationale": "C 档：源无工作台，Sage 有实现，需先补源观察。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T07",
@@ -10018,7 +10018,7 @@
         "sourceConfidence": "unverified-group-placeholder",
         "sageSurface": "排队、失败与重试状态",
         "businessMatterProjection": "failed-retry",
-        "rationale": "D档-源记录明确否决照抄：模型排队与重试。源观察记录写明 Sage 以 attempt 与 Capability 状态设计，不把模型队列候选当成领域失败合同。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T07",
@@ -10095,7 +10095,7 @@
         "sourceConfidence": "observed",
         "sageSurface": "session",
         "businessMatterProjection": null,
-        "rationale": "已关闭（owner 决定 2026-10-27）：接受只有聚合量。Sage 的会话日志只给 iterations / durationMs / retries；FoldTurnProcess.items 只收写类工具，没有步骤名、步骤状态或阻塞维度，因此「执行步骤清单」没有事实来源。关闭指不再追求逐步视图，执行过程仍由聚合读数（耗时、迭代数、重试数、文件写入）表达。若将来日志新增逐步事件，需要新的证据与新的叶，不是本条复活。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T07",
@@ -10172,7 +10172,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "D档-待宿主演进：运行时追加输入与队列。会话运行时细节态，随 Host 协议演进。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T06",
@@ -10331,7 +10331,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "D档-参数待定：后台 Agent、后台进程与侧聊。parameter-required，需先定后台进程生命周期参数。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T08",
@@ -10480,7 +10480,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "D档-异常态：工作区失效与历史缺失。当前工作区尚未真正接入，异常态无从验收。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T06",
@@ -11005,7 +11005,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "D档-异常态：分区错误与局部恢复。S11 的分区级细化，同一前置。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T06",
@@ -11225,7 +11225,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "D档-治理先于接线：网络与终端工具。属 Capability Registry 治理范围，治理先于接线。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T09",
@@ -11302,7 +11302,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "D档-依赖契约：专用结果 UI。依赖工具结果契约，尚未建立。"
+        "rationale": "B 档：源有工作台，Sage 缺契约，需先补能力。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T09",
@@ -11368,7 +11368,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "D档-依赖契约：工具详情与工具结果图片。M04 的细化。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T09",
@@ -11604,7 +11604,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "D档-模型未建：表格、文档、缩略图及不可用预览。产物渲染细化，依赖产物模型。"
+        "rationale": "B 档：源有工作台，Sage 缺契约，需先补能力。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T09",
@@ -11676,7 +11676,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "unreviewed-outside-first-closed-loop"
+        "rationale": "B 档：源有工作台，Sage 缺契约，需先补能力。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T09",
@@ -11753,7 +11753,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "D档-模型未建：产物版本、运行槽、加载／失败／不支持。Sage 侧尚未建立产物版本模型。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T09",
@@ -11830,7 +11830,7 @@
         "sourceConfidence": "unreviewed",
         "sageSurface": null,
         "businessMatterProjection": null,
-        "rationale": "D档-范围待定：语音讨论摘要与便签。scope-undecided，范围未裁定。"
+        "rationale": "A 档：源有工作台 + Sage 有契约字段，只差建叶流程。分档依据见 docs/notes/implemented/process/2026-10-27-remaining-30-groups-triage.md：源侧看工作台是否引用该组，Sage 侧看 contracts.ts 与 route-authority-matrix.json，两个维度都实测，不依赖 catalog 的 sourceKind（那 30 条全写 static-only，与实际不符）。"
       },
       "delivery": {
         "ownerTicket": "T13",
