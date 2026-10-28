@@ -1,0 +1,62 @@
+{
+  "schemaVersion": "sage.s07-followup.v1",
+  "capturedAt": "2026-10-28T12:45:00Z",
+  "adr": "ADR-0401",
+  "root": "sage-a3 (fresh)",
+  "matterRef": "matter:c200321d-8bf0-4890-8f32-225a62b0558f",
+  "surface": "product/app runtime page (session-view)",
+  "leaves": {
+    "QDR.S07.followup.compose": {
+      "claim": "回合执行中用户可以在编辑区追加输入",
+      "reading": {
+        "firstSend": "accepted",
+        "executionDuringAppend": "executing",
+        "composerAcceptsInput": true,
+        "followupSend": { "state": "accepted", "mode": "queue" }
+      },
+      "note": "composer 未因 execution=executing 而禁用（session-view.tsx:189 的 send() 只校验文本非空）"
+    },
+    "QDR.S07.followup.queued": {
+      "claim": "追加输入进入权威队列快照后按 position 显示",
+      "reading": {
+        "queueStateAfterAppend": "read",
+        "occurrences": 1,
+        "position": "queued",
+        "preview": "追加：请补充红字发票的开具场景与冲红流程。",
+        "uiText": "队列（1）／追加：请补充红字发票的开具场景与冲红流程。／排队／编辑／移除"
+      },
+      "screenshot": "docs/notes/implemented/surface/evidence/2026-10-28-s07-queued.png",
+      "note": "截图同时显示底部「运行中」，证明队列项与执行中同框存在"
+    },
+    "QDR.S07.followup.delivered": {
+      "claim": "追加输入被基座消费后可在该回合结果中复核",
+      "reading": {
+        "queueDrainedTo": 0,
+        "turnEnded": "idle",
+        "replyLength": 1792,
+        "containsFollowupMarker": true,
+        "marker": "红字"
+      },
+      "note": "队列 1 -> 0 与回复含追加要求的内容同时成立，构成消费证据"
+    }
+  },
+  "steerReading": {
+    "root": "sage-a2",
+    "claim": "steer 与 queue 在队列里位置不同",
+    "reading": { "state": "accepted", "mode": "steer", "position": "steering", "consumedBySameTurn": true }
+  },
+  "sideFinding": {
+    "note": "同一 matter 的普通发送通道在本轮被既有的未收口 attempt 缺陷锁死（refused / protected-effect-unavailable）。追加路径不建 attempt，因此不受影响。两条事实互相独立，不得互相顶替。见 docs/notes/implemented/process/2026-10-28-stuck-attempt-locks-matter.md"
+  },
+  "proves": [
+    "执行中的编辑区可追加，发送被受理",
+    "追加项进入权威队列快照，position 显示为排队，UI 可见",
+    "该追加被同一回合消费：队列排空且回复包含追加要求的内容",
+    "steer 的队列位置是 steering，与 queue 的 queued 不同"
+  ],
+  "doesNotProve": [
+    "队列满时的拒绝话术（未构造满队列）",
+    "追加输入在停止/中断下的行为",
+    "Run History 里追加记录的展示（本轮未做该 UI 改动）"
+  ]
+}

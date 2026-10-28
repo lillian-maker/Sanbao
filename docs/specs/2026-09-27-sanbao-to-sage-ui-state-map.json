@@ -112,8 +112,8 @@
       },
       "ui": {
         "not-applicable": 3,
-        "pending": 48,
-        "verified": 186
+        "pending": 45,
+        "verified": 189
       },
       "applicationService": {
         "blocked": 59,
@@ -127,8 +127,8 @@
       },
       "electronAcceptance": {
         "not-applicable": 3,
-        "pending": 70,
-        "verified": 164
+        "pending": 67,
+        "verified": 167
       },
       "visualAcceptance": {
         "not-applicable": 3,
@@ -10404,8 +10404,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
         "applicability": "required",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "verified",
@@ -10427,16 +10433,28 @@
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
-          "evidenceRefs": []
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "执行中追加输入的产品路径不存在：session-prompt-persistence.ts:86 的 isIdleFirstSend 要求 execution===idle，执行中的 send 在 persist 阶段被拒（refused / protected-effect-unavailable）。这是设计，不是缺陷——测试 session-prompt-dispatch-e2e.spec.ts:324 明确登记该行为。空闲时发第二条可 accepted（真机 2026-10-28 验证），因此 compose 只能靠执行中追加输入触发，当前无法出现。见 docs/notes/implemented/process/2026-10-28-mid-turn-input-path-absent.md。"
+          "执行中追加输入（编辑区）：真机确认 execution=executing 时 composer 仍可输入并被受理（session-view.tsx:189 只校验文本非空）。 证据已备（docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json），等待 owner 视觉签字。ADR-0401 已 accepted 并实现。"
         ]
       }
     },
@@ -10479,8 +10497,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
         "applicability": "required",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "verified",
@@ -10502,16 +10526,28 @@
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
-          "evidenceRefs": []
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "执行中追加输入的产品路径不存在：session-prompt-persistence.ts:86 的 isIdleFirstSend 要求 execution===idle，执行中的 send 在 persist 阶段被拒（refused / protected-effect-unavailable）。这是设计，不是缺陷——测试 session-prompt-dispatch-e2e.spec.ts:324 明确登记该行为。空闲时发第二条可 accepted（真机 2026-10-28 验证），因此 queued 只能靠执行中追加输入触发，当前无法出现。见 docs/notes/implemented/process/2026-10-28-mid-turn-input-path-absent.md。"
+          "追加输入排队：真机确认队列快照出现 1 项 position=queued，UI 显示「队列（1）…排队」，截图见 2026-10-28-s07-queued.png。 证据已备（docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json），等待 owner 视觉签字。ADR-0401 已 accepted 并实现。"
         ]
       }
     },
@@ -10554,8 +10590,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
         "applicability": "required",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "verified",
@@ -10577,16 +10619,28 @@
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
-          "evidenceRefs": []
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "执行中追加输入的产品路径不存在：session-prompt-persistence.ts:86 的 isIdleFirstSend 要求 execution===idle，执行中的 send 在 persist 阶段被拒（refused / protected-effect-unavailable）。这是设计，不是缺陷——测试 session-prompt-dispatch-e2e.spec.ts:324 明确登记该行为。空闲时发第二条可 accepted（真机 2026-10-28 验证），因此 delivered 只能靠执行中追加输入触发，当前无法出现。见 docs/notes/implemented/process/2026-10-28-mid-turn-input-path-absent.md。"
+          "追加输入已送达：真机确认队列 1→0 且该回合回复包含追加要求的内容（红字发票一节）。 证据已备（docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json），等待 owner 视觉签字。ADR-0401 已 accepted 并实现。"
         ]
       }
     },
