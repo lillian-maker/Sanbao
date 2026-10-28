@@ -5,26 +5,26 @@
   "source": {
     "repository": "zjgulai/sanbao_ui",
     "branch": "main",
-    "commit": "567a99bd7c849e9e62149591aa6f7e6523ef0f5b",
+    "commit": "38d57f1f0e2287d0b121f32ccf80992efe696f15",
     "runtimeDependencyAllowed": false,
     "catalog": {
       "path": "src/catalog-data.json",
-      "sha256": "e64950efa6c10dcc2519e0146a04a46d6051ef61c20a820dcce2ca34a6cec869",
-      "normalizedRowsSha256": "b68eb18dae97541d1c88013bdeff96d28c1463d18b402790594a6c008bc32b66",
-      "stateIdsSha256": "aa3f10c0d60ed63932ed2c986913af32bdc0f3edab04d6ee44b3d3769352256e",
+      "sha256": "d9e99a570de6d86dc1404517d72b8dc6bc90b087afabc721df0c93943b1ef98a",
+      "normalizedRowsSha256": "c900ebf0bcd49827ea1bb196b9e205554ac64f07088ac2c6505355ae49076d4d",
+      "stateIdsSha256": "a054b6702f2b7da09dd8efdad61cf21c561ed6d614aa10e313805480131b7afe",
       "groups": 59,
-      "states": 231,
+      "states": 237,
       "sourceKinds": {
-        "observed": 148,
+        "observed": 154,
         "entry-observed": 28,
         "static-only": 55
       }
     },
     "prototypeLedger": {
       "path": "evidence/wiring/ledger.csv",
-      "sha256": "361502496bd33232f313ff8246e388ff28c3658d52dc15b2bf2234053f6dc7d3",
-      "normalizedRowsSha256": "c7d421525f7954c384a634daeeba0782a6664ccc2383d5de80657a7cb7a63a69",
-      "rows": 231
+      "sha256": "d73e59491c761ba23afb7ee2b826bd11520c4506baa6e2929392fb4afffd129d",
+      "normalizedRowsSha256": "824262501e30f5828f069fb016638571d37a05e2667b0de0cc81ae6392c3fb3b",
+      "rows": 237
     }
   },
   "migration": {
@@ -53,14 +53,14 @@
     ]
   },
   "summary": {
-    "rows": 231,
+    "rows": 237,
     "sourceKinds": {
       "entry-observed": 28,
-      "observed": 148,
+      "observed": 154,
       "static-only": 55
     },
     "sourceImplementedFlags": {
-      "false": 231
+      "false": 237
     },
     "prototype": {
       "rawStatus": {
@@ -70,7 +70,7 @@
         "n/a(local)": 2,
         "n/a(product-face-absent)": 2,
         "n/a(research-only)": 7,
-        "wired(read)": 55,
+        "wired(read)": 61,
         "wired(read+entry)": 1,
         "wired(read+write)": 6,
         "wired(write)": 1
@@ -78,18 +78,18 @@
       "normalizedStatus": {
         "honest-unwired": 61,
         "prototype-entry-verified": 2,
-        "prototype-host-wired": 63,
+        "prototype-host-wired": 69,
         "prototype-not-applicable": 105
       }
     },
     "legacyReview": {
       "reviewStatus": {
-        "default-unreviewed": 215,
+        "default-unreviewed": 221,
         "explicit": 16
       },
       "disposition": {
         "adapt": 13,
-        "defer": 218
+        "defer": 224
       }
     },
     "delivery": {
@@ -98,7 +98,7 @@
         "T03": 8,
         "T06": 16,
         "T07": 8,
-        "T08": 25,
+        "T08": 31,
         "T09": 18,
         "T10": 58,
         "T11": 3,
@@ -107,39 +107,39 @@
       },
       "applicability": {
         "not-applicable": 3,
-        "required": 173,
+        "required": 179,
         "unreviewed": 55
       },
       "ui": {
         "not-applicable": 3,
-        "pending": 44,
+        "pending": 50,
         "verified": 184
       },
       "applicationService": {
         "blocked": 59,
         "not-applicable": 14,
-        "verified": 158
+        "verified": 164
       },
       "hostIntegration": {
-        "not-applicable": 155,
+        "not-applicable": 161,
         "pending": 59,
         "verified": 17
       },
       "electronAcceptance": {
         "not-applicable": 3,
-        "pending": 66,
+        "pending": 72,
         "verified": 162
       },
       "visualAcceptance": {
         "not-applicable": 3,
-        "pending": 66,
+        "pending": 72,
         "verified": 162
       },
       "integration": {
         "blocked": 4,
         "integrated": 162,
         "not-applicable": 3,
-        "pending": 62
+        "pending": 68
       }
     }
   },
@@ -11719,6 +11719,231 @@
       }
     },
     {
+      "sourceStateId": "QDR.M03.tool.web-search",
+      "source": {
+        "title": "工具结果 · 网页检索",
+        "groupIds": [
+          "M03"
+        ],
+        "page": "discovery",
+        "variant": "tool-web-search",
+        "sourceKind": "observed",
+        "trigger": "会话回合里出现网页检索类工具结果时，工具结果区按类型渲染。",
+        "exit": "回合结束或切到别的会话；结果留在会话记录里。",
+        "evidence": "Sanbao ToolResultWorkbench.tsx:29（view=web-search，SANBAO.M03.F01）；Sage 实现 contracts.ts ToolResultView/toolResultFields（一个 typed tool result，按 tool 名分派渲染）",
+        "observationIds": [],
+        "notes": "工具结果只走 sanitized 投影：敏感字段到达时已脱敏，原始 payload 不跨这条边界。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "read",
+        "rawStatus": "wired(read)",
+        "normalizedStatus": "prototype-host-wired",
+        "evidence": "contracts.ts ToolResultView + field kinds",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "session",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T08",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
+        "applicability": "required",
+        "ui": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "applicationService": {
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/app-service-wiring.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "hostIntegration": {
+          "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "工具结果与产物状态来自 Sage 自有投影（/.sage/state 的 toolResults / artifacts 槽），交付路径不触发任何 Host/capability 调用。",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "visualAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "integrationStatus": "pending",
+        "blockers": [
+          "UI 维待真机取证；Application Service 维已由契约类型与 /.sage/state 投影核实。"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.M03.tool.web-fetch",
+      "source": {
+        "title": "工具结果 · 网页抓取",
+        "groupIds": [
+          "M03"
+        ],
+        "page": "discovery",
+        "variant": "tool-web-fetch",
+        "sourceKind": "observed",
+        "trigger": "网页抓取类工具结果出现时，链接以 scheme+host 呈现，坏 scheme 单独拒绝。",
+        "exit": "回合结束；链接只能经受控 external-link 入口打开。",
+        "evidence": "Sanbao ToolResultWorkbench.tsx:30（SANBAO.M03.F02）；Sage 实现 ToolResultField.link（label/host/url）+ refused（bad scheme）",
+        "observationIds": [],
+        "notes": "refused 字段保留行、不替换渲染——被拒的内容不approximate。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "read",
+        "rawStatus": "wired(read)",
+        "normalizedStatus": "prototype-host-wired",
+        "evidence": "ToolResultField.link + refused",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "session",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T08",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
+        "applicability": "required",
+        "ui": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "applicationService": {
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/app-service-wiring.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "hostIntegration": {
+          "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "工具结果与产物状态来自 Sage 自有投影（/.sage/state 的 toolResults / artifacts 槽），交付路径不触发任何 Host/capability 调用。",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "visualAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "integrationStatus": "pending",
+        "blockers": [
+          "UI 维待真机取证；Application Service 维已由契约类型与 /.sage/state 投影核实。"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.M03.tool.bash-output",
+      "source": {
+        "title": "工具结果 · 终端输出",
+        "groupIds": [
+          "M03"
+        ],
+        "page": "discovery",
+        "variant": "tool-bash-output",
+        "sourceKind": "observed",
+        "trigger": "命令或日志类输出出现时，按文本字段渲染，长内容折叠。",
+        "exit": "回合结束；终端面板是独立的只读观察面。",
+        "evidence": "Sanbao ToolResultWorkbench.tsx:31（SANBAO.M03.F03）；Sage 实现 TerminalStatus（integrated terminal 只读）+ ToolResultField.text",
+        "observationIds": [],
+        "notes": "终端只读观察：不启动进程、不重放命令。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "read",
+        "rawStatus": "wired(read)",
+        "normalizedStatus": "prototype-host-wired",
+        "evidence": "TerminalStatus + ToolResultField.text",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "session",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T08",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
+        "applicability": "required",
+        "ui": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "applicationService": {
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/app-service-wiring.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "hostIntegration": {
+          "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "工具结果与产物状态来自 Sage 自有投影（/.sage/state 的 toolResults / artifacts 槽），交付路径不触发任何 Host/capability 调用。",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "visualAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "integrationStatus": "pending",
+        "blockers": [
+          "UI 维待真机取证；Application Service 维已由契约类型与 /.sage/state 投影核实。"
+        ]
+      }
+    },
+    {
       "sourceStateId": "QDR.M03.scope.unexpanded",
       "source": {
         "title": "网络与终端工具（组内状态待展开）",
@@ -11858,6 +12083,156 @@
         "blockers": [
           "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=TOOL-RESULT, variant=task-output）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.M05.result.details",
+      "source": {
+        "title": "工具详情（输入输出展开）",
+        "groupIds": [
+          "M05"
+        ],
+        "page": "discovery",
+        "variant": "result-details",
+        "sourceKind": "observed",
+        "trigger": "展开一条工具结果时，按其字段类型分别渲染。",
+        "exit": "收起详情回到结果列表。",
+        "evidence": "Sanbao ToolResultWorkbench.tsx:35（SANBAO.M05.F01）；Sage 实现 ToolResultField 六型：text / key-values / table / link / image / refused",
+        "observationIds": [],
+        "notes": "六种字段类型共用一条投影边界。refused 是其中一型：被拒的字段保留行，不approximate。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "read",
+        "rawStatus": "wired(read)",
+        "normalizedStatus": "prototype-host-wired",
+        "evidence": "ToolResultField 六型",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "session",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T08",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
+        "applicability": "required",
+        "ui": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "applicationService": {
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/app-service-wiring.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "hostIntegration": {
+          "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "工具结果与产物状态来自 Sage 自有投影（/.sage/state 的 toolResults / artifacts 槽），交付路径不触发任何 Host/capability 调用。",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "visualAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "integrationStatus": "pending",
+        "blockers": [
+          "UI 维待真机取证；Application Service 维已由契约类型与 /.sage/state 投影核实。"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.M05.result.unsupported",
+      "source": {
+        "title": "工具结果 · 不支持的类型",
+        "groupIds": [
+          "M05"
+        ],
+        "page": "discovery",
+        "variant": "result-unsupported",
+        "sourceKind": "observed",
+        "trigger": "工具声明了 Sage 不支持的字段类型时，行保留并具名说明类型被拒。",
+        "exit": "回合结束；该行不会变成替代渲染。",
+        "evidence": "Sanbao ToolResultWorkbench.tsx:36（SANBAO.M05.F02）；Sage 实现 ToolResultUnsupportedView（declaredType 具名拒绝）",
+        "observationIds": [],
+        "notes": "按名拒绝，不做近似渲染——这是投影边界的一部分，不是渲染失败。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "read",
+        "rawStatus": "wired(read)",
+        "normalizedStatus": "prototype-host-wired",
+        "evidence": "ToolResultUnsupportedView declaredType",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "session",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T08",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
+        "applicability": "required",
+        "ui": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "applicationService": {
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/app-service-wiring.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "hostIntegration": {
+          "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "工具结果与产物状态来自 Sage 自有投影（/.sage/state 的 toolResults / artifacts 槽），交付路径不触发任何 Host/capability 调用。",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "visualAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "integrationStatus": "pending",
+        "blockers": [
+          "UI 维待真机取证；Application Service 维已由契约类型与 /.sage/state 投影核实。"
         ]
       }
     },
@@ -12243,6 +12618,81 @@
         "blockers": [
           "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=text-image）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
           "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+        ]
+      }
+    },
+    {
+      "sourceStateId": "QDR.A05.artifact.version-failed",
+      "source": {
+        "title": "产物版本与预览失败",
+        "groupIds": [
+          "A05"
+        ],
+        "page": "discovery",
+        "variant": "version-failed",
+        "sourceKind": "observed",
+        "trigger": "产物版本确认失败或预览装载失败时，卡片与预览各自给出自己的失败状态。",
+        "exit": "重试重读同一版本（retryable），绝不推进版本；或关闭预览。",
+        "evidence": "Sanbao ArtifactWorkspaceWorkbench.tsx:13（view=version-failed，SANBAO.A05.F01）；Sage 实现 ArtifactCardState（ready|absent|unconfirmed）+ ArtifactPreviewState.failed（code + retryable）",
+        "observationIds": [],
+        "notes": "卡片失败与预览失败是两个状态，不合并。retryable 只重读同一版本。",
+        "implementedFlag": false
+      },
+      "prototype": {
+        "class": "runtime",
+        "wireDepthTarget": "read",
+        "rawStatus": "wired(read)",
+        "normalizedStatus": "prototype-host-wired",
+        "evidence": "ArtifactCardState + ArtifactPreviewState.failed",
+        "countsAsSageIntegration": false
+      },
+      "legacyUi00Review": {
+        "reviewStatus": "default-unreviewed",
+        "disposition": "defer",
+        "family": null,
+        "sourceConfidence": "observed",
+        "sageSurface": "session",
+        "businessMatterProjection": null,
+        "rationale": "reviewed-in-first-closed-loop"
+      },
+      "delivery": {
+        "ownerTicket": "T08",
+        "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
+        "applicability": "required",
+        "ui": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "applicationService": {
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/app-service-wiring.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
+        },
+        "hostIntegration": {
+          "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "工具结果与产物状态来自 Sage 自有投影（/.sage/state 的 toolResults / artifacts 槽），交付路径不触发任何 Host/capability 调用。",
+          "evidenceRefs": []
+        },
+        "electronAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "visualAcceptance": {
+          "status": "pending",
+          "evidenceRefs": []
+        },
+        "integrationStatus": "pending",
+        "blockers": [
+          "UI 维待真机取证；Application Service 维已由契约类型与 /.sage/state 投影核实。"
         ]
       }
     },
