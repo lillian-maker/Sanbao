@@ -14649,6 +14649,37 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0405",
+      "title": "ADR-0405 · S12 配额/限流/许可证三条失败态判为不适用：数据源不存在",
+      "status": "accepted（2026-10-28，owner 决定）",
+      "date": "2026-10-28",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "S12 的 quota / throttled / license 三条判为 not-applicable：生产路径不产出这三个码，数据源不存在。",
+          "constraints": [
+            "none of the three codes is produced by any production path",
+            "blocked would misrepresent a missing external capability as a temporary hurdle"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "对外引用必须说明 N/A 的原因是「能力未接入」而非「不需要」，并同时给出 171/172 与 171/179 两个口径。",
+          "constraints": [
+            "quoting 99.4% alone is misleading",
+            "both denominators must be reported together"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "任一数据源（HostQuota / 429 字段 / license authority）接入即可把对应叶改判回 required，无需新 ADR。",
+          "constraints": [
+            "each leaf re-arms independently when its data source lands"
+          ]
+        }
+      ]
     }
   ]
 }

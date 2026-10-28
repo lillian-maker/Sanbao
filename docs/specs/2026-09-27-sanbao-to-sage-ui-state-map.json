@@ -106,39 +106,39 @@
         "T13": 74
       },
       "applicability": {
-        "not-applicable": 7,
-        "required": 175,
+        "not-applicable": 10,
+        "required": 172,
         "unreviewed": 55
       },
       "ui": {
-        "not-applicable": 7,
-        "pending": 37,
+        "not-applicable": 10,
+        "pending": 34,
         "verified": 193
       },
       "applicationService": {
-        "blocked": 59,
-        "not-applicable": 18,
+        "blocked": 56,
+        "not-applicable": 21,
         "verified": 160
       },
       "hostIntegration": {
-        "not-applicable": 161,
-        "pending": 59,
+        "not-applicable": 164,
+        "pending": 56,
         "verified": 17
       },
       "electronAcceptance": {
-        "not-applicable": 7,
-        "pending": 59,
+        "not-applicable": 10,
+        "pending": 56,
         "verified": 171
       },
       "visualAcceptance": {
-        "not-applicable": 7,
-        "pending": 59,
+        "not-applicable": 10,
+        "pending": 56,
         "verified": 171
       },
       "integration": {
-        "blocked": 4,
+        "blocked": 1,
         "integrated": 171,
-        "not-applicable": 7,
+        "not-applicable": 10,
         "pending": 55
       }
     }
@@ -11232,32 +11232,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "blocked",
-        "blockers": [
-          "Sage 无配额数据源：HostQuota 与 readUsage 均未接路由，因此不映射 QUOTA_EXHAUSTED，也不画「重试配额」按钮。呈现机制已具备，缺的是事实来源。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0405.md",
+        "notApplicableRationale": "判 N/A（ADR-0405）：HostQuota 与 readUsage 均未接路由，生产路径不产出 QUOTA_EXHAUSTED（turn-failure.ts:4-7）。原因是外部数据源未接入，不是不需要；HostQuota 接通后即拉回 required。"
       }
     },
     {
@@ -11297,32 +11297,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "blocked",
-        "blockers": [
-          "Sage 无限流信号：没有 429 或等价字段到达会话日志，因此不映射 RATE_LIMITED。等待时长无数据可依，不写。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0405.md",
+        "notApplicableRationale": "判 N/A（ADR-0405）：没有 429 或等价限流字段到达会话日志，生产路径不产出 RATE_LIMITED（turn-failure.ts:4-7）。原因是外部信号未接入，不是不需要；信号到达日志后即拉回 required。"
       }
     },
     {
@@ -11362,32 +11362,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "required",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "blocked",
-        "blockers": [
-          "Sage 无许可证权威（license authority），不声称许可证状态。真实身份接入默认最小化并 fail closed。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0405.md",
+        "notApplicableRationale": "判 N/A（ADR-0405）：无 license authority，生产路径不产出 LICENSE_UNAVAILABLE（turn-failure.ts:4-7）。原因是权威未接入，不是不需要；接入后即拉回 required。"
       }
     },
     {
