@@ -14617,6 +14617,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0404",
+      "title": "ADR-0404 · M05 工具结果「未知类型」判为不适用：生产路径只产出 text",
+      "status": "accepted（2026-10-28，owner 决定按 S05 口径处理）",
+      "date": "2026-10-28",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "M05.result.unsupported 判为 not-applicable：生产路径把声明 type 写死为 text，unsupported 分支永远不可达。",
+          "constraints": [
+            "the antecedent never occurs on the production path",
+            "the same standard as ADR-0402 applies"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "N/A 只针对真机呈现，不否认实现：unsupported 的判定与不近似渲染都有测试覆盖。",
+          "constraints": [
+            "a unit test is not a live reading",
+            "N/A never means the branch does not exist"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "若将来从 fold 读真实 type、接入别的声明来源或观察到 non-text 声明，可随时改判回 required，无需新 ADR。",
+          "constraints": [
+            "re-arming only updates this ADR and the matrix row",
+            "widening the declaration source is a separate decision"
+          ]
+        }
+      ]
     }
   ]
 }
