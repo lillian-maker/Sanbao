@@ -234,7 +234,12 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     expect(section?.textContent).toContain('走查组')
     expect(section?.textContent).toContain('1 项')
     expect(section?.textContent).toContain('最近成员批量（加入）：受理 1 / 未变 0 / 拒绝 0')
-    expect(section?.textContent).toContain('批量与分组写路径尚未接通（L1-B 与选择态）')
+    // 2026-10-27: this used to assert the "not wired" sentence — the test was holding a false
+    // claim in place. Batch and the four group commands all return real receipts now; rename is
+    // refused for a different reason (the title's authority is on the custody side, ADR-0227 D2).
+    expect(section?.textContent).toContain('归档、恢复、批量与分组均已接通')
+    expect(section?.textContent).toContain('重命名需托管侧裁决通道')
+    expect(section?.textContent).not.toContain('批量与分组写路径尚未接通')
     // QDR.O04: membership is wired. The old sentence said it was not — it had been false since
     // Ticket 049 put `assign` on the route; the client half was the only thing missing.
     expect(section?.textContent).toContain('并把所选事项加入或移出')

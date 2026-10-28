@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "kind": "sage.va.evidence-pack.v1",
+  "passed": true,
+  "producedAt": "2026-10-28T00:12:00.000Z",
+  "subject": "QDR.O04 matter admin (archive / restore / batch) and group management",
+  "screenshotDir": "assets/sage-reference/screenshots/2026-10-27-o04-va",
+  "screenshots": ["01-matter-admin-1440-light.png", "02-matter-admin-320-light.png"],
+  "environment": {
+    "mode": "SAGE_TRIAL_MODE=1, unpackaged Electron, real DeepSeek credential",
+    "root": "canonical 0700 data root under $TMPDIR/opencode/sage-o04",
+    "policy": "trial policy materialized with 41 grants including the four matter.admin and four matter.groups commands",
+    "viewport": "Emulation.setDeviceMetricsOverride 1440x1100 and 320x1200"
+  },
+  "data": {
+    "source": "real commands against a real matter, not fixtures",
+    "matterRef": "matter:805e126e-b4cc-43ac-81ba-770b075a64ee",
+    "archive": "200 ok",
+    "restore": "200 ok",
+    "batch": "200 batch · 共 1 · 受理 1 / 拒绝 0",
+    "trail": ["archive", "restore", "archive"],
+    "group": { "name": "异常核对", "members": 1 },
+    "rename": "200 refused / matter-rename-unavailable"
+  },
+  "readings": [
+    {
+      "label": "matter-admin-1440",
+      "archivedSection": true,
+      "batchSummary": true,
+      "trailRows": 3,
+      "groupPresent": true,
+      "wiredNotePresent": true,
+      "staleNotePresent": false,
+      "docScrollWidth": 1440,
+      "docClientWidth": 1440
+    },
+    {
+      "label": "matter-admin-320",
+      "archivedSection": true,
+      "batchSummary": true,
+      "trailRows": 3,
+      "groupPresent": true,
+      "wiredNotePresent": true,
+      "staleNotePresent": false,
+      "docScrollWidth": 320,
+      "docClientWidth": 320
+    }
+  ],
+  "defectsFoundOnRealRun": [
+    "过期文案：事项管理卡写着「批量与分组写路径尚未接通（L1-B 与选择态）」。批量与四条分组命令当时都已真机 200，只有重命名被拒——而它被拒的原因完全不同（托管侧权威，ADR-0227 D2）。一句话把三种状态写成一种。",
+    "测试在守这条假文案：desktop-matter-admin.spec 断言 toContain('批量与分组写路径尚未接通')。测试把错误钉住了，改文案必须先改断言。"
+  ],
+  "notes": [
+    "重命名如实拒绝，不是缺陷：ADR-0227 D2 决定事项标题权威在托管侧，Sage 只持投影；没有裁决通道时 renameMatter 端口保持未接线并答 matter-rename-unavailable。",
+    "归档/恢复/批量写的是 Sage 自有归档记录（MatterAdminStore），不碰托管侧正式记录——这是它们能通过、重命名不能通过的分界。",
+    "批量结果显示逐行结果与计数（共 1 · 受理 1 / 拒绝 0），没有「整体成功」这种无法核对的形状。",
+    "320px 无横向溢出：docScrollWidth 320 = docClientWidth 320。"
+  ]
+}

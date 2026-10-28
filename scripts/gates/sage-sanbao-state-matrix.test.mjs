@@ -215,6 +215,14 @@ const INTEGRATED_BASELINE = [
   'QDR.P08.discussions.detail',
   'QDR.P09.mywork.list',
   'QDR.P09.mywork.detail',
+  // 2026-10-28: owner signed the O04 / O12 / S12 visual acceptances.
+  'QDR.O04.groups.manage',
+  'QDR.O04.admin.archive',
+  'QDR.O04.admin.batch',
+  'QDR.O12.runs.list',
+  'QDR.O12.runs.detail',
+  'QDR.S12.failure.network',
+  'QDR.S12.failure.credential',
 ]
 
 test('tracked baseline is exactly 224 rows and the only integrated rows are the ones with an owner signoff', () => {
