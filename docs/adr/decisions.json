@@ -14680,6 +14680,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0406",
+      "title": "ADR-0406 · 桌面全页面 UX 交互与布局收敛：横幅避让、浮层随路由收口与次级区白卡化",
+      "status": "accepted（2026-10-28）",
+      "date": "2026-10-28",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "试用横幅通过 body:has(#sage-trial-banner) 在 .product-window 层留出顶部内边距，不修改 TRIAL_BANNER_SCRIPT 注入脚本。",
+          "constraints": [
+            "TRIAL_BANNER_SCRIPT literal remains untouched",
+            "non-trial launches keep zero extra top padding"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "侧栏 UsageEntry 随页面切换自动关闭，且 UsageEntry 与 AccountEntry 同时监听 pointerdown 与 click 关闭外点浮层。",
+          "constraints": [
+            "navigating between pages never leaves the usage dialog open over the sidebar",
+            "outside click and pointerdown both close sidebar popovers"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "SearchPage 顶部对齐，会话页次级模块与工作区模块统一使用 --sage-* 卡片样式，保留全部契约 DOM 节点与 aria-label。",
+          "constraints": [
+            "only --sage-* theme tokens are used in styles.ts",
+            "all existing product-app contract selectors and aria-labels remain intact"
+          ]
+        }
+      ]
     }
   ]
 }

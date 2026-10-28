@@ -1191,6 +1191,18 @@ describe('P7-O2 composer send readiness', () => {
     }
     expect(container.querySelector('.home-composer')).toBeNull()
   })
+
+  it('closes the usage dialog automatically when another sidebar page is opened', async () => {
+    const { container } = mount(async () => blocked)
+    await settle()
+    click(button(container, '用量'))
+    expect(container.querySelector('[role="dialog"][aria-label="用量"]')).not.toBeNull()
+    // Navigating away must never leave the popover stuck over the sidebar navigation.
+    click(button(container, '搜索'))
+    expect(container.querySelector('.search-page')).not.toBeNull()
+    expect(container.querySelector('[role="dialog"][aria-label="用量"]')).toBeNull()
+    expect(button(container, '用量').getAttribute('aria-expanded')).toBe('false')
+  })
 })
 describe('first-matter execution-environment handoff (P1-T3)', () => {
   const CARD = {

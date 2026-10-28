@@ -1269,21 +1269,29 @@ function knowledgeBasesView(slot: DesktopReadoutKnowledge | undefined): ReactNod
 }
 
 
-function UsageEntry({ monitor }: { readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } } } = {}): ReactNode {
+function UsageEntry({ page, monitor }: { readonly page?: Page; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } } } = {}): ReactNode {
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   const root = useRef<HTMLDivElement>(null)
   const dialog = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const close = () => { setOpen(false); setNote(''); opener.current?.focus() }
+  // Navigating away must never leave the popover stuck over the sidebar navigation.
+  useEffect(() => { setOpen(false); setNote('') }, [page])
   useEffect(() => {
     if (!open) return
     dialog.current?.querySelector<HTMLButtonElement>('button')?.focus()
-    const outside = (event: PointerEvent) => {
+    // Both pointerdown and click: synthetic clicks and pointer-only presses outside the
+    // popover must both land on the close path.
+    const outside = (event: Event) => {
       if (event.target instanceof Node && !root.current?.contains(event.target)) { setOpen(false); setNote('') }
     }
     document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
+    document.addEventListener('click', outside)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('click', outside)
+    }
   }, [open])
   const monitorStatus = monitor?.state === 'read' ? `运行监控已读（记录 ${String(monitor.steps.observedRecords)} 条）` : null
   return <div className="usage-root" ref={root}
@@ -1350,15 +1358,20 @@ function AccountEntry({ account, navigate, preferences }: { readonly account: De
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
-  const close = () => { setOpen(false); opener.current?.focus() }
+  const close = () => { setOpen(false); setAppearanceOpen(false); opener.current?.focus() }
   useEffect(() => {
     if (!open) return
     menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
-    const outside = (event: PointerEvent) => {
-      if (event.target instanceof Node && !root.current?.contains(event.target)) setOpen(false)
+    // Both pointerdown and click so a stale appearance submenu never survives an outside press.
+    const outside = (event: Event) => {
+      if (event.target instanceof Node && !root.current?.contains(event.target)) { setOpen(false); setAppearanceOpen(false) }
     }
     document.addEventListener('pointerdown', outside)
-    return () => document.removeEventListener('pointerdown', outside)
+    document.addEventListener('click', outside)
+    return () => {
+      document.removeEventListener('pointerdown', outside)
+      document.removeEventListener('click', outside)
+    }
   }, [open])
   const keys = (event: KeyboardEvent) => {
     if (event.nativeEvent.isComposing) return
@@ -1447,7 +1460,7 @@ function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchT
       </div>
       <div className="sidebar-bottom">
         {navigation.map(item => <div key={item.label}>{row(item.label, item.icon)}</div>)}
-        <UsageEntry {...(monitor === undefined ? {} : { monitor })} />
+        <UsageEntry page={page} {...(monitor === undefined ? {} : { monitor })} />
         <div className="sidebar-divider" />
         <AccountEntry account={account} navigate={navigate} preferences={preferences} />
       </div>

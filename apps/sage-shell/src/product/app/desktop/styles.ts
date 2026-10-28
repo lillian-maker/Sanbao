@@ -17,6 +17,9 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop svg { flex-shrink: 0; }
 .sage-desktop p, .sage-desktop h1 { margin: 0; }
 .sage-desktop.product-window { min-width: 0; display: flex; height: 100dvh; padding: 0 8px 8px 0; background: var(--sage-canvas); position: relative; }
+/* The trial banner is a fixed body-level bar; offset the window so the top bar, ReadStatus
+   and page headers are never clipped underneath it. */
+body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .product-sidebar { width: 227px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--sage-sidebar); transition: width var(--sage-motion); }
 .sage-desktop .sidebar-top { height: 47px; flex-shrink: 0; padding: 12px 18px; display: flex; align-items: center; justify-content: space-between; }
 .sage-desktop .window-dots { width: 49px; height: 11px; }
@@ -126,6 +129,9 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .composer-byte-note { font-size: 11px; line-height: 1.6; color: var(--sage-muted); margin: 4px 0 0; overflow-wrap: anywhere; }
 .sage-desktop .desktop-read { width: min(740px, calc(100% - 80px)); margin: 0 auto 20px; padding: 8px 11px; border: 1px solid var(--sage-border); border-radius: 8px; display: flex; align-items: center; gap: 12px; background: var(--sage-raised); }
 .sage-desktop .desktop-read[data-desktop-read="read"] { padding: 5px 10px; border-color: var(--sage-divider-hairline); background: var(--sage-surface); }
+/* On pages without .home-top (e.g. 工作区) the read status is the first visible block and
+   needs top breathing room of its own. */
+.sage-desktop .home-page > .desktop-read:first-child { margin-top: 18px; }
 .sage-desktop .desktop-read[data-desktop-read="read"] #desktop-read-status strong { color: var(--sage-muted); font-size: 11px; }
 .sage-desktop #desktop-read-status { min-width: 0; display: grid; gap: 3px; color: var(--sage-muted); font-size: 11px; overflow-wrap: anywhere; }
 .sage-desktop #desktop-read-status strong { color: var(--sage-ink); font-weight: 500; font-size: 12px; }
@@ -144,6 +150,8 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .workspace-entry strong { min-width: 0; font-size: 12px; font-weight: 500; color: var(--sage-ink); overflow-wrap: anywhere; }
 .sage-desktop .workspace-entry span { min-width: 0; font-size: 11px; color: var(--sage-muted); overflow-wrap: anywhere; }
 .sage-desktop .workspace-entry small { font-size: 11px; color: var(--sage-faint); }
+/* Row actions stay pill-sized at the row's start instead of stretching full-width. */
+.sage-desktop .workspace-entry > .text-button { justify-self: start; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; padding: 3px 10px; margin-top: 4px; }
 .sage-desktop .workspace-note { margin: 6px 0 0; color: var(--sage-muted); overflow-wrap: anywhere; }
 /* Loop-Q R12 line A (QDR.P13.create.*): the create-workspace form shell — geometry only,
    palette stays owned by product/theme-tokens.ts via the existing --sage-* tokens. */
@@ -173,6 +181,10 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 /* T03-D search page: geometry only, palette from product/theme-tokens.ts. Every block is
    min-width:0 with overflow-wrap:anywhere so an opaque ref or snippet reflows at 320px instead of
    widening the page. */
+/* SearchPage reuses .welcome-content, whose bottom-anchored auto margin pushed the whole
+   search page into the bottom third of the screen; pin it to the top like the other pages. */
+.sage-desktop .welcome-content.search-page { width: min(740px, calc(100% - 80px)); margin: 0 auto 27px; padding: 26px 0; display: flex; flex-direction: column; gap: 14px; }
+.sage-desktop .search-page > .text-button { align-self: flex-start; border: 1px solid var(--sage-border-tertiary); padding: 5px 12px; border-radius: 999px; }
 .sage-desktop .search-page { padding: var(--sage-density-main-padding); min-width: 0; }
 .sage-desktop .search-page h1 { font-size: 24px; font-weight: 500; }
 .sage-desktop .search-form { display: flex; align-items: flex-end; gap: 8px; min-width: 0; margin: 18px 0 0; }
@@ -266,6 +278,8 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 /* L1-A.2 (ADR-0320): the matter-admin action row (current matter; rename/archive/restore). */
 .sage-desktop .matter-admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 9px 0; }
 .sage-desktop .matter-admin-actions input { min-width: 0; width: 180px; min-height: var(--sage-density-control-min-height); border: 1px solid var(--sage-border); border-radius: 5px; padding: 2px 7px; background: var(--sage-surface); }
+.sage-desktop .matter-admin-actions select { min-height: var(--sage-density-control-min-height); padding: 3px 8px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); }
+.sage-desktop .matter-admin-actions .text-button { border: 1px solid var(--sage-border-tertiary); border-radius: 6px; padding: 4px 10px; }
 .sage-desktop .settings-inline-input input { min-width: 0; width: 160px; min-height: var(--sage-density-control-min-height); border: 1px solid var(--sage-border); border-radius: 5px; padding: 2px 7px; background: var(--sage-surface); }
 .sage-desktop .settings-voice-select, .sage-desktop .settings-shortcuts-send { position: relative; min-width: 0; }
 .sage-desktop .settings-basic-select { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 110px; min-height: var(--sage-density-control-min-height); padding: 4px 10px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; }
@@ -301,6 +315,7 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
   .sage-desktop .desktop-read, .sage-desktop .activity-caption { flex-wrap: wrap; }
   .sage-desktop .account-row { padding: 4px; gap: 5px; }
   .sage-desktop.product-window { padding-right: 4px; }
+  .sage-desktop .side-chats-section, .sage-desktop .session-archive-section, .sage-desktop .terminal-section, .sage-desktop .tool-results-section, .sage-desktop .control-list, .sage-desktop .conversation > .control-note { margin: 0 13px 12px; }
 }
 /* Reflow keeps every named destination reachable without shrinking the text into an icon-only rail. */
 @media (max-width: 520px) {
@@ -359,14 +374,25 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .approval-note { margin: 0; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .model-queue-card { display: flex; flex-direction: column; gap: 6px; margin: 0 30px 14px; padding: 12px 14px; border: 0; border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); font-size: 12px; color: var(--sage-ink); }
 .sage-desktop .queue-retry, .sage-desktop .queue-reason { margin: 0; font-size: 12px; color: var(--sage-muted); }
-.sage-desktop .control-list { display: flex; flex-direction: column; gap: 6px; margin: 0 30px 12px; font-size: 12px; color: var(--sage-muted); }
+/* The session-view secondary drawers were previously unstyled text dumped against the
+   conversation border; they render as structured cards on the shared white-card system. */
+.sage-desktop .side-chats-section, .sage-desktop .session-archive-section, .sage-desktop .terminal-section, .sage-desktop .tool-results-section, .sage-desktop .control-list { display: flex; flex-direction: column; gap: 8px; margin: 0 30px 12px; padding: 12px 14px; border: 1px solid var(--sage-border-tertiary); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .side-chats-section > strong, .sage-desktop .terminal-section > strong, .sage-desktop .tool-results-section > strong, .sage-desktop .session-archive-section > strong, .sage-desktop .control-list > strong { font-size: 12px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .side-chats-section > .text-button { align-self: flex-start; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; padding: 4px 10px; }
+.sage-desktop .archive-group { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .archive-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 500; color: var(--sage-ink); }
+.sage-desktop .archive-head .text-button { border: 1px solid var(--sage-border-tertiary); border-radius: 6px; padding: 3px 9px; }
+.sage-desktop .archive-runs, .sage-desktop .archive-anchors, .sage-desktop .archive-selected, .sage-desktop .side-chats-section ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sage-desktop .archive-runs li, .sage-desktop .archive-anchors li, .sage-desktop .archive-selected li, .sage-desktop .side-chats-section li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 6px 8px; border-radius: 6px; background: var(--sage-raised); }
+/* The queue-unavailable note is a bare conversation child, not a card section, so without
+   this rule it sits flush against the left edge of .conversation. */
+.sage-desktop .conversation > .control-note { margin: 0 30px 12px; padding: 8px 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: var(--sage-radius); background: var(--sage-raised); }
 .sage-desktop .control-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .sage-desktop .control-list li { display: flex; align-items: center; gap: 8px; }
 .sage-desktop .control-item-text { flex: 1; min-width: 0; overflow-wrap: anywhere; color: var(--sage-ink); }
 .sage-desktop .control-item-badge { padding: 1px 8px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: 11px; }
 .sage-desktop .control-item-lock { font-size: 11px; color: var(--sage-muted); }
 .sage-desktop .control-note { margin: 2px 0 0; font-size: 11px; color: var(--sage-muted); }
-.sage-desktop .tool-results-section, .sage-desktop .terminal-section { display: flex; flex-direction: column; gap: 6px; margin: 0 30px 12px; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .tool-results-section ul, .sage-desktop .terminal-section ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
 .sage-desktop .tool-results-section li, .sage-desktop .terminal-section li { display: flex; align-items: center; gap: 8px; }
 .sage-desktop .tool-result-head { color: var(--sage-ink); font-weight: 600; }
@@ -380,6 +406,9 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .terminal-output { margin: 0; padding: 6px 8px; border: 0; border-radius: var(--sage-radius); background: var(--sage-raised); white-space: pre-wrap; word-break: break-word; font-size: 11px; max-height: 260px; overflow: auto; }
 .sage-desktop .artifact-kind-note { font-size: 11px; color: var(--sage-muted); }
 .sage-desktop .matter-section { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+/* Workspace matter/draft sections read as cards on the shared surface system. */
+.sage-desktop .matter-section, .sage-desktop .draft-section, .sage-desktop .edit-drafts-section { display: flex; flex-direction: column; gap: 10px; padding: var(--sage-density-card-padding); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); }
+.sage-desktop .matter-section h2, .sage-desktop .draft-section h2, .sage-desktop .edit-drafts-section h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .matter-row { display: flex; align-items: center; gap: 8px; }
 .sage-desktop .matter-drawer { border: 1px solid var(--sage-border-tertiary); border-radius: 8px; background: var(--sage-surface); padding: 6px 10px; }
 .sage-desktop .matter-drawer > summary { cursor: pointer; font-size: 12px; font-weight: 500; color: var(--sage-muted); padding: 2px 0; }
@@ -449,7 +478,8 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 /* Loop-Q R11 line A: installed tabs + market shell. Geometry only; the data area shows the named
    not-wired reason inside a dashed placeholder, never rows or empty-list wording. */
 .sage-desktop .extensions-count { margin-left: 6px; font-size: 11px; color: var(--sage-muted); }
-.sage-desktop .extensions-empty, .sage-desktop .empty-card { padding: 48px 24px; border: 1px dashed var(--sage-border-tertiary); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); font-size: 12px; color: var(--sage-muted); text-align: center; }
+.sage-desktop .extensions-empty, .sage-desktop .empty-card { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 48px 24px; border: 1px dashed var(--sage-border-tertiary); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); font-size: 12px; color: var(--sage-muted); text-align: center; }
+.sage-desktop .extensions-empty strong { font-size: 13px; font-weight: 500; color: var(--sage-ink); }
 .sage-desktop .extensions-add-menu { position: static; margin-top: 4px; display: flex; flex-direction: column; gap: 4px; }
 .sage-desktop .extensions-add-menu button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; }
 .sage-desktop .extensions-add-menu strong { font-size: 12px; font-weight: 500; color: var(--sage-ink); }
@@ -482,6 +512,8 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .knowledge-base-name { font-size: 13px; font-weight: 500; color: var(--sage-ink); }
 .sage-desktop .knowledge-base-path { font-size: 11px; color: var(--sage-muted); overflow-wrap: anywhere; }
 .sage-desktop .knowledge-topbar, .sage-desktop .sites-topbar, .sage-desktop .automation-header, .sage-desktop .mobile-header { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+/* The tab strip and the <h1> below it need a visible seam. */
+.sage-desktop .knowledge-topbar, .sage-desktop .collaboration-topbar, .sage-desktop .sites-topbar { padding-bottom: 10px; border-bottom: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .knowledge-topbar-tools { display: flex; align-items: center; gap: 8px; margin-left: auto; flex-wrap: wrap; }
 .sage-desktop .knowledge-topbar-tools input, .sage-desktop .sites-topbar input { min-width: 140px; max-width: 220px; padding: 5px 9px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; }
 .sage-desktop .sites-tabs [role="tab"] { padding: 4px 12px; border-radius: 7px; }
@@ -662,10 +694,10 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 .sage-desktop .rail-thread { padding: 0; background: none; box-shadow: none; }
 .sage-desktop .rail-thread-title { margin: 0; font-size: 12px; font-weight: 500; color: var(--sage-ink); overflow-wrap: anywhere; }
 .sage-desktop .rail-thread-updated, .sage-desktop .rail-env-row { margin: 0; font-size: 11px; color: var(--sage-muted); overflow-wrap: anywhere; }
-.sage-desktop .rail-env-row { border: 0; padding: 2px 0; background: none; }
+.sage-desktop .rail-env-row { border: 0; padding: 2px 0; background: none; word-break: break-all; }
 .sage-desktop .rail-environment .rail-env-row + .rail-env-row { border-top: 1px solid var(--sage-divider-hairline); padding-top: 5px; margin-top: 3px; }
 .sage-desktop .rail-env-unwired { color: var(--sage-quaternary); }
-.sage-desktop .artifact-rail-header { font-size: 11px; color: var(--sage-muted); }
+.sage-desktop .artifact-rail-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 11px; color: var(--sage-muted); }
 .sage-desktop .artifact-empty { margin: 0; font-size: 12px; color: var(--sage-faint); }
 .sage-desktop .artifact-card { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; background: none; border: 0; box-shadow: none; }
 .sage-desktop .artifact-card + .artifact-card { border-top: 1px solid var(--sage-divider-hairline); }
