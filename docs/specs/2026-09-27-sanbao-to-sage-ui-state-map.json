@@ -112,8 +112,8 @@
       },
       "ui": {
         "not-applicable": 3,
-        "pending": 45,
-        "verified": 189
+        "pending": 43,
+        "verified": 191
       },
       "applicationService": {
         "blocked": 59,
@@ -127,8 +127,8 @@
       },
       "electronAcceptance": {
         "not-applicable": 3,
-        "pending": 67,
-        "verified": 167
+        "pending": 65,
+        "verified": 169
       },
       "visualAcceptance": {
         "not-applicable": 3,
@@ -10057,7 +10057,7 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "执行中追加输入的产品路径不存在：排队需要 >1 个并发请求，而执行中的 send 在 persist 阶段被拒（isIdleFirstSend 要求 execution==='idle'，session-prompt-persistence.ts:86）。这是设计，不是竞态。见 docs/notes/implemented/process/2026-10-28-mid-turn-input-path-absent.md。"
+          "blocker 已修正（2026-10-28）：原写「执行中追加输入的产品路径不存在」，那个判断是错的——S05 三条读的是 modelQueue.verdict，它的产生条件是基座的 llm/retry 与 llm/retry-started 事件（model-queue.ts:148-166），与执行中追加无关。verdict=waiting 要求 retries.length>0 且 !last.started && turnOpen，也就是需要一次真实的模型派发失败并进入等待。无稳定构造手段：正常 provider 不失败。见 docs/notes/implemented/process/2026-10-28-s05-model-queue-verdicts.md。"
         ]
       }
     },
@@ -11820,8 +11820,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
         "applicability": "required",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-m03-web-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "verified",
@@ -11843,16 +11849,28 @@
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-m03-web-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
-          "evidenceRefs": []
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-m03-web-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "UI 维待真机取证；Application Service 维已由契约类型与 /.sage/state 投影核实。"
+          "网页检索：真机确认 web_search 结果 state=read、字段 text、带不可信数据声明，界面按 tool-result-head 单独渲染。 证据已备，等待 owner 视觉签字。"
         ]
       }
     },
@@ -11895,8 +11913,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
         "applicability": "required",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-m03-web-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "verified",
@@ -11918,16 +11942,28 @@
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-m03-web-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
-          "evidenceRefs": []
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-m03-web-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "integrationStatus": "pending",
         "blockers": [
-          "UI 维待真机取证；Application Service 维已由契约类型与 /.sage/state 投影核实。"
+          "网页抓取：真机两次 web_fetch（HTTP 200），首行含完整 scheme+host 与状态码，界面单独渲染。 证据已备，等待 owner 视觉签字。"
         ]
       }
     },
