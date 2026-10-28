@@ -225,6 +225,22 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     expect(node(container, '.activity-card').textContent).toContain('活动数据不可用')
   })
 
+  it('names the recoverable action for projection-read-stale instead of only echoing the code', async () => {
+    // ADR-0401 exposed this: a failed turn gives the matter a new revision, so the cached context
+    // generation goes stale and EVERY projection read is refused. "重新读取" cannot fix it — the
+    // generation is what moved — so the surface must name re-selecting the matter. Pinning the
+    // sentence keeps a future refactor from silently collapsing it back into the generic denial.
+    const stale: DesktopRead = { kind: 'blocked', code: 'projection-read-stale' }
+    const read = deferred<DesktopRead>()
+    const { container } = mount(() => read.promise)
+    await act(async () => { read.resolve(stale) })
+    const status = node(container, '#desktop-read-status').textContent ?? ''
+    expect(status).toContain('事项已更新')
+    expect(status).toContain('重新选择')
+    expect(status).not.toContain('读取被拒绝')
+    expect(status).not.toContain('projection-read-stale')
+  })
+
   it('re-reads on retry, clears stale runtime facts and retains newer input through loading and unavailable', async () => {
     const retry = deferred<DesktopRead>()
     const read = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(ready).mockReturnValueOnce(retry.promise)
