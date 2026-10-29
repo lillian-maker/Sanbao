@@ -15016,6 +15016,29 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0418",
+      "title": "ADR-0418 · 会话队列更新传入准入事项上下文与主进程受控工作区根收敛",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "session-prompt-dispatch.ts 将准入绑定的 context.matterRef 作为第二参数传给 queueItemUpdate，main/index.ts 不再在 queueItemUpdate 中调用 scopedMatterRef()。",
+          "constraints": [
+            "QueueItemUpdatePort receives (request, matterRef) with the admitted context.matterRef",
+            "queueItemUpdate in main/index.ts never calls scopedMatterRef()"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "main/index.ts 通过 trustedDefaultWorkspaceRoot(matterRef) 从唯一默认关联解析工作区根，拒绝缺失默认关联的请求并不再信任调用方传入的 workspaceRoot。",
+          "constraints": [
+            "attachments.ensureSession, sessionEdits.send, actionItems.send, and sideChats resolve workspaceRoot via trustedDefaultWorkspaceRoot(matterRef)"
+          ]
+        }
+      ]
     }
   ]
 }

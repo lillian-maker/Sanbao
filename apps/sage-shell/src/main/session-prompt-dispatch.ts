@@ -89,6 +89,7 @@ export type PendingUpdatePort = (
 export type QueueItemUpdatePort = (
   request: { readonly action: 'edit', readonly itemId: string, readonly text: string }
   | { readonly action: 'remove', readonly itemId: string },
+  matterRef: string,
 ) => QueueItemOutcome | Promise<QueueItemOutcome>
 
 export interface SessionPromptDispatchOptions extends SessionPromptReverifyReads {
@@ -398,9 +399,12 @@ export function createSessionPromptDispatchPort(
     if (handler === undefined) return { state: 'not-dispatched' }
     let outcome: QueueItemOutcome
     try {
-      outcome = await handler(prepared.op === 'session.queue.edit'
-        ? { action: 'edit', itemId: prepared.itemId, text: prepared.text }
-        : { action: 'remove', itemId: prepared.itemId })
+      outcome = await handler(
+        prepared.op === 'session.queue.edit'
+          ? { action: 'edit', itemId: prepared.itemId, text: prepared.text }
+          : { action: 'remove', itemId: prepared.itemId },
+        context.matterRef,
+      )
     } catch {
       return answerUnknownForRequest()
     }

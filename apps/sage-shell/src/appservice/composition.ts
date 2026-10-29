@@ -310,7 +310,7 @@ export interface ServiceOptions {
   readonly sessionResume?: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<SessionControlOutcome>
   readonly pendingUpdate?: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }, matterRef: string) => { readonly ok: boolean, readonly code?: string }
   /** Ticket 008: queue-item edit/remove; absent keeps an honest refusal. */
-  readonly queueItemUpdate?: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }) => QueueItemOutcome | Promise<QueueItemOutcome>
+  readonly queueItemUpdate?: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }, matterRef: string) => QueueItemOutcome | Promise<QueueItemOutcome>
   /** Ticket 003: the two halves of the attempt bookkeeping — open/close it, and ask the custodian. */
   readonly draftBeginAttempt?: (request: { readonly draftId: string, readonly correlation: string, readonly prepared?: DraftConversionRequest }) => boolean
   readonly draftMarkDispatched?: (request: { readonly draftId: string, readonly correlation: string }) => boolean

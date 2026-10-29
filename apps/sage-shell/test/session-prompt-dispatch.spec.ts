@@ -441,7 +441,7 @@ describe('the session-control operations dispatch through their own handlers (AD
       receiptRef: 'receipt:session-queue-edit:queue:1',
       detail: { kind: 'queue-edited', itemId: 'queue:1' },
     })
-    expect(queueEdit.queueItemUpdate).toHaveBeenCalledWith({ action: 'edit', itemId: 'queue:1', text: 'new text' })
+    expect(queueEdit.queueItemUpdate).toHaveBeenCalledWith({ action: 'edit', itemId: 'queue:1', text: 'new text' }, MATTER_ID)
 
     const queueRemove = dispatchHarness({
       operation: 'session.queue.remove',
@@ -453,6 +453,7 @@ describe('the session-control operations dispatch through their own handlers (AD
       receiptRef: 'receipt:session-queue-remove:queue:2',
       detail: { kind: 'queue-removed', itemId: 'queue:2' },
     })
+    expect(queueRemove.queueItemUpdate).toHaveBeenCalledWith({ action: 'remove', itemId: 'queue:2' }, MATTER_ID)
 
     const gone = dispatchHarness({
       operation: 'session.queue.remove',

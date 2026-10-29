@@ -527,6 +527,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
   })
+  const trustedDefaultWorkspaceRoot = (matterRef: string): string | undefined => {
+    const links = matterLinks.snapshot()
+    if (links.state !== 'read') return undefined
+    const defaults = links.links.filter((entry) => entry.matterRef === matterRef && entry.isDefault && entry.workspacePath !== '')
+    return defaults.length === 1 ? defaults[0]?.workspacePath : undefined
+  }
   // Ticket 005: the session channel. Bindings persist so a restart reuses the session and never
   // re-sends; the ack the surface shows comes from the base's own prompt receipt.
   // Ticket 020: the desktop observation main owns (US-111) plus the device preference record.
@@ -679,7 +685,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const picked = await dialog.showOpenDialog({ properties: ['openFile', 'multiSelections'], title: '选择要上传的附件' })
       return picked.canceled ? null : picked.filePaths
     },
-    ensureSession: (matterRef, workspaceRoot) => sessionChannel.ensureSession(matterRef, workspaceRoot),
+    ensureSession: async (matterRef) => {
+      const workspaceRoot = trustedDefaultWorkspaceRoot(matterRef)
+      if (workspaceRoot === undefined) return { ok: false as const, code: 'session-workspace-unavailable' }
+      return sessionChannel.ensureSession(matterRef, workspaceRoot)
+    },
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
   })
@@ -709,7 +719,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     transcriptOf: (matterRef: string) => sessionChannel.transcriptOf(matterRef),
-    send: (input) => sessionChannel.send(input),
+    send: async (input) => {
+      const workspaceRoot = trustedDefaultWorkspaceRoot(input.matterRef)
+      if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
+      return sessionChannel.send({ ...input, workspaceRoot })
+    },
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
   })
@@ -810,13 +824,15 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const sideChats = createSideChats({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
-    ensureMainSession: (matterRef) => {
-      const link = matterLinks.snapshot().links.find((entry) => entry.matterRef === matterRef && entry.isDefault)
-      return sessionChannel.ensureSession(matterRef, link?.workspacePath ?? '')
+    ensureMainSession: async (matterRef) => {
+      const workspaceRoot = trustedDefaultWorkspaceRoot(matterRef)
+      if (workspaceRoot === undefined) return { ok: false as const, code: 'session-workspace-unavailable' }
+      return sessionChannel.ensureSession(matterRef, workspaceRoot)
     },
     sendToMain: async (matterRef, text) => {
-      const link = matterLinks.snapshot().links.find((entry) => entry.matterRef === matterRef && entry.isDefault)
-      const outcome = await sessionChannel.send({ matterRef, workspaceRoot: link?.workspacePath ?? '', text })
+      const workspaceRoot = trustedDefaultWorkspaceRoot(matterRef)
+      if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
+      const outcome = await sessionChannel.send({ matterRef, workspaceRoot, text })
       if (outcome.state === 'accepted') return { state: 'accepted' as const }
       if (outcome.state === 'deferred') return { state: 'deferred' as const }
       // `unknown` is NOT a refusal: the main session may already hold this text. Folding it into
@@ -1027,8 +1043,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const removed = pendingInputs.remove(matterRef, request.itemId)
       return removed.ok ? { ok: true } : { ok: false, code: removed.code }
     },
-    queueItemUpdate: (request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string }) => sessionChannel.queueItem({
-      matterRef: scopedMatterRef(),
+    queueItemUpdate: (
+      request: { readonly action: 'edit', readonly itemId: string, readonly text: string } | { readonly action: 'remove', readonly itemId: string },
+      matterRef: string,
+    ) => sessionChannel.queueItem({
+      matterRef,
       itemId: request.itemId,
       action: request.action,
       ...(request.action === 'edit' ? { text: request.text } : {}),
@@ -1248,7 +1267,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     send: async (request) => {
-      const outcome = await sendWithSelections({ matterRef: request.matterRef, workspaceRoot: request.workspaceRoot, text: request.text })
+      const workspaceRoot = trustedDefaultWorkspaceRoot(request.matterRef)
+      if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
+      const outcome = await sendWithSelections({ matterRef: request.matterRef, workspaceRoot, text: request.text })
       if (outcome.state === 'accepted') return { state: 'accepted' as const, requestId: outcome.requestId }
       if (outcome.state === 'deferred') return { state: 'deferred' as const, itemId: outcome.itemId }
       return { state: 'refused' as const, code: outcome.code }

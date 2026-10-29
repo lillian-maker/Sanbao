@@ -755,4 +755,16 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     const bareState = await (await bare.readState()).json() as { siteTemplates: { state: string, reason: string | null } }
     expect(bareState.siteTemplates).toMatchObject({ state: 'unavailable', reason: 'site-templates-provider-unavailable' })
   })
+
+  it('passes admitted matterRef into queueItemUpdate and resolves trustedDefaultWorkspaceRoot in main/index.ts', () => {
+    const mainSource = readFileSync(new URL('../src/main/index.ts', import.meta.url), 'utf8')
+    const queueBlock = mainSource.slice(mainSource.indexOf('queueItemUpdate:'), mainSource.indexOf('modelQueue:'))
+    expect(queueBlock).toContain('matterRef: string')
+    expect(queueBlock).not.toContain('scopedMatterRef()')
+    expect(mainSource).toContain('const trustedDefaultWorkspaceRoot = (matterRef: string): string | undefined => {')
+    expect(mainSource.match(/trustedDefaultWorkspaceRoot\(/gu)?.length).toBeGreaterThanOrEqual(5)
+    expect(mainSource).not.toContain('ensureSession: (matterRef, workspaceRoot) => sessionChannel.ensureSession(matterRef, workspaceRoot)')
+    expect(mainSource).not.toContain('send: (input) => sessionChannel.send(input)')
+    expect(mainSource).not.toContain('workspaceRoot: request.workspaceRoot')
+  })
 })
