@@ -774,4 +774,39 @@ describe('attachments ride the one send path (014)', () => {
     expect(userRows).toHaveLength(1)
     expect(userRows[0]).toMatchObject({ source: 'echo', attachments: [file] })
   })
+
+  it('ADR-0392: preserves readable paused/pending inputs on read(unavailable) when bindings.json is corrupt', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-session-unavail-pending-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const bindingsFile = join(dir, 'sessions', 'bindings.json')
+    await mkdir(join(dir, 'sessions'), { recursive: true })
+    await writeFile(bindingsFile, '{corrupt-bindings', 'utf8')
+    const { createPendingInputs } = await import('../src/main/pending-inputs.js')
+    const { randomBytes } = await import('node:crypto')
+    const pending = createPendingInputs({
+      pendingDir: join(dir, 'pending'),
+      now: () => '2026-10-02T12:00:00.000Z',
+      nextId: () => 'p-1',
+      randomKey: () => randomBytes(32),
+    })
+    pending.pause('matter-1')
+    pending.enqueue('matter-1', '暂停期间的待继续输入')
+    const instance = createSessionChannel(
+      async () => ({ ok: false, code: 'unused' }),
+      {
+        bindingsFile,
+        now: () => '2026-10-02T12:00:00.000Z',
+        nextId: () => 'id-1',
+        streamCall: async () => ({ ok: false, code: 'unused' }),
+        pending,
+      },
+    )
+    const status = await instance.read({ matterRef: 'matter-1' })
+    expect(status.state).toBe('unavailable')
+    expect(status.code).toBe('session-bindings-unreadable')
+    expect(status.paused).toBe(true)
+    expect(status.pending).toEqual([
+      { itemId: 'pending-p-1', text: '暂停期间的待继续输入', state: 'pending', note: null, editable: true },
+    ])
+  })
 })

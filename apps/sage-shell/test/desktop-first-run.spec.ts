@@ -72,7 +72,7 @@ async function runProbe(root: string, workspaceDir: string): Promise<{ code: num
       SAGE_TRIAL_WORKSPACE: workspaceDir,
     }
     delete env.ELECTRON_RUN_AS_NODE
-    const child = spawn(process.execPath, [probe], { env, stdio: ['ignore', 'pipe', 'pipe'] })
+    const child = spawn(process.execPath, [probe, `--sage-probe-root=${root}`], { env, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
     let stderr = ''
     // Layer above the probe's own 150 s watchdog; the vitest timeout is the outermost bound.

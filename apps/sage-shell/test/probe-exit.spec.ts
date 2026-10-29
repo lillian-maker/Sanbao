@@ -468,20 +468,61 @@ describe('guardProbeStdio keeps the probe alive on a dead stdio pipe', () => {
   })
 })
 
+function hasTopLevelGuardProbeStdioCall(source: string): boolean {
+  const file = ts.createSourceFile('probe.mjs', source, ts.ScriptTarget.ESNext, true, ts.ScriptKind.JS)
+  let imported = false
+  let topLevelCalled = false
+  const walkModuleScope = (node: ts.Node): void => {
+    if (ts.isFunctionLike(node) && !ts.isSourceFile(node)) return
+    if (
+      ts.isImportDeclaration(node)
+      && ts.isStringLiteral(node.moduleSpecifier)
+      && node.moduleSpecifier.text === './probe-exit.mjs'
+      && node.importClause?.namedBindings !== undefined
+      && ts.isNamedImports(node.importClause.namedBindings)
+      && node.importClause.namedBindings.elements.some((el) => el.name.text === 'guardProbeStdio')
+    ) {
+      imported = true
+    }
+    if (
+      ts.isCallExpression(node)
+      && ts.isIdentifier(node.expression)
+      && node.expression.text === 'guardProbeStdio'
+    ) {
+      topLevelCalled = true
+    }
+    ts.forEachChild(node, walkModuleScope)
+  }
+  walkModuleScope(file)
+  return imported && topLevelCalled
+}
+
 describe('every probe that owns a host stdout pipe actually calls guardProbeStdio', () => {
   for (const path of GUARDED_PROBES) {
-    it(`${path} calls guardProbeStdio()`, () => {
+    it(`${path} calls guardProbeStdio() at module top level`, () => {
       const text = readFileSync(fileURLToPath(new URL(`../${path}`, import.meta.url)), 'utf8')
-      expect(text, `${path} must import guardProbeStdio`)
-        .toMatch(/import\s*\{[^}]*guardProbeStdio[^}]*\}\s*from\s*['"]\.\/probe-exit\.mjs['"]/u)
-      const callSites = text.split('\n')
-        .filter((line) => /^\s*guardProbeStdio\s*\(/u.test(line) && !/^\s*\*/u.test(line))
-      expect(callSites.length, `${path} must actually call guardProbeStdio(), not just import it`).toBeGreaterThan(0)
+      expect(hasTopLevelGuardProbeStdioCall(text), `${path} must import and call guardProbeStdio() at top level`).toBe(true)
     })
   }
+
+  it('rejects a probe that only mentions guardProbeStdio() inside a block comment or dead function', () => {
+    const commentTrick = `import { guardProbeStdio } from './probe-exit.mjs'\n/*\n  guardProbeStdio()\n*/\n`
+    const deadFunctionTrick = `import { guardProbeStdio } from './probe-exit.mjs'\nfunction neverCalled() {\n  guardProbeStdio()\n}\n`
+    const validTopLevel = `import { guardProbeStdio } from './probe-exit.mjs'\nguardProbeStdio()\n`
+    expect(hasTopLevelGuardProbeStdioCall(commentTrick)).toBe(false)
+    expect(hasTopLevelGuardProbeStdioCall(deadFunctionTrick)).toBe(false)
+    expect(hasTopLevelGuardProbeStdioCall(validTopLevel)).toBe(true)
+  })
 
   it('the experts probe does not carry a dead guardProbeStdio import', () => {
     const text = readFileSync(fileURLToPath(new URL('../test/support/desktop-experts-window-probe.mjs', import.meta.url)), 'utf8')
     expect(text).not.toMatch(/guardProbeStdio/u)
+  })
+
+  it('every window probe runner tags the root Electron argv with --sage-probe-root so orphanLines sees the root process', () => {
+    for (const spec of ['test/desktop-send.spec.ts', 'test/desktop-first-run.spec.ts', 'test/session-control-real.spec.ts']) {
+      const text = readFileSync(fileURLToPath(new URL(`../${spec}`, import.meta.url)), 'utf8')
+      expect(text, `${spec} must tag the spawned probe argv with --sage-probe-root`).toContain('`--sage-probe-root=${root}`')
+    }
   })
 })

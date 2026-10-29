@@ -14864,6 +14864,35 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0412",
+      "title": "ADR-0412 · 会话不可用态保留待继续快照、探针 AST 顶层调用守卫与孤儿根进程取样闭合",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "session-channel.ts 的 read 在 bindings.json 不可读（!binding.ok）时仍读取 deps.pending?.snapshot(matterRef)，保留可读的 paused 与 pending 列表。",
+          "constraints": [
+            "unreadable session bindings never fabricate paused:false or pending:[] when pending store is readable"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "probe-exit.spec.ts 用 TypeScript AST 模块级作用域遍历校验 guardProbeStdio() 调用，拒绝块注释与未调用函数内的假阳性。",
+          "constraints": [
+            "guardProbeStdio call inside a function declaration or block comment is rejected by hasTopLevelGuardProbeStdioCall"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "desktop-send、desktop-first-run 与 session-control-real 三个探针 spec 在 spawn argv 中传入 --sage-probe-root=${root}，使 orphanLines(root) 覆盖根 Electron 探针进程。",
+          "constraints": [
+            "all three window probe specs pass --sage-probe-root=${root} in spawn argv"
+          ]
+        }
+      ]
     }
   ]
 }

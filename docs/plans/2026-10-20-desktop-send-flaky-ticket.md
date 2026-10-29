@@ -143,13 +143,11 @@ Tests 1 failed
 
 **仍缺的一环**：10:50 那次真实失败的写入者身份。机制成立不等于那一次的成因已被归因；它可能是同 run 的另一 spec，也可能是跨会话的 `build`。两者的窗口形状相同。
 
-### 附带发现（独立的取样面问题，未开票）
+### 附带发现（独立的取样面问题，已于 ADR-0412 修复）
 
-`orphanLines` 取 `ps -axo pid=,command=` 后按 `line.includes(root)` 过滤。孤儿根进程的命令行只有 `Electron …/desktop-send-probe.mjs`，**不含 root 路径**；含 root 路径的是它的子进程（host、GPU/renderer helper 的 `--user-data-dir=`）。
+`orphanLines` 取 `ps -axo pid=,command=` 后按 `line.includes(root)` 过滤。原孤儿根进程的命令行只有 `Electron …/desktop-send-probe.mjs`，**不含 root 路径**；含 root 路径的是它的子进程（host、GPU/renderer helper 的 `--user-data-dir=`）。
 
-实测：该函数匹配到 6 行，全部是子进程；根进程 `35426` 匹配 0 行。
-
-后果：当 probe 在 bootstrap 阶段失败（尚未 spawn host）时，子进程不存在，断言 `expect(orphanLines(root)).toEqual([])` 会**通过**，即使 probe 进程本身仍在。本票的失败路径不经过这条断言，所以它不是本次红的原因——但它是一个独立的取样面缺陷。
+**修复（2026-10-29，[ADR-0412](../adr/ADR-0412.md) D3）**：`test/desktop-send.spec.ts`、`test/desktop-first-run.spec.ts`、`test/session-control-real.spec.ts` 在 `spawn` argv 中显式传入 `--sage-probe-root=${root}`，使根 Electron 探针进程自身命令行携带 `root`，并由 `test/probe-exit.spec.ts` 断言钉住。
 
 ## 复现与取证命令
 

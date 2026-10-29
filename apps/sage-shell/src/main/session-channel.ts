@@ -898,12 +898,17 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       if (!binding.ok) {
         lastTranscript = null
         lastToolResults = { matterRef: input.matterRef, declarations: [] }
+        const pendingState = deps.pending?.snapshot(input.matterRef)
         return {
           state: 'unavailable', sessionId: null, execution: 'idle', lastTurnEnd: null, lastTurnEndEdge: null,
           turnProcess: turnProcessView(EMPTY_TURN_PROCESS), contextUsage: null,
           reply: { text: null, endKind: null, failed: false, actions: [] }, transcript: [],
           reconciled: false, streamBroken: false, code: binding.code, records: 0, unapplied: 0,
-          paused: false, pending: [], queue: { state: 'unavailable', occurrences: [] },
+          paused: pendingState?.state === 'read' ? pendingState.paused : false,
+          pending: (pendingState?.state === 'read' ? pendingState.items : []).map((item) => ({
+            itemId: item.itemId, text: item.text, state: item.state, note: item.note ?? null, editable: item.state === 'pending',
+          })),
+          queue: { state: 'unavailable', occurrences: [] },
         }
       }
       const sessionId = binding.bindings[input.matterRef]

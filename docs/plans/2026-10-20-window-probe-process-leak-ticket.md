@@ -332,12 +332,12 @@ sage-7a 的新证据是一次 packaged `Sage.app` 经 LaunchServices 启动的�
 - `probe-exit.spec.ts` 当前运行时用例数 22（新增 guard 3 条）。巡检 161 的 19 passed 对应更早版本。
 - 证据目录 `tmp/outputs/leak-acceptance-20261020/` 与装置 `tmp/probes/tmp-probe-firstrun-arm-20261020.mjs` 均为临时产物。
 
-待办（代码文件归当前 WIP 单 writer，不在本轮文档改动内）：
+待办（2026-10-21 / 2026-10-29 已收口）：
 
-1. `probe-exit.mjs` 注释「只记录、不 swallow 也不 preventDefault」与 Node 语义不符：注册 `'error'` 监听即阻止默认抛出，handler 不 rethrow 即吞掉。改为准确表述。
-2. `desktop-send` / `session-control-real` 接入 guard；`desktop-experts-window` 删除死引用或写明不需要的理由。
-3. spec 增加机制型不变量：凡 import `lib/main/index.js` 的 probe 必须调用 `guardProbeStdio`。
-4. 用同一份源码重跑 A/B，记录 probe 与 `probe-exit.mjs` 两个摘要、旗标值，并归档源码副本。
+1. ~~`probe-exit.mjs` 注释「只记录、不 swallow 也不 preventDefault」与 Node 语义不符~~ → 已由 `f64ed633` 修正注释表述。
+2. ~~`desktop-send` / `session-control-real` 接入 guard；`desktop-experts-window` 删除死引用~~ → 已由 `f64ed633` 落地。
+3. ~~spec 增加机制型不变量：凡 import `lib/main/index.js` 的 probe 必须调用 `guardProbeStdio`~~ → 已由 `f64ed633` 落地，并由 [ADR-0412](../adr/ADR-0412.md) D2 升级为 TypeScript AST 模块顶层调用判据（拦截块注释与未调用死函数）。
+4. ~~用同一份源码重跑 A/B~~ → 已在 `f64ed633` 完成同源双摘要 A/B（挂监听 5321ms code=0 vs 不挂 60031ms SIGKILL）。
 
 ## Alternatives considered
 
