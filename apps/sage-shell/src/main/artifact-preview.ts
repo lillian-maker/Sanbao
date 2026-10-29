@@ -234,7 +234,7 @@ export function createArtifactPreview(deps: ArtifactPreviewDeps): ArtifactPrevie
     } else if (record.kind === 'csv') {
       // Ticket 016: the row cap is requested from the reader (+1 line, so `eof` shows the cut);
       // rows/columns/cells beyond the measured caps are counted cuts, never silent drops.
-      const read = asAnswer(await deps.callBridge('workspaceFiles/read', [{
+      const read = await callAnswer(() => deps.callBridge('workspaceFiles/read', [{
         workspaceRoot: record.workspaceRoot,
         path: record.path,
         range: { limit: CSV_PREVIEW_CAPS.maxRows + 1 },
@@ -254,7 +254,7 @@ export function createArtifactPreview(deps: ArtifactPreviewDeps): ArtifactPrevie
           : buildCsvDocument({ name: record.name, bytes: record.bytes, parsed, eof }),
       }
     } else {
-      const read = asAnswer(await deps.callBridge('workspaceFiles/read', [{ workspaceRoot: record.workspaceRoot, path: record.path }]))
+      const read = await callAnswer(() => deps.callBridge('workspaceFiles/read', [{ workspaceRoot: record.workspaceRoot, path: record.path }]))
       if (mine !== generation) return { state: 'refused', code: 'artifact-superseded' }
       if (!read.ok) {
         return fail(read.code === 'bridge-file-too-large' ? 'artifact-too-large'

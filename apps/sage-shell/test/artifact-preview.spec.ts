@@ -219,6 +219,22 @@ describe('late results never override or reopen (US-036/037)', () => {
       now: () => 't',
     })
     await expect(codeless.open(record())).resolves.toMatchObject({ preview: { state: 'failed', retryable: true } })
+
+    const readThrows = (code: string) => harness({
+      read: async () => { throw Object.assign(new Error(code), { code }) },
+    })
+    await expect(readThrows('bridge-file-too-large').preview.open(record({ kind: 'csv', name: 'big.csv' })))
+      .resolves.toMatchObject({ preview: { state: 'failed', code: 'artifact-too-large', retryable: true } })
+    await expect(readThrows('bridge-file-not-text').preview.open(record({ kind: 'text', name: 'raw.txt' })))
+      .resolves.toMatchObject({ preview: { state: 'failed', code: 'artifact-not-text', retryable: false } })
+
+    for (const [kind, name] of [['image', 'pic.png'], ['pdf', 'doc.pdf'], ['html', 'page.html'], ['csv', 'data.csv']] as const) {
+      const movedOnRead = harness({
+        read: async () => ({ ok: true, result: { absolutePath: `/work/${name}`, version: 'v2', data: 'AAAA', text: 'a,b', lines: 1, eof: true, bytes: 3 } }),
+      })
+      await expect(movedOnRead.preview.open(record({ kind, name })))
+        .resolves.toMatchObject({ preview: { state: 'failed', code: 'artifact-version-changed', retryable: true } })
+    }
   })
 
   it('never lets a late result reopen a closed preview', async () => {

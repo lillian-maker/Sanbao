@@ -27,6 +27,7 @@ import { fileURLToPath } from 'node:url'
  * 写进账本的变更——这是本仓对「只减不增」的一贯做法（ADR-0014）。
  */
 export const KNOWN_FULL_SUITE_SKIPS = 1
+export const JUDGE_MAX_BUFFER_BYTES = 64 * 1024 * 1024
 
 /** 判者的默认仓根：脚本自身位置。ADR-0394 的修复点——写成机器绝对路径时它静默失效。 */
 export function defaultRepoRoot(moduleUrl) {
@@ -379,20 +380,22 @@ export function runCli({ argv, run, fs, repoRoot, cwd, stdout = process.stdout, 
   return result
 }
 
-function realRun(cwd, command, args) {
-  const result = spawnSync(command, args, {
+export function realRun(cwd, command, args, spawn = spawnSync) {
+  const result = spawn(command, args, {
     cwd,
     encoding: 'utf8',
+    maxBuffer: JUDGE_MAX_BUFFER_BYTES,
     env: { ...process.env, FORCE_COLOR: '0', NO_COLOR: '1' },
   })
-  if (result.error !== undefined) {
+  const timedOut = result.error?.code === 'ETIMEDOUT'
+  if (result.error !== undefined && !timedOut) {
     throw Object.assign(new Error(`judge: 无法执行 ${command} ${args.join(' ')}: ${result.error.message}`), { instrument: true })
   }
   return {
     code: result.status ?? 2,
     out: `${result.stdout ?? ''}${result.stderr ?? ''}`,
     signal: result.signal ?? null,
-    timedOut: result.error?.code === 'ETIMEDOUT',
+    timedOut,
   }
 }
 

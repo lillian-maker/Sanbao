@@ -14923,6 +14923,30 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0414",
+      "title": "ADR-0414 · 产物预览全调用点异常归一化与设计判者 64MiB 缓冲及超时可达性收口",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "artifact-preview.ts 的 csv 与 text 两处 workspaceFiles/read 调用改走 callAnswer()，使全部 6 处 callBridge 调用统一将抛出的 BridgeCallError 转为具名失败态。",
+          "constraints": [
+            "every deps.callBridge call in artifact-preview.ts is wrapped in callAnswer",
+            "thrown bridge-file-too-large and bridge-file-not-text on workspaceFiles/read resolve to failed preview state with artifact-too-large and artifact-not-text"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "scripts/design-loop/verify_ticket.mjs 的 realRun 传入 JUDGE_MAX_BUFFER_BYTES (64 MiB)，且在 result.error.code === ETIMEDOUT 时返回 timedOut:true 而非抛出仪器异常。",
+          "constraints": [
+            "spawnSync in verify_ticket.mjs uses maxBuffer of 64 MiB",
+            "ETIMEDOUT from spawnSync reaches mutationProbeVerdict as timedOut:true instead of throwing"
+          ]
+        }
+      ]
     }
   ]
 }

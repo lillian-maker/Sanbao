@@ -39,6 +39,7 @@ import { resolve as resolvePath } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 import {
+  JUDGE_MAX_BUFFER_BYTES,
   KNOWN_FULL_SUITE_SKIPS,
   crashSign,
   defaultRepoRoot,
@@ -54,6 +55,7 @@ import {
   parseGateAggregate,
   parseJudgeArgs,
   parseTotals,
+  realRun,
   specVerdict,
 } from './verify_ticket.mjs'
 
@@ -524,4 +526,35 @@ test('defaultRepoRoot：真实模块位置解析出的是本仓根（含 apps/sa
   const root = defaultRepoRoot(import.meta.url)
   assert.ok(root.endsWith('/'), `仓根应以斜杠结尾，实际 ${root}`)
   assert.equal(root.includes('/Users/lute/'), false)
+})
+
+test('realRun：向 spawnSync 传入 64 MiB maxBuffer，且 ETIMEDOUT 返回 timedOut:true 而非抛错吞掉超时判据', () => {
+  let seenOptions = null
+  const ok = realRun('/work', 'node', ['x.mjs'], (_cmd, _args, options) => {
+    seenOptions = options
+    return { status: 0, stdout: 'out', stderr: 'err', signal: null }
+  })
+  assert.equal(seenOptions?.maxBuffer, JUDGE_MAX_BUFFER_BYTES)
+  assert.equal(JUDGE_MAX_BUFFER_BYTES, 64 * 1024 * 1024)
+  assert.deepEqual(ok, { code: 0, out: 'outerr', signal: null, timedOut: false })
+
+  const timedOut = realRun('/work', 'node', ['x.mjs'], () => ({
+    status: null,
+    stdout: 'partial',
+    stderr: '',
+    signal: 'SIGTERM',
+    error: Object.assign(new Error('spawnSync ETIMEDOUT'), { code: 'ETIMEDOUT' }),
+  }))
+  assert.deepEqual(timedOut, { code: 2, out: 'partial', signal: 'SIGTERM', timedOut: true })
+
+  assert.throws(
+    () => realRun('/work', 'missing-bin', [], () => ({
+      status: null,
+      stdout: '',
+      stderr: '',
+      signal: null,
+      error: Object.assign(new Error('spawnSync ENOENT'), { code: 'ENOENT' }),
+    })),
+    (error) => error?.instrument === true && /无法执行 missing-bin/u.test(error.message),
+  )
 })
