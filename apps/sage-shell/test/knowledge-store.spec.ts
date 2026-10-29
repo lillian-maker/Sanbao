@@ -130,4 +130,19 @@ describe('createKnowledgeBase', () => {
     expect(createKnowledgeBase(dir, { name: '不该跟随', scope: 'user', workspaceRefs: [] }))
       .toEqual({ state: 'unavailable', reason: 'knowledge-store-unavailable' })
   })
+
+  it('ADR-0392 D1: treats invalid UTF-8 in knowledge/bases/index.json as unavailable and refuses to overwrite it', () => {
+    const dir = root()
+    const file = knowledgeBasesIndexPath(dir)
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+    const raw = Buffer.concat([
+      Buffer.from('{"schemaVersion":"sage.knowledge.bases.v1","entries":[{"baseId":"kb-1","name":"手册-'),
+      Buffer.from([0xff]),
+      Buffer.from('","scope":"user","workspaceRefs":[],"documentCount":0,"updatedAt":"2026-10-21T00:00:00.000Z"}]}'),
+    ])
+    writeFileSync(file, raw, { mode: 0o600 })
+    expect(readKnowledgeBases(dir)).toEqual({ state: 'unavailable', reason: 'knowledge-store-unavailable' })
+    expect(createKnowledgeBase(dir, { name: '不该覆盖', scope: 'user', workspaceRefs: [] }))
+      .toEqual({ state: 'unavailable', reason: 'knowledge-store-unavailable' })
+  })
 })

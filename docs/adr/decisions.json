@@ -14840,6 +14840,30 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0411",
+      "title": "ADR-0411 · 本机存储全量补齐 Buffer UTF-8 往返校验与 wx 随机临时文件原子写",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "matter-workspace-links.ts 的 readTrail、knowledge-store.ts 的 readKnowledgeBaseRecords 与 collaboration-store.ts 的 readIndexFile 均以 Buffer 读取并校验 UTF-8 往返相等性，不等即判不可读并拒绝覆写。",
+          "constraints": [
+            "invalid UTF-8 bytes in trail.jsonl, knowledge/bases/index.json, and collaboration/index.json never parse as U+FFFD",
+            "MAX_TRAIL_BYTES is checked against raw Buffer byte length before UTF-8 decoding"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "preferences.ts 与 settings.ts 的 save 改用 randomUUID 临时文件名与 wx 独占创建，finally 清理包裹 try/catch 以容忍 ENOTDIR。",
+          "constraints": [
+            "planted predictable .tmp symlinks are never followed by preferences or settings writes",
+            "cleanup in finally never throws ENOTDIR when the parent path is a non-directory file"
+          ]
+        }
+      ]
     }
   ]
 }

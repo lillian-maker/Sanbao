@@ -129,9 +129,11 @@ export function createMatterLinkStore(deps: MatterLinkStoreDeps): MatterLinkStor
     if (!existsSync(trailFile)) return []
     let text: string
     try {
-      const bytes = readFileSync(trailFile, 'utf8')
+      const bytes = readFileSync(trailFile)
       if (bytes.length > MAX_TRAIL_BYTES) return undefined
-      text = bytes
+      const decoded = bytes.toString('utf8')
+      if (!Buffer.from(decoded, 'utf8').equals(bytes)) return undefined
+      text = decoded
     } catch {
       return undefined
     }

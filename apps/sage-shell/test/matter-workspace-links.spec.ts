@@ -181,6 +181,21 @@ describe('the trail is the store', () => {
     expect(readFileSync(pathsFile)).toEqual(raw)
   })
 
+  it('treats invalid UTF-8 in trail.jsonl as unreadable rather than folding a lossy U+FFFD decode', async () => {
+    const { store, dir } = await freshStore()
+    const { writeFileSync, readFileSync } = await import('node:fs')
+    const trailFile = join(dir, 'trail.jsonl')
+    const raw = Buffer.concat([
+      Buffer.from('{"linkId":"l1","at":"t1","action":"linked","matterRef":"m-'),
+      Buffer.from([0xff]),
+      Buffer.from('","workspaceRef":"w1","actorRef":"a"}\n'),
+    ])
+    writeFileSync(trailFile, raw)
+    expect(store.snapshot()).toMatchObject({ state: 'unavailable', code: 'matter-link-trail-unreadable' })
+    expect(store.defaultOf('m-1')).toEqual({ state: 'unavailable', code: 'matter-link-trail-unreadable' })
+    expect(readFileSync(trailFile)).toEqual(raw)
+  })
+
   it('does not stack archives when the same unreadable bytes are read repeatedly', async () => {
     const { store, dir } = await freshStore()
     const { writeFileSync, readdirSync } = await import('node:fs')

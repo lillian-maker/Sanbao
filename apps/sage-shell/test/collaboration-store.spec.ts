@@ -340,4 +340,20 @@ describe('work item domain (QDR.P09)', () => {
     // The older collections are still there: adding a key must not drop the existing ones.
     assert.deepEqual(read.discussions, [])
   })
+
+  it('ADR-0392 D1: treats invalid UTF-8 in collaboration/index.json as unavailable and refuses to overwrite it', () => {
+    const path = collaborationIndexPath(root)
+    mkdirSync(join(root, 'collaboration'), { recursive: true })
+    const raw = Buffer.concat([
+      Buffer.from('{"schema":"sage.collaboration.index.v1","projects":[{"projectId":"p1","title":"项目-'),
+      Buffer.from([0xff]),
+      Buffer.from('","summary":"","status":"backlog","createdAt":"2026-10-25T08:00:00.000Z","updatedAt":"2026-10-25T08:00:00.000Z"}],"issues":[],"discussions":[],"workItems":[]}'),
+    ])
+    writeFileSync(path, raw)
+    assert.deepEqual(readCollaboration(root), { state: 'unavailable', reason: 'collaboration-store-unavailable' })
+    assert.deepEqual(addWorkItem(root, { workItemId: 'w1', title: '不该覆盖', kind: 'needs', now: NOW }), {
+      state: 'unavailable',
+      reason: 'collaboration-store-unavailable',
+    })
+  })
 })

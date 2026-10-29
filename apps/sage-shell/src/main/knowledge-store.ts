@@ -97,7 +97,10 @@ function readKnowledgeBaseRecords(root: string): readonly KnowledgeBaseRecord[] 
   try {
     const handle = openSync(file, O_RDONLY | O_NOFOLLOW)
     try {
-      raw = readFileSync(handle, 'utf8')
+      const bytes = readFileSync(handle)
+      const decoded = bytes.toString('utf8')
+      if (!Buffer.from(decoded, 'utf8').equals(bytes)) return null
+      raw = decoded
     } finally {
       closeSync(handle)
     }

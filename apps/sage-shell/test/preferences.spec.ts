@@ -152,6 +152,17 @@ describe('the preference record', () => {
     writeFileSync(join(dir, 'display.prefs'), 'garbage', { mode: 0o600 })
     expect(store.snapshot(false).readState).toBe('unreadable')
   })
+
+  it('TRT-2: never writes through a planted predictable .tmp symlink', async () => {
+    const { store, dir } = await fresh()
+    const { symlinkSync, writeFileSync, readFileSync, readdirSync } = await import('node:fs')
+    const victim = join(dir, 'victim.txt')
+    writeFileSync(victim, 'untouched')
+    symlinkSync(victim, join(dir, 'display.prefs.tmp'))
+    expect(store.save({ theme: 'dark' }, false)).not.toBeUndefined()
+    expect(readFileSync(victim, 'utf8')).toBe('untouched')
+    expect(readdirSync(dir).filter((name) => name.endsWith('.tmp') && name !== 'display.prefs.tmp')).toEqual([])
+  })
 })
 
 describe('the two entries share one value — eight items (US-108/220/221)', () => {

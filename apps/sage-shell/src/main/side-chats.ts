@@ -172,7 +172,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
     } catch {
       return false
     } finally {
-      rmSync(temporary, { force: true })
+      try { rmSync(temporary, { force: true }) } catch { /* best-effort cleanup */ }
     }
   }
 

@@ -336,4 +336,20 @@ describe('settings families — general is read-only and old files stay readable
     expect(body.families?.general?.promptSuggestions).toBe(true)
     expect(body.families?.voice?.recordingMaxMinutes).toBe(45)
   })
+
+  it('TRT-2: settings save never writes through a planted predictable .tmp symlink', async () => {
+    const root = await freshRoot()
+    const { symlinkSync } = await import('node:fs')
+    mkdirSync(join(root, 'preferences'), { recursive: true, mode: 0o700 })
+    const victim = join(root, 'victim.txt')
+    writeFileSync(victim, 'untouched')
+    symlinkSync(victim, join(root, 'preferences', 'settings.v1.tmp'))
+    const store = createSettings({
+      file: join(root, 'preferences', 'settings.v1'),
+      now: () => new Date().toISOString(),
+      randomKey: () => randomBytes(32),
+    })
+    expect(store.save({ family: 'voice', patch: { recordingMaxMinutes: 45 } })).toMatchObject({ readState: 'read' })
+    expect(readFileSync(victim, 'utf8')).toBe('untouched')
+  })
 })

@@ -84,7 +84,11 @@ function readIndexFile(path: string): CollaborationRead {
   let fd: number | undefined
   try {
     fd = openSync(path, O_RDONLY | O_NOFOLLOW)
-    const raw = readFileSync(fd, 'utf8')
+    const bytes = readFileSync(fd)
+    const raw = bytes.toString('utf8')
+    if (!Buffer.from(raw, 'utf8').equals(bytes)) {
+      return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
+    }
     const parsed: unknown = JSON.parse(raw)
     if (!isRecord(parsed) || parsed.schema !== COLLABORATION_SCHEMA) {
       return { state: 'unavailable', reason: 'collaboration-store-unavailable' }

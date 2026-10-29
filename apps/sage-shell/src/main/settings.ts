@@ -6,7 +6,8 @@
  * what the file stores can never drift apart. A save failure is a refusal (undefined), never a
  * silent keep — the surface reverts to the stored value on its next read.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import {
@@ -111,18 +112,20 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
         ...request.patch,
       })
       const savedAt = deps.now()
+      const temporary = `${deps.file}.${randomUUID()}.tmp`
       try {
         mkdirSync(join(deps.file, '..'), { recursive: true, mode: 0o700 })
-        const temporary = `${deps.file}.tmp`
         writeFileSync(temporary, sealer.seal({
           schemaVersion: FILE_VERSION,
           // A voice save must not erase a general section it did not write.
           families: { voice: values, general: current.families.general },
           savedAt,
-        }), { mode: 0o600 })
+        }), { mode: 0o600, flag: 'wx' })
         renameSync(temporary, deps.file)
       } catch {
         return undefined
+      } finally {
+        try { rmSync(temporary, { force: true }) } catch { /* best-effort cleanup */ }
       }
       return { families: { voice: values, general: current.families.general }, savedAt, readState: 'read', code: null }
     },

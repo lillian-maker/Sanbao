@@ -9,7 +9,8 @@
  * envelope, one value. A record sealed by the three-item build is a version this build never
  * wrote: it reads back as defaults, never as a half-adopted eight-item value.
  */
-import { existsSync, mkdirSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type { DisplayPreferenceValues } from '../appservice/contracts.js'
@@ -137,14 +138,16 @@ export function createPreferences(deps: PreferencesStoreDeps): PreferencesStore 
       if (current.readState === 'unreadable') return undefined
       const values = readValues({ ...current.values, ...patch })
       const savedAt = deps.now()
+      const temporary = `${deps.file}.${randomUUID()}.tmp`
       try {
         mkdirSync(join(deps.file, '..'), { recursive: true, mode: 0o700 })
-        const temporary = `${deps.file}.tmp`
-        writeFileSync(temporary, sealer.seal({ schemaVersion: FILE_VERSION, values, savedAt }), { mode: 0o600 })
+        writeFileSync(temporary, sealer.seal({ schemaVersion: FILE_VERSION, values, savedAt }), { mode: 0o600, flag: 'wx' })
         renameSync(temporary, deps.file)
       } catch {
         // A failed write must not read back as saved: the surface reverts to the stored value.
         return undefined
+      } finally {
+        try { rmSync(temporary, { force: true }) } catch { /* best-effort cleanup */ }
       }
       return snapshotOf({ values, savedAt, readState: 'read' }, systemDark)
     },
