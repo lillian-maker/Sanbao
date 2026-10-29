@@ -14970,6 +14970,29 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0416",
+      "title": "ADR-0416 · 方案接受回执拒绝原因上屏与 RD-6 安装期并发写入及认证错误码锁死",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "plan-view.tsx 的 accept 动作读取并渲染 acceptPlan 返回的拒绝或失败提示文本，不再丢弃 postPlan 的返回值。",
+          "constraints": [
+            "PlanRegion.accept surfaces string notices returned by acceptPlan in #plan-note"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "bundled-profile.spec.ts 覆盖安装事务与清理窗口内的并发 .DS_Store 写入，runtime-artifact-attestation.spec.ts 对 drift、非法软链与特殊节点锁死具名错误码。",
+          "constraints": [
+            "installBundledProfileTemplate succeeds under concurrent .DS_Store writes in stagingDir",
+            "runtime-artifact-attestation drift, unsafe symlink, and special-node tests assert exact RuntimeArtifactAttestationErrorCode values"
+          ]
+        }
+      ]
     }
   ]
 }

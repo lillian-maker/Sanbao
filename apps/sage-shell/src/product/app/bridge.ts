@@ -457,7 +457,7 @@ export interface LegacyActions {
   assignProject?: (projectRef: string) => Promise<string | null>
   unassignProject?: () => Promise<string | null>
   createPlan?: (title: string, stepsText: string) => Promise<string | null>
-  acceptPlan?: (planId: string) => Promise<void>
+  acceptPlan?: (planId: string) => Promise<string | null | undefined>
   prepareStep?: (planId: string, stepNo: number) => Promise<PlanPrepareResult>
   executeStep?: (planId: string, stepNo: number, confirmationId: string) => Promise<PlanExecuteResult>
   addLink?: (matterRef: string, workspaceRef: string) => Promise<string | null>

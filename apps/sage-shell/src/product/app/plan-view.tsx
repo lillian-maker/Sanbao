@@ -108,10 +108,12 @@ export function PlanRegion({ store, container }: PlanRegionProps): JSX.Element {
   }
 
   const accept = (planId: string): void => {
+    setLocalNotice(null)
     setAcceptingId(planId)
     void (async () => {
       try {
-        await window.__SAGE_LEGACY_ACTIONS__?.acceptPlan?.(planId)
+        const notice = await window.__SAGE_LEGACY_ACTIONS__?.acceptPlan?.(planId)
+        if (typeof notice === 'string') setLocalNotice(notice)
       } finally {
         setAcceptingId(null)
       }

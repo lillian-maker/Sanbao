@@ -305,19 +305,19 @@ describe('runtime artifact attestation lifecycle', () => {
 
   it('fails fresh verification after package, lock, file, path, mode, link, or metadata drift', async () => {
     const cases = [
-      ['root package bytes', (fixture: Fixture) => write(fixture.packageFile, '{"name":"drifted"}\n')],
-      ['lockfile bytes', (fixture: Fixture) => write(fixture.lockfile, 'lockfileVersion: 9.0\nchanged: true\n')],
-      ['installed file bytes through a hardlink', (fixture: Fixture) => write(fixture.hardlinkAlias, 'tampered through hardlink\n')],
-      ['installed logical path', (fixture: Fixture) => renameSync(fixture.hardlinkAlias, `${fixture.hardlinkAlias}.moved`)],
-      ['executable bit', (fixture: Fixture) => chmodSync(fixture.executable, 0o644)],
-      ['safe symlink topology', (fixture: Fixture) => {
+      ['root package bytes', 'artifact-set-digest-mismatch', (fixture: Fixture) => write(fixture.packageFile, '{"name":"drifted"}\n')],
+      ['lockfile bytes', 'artifact-set-digest-mismatch', (fixture: Fixture) => write(fixture.lockfile, 'lockfileVersion: 9.0\nchanged: true\n')],
+      ['installed file bytes through a hardlink', 'artifact-set-digest-mismatch', (fixture: Fixture) => write(fixture.hardlinkAlias, 'tampered through hardlink\n')],
+      ['installed logical path', 'artifact-set-digest-mismatch', (fixture: Fixture) => renameSync(fixture.hardlinkAlias, `${fixture.hardlinkAlias}.moved`)],
+      ['executable bit', 'artifact-set-digest-mismatch', (fixture: Fixture) => chmodSync(fixture.executable, 0o644)],
+      ['safe symlink topology', 'artifact-set-digest-mismatch', (fixture: Fixture) => {
         unlinkSync(fixture.safeLink)
         symlinkSync('../.pnpm/tool@1.0.0/node_modules/tool/alternate.js', fixture.safeLink)
       }],
-      ['installer metadata', (fixture: Fixture) => write(fixture.modulesMetadata, 'storeDir: /new/store\n')],
+      ['installer metadata', 'installer-metadata-digest-mismatch', (fixture: Fixture) => write(fixture.modulesMetadata, 'storeDir: /new/store\n')],
     ] as const
 
-    for (const [label, mutate] of cases) {
+    for (const [label, expectedCode, mutate] of cases) {
       const fixture = createProfileFixture(`drift-${label.replaceAll(' ', '-')}`)
       await attest(fixture)
       mutate(fixture)
@@ -326,7 +326,7 @@ describe('runtime artifact attestation lifecycle', () => {
         profileDir: fixture.profileDir,
         generation: 'fixture-generation',
         ownedProfileDigest: OWNED_PROFILE_DIGEST,
-      }), label).rejects.toThrow()
+      }), label).rejects.toMatchObject({ code: expectedCode })
     }
   })
 
@@ -403,7 +403,9 @@ describe('runtime artifact attestation filesystem boundary', () => {
     for (const [label, addUnsafeLink] of cases) {
       const fixture = createProfileFixture(`unsafe-link-${label}`)
       addUnsafeLink(fixture)
-      await expect(inspectInstalledArtifactSet(fixture.profileDir), label).rejects.toThrow()
+      await expect(inspectInstalledArtifactSet(fixture.profileDir), label).rejects.toMatchObject({
+        code: 'artifact-symlink-unsafe',
+      })
     }
   })
 
@@ -465,12 +467,18 @@ describe('runtime artifact attestation filesystem boundary', () => {
       const asDirectory = createProfileFixture('ambient-directory')
       mkdirSync(join(asDirectory.profileDir, `node_modules/${ambient}`), { recursive: true })
       await expect(inspectInstalledArtifactSet(asDirectory.profileDir), 'directory disguised as ambient')
-        .rejects.toThrow(/ambient metadata name is not a regular file/u)
+        .rejects.toMatchObject({
+          code: 'artifact-entry-unsupported',
+          message: expect.stringMatching(/ambient metadata name is not a regular file/u),
+        })
 
       const asSymlink = createProfileFixture('ambient-symlink')
       symlinkSync('../.pnpm/tool@1.0.0/node_modules/tool/bin.js', join(asSymlink.profileDir, `node_modules/${ambient}`))
       await expect(inspectInstalledArtifactSet(asSymlink.profileDir), 'symlink disguised as ambient')
-        .rejects.toThrow(/ambient metadata name is not a regular file/u)
+        .rejects.toMatchObject({
+          code: 'artifact-entry-unsupported',
+          message: expect.stringMatching(/ambient metadata name is not a regular file/u),
+        })
     })
 
     it('keeps near names inside the portable subject', async () => {
@@ -533,7 +541,10 @@ describe('runtime artifact attestation filesystem boundary', () => {
         generation: 'fixture-generation',
         ownedProfileDigest: OWNED_PROFILE_DIGEST,
         expectedArtifactAttestationDigest: created.artifactAttestationDigest,
-      })).rejects.toThrow(/installed runtime artifact set no longer matches its attestation/u)
+      })).rejects.toMatchObject({
+        code: 'artifact-set-digest-mismatch',
+        message: expect.stringMatching(/installed runtime artifact set no longer matches its attestation/u),
+      })
     })
   })
 
@@ -546,7 +557,9 @@ describe('runtime artifact attestation filesystem boundary', () => {
       server.listen(socketPath, resolve)
     })
     try {
-      await expect(inspectInstalledArtifactSet(fixture.profileDir)).rejects.toThrow()
+      await expect(inspectInstalledArtifactSet(fixture.profileDir)).rejects.toMatchObject({
+        code: 'artifact-entry-unsupported',
+      })
     } finally {
       await new Promise<void>((resolve, reject) => server.close(error => error ? reject(error) : resolve()))
     }

@@ -82,8 +82,8 @@ function setNativeValue(element: Element, value: string): void {
   })
 }
 
-const createPlan = vi.fn(async () => null)
-const acceptPlan = vi.fn(async () => undefined)
+const createPlan = vi.fn(async (): Promise<string | null> => null)
+const acceptPlan = vi.fn(async (): Promise<string | null | undefined> => undefined)
 const card = {
   confirmationId: 'cf-7', preparedAt: 't', target: { matterRef: 'matter:1', revisionRef: 'plan:plan-1:step:1' },
   action: { type: 'plan-step', scope: 'matter' },
@@ -210,6 +210,15 @@ describe('plan card (React region)', () => {
 
     createPlan.mockResolvedValueOnce(null)
     await act(async () => { (node(container, '#plan-create') as HTMLButtonElement).click() })
+    expect(node(container, '#plan-note').textContent).toBe('')
+
+    acceptPlan.mockResolvedValueOnce('这份方案已不存在（plan-not-found）。')
+    await act(async () => { (container.querySelector('#plan-rows [data-plan-action="accept"]') as HTMLButtonElement).click() })
+    expect(acceptPlan).toHaveBeenCalledWith('plan-1')
+    expect(node(container, '#plan-note').textContent).toBe('这份方案已不存在（plan-not-found）。')
+
+    acceptPlan.mockResolvedValueOnce(null)
+    await act(async () => { (container.querySelector('#plan-rows [data-plan-action="accept"]') as HTMLButtonElement).click() })
     expect(node(container, '#plan-note').textContent).toBe('')
   })
 })

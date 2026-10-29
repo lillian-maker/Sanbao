@@ -158,4 +158,40 @@ describe('installBundledProfileTemplate', () => {
     // The previous generation's tree stays addressable for rollback.
     expect(existsSync(generationProfileDir(paths, 'upgrade-old-generation'))).toBe(true)
   })
+
+  it('installs and cleans up staging while ambient .DS_Store files are concurrently written inside the transaction tree (RD-6)', async () => {
+    const template = await createTemplate('ambient-concurrent', { wideFileCount: 800 })
+    const paths = testPaths('ambient-concurrent-target')
+    ensureSageDirectoriesSync(paths)
+
+    let written = 0
+    const writer = setInterval(() => {
+      try {
+        for (const tx of readdirSync(paths.stagingDir)) {
+          if (!tx.startsWith('bundled-')) continue
+          const txPath = join(paths.stagingDir, tx)
+          writeFileSync(join(txPath, '.DS_Store'), 'junk')
+          written += 1
+          const wideDir = join(txPath, template.generation, 'node_modules/.pnpm/fixture@1.0.0/node_modules/fixture/wide')
+          if (existsSync(wideDir)) {
+            writeFileSync(join(wideDir, '.DS_Store'), 'junk')
+            written += 1
+          }
+        }
+      } catch { /* staging directories appear and vanish during install and cleanup */ }
+    }, 1)
+
+    try {
+      const result = await installBundledProfileTemplate({
+        paths,
+        templateRoot: template.templateRoot,
+        now: () => '2026-10-29T00:00:00.000Z',
+      })
+      expect(result).toMatchObject({ state: 'installed', profile: { generation: template.generation } })
+      await expect(readActiveProfile(paths)).resolves.toMatchObject({ generation: template.generation })
+    } finally {
+      clearInterval(writer)
+    }
+    expect(written).toBeGreaterThan(0)
+  }, 30_000)
 })

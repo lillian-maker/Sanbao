@@ -435,12 +435,12 @@ Sage 侧无条件传 `-1` 才是错——它把一个同步游标常量成了「
 
 | 现状事实 | 位置 |
 |---|---|
-| 全套 test 中**没有任何 spec 在 artifact scan 期间注入并发写入者** | `bundled-profile.spec.ts:50` |
+| ~~全套 test 中没有任何 spec 在 artifact scan 期间注入并发写入者~~ **2026-10-29 已补齐**：`runtime-artifact-attestation.spec.ts` 与 `bundled-profile.spec.ts` 均注入 1ms 并发写入者 | `bundled-profile.spec.ts` / `runtime-artifact-attestation.spec.ts:427` |
 | 相关测试根**全部建在系统 tmpdir 下**，没有 `$HOME` 下的测试根 —— Finder/Spotlight/iCloud 写入者根本不在测试树里 | `test/support/profile-fixtures.ts:21` |
-| 全套唯一写真实 `.DS_Store` 的用例只验 pristine admission，不验 artifact scan | `bundled-profile.spec.ts:85` |
-| 没有任何 spec 覆盖事务清理期间的并发写入（真机第 2 次失败正是 `ENOTEMPTY`） | `bundled-profile.ts:226` |
+| ~~全套唯一写真实 `.DS_Store` 的用例只验 pristine admission，不验 artifact scan~~ **2026-10-29 已补齐** | `bundled-profile.spec.ts:85`、`:163` |
+| ~~没有任何 spec 覆盖事务清理期间的并发写入（真机第 2 次失败正是 `ENOTEMPTY`）~~ **2026-10-29 已补齐**：`bundled-profile.spec.ts` 在 `installBundledProfileTemplate` 全周期向 `bundled-*` 持续写 `.DS_Store` | `bundled-profile.ts:226` / `bundled-profile.spec.ts:163` |
 | 没有任何 spec 用 packaged template 或 `app.isPackaged` 真启动；bootstrap 顺序只有字符串下标断言 | `desktop-entry.spec.ts:112` |
-| drift 用例只断言泛化 reject，**不锁错误码**；`artifact-*` 错误码在 test 目录零命中 | `runtime-artifact-attestation.spec.ts:306` |
+| ~~drift 用例只断言泛化 reject，**不锁错误码**；`artifact-*` 错误码在 test 目录零命中~~ **2026-10-29 已补齐**：7 条 drift、4 条 unsafe symlink、伪装目录/软链、非 ambient 新增与特殊节点全部锁定具名 `code` | `runtime-artifact-attestation.spec.ts:306` |
 | 有真实 fresh root + 真实 activation（函数级），但 template 是合成的、树规模远小于真实 pnpm 树 | `bundled-profile.spec.ts:20` / `profile-fixtures.ts:65` |
 
 **因此回归测试必须满足**（缺一条即不算修好）：

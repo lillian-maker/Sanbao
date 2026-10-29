@@ -44,11 +44,18 @@ export function testPaths(label: string): SagePaths {
   return resolveSagePaths({ home: temporary(`${label}-home`), root: temporary(`${label}-root`) })
 }
 
-export async function installProfileFixture(profileDir: string): Promise<void> {
+export async function installProfileFixture(profileDir: string, wideFileCount = 0): Promise<void> {
   const packageDir = join(profileDir, 'node_modules/.pnpm/fixture@1.0.0/node_modules/fixture')
   mkdirSync(join(profileDir, 'node_modules/.bin'), { recursive: true })
   mkdirSync(packageDir, { recursive: true })
   writeFileSync(join(packageDir, 'index.js'), 'export const fixture = true\n')
+  if (wideFileCount > 0) {
+    const wideDir = join(packageDir, 'wide')
+    mkdirSync(wideDir, { recursive: true })
+    for (let index = 0; index < wideFileCount; index += 1) {
+      writeFileSync(join(wideDir, `f${String(index)}.js`), `export const v = ${String(index)}\n`)
+    }
+  }
   const executable = join(packageDir, 'bin.js')
   writeFileSync(executable, '#!/usr/bin/env node\n')
   chmodSync(executable, 0o755)
@@ -58,17 +65,18 @@ export async function installProfileFixture(profileDir: string): Promise<void> {
 
 export async function createTemplate(
   label: string,
-  options: { readonly generation?: string, readonly comment?: string } = {},
+  options: { readonly generation?: string, readonly comment?: string, readonly wideFileCount?: number } = {},
 ): Promise<{ readonly generation: string, readonly templateRoot: string }> {
   const sourcePaths = testPaths(`${label}-source`)
   const generation = options.generation ?? `${label}-generation`
+  const wideFileCount = options.wideFileCount ?? 0
   const materialized = await materializeProfile({
     seedDir,
     shellRoot: stubShellRoot(options.comment ?? ''),
     repoRoot: repoRootOf(realShellRoot),
     paths: sourcePaths,
     generation,
-    install: installProfileFixture,
+    install: (profileDir) => installProfileFixture(profileDir, wideFileCount),
   })
   const active = await readActiveProfile(sourcePaths)
   if (active === null || active.runtimeArtifactAttestationSha256 === undefined) throw new Error('fixture profile lacks attestation')
