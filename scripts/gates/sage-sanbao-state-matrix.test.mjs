@@ -246,6 +246,18 @@ const INTEGRATED_BASELINE = [
   // custodian renameConvertedMatter port with disk read-back
   // (docs/notes/implemented/surface/evidence/2026-10-28-o04-rename-readings.json).
   'QDR.O04.admin.rename',
+  // 2026-10-28: owner signed the 7 re-armed leaves (S05×3, M05×1, S12×3) after ADR-0409 fixed
+  // the consumer-side filters (float delayMs in model-queue.ts, hardcoded 'text' in
+  // session-channel.ts, and canonical base error codes QUOTA/RATE_LIMIT/AUTH in desktop/session-view.tsx)
+  // and captured live Electron readings + 7 screenshots
+  // (docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json).
+  'QDR.S05.queue.pending',
+  'QDR.S05.queue.retrying',
+  'QDR.S05.queue.ready',
+  'QDR.M05.result.unsupported',
+  'QDR.S12.failure.quota',
+  'QDR.S12.failure.throttled',
+  'QDR.S12.failure.license',
 ]
 
 test('tracked baseline is exactly 237 rows and the only integrated rows are the ones with an owner signoff', () => {
