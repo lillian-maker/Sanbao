@@ -34,7 +34,10 @@ const inertController: DevicePreferencesController = {
   save: async () => ({ outcome: 'refused', read: unavailablePreferences }),
 }
 
-function mount(options: { readonly settings?: SettingsController } = {}) {
+function mount(options: {
+  readonly settings?: SettingsController
+  readonly onNavigatePage?: (page: '扩展' | '工作区' | '运行模式') => void
+} = {}) {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
@@ -42,6 +45,7 @@ function mount(options: { readonly settings?: SettingsController } = {}) {
     root.render(createElement(DesktopSettingsView, {
       controller: inertController,
       ...(options.settings === undefined ? {} : { settings: options.settings }),
+      ...(options.onNavigatePage === undefined ? {} : { onNavigatePage: options.onNavigatePage }),
     }))
   })
   cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
@@ -326,5 +330,73 @@ describe('R17-C: the voice page (QDR.P06.settings.voice)', () => {
     expect(calls.some((call) => call.method === 'POST')).toBe(true)
     expect(toneTrigger.textContent).toContain('Evan')
     expect(toneTrigger.textContent).not.toContain('Amy')
+  })
+
+  it('wires voice boolean switches, word chip removal, realtime shortcut save, shortcut recording, and observed pane controls when settings controller is supplied', async () => {
+    const read: SettingsRead = {
+      kind: 'read',
+      value: {
+        correctionWords: ['词汇A', '词汇B'],
+        general: GENERAL_SETTINGS_DEFAULTS,
+        dictationEnabled: false,
+        realtimeShortcut: '',
+      },
+      savedAt: '2026-10-28T00:00:00.000Z',
+    }
+    const save = vi.fn(async () => ({ outcome: 'saved' as const, read }))
+    const controller: SettingsController = {
+      snapshot: () => ({ read, saving: false, lastSave: 'idle' }),
+      subscribe: (listener) => { listener({ read, saving: false, lastSave: 'idle' }); return () => undefined },
+      refresh: vi.fn(async () => read),
+      save,
+    }
+    const onNavigatePage = vi.fn()
+    const { container } = mount({ settings: controller, onNavigatePage })
+
+    // 1. Voice boolean switches & word chip removal & realtimeShortcut modal save
+    click(button(container, '设置项 语音'))
+    const voicePane = container.querySelector('[aria-label="语音"]')!
+    expect(voicePane.querySelectorAll('[role="switch"]')).toHaveLength(6)
+    click(button(voicePane as HTMLElement, '切换 语音输入 语音输入'))
+    expect(save).toHaveBeenCalledWith({ dictationEnabled: true })
+
+    click(button(voicePane as HTMLElement, '移除词汇 词汇A'))
+    expect(save).toHaveBeenCalledWith({ correctionWords: ['词汇B'] })
+
+    click(button(voicePane as HTMLElement, '修改 实时语音快捷键 快捷键'))
+    const voiceModal = container.querySelector('[role="dialog"]')!
+    act(() => {
+      voiceModal.dispatchEvent(new KeyboardEvent('keydown', { key: 'v', metaKey: true, shiftKey: true, bubbles: true }))
+    })
+    click(button(voiceModal as HTMLElement, '保存快捷键'))
+    expect(save).toHaveBeenCalledWith({ realtimeShortcut: '⌘ + Shift + V' })
+
+    // 2. Shortcuts pane custom shortcut recording
+    click(button(container, '设置项 快捷键'))
+    const shortcutsPane = container.querySelector('[aria-label="快捷键"]')!
+    click(button(shortcutsPane as HTMLElement, '修改 设置 快捷键'))
+    const scModal = container.querySelector('[role="dialog"]')!
+    act(() => {
+      scModal.dispatchEvent(new KeyboardEvent('keydown', { key: ',', metaKey: true, bubbles: true }))
+    })
+    click(button(scModal as HTMLElement, '保存快捷键'))
+    expect(shortcutsPane.textContent).toContain('快捷键：⌘ + ,')
+    expect(shortcutsPane.textContent).toContain('1 个已自定义（本机保存）')
+
+    // 3. General pane local switch & Extensions / Archived jump actions
+    click(button(container, '设置项 常规'))
+    const generalPane = container.querySelector('[aria-label="常规"]')!
+    const sw = button(generalPane as HTMLElement, '切换 任务与工具 提示建议')
+    expect(sw.getAttribute('aria-checked')).toBe('false')
+    click(sw)
+    expect(sw.getAttribute('aria-checked')).toBe('true')
+
+    click(button(container, '设置项 扩展管理'))
+    click(button(container, '前往扩展页'))
+    expect(onNavigatePage).toHaveBeenCalledWith('扩展')
+
+    click(button(container, '设置项 已归档'))
+    click(button(container, '前往工作区事项管理'))
+    expect(onNavigatePage).toHaveBeenCalledWith('工作区')
   })
 })

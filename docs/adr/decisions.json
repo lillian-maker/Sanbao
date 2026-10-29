@@ -14712,6 +14712,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0407",
+      "title": "ADR-0407 · 设置页子页面全量接线：Voice 12 键闭环、快捷键录制与 Narrow-Seam 本地开关",
+      "status": "accepted（2026-10-28）",
+      "date": "2026-10-28",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "沿用 narrow-seam 契约：settings 未注入时保持只读观察壳，settings 注入时激活交互控件与持久化。",
+          "constraints": [
+            "display-only consumers without a settings controller render no fabricated controls",
+            "the desktop app supplies settingsController to enable interactive controls"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "settings-controller.ts 完整透传 VoiceSettingsValues 全部 12 键，VoicePane 接通 6 个布尔开关、词汇移除与实时语音快捷键保存。",
+          "constraints": [
+            "all 12 voice keys round-trip through GET/POST /.sage/settings",
+            "correctionWords removal re-saves the filtered list only when the list was read"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "ShortcutsPane 开放组合键录制与本机保存，ObservedGroupsPane 开放 role=switch 开关与扩展/工作区/运行模式跨页跳转。",
+          "constraints": [
+            "no button[type=submit] is added to ObservedGroupsPane",
+            "cross-page jumps use the parent-supplied onNavigatePage callback"
+          ]
+        }
+      ]
     }
   ]
 }

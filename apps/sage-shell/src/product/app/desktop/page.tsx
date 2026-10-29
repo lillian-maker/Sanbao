@@ -2324,6 +2324,7 @@ export function DesktopPage({
                   initialPane={settingsInitialPane}
                   {...(state.kind === 'read' && state.settingsLeaves !== undefined ? { leaves: state.settingsLeaves } : {})}
                   onBack={() => navigate('新任务')}
+                  onNavigatePage={(target) => navigate(target)}
                   {...(accountRead.kind === 'read'
                     ? { account: { auth: accountRead.state.auth, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount } }
                     : {})} />

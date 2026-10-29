@@ -19,8 +19,15 @@ export interface SettingsVoiceState {
   readonly correctionWords: readonly string[]
   readonly general: GeneralSettingsValues
   readonly inputDevice?: string
+  readonly dictationEnabled?: boolean
+  readonly dictationPolish?: boolean
+  readonly dictationVoiceprint?: boolean
+  readonly dictationAutoSend?: boolean
+  readonly realtimeShortcut?: string
   readonly speakVoice?: string
   readonly speakSpeed?: 'slow' | 'normal' | 'fast'
+  readonly realtimeVoiceprint?: boolean
+  readonly screenContext?: boolean
   readonly recordingMaxMinutes?: number
 }
 
@@ -96,8 +103,15 @@ export function classifySettingsRead(input: unknown): SettingsRead {
       correctionWords: [...words] as string[],
       general: readGeneralSettingsValues(general),
       inputDevice: parsedVoice.inputDevice,
+      dictationEnabled: parsedVoice.dictationEnabled,
+      dictationPolish: parsedVoice.dictationPolish,
+      dictationVoiceprint: parsedVoice.dictationVoiceprint,
+      dictationAutoSend: parsedVoice.dictationAutoSend,
+      realtimeShortcut: parsedVoice.realtimeShortcut,
       speakVoice: parsedVoice.speakVoice,
       speakSpeed: parsedVoice.speakSpeed,
+      realtimeVoiceprint: parsedVoice.realtimeVoiceprint,
+      screenContext: parsedVoice.screenContext,
       recordingMaxMinutes: parsedVoice.recordingMaxMinutes,
     },
     savedAt,

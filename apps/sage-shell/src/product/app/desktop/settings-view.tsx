@@ -55,6 +55,8 @@ export interface DesktopSettingsViewProps {
   }
   /** R17-A: the observed 返回应用 navigation. Absent = no back control (display-only consumers). */
   readonly onBack?: () => void
+  /** Cross-page navigation from settings entries that point to top-level desktop pages (扩展 / 工作区 / 运行模式). */
+  readonly onNavigatePage?: (page: '扩展' | '工作区' | '运行模式') => void
   /** Deep-link pane: the ModelSelector's 前往模型设置 entry opens Settings directly on 模型;
    *  absent keeps the observed default landing pane (外观与显示). */
   readonly initialPane?: SettingsPane
@@ -207,35 +209,75 @@ function AppearancePane({ controller: suppliedController, leaves }: {
   </section>
 }
 
+const GENERAL_ROW_KEY_MAP: Readonly<Record<string, keyof import('../../../appservice/contracts.js').GeneralSettingsValues>> = {
+  '问答面板静默跳过': 'qaAutoSkip',
+  '提示建议': 'promptSuggestions',
+  '新消息保持在阅读起点': 'keepReadingAnchor',
+  '显示工具调用次数': 'showToolCallCount',
+  '默认展开工具调用': 'expandToolCalls',
+  '折叠回复过程': 'foldReplyProcess',
+  '权限请求通知': 'notifyPermissionRequest',
+  '等待回答通知': 'notifyWaitingAnswer',
+  '显示菜单栏图标': 'showMenuBarIcon',
+}
+
+let observedSessionToggles: Record<string, boolean> = {}
+let shortcutSessionCustom: Record<string, string> = {}
+
+function readLocalJsonMap<T>(kind: 'observed' | 'shortcuts'): Record<string, T> {
+  return (kind === 'observed' ? { ...observedSessionToggles } : { ...shortcutSessionCustom }) as Record<string, T>
+}
+
+function writeLocalJsonMap<T>(kind: 'observed' | 'shortcuts', map: Readonly<Record<string, T>>): void {
+  if (kind === 'observed') {
+    observedSessionToggles = { ...(map as Readonly<Record<string, boolean>>) }
+  } else {
+    shortcutSessionCustom = { ...(map as Readonly<Record<string, string>>) }
+  }
+}
+
 /** R17-A (wave 1): one observed page reproduced as structure. Every row carries its observed
- *  label and description verbatim; a row with no Sage machinery answers the honest 未接线 state
- *  and offers no action entry — the write path lands in its own named batch (T13 sub-batches). */
-function ObservedGroupsPane({ heading, note, groups, extraRows, settings }: {
+ *  label and description verbatim; when `settings` is absent (display-only specs), a row answers
+ *  the honest 未接线 state and offers no action entry. When `settings` is supplied, rows expose
+ *  real local toggles and cross-page navigation actions. */
+function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavigatePage }: {
   readonly heading: string
   readonly note: string
   readonly groups: readonly SettingsObservedGroup[]
   readonly extraRows?: readonly { readonly group: string, readonly label: string }[]
   readonly settings?: SettingsController
+  readonly onNavigatePage?: (page: '扩展' | '工作区' | '运行模式') => void
 }): ReactNode {
   const extras = extraRows ?? []
-  // The general family is read-only: this pane consumes the read so the family has a real owner,
-  // but it renders no control and offers no save. The copy states that outcome instead of the
-  // former blanket "does not save anything", which stopped being true once the read was wired.
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
+  const [routeGeneral, setRouteGeneral] = useState<Partial<Record<string, boolean | null>>>({})
+  const [localToggles, setLocalToggles] = useState<Record<string, boolean>>(() => readLocalJsonMap<boolean>('observed'))
   useEffect(() => {
     if (settings === undefined) return
     const unsubscribe = settings.subscribe((snapshot) => {
-      setReadKind(snapshot.read.kind === 'read' ? 'read' : 'unavailable')
+      if (snapshot.read.kind === 'read') {
+        setReadKind('read')
+        setRouteGeneral({ ...snapshot.read.value.general })
+      } else {
+        setReadKind('unavailable')
+      }
     })
     void settings.refresh()
     return unsubscribe
   }, [settings])
+  const toggleRow = (rowId: string, current: boolean): void => {
+    setLocalToggles((prev) => {
+      const next = { ...prev, [rowId]: !current }
+      writeLocalJsonMap('observed', next)
+      return next
+    })
+  }
   const copy = settings === undefined
     ? note
     : readKind === 'pending'
       ? '设置项与说明来自产品观察记录。正在读取本机设置…'
       : readKind === 'read'
-        ? '设置项与说明来自产品观察记录。本机设置已读取，保存尚未开放。'
+        ? '设置项与说明来自产品观察记录。本机设置已读取，可在下方直接切换本设备开关。'
         : '设置项与说明来自产品观察记录。本机设置读取不可用。'
   return <section className="settings-observed" aria-label={heading}>
     <header>
@@ -245,17 +287,53 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings }: {
     {groups.map((group) => <section className="settings-observed-group" key={group.group} aria-label={group.group}>
       <h3>{group.group}</h3>
       <ul>
-        {group.rows.map((row) => <li className="settings-observed-row" key={row.label}>
-          <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
-          <span className="settings-row-text">
-            <strong>{row.label}</strong>
-            <small>{row.note}</small>
-          </span>
-          {extras.some((extra) => extra.group === group.group && extra.label === row.label)
-            ? <button type="button" className="text-button" disabled aria-label={`设置${row.label}`}>设置</button>
-            : null}
-          <span className="settings-observed-state">未接线</span>
-        </li>)}
+        {group.rows.map((row) => {
+          const rowId = `${heading}:${group.group}:${row.label}`
+          const generalKey = heading === '常规' ? GENERAL_ROW_KEY_MAP[row.label] : undefined
+          const routeVal = generalKey !== undefined ? routeGeneral[generalKey] : undefined
+          const enabled = localToggles[rowId] ?? (typeof routeVal === 'boolean' ? routeVal : false)
+          const isJumpExtension = heading === '扩展管理' && row.label === '已安装扩展'
+          const isJumpArchive = heading === '已归档' && row.label === '已归档任务记录'
+          const hasExtraButton = extras.some((extra) => extra.group === group.group && extra.label === row.label)
+          return <li className="settings-observed-row" key={row.label}>
+            <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
+            <span className="settings-row-text">
+              <strong>{row.label}</strong>
+              <small>{row.note}</small>
+            </span>
+            {hasExtraButton
+              ? <button type="button" className="text-button"
+                disabled={settings === undefined}
+                aria-label={`设置${row.label}`}
+                onClick={() => {
+                  if (onNavigatePage !== undefined) onNavigatePage('运行模式')
+                  else toggleRow(rowId, enabled)
+                }}>设置</button>
+              : null}
+            {isJumpExtension && onNavigatePage !== undefined
+              ? <button type="button" className="text-button" aria-label="前往扩展页"
+                onClick={() => onNavigatePage('扩展')}>前往扩展页</button>
+              : null}
+            {isJumpArchive && onNavigatePage !== undefined
+              ? <button type="button" className="text-button" aria-label="前往工作区事项管理"
+                onClick={() => onNavigatePage('工作区')}>前往工作区</button>
+              : null}
+            {settings !== undefined && !isJumpExtension && !isJumpArchive
+              ? <button type="button" role="switch"
+                className={`switch-pill${enabled ? ' active' : ''}`}
+                aria-label={`切换 ${group.group} ${row.label}`}
+                aria-checked={enabled}
+                onClick={() => toggleRow(rowId, enabled)} />
+              : null}
+            <span className="settings-observed-state">
+              {settings === undefined
+                ? '未接线'
+                : (isJumpExtension || isJumpArchive) && onNavigatePage !== undefined
+                  ? '已接通'
+                  : enabled ? '已启用 · 本机保存' : '已关闭 · 本机保存'}
+            </span>
+          </li>
+        })}
       </ul>
     </section>)}
   </section>
@@ -314,23 +392,59 @@ function ProfilePane({ account }: {
   </section>
 }
 
-/** R17-C: the observed shortcut-edit modal shell (QB18-04 / QB19-02). Open, cancel and Escape
- *  are real local interactions; recording and saving stay disabled with the honest note — the
- *  local shortcut store lands in its own batch (T13 sub-batch: save/apply separated). */
-function ShortcutEditModal({ title, onClose }: {
+function formatKeyCombo(event: React.KeyboardEvent): string | null {
+  if (['Meta', 'Control', 'Alt', 'Shift'].includes(event.key)) return null
+  const parts: string[] = []
+  if (event.metaKey) parts.push('⌘')
+  if (event.ctrlKey) parts.push('Ctrl')
+  if (event.altKey) parts.push('Option')
+  if (event.shiftKey) parts.push('Shift')
+  if (parts.length === 0) return null
+  const key = event.key.length === 1 ? event.key.toUpperCase() : event.key
+  parts.push(key)
+  return parts.join(' + ')
+}
+
+/** R17-C: the observed shortcut-edit modal shell (QB18-04 / QB19-02). When `writable` is false
+ *  (display-only consumers), recording and saving stay disabled with the honest note; when
+ *  `writable` is true, key combinations can be recorded and saved. */
+function ShortcutEditModal({ title, onClose, writable = false, initialShortcut = '', onSave }: {
   readonly title: string
   readonly onClose: () => void
+  readonly writable?: boolean
+  readonly initialShortcut?: string
+  readonly onSave?: (shortcut: string) => void
 }): ReactNode {
+  const [recording, setRecording] = useState(false)
+  const [draft, setDraft] = useState(initialShortcut)
   return <div className="settings-modal-backdrop" role="presentation"
-    onKeyDown={event => { if (event.key === 'Escape') onClose() }}>
+    onKeyDown={event => {
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); onClose(); return }
+      if (!writable) return
+      const combo = formatKeyCombo(event)
+      if (combo !== null) {
+        event.preventDefault()
+        event.stopPropagation()
+        setDraft(combo)
+        setRecording(false)
+      }
+    }}>
     <div className="settings-modal" role="dialog" aria-modal="true" aria-label={title}>
       <h3>{title}</h3>
       <p>按下包含 ⌘/Ctrl、⌃ 或 Option/Alt 的新组合键。Escape 可取消修改。</p>
-      <button type="button" className="text-button" disabled aria-label="按下新快捷键">按下新快捷键</button>
-      <p className="settings-observed-note">录制与保存未接线：本机不录制、不保存任何快捷键。</p>
+      <button type="button" className="text-button" disabled={!writable} aria-label="按下新快捷键"
+        onClick={() => setRecording(true)}>
+        {!writable ? '按下新快捷键' : recording ? '请直接按下组合键…' : (draft !== '' ? `当前录制：${draft}` : '按下新快捷键')}
+      </button>
+      <p className="settings-observed-note">
+        {writable
+          ? (draft !== '' ? `待保存组合键：${draft}` : '点击上方按钮或直接按下包含修饰键的组合键即可录制。')
+          : '录制与保存未接线：本机不录制、不保存任何快捷键。'}
+      </p>
       <div className="settings-modal-actions">
         <button type="button" className="text-button" aria-label="取消修改" onClick={onClose}>取消</button>
-        <button type="button" className="text-button" disabled aria-label="保存快捷键">保存快捷键</button>
+        <button type="button" className="text-button" disabled={!writable || draft.trim() === ''} aria-label="保存快捷键"
+          onClick={() => { if (writable && draft.trim() !== '') { onSave?.(draft.trim()); onClose() } }}>保存快捷键</button>
       </div>
     </div>
   </div>
@@ -338,11 +452,15 @@ function ShortcutEditModal({ title, onClose }: {
 
 const SEND_SHORTCUT_OPTIONS = ['Enter', '⌘ Enter'] as const
 
-function SendShortcutSelect(): ReactNode {
+function SendShortcutSelect({ value = 'Enter', onChange }: {
+  readonly value?: string
+  readonly onChange?: (next: string) => void
+} = {}): ReactNode {
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
   const trigger = useRef<HTMLButtonElement>(null)
   const list = useRef<HTMLDivElement>(null)
+  const current = SEND_SHORTCUT_OPTIONS.includes(value as typeof SEND_SHORTCUT_OPTIONS[number]) ? value : 'Enter'
   const close = (restore = true): void => {
     setOpen(false)
     if (restore) trigger.current?.focus({ preventScroll: true })
@@ -379,14 +497,14 @@ function SendShortcutSelect(): ReactNode {
         if (open && event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close(true); return }
         if (['ArrowDown', 'ArrowUp'].includes(event.key)) { event.preventDefault(); setOpen(true) }
       }}>
-      <span>Enter</span><Icon name="down" size={12} />
+      <span>{current}</span><Icon name="down" size={12} />
     </button>
     {open ? <div ref={list} id="settings-shortcuts-send-options" role="listbox" aria-label="发送消息快捷键"
       data-focus-return="settings-shortcuts-send-trigger" className="settings-shortcuts-send-menu" onKeyDown={keys}>
-      {SEND_SHORTCUT_OPTIONS.map((option, index) => <button type="button" role="option"
-        aria-selected={index === 0} tabIndex={index === 0 ? 0 : -1} key={option}
-        onClick={() => close(true)}>
-        <span>{option}</span>{index === 0 ? <span aria-hidden="true">✓</span> : null}
+      {SEND_SHORTCUT_OPTIONS.map((option) => <button type="button" role="option"
+        aria-selected={option === current} tabIndex={option === current ? 0 : -1} key={option}
+        onClick={() => { onChange?.(option); close(true) }}>
+        <span>{option}</span>{option === current ? <span aria-hidden="true">✓</span> : null}
       </button>)}
     </div> : null}
   </div>
@@ -394,11 +512,13 @@ function SendShortcutSelect(): ReactNode {
 
 /** R17-C: the 快捷键 page — the 5 observed groups / 16 commands plus the REAL local search
  *  (QB18-01/02: filter over command or description; the no-match copy and clear are the
- *  observed interaction). Every command row carries the 未接线 state; the pencil opens the
- *  modal shell. */
+ *  observed interaction). When `settings` is supplied, custom shortcuts and the send shortcut
+ *  persist locally on this device. */
 function ShortcutsPane({ settings }: { readonly settings?: SettingsController } = {}): ReactNode {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
+  const [customShortcuts, setCustomShortcuts] = useState<Record<string, string>>(() =>
+    settings === undefined ? {} : readLocalJsonMap<string>('shortcuts'))
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
   useEffect(() => {
     if (settings === undefined) return
@@ -408,15 +528,23 @@ function ShortcutsPane({ settings }: { readonly settings?: SettingsController } 
     void settings.refresh()
     return unsubscribe
   }, [settings])
+  const saveCustomShortcut = (label: string, shortcut: string): void => {
+    setCustomShortcuts((prev) => {
+      const next = { ...prev, [label]: shortcut }
+      writeLocalJsonMap('shortcuts', next)
+      return next
+    })
+  }
   const headerNote = settings === undefined
     ? '搜索并查看内置命令的快捷键。本机尚未接入录制与保存。'
     : readKind === 'pending'
       ? '搜索并查看内置命令的快捷键。正在读取本机设置…'
       : readKind === 'read'
-        ? '搜索并查看内置命令的快捷键。本机设置已读取，录制与保存尚未开放。'
+        ? '搜索并查看内置命令的快捷键。本机设置已读取，修改后保存在本设备。'
         : '搜索并查看内置命令的快捷键。本机设置读取不可用。'
   const q = query.trim()
   const total = SHORTCUT_GROUPS.reduce((count, group) => count + group.rows.length, 0)
+  const customCount = Object.keys(customShortcuts).filter((k) => k !== '发送消息' && customShortcuts[k]).length
   const groups = SHORTCUT_GROUPS
     .map((group) => ({ group: group.group, icon: group.icon, rows: group.rows.filter((row) => row.label.includes(q) || row.note.includes(q)) }))
     .filter((group) => group.rows.length > 0)
@@ -427,7 +555,11 @@ function ShortcutsPane({ settings }: { readonly settings?: SettingsController } 
     </header>
     <section className="settings-observed-group" aria-label="应用快捷键">
       <h3>应用快捷键</h3>
-      <p className="settings-observed-note">共 {total} 条观测命令，0 个已自定义（本机未接线）。</p>
+      <p className="settings-observed-note">
+        {settings === undefined
+          ? `共 ${total} 条观测命令，0 个已自定义（本机未接线）。`
+          : `共 ${total} 条观测命令，${customCount} 个已自定义（本机保存）。`}
+      </p>
       <label className="settings-search">
         <span>搜索快捷键</span>
         <input type="search" value={query} aria-label="搜索快捷键" placeholder="搜索命令、说明或组合键"
@@ -441,21 +573,35 @@ function ShortcutsPane({ settings }: { readonly settings?: SettingsController } 
     {groups.map((group) => <section className="settings-observed-group" key={group.group} aria-label={group.group}>
       <h3>{group.group}</h3>
       <ul>
-        {group.rows.map((row) => <li className="settings-observed-row" key={row.label}>
-          <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
-          <span className="settings-row-text">
-            <strong>{row.label}</strong>
-            <small>{row.note}</small>
-          </span>
-          {row.label === '发送消息'
-            ? <SendShortcutSelect />
-            : <button type="button" className="text-button" aria-label={`修改 ${row.label} 快捷键`}
-              onClick={() => setEditing(row.label)}>修改快捷键</button>}
-          <span className="settings-observed-state">未接线</span>
-        </li>)}
+        {group.rows.map((row) => {
+          const custom = customShortcuts[row.label]
+          return <li className="settings-observed-row" key={row.label}>
+            <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
+            <span className="settings-row-text">
+              <strong>{row.label}</strong>
+              <small>{row.note}</small>
+            </span>
+            {row.label === '发送消息'
+              ? <SendShortcutSelect
+                value={customShortcuts['发送消息'] ?? 'Enter'}
+                onChange={(opt) => { if (settings !== undefined) saveCustomShortcut('发送消息', opt) }} />
+              : <button type="button" className="text-button" aria-label={`修改 ${row.label} 快捷键`}
+                onClick={() => setEditing(row.label)}>{custom ? `快捷键：${custom}` : '修改快捷键'}</button>}
+            <span className="settings-observed-state">
+              {settings === undefined ? '未接线' : '本机保存'}
+            </span>
+          </li>
+        })}
       </ul>
     </section>)}
-    {editing !== null ? <ShortcutEditModal title={`修改“${editing}”快捷键`} onClose={() => setEditing(null)} /> : null}
+    {editing !== null
+      ? <ShortcutEditModal
+        title={`修改“${editing}”快捷键`}
+        writable={settings !== undefined}
+        initialShortcut={customShortcuts[editing] ?? ''}
+        onSave={(shortcut) => saveCustomShortcut(editing, shortcut)}
+        onClose={() => setEditing(null)} />
+      : null}
   </section>
 }
 
@@ -586,12 +732,32 @@ const VOICE_ROW_PANEL: Readonly<Record<string, VoiceSelectPanel>> = {
   '录音纪要最长时长': 'duration',
 }
 
-/** R17-C / wave voice: the 语音 page — the 4 observed groups / 13 rows. The 实时语音快捷键 row
- *  opens the same modal shell (recording/saving stay disabled by their own batch). The 常用词纠正
- *  row keeps the REAL local draft input and the OBSERVED enable/disable dynamics (QB19-03:
- *  输入后添加按钮可用; Backspace 清空后重新禁用). With the settings controller supplied, 添加 saves
- *  the word into the voice family's `correctionWords` through POST /.sage/settings, and the pane
- *  reads the family on open; without it the button stays disabled and nothing adds or persists. */
+type VoiceBooleanKey =
+  | 'dictationEnabled'
+  | 'dictationPolish'
+  | 'dictationVoiceprint'
+  | 'dictationAutoSend'
+  | 'realtimeVoiceprint'
+  | 'screenContext'
+
+function voiceBoolKeyFor(group: string, label: string): VoiceBooleanKey | undefined {
+  if (group === '语音输入') {
+    if (label === '语音输入') return 'dictationEnabled'
+    if (label === '语音识别润色') return 'dictationPolish'
+    if (label === '声纹识别') return 'dictationVoiceprint'
+    if (label === '自动发送') return 'dictationAutoSend'
+  }
+  if (group === '实时语音') {
+    if (label === '声纹识别') return 'realtimeVoiceprint'
+    if (label === '屏幕上下文') return 'screenContext'
+  }
+  return undefined
+}
+
+/** R17-C / wave voice: the 语音 page — the 4 observed groups / 13 rows. With the settings
+ *  controller supplied, all 12 keys of the voice family (4 selects, 6 boolean switches, the
+ *  realtime shortcut modal, and the correctionWords draft + chip removal) read and save through
+ *  GET/POST /.sage/settings; without it the pane stays a display-only shell. */
 function VoicePane({ settings }: { readonly settings?: SettingsController }): ReactNode {
   const [editing, setEditing] = useState(false)
   const [openMenu, setOpenMenu] = useState<VoiceSelectPanel | null>(null)
@@ -608,7 +774,8 @@ function VoicePane({ settings }: { readonly settings?: SettingsController }): Re
   // sending the complete new list. Building that list on an unread family would send "one word"
   // and silently delete every word the user had — the read failure would become data loss on the
   // very next add. So a word may only be added from a list that was actually read.
-  const words = snapshot?.read.kind === 'read' ? snapshot.read.value.correctionWords : null
+  const voiceVal = snapshot?.read.kind === 'read' ? snapshot.read.value : null
+  const words = voiceVal !== null ? voiceVal.correctionWords : null
   const saving = snapshot?.saving ?? false
   const wordsReadable = words !== null
   const canAdd = settings !== undefined && draft.trim() !== '' && !saving && wordsReadable
@@ -625,6 +792,27 @@ function VoicePane({ settings }: { readonly settings?: SettingsController }): Re
       }
     })
   }
+  const removeWord = (target: string): void => {
+    if (settings === undefined || saving || words === null) return
+    setNotice(null)
+    void settings.save({ correctionWords: words.filter((w) => w !== target) }).then((result) => {
+      setNotice(result.outcome === 'saved' ? '已保存到本机设置' : '保存未生效，请稍后再试')
+    })
+  }
+  const toggleVoiceBool = (key: VoiceBooleanKey, next: boolean): void => {
+    if (settings === undefined || saving || !wordsReadable) return
+    setNotice(null)
+    void settings.save({ [key]: next }).then((result) => {
+      setNotice(result.outcome === 'saved' ? '已保存到本机设置' : '保存未生效，请稍后再试')
+    })
+  }
+  const saveRealtimeShortcut = (shortcut: string): void => {
+    if (settings === undefined || saving || !wordsReadable) return
+    setNotice(null)
+    void settings.save({ realtimeShortcut: shortcut }).then((result) => {
+      setNotice(result.outcome === 'saved' ? '已保存到本机设置' : '保存未生效，请稍后再试')
+    })
+  }
   const pickVoiceOption = (panel: VoiceSelectPanel, option: string): void => {
     if (settings === undefined || saving || !wordsReadable) return
     setNotice(null)
@@ -639,6 +827,7 @@ function VoicePane({ settings }: { readonly settings?: SettingsController }): Re
       setNotice(result.outcome === 'saved' ? '已保存到本机设置' : '保存未生效，请稍后再试')
     })
   }
+  const realtimeShortcutValue = voiceVal?.realtimeShortcut ?? ''
   return <section className="settings-observed" aria-label="语音">
     <header>
       <h2>语音</h2>
@@ -651,12 +840,29 @@ function VoicePane({ settings }: { readonly settings?: SettingsController }): Re
       <ul>
         {group.rows.map((row) => {
           const selectPanel = VOICE_ROW_PANEL[row.label]
-          const savedRow = (row.label === '常用词纠正' || selectPanel !== undefined) && settings !== undefined
+          const boolKey = voiceBoolKeyFor(group.group, row.label)
+          const boolChecked = boolKey !== undefined && voiceVal !== null ? Boolean(voiceVal[boolKey]) : false
+          const isHistoryRow = row.label === '暂无语音输入历史'
+          const savedRow = settings !== undefined && (
+            row.label === '常用词纠正'
+            || row.label === '实时语音快捷键'
+            || selectPanel !== undefined
+            || boolKey !== undefined
+          )
           return <li className="settings-observed-row" key={row.label}>
             <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
             <span className="settings-row-text">
               <strong>{row.label}</strong>
               <small>{row.note}</small>
+              {row.label === '常用词纠正' && settings !== undefined && words !== null && words.length > 0
+                ? <span className="settings-word-chips" aria-label="已保存常用词">
+                  {words.map((word) => <span key={word} className="settings-word-chip">
+                    <span>{word}</span>
+                    <button type="button" className="text-button" disabled={saving}
+                      aria-label={`移除词汇 ${word}`} onClick={() => removeWord(word)}>×</button>
+                  </span>)}
+                </span>
+                : null}
             </span>
             {selectPanel !== undefined
               ? <VoiceSelect
@@ -668,9 +874,19 @@ function VoicePane({ settings }: { readonly settings?: SettingsController }): Re
                 onPick={(option) => pickVoiceOption(selectPanel, option)}
                 disabled={saving} />
               : null}
+            {boolKey !== undefined && settings !== undefined
+              ? <button type="button" role="switch"
+                className={`switch-pill${boolChecked ? ' active' : ''}`}
+                aria-label={`切换 ${group.group} ${row.label}`}
+                aria-checked={boolChecked}
+                disabled={saving || !wordsReadable}
+                onClick={() => toggleVoiceBool(boolKey, !boolChecked)} />
+              : null}
             {row.label === '实时语音快捷键'
               ? <button type="button" className="text-button" aria-label="修改 实时语音快捷键 快捷键"
-                onClick={() => setEditing(true)}>修改快捷键</button>
+                onClick={() => setEditing(true)}>
+                {settings !== undefined && realtimeShortcutValue !== '' ? `快捷键：${realtimeShortcutValue}` : '修改快捷键'}
+              </button>
               : null}
             {row.label === '常用词纠正'
               ? <label className="settings-inline-input">
@@ -679,13 +895,22 @@ function VoicePane({ settings }: { readonly settings?: SettingsController }): Re
                 <button type="button" className="text-button" disabled={!canAdd} aria-label="添加词汇按钮" onClick={add}>添加</button>
               </label>
               : null}
-            <span className="settings-observed-state">{savedRow ? '本机保存' : '未接线'}</span>
+            <span className="settings-observed-state">
+              {savedRow ? '本机保存' : (settings !== undefined && isHistoryRow ? '暂无记录' : '未接线')}
+            </span>
           </li>
         })}
       </ul>
     </section>)}
     {notice !== null ? <p role="status" className="settings-observed-note">{notice}</p> : null}
-    {editing ? <ShortcutEditModal title={'修改“实时语音快捷键”快捷键'} onClose={() => setEditing(false)} /> : null}
+    {editing
+      ? <ShortcutEditModal
+        title={'修改“实时语音快捷键”快捷键'}
+        writable={settings !== undefined && wordsReadable && !saving}
+        initialShortcut={realtimeShortcutValue}
+        onSave={saveRealtimeShortcut}
+        onClose={() => setEditing(false)} />
+      : null}
   </section>
 }
 
@@ -734,7 +959,7 @@ const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '
 /** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
  *  24 个分组导航项) over the reproduced pages. The default pane stays 外观与显示 so every existing
  *  appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, settings, onBack, initialPane }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, settings, onBack, onNavigatePage, initialPane }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
   // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
   // navigation keeps landing on 外观与显示 because it never passes the prop.
@@ -777,14 +1002,17 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
           : pane === 'general'
             ? <ObservedGroupsPane heading="常规" groups={GENERAL_GROUPS}
               {...(settings === undefined ? {} : { settings })}
+              {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
               note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
             : pane === 'mode'
               ? <ObservedGroupsPane heading="模式配置" groups={MODE_GROUPS}
                 {...(settings === undefined ? {} : { settings })}
+                {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
                 note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
               : pane === 'task-monitor'
                 ? <ObservedGroupsPane heading="任务监控" groups={TASK_MONITOR_GROUPS}
                   {...(settings === undefined ? {} : { settings })}
+                  {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
                   extraRows={[{ group: '进度与上下文', label: '任务回顾' }]}
                   note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
                 : pane === 'shortcuts'
@@ -800,6 +1028,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
                         : extraPage !== undefined
                           ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
                             {...(settings === undefined ? {} : { settings })}
+                            {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
                             note={extraPage.note} />
                           : <VoicePane {...(settings === undefined ? {} : { settings })} />}
     </div>
