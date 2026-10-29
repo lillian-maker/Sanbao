@@ -1,0 +1,22 @@
+{
+  "schemaVersion": "sage.o04-rename.v1",
+  "capturedAt": "2026-10-29T04:43:40.698Z",
+  "adr": "ADR-0408",
+  "matterRef": "matter:26235cf1-a5b3-4a97-ab7c-dc88d6706001",
+  "beforeTitle": "旧事项标题",
+  "requestPayload": {
+    "action": "rename",
+    "matterRef": "matter:26235cf1-a5b3-4a97-ab7c-dc88d6706001",
+    "title": "  季度经营复盘（已重命名）  "
+  },
+  "routeStatus": 200,
+  "routeState": "renamed",
+  "renameSlot": {
+    "matterRef": "matter:26235cf1-a5b3-4a97-ab7c-dc88d6706001",
+    "requested": "季度经营复盘（已重命名）",
+    "effective": "季度经营复盘（已重命名）",
+    "at": "2026-10-29T04:43:39.686Z"
+  },
+  "matterListTitleAfter": "季度经营复盘（已重命名）",
+  "docOverflowX": false
+}

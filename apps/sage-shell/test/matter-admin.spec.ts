@@ -1,5 +1,10 @@
+import { randomBytes, randomUUID } from 'node:crypto'
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
+import { createDraftStore } from '../src/main/draft-store.js'
 import { createMatterAdmin } from '../src/main/matter-admin.js'
 
 /**
@@ -130,5 +135,49 @@ describe('service-adjudicated rename (US-152)', () => {
     const invalid = harness({ rename: () => ({ effectiveTitle: 'x' }) })
     expect(invalid.rename({ matterRef: 'matter:1', title: '   ' })).toMatchObject({ state: 'refused', code: 'rename-title-invalid' })
     expect(invalid.rename({ matterRef: 'matter:1', title: 'x'.repeat(201) })).toMatchObject({ state: 'refused', code: 'rename-title-invalid' })
+  })
+
+  it('renames a converted matter through the sealed local draft custodian and reads back the effective title from disk (ADR-0408)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sage-matter-rename-'))
+    try {
+      let step = 0
+      const drafts = createDraftStore({
+        draftsDir: dir,
+        now: () => `2026-10-28T12:00:0${String(step++)}.000Z`,
+        nextId: () => randomUUID(),
+        randomKey: () => randomBytes(32),
+      })
+      const created = drafts.create('初始输入', true)
+      expect(created?.state).toBe('ready')
+      const draftId = created?.state === 'ready' ? created.drafts[0]!.draftId : ''
+      drafts.update(draftId, { fields: { goal: '旧事项名', deliverable: '报告', responsibility: '本人' } }, true)
+      drafts.commitConversion(draftId, 'matter:42')
+
+      const admin = createMatterAdmin({
+        now: () => '2026-10-28T12:05:00.000Z',
+        knownMatter: (matterRef) => matterRef === 'matter:42',
+        renameMatter: ({ matterRef, title }) => drafts.renameConvertedMatter(matterRef, title, true),
+      })
+
+      const renamed = admin.rename({ matterRef: 'matter:42', title: '  新事项标题（已核实）  ' })
+      expect(renamed.state).toBe('renamed')
+      if (renamed.state === 'renamed') {
+        expect(renamed.status.rename).toEqual({
+          matterRef: 'matter:42',
+          requested: '新事项标题（已核实）',
+          effective: '新事项标题（已核实）',
+          at: '2026-10-28T12:05:00.000Z',
+        })
+      }
+      const listed = drafts.list(true)
+      expect(listed.state).toBe('ready')
+      if (listed.state === 'ready') {
+        expect(listed.drafts[0]?.fields.goal).toBe('新事项标题（已核实）')
+      }
+      expect(drafts.renameConvertedMatter('matter:unknown', 'x', true)).toEqual({ denied: 'matter-unknown' })
+      expect(drafts.renameConvertedMatter('matter:42', 'x', false)).toEqual({ denied: 'matter-rename-unavailable' })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

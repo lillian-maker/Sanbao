@@ -237,8 +237,8 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     // 2026-10-27: this used to assert the "not wired" sentence — the test was holding a false
     // claim in place. Batch and the four group commands all return real receipts now; rename is
     // refused for a different reason (the title's authority is on the custody side, ADR-0227 D2).
-    expect(section?.textContent).toContain('归档、恢复、批量与分组均已接通')
-    expect(section?.textContent).toContain('重命名需托管侧裁决通道')
+    expect(section?.textContent).toContain('归档、恢复、批量、重命名与分组均已接通')
+    expect(section?.textContent).toContain('重命名经本机托管存储裁决并回读生效值')
     expect(section?.textContent).not.toContain('批量与分组写路径尚未接通')
     // QDR.O04: membership is wired. The old sentence said it was not — it had been false since
     // Ticket 049 put `assign` on the route; the client half was the only thing missing.

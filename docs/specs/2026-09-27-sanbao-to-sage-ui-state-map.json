@@ -112,13 +112,13 @@
       },
       "ui": {
         "not-applicable": 10,
-        "pending": 34,
-        "verified": 193
+        "pending": 33,
+        "verified": 194
       },
       "applicationService": {
-        "blocked": 56,
+        "blocked": 55,
         "not-applicable": 21,
-        "verified": 160
+        "verified": 161
       },
       "hostIntegration": {
         "not-applicable": 164,
@@ -127,8 +127,8 @@
       },
       "electronAcceptance": {
         "not-applicable": 10,
-        "pending": 56,
-        "verified": 171
+        "pending": 55,
+        "verified": 172
       },
       "visualAcceptance": {
         "not-applicable": 10,
@@ -136,10 +136,9 @@
         "verified": 171
       },
       "integration": {
-        "blocked": 1,
         "integrated": 171,
         "not-applicable": 10,
-        "pending": 55
+        "pending": 56
       }
     }
   },
@@ -8487,29 +8486,61 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
         "applicability": "required",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-matter-admin.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-o04-rename-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
-          "status": "blocked",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "POST /.sage/matter-admin",
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/matter-admin.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "pending",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-o04-rename-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
           "status": "pending",
-          "evidenceRefs": []
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-o04-rename-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "blocked",
+        "integrationStatus": "pending",
         "blockers": [
-          "不是授权问题：ADR-0227 D2 决定事项标题的权威在托管侧，Sage 只持投影。没有托管侧裁决通道时 renameMatter 端口保持未接线并答 matter-rename-unavailable——这是如实拒绝，不是漏接。补它=接入托管侧标题权威（新能力）。"
+          "本机事项重命名已接通并完成真机取证（ADR-0408）：POST /.sage/matter-admin 返回 200 renamed，requested 与磁盘回读 effective 均为「季度经营复盘（已重命名）」，matterList 标题同步更新。证据见 docs/notes/implemented/surface/evidence/2026-10-28-o04-rename-readings.json 与截图 2026-10-28-o04-rename.png，等待 owner 视觉签字。"
         ]
       }
     },

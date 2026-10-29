@@ -129,7 +129,7 @@ const GROUP_TRAIL_LABEL: Record<string, string> = {
 // commands return created/renamed/batch/removed. Rename is the only one still refused, and for a
 // different reason: the title's authority lives on the custody side (ADR-0227 D2), so the port
 // answers matter-rename-unavailable. Saying "not wired" for all three hid that distinction.
-const MATTER_ADMIN_NOTE = '归档、恢复、批量与分组均已接通；重命名需托管侧裁决通道，本地未接入，因此如实拒绝。'
+const MATTER_ADMIN_NOTE = '归档、恢复、批量、重命名与分组均已接通；重命名经本机托管存储裁决并回读生效值。'
 // QDR.O04: membership is wired now. The old sentence said it was not — that was false and had
 // been false since Ticket 049 put `assign` on the route; only the client half was missing.
 const GROUPS_UNWIRED_NOTE = '可在此建立、改名、移除分组，并把所选事项加入或移出。'

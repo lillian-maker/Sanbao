@@ -14744,6 +14744,30 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0408",
+      "title": "ADR-0408 · 事项重命名接入本机密封草案托管回读，会话次级区按数据存在性默认折叠",
+      "status": "accepted（2026-10-28）",
+      "date": "2026-10-28",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "renameMatter 接入 DraftStore.renameConvertedMatter，写入密封草案后必须从磁盘重新解密回读 effectiveTitle。",
+          "constraints": [
+            "effectiveTitle is read back from the sealed disk record via open(draftId)",
+            "unauthenticated or unknown matterRef refuses without mutating any file"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "DesktopSessionView 的侧聊、集成终端、会话档案使用 details.session-drawer，无数据时默认收起，有数据时默认展开。",
+          "constraints": [
+            "all contract DOM nodes and aria-labels remain mounted inside the details element",
+            "drawers auto-open when items or read outcomes are present"
+          ]
+        }
+      ]
     }
   ]
 }

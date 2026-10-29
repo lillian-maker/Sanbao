@@ -103,6 +103,8 @@ export interface DraftStore {
   readonly noteMatchingAttempt: (draftId: string, correlation: string, state: 'unknown' | 'failed') => DraftRecord | undefined
   /** Ticket 003 (US-006): cancel an unsubmitted confirmation; the content is untouched. */
   readonly cancelAttempt: (draftId: string) => DraftRecord | undefined
+  /** ADR-0408: local custodian rename for a converted matter, returning only the sealed disk read-back title. */
+  readonly renameConvertedMatter: (matterRef: string, title: string, allowed: boolean) => { readonly effectiveTitle: string } | { readonly denied: string }
 }
 
 export interface DraftStoreDeps {
@@ -474,6 +476,34 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
       delete (next as { attempt?: DraftAttempt }).attempt
       write(next)
       return next
+    },
+    renameConvertedMatter(matterRef, title, allowed) {
+      if (!allowed) return { denied: 'matter-rename-unavailable' }
+      const trimmed = title.trim()
+      if (trimmed === '' || trimmed.length > 200) return { denied: 'rename-title-invalid' }
+      let target: DraftRecord | undefined
+      for (const id of listIds()) {
+        const record = open(id)
+        if (record !== undefined && record.status === 'converted' && record.matterRef === matterRef) {
+          if (target === undefined || record.updatedAt >= target.updatedAt) target = record
+        }
+      }
+      if (target === undefined) return { denied: 'matter-unknown' }
+      const next: DraftRecord = {
+        ...target,
+        fields: { ...target.fields, goal: trimmed },
+        updatedAt: deps.now(),
+      }
+      try {
+        write(next)
+      } catch {
+        return { denied: 'matter-rename-unavailable' }
+      }
+      const readBack = open(target.draftId)
+      if (readBack === undefined || readBack.matterRef !== matterRef) {
+        return { denied: 'matter-rename-unavailable' }
+      }
+      return { effectiveTitle: readBack.fields.goal }
     },
   }
 }

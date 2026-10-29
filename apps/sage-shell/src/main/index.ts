@@ -817,6 +817,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const matterAdmin = createMatterAdmin({
     now: () => new Date().toISOString(),
     knownMatter: (matterRef) => matterList.derive().items.some((item) => item.matterRef === matterRef),
+    renameMatter: ({ matterRef, title }) => drafts.renameConvertedMatter(matterRef, title, signedIn()),
   })
   // Ticket 022: the matter list derives on every read from the stores itself — drafts, pending
   // inputs and observed artifacts — so a fact change moves the item and nothing is cached (US-093).
