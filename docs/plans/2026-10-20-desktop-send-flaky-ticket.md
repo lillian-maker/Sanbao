@@ -183,17 +183,11 @@ while True:
 
 ## Decision
 
-**机制已证实，修复方向待定。**
+**状态（2026-10-21）**：**已修复并验证**（`a40b2641`）。
 
-已证实：占位窗口真实存在；在窗口内 import 会让 `assertDesktopBundleAvailable()` 抛「Sage desktop build is missing」，与门禁失败同一条报错。
-
-待定条件：
-
-1. 10:50 那次真实失败的写入者身份（同 run 的另一 spec / 跨会话 build）。
-2. 修复方向选定后，验证它同时覆盖两种写入者。
-3. `orphanLines` 的取样面缺陷是否并入本票修复，或另开票。
-
-**不得以「测试 flaky、重跑即可」结案**——占位窗口是产品构建链的真实性质，不只是测试问题；但修复落点可以在测试侧（读前等待 bundle 稳定）或构建侧（占位不经过真实路径）。
+- 删除 `src/main/desktop-bundle.ts`，改为 `src/main/desktop-bundle.d.ts`（类型契约，`tsc` 不 emit）+ `src/main/desktop-bundle.js`（源态占位，`tsconfig` 不含 `.js` 且未开 `allowJs`）。
+- `scripts/build-renderer.mjs` 新增 `seedDesktopBundlePlaceholder()`：仅在 `lib/main/desktop-bundle.js` 不存在时原子写入占位，已存在时不触碰，随后 esbuild 产物原子 `rename` 覆盖。
+- 效果：`tsc --build --force` 不再覆盖 `lib/main/desktop-bundle.js`，0.6s 空串占位窗口消除（20ms 采样 3 轮 0 次 `size=226`，三探针 3 轮全绿）。
 
 ## Alternatives considered
 

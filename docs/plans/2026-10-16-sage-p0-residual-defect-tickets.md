@@ -31,14 +31,14 @@ source: human+ai
 
 **状态（2026-10-16）**：~~已落地~~。ADR-0352 正文、机器可读块、README 索引、decisions.json 四者当时已改为「39 条 = 29 表内 + 10 表外惰性」。
 
-**状态（2026-10-18）**：**历史修复已漂移；当前不通过。** 自 2026-10-16 起 `ACTION_AUTHORITY_TABLE` 已增至 **31** 条 operation（`session.stop` 与 `session.resume` 由表外进入表内，见 `apps/sage-shell/src/main/action-authority-table.ts:54`、`:61`）。当前真实分项：
+**状态（2026-10-18）**：~~历史修复已漂移；当前不通过。~~ **状态（2026-10-29）**：**已修复并由单测锁死**。自 2026-10-16 起 `ACTION_AUTHORITY_TABLE` 已增至 **31** 条 operation（`session.stop` 与 `session.resume` 由表外进入表内，见 `apps/sage-shell/src/main/action-authority-table.ts:54`、`:61`）。当前真实分项：
 
 - 表内：**31**
 - 表外非 read：**8**（`attachment.cancel`、`attachment.upload`、`session.clarification.answer`、`session.clarification.withdraw`、`session.correction`、`session.plan-mode.enter`、`actions.prepare`、`generic-action`）
 - 读取 grant：**19**
 - 合计：**31 + 8 + 19 = 58**
 
-而 ADR-0352（`:19`、`:40`、`:105`、`:107`）与 P0-5-T3 Note 仍写「29 表内 + 10 表外」。三者不一致。以下 Red 保留为**历史读数**；新增的验收要求见本节末。
+`docs/adr/ADR-0352.md`（`:19`、`:40`、`:107`、`:109`）与 `docs/notes/implemented/security/2026-10-15-fresh-root-provisioning-p0-5-t3.md`（`:22`、`:37`）已对齐为「31 表内 + 8 表外 + 19 读取 = 58」，并由 `apps/sage-shell/test/organization-policy.spec.ts` 的 `RD-1` 用例对 `ACTION_AUTHORITY_TABLE`、`PROJECTION_READ_OPERATIONS`、Note JSON 块与正文表述做零差集机器对账（`13 passed`）。以下 Red 保留为**历史读数**。
 
 **Red**（2026-10-15 第一手核实）：
 
@@ -217,9 +217,9 @@ source: human+ai
 
 六条**互不依赖**，可并行。原建议顺序：**RD-6 → RD-4 → RD-1 → RD-2 → RD-3 → RD-5**（RD-5 与 C1 会话历史 UI 强相关，应在其前落地）。
 
-**2026-10-18 现状**：**五条已落地；RD-1 再次漂移，未通过**——RD-2（P1-T48）、RD-3、RD-4、RD-5（`5ddec07e`）、RD-6（`7f050af9`）已落地；RD-1 的 2026-10-16 修复已随 `ACTION_AUTHORITY_TABLE` 增至 31 条 operation 而失效（当前真实分项 31 + 8 + 19 = 58，ADR-0352 与 Note 仍写 29 + 10）。
+**2026-10-29 现状**：**RD-1..RD-5 已全部落地并由单测守住；RD-6 源码修复已落地（`7f050af9`），仅剩重出 DMG 的真机首启腿**——RD-1（`organization-policy.spec.ts` 零差集机器对账 31 + 8 + 19 = 58）、RD-2（P1-T48）、RD-3、RD-4、RD-5（`5ddec07e`）、RD-6（`7f050af9`）均已落地。
 
-- RD-1 未通过：需按本票 RD-1 节的 2026-10-18 验收要求做机器对账，只改数字不算修复。
+- RD-1 已通过：`ADR-0352.md`、P0-5-T3 Note 与 `ACTION_AUTHORITY_TABLE` / `PROJECTION_READ_OPERATIONS` 由 `test/organization-policy.spec.ts` 做集合零差集与四维逐项机器对账。
 - RD-6 三条真机验收未运行：并发写入阶段的 `accept-dmg`、重出 DMG 后的新裸根首启、整条打包链重跑。
 - RD-3、RD-5 的验收证据是仓内既有读数（`tmp/outputs/` 与 spec），本票未重跑真机腿。
 

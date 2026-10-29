@@ -471,15 +471,22 @@ export function prepareTrialRoot(input: {
 }): TrialRootPrepareOutcome {
   const marker = readTrialRootMarker(input.paths.root)
   if (marker.state === 'invalid') return { state: 'refused', reason: 'trial-root-marker-invalid' }
-  if (existsSync(input.paths.organizationPolicyFile)) {
-    if (existsSync(input.paths.trialOrganizationPolicyFile)) {
+  // TRT-1: `plainFileKind` uses `lstat` (no symlink follow) and `readPlainFile` opens with
+  // `O_NOFOLLOW`, so a symlink or directory at either policy path is refused before any read or
+  // rename instead of being followed or moved onto `trialOrganizationPolicyFile`.
+  const legacyKind = plainFileKind(input.paths.organizationPolicyFile)
+  const trialKind = plainFileKind(input.paths.trialOrganizationPolicyFile)
+  if (legacyKind === 'not-plain') return { state: 'refused', reason: 'foreign-policy-present' }
+  if (trialKind === 'not-plain') return { state: 'refused', reason: 'foreign-policy-present' }
+  if (legacyKind === 'plain') {
+    if (trialKind === 'plain') {
       // Both files exist: which one governs this root is ambiguous, and guessing is worse than
       // refusing. The operator resolves it by hand.
       return { state: 'refused', reason: 'trial-policy-ambiguous' }
     }
     let legacy: unknown
     try {
-      legacy = JSON.parse(readFileSync(input.paths.organizationPolicyFile, 'utf8'))
+      legacy = JSON.parse(readPlainFile(input.paths.organizationPolicyFile))
     } catch {
       return { state: 'refused', reason: 'foreign-policy-present' }
     }

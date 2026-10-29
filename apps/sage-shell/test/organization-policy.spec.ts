@@ -2,8 +2,11 @@ import { readFileSync } from 'node:fs'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { ACTION_AUTHORITY_TABLE } from '../src/main/action-authority-table.js'
 import { createLocalOrganizationPolicyProvider, loadOrganizationPolicy } from '../src/main/organization-policy.js'
+import { PROJECTION_READ_OPERATIONS } from '../src/appservice/projection-read-admission.js'
 import type { OrganizationPolicySnapshot, PolicyProviderRequest } from '../src/security/identity-policy.js'
 
 const SAMPLE = {
@@ -222,6 +225,82 @@ describe('local organization policy provider (WT-02B.2E)', () => {
       expect(load()).toEqual({ kind: 'invalid' })
       await writePolicy(`{"padding":"${'x'.repeat(257 * 1024)}"}`)
       expect(load()).toEqual({ kind: 'invalid' })
+    })
+  })
+
+  describe('RD-1: P0-5-T3 fresh-root provisioning sample reconciles with ACTION_AUTHORITY_TABLE and ADR-0352', () => {
+    it('reconciles the 31 in-table + 8 out-of-table + 19 read grants with zero set difference', () => {
+      const repoRoot = fileURLToPath(new URL('../../..', import.meta.url))
+      const noteText = readFileSync(join(repoRoot, 'docs/notes/implemented/security/2026-10-15-fresh-root-provisioning-p0-5-t3.md'), 'utf8')
+      const adrText = readFileSync(join(repoRoot, 'docs/adr/ADR-0352.md'), 'utf8')
+      const jsonBlock = noteText.match(/```json\n([\s\S]*?)\n```/u)?.[1]
+      expect(jsonBlock).toBeDefined()
+      const parsed = JSON.parse(jsonBlock!) as {
+        readonly grants: ReadonlyArray<{
+          readonly roleRef: string
+          readonly operation: string
+          readonly actionScope: string
+          readonly effectClass: string
+          readonly requiresDecision: boolean
+        }>
+      }
+      expect(parsed.grants).toHaveLength(58)
+
+      const tableEntries = Object.entries(ACTION_AUTHORITY_TABLE)
+      expect(tableEntries).toHaveLength(31)
+
+      const readGrants = parsed.grants.filter((grant) => grant.effectClass === 'local-read')
+      const nonReadGrants = parsed.grants.filter((grant) => grant.effectClass !== 'local-read')
+      expect(readGrants).toHaveLength(19)
+      expect(nonReadGrants).toHaveLength(39)
+
+      const expectedReadOps = new Set(['matter.read', ...PROJECTION_READ_OPERATIONS])
+      const actualReadOps = new Set(readGrants.map((grant) => grant.operation))
+      const missingReadOps = [...expectedReadOps].filter((op) => !actualReadOps.has(op))
+      const extraReadOps = [...actualReadOps].filter((op) => !expectedReadOps.has(op))
+      expect({ missingReadOps, extraReadOps }).toEqual({ missingReadOps: [], extraReadOps: [] })
+
+      const tableOps = new Set(tableEntries.map(([key]) => key))
+      const inTableGrants = nonReadGrants.filter((grant) => tableOps.has(grant.operation))
+      const outOfTableGrants = nonReadGrants.filter((grant) => !tableOps.has(grant.operation))
+      const missingTableOps = [...tableOps].filter((op) => !nonReadGrants.some((grant) => grant.operation === op))
+      expect(missingTableOps).toEqual([])
+      expect(inTableGrants).toHaveLength(31)
+
+      // Every in-table grant must match all 4 dimensions of ACTION_AUTHORITY_TABLE.
+      for (const grant of inTableGrants) {
+        const tableEntry = ACTION_AUTHORITY_TABLE[grant.operation]
+        expect(tableEntry, grant.operation).toBeDefined()
+        expect({
+          roleRef: grant.roleRef,
+          operation: grant.operation,
+          actionScope: grant.actionScope,
+          effectClass: grant.effectClass,
+          requiresDecision: grant.requiresDecision,
+        }).toEqual({
+          roleRef: tableEntry!.requiredRoleRef,
+          operation: tableEntry!.operation,
+          actionScope: tableEntry!.actionScope,
+          effectClass: tableEntry!.effectClass,
+          requiresDecision: tableEntry!.requiresDecision,
+        })
+      }
+
+      const expectedOutOfTable = [
+        'actions.prepare',
+        'attachment.cancel',
+        'attachment.upload',
+        'generic-action',
+        'session.clarification.answer',
+        'session.clarification.withdraw',
+        'session.correction',
+        'session.plan-mode.enter',
+      ]
+      expect(outOfTableGrants.map((grant) => grant.operation).sort()).toEqual(expectedOutOfTable)
+
+      // Neither ADR-0352 nor the Note prose may claim the stale "含前 39 条中的 29 条" split.
+      expect(noteText).toContain('`ACTION_AUTHORITY_TABLE` 含前 39 条中的 31 条 operation；另外 8 条是')
+      expect(adrText).toContain('31 条与 `ACTION_AUTHORITY_TABLE` 的 operation 集合')
     })
   })
 })

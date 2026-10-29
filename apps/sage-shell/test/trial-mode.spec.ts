@@ -664,4 +664,17 @@ describe('a legacy trial policy migrates out of the production path', () => {
     expect(readTrialRootMarker(root).state).toBe('trial')
     expect(existsSync(join(root, 'organization-policy.json'))).toBe(false)
   })
+
+  it('TRT-1: refuses a symlink or directory at either policy path without following or writing marker', () => {
+    const root = temporaryRoot()
+    const outside = temporaryRoot()
+    const victim = join(outside, 'victim.json')
+    writeFileSync(victim, JSON.stringify(buildTrialPolicy(template(), new Date('2026-10-18T00:00:00.000Z'))))
+    const paths = trialPaths(root)
+    symlinkSync(victim, paths.organizationPolicyFile)
+    expect(prepareTrialRoot({ paths, template: template(), now: new Date('2026-10-18T02:00:00.000Z') }))
+      .toEqual({ state: 'refused', reason: 'foreign-policy-present' })
+    expect(readTrialRootMarker(root).state).toBe('absent')
+    expect(existsSync(paths.trialOrganizationPolicyFile)).toBe(false)
+  })
 })

@@ -34,7 +34,7 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 
 ## Grant 样例全量（58 条）
 
-以下是 policy 样例的 58 条 grant，按 actionScope 分组。13 个家族的分项合计为 1+10+8+6+1+4+2+1+2+1+1+1+1=39，另加 2026-10-16 补入的 19 条读取 grant。`ACTION_AUTHORITY_TABLE` 含前 39 条中的 29 条 operation；另外 10 条是 `attachment.cancel`、`attachment.upload`、`session.clarification.answer`、`session.clarification.withdraw`、`session.correction`、`session.resume`、`session.stop`、`session.plan-mode.enter`、`actions.prepare`、`generic-action`。这些表外 grant 是惰性的：`session-core-identity.ts` 在读取 policy 前对未注册 operation 返回 `unavailable`，因此不会求值表外 grant；见 [ADR-0352 D2](../../../adr/ADR-0352.md)。
+以下是 policy 样例的 58 条 grant，按 actionScope 分组。13 个家族的分项合计为 1+10+8+6+1+4+2+1+2+1+1+1+1=39，另加 2026-10-16 补入的 19 条读取 grant。`ACTION_AUTHORITY_TABLE` 含前 39 条中的 31 条 operation；另外 8 条是 `attachment.cancel`、`attachment.upload`、`session.clarification.answer`、`session.clarification.withdraw`、`session.correction`、`session.plan-mode.enter`、`actions.prepare`、`generic-action`（`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 进入表内）。这些表外 grant 是惰性的：`session-core-identity.ts` 在读取 policy 前对未注册 operation 返回 `unavailable`，因此不会求值表外 grant；见 [ADR-0352 D2](../../../adr/ADR-0352.md)。
 
 ### 1. matter.create（1 条）
 - `create-matter`：external-write，不需 decision

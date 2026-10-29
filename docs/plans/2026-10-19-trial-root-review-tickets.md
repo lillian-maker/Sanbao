@@ -18,6 +18,7 @@ source: human+ai
 
 ## TRT-1 · trial policy 的路径级 I/O 不绑定被验证的 inode（#1）
 
+- **状态（2026-10-29）**：**已落地**（`308237b9` + `prepareTrialRoot` 补齐）。`provisionTrialPolicy` 与 `prepareTrialRoot` 均改用 `plainFileKind`（`lstatSync` 不跟随符号链接）与 `readPlainFile` / `writePlainFile`（`O_NOFOLLOW` 描述符读写），`test/trial-mode.spec.ts` 覆盖 symlink 与非普通文件拒绝。
 - **前提**：能往 `$SAGE_ROOT` 写入 symlink。该根 0700、属主为运行用户，因此攻击者已拥有该根完整写权；本票不新增攻击面，只消除「检查与使用之间路径可被换面」的不一致。
 - **后果**：`provisionTrialPolicy` 的 `existsSync`/`readFileSync`/`writeFileSync` 与 `prepareTrialRoot` 的 `existsSync`/`readFileSync`/`renameSync` 都是路径级调用；symlink 换面可把一次写入导出数据根。marker 侧（`trial-root-marker.ts:42`）已做 `lstat`，policy 侧是同一根上唯一不做的一处。
 - **最小改法**：policy 三处读写打开前先 `lstatSync` 判类型，非普通文件一律拒绝；写入走 `openSync(path, 'wx'|'r+', …, O_NOFOLLOW)` + fd 写。
@@ -25,6 +26,7 @@ source: human+ai
 
 ## TRT-2 · marker 原子写的临时文件可被 symlink 劫持（#4）
 
+- **状态（2026-10-20）**：**已落地**（`308237b9`）。临时名改用 `randomUUID()`，写入用 `O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW`（`0o600`），见 `test/trial-root-marker.spec.ts`（7 条用例）。
 - **前提**：同 TRT-1，需根内写权。
 - **后果**：临时名 `${path}.${process.pid}.tmp` 可预测，`writeFileSync` 默认 `w` 模式跟随 symlink；预置链接可把一次写入重定向。reader 的 `lstat` 与 `readFileSync` 也是两次路径解析。实际危害有限：`renameSync` 搬走的是链接本身，marker 路径变 symlink 后读取判 `invalid`，启动 fail closed。
 - **最小改法**：临时名加高熵随机后缀，写入用 `flag: 'wx'` 独占创建。
@@ -32,6 +34,7 @@ source: human+ai
 
 ## TRT-3 · bundle 预检失败早于根模式判定与 Electron 路径配置（#6）
 
+- **状态（2026-10-20）**：**已落地**。`apps/sage-shell/src/main/index.ts:1945-1952` 已将 `configureElectronPaths(paths)` 移到 `assertDesktopBundleAvailable()` 之前。
 - **前提**：dev 构建缺 renderer bundle（`SAGE_DESKTOP_BUNDLE` 为空）。打包产物恒有 bundle，不触发。
 - **后果**：`assertDesktopBundleAvailable()` 在 `decideTrialRoot` 与 `configureElectronPaths` 之前抛出；catch 等待 `app.whenReady()`，Chromium 以默认 `userData`（`~/Library/Application Support/Sage`，与默认数据根同址）初始化并可能写入。缺陷先于 `6e1d716b`（`13c33fdd` 引入）。
 - **最小改法**：把 `configureElectronPaths(paths)` 移到 `assertDesktopBundleAvailable()` 之前；失败分支因此写进配置后的 `electron/` 子树。
@@ -51,12 +54,14 @@ source: human+ai
 
 ## TRT-5 · marker「三字段精确校验」措辞过强（#13，文档债）
 
+- **状态（2026-10-20）**：**已落地**（`39d45d87`）。`docs/notes/implemented/security/2026-10-19-trial-root-boundary.md:31` 已订正为「三字段**值**精确校验——多余键不判非法（`schemaVersion` 已钉版本，保留前向兼容）」。
 - **事实**：`trial-root-marker.ts:50-60` 只校验 `schemaVersion` / `mode` / `createdAt` 三个已知字段的值，不检查对象键集合，多余键被接受；实施 Note `:30` 写「三字段精确校验」。
 - **后果**：文档声明的严格度高于实现，后续读者会把「多余键判非法」当成既有保证。无运行时后果。
 - **处置**：只改文档。Note 改为「三字段值精确校验，多余键不判非法」并说明理由（`schemaVersion` 已钉版本，保留前向兼容）。
 
 ## TRT-6 · 真机与旧构建读数只有 prose 转述（#14，文档债）
 
+- **状态（2026-10-20）**：**已落地**（`39d45d87`）。`docs/notes/implemented/security/2026-10-19-trial-root-boundary.md:64-78` 已补入「一次性读数，无留存」声明及 5 步重跑参数。
 - **事实**：trial-root Note `:62-70` 的真机读数、`:110-124` 的旧构建差分「红证据」，全部是文字转述；`git ls-files` 无对应 stdout / stderr / 根快照 / 重放脚本。违反「不接受口头验收」。
 - **后果**：任何人无法独立重放这些读数；结论可信度依赖作者陈述。
 - **处置**：只改文档，诚实标注「一次性读数，无留存」，并附可重放命令与场景参数（Electron 启动方式、根构造步骤、差分构建的取法）；**不事后伪造证据**。

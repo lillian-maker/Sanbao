@@ -112,8 +112,8 @@
       },
       "ui": {
         "not-applicable": 3,
-        "pending": 33,
-        "verified": 201
+        "pending": 24,
+        "verified": 210
       },
       "applicationService": {
         "blocked": 55,
@@ -8786,17 +8786,12 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-matter-admin.spec.tsx",
-              "countsAsVerification": false
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": false
+              "countsAsVerification": true
             }
           ]
         },
@@ -8819,8 +8814,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=TASK-WORKSPACE, variant=actions）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+          "组级行：组内 4 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -9546,8 +9541,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/collaboration-page.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "blocked",
@@ -9568,8 +9569,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=COLLABORATION, variant=issues:issue-run）。缺口码 correction-ui-missing：O12 实际实现为 IssueRun 记录，已发送要求更正仍需新增工作面。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -10364,17 +10365,12 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t07",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
             }
           ]
         },
@@ -10397,8 +10393,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=EXECUTION, variant=queue-pending）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+          "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -10521,6 +10517,16 @@
           "status": "verified",
           "evidenceRefs": [
             {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
               "countsAsVerification": true
@@ -10616,6 +10622,16 @@
         "ui": {
           "status": "verified",
           "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
+            },
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
@@ -10713,6 +10729,16 @@
           "status": "verified",
           "evidenceRefs": [
             {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s07-followup-readings.json",
               "countsAsVerification": true
@@ -10806,17 +10832,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
+              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
+              "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": false
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
             }
           ]
         },
@@ -10839,8 +10865,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=EXECUTION, variant=follow-up-composer）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+          "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -11684,8 +11710,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/session-turn-failure.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "blocked",
@@ -11706,8 +11738,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=RESILIENCE, variant=quota-exhausted）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+          "组级行：组内 5 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -11752,6 +11784,11 @@
         "ui": {
           "status": "verified",
           "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
+              "countsAsVerification": true
+            },
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-artifact-preview-readings.json",
@@ -11846,8 +11883,14 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
           "status": "blocked",
@@ -11868,8 +11911,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=RESILIENCE, variant=preview-unavailable）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -12356,17 +12399,12 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/terminal.spec.ts",
-              "countsAsVerification": false
-            },
-            {
-              "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
             }
           ]
         },
@@ -12389,8 +12427,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=TOOL-RESULT, variant=web-search）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+          "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -12698,22 +12736,12 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/tool-results.spec.ts",
-              "countsAsVerification": false
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/app-service-wiring.spec.ts",
-              "countsAsVerification": false
-            },
-            {
-              "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
             }
           ]
         },
@@ -12736,8 +12764,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=TOOL-RESULT, variant=result-details）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
@@ -13086,6 +13114,16 @@
           "status": "verified",
           "evidenceRefs": [
             {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/artifact-preview.spec.ts",
+              "countsAsVerification": true
+            },
+            {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-artifact-preview-readings.json",
               "countsAsVerification": true
@@ -13179,17 +13217,17 @@
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
         "applicability": "unreviewed",
         "ui": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/artifact-preview.spec.ts",
-              "countsAsVerification": false
+              "countsAsVerification": true
             },
             {
               "kind": "tracked-test",
               "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": false
+              "countsAsVerification": true
             }
           ]
         },
@@ -13212,8 +13250,8 @@
         },
         "integrationStatus": "pending",
         "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=version-failed）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
+          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
+          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
         ]
       }
     },
