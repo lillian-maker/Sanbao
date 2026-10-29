@@ -18,13 +18,34 @@ function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason:
 
 /** T09 knowledge list: `read` renders the real local bases; an empty index is its own honest
  *  phrase, not the unavailable note. `unavailable` keeps the named reason and zero rows. */
-function knowledgeBasesView(slot: DesktopReadoutKnowledge | undefined): ReactNode {
+function knowledgeBasesView(
+  slot: DesktopReadoutKnowledge | undefined,
+  options: {
+    readonly query: string
+    readonly filter: string
+    readonly workspaces: readonly KnowledgeWorkspaceOption[]
+    readonly layout: '卡片' | '列表'
+  },
+): ReactNode {
   if (slot === undefined || slot.state === 'unavailable') return notWiredNote(slot, 'knowledge-store-unavailable')
   if (slot.bases.length === 0) {
     return <div className="empty-card"><p className="page-note" role="status">暂无知识库</p></div>
   }
-  return <ul className="knowledge-bases" aria-label="知识库列表">
-    {slot.bases.map((base) => (
+  const selectedWorkspaceId = options.filter === '全部工作区'
+    ? null
+    : options.workspaces.find((workspace) => workspace.title === options.filter)?.workspaceId ?? options.filter
+  const workspaceFiltered = selectedWorkspaceId === null
+    ? slot.bases
+    : slot.bases.filter((base) => base.scope === 'user' || base.workspaceRefs.includes(selectedWorkspaceId))
+  const needle = options.query.trim().toLowerCase()
+  const visibleBases = needle === ''
+    ? workspaceFiltered
+    : workspaceFiltered.filter((base) => base.name.toLowerCase().includes(needle) || base.path.toLowerCase().includes(needle))
+  if (visibleBases.length === 0) {
+    return <div className="empty-card"><p className="page-note" role="status">{needle !== '' && workspaceFiltered.length > 0 ? '没有匹配的知识库' : '当前筛选下没有知识库'}</p></div>
+  }
+  return <ul className="knowledge-bases" aria-label="知识库列表" data-layout={options.layout}>
+    {visibleBases.map((base) => (
       <li className="knowledge-base-row" key={base.baseId} data-knowledge-base-id={base.baseId}>
         <strong className="knowledge-base-name">{base.name}</strong>
         <span className="knowledge-base-path">{base.path}</span>
@@ -185,7 +206,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           {(['卡片', '列表'] as const).map(label => <button key={label} type="button" aria-pressed={layout === label}
             className={layout === label ? 'active' : ''} onClick={() => setLayout(label)}>{label}</button>)}
         </div>
-        {knowledgeBasesView(readoutKnowledge)}
+        {knowledgeBasesView(readoutKnowledge, { query: kbQuery, filter, workspaces, layout })}
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
         {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)}
           {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /></div> : null}
@@ -377,7 +398,13 @@ export function SitesPage({ siteTemplates, onRefresh }: {
       void onRefresh().finally(() => setLoading(false))
     }
   }
-  return <section className="sites-page" aria-label="站点" data-sites-loading={loading ? 'true' : 'false'}>
+  const siteNeedle = query.trim().toLowerCase()
+  const matchedTemplates = siteTemplates !== undefined && siteTemplates.state === 'read'
+    ? (siteNeedle === ''
+      ? siteTemplates.entries
+      : siteTemplates.entries.filter((entry) => entry.name.toLowerCase().includes(siteNeedle) || entry.source.toLowerCase().includes(siteNeedle)))
+    : null
+  return <section className="sites-page" aria-label="站点" data-sites-loading={loading ? 'true' : 'false'} data-layout={layout}>
     <div className="sites-topbar">
       <div className="page-tabs sites-tabs" role="tablist" aria-label="站点视图">
         <button type="button" role="tab" aria-label="我的站点" aria-selected={view === '我的站点'} className={view === '我的站点' ? 'active' : ''}
@@ -399,8 +426,10 @@ export function SitesPage({ siteTemplates, onRefresh }: {
     {loading
       ? <div className="empty-card sites-loading" aria-busy="true"><p className="page-note" role="status">正在加载我的站点…</p></div>
       : <div className="empty-card"><p className="page-note" role="status">站点服务未接通（sites-store-unavailable）</p></div>}
-    {siteTemplates !== undefined && siteTemplates.state === 'read'
-      ? <p className="page-note sites-template-status">{`起步模板目录已读取（${String(siteTemplates.entries.length)} 项）`}</p>
+    {matchedTemplates !== null
+      ? <p className="page-note sites-template-status">{siteNeedle === ''
+        ? `起步模板目录已读取（${String(matchedTemplates.length)} 项）`
+        : `起步模板目录已读取（匹配 ${String(matchedTemplates.length)} / ${String(siteTemplates!.entries.length)} 项）`}</p>
       : null}
     {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
   </section>

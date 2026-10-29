@@ -1241,34 +1241,6 @@ function SearchPage({ navigate, restoreFocus }: { readonly navigate: (page: Page
   </section>
 }
 
-// Loop-Q R9 (OBS02/OBS03): the knowledge-centre and sites page shells. No knowledge-store,
-// Repo Wiki or sites provider exists yet, so the data area shows the named not-wired reason and
-// never an empty-list phrase — "no provider" is not "empty list". The tabs, view toggles and the
-// search input structure the page only; nothing here posts, creates or generates.
-function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason: string): ReactNode {
-  if (slot !== undefined && slot.state === 'read') return null
-  const reason = slot !== undefined && slot.state === 'unavailable' ? slot.reason : fallbackReason
-  return <div className="empty-card"><p className="page-note" role="status">{`知识库服务未接通（${reason}）`}</p></div>
-}
-
-/** T09 knowledge list: `read` renders the real local bases; an empty index is its own honest
- *  phrase, not the unavailable note. `unavailable` keeps the named reason and zero rows. */
-function knowledgeBasesView(slot: DesktopReadoutKnowledge | undefined): ReactNode {
-  if (slot === undefined || slot.state === 'unavailable') return notWiredNote(slot, 'knowledge-store-unavailable')
-  if (slot.bases.length === 0) {
-    return <div className="empty-card"><p className="page-note" role="status">暂无知识库</p></div>
-  }
-  return <ul className="knowledge-bases" aria-label="知识库列表">
-    {slot.bases.map((base) => (
-      <li className="knowledge-base-row" key={base.baseId} data-knowledge-base-id={base.baseId}>
-        <strong className="knowledge-base-name">{base.name}</strong>
-        <span className="knowledge-base-path">{base.path}</span>
-      </li>
-    ))}
-  </ul>
-}
-
-
 function UsageEntry({ page, monitor }: { readonly page?: Page; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } } } = {}): ReactNode {
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')

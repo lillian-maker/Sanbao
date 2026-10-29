@@ -186,6 +186,62 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(page.textContent).not.toContain('暂无知识库')
   })
 
+  it('ADR-0397 follow-up: filters knowledge bases by search query, workspace filter, and card/list layout toggle', async () => {
+    const bases = [
+      {
+        baseId: 'kb-1',
+        name: '工程手册',
+        scope: 'workspace',
+        workspaceRefs: ['workspace:one'],
+        documentCount: 2,
+        updatedAt: '2026-10-21T00:00:00.000Z',
+        path: '/sage/knowledge/bases/kb-1',
+      },
+      {
+        baseId: 'kb-2',
+        name: '其他工作区规范',
+        scope: 'workspace',
+        workspaceRefs: ['workspace:other'],
+        documentCount: 1,
+        updatedAt: '2026-10-21T00:00:00.000Z',
+        path: '/sage/knowledge/bases/kb-2',
+      },
+      {
+        baseId: 'kb-3',
+        name: '通用术语表',
+        scope: 'user',
+        workspaceRefs: [],
+        documentCount: 5,
+        updatedAt: '2026-10-21T00:00:00.000Z',
+        path: '/sage/knowledge/bases/kb-3',
+      },
+    ]
+    const container = await mount(async () => knowledgeSnapshot({ state: 'read', bases, repoWiki: { projects: [] } }))
+    await click(control(container, '知识中心'))
+    const page = section(container, '知识中心')
+    const list = page.querySelector('[aria-label="知识库列表"]') as HTMLElement
+    expect(list.getAttribute('data-layout')).toBe('卡片')
+    expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(3)
+
+    const tools = page.querySelector('[aria-label="知识库工具"]') as HTMLElement
+    const listBtn = [...tools.querySelectorAll('button')].find((b) => b.textContent === '列表') as HTMLElement
+    await click(listBtn)
+    expect(page.querySelector('[aria-label="知识库列表"]')?.getAttribute('data-layout')).toBe('列表')
+
+    await click(control(page, '全部工作区'))
+    const menu = page.querySelector('[aria-label="工作区筛选"]') as HTMLElement
+    await click(menu.querySelectorAll('[role="menuitemradio"]')[1] as HTMLElement)
+    expect([...page.querySelectorAll('[data-knowledge-base-id]')].map((el) => el.getAttribute('data-knowledge-base-id'))).toEqual(['kb-1', 'kb-3'])
+
+    const search = page.querySelector<HTMLInputElement>('input[aria-label="搜索知识库"]')!
+    await type(search, '工程')
+    expect([...page.querySelectorAll('[data-knowledge-base-id]')].map((el) => el.getAttribute('data-knowledge-base-id'))).toEqual(['kb-1'])
+
+    await type(search, '不存在的词')
+    expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(0)
+    expect(page.textContent).toContain('没有匹配的知识库')
+  })
+
   it('keeps the named reason and zero rows when the store is unavailable (knowledge.unavailable)', async () => {
     const container = await mount(async () => knowledgeSnapshot({ state: 'unavailable', reason: 'knowledge-store-unavailable' }))
     await click(control(container, '知识中心'))

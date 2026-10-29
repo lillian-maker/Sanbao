@@ -520,6 +520,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .knowledge-page, .sage-desktop .sites-page, .sage-desktop .automation-page, .sage-desktop .mobile-page { width: min(740px, calc(100% - 80px)); margin: 0 auto 27px; display: flex; flex-direction: column; gap: 16px; padding: 26px 0; overflow-y: auto; }
 .sage-desktop .knowledge-page h1, .sage-desktop .sites-page h1, .sage-desktop .automation-page h1, .sage-desktop .mobile-page h1 { margin: 0; font-size: 24px; font-weight: 500; }
 .sage-desktop .knowledge-bases { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .knowledge-bases[data-layout="列表"] .knowledge-base-row { flex-direction: row; align-items: center; justify-content: space-between; gap: 12px; }
 .sage-desktop .knowledge-base-row { display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-surface); }
 .sage-desktop .knowledge-base-name { font-size: 13px; font-weight: 500; color: var(--sage-ink); }
 .sage-desktop .knowledge-base-path { font-size: 11px; color: var(--sage-muted); overflow-wrap: anywhere; }

@@ -14893,6 +14893,36 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0413",
+      "title": "ADR-0413 · 知识中心与站点页惰性控件收口——搜索、工作区筛选、卡片/列表布局与死副本清理",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "KnowledgePage 的 knowledgeBasesView 接入工作区筛选、搜索查询与卡片/列表 data-layout，并在 styles.ts 补齐列表布局规则。",
+          "constraints": [
+            "workspace filter retains user-scoped bases and bases matching the selected workspaceId",
+            "search query narrows the workspace-filtered bases and distinguishes no-match from empty store"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "SitesPage 挂载 data-layout 属性并在搜索词非空时过滤已读 siteTemplates 计数。",
+          "constraints": [
+            "sites-page section carries data-layout reflecting the active layout toggle"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "删除 page.tsx 中未被引用的 notWiredNote 与 knowledgeBasesView 重复定义，保留 observed-pages.tsx 为唯一实现家。",
+          "constraints": [
+            "knowledgeBasesView has a single definition in observed-pages.tsx"
+          ]
+        }
+      ]
     }
   ]
 }
