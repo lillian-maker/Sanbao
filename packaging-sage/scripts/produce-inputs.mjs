@@ -528,6 +528,54 @@ async function produce() {
     }
     const mismatch = recordingModule.compareArtifactSetDigest(materialized.artifactSetDigest, recorded)
     if (mismatch !== null) throw new Error(mismatch)
+    const recordedOverlayAndCapability = recordingModule.readRecordedOverlayAndCapabilityFacts((relPath) => {
+      try {
+        return readFileSync(join(repoRoot, relPath), 'utf8')
+      } catch {
+        return null
+      }
+    })
+    if (recordedOverlayAndCapability === undefined) {
+      throw new Error(
+        'the compatibility recording is missing overlayPolicyDigest, capabilities, or observedAt',
+      )
+    }
+    const providerModule = await import(
+      pathToFileURL(join(shellRoot, 'lib', 'main', 'runtime-inventory-provider.js')).href
+    )
+    const publicationModule = await import(
+      pathToFileURL(join(shellRoot, 'lib', 'main', 'publication-bundle.js')).href
+    )
+    const registryModule = await import(
+      pathToFileURL(join(shellRoot, 'lib', 'security', 'capability-registry.js')).href
+    )
+    const layoutModule = await import(
+      pathToFileURL(join(shellRoot, 'lib', 'profile', 'layout.js')).href
+    )
+    const overlayBytes = readFileSync(layoutModule.overlayPath(materialized.profileDir))
+    const localPatchPath = join(materializeRoot, 'cordis.local.patch.yml')
+    const localPatchBytes = existsSync(localPatchPath) ? readFileSync(localPatchPath) : undefined
+    const overlayPolicyDigest = providerModule.computeOverlayPolicyDigest(overlayBytes, localPatchBytes)
+    const registryLoad = publicationModule.loadSessionPromptCapabilityRegistry()
+    if (!registryLoad.ok) {
+      throw new Error(`capability registry publication unreadable: ${registryLoad.reason}`)
+    }
+    const parsedSnapshot = registryModule.parseCapabilityRegistrySnapshot({
+      ...registryLoad.snapshotBody,
+      snapshotId: registryLoad.snapshotId,
+    })
+    if (!parsedSnapshot.ok) {
+      throw new Error(`capability registry publication does not re-parse: ${parsedSnapshot.code}`)
+    }
+    const currentCapabilities = providerModule.buildCapabilityDescriptors(
+      parsedSnapshot.value,
+      recordedOverlayAndCapability.observedAt,
+    )
+    const overlayCapabilityMismatch = recordingModule.compareOverlayAndCapabilityFacts(
+      { overlayPolicyDigest, capabilities: currentCapabilities },
+      recordedOverlayAndCapability,
+    )
+    if (overlayCapabilityMismatch !== null) throw new Error(overlayCapabilityMismatch)
     assertNotInterrupted()
     const active = await pathsModule.readActiveProfile(paths)
     if (active === null || active.generation !== materialized.generation

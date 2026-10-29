@@ -9,10 +9,22 @@ import { describe, expect, it } from 'vitest'
 import {
   REOBSERVATION_FIXTURE_REL_PATH,
   compareArtifactSetDigest,
+  compareOverlayAndCapabilityFacts,
   readRecordedArtifactSetDigest,
+  readRecordedOverlayAndCapabilityFacts,
 } from '../src/profile/artifact-set-recording.js'
+import { HOST_CONFIG_FILE } from '../src/profile/layout.js'
 import { readActiveProfile, resolveSagePaths } from '../src/profile/paths.js'
 import { inspectInstalledArtifactSet, RUNTIME_ARTIFACT_ATTESTATION_FILE } from '../src/profile/runtime-artifact-attestation.js'
+import {
+  buildCapabilityDescriptors,
+  computeHarnessContractDigest,
+  computeLaunchPolicyDigest,
+  computeOverlayPolicyDigest,
+  computeProtocolContractDigest,
+} from '../src/main/runtime-inventory-provider.js'
+import { loadSessionPromptCapabilityRegistry } from '../src/main/publication-bundle.js'
+import { parseCapabilityRegistrySnapshot } from '../src/security/capability-registry.js'
 import { buildProductionLibrary } from './support/build-production-library.js'
 
 /**
@@ -147,5 +159,53 @@ describe('the shipped artifact-set recording', () => {
     const packaged = { artifactSetDigest: digest, expectedFrom: 'test' }
     const preFixDevRoot = 'sha256:3520888f787e3ca6bc5dd8b7072cb9d13bcd71e49de5f9432b284613831909b9'
     expect(compareArtifactSetDigest(preFixDevRoot, packaged)).not.toBeNull()
+  })
+
+  it('verifies offline overlay policy, capability face, and static contract digests against the shipped recording (P1-T36 / P1-T38)', () => {
+    const rawRecording = readFileSync(join(REPO_ROOT, REOBSERVATION_FIXTURE_REL_PATH), 'utf8')
+    const parsedRecording = JSON.parse(rawRecording) as {
+      descriptor: {
+        protocolContractDigest: string
+        launchPolicyDigest: string
+        overlayPolicyDigest: string
+        harness: { contractDigest: string }
+        capabilities: unknown[]
+      }
+    }
+    expect(computeProtocolContractDigest()).toBe(parsedRecording.descriptor.protocolContractDigest)
+    expect(computeLaunchPolicyDigest()).toBe(parsedRecording.descriptor.launchPolicyDigest)
+    expect(computeHarnessContractDigest()).toBe(parsedRecording.descriptor.harness.contractDigest)
+
+    const recorded = readRecordedOverlayAndCapabilityFacts((path) =>
+      path === REOBSERVATION_FIXTURE_REL_PATH ? rawRecording : null)
+    expect(recorded).toBeDefined()
+    if (recorded === undefined) throw new Error('expected valid overlay/capability recording')
+
+    const overlayBytes = readFileSync(join(SHELL_ROOT, HOST_CONFIG_FILE))
+    const overlayPolicyDigest = computeOverlayPolicyDigest(overlayBytes, undefined)
+    expect(overlayPolicyDigest).toBe(recorded.overlayPolicyDigest)
+
+    const registryLoad = loadSessionPromptCapabilityRegistry()
+    expect(registryLoad.ok).toBe(true)
+    if (!registryLoad.ok) throw new Error('expected readable capability registry publication')
+    const parsedSnapshot = parseCapabilityRegistrySnapshot({
+      ...registryLoad.snapshotBody,
+      snapshotId: registryLoad.snapshotId,
+    })
+    expect(parsedSnapshot.ok).toBe(true)
+    if (!parsedSnapshot.ok) throw new Error('expected valid capability registry snapshot')
+    const capabilities = buildCapabilityDescriptors(parsedSnapshot.value, recorded.observedAt)
+
+    expect(compareOverlayAndCapabilityFacts({ overlayPolicyDigest, capabilities }, recorded)).toBeNull()
+
+    const driftedOverlay = computeOverlayPolicyDigest(Buffer.from('# drifted overlay\n'), undefined)
+    const overlayError = compareOverlayAndCapabilityFacts({ overlayPolicyDigest: driftedOverlay, capabilities }, recorded)
+    expect(overlayError).toContain('OVERLAY STALE:')
+
+    const capabilityError = compareOverlayAndCapabilityFacts({ overlayPolicyDigest, capabilities: [] }, recorded)
+    expect(capabilityError).toContain('CAPABILITY STALE:')
+
+    expect(readRecordedOverlayAndCapabilityFacts(() => null)).toBeUndefined()
+    expect(readRecordedOverlayAndCapabilityFacts(() => JSON.stringify({ descriptor: {}, evidence: {} }))).toBeUndefined()
   })
 })

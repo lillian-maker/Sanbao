@@ -159,7 +159,7 @@ function freezeDeep<T>(value: T): T {
 // The four top-level policy documents are defined by WT-02C.2E.2; their canonical key
 // order and literal values are frozen by hand-written goldens in the provider spec.
 
-function computeProtocolContractDigest(): string {
+export function computeProtocolContractDigest(): string {
   return sha256ContentDigest(JSON.stringify({
     kind: 'sage.host-protocol-contract.v1',
     protocolVersion: SHELL_HOST_PROTOCOL_VERSION,
@@ -169,7 +169,7 @@ function computeProtocolContractDigest(): string {
   }))
 }
 
-function computeLaunchPolicyDigest(): string {
+export function computeLaunchPolicyDigest(): string {
   return sha256ContentDigest(JSON.stringify({
     kind: 'sage.host-launch-policy.v1',
     argvPolicy: '[]',
@@ -185,7 +185,7 @@ function computeLaunchPolicyDigest(): string {
   }))
 }
 
-function computeOverlayPolicyDigest(overlayBytes: Buffer, localPatchBytes: Buffer | undefined): string {
+export function computeOverlayPolicyDigest(overlayBytes: Buffer, localPatchBytes: Buffer | undefined): string {
   return sha256ContentDigest(JSON.stringify({
     kind: 'sage.shell-overlay-policy.v1',
     rootConfig: ROOT_CONFIG_CONTENT,
@@ -194,7 +194,7 @@ function computeOverlayPolicyDigest(overlayBytes: Buffer, localPatchBytes: Buffe
   }))
 }
 
-function computeHarnessContractDigest(): string {
+export function computeHarnessContractDigest(): string {
   return sha256ContentDigest(JSON.stringify({
     kind: 'sage.harness-boot-contract.v1',
     label: SHELL_LABEL,
@@ -334,7 +334,7 @@ function isImmutableVersionV2(value: string): boolean {
 }
 
 /** Approved entries that are effective at the projection instant become V2 capabilities. */
-function buildCapabilityDescriptors(
+export function buildCapabilityDescriptors(
   snapshot: CapabilityRegistrySnapshotV1,
   observedAt: string,
 ): readonly RuntimeCapabilityDescriptorV2[] {

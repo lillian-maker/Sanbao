@@ -80,3 +80,74 @@ export function compareArtifactSetDigest(
     'Re-record and re-publish per ADR-0326 before treating this build as shippable.',
   ].join('\n')
 }
+
+export interface RecordedOverlayAndCapabilityFacts {
+  readonly overlayPolicyDigest: string
+  readonly capabilities: readonly unknown[]
+  readonly observedAt: string
+  readonly expectedFrom: string
+}
+
+export function readRecordedOverlayAndCapabilityFacts(
+  readFile: (path: string) => string | null,
+): RecordedOverlayAndCapabilityFacts | undefined {
+  const text = readFile(REOBSERVATION_FIXTURE_REL_PATH)
+  if (text === null || text === '') return undefined
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return undefined
+  }
+  if (parsed === null || typeof parsed !== 'object') return undefined
+  const descriptor = (parsed as { descriptor?: unknown }).descriptor
+  const evidence = (parsed as { evidence?: unknown }).evidence
+  if (descriptor === null || typeof descriptor !== 'object' || evidence === null || typeof evidence !== 'object') {
+    return undefined
+  }
+  const overlayPolicyDigest = (descriptor as { overlayPolicyDigest?: unknown }).overlayPolicyDigest
+  const capabilities = (descriptor as { capabilities?: unknown }).capabilities
+  const observedAt = (evidence as { observedAt?: unknown }).observedAt
+  if (
+    typeof overlayPolicyDigest !== 'string'
+    || !/^sha256:[0-9a-f]{64}$/u.test(overlayPolicyDigest)
+    || !Array.isArray(capabilities)
+    || typeof observedAt !== 'string'
+    || observedAt.trim() === ''
+    || Number.isNaN(Date.parse(observedAt))
+  ) {
+    return undefined
+  }
+  return {
+    overlayPolicyDigest,
+    capabilities,
+    observedAt,
+    expectedFrom: REOBSERVATION_FIXTURE_REL_PATH,
+  }
+}
+
+export function compareOverlayAndCapabilityFacts(
+  observed: {
+    readonly overlayPolicyDigest: string
+    readonly capabilities: readonly unknown[]
+  },
+  recorded: RecordedOverlayAndCapabilityFacts,
+): string | null {
+  if (observed.overlayPolicyDigest !== recorded.overlayPolicyDigest) {
+    return [
+      `OVERLAY STALE: computed overlayPolicyDigest=${observed.overlayPolicyDigest} recorded=${recorded.overlayPolicyDigest}.`,
+      `  recorded in: ${recorded.expectedFrom}`,
+      'Re-publish via ADR-0326 D3; the target semantic half would not match.',
+    ].join('\n')
+  }
+  const computedFace = JSON.stringify(observed.capabilities)
+  const recordedFace = JSON.stringify(recorded.capabilities)
+  if (computedFace !== recordedFace) {
+    return [
+      `CAPABILITY STALE: computed face=${computedFace} recorded=${recordedFace}.`,
+      `  recorded in: ${recorded.expectedFrom}`,
+      'Re-publish via ADR-0326 D3; the descriptor capability face would not match.',
+    ].join('\n')
+  }
+  return null
+}

@@ -15062,6 +15062,28 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0420",
+      "title": "ADR-0420 · 装配过期门禁扩展：`overlay` 与 `capability` 面离线对账（P1-T36 / P1-T38）",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "runtime-inventory-provider.ts 导出 computeProtocolContractDigest、computeLaunchPolicyDigest、computeOverlayPolicyDigest、computeHarnessContractDigest 与 buildCapabilityDescriptors 五个纯函数。",
+          "constraints": [
+            "offline staleness checks reuse the exact digest and capability-projection functions from runtime-inventory-provider.ts"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "artifact-set-recording.ts 与 produce-inputs.mjs 在 artifactSetDigest 之外同步核对 overlayPolicyDigest 与 capabilities，失配时以 OVERLAY STALE 或 CAPABILITY STALE 拒绝。",
+          "constraints": [
+            "produce-inputs.mjs and artifact-set-recording.spec.ts verify overlayPolicyDigest and capabilities against reobs-runtime-inventory.json"
+          ]
+        }
+      ]
     }
   ]
 }
