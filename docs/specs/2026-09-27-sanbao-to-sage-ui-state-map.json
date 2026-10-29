@@ -121,8 +121,8 @@
         "verified": 161
       },
       "hostIntegration": {
-        "not-applicable": 164,
-        "pending": 56,
+        "not-applicable": 165,
+        "pending": 55,
         "verified": 17
       },
       "electronAcceptance": {
@@ -132,13 +132,13 @@
       },
       "visualAcceptance": {
         "not-applicable": 10,
-        "pending": 56,
-        "verified": 171
+        "pending": 55,
+        "verified": 172
       },
       "integration": {
-        "integrated": 171,
+        "integrated": 172,
         "not-applicable": 10,
-        "pending": 56
+        "pending": 55
       }
     }
   },
@@ -8515,7 +8515,9 @@
           ]
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0408.md",
+          "notApplicableRationale": "事项重命名只写并回读 Sage 自有密封草案存储（DraftStore.renameConvertedMatter），交付路径不触发任何 Host/capability 调用。",
           "evidenceRefs": []
         },
         "electronAcceptance": {
@@ -8529,19 +8531,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-o04-rename-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-o04-rename-and-session-drawers.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "本机事项重命名已接通并完成真机取证（ADR-0408）：POST /.sage/matter-admin 返回 200 renamed，requested 与磁盘回读 effective 均为「季度经营复盘（已重命名）」，matterList 标题同步更新。证据见 docs/notes/implemented/surface/evidence/2026-10-28-o04-rename-readings.json 与截图 2026-10-28-o04-rename.png，等待 owner 视觉签字。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {

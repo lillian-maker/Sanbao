@@ -30,4 +30,8 @@ description: O04 事项重命名本机托管裁决回读闭环与主会话页次
 ## Consequences
 
 - 真机验证通过：`POST /.sage/matter-admin` `{ action: 'rename', matterRef, title: '  季度经营复盘（已重命名）  ' }` 返回 `200` + `state: 'renamed'`，`requested` 与 `effective` 均为 `'季度经营复盘（已重命名）'`，`matterList.items[0].title` 同步更新。
-- `QDR.O04.admin.rename` 从 `blocked` 转为证据齐备待 owner 签字，全矩阵 `blocked` 清零（`1 -> 0`）。
+- `QDR.O04.admin.rename` 解除阻塞并完成真机取证，全矩阵 `blocked` 清零（`1 -> 0`）。
+
+## owner 签字
+
+owner 于 2026-10-28 确认真机截图与读数证据（「1. 签字通过 O04；」），`QDR.O04.admin.rename` 转 `integrated`（`172 / 172`）。

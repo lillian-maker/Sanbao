@@ -242,6 +242,10 @@ const INTEGRATED_BASELINE = [
   // (docs/notes/implemented/surface/evidence/2026-10-28-artifact-preview-readings.json).
   'QDR.S13.preview.unavailable',
   'QDR.A05.artifact.version-failed',
+  // 2026-10-28: owner signed QDR.O04.admin.rename after ADR-0408 wired the local sealed draft
+  // custodian renameConvertedMatter port with disk read-back
+  // (docs/notes/implemented/surface/evidence/2026-10-28-o04-rename-readings.json).
+  'QDR.O04.admin.rename',
 ]
 
 test('tracked baseline is exactly 237 rows and the only integrated rows are the ones with an owner signoff', () => {
