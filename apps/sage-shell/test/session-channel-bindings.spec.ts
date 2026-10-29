@@ -351,4 +351,24 @@ describe('corrupt session bindings fail closed without replacing another matter 
     expect(calls.filter((endpoint) => endpoint === 'session/create')).toHaveLength(1)
     expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ 'matter:third': 'session:new' })
   })
+
+  it('refuses to write a single-entry bindings file when an existing bindings.json vanishes during session/create', async () => {
+    const { file, calls, channel } = await fixture(() => {
+      rmSync(file, { force: true })
+    })
+    writeFileSync(file, JSON.stringify({ 'matter:existing': 'session:existing' }), { mode: 0o600 })
+    const outcome = await channel.send({ matterRef: 'matter:new', workspaceRoot: '/workspace', text: '测试' })
+    expect(outcome).toEqual({ state: 'unknown', code: 'session-binding-outcome-unknown' })
+    expect(calls).toEqual(['session/create'])
+    expect(existsSync(file)).toBe(false)
+  })
+
+  it('adopts a binding that landed on disk during session/create instead of overwriting it', async () => {
+    const { file, channel } = await fixture(() => {
+      writeFileSync(file, JSON.stringify({ 'matter:race': 'session:winner' }), { mode: 0o600 })
+    })
+    const outcome = await channel.send({ matterRef: 'matter:race', workspaceRoot: '/workspace', text: '测试' })
+    expect(outcome).toMatchObject({ state: 'accepted', sessionId: 'session:winner' })
+    expect(JSON.parse(readFileSync(file, 'utf8'))).toEqual({ 'matter:race': 'session:winner' })
+  })
 })

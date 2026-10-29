@@ -14947,6 +14947,29 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0415",
+      "title": "ADR-0415 · 会话创建窗口内绑定表消失防护与设计判者备份冲突锁",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "session-channel.ts 的 writeBinding 在 requireExistingFile 为真且重读发现 bindings.json 消失时拒绝写入，并在重读发现同事项已有绑定时直接采纳既有 sessionId。",
+          "constraints": [
+            "external deletion of bindings.json during session/create never writes a truncated single-entry file",
+            "an existing on-disk binding for matterRef discovered during writeBinding is preserved and adopted"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "scripts/design-loop/verify_ticket.mjs 在 .judge-bak 备份文件已存在时拒绝执行突变，保留备份与源文件原状。",
+          "constraints": [
+            "existing .judge-bak file is never overwritten by verify_ticket.mjs"
+          ]
+        }
+      ]
     }
   ]
 }

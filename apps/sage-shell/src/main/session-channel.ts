@@ -715,7 +715,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
   let lastTranscript: { matterRef: string, rows: readonly SessionChannelEntry[] } | null = null
   // ADR-0314: the latest read's tool-result declarations, keyed by matter (mirrors lastTranscript).
   let lastToolResults: { readonly matterRef: string, readonly declarations: readonly unknown[] } | null = null
-  type BindingReadResult = { readonly ok: true, readonly bindings: Record<string, string> }
+  type BindingReadResult = { readonly ok: true, readonly bindings: Record<string, string>, readonly hadFile: boolean }
     | { readonly ok: false, readonly code: 'session-bindings-unreadable' | 'session-bindings-archive-failed' }
   const readBindings = (): BindingReadResult => {
     // ADR-0392 D7: the read itself is one shared home (session-bindings.ts). This store is the
@@ -723,20 +723,32 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
     // exactly once before the write path may replace the table. The eight read-only consumers
     // pass no archive option and touch nothing.
     const read = readSessionBindings({ bindingsFile: deps.bindingsFile, archive: { now: deps.now } })
-    if (read.state === 'read') return { ok: true, bindings: read.bindings }
-    if (read.state === 'absent') return { ok: true, bindings: {} }
+    if (read.state === 'read') return { ok: true, bindings: read.bindings, hadFile: true }
+    if (read.state === 'absent') return { ok: true, bindings: {}, hadFile: false }
     return { ok: false, code: read.code }
   }
-  const writeBinding = (matterRef: string, sessionId: string): BindingReadResult => {
+  const writeBinding = (
+    matterRef: string,
+    sessionId: string,
+    options?: { readonly requireExistingFile?: boolean },
+  ): { readonly ok: true, readonly bindings: Record<string, string>, readonly sessionId: string }
+    | { readonly ok: false, readonly code: 'session-bindings-unreadable' | 'session-bindings-archive-failed' } => {
     const result = readBindings()
     if (!result.ok) return result
+    if (options?.requireExistingFile === true && !result.hadFile) {
+      return { ok: false, code: 'session-bindings-unreadable' }
+    }
+    const existing = result.bindings[matterRef]
+    if (existing !== undefined) {
+      return { ok: true, bindings: result.bindings, sessionId: existing }
+    }
     const bindings = { ...result.bindings, [matterRef]: sessionId }
     mkdirSync(dirname(deps.bindingsFile), { recursive: true, mode: 0o700 })
     const temporary = `${deps.bindingsFile}.${randomUUID()}.tmp`
     try {
       writeFileSync(temporary, JSON.stringify(bindings, null, 2), { mode: 0o600, flag: 'wx' })
       renameSync(temporary, deps.bindingsFile)
-      return { ok: true, bindings }
+      return { ok: true, bindings, sessionId }
     } finally {
       rmSync(temporary, { force: true })
     }
@@ -796,7 +808,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       if (retried.ok) {
         unrecordedSessionIds.delete(matterRef)
         unrecordedSessions.delete(matterRef)
-        return { ok: true, sessionId: known }
+        return { ok: true, sessionId: retried.sessionId }
       }
       return { ok: false, code: 'session-binding-outcome-unknown' }
     }
@@ -813,7 +825,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       : undefined
     if (sessionId === undefined) return { ok: false, code: 'bridge-answer-unrecognised' }
     try {
-      const written = writeBinding(matterRef, sessionId)
+      const written = writeBinding(matterRef, sessionId, { requireExistingFile: read.hadFile })
       if (!written.ok) {
         // Keep the id: the Host made this session and it is the one this matter must keep using.
         // Dropping it is what forced a wrong "we lost track" answer on every later send.
@@ -821,12 +833,12 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         unrecordedSessions.add(matterRef)
         return { ok: false, code: 'session-binding-outcome-unknown' }
       }
+      return { ok: true, sessionId: written.sessionId }
     } catch {
       unrecordedSessionIds.set(matterRef, sessionId)
       unrecordedSessions.add(matterRef)
       return { ok: false, code: 'session-binding-outcome-unknown' }
     }
-    return { ok: true, sessionId }
   }
 
   return {

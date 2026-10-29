@@ -514,6 +514,30 @@ test('judge：变异目标是本票 spec 时直接判红，不执行突变', () 
   assert.match(row.detail, /本票 spec/u)
 })
 
+test('judge：当 .judge-bak 已存在时拒绝覆盖源文件与备份（防并发或上次异常残留被突变体覆盖）', () => {
+  const shell = SHELL
+  const target = `${shell}/src/main/x.ts`
+  const backup = `${target}.judge-bak`
+  const fs = memoryFs({
+    files: {
+      [`${shell}/${SPEC}`]: 'test',
+      [target]: 'const guard = true',
+      [backup]: 'const guard = "original-before-crash"',
+    },
+    dirs: [shell],
+  })
+  const result = judge(judgeInput({
+    argv: ['--specs', SPEC, '--mutate', 'src/main/x.ts:::guard:::noop'],
+    run: greenRun(),
+    fs,
+  }))
+  const row = result.mutationResults[0]
+  assert.equal(row.ok, false)
+  assert.match(row.detail, /\.judge-bak 已存在/u)
+  assert.equal(fs.readFileSync(backup), 'const guard = "original-before-crash"')
+  assert.equal(fs.readFileSync(target), 'const guard = true')
+})
+
 // ── 默认仓根的回归守卫（ADR-0394 的原始缺陷）──────────────────────
 
 test('defaultRepoRoot：从任意 cwd 出发都解析到真实仓根，不含机器绝对路径', () => {

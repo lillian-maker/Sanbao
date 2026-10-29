@@ -321,6 +321,10 @@ export function judge({ argv, run, fs, repoRoot, cwd = process.cwd() }) {
       continue
     }
     const backup = `${target}.judge-bak`
+    if (fs.existsSync(backup)) {
+      mutationResults.push({ label, ok: false, detail: '备份文件 .judge-bak 已存在（并发判者或上次未还原），拒绝覆盖源文件' })
+      continue
+    }
     let restored = true
     try {
       fs.writeFileSync(backup, original)
