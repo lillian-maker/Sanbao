@@ -13,6 +13,7 @@ import {
   type SagePaths,
 } from './paths.js'
 import { verifyRuntimeArtifactAttestation } from './runtime-artifact-attestation.js'
+import { readTrialRootMarker, TRIAL_ROOT_MARKER_FILE } from '../main/trial-root-marker.js'
 
 export const BUNDLED_PROFILE_TEMPLATE_MANIFEST = 'template-manifest.json'
 export const BUNDLED_PROFILE_TEMPLATE_PROFILE_DIR = 'profile'
@@ -154,6 +155,12 @@ const TOLERATED_ROOT_NAMES = new Set([
 export function assertBundledProfileAdmissibleSync(paths: SagePaths): void {
   const expected = expectedEmptyDirectories(paths)
   const opaque = relative(paths.root, paths.electronDir)
+  // TRT-4 (#2): trial mode claims the root (`trial-root.json` + `trial-organization-policy.json`)
+  // before `installBundledProfileTemplate` runs so an interrupted first-run install still leaves
+  // the root marked as trial rather than looking like a production root on the next launch. A
+  // production launch with `trial-root.json` was already refused by `decideTrialRoot` before
+  // reaching admission.
+  const trialClaimed = readTrialRootMarker(paths.root).state === 'trial'
   const visit = (directory: string): void => {
     const atRoot = relative(paths.root, directory) === ''
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
@@ -162,6 +169,15 @@ export function assertBundledProfileAdmissibleSync(paths: SagePaths): void {
       if (portable === opaque) continue
       if (TOLERATED_JUNK_NAMES.has(entry.name)) continue
       if (atRoot && TOLERATED_ROOT_NAMES.has(entry.name)) continue
+      if (
+        atRoot
+        && trialClaimed
+        && !entry.isSymbolicLink()
+        && entry.isFile()
+        && (entry.name === TRIAL_ROOT_MARKER_FILE || path === paths.trialOrganizationPolicyFile)
+      ) {
+        continue
+      }
       if (!isInside(paths.root, path) || entry.isSymbolicLink() || !entry.isDirectory() || !expected.has(portable)) {
         throw new Error('sage shell: refusing bundled profile install because the Sage data root is not pristine')
       }

@@ -214,4 +214,44 @@ describe('side chats fork the main session and stay separate (US-102~104)', () =
     expect(second.instance.list('receipt:1').items[0]).toMatchObject({ sessionId: 'session-child-1', execution: 'not-read' })
     expect(readFileSync(file, 'utf8')).toContain('session-child-1')
   })
+
+  it('ADR-0392 D1: rejects invalid UTF-8 bytes even when UTF-8 replacement would parse as JSON, preserving the file byte-for-byte', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-side-utf8-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const file = join(dir, 'side-chats.json')
+    // Valid JSON structure except the matter key contains raw 0xff, which `readFileSync(file, 'utf8')`
+    // would turn into U+FFFD and parse as valid JSON, overwriting the file on the next `create()`.
+    const invalidUtf8 = Buffer.concat([
+      Buffer.from('{"matter-', 'utf8'),
+      Buffer.from([0xff]),
+      Buffer.from('":[{"sideChatId":"side-1","sessionId":"s-1","atSeq":null,"createdAt":"2026-10-02T12:00:00.000Z"}]}', 'utf8'),
+    ])
+    writeFileSync(file, invalidUtf8)
+    const instance = store(forkOk, { file }).instance
+    expect(instance.list('receipt:1')).toEqual({
+      state: 'unavailable',
+      code: 'side-chat-store-unreadable',
+      items: [],
+    })
+    await expect(instance.create('receipt:1')).resolves.toEqual({
+      state: 'refused',
+      code: 'side-chat-store-unreadable',
+    })
+    expect(readFileSync(file).equals(invalidUtf8)).toBe(true)
+  })
+
+  it('ADR-0392 D2: refuses to overwrite a file that became corrupt after the store already loaded a record', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-side-midcorrupt-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const file = join(dir, 'side-chats.json')
+    const { instance } = store(forkOk, { file })
+    await expect(instance.create('receipt:1')).resolves.toMatchObject({ state: 'created' })
+    const corruptBytes = Buffer.from('{corrupt-after-first-create', 'utf8')
+    writeFileSync(file, corruptBytes)
+    await expect(instance.create('receipt:1')).resolves.toEqual({
+      state: 'refused',
+      code: 'side-chat-store-unreadable',
+    })
+    expect(readFileSync(file).equals(corruptBytes)).toBe(true)
+  })
 })

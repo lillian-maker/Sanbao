@@ -174,11 +174,41 @@ function toSageViewState(snapshot: ShellHostRuntimeSnapshot): SageViewState {
   return { status: 'unavailable', message: snapshot.reason, retryable: snapshot.reason !== 'stopped' }
 }
 
+/** TRT-4 (#2/#3/#5/#8): claim the trial root and provision its policy before any profile
+ *  install or Host startup. `prepareTrialRoot` validates both policy paths before writing the
+ *  marker, and writes the marker before renaming a legacy policy, so a refused launch leaves the
+ *  root unmarked and an interrupted launch never leaves a profile or policy without the marker. */
+function claimAndProvisionTrialRootSync(paths: SagePaths, startedAt: Date): void {
+  const template = readTrialPolicyTemplate(trialPolicyTemplatePath({
+    isPackaged: app.isPackaged,
+    resourcesPath: process.resourcesPath,
+    // ESM (package.json: "type": "module"): __dirname does not exist. Resolve from the
+    // module URL, same convention as sanbao-surface-root.ts:21.
+    shellRoot: fileURLToPath(new URL('../..', import.meta.url)),
+  }))
+  const prepared = prepareTrialRoot({ paths, template, now: startedAt })
+  if (prepared.state === 'refused') {
+    throw new Error(`sage shell: trial mode refused — ${prepared.reason}`)
+  }
+  const provisioned = provisionTrialPolicy({ paths, template, now: startedAt })
+  if (provisioned.state === 'refused') {
+    throw new Error(
+      `sage shell: trial mode refused — ${paths.trialOrganizationPolicyFile} already holds a policy `
+      + 'this seam did not write',
+    )
+  }
+}
+
 async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   // ADR-0371 D3: trial mode reads and writes its own policy file. Every port below takes this
   // one value, so a trial launch and a production launch can never read each other's policy —
   // the residual defect was exactly that they both read `organizationPolicyFile`.
   const activePolicyPath = trialScope.mode === 'active' ? paths.trialOrganizationPolicyFile : paths.organizationPolicyFile
+  const trialStartedAt = new Date()
+  if (trialScope.mode === 'active') {
+    // TRT-4 (#8): ensure the root is claimed and policy-validated before `host.start()`.
+    claimAndProvisionTrialRootSync(paths, trialStartedAt)
+  }
   const activeProfile = await readActiveProfile(paths)
   if (activeProfile === null) {
     throw new Error('sage shell: no active Sage profile — run pnpm run materialize before launching')
@@ -1303,37 +1333,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   // WT-02B.2C: the identity registry mints runtime-only internal handles for verified
   // (issuer, subject); handles never persist and never reach renderer/Host/logs.
   const vault = createTokenVault({ mintSessionRef: () => randomBytes(32).toString('base64url') })
-  // ADR-0371 D2/D3: trial scope signs this same vault in with synthetic, non-secret facts and
-  // provisions a generated policy. Both go through the ordinary paths — the freshness gate still
-  // evaluates the window, and the policy loader still parses and window-checks the file.
+  // ADR-0371 D2/D3: trial scope signs this same vault in with synthetic, non-secret facts; the
+  // root claim and policy provisioning already ran before `host.start()` (TRT-4).
   if (trialScope.mode === 'active') {
-    const startedAt = new Date()
-    const template = readTrialPolicyTemplate(trialPolicyTemplatePath({
-      isPackaged: app.isPackaged,
-      resourcesPath: process.resourcesPath,
-      // ESM (package.json: "type": "module"): __dirname does not exist. Resolve from the
-      // module URL, same convention as sanbao-surface-root.ts:21.
-      shellRoot: fileURLToPath(new URL('../..', import.meta.url)),
-    }))
-    // ADR-0371 D3: claim the root before provisioning. Migration renames a legacy trial policy
-    // out of the production path exactly once; the marker records that this root is trial-owned
-    // so a later production launch refuses it instead of inheriting trial grants.
-    const prepared = prepareTrialRoot({ paths, template, now: startedAt })
-    if (prepared.state === 'refused') {
-      throw new Error(`sage shell: trial mode refused — ${prepared.reason}`)
-    }
-    const provisioned = provisionTrialPolicy({ paths, template, now: startedAt })
-    if (provisioned.state === 'refused') {
-      // A foreign policy is already in this root. Continuing would govern the run with a file
-      // nobody authored for trial mode — refuse before the vault is touched.
-      throw new Error(
-        `sage shell: trial mode refused — ${paths.trialOrganizationPolicyFile} already holds a policy `
-        + 'this seam did not write',
-      )
-    }
     const flow = vault.beginPending()
     if (flow !== null) {
-      const facts = trialSessionFacts(startedAt)
+      const facts = trialSessionFacts(trialStartedAt)
       vault.signIn(flow, {
         accessToken: '',
         idToken: '',
@@ -1978,6 +1983,13 @@ async function bootstrap(): Promise<void> {
   // every Sage-owned path stays strict. A valid existing pointer skips admission entirely.
   if (app.isPackaged && !existsSync(paths.activeProfileFile)) {
     assertBundledProfileAdmissibleSync(paths)
+  }
+  // TRT-4 (#2/#5): claim the trial root after pristine admission and BEFORE bundled profile
+  // installation so an interrupted install leaves `trial-root.json` on disk (preventing the next
+  // trial launch from misclassifying its own partial root as `production-root-detected`) and a
+  // foreign/expired policy refuses before any profile install or Host start.
+  if (trialScope.mode === 'active') {
+    claimAndProvisionTrialRootSync(paths, new Date())
   }
   // A packaged first launch cannot depend on pnpm or the network. The build-time materialized,
   // app-signature-covered template is admitted only into a completely pristine Sage root; an

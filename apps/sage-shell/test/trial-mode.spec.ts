@@ -32,6 +32,7 @@ import {
   TRIAL_ROOT_MARKER_FILE,
   TRIAL_ROOT_MARKER_SCHEMA,
   readTrialRootMarker,
+  writeTrialRootMarker,
 } from '../src/main/trial-root-marker.js'
 
 const created: string[] = []
@@ -676,5 +677,56 @@ describe('a legacy trial policy migrates out of the production path', () => {
       .toEqual({ state: 'refused', reason: 'foreign-policy-present' })
     expect(readTrialRootMarker(root).state).toBe('absent')
     expect(existsSync(paths.trialOrganizationPolicyFile)).toBe(false)
+  })
+
+  it('TRT-4 (#5/#8): refuses a standalone foreign or expired trialOrganizationPolicyFile BEFORE writing the marker', () => {
+    const root = temporaryRoot()
+    const paths = trialPaths(root)
+    // Foreign identity at trialOrganizationPolicyFile alone (no organizationPolicyFile):
+    // prepareTrialRoot must refuse before writing trial-root.json so the root is not branded as trial.
+    writeFileSync(paths.trialOrganizationPolicyFile, JSON.stringify({
+      ...buildTrialPolicy(template(), new Date('2026-10-18T00:00:00.000Z')),
+      policy: { identity: 'urn:sage:issuer-identity:foreign', version: '1' },
+    }))
+    expect(prepareTrialRoot({ paths, template: template(), now: new Date('2026-10-18T02:00:00.000Z') }))
+      .toEqual({ state: 'refused', reason: 'foreign-policy-present' })
+    expect(readTrialRootMarker(root).state).toBe('absent')
+
+    // Expired trial policy at trialOrganizationPolicyFile alone: also refuses before writing marker.
+    writeFileSync(paths.trialOrganizationPolicyFile, JSON.stringify(
+      buildTrialPolicy(template(), new Date('2026-09-01T00:00:00.000Z')),
+    ))
+    expect(prepareTrialRoot({ paths, template: template(), now: new Date('2026-10-18T02:00:00.000Z') }))
+      .toEqual({ state: 'refused', reason: 'trial-policy-expired' })
+    expect(readTrialRootMarker(root).state).toBe('absent')
+  })
+
+  it('TRT-4 (#3): writes marker before renaming legacy policy and resumes if interrupted between marker write and rename', () => {
+    const root = temporaryRoot()
+    const paths = trialPaths(root)
+    // Simulate a crash immediately after writeTrialRootMarker and before renameSync completed:
+    // marker is present AND legacy organizationPolicyFile is still at the old path.
+    writeTrialRootMarker(root, '2026-10-18T00:00:00.000Z')
+    writeFileSync(paths.organizationPolicyFile, JSON.stringify(buildTrialPolicy(template(), new Date('2026-10-18T00:00:00.000Z'))))
+    expect(prepareTrialRoot({ paths, template: template(), now: new Date('2026-10-18T02:00:00.000Z') }))
+      .toEqual({ state: 'ready' })
+    expect(existsSync(paths.organizationPolicyFile)).toBe(false)
+    expect(existsSync(paths.trialOrganizationPolicyFile)).toBe(true)
+    expect(readTrialRootMarker(root)).toEqual({ state: 'trial', createdAt: '2026-10-18T00:00:00.000Z' })
+  })
+
+  it('TRT-4 (#2/#8): bootstrap claims the trial root before bundled profile install and main claims before host.start()', () => {
+    const entry = readFileSync(new URL('../src/main/index.ts', import.meta.url), 'utf8')
+    const bootstrap = entry.slice(entry.indexOf('async function bootstrap()'))
+    const claimInBootstrap = bootstrap.indexOf('claimAndProvisionTrialRootSync(paths,')
+    const installInBootstrap = bootstrap.indexOf('await installBundledProfileTemplate({')
+    expect(claimInBootstrap).toBeGreaterThan(-1)
+    expect(claimInBootstrap).toBeLessThan(installInBootstrap)
+
+    const mainFn = entry.slice(entry.indexOf('async function main('), entry.indexOf('async function bootstrap()'))
+    const claimInMain = mainFn.indexOf('claimAndProvisionTrialRootSync(paths,')
+    const hostStartInMain = mainFn.indexOf('await host.start()')
+    expect(claimInMain).toBeGreaterThan(-1)
+    expect(claimInMain).toBeLessThan(hostStartInMain)
   })
 })

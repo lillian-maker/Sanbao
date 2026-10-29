@@ -14,7 +14,8 @@
  * - bringing text back to the main chat is an explicit act that rides the ONE main send path
  *   (ack ≠ execution and all) — there is no automatic merge anywhere (US-105).
  */
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import type {
@@ -99,42 +100,61 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
   const records: LiveRecord[] = []
   const echoes = new Map<string, Array<{ readonly requestId: string, readonly text: string, readonly at: string }>>()
 
-  const readPersisted = (): { readonly ok: boolean, readonly entries: readonly (PersistedSideChat & { readonly matterRef: string })[] } => {
+  const readPersisted = (): {
+    readonly state: 'absent' | 'read' | 'unreadable'
+    readonly entries: readonly (PersistedSideChat & { readonly matterRef: string })[]
+  } => {
+    let bytes: Buffer
     try {
-      if (!existsSync(deps.file)) return { ok: true, entries: [] }
-      const value = JSON.parse(readFileSync(deps.file, 'utf8')) as unknown
-      if (!isRecord(value)) return { ok: false, entries: [] }
+      bytes = readFileSync(deps.file)
+    } catch (error) {
+      if ((error as NodeJS.ErrnoException).code === 'ENOENT') return { state: 'absent', entries: [] }
+      return { state: 'unreadable', entries: [] }
+    }
+    try {
+      // ADR-0392 D1: round-trip check. `readFileSync(path, 'utf8')` replaces invalid UTF-8 bytes
+      // with U+FFFD, which still parses as JSON and would let the next `create()` overwrite the
+      // original bytes on disk.
+      const decoded = bytes.toString('utf8')
+      if (!Buffer.from(decoded, 'utf8').equals(bytes)) return { state: 'unreadable', entries: [] }
+      const value = JSON.parse(decoded) as unknown
+      if (!isRecord(value)) return { state: 'unreadable', entries: [] }
       const entries: Array<PersistedSideChat & { matterRef: string }> = []
       for (const [matterRef, list] of Object.entries(value)) {
-        if (!Array.isArray(list)) return { ok: false, entries: [] }
+        if (matterRef === '' || !Array.isArray(list)) return { state: 'unreadable', entries: [] }
         for (const item of list) {
           if (!isRecord(item)
             || typeof item.sideChatId !== 'string' || item.sideChatId === ''
             || typeof item.sessionId !== 'string' || item.sessionId === ''
             || (item.atSeq !== null && (typeof item.atSeq !== 'number' || !Number.isSafeInteger(item.atSeq)))
             || typeof item.createdAt !== 'string') {
-            return { ok: false, entries: [] }
+            return { state: 'unreadable', entries: [] }
           }
           entries.push({ matterRef, sideChatId: item.sideChatId, sessionId: item.sessionId, atSeq: item.atSeq as number | null, createdAt: item.createdAt })
         }
       }
-      return { ok: true, entries }
+      return { state: 'read', entries }
     } catch {
-      return { ok: false, entries: [] }
+      return { state: 'unreadable', entries: [] }
     }
   }
 
   const load = (): boolean => {
-    if (records.length > 0) return true
     const persisted = readPersisted()
-    if (!persisted.ok) return false
+    if (persisted.state === 'unreadable') return false
+    const known = new Set(records.map((record) => record.sideChatId))
     for (const entry of persisted.entries) {
-      records.push({ ...entry, execution: 'not-read', lastTurnEnd: null })
+      if (!known.has(entry.sideChatId)) {
+        records.push({ ...entry, execution: 'not-read', lastTurnEnd: null })
+      }
     }
     return true
   }
 
   const persist = (): boolean => {
+    const check = readPersisted()
+    if (check.state === 'unreadable') return false
+    const temporary = `${deps.file}.${randomUUID()}.tmp`
     try {
       const grouped: Record<string, PersistedSideChat[]> = {}
       for (const record of records) {
@@ -146,10 +166,13 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
         })
       }
       mkdirSync(join(deps.file, '..'), { recursive: true, mode: 0o700 })
-      writeFileSync(deps.file, JSON.stringify(grouped, null, 2), { mode: 0o600 })
+      writeFileSync(temporary, JSON.stringify(grouped, null, 2), { mode: 0o600, flag: 'wx' })
+      renameSync(temporary, deps.file)
       return true
     } catch {
       return false
+    } finally {
+      rmSync(temporary, { force: true })
     }
   }
 

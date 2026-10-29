@@ -14808,6 +14808,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0410",
+      "title": "ADR-0410 · TRT-4 试用根认领前置与侧聊存储 UTF-8 往返完整性",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "prepareTrialRoot 在写 trial-root.json 之前对 trialOrganizationPolicyFile 与 organizationPolicyFile 执行 O_NOFOLLOW 身份与有效期校验，通过后先写 marker 再 rename 旧策略文件。",
+          "constraints": [
+            "foreign or expired policy refuses before writing trial-root.json",
+            "trial-root.json is written before renameSync of legacy organizationPolicyFile"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "bootstrap 在 installBundledProfileTemplate 之前、main 在 host.start 之前调用 claimAndProvisionTrialRootSync，且 assertBundledProfileAdmissibleSync 对已具合法 trial-root.json 的根容忍根级普通文件 trial-root.json 与 trial-organization-policy.json。",
+          "constraints": [
+            "trial root claim precedes installBundledProfileTemplate and host.start",
+            "production roots without valid trial-root.json remain strictly rejected by assertBundledProfileAdmissibleSync"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "side-chats.ts 的 readPersisted 执行 Buffer UTF-8 往返相等性校验，load 与 persist 在 unreadable 时 fail closed 拒绝覆盖，写盘采用 wx 临时文件加 renameSync。",
+          "constraints": [
+            "invalid UTF-8 bytes in side-chats.json are classified as unreadable and never overwritten",
+            "persist writes atomically via wx temporary file and renameSync"
+          ]
+        }
+      ]
     }
   ]
 }

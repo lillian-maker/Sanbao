@@ -42,6 +42,7 @@ source: human+ai
 
 ## TRT-4 · 根认领不是根上第一个特权写，也不与其他认领原子（#2/#3/#5/#8 合并）
 
+- **状态（2026-10-29）**：**已落地**（[ADR-0410](../adr/ADR-0410.md)）。`prepareTrialRoot` 在写 `trial-root.json` 前对 `trialOrganizationPolicyFile` 与 `organizationPolicyFile` 均执行 `validateExistingTrialPolicy`（身份与有效期校验，拒绝路径零写），且先写 `trial-root.json` 再执行 `renameSync`；`bootstrap()` 在 `installBundledProfileTemplate` 之前、`main()` 在 `host.start()` 之前调用 `claimAndProvisionTrialRootSync`，`assertBundledProfileAdmissibleSync` 对已持合法 `trial-root.json` 的根放行根级 `trial-root.json` 与 `trial-organization-policy.json` 普通文件；三种中断与拒绝组合均由 `test/trial-mode.spec.ts` 覆盖。
 - **前提**：进程在 bootstrap / `main()` 的写序列中途被杀死。
 - **后果**（同一根本问题的四种表现）：
   1. #2：marker 晚于 profile 安装（`index.ts:1729` 先于 `:1174`）。中断后根有 profile、无 marker、无 policy。trial 下次判 `production-root-detected`，拒绝自己的根；生产接受该根。无 policy 继承（trial policy 尚未写过）。

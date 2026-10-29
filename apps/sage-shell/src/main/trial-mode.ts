@@ -269,6 +269,31 @@ export type TrialProvisionOutcome =
  *   fiction: every restart would buy another 30 days, so the seam would never expire at all.
  *   The operator restarts the trial by clearing the root, which is a deliberate act.
  */
+function validateExistingTrialPolicy(
+  path: string,
+  template: TrialPolicyTemplate,
+  now: Date,
+): 'valid' | 'foreign-policy-present' | 'trial-policy-expired' {
+  let existing: unknown
+  try {
+    existing = JSON.parse(readPlainFile(path))
+  } catch {
+    return 'foreign-policy-present'
+  }
+  const record = existing as {
+    readonly policy?: { readonly identity?: unknown }
+    readonly expiresAt?: unknown
+  } | null
+  if (record?.policy?.identity !== template.policy.identity) {
+    return 'foreign-policy-present'
+  }
+  const expiresAt = typeof record.expiresAt === 'string' ? Date.parse(record.expiresAt) : Number.NaN
+  if (!Number.isFinite(expiresAt) || now.getTime() >= expiresAt) {
+    return 'trial-policy-expired'
+  }
+  return 'valid'
+}
+
 export function provisionTrialPolicy(input: {
   readonly paths: SagePaths
   readonly template: TrialPolicyTemplate
@@ -286,22 +311,9 @@ export function provisionTrialPolicy(input: {
     return { state: 'refused', reason: 'foreign-policy-present' }
   }
   if (existingKind === 'plain') {
-    let existing: unknown
-    try {
-      existing = JSON.parse(readPlainFile(policyFile))
-    } catch {
-      return { state: 'refused', reason: 'foreign-policy-present' }
-    }
-    const record = existing as {
-      readonly policy?: { readonly identity?: unknown }
-      readonly expiresAt?: unknown
-    } | null
-    if (record?.policy?.identity !== input.template.policy.identity) {
-      return { state: 'refused', reason: 'foreign-policy-present' }
-    }
-    const expiresAt = typeof record.expiresAt === 'string' ? Date.parse(record.expiresAt) : Number.NaN
-    if (!Number.isFinite(expiresAt) || input.now.getTime() >= expiresAt) {
-      return { state: 'refused', reason: 'trial-policy-expired' }
+    const verdict = validateExistingTrialPolicy(policyFile, input.template, input.now)
+    if (verdict !== 'valid') {
+      return { state: 'refused', reason: verdict }
     }
   }
   const policy = buildTrialPolicy(input.template, input.now)
@@ -453,16 +465,26 @@ export function readTrialRootFacts(paths: SagePaths): {
 
 export type TrialRootPrepareOutcome =
   | { readonly state: 'ready' }
-  | { readonly state: 'refused', readonly reason: 'foreign-policy-present' | 'trial-policy-ambiguous' | 'trial-root-marker-invalid' }
+  | {
+    readonly state: 'refused'
+    readonly reason:
+      | 'foreign-policy-present'
+      | 'trial-policy-ambiguous'
+      | 'trial-policy-expired'
+      | 'trial-root-marker-invalid'
+  }
 
 /**
- * Claims the root for trial mode exactly once: migrates a legacy trial policy out of the
- * production path, then writes the marker. Called only after `decideTrialRoot` accepted.
+ * Claims the root for trial mode: validates any existing policy file (legacy or trial path) before
+ * writing a single byte, writes the marker first, and then migrates a legacy trial policy out of
+ * the production path via rename. Called only after `decideTrialRoot` accepted.
  *
- * Migration is a rename, never a copy, so the two policy paths can never both hold the file
- * (double-write is the failure the whole change exists to prevent). A run interrupted between
- * the rename and the marker write resumes on the next launch: the trial policy is already at
- * its new path, so only the marker is missing.
+ * TRT-4 (#2/#3/#5/#8):
+ * - Foreign or expired `trialOrganizationPolicyFile` is refused BEFORE writing `trial-root.json`,
+ *   so a rejected trial launch never permanently brands a clean root as trial.
+ * - `trial-root.json` is written BEFORE `renameSync(organizationPolicyFile, trialOrganizationPolicyFile)`,
+ *   so an interruption during migration never leaves a root with a trial policy and no marker.
+ * - Migration is a rename, never a copy, so the two policy paths can never both hold the file.
  */
 export function prepareTrialRoot(input: {
   readonly paths: SagePaths
@@ -478,24 +500,22 @@ export function prepareTrialRoot(input: {
   const trialKind = plainFileKind(input.paths.trialOrganizationPolicyFile)
   if (legacyKind === 'not-plain') return { state: 'refused', reason: 'foreign-policy-present' }
   if (trialKind === 'not-plain') return { state: 'refused', reason: 'foreign-policy-present' }
+  if (legacyKind === 'plain' && trialKind === 'plain') {
+    // Both files exist: which one governs this root is ambiguous, and guessing is worse than
+    // refusing. The operator resolves it by hand.
+    return { state: 'refused', reason: 'trial-policy-ambiguous' }
+  }
+  if (trialKind === 'plain') {
+    const verdict = validateExistingTrialPolicy(input.paths.trialOrganizationPolicyFile, input.template, input.now)
+    if (verdict !== 'valid') return { state: 'refused', reason: verdict }
+  }
   if (legacyKind === 'plain') {
-    if (trialKind === 'plain') {
-      // Both files exist: which one governs this root is ambiguous, and guessing is worse than
-      // refusing. The operator resolves it by hand.
-      return { state: 'refused', reason: 'trial-policy-ambiguous' }
-    }
-    let legacy: unknown
-    try {
-      legacy = JSON.parse(readPlainFile(input.paths.organizationPolicyFile))
-    } catch {
-      return { state: 'refused', reason: 'foreign-policy-present' }
-    }
-    const identity = (legacy as { readonly policy?: { readonly identity?: unknown } } | null)?.policy?.identity
-    if (identity !== input.template.policy.identity) {
-      return { state: 'refused', reason: 'foreign-policy-present' }
-    }
-    renameSync(input.paths.organizationPolicyFile, input.paths.trialOrganizationPolicyFile)
+    const verdict = validateExistingTrialPolicy(input.paths.organizationPolicyFile, input.template, input.now)
+    if (verdict !== 'valid') return { state: 'refused', reason: verdict }
   }
   if (marker.state === 'absent') writeTrialRootMarker(input.paths.root, input.now.toISOString())
+  if (legacyKind === 'plain') {
+    renameSync(input.paths.organizationPolicyFile, input.paths.trialOrganizationPolicyFile)
+  }
   return { state: 'ready' }
 }
