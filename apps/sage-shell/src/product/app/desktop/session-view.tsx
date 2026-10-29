@@ -967,11 +967,75 @@ function RunDetailBody({ detail }: { readonly detail: DesktopRunDetail }): React
   return <p className="control-note" role="status">详情读取被拒绝（{detail.code}）。</p>
 }
 
+const DESKTOP_LICENSE_AUTH_PATTERN = /\b(?:403|permission|forbidden|license|subscription|seat|entitlement|plan)\b|许可证|权限|订阅|席位/iu
+
+/** ADR-0409 (QDR.S12): map canonical base LLM failure codes (`QUOTA`, `ACCOUNT_QUOTA`,
+ *  `RATE_LIMIT`, `AUTH`, `INVALID_CREDENTIAL`, `SERVER`) to user-readable explanations on the default
+ *  desktop without touching `src/product/app/turn-failure.ts` (which is sealed in `HOST_LIB_FILES`). */
+export function explainDesktopTurnFailure(error: { readonly code: string, readonly message: string } | undefined): {
+  readonly kind: string
+  readonly label: string
+  readonly summary: string
+  readonly nextStep: string | null
+} {
+  if (error !== undefined) {
+    if (error.code === 'QUOTA' || error.code === 'ACCOUNT_QUOTA') {
+      return {
+        kind: 'quota',
+        label: '配额耗尽',
+        summary: '当前模型服务商报告配额或余额不足，这一轮没有完成。',
+        nextStep: '到模型设置里切换到其他可用模型，或在服务商侧补充额度后再发送。',
+      }
+    }
+    if (error.code === 'RATE_LIMIT') {
+      return {
+        kind: 'throttled',
+        label: '请求受限',
+        summary: '模型服务触发请求频率限制，这一轮没有完成。',
+        nextStep: '稍后重新发送，或切换到其他模型路由。',
+      }
+    }
+    if (error.code === 'AUTH') {
+      if (DESKTOP_LICENSE_AUTH_PATTERN.test(error.message)) {
+        return {
+          kind: 'license',
+          label: '许可证不可用',
+          summary: '模型服务拒绝了当前账号或席位的访问权限（HTTP 403 / 权限受限），这一轮没有完成。',
+          nextStep: '在设置中核对当前账号授权，或切换到有权限的模型路由。',
+        }
+      }
+      return {
+        kind: 'credential',
+        label: '缺少凭证',
+        summary: '这次调用提供的凭证未被模型服务接受，这一轮没有完成。',
+        nextStep: '到设置的模型配置里核对凭证后重新发送。',
+      }
+    }
+    if (error.code === 'INVALID_CREDENTIAL' || error.code === 'ACCOUNT_SIGN_IN_REQUIRED' || error.code === 'ACCOUNT_TOKEN_INVALID') {
+      return {
+        kind: 'credential',
+        label: '缺少凭证',
+        summary: '这次调用没有可用的有效凭证，请求没有发出去。',
+        nextStep: '到设置的模型配置里补上凭证后重新发送。',
+      }
+    }
+    if (error.code === 'SERVER') {
+      return {
+        kind: 'model-unavailable',
+        label: '模型不可用',
+        summary: '当前模型暂时无法响应，这一轮没有完成。',
+        nextStep: '换一个模型，或稍后重新发送。',
+      }
+    }
+  }
+  return explainTurnFailure(error)
+}
+
 function turnFailureLabel(error: { readonly code: string, readonly message: string } | undefined): string {
-  return explainTurnFailure(error).label
+  return explainDesktopTurnFailure(error).label
 }
 function turnFailureSummary(error: { readonly code: string, readonly message: string } | undefined): string {
-  const explained = explainTurnFailure(error)
+  const explained = explainDesktopTurnFailure(error)
   return explained.nextStep === null ? explained.summary : `${explained.summary} ${explained.nextStep}`
 }
 function turnFailureRaw(error: { readonly code: string, readonly message: string } | undefined): string {

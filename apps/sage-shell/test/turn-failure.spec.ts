@@ -7,6 +7,7 @@
 import { describe, expect, it } from 'vitest'
 
 import { explainTurnFailure, rawTurnFailureLine, turnFailureSentence } from '../src/product/app/turn-failure.js'
+import { explainDesktopTurnFailure } from '../src/product/app/desktop/session-view.js'
 
 describe('turn failure explanation (QDR.S12)', () => {
   it('maps the codes the durable log actually carries', () => {
@@ -23,6 +24,12 @@ describe('turn failure explanation (QDR.S12)', () => {
     for (const [code, kind] of cases) {
       expect(explainTurnFailure({ code, message: 'x' }).kind, code).toBe(kind)
     }
+    expect(explainDesktopTurnFailure({ code: 'QUOTA', message: 'insufficient_quota' }).kind).toBe('quota')
+    expect(explainDesktopTurnFailure({ code: 'ACCOUNT_QUOTA', message: 'account quota exhausted' }).kind).toBe('quota')
+    expect(explainDesktopTurnFailure({ code: 'RATE_LIMIT', message: '429 rate limit' }).kind).toBe('throttled')
+    expect(explainDesktopTurnFailure({ code: 'AUTH', message: '403 permission_error: license seat required' }).kind).toBe('license')
+    expect(explainDesktopTurnFailure({ code: 'AUTH', message: '401 invalid api key' }).kind).toBe('credential')
+    expect(explainDesktopTurnFailure({ code: 'SERVER', message: '503 overloaded' }).kind).toBe('model-unavailable')
   })
 
   it('does not invent the classes Sage has no fact for', () => {

@@ -14768,6 +14768,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0409",
+      "title": "ADR-0409 · 修复消费侧事件过滤与错误码映射，将 S05 / M05 / S12 七条叶改判回 required",
+      "status": "accepted（2026-10-28）",
+      "date": "2026-10-28",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "model-queue.ts 的 delayMsOf 接受非负有限浮点数并四舍五入为毫秒整数，修复带抖动的 llm/retry 事件被丢弃的缺陷。",
+          "constraints": [
+            "non-negative finite numbers are rounded via Math.round",
+            "NaN, Infinity, negative numbers, and non-numbers remain rejected as null"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "session-channel.ts 的 declaredToolResultType 透传 meta.resultType、非 text 内容块或 sage.tool-result.v1 信封声明的 type。",
+          "constraints": [
+            "plain text tool outputs default to type text",
+            "non-text declared types reach tool-results.ts unmodified"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "默认桌面 explainDesktopTurnFailure 映射基座规范码 QUOTA、ACCOUNT_QUOTA、RATE_LIMIT 与 AUTH，不改动密封的 turn-failure.ts。",
+          "constraints": [
+            "QUOTA and ACCOUNT_QUOTA map to quota, RATE_LIMIT maps to throttled, and 403/permission AUTH maps to license",
+            "lib/product/app-bundle.js remains byte-identical"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "按 ADR-0402/0404/0405 的 D3 条款将 S05(3)、M05(1)、S12(3) 共 7 条叶改判回 required 并挂入真机证据。",
+          "constraints": [
+            "required denominator is restored to 179 with only 3 ADR-0283 N/A rows",
+            "visualAcceptance awaits explicit owner sign-off per ADR-0379 D3"
+          ]
+        }
+      ]
     }
   ]
 }

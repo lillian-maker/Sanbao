@@ -135,10 +135,11 @@ describe('the model-queue store (ticket 042)', () => {
     h.pageResponses.push(page(
       event(1, 'turn/start', { turn: 2 }),
       event(2, 'llm/retry', retry({ retryId: 'r-bad', delayMs: 'soon' })),
-      event(3, 'llm/retry', retry()),
+      event(3, 'llm/retry', retry({ retryId: 'r-float', delayMs: 482.319 })),
     ))
     const read = await h.store.read({ matterRef: 'matter:1' })
     expect(read.retries).toHaveLength(1)
+    expect(read.retries[0]).toMatchObject({ retryId: 'r-float', delayMs: 482 })
 
     h.pageResponses.push({ ok: false, code: 'bridge-host-not-ready' })
     expect(await h.store.read({ matterRef: 'matter:1' })).toMatchObject({ state: 'unavailable', reason: 'bridge-host-not-ready' })

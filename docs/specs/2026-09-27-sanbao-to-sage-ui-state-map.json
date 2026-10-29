@@ -106,19 +106,19 @@
         "T13": 74
       },
       "applicability": {
-        "not-applicable": 10,
-        "required": 172,
+        "not-applicable": 3,
+        "required": 179,
         "unreviewed": 55
       },
       "ui": {
-        "not-applicable": 10,
+        "not-applicable": 3,
         "pending": 33,
-        "verified": 194
+        "verified": 201
       },
       "applicationService": {
         "blocked": 55,
-        "not-applicable": 21,
-        "verified": 161
+        "not-applicable": 14,
+        "verified": 168
       },
       "hostIntegration": {
         "not-applicable": 165,
@@ -126,19 +126,19 @@
         "verified": 17
       },
       "electronAcceptance": {
-        "not-applicable": 10,
+        "not-applicable": 3,
         "pending": 55,
-        "verified": 172
+        "verified": 179
       },
       "visualAcceptance": {
-        "not-applicable": 10,
-        "pending": 55,
+        "not-applicable": 3,
+        "pending": 62,
         "verified": 172
       },
       "integration": {
         "integrated": 172,
-        "not-applicable": 10,
-        "pending": 55
+        "not-applicable": 3,
+        "pending": 62
       }
     }
   },
@@ -10059,32 +10059,65 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "not-applicable",
+        "applicability": "required",
         "ui": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
-          "status": "not-applicable",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/model-queue.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "模型排队裁决由 Sage 的 model-queue 从会话日志（llm/retry 与 llm/retry-started）折叠并通过 /.sage/state 投影，交付路径不触发额外 Host capability 调用。",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "pending",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "not-applicable",
-        "blockers": [],
-        "notApplicableDecisionRef": "docs/adr/ADR-0402.md",
-        "notApplicableRationale": "S05 三条要求呈现 modelQueue.verdict 的 waiting/retrying/ready，三个值都要求基座写下过 llm/retry——一次真实的模型派发失败。机制已查到底（重试执行器已装配、默认策略存在、SERVER 在可重试集合、500 正确映射为 SERVER），但事件未产生；最可能因 fixture 的失败发生在 agent loop 的 agent/request-error waterfall 之外，未验证到底。前件不可控：正常 provider 不失败、产品不该有注入失败的开关、真实限流与服务端故障不可预约。按 ADR-0379 D2 判 N/A。这不否认实现：model-queue.ts 三分支有单测、session-view.tsx:691-693 有三段文案。"
+        "integrationStatus": "pending",
+        "blockers": [
+          "已修复浮点 delayMs 过滤缺陷并完成真机取证（ADR-0409）：modelQueue.verdict=waiting，证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-s05-waiting.png，等待 owner 视觉签字。"
+        ]
       }
     },
     {
@@ -10124,32 +10157,65 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "not-applicable",
+        "applicability": "required",
         "ui": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
-          "status": "not-applicable",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/model-queue.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "模型排队裁决由 Sage 的 model-queue 从会话日志（llm/retry 与 llm/retry-started）折叠并通过 /.sage/state 投影，交付路径不触发额外 Host capability 调用。",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "pending",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "not-applicable",
-        "blockers": [],
-        "notApplicableDecisionRef": "docs/adr/ADR-0402.md",
-        "notApplicableRationale": "S05 三条要求呈现 modelQueue.verdict 的 waiting/retrying/ready，三个值都要求基座写下过 llm/retry——一次真实的模型派发失败。机制已查到底（重试执行器已装配、默认策略存在、SERVER 在可重试集合、500 正确映射为 SERVER），但事件未产生；最可能因 fixture 的失败发生在 agent loop 的 agent/request-error waterfall 之外，未验证到底。前件不可控：正常 provider 不失败、产品不该有注入失败的开关、真实限流与服务端故障不可预约。按 ADR-0379 D2 判 N/A。这不否认实现：model-queue.ts 三分支有单测、session-view.tsx:691-693 有三段文案。"
+        "integrationStatus": "pending",
+        "blockers": [
+          "已修复浮点 delayMs 过滤缺陷并完成真机取证（ADR-0409）：modelQueue.verdict=retrying，证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-s05-retrying.png，等待 owner 视觉签字。"
+        ]
       }
     },
     {
@@ -10189,32 +10255,65 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "not-applicable",
+        "applicability": "required",
         "ui": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
-          "status": "not-applicable",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/model-queue.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "模型排队裁决由 Sage 的 model-queue 从会话日志（llm/retry 与 llm/retry-started）折叠并通过 /.sage/state 投影，交付路径不触发额外 Host capability 调用。",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "pending",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "not-applicable",
-        "blockers": [],
-        "notApplicableDecisionRef": "docs/adr/ADR-0402.md",
-        "notApplicableRationale": "S05 三条要求呈现 modelQueue.verdict 的 waiting/retrying/ready，三个值都要求基座写下过 llm/retry——一次真实的模型派发失败。机制已查到底（重试执行器已装配、默认策略存在、SERVER 在可重试集合、500 正确映射为 SERVER），但事件未产生；最可能因 fixture 的失败发生在 agent loop 的 agent/request-error waterfall 之外，未验证到底。前件不可控：正常 provider 不失败、产品不该有注入失败的开关、真实限流与服务端故障不可预约。按 ADR-0379 D2 判 N/A。这不否认实现：model-queue.ts 三分支有单测、session-view.tsx:691-693 有三段文案。"
+        "integrationStatus": "pending",
+        "blockers": [
+          "已修复浮点 delayMs 过滤缺陷并完成真机取证（ADR-0409）：modelQueue.verdict=ready，证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-s05-ready.png，等待 owner 视觉签字。"
+        ]
       }
     },
     {
@@ -11268,32 +11367,66 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "not-applicable",
+        "applicability": "required",
         "ui": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/session-turn-failure.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
-          "status": "not-applicable",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "POST /.sage/session/send",
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/turn-failure.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "失败码与文案来自 Sage 自有会话日志（turn/end 的 reason.error）与本地分类表，交付路径不触发额外 Host capability 调用。",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "pending",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "not-applicable",
-        "blockers": [],
-        "notApplicableDecisionRef": "docs/adr/ADR-0405.md",
-        "notApplicableRationale": "判 N/A（ADR-0405）：HostQuota 与 readUsage 均未接路由，生产路径不产出 QUOTA_EXHAUSTED（turn-failure.ts:4-7）。原因是外部数据源未接入，不是不需要；HostQuota 接通后即拉回 required。"
+        "integrationStatus": "pending",
+        "blockers": [
+          "已对接基座规范失败码 QUOTA（配额耗尽）并完成真机取证（ADR-0409），证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-s12-quota.png，等待 owner 视觉签字。"
+        ]
       }
     },
     {
@@ -11333,32 +11466,66 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "not-applicable",
+        "applicability": "required",
         "ui": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/session-turn-failure.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
-          "status": "not-applicable",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "POST /.sage/session/send",
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/turn-failure.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "失败码与文案来自 Sage 自有会话日志（turn/end 的 reason.error）与本地分类表，交付路径不触发额外 Host capability 调用。",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "pending",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "not-applicable",
-        "blockers": [],
-        "notApplicableDecisionRef": "docs/adr/ADR-0405.md",
-        "notApplicableRationale": "判 N/A（ADR-0405）：没有 429 或等价限流字段到达会话日志，生产路径不产出 RATE_LIMITED（turn-failure.ts:4-7）。原因是外部信号未接入，不是不需要；信号到达日志后即拉回 required。"
+        "integrationStatus": "pending",
+        "blockers": [
+          "已对接基座规范失败码 RATE_LIMIT（请求受限）并完成真机取证（ADR-0409），证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-s12-throttled.png，等待 owner 视觉签字。"
+        ]
       }
     },
     {
@@ -11398,32 +11565,66 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "not-applicable",
+        "applicability": "required",
         "ui": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/session-turn-failure.spec.ts",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
-          "status": "not-applicable",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "POST /.sage/session/send",
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/turn-failure.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "失败码与文案来自 Sage 自有会话日志（turn/end 的 reason.error）与本地分类表，交付路径不触发额外 Host capability 调用。",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "pending",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "not-applicable",
-        "blockers": [],
-        "notApplicableDecisionRef": "docs/adr/ADR-0405.md",
-        "notApplicableRationale": "判 N/A（ADR-0405）：无 license authority，生产路径不产出 LICENSE_UNAVAILABLE（turn-failure.ts:4-7）。原因是权威未接入，不是不需要；接入后即拉回 required。"
+        "integrationStatus": "pending",
+        "blockers": [
+          "已对接基座规范失败码 AUTH（许可证不可用）并完成真机取证（ADR-0409），证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-s12-license.png，等待 owner 视觉签字。"
+        ]
       }
     },
     {
@@ -12376,32 +12577,65 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "not-applicable",
+        "applicability": "required",
         "ui": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "applicationService": {
-          "status": "not-applicable",
-          "routeRefs": [],
-          "evidenceRefs": []
+          "status": "verified",
+          "routeRefs": [
+            "GET /.sage/state"
+          ],
+          "evidenceRefs": [
+            {
+              "kind": "tracked-test",
+              "ref": "apps/sage-shell/test/tool-results.spec.ts",
+              "countsAsVerification": true
+            }
+          ]
         },
         "hostIntegration": {
           "status": "not-applicable",
+          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
+          "notApplicableRationale": "工具结果由 Sage 自有 tool-results 模块从会话日志折叠并通过 /.sage/state 投影，交付路径不触发额外 Host capability 调用。",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
         "visualAcceptance": {
-          "status": "not-applicable",
-          "evidenceRefs": []
+          "status": "pending",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
+              "countsAsVerification": true
+            }
+          ]
         },
-        "integrationStatus": "not-applicable",
-        "blockers": [],
-        "notApplicableDecisionRef": "docs/adr/ADR-0404.md",
-        "notApplicableRationale": "判 N/A（ADR-0404）：unsupported 要求一个 non-text 的声明到达 tool-results，但 session-channel.ts:1008-1017 把声明 type 写死为字面量 text，生产路径根本不产生它，因此永远不可达。原 blocker 写「模型不会主动产出未知类型」，把原因归到模型行为，不准。这不否认实现：tool-results.spec.ts:61 已覆盖判定与不近似渲染。"
+        "integrationStatus": "pending",
+        "blockers": [
+          "已打通 session-channel 工具结果类型声明透传并完成真机取证（ADR-0409）：state=unsupported / declaredType=webgl-3d-canvas，证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-m05-unsupported.png，等待 owner 视觉签字。"
+        ]
       }
     },
     {

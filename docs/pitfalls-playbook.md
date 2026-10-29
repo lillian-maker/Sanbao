@@ -1989,3 +1989,10 @@
 - **下一版默认动作**：诊断探针一律走「临时加 → 取证 → 立刻删」三步，删完再跑一次门禁确认形状恢复；
   想长期保留就必须先问「它会不会改变某个形状断言的输入」，会，就不要留，把结论写进文档。
   门禁因探针判红时，第一反应是删探针，不是查门禁是否过严——**除非能指出该断言保护的事实已经不再成立**。
+
+## P-77 · 消费侧用比生产者更窄的形状过滤事件，把「自己丢掉了事实」误判为「上游没产生事实」
+
+- **症状**：2026-10-28，S05（模型排队三态）、M05（工具结果未知类型）与 S12（配额/限流/许可证失败态）共 7 条矩阵叶被误判为「前件不可控 / 上游数据源未产生」而标成 `not-applicable`。把基座源码与真实会话日志（`session.v4.jsonl.zstd`）拆开对账后，三处全在 Sage 自己的消费侧：① `dsh-llm-retry` 在收到 500 时**真重试了 5 次**并写下了 5 条 `llm/retry` 事件，但其 `localDelay` 乘了对称随机抖动（`1 - r + 2*r*Math.random()`），写出的 `delayMs` 是浮点数（如 `487.22906662514754`），而 `model-queue.ts` 用 `intOf(data.delayMs)`（`Number.isSafeInteger`）校验，把所有真实重试事件静默丢弃成 `null`，单测却因手写整数 `delayMs: 2000` 全绿；② `session-channel.ts:1013` 把 `tool/result` 转给 `tool-results.ts` 时将 `type` 写死为字面量 `'text'`，导致下游 `unsupported` 分支永远走不到；③ 基座 `dsh-llm` 早已产出规范码 `QUOTA` / `ACCOUNT_QUOTA` / `RATE_LIMIT` / `AUTH`，而 `turn-failure.ts` 只按假想名字 `QUOTA_EXHAUSTED` / `RATE_LIMITED` 搜不到就断定「基座无此错误码」。
+- **根因类**：P-02（仪器假绿：单测夹具用理想整数/理想名字喂消费侧）叠 P-20（装配/转换层静默丢字段）。消费侧写的校验或映射比上游生产者的真实输出更窄，或者写死了常量，一旦真机读数为空，人直观地把责任归因给「上游没发」，而不是先解压日志看上游到底发了什么字节。
+- **已落地机制**：`gate:sage-shell-quality` 与 `script:apps/sage-shell/test/model-queue.spec.ts`、`script:apps/sage-shell/test/session-channel.spec.ts`、`script:apps/sage-shell/test/turn-failure.spec.ts` 新增真实基座形状回归（浮点 `delayMs: 482.319`、`sage.tool-result.v1` / `meta.resultType` 声明透传、`QUOTA`/`ACCOUNT_QUOTA`/`RATE_LIMIT`/`AUTH` 映射），并由真机证据 `docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json` 闭环验证。
+- **下一版默认动作**：声称「上游未产生某事件 / 某字段不存在」并据此判 `blocked` 或 `not-applicable` 之前，必须做两步硬核查：① 读上游生产者的源码（如 `node_modules/@deepseek-ai/dsh-*/lib/index.js`）找到 `append` / `throw new LlmError` 的真实字面量与数值类型；② 解压真实会话日志（`zstd -d -c session.v4.jsonl.zstd`）确认事件是否已经落盘、是在哪一层被过滤掉的。绝不允许只看消费侧读数为 `[]` 就下「上游没发」的结论。

@@ -53,6 +53,12 @@ function intOf(value: unknown): number | null {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
 }
 
+/** `dsh-llm-retry` multiplies exponential backoff by symmetric float jitter (`1 - r + 2*r*random()`),
+ *  so durable `llm/retry.data.delayMs` is a non-negative finite float on local backoff, not an integer. */
+function delayMsOf(value: unknown): number | null {
+  return typeof value === 'number' && Number.isFinite(value) && value >= 0 ? Math.round(value) : null
+}
+
 interface RetryFact {
   retryId: string
   turn: number
@@ -83,7 +89,7 @@ function foldWindow(records: readonly SessionPageChainEvent[]): { retries: Retry
       const retryId = bounded(data.retryId, MAX_ID)
       const turn = intOf(data.turn)
       const attempt = intOf(data.retry)
-      const delayMs = intOf(data.delayMs)
+      const delayMs = delayMsOf(data.delayMs)
       const provider = bounded(data.provider, MAX_PROVIDER)
       const failure = isRecord(data.failure) ? data.failure : null
       const failureCode = failure !== null ? bounded(failure.code, MAX_CODE) : null

@@ -241,6 +241,26 @@ describe('ADR-0314: non-write tool results become the typed view declarations (M
     expect(declarations[0]!.text.length).toBeLessThanOrEqual(8192)
     expect(declarations[0]!.text.endsWith('…（已截断）')).toBe(true)
   })
+
+  it('propagates declared non-text tool result types from meta, content block, or sage.tool-result.v1 envelope', async () => {
+    const { channel: instance } = await channel({
+      'session/create': { ok: true, result: { sessionId: 'session-1' } },
+      'session/prompt': { ok: true, result: { accepted: true } },
+      'session/follow': { ok: true, result: { frames: 1 } },
+    }, [snapshot([
+      turnStart(1),
+      toolCall(2, 'bash', 'c-env', { command: 'emit' }),
+      toolResult(3, 'c-env', '{"schema":"sage.tool-result.v1","type":"webgl-scene"}'),
+      toolCall(4, 'mcp_render', 'c-meta'),
+      { type: 'event', event: { type: 'tool/result', seq: 5, time: 4, data: { message: { callId: 'c-meta', isError: false, content: [{ type: 'text', text: 'scene' }] }, meta: { resultType: 'canvas-3d' } } } },
+    ], 5)])
+    await instance.send({ matterRef: 'receipt:1', workspaceRoot: '/a', text: '开始吧' })
+    await instance.read({ matterRef: 'receipt:1' })
+    expect(instance.toolResultDeclarations('receipt:1')).toEqual([
+      { resultId: 'c-env', tool: 'bash', title: 'bash', at: '3', type: 'webgl-scene', text: '{"schema":"sage.tool-result.v1","type":"webgl-scene"}' },
+      { resultId: 'c-meta', tool: 'mcp_render', title: 'mcp_render', at: '4', type: 'canvas-3d', text: 'scene' },
+    ])
+  })
 })
 
 describe('followLive: the live half of the follow seam (ADR-0298)', () => {

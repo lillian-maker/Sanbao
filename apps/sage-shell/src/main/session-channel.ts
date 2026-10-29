@@ -163,7 +163,35 @@ interface FoldedToolResult {
   readonly resultId: string
   readonly tool: string
   readonly at: number | null
+  readonly type: string
   readonly text: string
+}
+
+/** Extract the declared result type from `tool/result`: explicit `meta.resultType`, a non-text
+ *  content block type, or a `sage.tool-result.v1` JSON envelope; plain text outputs default to `'text'`. */
+function declaredToolResultType(message: unknown, meta: unknown, text: string): string {
+  if (isRecord(meta) && typeof meta.resultType === 'string' && meta.resultType.trim() !== '') {
+    return meta.resultType.trim()
+  }
+  if (isRecord(message) && Array.isArray(message.content)) {
+    for (const part of message.content) {
+      if (isRecord(part) && typeof part.type === 'string' && part.type.trim() !== '' && part.type !== 'text') {
+        return part.type.trim()
+      }
+    }
+  }
+  const trimmed = text.trim()
+  if (trimmed.startsWith('{') && trimmed.endsWith('}')) {
+    try {
+      const parsed: unknown = JSON.parse(trimmed)
+      if (isRecord(parsed) && parsed.schema === 'sage.tool-result.v1' && typeof parsed.type === 'string' && parsed.type.trim() !== '') {
+        return parsed.type.trim()
+      }
+    } catch {
+      // Not JSON — keep default text type.
+    }
+  }
+  return 'text'
 }
 
 function boundLines(text: string): string {
@@ -469,13 +497,15 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
     const toolName = fold.openToolCalls.get(callId) ?? null
     const openToolCalls = new Map(fold.openToolCalls)
     openToolCalls.delete(callId)
-    // ADR-0314: retain the result text for the typed tool-results view — non-write tools only
-    // (the write family's home is the turn process), non-empty text only.
+    // ADR-0314 + ADR-0409: retain non-write tool results with their declared type for the typed
+    // tool-results view (the write family's home is the turn process).
+    const meta = isRecord(data) ? data.meta : undefined
     let toolResults = fold.toolResults
     if (toolName !== null && !WRITE_LIKE_TOOLS.has(toolName)) {
       const text = isRecord(message) ? textOf(message.content) ?? '' : ''
-      if (text !== '') {
-        const appended = [...toolResults, { resultId: callId, tool: toolName, at: eventTime(event), text: boundToolText(text) }]
+      const resultType = declaredToolResultType(message, meta, text)
+      if (text !== '' || resultType !== 'text') {
+        const appended = [...toolResults, { resultId: callId, tool: toolName, at: eventTime(event), type: resultType, text: boundToolText(text) }]
         toolResults = appended.length > MAX_TOOL_RESULTS ? appended.slice(appended.length - MAX_TOOL_RESULTS) : appended
       }
     }
@@ -484,7 +514,6 @@ function applyEvent(fold: Fold, event: Record<string, unknown>): Fold {
     }
     const failed = isRecord(message) && message.isError === true
     const at = eventTime(event)
-    const meta = isRecord(data) ? data.meta : undefined
     const fromMeta = hunksFromMeta(meta)
     return {
       ...fold, cursor: seq, toolResults, openToolCalls,
@@ -1010,7 +1039,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
           tool: entry.tool,
           title: entry.tool,
           at: entry.at === null ? '' : String(entry.at),
-          type: 'text',
+          type: entry.type,
           text: entry.text,
         })),
       }

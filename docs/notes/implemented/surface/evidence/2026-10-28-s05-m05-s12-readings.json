@@ -1,0 +1,150 @@
+{
+  "schemaVersion": "sage.s05-m05-s12-live.v1",
+  "capturedAt": "2026-10-29T06:53:55.020Z",
+  "adr": "ADR-0409",
+  "matterRef": "matter:09356195-7813-4a00-9d71-74f6f89a9ef0",
+  "s05": {
+    "waiting": {
+      "modelQueue": {
+        "state": "read",
+        "verdict": "waiting",
+        "retries": [
+          {
+            "retryId": "092c3ee3-64f5-4eae-89bd-2eeabd991685",
+            "turn": 1,
+            "attempt": 1,
+            "maxAttempts": 5,
+            "delayMs": 5000,
+            "provider": "deepseek-official",
+            "failureCode": "SERVER",
+            "started": false
+          }
+        ],
+        "verifyOnly": false,
+        "reason": null,
+        "at": null
+      },
+      "dom": {
+        "text": "等待模型就绪\n\ndeepseek-official · 第 1/5 次 · SERVER（服务计划 5s 后重试）",
+        "verdict": "waiting",
+        "docOverflowX": false
+      },
+      "screenshot": "docs/notes/implemented/surface/evidence/2026-10-28-s05-waiting.png"
+    },
+    "retrying": {
+      "modelQueue": {
+        "state": "read",
+        "verdict": "retrying",
+        "retries": [
+          {
+            "retryId": "092c3ee3-64f5-4eae-89bd-2eeabd991685",
+            "turn": 1,
+            "attempt": 1,
+            "maxAttempts": 5,
+            "delayMs": 5000,
+            "provider": "deepseek-official",
+            "failureCode": "SERVER",
+            "started": true
+          }
+        ],
+        "verifyOnly": false,
+        "reason": null,
+        "at": null
+      },
+      "dom": {
+        "text": "正在重试\n\ndeepseek-official · 第 1/5 次 · SERVER（已重启）",
+        "verdict": "retrying",
+        "docOverflowX": false
+      },
+      "screenshot": "docs/notes/implemented/surface/evidence/2026-10-28-s05-retrying.png"
+    },
+    "ready": {
+      "modelQueue": {
+        "state": "read",
+        "verdict": "ready",
+        "retries": [
+          {
+            "retryId": "092c3ee3-64f5-4eae-89bd-2eeabd991685",
+            "turn": 1,
+            "attempt": 1,
+            "maxAttempts": 5,
+            "delayMs": 5000,
+            "provider": "deepseek-official",
+            "failureCode": "SERVER",
+            "started": true
+          }
+        ],
+        "verifyOnly": false,
+        "reason": null,
+        "at": null
+      },
+      "dom": {
+        "text": "模型已就绪\n\ndeepseek-official · 第 1/5 次 · SERVER（已重启）",
+        "verdict": "ready"
+      },
+      "screenshot": "docs/notes/implemented/surface/evidence/2026-10-28-s05-ready.png"
+    }
+  },
+  "m05": {
+    "unsupported": {
+      "toolResults": {
+        "state": "read",
+        "results": [
+          {
+            "resultId": "call_webgl_1",
+            "tool": "bash",
+            "title": "bash",
+            "at": "1793256845191",
+            "state": "unsupported",
+            "declaredType": "webgl-3d-canvas"
+          }
+        ]
+      },
+      "dom": {
+        "text": "工具结果（1）\nbash\n\n不支持的结果类型（webgl-3d-canvas）。"
+      },
+      "screenshot": "docs/notes/implemented/surface/evidence/2026-10-28-m05-unsupported.png"
+    }
+  },
+  "s12": {
+    "quota": {
+      "replyError": {
+        "code": "QUOTA",
+        "message": "You exceeded your current quota, please check your plan and billing details."
+      },
+      "dom": {
+        "label": "配额耗尽",
+        "summary": "当前模型服务商报告配额或余额不足，这一轮没有完成。 到模型设置里切换到其他可用模型，或在服务商侧补充额度后再发送。",
+        "raw": "QUOTA · You exceeded your current quota, please check your plan and billing details.",
+        "docOverflowX": false
+      },
+      "screenshot": "docs/notes/implemented/surface/evidence/2026-10-28-s12-quota.png"
+    },
+    "throttled": {
+      "replyError": {
+        "code": "RATE_LIMIT",
+        "message": "Rate limit reached for requests per minute (RPM)."
+      },
+      "dom": {
+        "label": "请求受限",
+        "summary": "模型服务触发请求频率限制，这一轮没有完成。 稍后重新发送，或切换到其他模型路由。",
+        "raw": "RATE_LIMIT · Rate limit reached for requests per minute (RPM).",
+        "docOverflowX": false
+      },
+      "screenshot": "docs/notes/implemented/surface/evidence/2026-10-28-s12-throttled.png"
+    },
+    "license": {
+      "replyError": {
+        "code": "AUTH",
+        "message": "403 Forbidden: enterprise license seat required for this model."
+      },
+      "dom": {
+        "label": "许可证不可用",
+        "summary": "模型服务拒绝了当前账号或席位的访问权限（HTTP 403 / 权限受限），这一轮没有完成。 在设置中核对当前账号授权，或切换到有权限的模型路由。",
+        "raw": "AUTH · 403 Forbidden: enterprise license seat required for this model.",
+        "docOverflowX": false
+      },
+      "screenshot": "docs/notes/implemented/surface/evidence/2026-10-28-s12-license.png"
+    }
+  }
+}
