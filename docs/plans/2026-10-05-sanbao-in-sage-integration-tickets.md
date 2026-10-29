@@ -1,6 +1,7 @@
 # Sanbao → Sage 集成票据
 
 - 日期：2026-10-05
+- 最近回写：2026-10-29（判定索引见「判定回写」节）
 - 状态：执行基线
 - 规格：[206 状态集成规格](../specs/2026-10-05-sanbao-in-sage-integration-spec.md)
 - 权威进度：[tracked state matrix](../specs/2026-09-27-sanbao-to-sage-ui-state-map.json)
@@ -11,7 +12,7 @@
 - 票据文字是范围与依赖，不是完成状态。进度只能读取 tracked matrix 的逐行事实与派生 summary。
 - 先做主链和共享合同，功能族再并行；同一个 main 装配点、route authority、global gate 和 DMG 发布链接点必须串行。
 - 默认窗口必须使用真实 Sage 投影和 intent；prototype host、Pages、fixture、ignored evidence、旧 renderer 都不能关闭票据。
-- 本轮已明确授权 `com.lute.sage` / `0.1.0` / arm64 的 **Sage 专属本机自签、仅内测 DMG**；该授权不包含 Developer ID、公证、公开发布、更新源、commit 或 push，也不授权读取凭据、调用付费模型或写生产数据。内测 DMG 只证明当次安装包和核心路径，不自动关闭任一 206 状态行。
+- 本轮已明确授权 `com.lute.sage` / `0.1.0` / arm64 的 **Sage 专属本机自签、仅内测 DMG**；该授权不包含 Developer ID、公证、公开发布、更新源、commit 或 push，也不授权读取凭据、调用付费模型或写生产数据。内测 DMG 只证明当次安装包和核心路径，不自动关闭任一矩阵行。
 
 ## 并行批次
 
@@ -20,7 +21,7 @@
 | A 基线 | T01 界面壳、T02 bootstrap/身份、T03 workspace/read policy、矩阵治理 | 默认 BrowserWindow 与 route authority |
 | B 主链 | T04 durable matter、T05 首条真实消息、T06 追加/停止/恢复 | Application Service composition、session custody |
 | C 功能族 | T07–T13 按 owner 行独立推进；T13 设置 74 行可拆 UI/偏好/系统反馈子批 | main-owned DTO/intent、共享 theme/preferences |
-| D 收敛 | T14 206 行审计、真实窗口与构建验证 | global gate 接点与 Sage DMG 发布链 |
+| D 收敛 | T14 237 行审计、真实窗口与构建验证 | global gate 接点与 Sage DMG 发布链 |
 | E 内测打包 | DMG-00–05 可与主链并行；DMG-06 等待 T03–T06 与 T13-A 核心设置主链 | 首装 profile、签名封口、挂载复制、冷启动/再启动 |
 
 依赖图：
@@ -93,7 +94,7 @@ T03..T06 + T13-A ──┴─> DMG-06 内测安装包验收
 ## Task T08
 
 - 名称：历史、搜索、编辑、侧聊与分组
-- 矩阵 owner：7 行
+- 矩阵 owner：31 行
 - 依赖：T03、T06 合同稳定
 
 验收：历史与搜索每次按当前 authority 重新准入；编辑/重发生成新受控 operation；侧聊、项目、讨论、我的工作和批量动作不扩大主会话 scope；重启可恢复、撤权立即失效。
@@ -109,7 +110,7 @@ T03..T06 + T13-A ──┴─> DMG-06 内测安装包验收
 ## Task T10
 
 - 名称：模型、插件、Agent、MCP、用量与运行监控
-- 矩阵 owner：51 行
+- 矩阵 owner：58 行
 - 依赖：T02、T03、T06 合同稳定
 
 验收：installed/configured/enabled/connected/available/compatible/authorized 分开；secret 零回显；MCP observation 同一 execution connection、完整分页、可失效；Compatibility/Registry 只能由 Sage authority 给结论；用量和运行监控来自真实后端计数，不用静态数字。该票不得顺便安装、启用或批准插件。
@@ -148,18 +149,18 @@ T03..T06 + T13-A ──┴─> DMG-06 内测安装包验收
 
 ## Task T14
 
-- 名称：206 行全量收敛、构建与 DMG 前置验收
+- 名称：237 行全量收敛、构建与 DMG 前置验收
 - 矩阵 owner：0 行；总体验收
 - 依赖：所有 `required` 行的 owner ticket
 
 验收：
 
-- catalog、ledger、tracked matrix 两向等集；206 distinct IDs、59 groups，重复/缺失/外部 ID 为 0。
+- catalog、ledger、tracked matrix 两向等集；237 distinct IDs、59 groups（行数由 `scripts/gates/sage-sanbao-state-matrix.mjs` 钉死，不是自由数字），重复/缺失/外部 ID 为 0。
 - 每个 required 行五维全 verified 且证据 tracked；每个 N/A 有 tracked 决策与 rationale；`integrated=required` 行数。
 - 默认真实 BrowserWindow 覆盖正常、空、加载、错误、拒绝、撤权、离线、重启；截图逐状态/族人工回看，图片存在本身不算通过。
 - 断开 route/adapter、denial 当 success、fixture/ignored evidence 升格、假 completed、重复 dispatch、summary 篡改均产生具名失败。
 - generator check、矩阵 gate/test、相关 unit/integration、typecheck、build 与完整 Sage gate 给出真实退出码；skip 单列。
-- T14 是 206 行长期全量收敛门，不是首个内部工程 DMG 的前置条件。内测 DMG 按下方独立工作流推进；Developer ID、公证、公开发布和更新器仍须另立公开发布票。旧 DSH DMG、旧发布链或本地 build 不能冒充 Sage DMG 完成。
+- T14 是 237 行长期全量收敛门，不是首个内部工程 DMG 的前置条件。内测 DMG 按下方独立工作流推进；Developer ID、公证、公开发布和更新器仍须另立公开发布票。旧 DSH DMG、旧发布链或本地 build 不能冒充 Sage DMG 完成。
 
 ## Workstream DMG-INTERNAL
 
@@ -173,31 +174,39 @@ T03..T06 + T13-A ──┴─> DMG-06 内测安装包验收
 - `DMG-05`：生成、校验、挂载、复制 UDZO DMG，并记录 app/DMG hash 与构建清单。
 - `DMG-06`：复制出的 app 以全新隔离根冷启动，再以同一根第二次启动；验证 Host ready、默认 desktop、T03–T06 主链与 T13-A 设置最小 smoke。
 
-DMG-00–05 可以与 206 功能族并行；DMG-06 必须等待上述核心主链真实可用。任何内部 DMG 都必须在清单里报告当时矩阵的真实 `integrated / required` 读数，不得用“已经能打包”暗示 206/206 已集成。x64/universal、Developer ID、hardened runtime、公证、staple、Gatekeeper 公开分发与更新器均不属于本轮。
+DMG-00–05 可以与全量矩阵并行；DMG-06 必须等待上述核心主链真实可用。任何内部 DMG 都必须在清单里报告当时矩阵的真实 `integrated / required` 读数，不得用“已经能打包”暗示全部组内叶已集成。x64/universal、Developer ID、hardened runtime、公证、staple、Gatekeeper 公开分发与更新器均不属于本轮。
 
-## 剩余 36 行缺什么（2026-10-20 逐行核实）
+## 判定回写（2026-10-20 → 2026-10-29）
 
-当前 UI 维度 `verified=167 / pending=36 / not-applicable=3`。这 36 行**没有一行是「再写测试就能升」**，三类缺件互不相同。逐行原因写在 tracked matrix 每行的 `delivery.blockers`（一份事实只有一个家），这里只给构成与起点。
+本节是**索引**，不是新决策。每条的事实家是它引用的 ADR 或 tracked matrix 的逐行字段；本节只登记改变了范围、依赖或验收判据的判定，不复述理由。
 
-| 类别 | 行数 | 缺什么 | 能不能靠写 spec 升 |
+| 日期 | 判定 | 事实家 | 对票据的影响 |
 |---|---|---|---|
-| 市场详情/分支（`QDR.P04.market.*`） | 11 | 真实 market provider 与其 route 面。壳层 `extensions-market.tsx` 只有骨架，数据区恒为 `market-provider-unavailable`；无详情组件、无搜索返回、无推荐/排序集合 | 不能。伪造结果集会与「不推断根因、不伪造成功」的观察边界冲突 |
-| 组级范围占位（`*.scope.unexpanded`） | 24 | 组内叶状态尚未展开（`sourceKind=static-only`、`prototype=prototype-not-applicable`）。组内没有已验证叶可派生 | 不能。要先把这个组展开成具体叶状态并逐条观察 |
-| 站点加载态（`QDR.OBS03.sites.loading`） | 1 | 可挂起的真实 sites store 读取。当前 sites pane 不读任何 store，切页是同步 `setState`，恒渲染 `sites-store-unavailable` 空卡片，不存在加载窗口 | 不能。没有 pending 窗口就没有骨架屏可断言 |
+| 10-21 | 交付维按适用范围裁：叶行 required、无 Host 状态记 N/A、视觉由 owner 签字 | [ADR-0379](../adr/ADR-0379.md) | `integrated` 不再要求每个 required 行五维全 verified；有依据的 N/A 维计入完成 |
+| 10-21 | 11 条 MCP 表单行的「未保存草稿」不是 applicationService 维 | [ADR-0380](../adr/ADR-0380.md) | T10 验收口径收紧：草稿态不占一维 |
+| 10-23 | applicationService 的 N/A 按状态定义判，不按今天的实现判；取证五条判据成文 | [ADR-0382](../adr/ADR-0382.md)、[ADR-0383](../adr/ADR-0383.md) | 实现缺失不构成 N/A 理由；T14 的「具名失败」按此判 |
+| 10-25 | hostIntegration 取证判据：一次真实 host 回合证明什么、不证明什么 | [ADR-0399](../adr/ADR-0399.md) | T05–T06 的闭合条件成文 |
+| 10-26→10-28 | 三批把组级伞行展开成叶：P07 +3、P08 +2、P09 +2、O12 +2、S12 +5、O04 +4、会话执行面 +7、工具与产物面 +6 | tracked matrix 逐行 | 矩阵 206 → 237 行，required 148 → 179；伞行本体保留，不删 |
+| 10-29 | S05 三态、M05 未知类型、S12 配额/限流/许可证共 7 条先判 N/A，随后改判回 required | [ADR-0402](../adr/ADR-0402.md)、[ADR-0404](../adr/ADR-0404.md)、[ADR-0405](../adr/ADR-0405.md) **已被 [ADR-0409](../adr/ADR-0409.md) 取代** | **0402/0404/0405 已失效，不得再引用**；当前 applicability 无这些行 |
+| 10-29 | 事项重命名接通本机密封草案回读 | [ADR-0408](../adr/ADR-0408.md) | T08 的 `O04.admin.rename` 关闭 |
 
-**这 36 行的共同前置是 T05-T06 的真实后端与 provider，不是矩阵自身的活。** 继续给它们写 spec 只会产出 mentions-only 证据。
+## 剩余缺口（2026-10-29 逐行核实）
 
-`integrated` 仍为 0：门禁要求 `integrated` 行五维全 verified 且 `applicability=required`。当前 `hostIntegration` 与 `visualAcceptance` 两维在全部 206 行都没有任何带 `countsAsVerification=true` 的证据引用。
+矩阵 237 行、59 组。三个计数必须分开看，混在一起会得到错误结论：
 
-**这两维不缺证据标准，缺的是执行。** 标准已成文：
+- `applicability`：required 179 / not-applicable 3 / **unreviewed 55**
+- `ui` 维：verified 210 / pending 24 / not-applicable 3
+- `integration`：integrated 179 / pending 55 / not-applicable 3
 
-- `hostIntegration`：需要 Host/capability 的状态已通过同一受控执行连接及 admission，不绕过 main（[集成规格第 51 行](../specs/2026-10-05-sanbao-in-sage-integration-spec.md)）。它随 T05-T06 的真实后端一起闭合，不是独立可造的。
-- `visualAcceptance`：按状态逐项检查布局、主题、density、焦点、键盘、窄宽与可访问性（同上）。它已有独立的 `VF-0 → VF-3` 批次与工具设计（[视觉保真票](2026-10-12-qoder-visual-fidelity-tickets.md)），当前尚未执行到产出截图基线库的阶段。
+**55 条 `unreviewed` 与 55 条 `applicationService.blocked` 是同一批行**：每个组的 `.scope.unexpanded` 伞行（P01–P17、O01–O14、S01–S13、M01–M05、A01–A06）。它们没有 applicability 判定，也没有 service / Host / EA / VA 证据。24 条 `ui pending` 全部落在这 55 条之内。3 条 `not-applicable` 是 `QDR.OBS04.appearance.*` 三行，按 [ADR-0283](../adr/ADR-0283.md) D1 判。
 
-`electronAcceptance` 有 19 行已验证，其证据全部来自 DMG 验收的 `live-readings`——这是现成可复用的先例。
+伞行维持 `unreviewed` 的理由是 ADR-0379 D1：伞行不承载自身 UI，展开为叶后按叶裁决其余四维。24 条带缺口码的分布：`fixture-not-business` 19、`scope-undecided` 2、`deferred-real-integration` 2、`parameter-required` 1。逐行原文在 tracked matrix 的 `delivery.blockers`（一份事实只有一个家）。
 
-所以 206 目标的真实前置是三条并行线：T05-T06 后端（`hostIntegration`）、VF 批（`visualAcceptance`）、DMG 验收轮次（`electronAcceptance` 余下 184 行）。**矩阵本身没有更多可单方面推进的行。**
+**这 55 条没有一条能靠写 spec 升。** 前置是组内叶展开与适用性裁定，不是证据补齐，也不是 T05–T06 后端——required 行的 Host 证据在 10-25 已闭合（`hostIntegration` verified 17，其余记 N/A）。
 
-## 当前基线
+## 当前基线（2026-10-29，HEAD `09ca1f16`）
 
-tracked matrix 初始为 `integrated=0/206`。4 条 UI `implementing`、202 条 UI `pending`、206 条 Application Service `blocked` 只是首次候选迁移状态；ignored candidate 和其界面/会话临时状态表不能作为证据。后续每次进度变化必须修改 tracked row、提供符合规格的证据，并由派生 summary 与独立 gate 重新验证。
+- `integrated = 179 / required = 179`：required 行已全部闭合，含 10-27 / 10-28 新建的 31 条叶。
+- 另 3 行判 not-applicable，55 行伞行 applicable 未定。`integrated + not-applicable` 不等于 237，差额就是这 55 条。
+- 本节数字只标时点，会腐烂。任何决策前重取：`node scripts/patrol-readout.mjs --mode full`，或读矩阵 gate 的派生 summary。
+- 新增或关闭 required 行必须同时改 tracked row 与 owner ticket：`delivery.ownerTicketRef` 必须指向本文件的 `#task-tN` 锚点，不符会被 `invalid-owner-ticket-ref` 判红。
