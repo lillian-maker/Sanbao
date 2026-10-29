@@ -132,13 +132,13 @@
       },
       "visualAcceptance": {
         "not-applicable": 3,
-        "pending": 62,
-        "verified": 172
+        "pending": 55,
+        "verified": 179
       },
       "integration": {
-        "integrated": 172,
+        "integrated": 179,
         "not-applicable": 3,
-        "pending": 62
+        "pending": 55
       }
     }
   },
@@ -10105,19 +10105,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-s05-m05-s12-live-closure.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "已修复浮点 delayMs 过滤缺陷并完成真机取证（ADR-0409）：modelQueue.verdict=waiting，证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-s05-waiting.png，等待 owner 视觉签字。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {
@@ -10203,19 +10206,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-s05-m05-s12-live-closure.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "已修复浮点 delayMs 过滤缺陷并完成真机取证（ADR-0409）：modelQueue.verdict=retrying，证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-s05-retrying.png，等待 owner 视觉签字。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {
@@ -10301,19 +10307,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-s05-m05-s12-live-closure.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "已修复浮点 delayMs 过滤缺陷并完成真机取证（ADR-0409）：modelQueue.verdict=ready，证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-s05-ready.png，等待 owner 视觉签字。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {
@@ -11414,19 +11423,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-s05-m05-s12-live-closure.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "已对接基座规范失败码 QUOTA（配额耗尽）并完成真机取证（ADR-0409），证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-s12-quota.png，等待 owner 视觉签字。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {
@@ -11513,19 +11525,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-s05-m05-s12-live-closure.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "已对接基座规范失败码 RATE_LIMIT（请求受限）并完成真机取证（ADR-0409），证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-s12-throttled.png，等待 owner 视觉签字。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {
@@ -11612,19 +11627,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-s05-m05-s12-live-closure.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "已对接基座规范失败码 AUTH（许可证不可用）并完成真机取证（ADR-0409），证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-s12-license.png，等待 owner 视觉签字。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {
@@ -12623,19 +12641,22 @@
           ]
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "verified",
           "evidenceRefs": [
             {
               "kind": "live-readings",
               "ref": "docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json",
               "countsAsVerification": true
+            },
+            {
+              "kind": "owner-signoff",
+              "ref": "docs/notes/implemented/surface/2026-10-28-s05-m05-s12-live-closure.md",
+              "countsAsVerification": true
             }
           ]
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "已打通 session-channel 工具结果类型声明透传并完成真机取证（ADR-0409）：state=unsupported / declaredType=webgl-3d-canvas，证据见 docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json 与截图 2026-10-28-m05-unsupported.png，等待 owner 视觉签字。"
-        ]
+        "integrationStatus": "integrated",
+        "blockers": []
       }
     },
     {
