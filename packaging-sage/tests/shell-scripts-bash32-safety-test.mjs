@@ -36,4 +36,33 @@ const start = statSync(packagingRoot).isDirectory() ? packagingRoot : undefined
 assert.ok(start !== undefined)
 walk(packagingRoot)
 assert.deepEqual(offenders, [], `unguarded bash-3.2-unsafe array expansions:\n${offenders.join('\n')}`)
+
+// ADR-0364 D3/D5: no packaging shell script may copy, move, ditto, rsync, or install into
+// /Applications; the only permitted /Applications reference in shell scripts is the DMG volume
+// drag-install symlink (`ln -s /Applications "$payload/Applications"`).
+const applicationsInstallViolations = []
+function scanApplicationsWrites(directory) {
+  for (const entry of readdirSync(directory, { withFileTypes: true })) {
+    const path = join(directory, entry.name)
+    if (entry.isDirectory()) {
+      if (entry.name === 'staging' || entry.name === 'release' || entry.name === 'tests') continue
+      scanApplicationsWrites(path)
+      continue
+    }
+    if (!entry.name.endsWith('.sh')) continue
+    const lines = readFileSync(path, 'utf8').split('\n')
+    for (const [index, rawLine] of lines.entries()) {
+      const line = rawLine.trim()
+      if (line.startsWith('#') || !line.includes('/Applications')) continue
+      if (line === 'ln -s /Applications "$payload/Applications"') continue
+      applicationsInstallViolations.push(`${path.replace(packagingRoot, 'packaging-sage')}:${index + 1}: ${line}`)
+    }
+  }
+}
+scanApplicationsWrites(packagingRoot)
+assert.deepEqual(
+  applicationsInstallViolations,
+  [],
+  `packaging shell scripts must never write to /Applications:\n${applicationsInstallViolations.join('\n')}`,
+)
 process.stdout.write('[sage-packaging] bash 3.2 array-expansion safety verified\n')

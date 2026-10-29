@@ -12,7 +12,7 @@ import { serviceJson } from '../appservice/errors.js'
 import type { ModelConfigStatus, ServiceProviders, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, ReadoutProvider, ReadoutState, DraftConversionRequest, DraftStatus, MatterLinkState, PreferencesStatus, SessionChannelStatus, SessionControlOutcome, SessionSendOutcome, SessionAttemptStatus, QueueItemOutcome, SessionHistoryStatus, ClarificationStatus, ClarificationAnswerOutcome, SessionAnchorsStatus, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionEditsStatus, SessionEditSaveOutcome, SessionEditResendOutcome, SessionEditVerifyOutcome, InputSelectionsStatus, InputSelectionOutcome, SessionPlanModeStatus, PlanModeSwitchReceipt, SiteTemplatesStatus, ApprovalStatus, ApprovalAnswerOutcome, ApprovalWithdrawOutcome, ModelQueueStatus, TerminalStatus, TerminalReadOutcome, FeedbackStatus, FeedbackReceiptView, SessionRunDetailOutcome, SessionRunListOutcome, SettingsFamilies, SettingsLeaf, SettingsStatus, EditDraftStatus, EditDraftUpdateOutcome, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftWritebackOutcome, ActionItemsStatus, ExtensionsEntries, ExtensionsStoreStatus, ActionItemOutcome, CorrectionOutcome, ProjectsStatus, ProjectOutcome, MatterAdminStatus, MatterAdminOutcome, MatterBatchResult, MatterRenameResult, MatterGroupsStatus, MatterGroupsOutcome, RunMonitorView, RunLogOutcome, PlansStatus, PlanOutcome, PlanStepOutcome, PlanStepExecuteOutcome, AttachmentStatus, AttachmentPickOutcome, AttachmentUploadOutcome, AttachmentControlOutcome, ArtifactStatus, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactWindowOutcome, ExternalLinkOutcome, SearchOutcome, MatterListState, SideChatsStatus, SideChatCreateOutcome, SideChatSendOutcome, SideChatReadOutcome, SideChatReturnOutcome, ToolResultsStatus, VoiceSettingsValues, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
 import type { CredentialOutcome, DevicePreferencesState, EditDraftCreatePreparation, ModelConfigOutcome, PreparedEditDraftResponse, ProjectionReadValue } from '../appservice/contracts.js'
 import { admitDeviceAggregateRead, admitProjectionRead } from '../appservice/projection-read-admission.js'
-import type { ProjectionReadOperation, ProjectionReadScope } from '../appservice/projection-read-admission.js'
+import type { ProjectionReadIdentityFailureCode, ProjectionReadOperation, ProjectionReadScope } from '../appservice/projection-read-admission.js'
 import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'
 import type { CommandPipelinePorts, SageDispatchIntent } from '../appservice/command-contracts.js'
 import type { ActionConfirmationsWiring } from '../appservice/action-confirmations.js'
@@ -493,6 +493,17 @@ function isPreparedEditDraftResponse(value: unknown): value is PreparedEditDraft
     && typeof (value as PreparedEditDraftResponse).commit === 'function'
 }
 
+function normalizeIdentityFailureCode(code: unknown): ProjectionReadIdentityFailureCode {
+  if (
+    code === 'identity-refresh-unavailable'
+    || code === 'identity-refresh-rejected'
+    || code === 'identity-refresh-superseded'
+  ) {
+    return code
+  }
+  return 'identity-refresh-unavailable'
+}
+
 /** READ-01A: one production runner owns the entire projection-read admission sequence. The only
  * bypass is the explicit state fixture used by the local window probe; it is visibly fixture-only
  * and cannot authorize any other route. */
@@ -520,11 +531,16 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
     // aggregation): an expired session is refreshed once by the manager, and an unrecoverable one
     // refuses with its own named stage instead of reaching a context/policy/provider read.
     if (options.identityFreshness !== undefined) {
-      const fresh = await options.identityFreshness()
+      let fresh: { readonly state: 'fresh' } | { readonly state: 'signed-out', readonly code: string | null }
+      try {
+        fresh = await options.identityFreshness()
+      } catch {
+        fresh = { state: 'signed-out', code: 'identity-refresh-unavailable' }
+      }
       if (fresh.state !== 'fresh') {
         return {
           state: 'unavailable' as const,
-          code: (fresh.code ?? 'identity-refresh-unavailable') as 'identity-refresh-unavailable',
+          code: normalizeIdentityFailureCode(fresh.code),
           stage: 'identity' as const,
           retryable: false as const,
           correlation,

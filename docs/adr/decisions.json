@@ -14993,6 +14993,29 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0417",
+      "title": "ADR-0417 · 打包链 `/Applications` 写入拦截门禁与身份新鲜度异常 Fail-Closed 收口",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "packaging-sage 的 ownedPackagingRoots、safeOutputPath、prepare_output_roots 与 assert_descendant_path 通过符号链接感知解析拒绝任何指向或覆盖 /Applications、/System/Applications、~/Applications 的路径，并由 pure 打包契约测试在门禁中强制守护。",
+          "constraints": [
+            "ownedPackagingRoots and safeOutputPath reject /Applications, /System/Applications, ~/Applications, and symlinks resolving into them",
+            "packaging shell scripts contain no /Applications references other than the read-only DMG volume symlink"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "app-service.ts 的 createProjectionReadRunner 对 identityFreshness 捕获异常并以 normalizeIdentityFailureCode 校验返回码，确保失败始终在 identity 阶段以 retryable:false 收口。",
+          "constraints": [
+            "thrown or unrecognised identityFreshness results return stage:identity and code:identity-refresh-unavailable with retryable:false"
+          ]
+        }
+      ]
     }
   ]
 }

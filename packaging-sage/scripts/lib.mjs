@@ -11,7 +11,8 @@ import {
   readlinkSync,
   realpathSync,
 } from 'node:fs'
-import { isAbsolute, join, relative, resolve, sep } from 'node:path'
+import { homedir } from 'node:os'
+import { basename, dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 export const packagingRoot = fileURLToPath(new URL('../', import.meta.url))
@@ -244,21 +245,80 @@ export async function fileContains(path, needle) {
   return false
 }
 
-// One home for the packaging build roots (ADR-0292): a checkout inside an iCloud-managed
-// scope must be able to build outside the sync domain via the same env overrides the shell
-// layer documents. Ordinary checkouts keep the repository defaults.
-export function ownedPackagingRoots(packagingRoot) {
-  return [
-    process.env.PACKAGING_STAGING_ROOT ?? join(packagingRoot, 'staging'),
-    process.env.PACKAGING_RELEASE_ROOT ?? join(packagingRoot, 'release'),
+// One home for the packaging build roots (ADR-0292, ADR-0364 D3/D5): a checkout inside an
+// iCloud-managed scope must be able to build outside the sync domain via the same env overrides
+// the shell layer documents, while every packaging root and output path is mechanically barred
+// from targeting, descending into, or enclosing /Applications (including through symlinks).
+export function resolveEffectivePath(target, depth = 0) {
+  if (depth > 16) throw new Error(`symlink loop while resolving path: ${target}`)
+  const candidate = resolve(target)
+  let current = candidate
+  const tail = []
+  while (true) {
+    let stat = null
+    try {
+      stat = lstatSync(current)
+    } catch {
+      stat = null
+    }
+    if (stat !== null) {
+      if (stat.isSymbolicLink()) {
+        const linkTarget = resolve(dirname(current), readlinkSync(current))
+        return resolveEffectivePath(join(linkTarget, ...tail), depth + 1)
+      }
+      if (existsSync(current)) {
+        return resolve(realpathSync(current), ...tail)
+      }
+    }
+    const parent = dirname(current)
+    if (parent === current) return candidate
+    tail.unshift(basename(current))
+    current = parent
+  }
+}
+
+function forbiddenApplicationsRoots() {
+  const roots = ['/Applications', '/System/Applications']
+  const home = homedir()
+  if (typeof home === 'string' && home.trim() !== '') {
+    roots.push(join(home, 'Applications'))
+  }
+  return roots.map(root => resolveEffectivePath(root))
+}
+
+export function assertNotApplicationsPath(target, label = 'output path') {
+  const effective = resolveEffectivePath(target)
+  for (const forbidden of forbiddenApplicationsRoots()) {
+    const toTarget = relative(forbidden, effective)
+    const isInsideForbidden = toTarget === '' || (toTarget !== '..' && !toTarget.startsWith(`..${sep}`) && !isAbsolute(toTarget))
+    const toForbidden = relative(effective, forbidden)
+    const isAncestorOfForbidden = toForbidden === '' || (toForbidden !== '..' && !toForbidden.startsWith(`..${sep}`) && !isAbsolute(toForbidden))
+    if (isInsideForbidden || isAncestorOfForbidden) {
+      throw new Error(`${label} must not target or overlap /Applications: ${target}`)
+    }
+  }
+  return effective
+}
+
+export function ownedPackagingRoots(packagingRoot, env = process.env) {
+  const roots = [
+    env.PACKAGING_STAGING_ROOT ?? join(packagingRoot, 'staging'),
+    env.PACKAGING_RELEASE_ROOT ?? join(packagingRoot, 'release'),
   ]
+  for (const root of roots) {
+    assertNotApplicationsPath(root, 'owned packaging root')
+  }
+  return roots
 }
 
 export function safeOutputPath(output, allowedRoots) {
-  const candidate = resolve(output)
-  for (const root of allowedRoots.map((item) => resolve(item))) {
-    const distance = relative(root, candidate)
-    if (distance !== '' && distance !== '..' && !distance.startsWith(`..${sep}`) && !isAbsolute(distance)) return candidate
+  const effectiveCandidate = assertNotApplicationsPath(output, 'output path')
+  for (const item of allowedRoots) {
+    const effectiveRoot = assertNotApplicationsPath(item, 'owned packaging root')
+    const distance = relative(effectiveRoot, effectiveCandidate)
+    if (distance !== '' && distance !== '..' && !distance.startsWith(`..${sep}`) && !isAbsolute(distance)) {
+      return resolve(output)
+    }
   }
   throw new Error(`output must be a strict descendant of an owned packaging root: ${output}`)
 }

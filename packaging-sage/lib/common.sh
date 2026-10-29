@@ -38,27 +38,24 @@ canonical_existing_path() {
 }
 
 assert_descendant_path() {
-  node -e '
-    const fs = require("node:fs")
-    const path = require("node:path")
-    const candidate = path.resolve(process.argv[1])
-    const root = fs.realpathSync(process.argv[2])
-    let existing = candidate
-    while (!fs.existsSync(existing)) {
-      const parent = path.dirname(existing)
-      if (parent === existing) throw new Error(`no existing ancestor for ${candidate}`)
-      existing = parent
-    }
-    const effective = path.resolve(fs.realpathSync(existing), path.relative(existing, candidate))
-    const relative = path.relative(root, effective)
-    if (relative === "" || relative === ".." || relative.startsWith(`..${path.sep}`) || path.isAbsolute(relative)) {
-      process.stderr.write(`unsafe output path ${effective}; expected a strict descendant of ${root}\n`)
+  node --input-type=module -e '
+    import { pathToFileURL } from "node:url"
+    const { safeOutputPath } = await import(pathToFileURL(process.argv[1]).href)
+    try {
+      safeOutputPath(process.argv[2], [process.argv[3]])
+    } catch (error) {
+      process.stderr.write(`${error instanceof Error ? error.message : String(error)}\n`)
       process.exit(1)
     }
-  ' "$1" "$2" || die "output path escaped its owned root"
+  ' "$PACKAGING_SAGE_ROOT/scripts/lib.mjs" "$1" "$2" || die "output path escaped its owned root"
 }
 
 prepare_output_roots() {
+  node --input-type=module -e '
+    import { pathToFileURL } from "node:url"
+    const { ownedPackagingRoots, packagingRoot } = await import(pathToFileURL(process.argv[1]).href)
+    ownedPackagingRoots(packagingRoot)
+  ' "$PACKAGING_SAGE_ROOT/scripts/lib.mjs" || die "owned packaging roots failed validation"
   mkdir -p "$STAGING_ROOT" "$RELEASE_ROOT"
 }
 

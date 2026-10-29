@@ -9,8 +9,10 @@ import {
   symlinkSync,
   writeFileSync,
 } from 'node:fs'
+import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { ownedPackagingRoots, safeOutputPath } from '../scripts/lib.mjs'
 import { inspectVolumeRoot, validateMountEvidence } from '../scripts/verify-dmg-volume.mjs'
 import { writeDmgReceipt } from '../scripts/write-dmg-receipt.mjs'
 
@@ -157,6 +159,43 @@ try {
     /do not carry the same signed tree digest/u,
   )
   assert.equal(existsSync(rejectedOutput), false)
+
+  // ADR-0364 D3/D5: packaging roots and outputs must never target, descend into, or enclose
+  // /Applications, /System/Applications, or ~/Applications — including via symlinks.
+  for (const forbidden of [
+    '/Applications',
+    '/Applications/Sage.app',
+    '/System/Applications/Sage.app',
+    join(homedir(), 'Applications', 'Sage.app'),
+    '/',
+  ]) {
+    assert.throws(
+      () => ownedPackagingRoots(packagingRoot, { PACKAGING_STAGING_ROOT: forbidden }),
+      /must not target or overlap \/Applications/u,
+    )
+    assert.throws(
+      () => ownedPackagingRoots(packagingRoot, { PACKAGING_RELEASE_ROOT: forbidden }),
+      /must not target or overlap \/Applications/u,
+    )
+    assert.throws(
+      () => safeOutputPath(forbidden, [temporaryRoot]),
+      /must not target or overlap \/Applications/u,
+    )
+  }
+
+  const symlinkToApps = join(temporaryRoot, 'escape-to-apps')
+  symlinkSync('/Applications/Sage.app', symlinkToApps)
+  assert.throws(
+    () => safeOutputPath(symlinkToApps, [temporaryRoot]),
+    /must not target or overlap \/Applications/u,
+  )
+
+  const symlinkToTmp = join(temporaryRoot, 'escape-to-tmp')
+  symlinkSync('/tmp/outside-owned-root', symlinkToTmp)
+  assert.throws(
+    () => safeOutputPath(symlinkToTmp, [temporaryRoot]),
+    /must be a strict descendant of an owned packaging root/u,
+  )
 
   process.stdout.write('dmg contract fixture: PASS\n')
 } finally {

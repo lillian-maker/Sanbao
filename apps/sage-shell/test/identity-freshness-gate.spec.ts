@@ -68,4 +68,27 @@ describe('identity freshness gate (A3)', () => {
     const body = await response.json() as { readonly service?: unknown }
     expect(body.service).toBeDefined()
   })
+
+  it('fails closed at stage identity with identity-refresh-unavailable when the freshness port throws or returns an unknown code', async () => {
+    const thrown = await state(providers(async () => {
+      throw new Error('freshness probe failed')
+    }))
+    expect(await thrown.json()).toMatchObject({
+      state: 'unavailable',
+      code: 'identity-refresh-unavailable',
+      stage: 'identity',
+      retryable: false,
+    })
+
+    const unknownCode = await state(providers(async () => ({
+      state: 'signed-out',
+      code: 'unexpected-code',
+    })))
+    expect(await unknownCode.json()).toMatchObject({
+      state: 'unavailable',
+      code: 'identity-refresh-unavailable',
+      stage: 'identity',
+      retryable: false,
+    })
+  })
 })
