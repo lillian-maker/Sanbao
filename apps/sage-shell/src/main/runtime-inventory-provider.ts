@@ -383,18 +383,19 @@ interface AssembledInventory {
   readonly evidence: RuntimeInventoryEvidenceV2
 }
 
-function assembleInventory(input: {
-  readonly profile: { readonly generation: string; readonly manifestSha256: string; readonly activatedAt: string; readonly runtimeArtifactAttestationSha256: string }
-  readonly projection: HostLiveInventoryProjectionV1
+export interface RuntimeDescriptorBodyInput {
   readonly rows: readonly PmapComponentEvidence[]
   readonly presetsManifest: { readonly version: string; readonly exportsCanonical: string }
+  readonly capabilities: readonly RuntimeCapabilityDescriptorV2[]
   readonly overlayBytes: Buffer
   readonly localPatchBytes: Buffer | undefined
-  readonly snapshot: CapabilityRegistrySnapshotV1
-  readonly capabilities: readonly RuntimeCapabilityDescriptorV2[]
+  readonly artifactSetDigest: string
+  readonly harnessVersion: string
   readonly defaultPresetId: string
-}): AssembledInventory {
-  const { profile, projection, rows, presetsManifest, snapshot, capabilities } = input
+}
+
+export function computeDescriptorBody(input: RuntimeDescriptorBodyInput): RuntimeDescriptorBodyV2 {
+  const { rows, presetsManifest, capabilities } = input
 
   const protocolContractDigest = computeProtocolContractDigest()
   const launchPolicyDigest = computeLaunchPolicyDigest()
@@ -422,20 +423,20 @@ function assembleInventory(input: {
     members: members.map((member) => ({ id: member.id, trust: member.trust, contractHex: member.contractHex })),
   }))
 
-  const descriptorBody: RuntimeDescriptorBodyV2 = {
+  return {
     schemaVersion: 'sage.runtime-descriptor.v2',
     canonicalizationVersion: 'sage.compatibility-canonical-json.v2',
     host: {
       identity: HOST_IDENTITY,
       version: HOST_VERSION,
-      artifactDigest: projection.artifactSetDigest,
+      artifactDigest: input.artifactSetDigest,
       contractDigest: protocolContractDigest,
       behaviorConfigurationDigest: launchPolicyDigest,
     },
     harness: {
       identity: HARNESS_IDENTITY,
-      version: projection.harnessVersion,
-      artifactDigest: projection.artifactSetDigest,
+      version: input.harnessVersion,
+      artifactDigest: input.artifactSetDigest,
       contractDigest: harnessContractDigest,
       behaviorConfigurationDigest: overlayPolicyDigest,
     },
@@ -468,6 +469,35 @@ function assembleInventory(input: {
     launchPolicyDigest,
     overlayPolicyDigest,
   }
+}
+
+function assembleInventory(input: {
+  readonly profile: {
+    readonly generation: string
+    readonly manifestSha256: string
+    readonly activatedAt: string
+    readonly runtimeArtifactAttestationSha256: string
+  }
+  readonly projection: HostLiveInventoryProjectionV1
+  readonly rows: readonly PmapComponentEvidence[]
+  readonly presetsManifest: { readonly version: string; readonly exportsCanonical: string }
+  readonly overlayBytes: Buffer
+  readonly localPatchBytes: Buffer | undefined
+  readonly snapshot: CapabilityRegistrySnapshotV1
+  readonly capabilities: readonly RuntimeCapabilityDescriptorV2[]
+  readonly defaultPresetId: string
+}): AssembledInventory {
+  const { profile, projection, rows, presetsManifest, snapshot, capabilities } = input
+  const descriptorBody = computeDescriptorBody({
+    rows,
+    presetsManifest,
+    capabilities,
+    overlayBytes: input.overlayBytes,
+    localPatchBytes: input.localPatchBytes,
+    artifactSetDigest: projection.artifactSetDigest,
+    harnessVersion: projection.harnessVersion,
+    defaultPresetId: input.defaultPresetId,
+  })
   const runtimeDescriptorDigest = computeRuntimeDescriptorDigestV2(descriptorBody)
   const descriptor: RuntimeDescriptorV2 = { ...descriptorBody, runtimeDescriptorDigest }
 

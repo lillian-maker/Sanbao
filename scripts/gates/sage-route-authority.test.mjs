@@ -1691,3 +1691,51 @@ test('mixed unsupported operations are immutable policy facts', () => {
   matrix.routes.find((route) => route.path === '/.sage/plans').unsupportedOperations = []
   expectNamedFailure(check({ matrixText: JSON.stringify(matrix) }), '/.sage/plans')
 })
+
+test('P1-T31 / ADR-0418 / ADR-0419: renderer workspaceRoot parser inventory, trustedDefaultWorkspaceRoot, and queueItemUpdate context propagation are pinned', () => {
+  const extraParser = `${baseline.routeSkeletonText}\nfunction parseRogueWorkspaceRequest(body: string) { return { workspaceRoot: body } }\n`
+  expectNamedFailure(
+    check({ routeSkeletonText: extraParser }),
+    'unregistered workspaceRoot parser in route-skeleton.ts: parseRogueWorkspaceRequest (P1-T31)',
+  )
+
+  const stopBranchLeak = baseline.routeSkeletonText.replace(
+    "if (pathname.endsWith('/stop')) {\n    if (keys.length !== 1 || !isRef(record.matterRef)) return undefined\n    return { matterRef: record.matterRef }\n  }",
+    "if (pathname.endsWith('/stop')) {\n    if (keys.length !== 1 || !isRef(record.matterRef)) return undefined\n    return { matterRef: record.matterRef, workspaceRoot: record.workspaceRoot }\n  }",
+  )
+  assert.notEqual(stopBranchLeak, baseline.routeSkeletonText)
+  expectNamedFailure(
+    check({ routeSkeletonText: stopBranchLeak }),
+    'parseSessionControlRequest may only parse workspaceRoot on the /resume branch (P1-T31)',
+  )
+
+  const compositionRootForward = baseline.compositionText.replace(
+    '{ editId: request.editId },',
+    '{ editId: request.editId, workspaceRoot: request.workspaceRoot },',
+  )
+  assert.notEqual(compositionRootForward, baseline.compositionText)
+  expectNamedFailure(
+    check({ compositionText: compositionRootForward }),
+    'sessionEditsResend must not pass renderer workspaceRoot as provider cwd (P1-T31)',
+  )
+
+  const queueScopedMatterRef = baseline.mainIndexText.replace(
+    '    queueItemUpdate: (\n      request: { readonly action: \'edit\', readonly itemId: string, readonly text: string } | { readonly action: \'remove\', readonly itemId: string },\n      matterRef: string,\n    ) => sessionChannel.queueItem({\n      matterRef,',
+    '    queueItemUpdate: (\n      request: { readonly action: \'edit\', readonly itemId: string, readonly text: string } | { readonly action: \'remove\', readonly itemId: string },\n      matterRef: string,\n    ) => sessionChannel.queueItem({\n      matterRef: scopedMatterRef(),',
+  )
+  assert.notEqual(queueScopedMatterRef, baseline.mainIndexText)
+  expectNamedFailure(
+    check({ mainIndexText: queueScopedMatterRef }),
+    'queueItemUpdate in main/index.ts must not call projection-only scopedMatterRef() (ADR-0418)',
+  )
+
+  const forwardCallerRoot = baseline.mainIndexText.replace(
+    'const outcome = await sendWithSelections({ matterRef: request.matterRef, workspaceRoot, text: request.text })',
+    'const outcome = await sendWithSelections({ matterRef: request.matterRef, workspaceRoot: request.workspaceRoot, text: request.text })',
+  )
+  assert.notEqual(forwardCallerRoot, baseline.mainIndexText)
+  expectNamedFailure(
+    check({ mainIndexText: forwardCallerRoot }),
+    'main/index.ts must derive session workspaceRoot from trustedDefaultWorkspaceRoot and never forward caller workspaceRoot (P1-T31 / ADR-0418)',
+  )
+})

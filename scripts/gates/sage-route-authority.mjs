@@ -1137,6 +1137,111 @@ function sessionPromptDispatchViolations(input) {
   return violations
 }
 
+const EXPECTED_WORKSPACE_ROOT_PARSERS = Object.freeze([
+  'parseArtifactRequest',
+  'parseAttachmentRequest',
+  'parseCorrectionRequest',
+  'parseFileRequest',
+  'parseRunLogRequest',
+  'parseSessionControlRequest',
+  'parseSessionEditsRequest',
+  'parseSessionSendRequest',
+])
+
+function rendererPathAuthorityViolations(input) {
+  const violations = []
+  const routeSkeletonText = typeof input?.routeSkeletonText === 'string' ? input.routeSkeletonText : ''
+  const compositionText = typeof input?.compositionText === 'string' ? input.compositionText : ''
+  const mainAppServiceText = typeof input?.mainAppServiceText === 'string' ? input.mainAppServiceText : ''
+  const mainIndexText = typeof input?.mainIndexText === 'string' ? input.mainIndexText : ''
+  const dispatchText = typeof input?.sessionPromptDispatchText === 'string' ? input.sessionPromptDispatchText : ''
+  if (
+    routeSkeletonText === ''
+    || compositionText === ''
+    || mainAppServiceText === ''
+    || mainIndexText === ''
+    || dispatchText === ''
+  ) {
+    return violations
+  }
+
+  const parserHeaders = [...routeSkeletonText.matchAll(/^(?:export\s+)?function\s+(parse[A-Za-z0-9_]+)\s*\(/gmu)]
+  const observedParsers = []
+  for (let index = 0; index < parserHeaders.length; index += 1) {
+    const current = parserHeaders[index]
+    const nextStart = index + 1 < parserHeaders.length
+      ? parserHeaders[index + 1].index
+      : routeSkeletonText.length
+    const rawBody = routeSkeletonText.slice(current.index, nextStart)
+    const body = rawBody.replace(/\/\*[\s\S]*?\*\//gu, '').replace(/\/\/.*$/gmu, '')
+    if (/\bworkspaceRoot\b/u.test(body)) {
+      observedParsers.push(current[1])
+    }
+    if (current[1] === 'parseSessionControlRequest') {
+      const resumeBranch = body.match(/if\s*\(pathname\.endsWith\('\/resume'\)\)\s*\{[\s\S]*?\n  \}/u)?.[0] ?? ''
+      const rest = body.replace(resumeBranch, '')
+      if (!/\bworkspaceRoot\b/u.test(resumeBranch) || /\bworkspaceRoot\b/u.test(rest)) {
+        violations.push('parseSessionControlRequest may only parse workspaceRoot on the /resume branch (P1-T31)')
+      }
+    }
+  }
+  const sortedObserved = [...observedParsers].sort()
+  for (const name of sortedObserved) {
+    if (!EXPECTED_WORKSPACE_ROOT_PARSERS.includes(name)) {
+      violations.push(`unregistered workspaceRoot parser in route-skeleton.ts: ${name} (P1-T31)`)
+    }
+  }
+  for (const name of EXPECTED_WORKSPACE_ROOT_PARSERS) {
+    if (!sortedObserved.includes(name)) {
+      violations.push(`registered workspaceRoot parser missing from route-skeleton.ts: ${name} (P1-T31)`)
+    }
+  }
+
+  for (const method of ['sendSessionPrompt', 'uploadAttachment', 'sessionEditsResend', 'submitCorrection']) {
+    const block = extractMethodBlock(compositionText, method)
+    if (block === null) {
+      violations.push(`renderer path authority cannot find composition method ${method} (P1-T31)`)
+      continue
+    }
+    if (/workspaceRoot\s*:\s*(?:request|parsed)\.workspaceRoot\b/u.test(block)) {
+      violations.push(`${method} must not pass renderer workspaceRoot as provider cwd (P1-T31)`)
+    }
+  }
+
+  if (
+    !mainAppServiceText.includes('readWorkspaceRoot: (matterRef) => {')
+    || !dispatchText.includes('const workspaceRoot = options.readWorkspaceRoot(context.matterRef)')
+    || !dispatchText.includes("if (workspaceRoot === undefined) return failSendForRequest('session-workspace-unavailable')")
+  ) {
+    violations.push('session prompt dispatch must resolve workspaceRoot from main-owned matterLinks and fail closed when absent (P1-T31)')
+  }
+
+  if (
+    !dispatchText.includes('context.matterRef,\n      )')
+    || !mainIndexText.includes('queueItemUpdate: (\n      request:')
+    || !mainIndexText.includes('matterRef: string,')
+  ) {
+    violations.push('queueItemUpdate must receive the admitted context.matterRef from session-prompt-dispatch (ADR-0418)')
+  }
+  const queueStart = mainIndexText.indexOf('queueItemUpdate:')
+  const queueEnd = queueStart < 0 ? -1 : mainIndexText.indexOf('modelQueue:', queueStart)
+  const queueBlock = queueStart < 0 || queueEnd < 0 ? '' : mainIndexText.slice(queueStart, queueEnd)
+  if (queueBlock === '' || queueBlock.includes('scopedMatterRef()')) {
+    violations.push('queueItemUpdate in main/index.ts must not call projection-only scopedMatterRef() (ADR-0418)')
+  }
+
+  if (
+    !mainIndexText.includes('const trustedDefaultWorkspaceRoot = (matterRef: string): string | undefined => {')
+    || (mainIndexText.match(/trustedDefaultWorkspaceRoot\(/gu) ?? []).length < 5
+    || mainIndexText.includes('ensureSession: (matterRef, workspaceRoot) => sessionChannel.ensureSession(matterRef, workspaceRoot)')
+    || mainIndexText.includes('workspaceRoot: request.workspaceRoot')
+  ) {
+    violations.push('main/index.ts must derive session workspaceRoot from trustedDefaultWorkspaceRoot and never forward caller workspaceRoot (P1-T31 / ADR-0418)')
+  }
+
+  return violations
+}
+
 function sessionStreamViolations(input) {
   const violations = []
   const routeSkeletonText = typeof input?.routeSkeletonText === 'string' ? input.routeSkeletonText : ''
@@ -2681,6 +2786,9 @@ export function checkSageRouteAuthority(input) {
 
   const dispatchViolations = sessionPromptDispatchViolations(input)
   for (const violation of dispatchViolations) failGlobal(violation)
+
+  const pathAuthorityViolations = rendererPathAuthorityViolations(input)
+  for (const violation of pathAuthorityViolations) failGlobal(violation)
 
   if (violations.length === 0) {
     return {

@@ -15039,6 +15039,29 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0419",
+      "title": "ADR-0419 · `computeDescriptorBody` 纯函数提取（P1-T40）与渲染器 `workspaceRoot` 路径权威门禁（P1-T31）",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "runtime-inventory-provider.ts 导出无默认值的纯函数 computeDescriptorBody(input: RuntimeDescriptorBodyInput): RuntimeDescriptorBodyV2，作为 RuntimeDescriptorBodyV2 的唯一构造实现。",
+          "constraints": [
+            "computeDescriptorBody has no I/O, clock, or default fallbacks and produces byte-identical output to provider.read()"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "sage-route-authority 门禁冻结 route-skeleton.ts 的 8 个 workspaceRoot 解析函数清单与 /resume 分支边界，并校验 composition.ts、session-prompt-dispatch.ts 与 main/index.ts 的可信工作区根及 queueItemUpdate 上下文传递。",
+          "constraints": [
+            "unregistered workspaceRoot parsers or non-/resume branches in parseSessionControlRequest fail sage-route-authority",
+            "forwarding caller workspaceRoot or calling scopedMatterRef() inside queueItemUpdate fails sage-route-authority"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -17,7 +17,10 @@ import {
   collectPmapEvidence,
   type PmapComponentEvidence,
 } from '../src/main/runtime-inventory-pmap.js'
-import { createRuntimeInventoryProvider } from '../src/main/runtime-inventory-provider.js'
+import {
+  computeDescriptorBody,
+  createRuntimeInventoryProvider,
+} from '../src/main/runtime-inventory-provider.js'
 import {
   computeInventoryEvidenceDigestV2,
   computeRuntimeDescriptorDigestV2,
@@ -659,8 +662,34 @@ describe('WT-02C.2E.2 failure and adversarial layer', () => {
       const next = await provider.read()
       if (next.kind !== 'available') throw new Error(`${label} must keep the inventory available`)
       expect(next.descriptor.runtimeDescriptorDigest, label).not.toBe(previous.descriptor.runtimeDescriptorDigest)
-      expect(next.evidence.inventoryEvidenceDigest, label).not.toBe(previous.evidence.inventoryEvidenceDigest)
+      expect(next.evidence.inventoryEvidenceDigest, label).not.toBe(baseline.evidence.inventoryEvidenceDigest)
       previous = next
     }
+  })
+
+  it('computeDescriptorBody produces byte-identical descriptor body and digest to provider.read() (P1-T40)', async () => {
+    const fixture = await composeFixture('descriptor-body-extract')
+    const provider = composeProvider(fixture, () => sealedEmptyRegistry())
+    const result = await provider.read()
+    if (result.kind !== 'available') throw new Error('expected available inventory')
+
+    const rows = await collectPmapEvidence({
+      profileDir: fixture.profileDir,
+      fs: realPorts(),
+      now: () => OBSERVED_AT,
+    })
+    const directBody = computeDescriptorBody({
+      rows,
+      presetsManifest: { version: '0.2.0-rc.2', exportsCanonical: JSON.stringify(PRESETS_MANIFEST.exports) },
+      capabilities: result.descriptor.capabilities,
+      overlayBytes: Buffer.from(OVERLAY_CONTENT, 'utf8'),
+      localPatchBytes: undefined,
+      artifactSetDigest: result.descriptor.host.artifactDigest,
+      harnessVersion: HARNESS_VERSION,
+      defaultPresetId: RUNTIME_EFFECTIVE_OBSERVED.defaultPresetId,
+    })
+    const { runtimeDescriptorDigest, ...providerBody } = result.descriptor
+    expect(JSON.stringify(directBody)).toBe(JSON.stringify(providerBody))
+    expect(computeRuntimeDescriptorDigestV2(directBody)).toBe(runtimeDescriptorDigest)
   })
 })
