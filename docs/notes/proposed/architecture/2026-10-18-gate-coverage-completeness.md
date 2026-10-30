@@ -138,6 +138,7 @@ source: ai
 - 原因：`defaultPresetId` 来自 Host live runtime-effective 观测（`runtime-inventory-provider.ts:637-667`），不是静态值；它进入 `presetBehaviorConfigurationDigest`（`:420-423`），后者同时用于 `agent.behaviorConfigurationDigest`（`:455`）与 `preset.behaviorConfigurationDigest`（`:464`）。
 - 发现来源：P1-T40 的提取规格（`2026-10-18-compute-descriptor-body-extraction.md`）。
 - 原文保留，便于读者看到订正前后的差异。订正后的分组：常量 11 + PMAP 静态 15 + 预设清单 2 = 增量 28；当前 6 + 28 = 34。
+- **落地状态（2026-10-29）**：34/37 离线字段比对（`compareDescriptorStaticFace`）与 target semantic 整对 pair 比对（`compareShippedMatrixPairs`）已由 [ADR-0425](../../../adr/ADR-0425.md) 落地。
 
 <!-- sage-facts
 descriptor.fields = 37

@@ -1,7 +1,18 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import * as profilePaths from '../src/profile/paths.js'
+import {
+  REOBSERVATION_FIXTURE_REL_PATH,
+  compareDescriptorStaticFace,
+  compareShippedMatrixPairs,
+} from '../src/profile/artifact-set-recording.js'
+import {
+  loadSessionPromptCompatibilityPublication,
+  loadSessionPromptRequirementBundle,
+} from '../src/main/publication-bundle.js'
+import { computeTargetSemanticFromRequirement } from '../src/main/target-requirement-candidate.js'
 import {
   LOCAL_PATCH_FILE,
   ensureSageDirectories,
@@ -18,14 +29,17 @@ import {
   type PmapComponentEvidence,
 } from '../src/main/runtime-inventory-pmap.js'
 import {
+  computeConstantFace,
   computeDescriptorBody,
   createRuntimeInventoryProvider,
+  readPresetsManifest,
 } from '../src/main/runtime-inventory-provider.js'
 import {
   computeInventoryEvidenceDigestV2,
   computeRuntimeDescriptorDigestV2,
   type RuntimeInventoryEvidenceBodyV2,
   type RuntimeDescriptorBodyV2,
+  type RuntimeDescriptorV2,
 } from '../src/security/compatibility.js'
 import {
   ACTIVATED_AT,
@@ -691,5 +705,82 @@ describe('WT-02C.2E.2 failure and adversarial layer', () => {
     const { runtimeDescriptorDigest, ...providerBody } = result.descriptor
     expect(JSON.stringify(directBody)).toBe(JSON.stringify(providerBody))
     expect(computeRuntimeDescriptorDigestV2(directBody)).toBe(runtimeDescriptorDigest)
+    expect(readPresetsManifest((path) => readFileSync(path), fixture.profileDir)).toEqual({
+      version: '0.2.0-rc.2',
+      exportsCanonical: JSON.stringify(PRESETS_MANIFEST.exports),
+    })
+  })
+
+  it('verifies 34/37 offline descriptor fields and shipped target-semantic matrix pairs (ADR-0425)', () => {
+    const repoRoot = fileURLToPath(new URL('../../..', import.meta.url))
+    const rawRecording = readFileSync(join(repoRoot, REOBSERVATION_FIXTURE_REL_PATH), 'utf8')
+    const parsedRecording = JSON.parse(rawRecording) as { descriptor: RuntimeDescriptorV2 }
+    expect(computeConstantFace()).toEqual({
+      schemaVersion: parsedRecording.descriptor.schemaVersion,
+      canonicalizationVersion: parsedRecording.descriptor.canonicalizationVersion,
+      hostIdentity: parsedRecording.descriptor.host.identity,
+      hostVersion: parsedRecording.descriptor.host.version,
+      hostContractDigest: parsedRecording.descriptor.host.contractDigest,
+      hostBehaviorConfigurationDigest: parsedRecording.descriptor.host.behaviorConfigurationDigest,
+      harnessIdentity: parsedRecording.descriptor.harness.identity,
+      harnessContractDigest: parsedRecording.descriptor.harness.contractDigest,
+      presetIdentity: parsedRecording.descriptor.preset.identity,
+      protocolContractDigest: parsedRecording.descriptor.protocolContractDigest,
+      launchPolicyDigest: parsedRecording.descriptor.launchPolicyDigest,
+    })
+
+    const recordedRecord = parsedRecording.descriptor as unknown as Record<string, unknown>
+    expect(compareDescriptorStaticFace(recordedRecord, recordedRecord)).toBeNull()
+
+    const runtimeOnlyMoved = {
+      ...parsedRecording.descriptor,
+      harness: { ...parsedRecording.descriptor.harness, version: '9.9.9-runtime' },
+      agent: { ...parsedRecording.descriptor.agent, behaviorConfigurationDigest: `sha256:${'f'.repeat(64)}` },
+      preset: { ...parsedRecording.descriptor.preset, behaviorConfigurationDigest: `sha256:${'f'.repeat(64)}` },
+    } as unknown as Record<string, unknown>
+    expect(compareDescriptorStaticFace(runtimeOnlyMoved, recordedRecord)).toBeNull()
+
+    expect(compareDescriptorStaticFace({
+      ...parsedRecording.descriptor,
+      host: { ...parsedRecording.descriptor.host, version: '99.0.0' },
+    } as unknown as Record<string, unknown>, recordedRecord)).toContain('DESCRIPTOR CONSTANTS STALE: host.version=')
+
+    expect(compareDescriptorStaticFace({
+      ...parsedRecording.descriptor,
+      provider: { ...parsedRecording.descriptor.provider, version: '0.0.1-drifted' },
+    } as unknown as Record<string, unknown>, recordedRecord)).toContain('PMAP STALE: provider.version=')
+
+    expect(compareDescriptorStaticFace({
+      ...parsedRecording.descriptor,
+      preset: { ...parsedRecording.descriptor.preset, version: '0.0.1-drifted' },
+    } as unknown as Record<string, unknown>, recordedRecord)).toContain('PRESET MANIFEST STALE: preset.version=')
+
+    const requirementLoad = loadSessionPromptRequirementBundle()
+    const matrixLoad = loadSessionPromptCompatibilityPublication()
+    expect(requirementLoad.ok).toBe(true)
+    expect(matrixLoad.ok).toBe(true)
+    if (!requirementLoad.ok || !matrixLoad.ok) throw new Error('expected readable publications')
+    const matrixRules = matrixLoad.bundle.artifacts.flatMap((artifact) => {
+      const parsedMatrix = JSON.parse(artifact.canonicalMatrix) as { rules?: Array<{
+        ruleId: string
+        targetSemanticDigest: string
+        runtimeDescriptorDigest: string
+        outcome: string
+      }> }
+      return Array.isArray(parsedMatrix.rules) ? parsedMatrix.rules : []
+    })
+    expect(compareShippedMatrixPairs({
+      requirementEntries: requirementLoad.snapshot.entries,
+      descriptor: parsedRecording.descriptor,
+      matrixRules,
+      computeTargetSemantic: computeTargetSemanticFromRequirement,
+    })).toBeNull()
+
+    expect(compareShippedMatrixPairs({
+      requirementEntries: requirementLoad.snapshot.entries,
+      descriptor: { ...parsedRecording.descriptor, runtimeDescriptorDigest: 'urn:sage:runtime-descriptor:sha256:' + '0'.repeat(64) },
+      matrixRules,
+      computeTargetSemantic: computeTargetSemanticFromRequirement,
+    })).toContain('TARGET SEMANTIC STALE:')
   })
 })

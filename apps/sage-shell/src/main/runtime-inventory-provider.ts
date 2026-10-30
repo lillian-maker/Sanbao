@@ -283,7 +283,39 @@ function presetMembers(rows: readonly PmapComponentEvidence[]): readonly PresetM
   return members
 }
 
-function readPresetsManifest(
+export interface RuntimeDescriptorConstantFace {
+  readonly schemaVersion: 'sage.runtime-descriptor.v2'
+  readonly canonicalizationVersion: 'sage.compatibility-canonical-json.v2'
+  readonly hostIdentity: string
+  readonly hostVersion: string
+  readonly hostContractDigest: string
+  readonly hostBehaviorConfigurationDigest: string
+  readonly harnessIdentity: string
+  readonly harnessContractDigest: string
+  readonly presetIdentity: string
+  readonly protocolContractDigest: string
+  readonly launchPolicyDigest: string
+}
+
+export function computeConstantFace(): RuntimeDescriptorConstantFace {
+  const protocolContractDigest = computeProtocolContractDigest()
+  const launchPolicyDigest = computeLaunchPolicyDigest()
+  return {
+    schemaVersion: 'sage.runtime-descriptor.v2',
+    canonicalizationVersion: 'sage.compatibility-canonical-json.v2',
+    hostIdentity: HOST_IDENTITY,
+    hostVersion: HOST_VERSION,
+    hostContractDigest: protocolContractDigest,
+    hostBehaviorConfigurationDigest: launchPolicyDigest,
+    harnessIdentity: HARNESS_IDENTITY,
+    harnessContractDigest: computeHarnessContractDigest(),
+    presetIdentity: PRESET_SET_IDENTITY,
+    protocolContractDigest,
+    launchPolicyDigest,
+  }
+}
+
+export function readPresetsManifest(
   readFileBytes: (absolutePath: string) => Buffer,
   profileDir: string,
 ): { readonly version: string; readonly exportsCanonical: string } | undefined {

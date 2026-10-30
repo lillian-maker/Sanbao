@@ -576,6 +576,65 @@ async function produce() {
       recordedOverlayAndCapability,
     )
     if (overlayCapabilityMismatch !== null) throw new Error(overlayCapabilityMismatch)
+    const pmapModule = await import(
+      pathToFileURL(join(shellRoot, 'lib', 'main', 'runtime-inventory-pmap.js')).href
+    )
+    const targetCandidateModule = await import(
+      pathToFileURL(join(shellRoot, 'lib', 'main', 'target-requirement-candidate.js')).href
+    )
+    const recordedRaw = JSON.parse(readFileSync(join(repoRoot, recordingModule.REOBSERVATION_FIXTURE_REL_PATH), 'utf8'))
+    const pmapRows = await pmapModule.collectPmapEvidence({
+      profileDir: materialized.profileDir,
+      fs: {
+        readFileBytes: (targetPath) => Promise.resolve(readFileSync(targetPath)),
+        listDirectory: (targetPath) => Promise.resolve(readdirSync(targetPath, { withFileTypes: true }).map((entry) => ({
+          name: entry.name,
+          isDirectory: entry.isDirectory(),
+          isFile: entry.isFile(),
+          isSymbolicLink: entry.isSymbolicLink(),
+        }))),
+        realpath: (targetPath) => Promise.resolve(realpathSync(targetPath)),
+      },
+      now: () => recordedOverlayAndCapability.observedAt,
+    })
+    const presetsManifest = providerModule.readPresetsManifest(
+      (targetPath) => readFileSync(targetPath),
+      materialized.profileDir,
+    )
+    if (presetsManifest === undefined) {
+      throw new Error('PRESET MANIFEST STALE: materialized profile presets manifest is unreadable')
+    }
+    const computedDescriptorBody = providerModule.computeDescriptorBody({
+      rows: pmapRows,
+      presetsManifest,
+      capabilities: currentCapabilities,
+      overlayBytes,
+      localPatchBytes,
+      artifactSetDigest: materialized.artifactSetDigest,
+      harnessVersion: recordedRaw.descriptor.harness.version,
+      defaultPresetId: 'preset:sage-default',
+    })
+    const staticFaceMismatch = recordingModule.compareDescriptorStaticFace(
+      computedDescriptorBody,
+      recordedRaw.descriptor,
+    )
+    if (staticFaceMismatch !== null) throw new Error(staticFaceMismatch)
+    const requirementLoad = publicationModule.loadSessionPromptRequirementBundle()
+    const matrixLoad = publicationModule.loadSessionPromptCompatibilityPublication()
+    if (!requirementLoad.ok || !matrixLoad.ok) {
+      throw new Error('TARGET SEMANTIC STALE: session-prompt requirement or matrix publication is unreadable')
+    }
+    const matrixRules = matrixLoad.bundle.artifacts.flatMap((artifact) => {
+      const parsedMatrix = JSON.parse(artifact.canonicalMatrix)
+      return Array.isArray(parsedMatrix.rules) ? parsedMatrix.rules : []
+    })
+    const pairMismatch = recordingModule.compareShippedMatrixPairs({
+      requirementEntries: requirementLoad.snapshot.entries,
+      descriptor: recordedRaw.descriptor,
+      matrixRules,
+      computeTargetSemantic: targetCandidateModule.computeTargetSemanticFromRequirement,
+    })
+    if (pairMismatch !== null) throw new Error(pairMismatch)
     assertNotInterrupted()
     const active = await pathsModule.readActiveProfile(paths)
     if (active === null || active.generation !== materialized.generation

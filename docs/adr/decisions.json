@@ -15178,6 +15178,29 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0425",
+      "title": "ADR-0425 · 装配过期门禁 34/37 离线字段覆盖与 Target Semantic 整对 Pair 核验",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "runtime-inventory-provider.ts 导出 computeConstantFace() 与 readPresetsManifest()，artifact-set-recording.ts 实现 compareDescriptorStaticFace 覆盖全部 34/37 个可离线计算的 descriptor 字段并按常量、PMAP、预设清单与装配分类报错。",
+          "constraints": [
+            "compareDescriptorStaticFace must check all 34 offline-computable fields and ignore only the 3 runtime-observed fields",
+            "constant, PMAP and preset-manifest drift must report DESCRIPTOR CONSTANTS STALE, PMAP STALE and PRESET MANIFEST STALE respectively"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "artifact-set-recording.ts 实现 compareShippedMatrixPairs 并在 produce-inputs.mjs 与 runtime-inventory-provider.spec.ts 中核验全部 requirement 条目的 targetSemanticDigest × runtimeDescriptorDigest 在 shipped matrix 中存在 equivalent 规则。",
+          "constraints": [
+            "every requirement entry in session-prompt.requirement-snapshot.json must match an equivalent rule in session-prompt.compatibility-matrix-bundle.json"
+          ]
+        }
+      ]
     }
   ]
 }

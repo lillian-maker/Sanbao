@@ -151,3 +151,120 @@ export function compareOverlayAndCapabilityFacts(
   }
   return null
 }
+
+function readNestedField(target: Record<string, unknown>, path: string): unknown {
+  const parts = path.split('.')
+  let current: unknown = target
+  for (const part of parts) {
+    if (current === null || typeof current !== 'object' || Array.isArray(current)) return undefined
+    current = (current as Record<string, unknown>)[part]
+  }
+  return current
+}
+
+const CONSTANT_DESCRIPTOR_FIELDS: readonly string[] = [
+  'schemaVersion',
+  'canonicalizationVersion',
+  'host.identity',
+  'host.version',
+  'host.contractDigest',
+  'host.behaviorConfigurationDigest',
+  'harness.identity',
+  'harness.contractDigest',
+  'preset.identity',
+  'protocolContractDigest',
+  'launchPolicyDigest',
+]
+
+const PMAP_STATIC_DESCRIPTOR_FIELDS: readonly string[] = [
+  'provider.identity',
+  'provider.version',
+  'provider.artifactDigest',
+  'provider.contractDigest',
+  'provider.behaviorConfigurationDigest',
+  'model.identity',
+  'model.version',
+  'model.artifactDigest',
+  'model.contractDigest',
+  'model.behaviorConfigurationDigest',
+  'agent.identity',
+  'agent.version',
+  'agent.artifactDigest',
+  'agent.contractDigest',
+  'preset.artifactDigest',
+]
+
+const PRESET_MANIFEST_DESCRIPTOR_FIELDS: readonly string[] = [
+  'preset.version',
+  'preset.contractDigest',
+]
+
+export function compareDescriptorStaticFace(
+  computed: Record<string, unknown>,
+  recorded: Record<string, unknown>,
+): string | null {
+  for (const field of CONSTANT_DESCRIPTOR_FIELDS) {
+    const actual = readNestedField(computed, field)
+    const expected = readNestedField(recorded, field)
+    if (actual !== expected) {
+      return `DESCRIPTOR CONSTANTS STALE: ${field}=${String(actual)} recorded=${String(expected)}`
+    }
+  }
+  for (const field of PMAP_STATIC_DESCRIPTOR_FIELDS) {
+    const actual = readNestedField(computed, field)
+    const expected = readNestedField(recorded, field)
+    if (actual !== expected) {
+      return `PMAP STALE: ${field}=${String(actual)} recorded=${String(expected)}`
+    }
+  }
+  for (const field of PRESET_MANIFEST_DESCRIPTOR_FIELDS) {
+    const actual = readNestedField(computed, field)
+    const expected = readNestedField(recorded, field)
+    if (actual !== expected) {
+      return `PRESET MANIFEST STALE: ${field}=${String(actual)} recorded=${String(expected)}`
+    }
+  }
+  for (const field of ['host.artifactDigest', 'harness.artifactDigest', 'harness.behaviorConfigurationDigest', 'overlayPolicyDigest']) {
+    const actual = readNestedField(computed, field)
+    const expected = readNestedField(recorded, field)
+    if (actual !== expected) {
+      return `ASSEMBLY STALE: ${field}=${String(actual)} recorded=${String(expected)}`
+    }
+  }
+  const actualCaps = JSON.stringify(readNestedField(computed, 'capabilities'))
+  const expectedCaps = JSON.stringify(readNestedField(recorded, 'capabilities'))
+  if (actualCaps !== expectedCaps) {
+    return `CAPABILITY STALE: capabilities=${actualCaps} recorded=${expectedCaps}`
+  }
+  return null
+}
+
+export function compareShippedMatrixPairs<TRequirement extends { readonly requirementId: string }, TDescriptor extends { readonly runtimeDescriptorDigest: string }>(input: {
+  readonly requirementEntries: readonly TRequirement[]
+  readonly descriptor: TDescriptor
+  readonly matrixRules: readonly {
+    readonly ruleId: string
+    readonly targetSemanticDigest: string
+    readonly runtimeDescriptorDigest: string
+    readonly outcome: string
+  }[]
+  readonly computeTargetSemantic: (requirement: TRequirement, descriptor: TDescriptor) => {
+    readonly targetSemanticDigest: string
+  }
+}): string | null {
+  if (input.requirementEntries.length === 0) {
+    return 'TARGET SEMANTIC STALE: requirement snapshot has zero entries'
+  }
+  for (const entry of input.requirementEntries) {
+    const semantic = input.computeTargetSemantic(entry, input.descriptor)
+    const matched = input.matrixRules.some(
+      (rule) => rule.outcome === 'equivalent'
+        && rule.targetSemanticDigest === semantic.targetSemanticDigest
+        && rule.runtimeDescriptorDigest === input.descriptor.runtimeDescriptorDigest,
+    )
+    if (!matched) {
+      return `TARGET SEMANTIC STALE: no equivalent matrix rule for ${entry.requirementId} (target=${semantic.targetSemanticDigest} runtime=${input.descriptor.runtimeDescriptorDigest})`
+    }
+  }
+  return null
+}

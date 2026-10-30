@@ -128,6 +128,7 @@ source: ai
 - 原因：`defaultPresetId` 来自 Host live runtime-effective 观测（`runtime-inventory-provider.ts:637-667`），不是静态值；两个 `behaviorConfigurationDigest` 依赖它。
 - 发现来源：P1-T40 的提取规格（`2026-10-18-compute-descriptor-body-extraction.md`）。
 - 原文保留，便于读者看到订正前后的差异。第一交付的判据不变（阶段一+二仍有实际拦截价值），只是目标数字改为 32/37，最终 34/37。
+- **落地状态（2026-10-29）**：阶段一（常量 11）、阶段二（PMAP 静态 15）与阶段三（预设清单 2 + target semantic pair 核验）已由 [ADR-0419](../../../adr/ADR-0419.md)、[ADR-0420](../../../adr/ADR-0420.md) 与 [ADR-0425](../../../adr/ADR-0425.md) 全量落地于 `apps/sage-shell/src/profile/artifact-set-recording.ts` 与 `packaging-sage/scripts/produce-inputs.mjs`。
 
 <!-- sage-facts
 descriptor.fields = 37
