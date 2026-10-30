@@ -6,7 +6,7 @@
  *  authorization).
  */
 import type { RunLogLine, RunLogOutcome } from '../appservice/contracts.js'
-import { asAnswer, isWorkspaceRelativePath, readString } from './workspace-files.js'
+import { callBridgeAnswer, isWorkspaceRelativePath, readString } from './workspace-files.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 
 /** One page per read; the caller continues with the returned cursor. */
@@ -30,7 +30,7 @@ export function createRunLogs(callBridge: BridgeCaller): RunLogReader {
     if (!isWorkspaceRelativePath(request.path)) return { state: 'refused', code: 'log-path-outside-workspace' }
     const fromLine = request.fromLine ?? 1
     if (!Number.isSafeInteger(fromLine) || fromLine < 1) return { state: 'refused', code: 'log-cursor-invalid' }
-    const stat = asAnswer(await callBridge('workspaceFiles/stat', [{ workspaceRoot: request.workspaceRoot, path: request.path }]))
+    const stat = await callBridgeAnswer(callBridge, 'workspaceFiles/stat', [{ workspaceRoot: request.workspaceRoot, path: request.path }])
     if (!stat.ok) return { state: 'refused', code: stat.code ?? 'bridge-answer-unrecognised' }
     const version = readString(stat.result, 'version')
     if (version === undefined) return { state: 'refused', code: 'bridge-answer-unrecognised' }
@@ -43,11 +43,11 @@ export function createRunLogs(callBridge: BridgeCaller): RunLogReader {
       && request.expectBytes !== undefined && statBytes !== undefined && statBytes < request.expectBytes) {
       return { state: 'read', path: request.path, version, fromLine, nextLine: fromLine, lines: [], eof: false, truncatedLines: 0, rotation: 'file-rotated' }
     }
-    const answer = asAnswer(await callBridge('workspaceFiles/read', [{
+    const answer = await callBridgeAnswer(callBridge, 'workspaceFiles/read', [{
       workspaceRoot: request.workspaceRoot,
       path: request.path,
       range: { offset: fromLine, limit: RUN_LOG_PAGE_LINES },
-    }]))
+    }])
     if (!answer.ok) return { state: 'refused', code: answer.code ?? 'bridge-answer-unrecognised' }
     const text = (answer.result as { text?: unknown } | null | undefined)?.text
     const lines = (answer.result as { lines?: unknown } | null | undefined)?.lines

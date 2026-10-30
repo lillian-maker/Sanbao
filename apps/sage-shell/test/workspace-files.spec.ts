@@ -136,6 +136,26 @@ describe('using a reference re-checks the version before reading', () => {
     expect(calls).toEqual(['workspaceFiles/stat', 'workspaceFiles/stat'])
   })
 
+  it('turns thrown BridgeCallError into named refusals across file references, candidates, and run logs (ADR-0426 D8)', async () => {
+    const { createRunLogs } = await import('../src/main/run-logs.js')
+    let shouldThrow = false
+    const throwingBridge = async () => {
+      if (shouldThrow) {
+        throw Object.assign(new Error('bridge refused'), { code: 'bridge-file-not-found' })
+      }
+      return statOf('v1')
+    }
+    const store = createFileReferences(throwingBridge, { now: () => '2026-10-02T12:00:00.000Z', nextId: () => 'ref-throw' })
+    const created = await store.create({ matterRef: 'matter:one', workspaceRoot: '/Users/someone/project', path: 'notes.md' })
+    shouldThrow = true
+    expect(await store.use({ referenceId: created.reference!.referenceId }))
+      .toMatchObject({ state: 'stale', code: 'source-not-readable', text: null })
+    expect(await createFileCandidates(throwingBridge)({ workspaceRoot: '/Users/someone/project', path: 'notes' }))
+      .toMatchObject({ state: 'refused', code: 'bridge-file-not-found', entries: [] })
+    expect(await createRunLogs(throwingBridge)({ workspaceRoot: '/Users/someone/project', path: 'notes.md' }))
+      .toEqual({ state: 'refused', code: 'bridge-file-not-found' })
+  })
+
   it('treats a read whose own stat moved on as stale instead of handing over mismatched content', async () => {
     const bridge = recorder({})
     const store = createFileReferences(async (endpoint, payload = []) => {

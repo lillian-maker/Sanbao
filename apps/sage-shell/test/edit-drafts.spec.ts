@@ -451,4 +451,27 @@ describe('a draft id from another matter is not a handle for this one', () => {
       expect(drafts.scopeOf('draft-does-not-exist')).toBeUndefined()
     })
   })
+
+  it('turns thrown BridgeCallError into source-unreadable / not-readable instead of rejecting (ADR-0426 D8)', async () => {
+    const f = fixture('alpha\nbeta\n')
+    let throwStat = false
+    const drafts = createEditDrafts(async (endpoint, payload) => {
+      if (throwStat && endpoint === 'workspaceFiles/stat') {
+        throw Object.assign(new Error('missing file'), { code: 'bridge-file-not-found' })
+      }
+      return f.call(endpoint, payload)
+    }, deps(f))
+    await drafts.create({ referenceId: 'ref-1', matterRef: 'matter:1' })
+    drafts.update({ draftId: 'draft-1', proposedText: 'alpha\ngamma\n' })
+    throwStat = true
+    expect(await drafts.diff({ draftId: 'draft-1' })).toMatchObject({
+      state: 'read',
+      diff: { currentVersion: null, sourceChanged: false },
+    })
+    expect(drafts.list().drafts[0]?.sourceState).toBe('not-readable')
+    expect(await drafts.prepareWriteback({ draftId: 'draft-1' }))
+      .toEqual({ state: 'refused', draftId: 'draft-1', code: 'source-unreadable' })
+    expect(await drafts.writeback({ draftId: 'draft-1', confirmationId: 'cf-1' }))
+      .toEqual({ state: 'refused', draftId: 'draft-1', code: 'source-unreadable' })
+  })
 })

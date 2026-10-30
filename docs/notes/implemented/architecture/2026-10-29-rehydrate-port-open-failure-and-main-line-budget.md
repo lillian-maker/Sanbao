@@ -44,6 +44,8 @@ source: human+ai
    - `action-items.ts` 的 `submitCorrection` 将 `unknown` 发送结果与发送异常映射为 `{ state: 'pending-application', reason: 'unobserved' }`，不再压平为 `refused`（对齐 ADR-0392 D4）。
    - `collaboration-store.ts` 的 `readIndexFile` 在 `discussions` / `workItems` 键存在但非数组或集合内含非对象元素时返回 `collaboration-store-unavailable`（禁止静默折叠为 `[]` 后在下次写入时覆盖）。
    - `publication-bundle.ts` 的 `readJsonFile` 在 `JSON.parse` 前执行 UTF-8 字节往返校验。
+8. **`callBridgeAnswer` 统一捕获文件读链 `BridgeCallError` 并映射具名拒绝码（D8）**：
+   - `workspace-files.ts` 导出 `callBridgeAnswer` 捕获 `callBridge` 抛出的 `BridgeCallError` 并提取 `error.code` 返回 `{ ok: false, code }`（对齐 `artifact-preview.ts` 的 ADR-0403），由 `workspace-files.ts`、`run-logs.ts` 与 `edit-drafts.ts` 共用，使 `source-not-readable`、`source-unreadable` 等具名拒绝码在真实桥接抛错时可达。
 
 ## Alternatives considered
 

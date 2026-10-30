@@ -34,7 +34,7 @@ import type {
   EditDraftWritebackState,
   FileReferenceRecord,
 } from '../appservice/contracts.js'
-import { asAnswer, readString } from './workspace-files.js'
+import { callBridgeAnswer, readString } from './workspace-files.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 
 /** One bounded page per draft: a file the read cannot finish is refused, never half-drafted. */
@@ -244,7 +244,7 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
   }
 
   const statOf = async (workspaceRoot: string, path: string): Promise<{ readonly ok: true, readonly version: string } | { readonly ok: false, readonly code: string }> => {
-    const answer = asAnswer(await callBridge('workspaceFiles/stat', [{ workspaceRoot, path }]))
+    const answer = await callBridgeAnswer(callBridge, 'workspaceFiles/stat', [{ workspaceRoot, path }])
     if (!answer.ok) return { ok: false, code: answer.code ?? 'bridge-answer-unrecognised' }
     const version = readString(answer.result, 'version')
     return version === undefined ? { ok: false, code: 'bridge-answer-unrecognised' } : { ok: true, version }
@@ -285,11 +285,11 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
     const stat = await statOf(reference.workspaceRoot, reference.path)
     if (!stat.ok) return { state: 'refused', code: stat.code }
     if (stat.version !== reference.version) return { state: 'refused', code: 'source-changed' }
-    const answer = asAnswer(await callBridge('workspaceFiles/read', [{
+    const answer = await callBridgeAnswer(callBridge, 'workspaceFiles/read', [{
       workspaceRoot: reference.workspaceRoot,
       path: reference.path,
       range: { offset: 1, limit: EDIT_DRAFT_MAX_LINES },
-    }]))
+    }])
     if (!answer.ok) return { state: 'refused', code: answer.code ?? 'bridge-answer-unrecognised' }
     const text = (answer.result as { text?: unknown } | null | undefined)?.text
     const readVersion = readString(answer.result, 'version')

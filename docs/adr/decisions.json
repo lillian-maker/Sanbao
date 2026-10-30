@@ -15272,6 +15272,13 @@
             "collaboration-store.ts readIndexFile must reject non-array discussions/workItems and non-record elements",
             "publication-bundle.ts readJsonFile must verify byte-level UTF-8 round-trip before JSON.parse"
           ]
+        },
+        {
+          "id": "D8",
+          "text": "workspace-files.ts 导出 callBridgeAnswer 捕获 BridgeCallError 并返回具名拒绝码，由 workspace-files.ts、run-logs.ts 与 edit-drafts.ts 统一复用。",
+          "constraints": [
+            "workspace-files.ts, run-logs.ts, and edit-drafts.ts must route callBridge calls through callBridgeAnswer so thrown BridgeCallError instances map to named refusal codes"
+          ]
         }
       ]
     }

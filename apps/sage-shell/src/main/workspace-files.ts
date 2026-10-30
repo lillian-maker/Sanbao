@@ -38,6 +38,21 @@ export function asAnswer(value: unknown): BridgeAnswer {
   return { ok: false, code: 'bridge-answer-unrecognised' }
 }
 
+export async function callBridgeAnswer(
+  callBridge: BridgeCaller,
+  endpoint: string,
+  payload?: readonly unknown[],
+): Promise<BridgeAnswer> {
+  try {
+    return asAnswer(await callBridge(endpoint, payload))
+  } catch (error) {
+    const code = error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string' && (error as { code: string }).code !== ''
+      ? (error as { code: string }).code
+      : 'bridge-host-not-ready'
+    return { ok: false, code }
+  }
+}
+
 export function readString(value: unknown, key: string): string | undefined {
   if (value === null || typeof value !== 'object') return undefined
   const candidate = (value as Record<string, unknown>)[key]
@@ -67,10 +82,10 @@ export function createFileCandidates(callBridge: BridgeCaller) {
     // ADR-0331: the empty path means the workspace root, and the base's listing contract rejects
     // an empty path as a bad request — it names a directory the way its own client does, by the
     // ABSOLUTE root ('' rides nowhere). Translate here so `` keeps meaning root for our callers.
-    const answer = asAnswer(await callBridge('workspaceFiles/list', [{
+    const answer = await callBridgeAnswer(callBridge, 'workspaceFiles/list', [{
       workspaceRoot,
       path: path === '' ? workspaceRoot : path,
-    }]))
+    }])
     if (!answer.ok) {
       return { state: 'refused', code: answer.code ?? 'bridge-answer-unrecognised', entries: [], truncated: false, path: '' }
     }
@@ -107,7 +122,7 @@ export function createFileReferences(callBridge: BridgeCaller, options: {
   const references: FileReferenceRecord[] = []
 
   const statOf = async (workspaceRoot: string, path: string): Promise<{ ok: true, absolutePath: string, version: string, bytes?: number } | { ok: false, code: string }> => {
-    const answer = asAnswer(await callBridge('workspaceFiles/stat', [{ workspaceRoot, path }]))
+    const answer = await callBridgeAnswer(callBridge, 'workspaceFiles/stat', [{ workspaceRoot, path }])
     if (!answer.ok) return { ok: false, code: answer.code ?? 'bridge-answer-unrecognised' }
     const absolutePath = readString(answer.result, 'absolutePath')
     const version = readString(answer.result, 'version')
@@ -164,7 +179,7 @@ export function createFileReferences(callBridge: BridgeCaller, options: {
         // surface can say what changed, but not a byte of the changed file.
         return { state: 'stale', code: 'source-changed', reference: stale, text: null }
       }
-      const answer = asAnswer(await callBridge('workspaceFiles/read', [{ workspaceRoot: reference.workspaceRoot, path: reference.path, range: { offset: 1, limit: 200 } }]))
+      const answer = await callBridgeAnswer(callBridge, 'workspaceFiles/read', [{ workspaceRoot: reference.workspaceRoot, path: reference.path, range: { offset: 1, limit: 200 } }])
       if (!answer.ok) {
         const stale = { ...reference, lastUse: 'stale' as const }
         references[index] = stale
