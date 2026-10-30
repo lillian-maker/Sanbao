@@ -232,6 +232,15 @@ describe('the real dispatch step (ADR-0289)', () => {
     const unwired = dispatchHarness({ readSendState: null })
     expect(await unwired.port(unwired.request)).toEqual({ state: 'refused', code: 'session-send-not-idle' })
     expect(unwired.sessionSend).not.toHaveBeenCalled()
+
+    for (const [state, code] of [
+      [{ state: 'unavailable' as const, execution: 'idle' as const, paused: false, pending: [], queue: { state: 'unavailable' as const, occurrences: [] }, code: 'session-bindings-unreadable' }, 'session-bindings-unreadable'],
+      [{ state: 'no-session' as const, execution: 'idle' as const, paused: false, pending: [], queue: { state: 'unavailable' as const, occurrences: [] }, code: 'pending-store-auth-failed' }, 'pending-store-auth-failed'],
+    ] as const) {
+      const harness = dispatchHarness({ readSendState: () => state })
+      expect(await harness.port(harness.request)).toEqual({ state: 'refused', code })
+      expect(harness.sessionSend).not.toHaveBeenCalled()
+    }
   })
 
   it('does not dispatch without the main-owned channel state read', async () => {

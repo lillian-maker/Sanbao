@@ -255,7 +255,6 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const readSendState = async (matterRef: string): Promise<SessionSendState | undefined> => {
     try {
       const status = await sessionChannel.read({ matterRef })
-      if (status.state !== 'read' && status.state !== 'no-session') return undefined
       return {
         state: status.state,
         execution: status.execution,

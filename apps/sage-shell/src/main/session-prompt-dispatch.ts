@@ -52,6 +52,7 @@ export type SessionSendState = Pick<SessionChannelStatus, 'state' | 'execution' 
 
 /** P0-A2 permits only an idle first queue send. A malformed or partial read is unavailable. */
 export function isIdleFirstSend(status: SessionSendState | undefined): boolean {
+  if (typeof status?.code === 'string' && status.code.startsWith('pending-store-')) return false
   if (status?.state === 'no-session') return status.execution === 'idle' && status.paused === false
     && Array.isArray(status.pending) && status.pending.length === 0
   return status?.state === 'read' && status.execution === 'idle' && status.paused === false
@@ -288,7 +289,12 @@ export function createSessionPromptDispatchPort(
       } catch {
         return failSendForRequest('session-send-not-idle')
       }
-      if (prepared.mode === 'steer' || !isIdleFirstSend(sendState)) return failSendForRequest('session-send-not-idle')
+      if (prepared.mode === 'steer' || !isIdleFirstSend(sendState)) {
+        const nonIdleCode = prepared.mode !== 'steer' && typeof sendState?.code === 'string' && sendState.code !== ''
+          ? sendState.code
+          : 'session-send-not-idle'
+        return failSendForRequest(nonIdleCode)
+      }
       const workspaceRoot = options.readWorkspaceRoot(context.matterRef)
       if (workspaceRoot === undefined) return failSendForRequest('session-workspace-unavailable')
 

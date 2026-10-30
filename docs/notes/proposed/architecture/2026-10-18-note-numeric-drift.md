@@ -117,9 +117,9 @@ Note 可以写任意 `check:` 命令，检查脚本执行它 = 任何能改 Note
 2. 首批试点：本会话的 P1-T37/P1-T38/P1-T40 三份 coverage Note（它们正是出错的那类）。
 3. 不回溯改造其余 10 份；它们的历史数字保留原文，必要时用「订正」节处理。
 4. 实施顺序：
-   - 第一步：写 `scripts/check-note-facts.mjs`，手动运行；
-   - 第二步：三份试点 Note 加 facts 块；
-   - 第三步：连续两轮无 false alarm 后，再评估是否进 `pnpm run gate`；
+   - 第一步：写 `scripts/check-note-facts.mjs`，手动运行（**已完成**）；
+   - 第二步：三份试点 Note 加 facts 块（**已完成**）；
+   - 第三步：连续两轮无 false alarm 后，再评估是否进 `pnpm run gate`（**已由 [ADR-0423](../../../adr/ADR-0423.md) 接入 `test/app-service-wiring.spec.ts`，随 `sage-shell-quality` 每次门禁执行**）；
    - 第四步：新 Note 默认遵循该约定，旧 Note 不动。
 5. 明确不做：全量数字校验、Note 内嵌可执行命令、对时点读数建 facts。
 

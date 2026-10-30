@@ -1813,3 +1813,35 @@ test('ADR-0422: current-artifact resolver and failedScope wiring cannot drift fr
     'index must wire currentArtifactScope to artifactPreview.failedScope()',
   )
 })
+
+test('ADR-0423: readSendState unavailable forwarding, pending-store-* idle guard, and dispatch named-code forwarding are pinned', () => {
+  const dropUnavailableForward = baseline.mainIndexText.replace(
+    '    try {\n      const status = await sessionChannel.read({ matterRef })\n      return {',
+    "    try {\n      const status = await sessionChannel.read({ matterRef })\n      if (status.state !== 'read' && status.state !== 'no-session') return undefined\n      return {",
+  )
+  assert.notEqual(dropUnavailableForward, baseline.mainIndexText)
+  expectNamedFailure(
+    check({ mainIndexText: dropUnavailableForward }),
+    'readSendState in main/index.ts must forward unavailable channel status and its named code (ADR-0423)',
+  )
+
+  const dropPendingStoreGuard = baseline.sessionPromptDispatchText.replace(
+    "if (typeof status?.code === 'string' && status.code.startsWith('pending-store-')) return false",
+    'if (false) return false',
+  )
+  assert.notEqual(dropPendingStoreGuard, baseline.sessionPromptDispatchText)
+  expectNamedFailure(
+    check({ sessionPromptDispatchText: dropPendingStoreGuard }),
+    'isIdleFirstSend must reject pending-store-* read codes and dispatch must forward sendState.code (ADR-0423)',
+  )
+
+  const dropDispatchCodeForward = baseline.sessionPromptDispatchText.replace(
+    'return failSendForRequest(nonIdleCode)',
+    "return failSendForRequest('session-send-not-idle')",
+  )
+  assert.notEqual(dropDispatchCodeForward, baseline.sessionPromptDispatchText)
+  expectNamedFailure(
+    check({ sessionPromptDispatchText: dropDispatchCodeForward }),
+    'isIdleFirstSend must reject pending-store-* read codes and dispatch must forward sendState.code (ADR-0423)',
+  )
+})

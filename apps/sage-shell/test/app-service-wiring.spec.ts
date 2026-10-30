@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { readFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
 
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
@@ -766,5 +767,19 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     expect(mainSource).not.toContain('ensureSession: (matterRef, workspaceRoot) => sessionChannel.ensureSession(matterRef, workspaceRoot)')
     expect(mainSource).not.toContain('send: (input) => sessionChannel.send(input)')
     expect(mainSource).not.toContain('workspaceRoot: request.workspaceRoot')
+    const readSendBlock = mainSource.slice(
+      mainSource.indexOf('const readSendState ='),
+      mainSource.indexOf('const readDurablePage ='),
+    )
+    expect(readSendBlock).toContain('code: status.code,')
+    expect(readSendBlock).not.toContain("status.state !== 'read'")
+  })
+
+  it('verifies all sage-facts blocks in docs/notes match the live repository (P1-T42 / ADR-0423)', async () => {
+    const { validateNotes } = await import('../../../scripts/check-note-facts.mjs')
+    const notesDir = fileURLToPath(new URL('../../../docs/notes', import.meta.url))
+    const checked = validateNotes(notesDir, { hookViolations: 0 })
+    expect(checked.blocks).toBeGreaterThanOrEqual(3)
+    expect(checked.mismatches).toEqual([])
   })
 })

@@ -15131,6 +15131,30 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0423",
+      "title": "ADR-0423 · 发送准入通道状态具名拒绝码全链路透传与 Note 结构事实门禁接线",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "main/index.ts 的 readSendState 透传 unavailable 状态及其 code，isIdleFirstSend 拒绝 pending-store-* 读取码，session-prompt-dispatch 在非空闲分支优先转发 sendState.code，并由 sage-route-authority 门禁锁定。",
+          "constraints": [
+            "readSendState must not filter out status.state === unavailable before returning status.code",
+            "isIdleFirstSend must return false when status.code starts with pending-store-",
+            "session-prompt-dispatch must forward non-empty sendState.code to failSendForRequest"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "test/app-service-wiring.spec.ts 接入 scripts/check-note-facts.mjs 的 validateNotes，使 docs/notes 下的 sage-facts 结构计数在每次 pnpm run gate 中自动复核。",
+          "constraints": [
+            "validateNotes must find at least the three pilot sage-facts blocks and report zero mismatches"
+          ]
+        }
+      ]
     }
   ]
 }

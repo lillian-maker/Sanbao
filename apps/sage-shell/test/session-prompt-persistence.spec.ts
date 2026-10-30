@@ -385,6 +385,16 @@ describe('the real persistence step (ADR-0288)', () => {
       readSendState: () => ({ state: 'unavailable', code: 'session-bindings-unreadable' }),
     })(requestWith(harness.evidence)))
       .toEqual({ state: 'unavailable', code: 'session-bindings-unreadable' })
+    expect(await assemblePort({
+      ...base,
+      readSendState: () => ({ state: 'no-session', execution: 'idle', paused: false, pending: [], code: 'pending-store-auth-failed' }),
+    })(requestWith(harness.evidence)))
+      .toEqual({ state: 'unavailable', code: 'pending-store-auth-failed' })
+    expect(await assemblePort({
+      ...base,
+      readSendState: () => ({ state: 'read', execution: 'idle', paused: false, pending: [], queue: { state: 'read', occurrences: [] }, code: 'pending-store-schema-invalid' }),
+    })(requestWith(harness.evidence)))
+      .toEqual({ state: 'unavailable', code: 'pending-store-schema-invalid' })
     const steer = requestWith(harness.evidence)
     steer.intent.payload = { text: 'run', mode: 'steer' }
     expect(await assemblePort(base)(steer)).toEqual({ state: 'unavailable' })

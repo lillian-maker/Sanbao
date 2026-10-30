@@ -1152,9 +1152,13 @@ function sessionPromptDispatchViolations(input) {
     violations.push('the matter family must pair the candidate matter against the active context')
   }
   // The recorder: domain-authored payload, idempotent marker append, best-effort only.
-  if (!recorderText.includes('markDispatchUnknown(readMatter.matter, {')
+  if (! recorderText.includes('markDispatchUnknown(readMatter.matter, {')
     || !recorderText.includes('attempt-unknown:${attemptId}')) {
     violations.push('the unknown marker must be domain-authored and idempotent per attempt')
+  }
+  if (!dispatchText.includes("if (typeof status?.code === 'string' && status.code.startsWith('pending-store-')) return false")
+    || !dispatchText.includes('return failSendForRequest(nonIdleCode)')) {
+    violations.push('isIdleFirstSend must reject pending-store-* read codes and dispatch must forward sendState.code (ADR-0423)')
   }
   return violations
 }
@@ -1712,6 +1716,14 @@ function sessionPromptPersistenceViolations(input) {
   }
   if (persistText.includes("case 'commit-unknown'")) {
     violations.push('commit-unknown must fail closed, never proceed to dispatch')
+  }
+  const readSendStart = indexText.indexOf('const readSendState = async (matterRef: string): Promise<SessionSendState | undefined> => {')
+  const readSendEnd = readSendStart < 0 ? -1 : indexText.indexOf('const readDurablePage =', readSendStart)
+  const readSendBlock = readSendStart < 0 || readSendEnd < 0 ? '' : indexText.slice(readSendStart, readSendEnd)
+  if (readSendBlock === ''
+    || !readSendBlock.includes('code: status.code,')
+    || readSendBlock.includes("status.state !== 'read'")) {
+    violations.push('readSendState in main/index.ts must forward unavailable channel status and its named code (ADR-0423)')
   }
   return violations
 }
