@@ -742,8 +742,13 @@ function editDraftCreateSourceViolations({ routeSkeletonText, mainAppServiceText
     if (!/return owned !== undefined\s*&& owned\.matterRef === scope\.matterRef\s*&& owned\.workspaceRoot === scope\.trustedWorkspaceRoot\s*\?/u.test(runnerBlock)) {
       violations.push('artifact scope checks must be conjunctive')
     }
-    if (!runnerBlock.includes('// Current-artifact ids still need their own main-owned resolver.')) {
-      violations.push('current-artifact opaque resource must remain explicitly blocked')
+    if (!runnerBlock.includes("candidate.resource === 'current-artifact'")) violations.push('current-artifact resolver is missing')
+    if (!runnerBlock.includes('current.matterRef === scope.matterRef')) violations.push('current-artifact resolver must bind matterRef to scope')
+    if (!runnerBlock.includes('current.workspaceRoot === scope.trustedWorkspaceRoot')) {
+      violations.push('current-artifact resolver must bind workspaceRoot to trusted scope')
+    }
+    if (!/return current !== undefined\s*&& current\.matterRef === scope\.matterRef\s*&& current\.workspaceRoot === scope\.trustedWorkspaceRoot\s*\?/u.test(runnerBlock)) {
+      violations.push('current-artifact scope checks must be conjunctive')
     }
     const admissionAt = runnerBlock.indexOf('const result = await admitProjectionRead<ProjectionReadCandidate, ProjectionReadValue>({')
     const acceptedAt = runnerBlock.indexOf("if (result.state !== 'read') return result")
@@ -786,6 +791,10 @@ function editDraftCreateSourceViolations({ routeSkeletonText, mainAppServiceText
   if (typeof mainIndexText !== 'string'
     || !/createFileReference:[\s\S]*?fileReferences\.create\(\{\s*\.\.\.request,\s*matterRef: scopedMatterRef\(\),\s*\}\)/u.test(mainIndexText)) {
     violations.push('file-reference creation must bind the admitted matter')
+  }
+  if (typeof mainIndexText !== 'string'
+    || !mainIndexText.includes('currentArtifactScope: () => artifactPreview.failedScope(),')) {
+    violations.push('index must wire currentArtifactScope to artifactPreview.failedScope()')
   }
   return violations
 }

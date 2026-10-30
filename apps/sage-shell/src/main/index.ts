@@ -1235,6 +1235,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ? undefined
         : { matterRef: record.matterRef, workspaceRoot: record.workspaceRoot }
     },
+    // ADR-0422: `artifacts.retry` resolves its candidate from `artifactPreview`'s private
+    // `lastFailed` selection (preserving exact-version retry), bound to active matter + root.
+    currentArtifactScope: () => artifactPreview.failedScope(),
   }
 
   // Ticket 027: edit drafts over the same references; the writeback's one-time credential rides

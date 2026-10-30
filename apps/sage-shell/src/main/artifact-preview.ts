@@ -49,6 +49,11 @@ export interface ArtifactPreview {
   readonly close: () => { readonly state: 'closed' }
   /** Same-version retry: re-runs the open flow for the failed selection, never a new version. */
   readonly retry: () => Promise<ArtifactOpenOutcome>
+  /** ADR-0422: ownership facts of the failed preview selection (`{artifactId, matterRef, workspaceRoot}`),
+   *  used by the `current-artifact` opaque candidate resolver so `/.sage/artifacts/retry` only runs
+   *  when the failed selection still belongs to the fresh active matter and trusted workspace root.
+   *  Never exposes path, name, version, or content. */
+  readonly failedScope: () => { readonly artifactId: string, readonly matterRef: string, readonly workspaceRoot: string } | undefined
   /** Ticket 033: move the same loaded document between panel and full view — no reload. */
   readonly setExpanded: (on: boolean) => ArtifactFullscreenOutcome
   /** Ticket 044: open the separate window over the ALREADY-loaded version (explicit action only). */
@@ -308,6 +313,14 @@ export function createArtifactPreview(deps: ArtifactPreviewDeps): ArtifactPrevie
       if (state.state !== 'failed' || lastFailed === null) return Promise.resolve({ state: 'refused', code: 'artifact-not-failed' })
       // Same record, same version — retry re-reads it; it never advances and never regenerates.
       return openRecord(lastFailed)
+    },
+    failedScope() {
+      if (state.state !== 'failed' || lastFailed === null) return undefined
+      return {
+        artifactId: lastFailed.artifactId,
+        matterRef: lastFailed.matterRef,
+        workspaceRoot: lastFailed.workspaceRoot,
+      }
     },
     setExpanded(on) {
       if (state.state !== 'ready') return { state: 'refused', code: 'artifact-preview-not-open' }

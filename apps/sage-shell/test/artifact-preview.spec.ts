@@ -123,10 +123,28 @@ describe('an open reads the card\'s exact version (US-035)', () => {
     const statCalls = h.calls.filter((call) => call.endpoint === 'workspaceFiles/stat')
     expect(statCalls).toHaveLength(2)
     expect((statCalls[1]!.payload[0] as { path: string }).path).toBe('/work/notes.txt')
+    expect(h.preview.failedScope()).toEqual({ artifactId: 'art-1', matterRef: 'm', workspaceRoot: '/work' })
     // …and when the file is back at the card's version, the SAME version reads — never v9.
     statVersion = 'v1'
     await expect(h.preview.retry()).resolves.toMatchObject({ preview: { state: 'ready', version: 'v1' } })
+    expect(h.preview.failedScope()).toBeUndefined()
     expect(h.loads).toHaveLength(1)
+  })
+
+  it('exposes failedScope only while failed and clears it on close (ADR-0422)', async () => {
+    const h = harness({
+      stat: async () => ({ ok: false, code: 'bridge-file-not-found' }),
+    })
+    expect(h.preview.failedScope()).toBeUndefined()
+    await expect(h.preview.open(record({ artifactId: 'art-7', matterRef: 'matter:7', workspaceRoot: '/workspace/7' })))
+      .resolves.toMatchObject({ preview: { state: 'failed', code: 'artifact-source-absent' } })
+    expect(h.preview.failedScope()).toEqual({
+      artifactId: 'art-7',
+      matterRef: 'matter:7',
+      workspaceRoot: '/workspace/7',
+    })
+    h.preview.close()
+    expect(h.preview.failedScope()).toBeUndefined()
   })
 
   it('reports too-large and not-text as their own failures, with honest retryability', async () => {

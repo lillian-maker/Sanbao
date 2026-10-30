@@ -389,26 +389,51 @@ describe('resume: the only path that dispatches, and it goes in order', () => {
     expect(items.find((item) => item.itemId === second.itemId)?.state).toBe('dispatching')
   })
 
-  it('does not resume anything by itself after a restart', async () => {
+  it('does not resume anything by itself after a restart, and rehydrates paused and frozen dispatching items from disk (ADR-0422)', async () => {
     const { store, dir } = await fresh()
     store.pause('receipt:1')
-    store.enqueue('receipt:1', '重启前留下的')
+    const first = store.enqueue('receipt:1', '重启前留下的')
+    const second = store.enqueue('receipt:1', '派发中断留下的')
+    store.beginDispatch('receipt:1', second.itemId, 'req-persisted-2')
     const calls: string[] = []
-    // A brand-new process (fresh channel over the same files) must not dispatch merely by existing.
-    const restarted = createSessionChannel(async (endpoint) => {
-      calls.push(endpoint)
-      return { ok: true, result: {} }
+    let nextCount = 0
+    const restartedStore = createPendingInputs({
+      pendingDir: dir,
+      now: () => '2026-10-02T12:05:00.000Z',
+      nextId: () => `restarted-${String(++nextCount)}`,
+      randomKey: () => randomBytes(32),
+    })
+    const restarted = createSessionChannel(async (endpoint, payload = []) => {
+      calls.push(`${endpoint}:${JSON.stringify(payload)}`)
+      if (endpoint === 'session/create') return { ok: true, result: { sessionId: 'session-restarted' } }
+      return { ok: true, result: { accepted: true } }
     }, {
       bindingsFile: join(dir, 'sessions', 'bindings.json'),
-      now: () => 'x',
-      nextId: () => 'id',
-      pending: store,
-      streamCall: async () => ({ ok: true, result: { frames: 0 } }),
+      now: () => '2026-10-02T12:05:00.000Z',
+      nextId: () => `restarted-ch-${String(++nextCount)}`,
+      pending: restartedStore,
+      streamCall: async (endpoint, _payload, onFrame) => {
+        if (endpoint === 'session/control') {
+          onFrame({ type: 'baseline', value: { queues: { 'session-restarted': [] }, jobs: {}, projections: {} } })
+          return { ok: true, result: { frames: 1 } }
+        }
+        return { ok: true, result: { frames: 0 } }
+      },
     })
-    await restarted.read({ matterRef: 'receipt:1' })
+    const readAfterRestart = await restarted.read({ matterRef: 'receipt:1' })
     expect(calls).toEqual([])
-    expect(store.isPaused('receipt:1')).toBe(true)
-    expect(store.snapshot('receipt:1').items[0]?.state).toBe('pending')
+    expect(restartedStore.isPaused('receipt:1')).toBe(true)
+    expect(readAfterRestart.paused).toBe(true)
+    expect(restartedStore.snapshot('receipt:1').items).toMatchObject([
+      { itemId: first.itemId, text: '重启前留下的', state: 'pending' },
+      { itemId: second.itemId, text: '派发中断留下的', state: 'dispatching', dispatchRequestId: 'req-persisted-2' },
+    ])
+
+    const resumed = await restarted.resume({ matterRef: 'receipt:1', workspaceRoot: '/a' })
+    expect(resumed).toMatchObject({ state: 'resumed', paused: false, dispatched: [first.itemId, second.itemId] })
+    const prompts = calls.filter((entry) => entry.startsWith('session/prompt:'))
+    expect(prompts).toHaveLength(2)
+    expect(prompts[1]).toContain('"requestId":"req-persisted-2"')
   })
 })
 

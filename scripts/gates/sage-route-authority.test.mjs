@@ -1774,3 +1774,42 @@ test('ADR-0381 / ADR-0421: device-instance-config admission contract and both po
     'model-config.ts must gate on admitDeviceInstanceConfig before any callBridgeAnswer call (ADR-0381)',
   )
 })
+
+test('ADR-0422: current-artifact resolver and failedScope wiring cannot drift from scope-bound conjunction', () => {
+  const dropResolver = baseline.mainAppServiceText.replace(
+    "if (candidate.resource === 'current-artifact')",
+    "if (candidate.resource === 'never-current-artifact')",
+  )
+  assert.notEqual(dropResolver, baseline.mainAppServiceText)
+  expectNamedFailure(check({ mainAppServiceText: dropResolver }), 'current-artifact resolver is missing')
+
+  const dropWorkspaceBinding = baseline.mainAppServiceText.replace(
+    '&& current.workspaceRoot === scope.trustedWorkspaceRoot',
+    '',
+  )
+  assert.notEqual(dropWorkspaceBinding, baseline.mainAppServiceText)
+  expectNamedFailure(
+    check({ mainAppServiceText: dropWorkspaceBinding }),
+    'current-artifact resolver must bind workspaceRoot to trusted scope',
+  )
+
+  const disjunction = baseline.mainAppServiceText.replace(
+    '&& current.workspaceRoot === scope.trustedWorkspaceRoot',
+    '|| current.workspaceRoot === scope.trustedWorkspaceRoot',
+  )
+  assert.notEqual(disjunction, baseline.mainAppServiceText)
+  expectNamedFailure(
+    check({ mainAppServiceText: disjunction }),
+    'current-artifact scope checks must be conjunctive',
+  )
+
+  const unwiredIndex = baseline.mainIndexText.replace(
+    'currentArtifactScope: () => artifactPreview.failedScope(),',
+    '',
+  )
+  assert.notEqual(unwiredIndex, baseline.mainIndexText)
+  expectNamedFailure(
+    check({ mainIndexText: unwiredIndex }),
+    'index must wire currentArtifactScope to artifactPreview.failedScope()',
+  )
+})

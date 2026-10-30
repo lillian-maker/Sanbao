@@ -222,6 +222,51 @@ describe('production projection-read assembly', () => {
     expect(raw).not.toHaveBeenCalled()
   })
 
+  it('admits current-artifact retry only when the failed preview scope matches the fresh matter and workspace root (ADR-0422)', async () => {
+    const { options } = productionOptions({
+      currentArtifactScope: () => ({
+        artifactId: 'art:failed-1',
+        matterRef: ACTIVE_SCOPE.matterId,
+        workspaceRoot: ACTIVE_SCOPE.trustedWorkspaceRoot,
+      }),
+    })
+    const raw = vi.fn(async () => Response.json({ state: 'opened' }))
+
+    const result = await run(options, {
+      operation: 'artifacts.retry',
+      candidate: { kind: 'opaque', resource: 'current-artifact' },
+    }, raw)
+
+    expect(result.state).toBe('read')
+    expect(raw).toHaveBeenCalledTimes(1)
+  })
+
+  it.each([
+    { label: 'no failed preview', scope: undefined },
+    {
+      label: "another matter's failed preview",
+      scope: { artifactId: 'art:other-matter', matterRef: 'matter:other', workspaceRoot: ACTIVE_SCOPE.trustedWorkspaceRoot },
+    },
+    {
+      label: 'a failed preview from a stale workspace root',
+      scope: { artifactId: 'art:stale-root', matterRef: ACTIVE_SCOPE.matterId, workspaceRoot: '/trusted/other-workspace' },
+    },
+    { label: 'no currentArtifactScope resolver', scope: null },
+  ])('refuses current-artifact retry for $label before the provider runs (ADR-0422)', async ({ scope }) => {
+    const { options } = productionOptions(
+      scope === null ? {} : { currentArtifactScope: () => scope },
+    )
+    const raw = vi.fn(async () => Response.json({ state: 'opened' }))
+
+    const result = await run(options, {
+      operation: 'artifacts.retry',
+      candidate: { kind: 'opaque', resource: 'current-artifact' },
+    }, raw)
+
+    expect(result).toMatchObject({ state: 'unavailable', stage: 'candidate-match' })
+    expect(raw).not.toHaveBeenCalled()
+  })
+
   it.each([
     { label: 'unknown', reference: undefined },
     {

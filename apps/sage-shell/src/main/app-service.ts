@@ -195,6 +195,11 @@ export interface SageAppServiceOptions {
    *  file-reference and edit-draft. Before this, `artifacts.open` could never pass candidate-match
    *  (S13/A05 could not even reach their failure state) and preview was dead for every card. */
   readonly artifactScope?: (artifactId: string) => { readonly matterRef: string, readonly workspaceRoot: string } | undefined
+  /** ADR-0422: main-owned scope of the currently failed artifact preview (`lastFailed`).
+   *  `/.sage/artifacts/retry` takes `{}` and re-opens `lastFailed` at its exact failed version;
+   *  this resolver binds that private selection to `scope.matterRef` and `scope.trustedWorkspaceRoot`
+   *  without delegating to `artifactScope(artifactId)` (whose card version may have advanced). */
+  readonly currentArtifactScope?: () => { readonly artifactId: string, readonly matterRef: string, readonly workspaceRoot: string } | undefined
   /** Ticket 026: main-owned read of the four rear read-only families; absent shows the
    *  unavailable-first fallback rather than empty rows. */
   readonly readout?: ReadoutProvider
@@ -751,7 +756,17 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
               ? { state: 'allowed' as const, value: { candidateRef: `artifact:${candidate.id}` } }
               : { state: 'unavailable' as const }
           }
-          // Current-artifact ids still need their own main-owned resolver.
+          if (candidate.resource === 'current-artifact') {
+            const current = options.currentArtifactScope?.()
+            // ADR-0422: `artifacts.retry` has no caller-supplied id — it retries `artifactPreview`'s
+            // private `lastFailed` record at its exact version (US-035 no-version-advance). Absent
+            // failed selection, foreign matter and stale workspace root all return `unavailable`.
+            return current !== undefined
+              && current.matterRef === scope.matterRef
+              && current.workspaceRoot === scope.trustedWorkspaceRoot
+              ? { state: 'allowed' as const, value: { candidateRef: `current-artifact:${current.artifactId}` } }
+              : { state: 'unavailable' as const }
+          }
           return { state: 'unavailable' as const }
         },
         checkPreReadFreshness: async ({ scope }) => {

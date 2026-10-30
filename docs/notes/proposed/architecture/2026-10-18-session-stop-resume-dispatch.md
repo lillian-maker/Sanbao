@@ -50,7 +50,7 @@ source: human+ai
 - 验收 1（长任务 2 秒内 paused=true）：未运行。无真实长任务与安装副本回合。
 - 验收 2（resume 按序 dispatch）：Host 实现与 `pending-inputs.spec.ts` 的既有断言通过；路由到端口的派发由新增 spec 覆盖。真实模型回合未运行。
 - 验收 3（不再无条件 `protected-effect-unavailable`）：新增 spec 证明授权通过后端口被调用一次且响应等于端口 outcome；resume 端口收到 main-owned `/trusted/workspace`，不接收 renderer 的 `/renderer/path`；端口抛错时答 `protected-effect-outcome-unknown` 且 `paused` 取实时投影；未授权路径仍按名拒绝。
-- 验收 4（重启后 paused 读回）：`pending-inputs.spec.ts` 的重启用例只复用同一内存 store，未证明磁盘读回；该条待新机 / 安装副本验证。
+- 验收 4（重启后 paused 读回）：**已落地**（[ADR-0422](../../../adr/ADR-0422.md)）。`pending-inputs.spec.ts` 新增跨进程重启模拟用例，在同一 `pendingDir` 上创建全新的 `createPendingInputs` 与 `createSessionChannel` 实例，验证磁盘 `.device-key` 与 `.pending` 密文读回 `paused: true`、待继续条目及 `dispatching` 冻结项的 `dispatchRequestId` 对账恢复。
 - 观察（未复现结论）：一次误触发的全量 suite（257 files / 2480 tests）在修复前有 3 个失败，其中 `session-core-identity.spec.ts` 与 `authorization-assembly.spec.ts` 是本次注册条目的精确 pin，已更新并通过定向复跑；`desktop-experts-window.spec.ts` 的 fatal 失败与本改动无已知关系，未继续调查。
 
 ## P1-T8/P1-T11 验证读数

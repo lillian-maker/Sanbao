@@ -15106,6 +15106,31 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0422",
+      "title": "ADR-0422 · `current-artifact` 预览重试 opaque 解析器接线与待继续队列跨重启磁盘回读验证",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "ArtifactPreview 暴露只含归属事实的 failedScope()，app-service 的 matchCandidate 对 current-artifact 执行 matterRef 与 trustedWorkspaceRoot 合取校验，sage-route-authority 门禁以四条契约断言与接线检查取代旧阻塞占位。",
+          "constraints": [
+            "failedScope returns only artifactId, matterRef and workspaceRoot when state is failed",
+            "current-artifact candidate match requires conjunctive matterRef and trustedWorkspaceRoot equality",
+            "absent failed preview, foreign matter and stale workspace root return identical unavailable"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "pending-inputs.spec.ts 使用全新的 createPendingInputs 实例验证跨进程重启后的磁盘密文回读（paused、pending 与 dispatching 的 dispatchRequestId）及显式 resume 对账重派。",
+          "constraints": [
+            "restart test must instantiate a fresh createPendingInputs over the same pendingDir",
+            "persisted dispatchRequestId must be reused on explicit resume after restart"
+          ]
+        }
+      ]
     }
   ]
 }
