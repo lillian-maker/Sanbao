@@ -254,4 +254,50 @@ describe('side chats fork the main session and stay separate (US-102~104)', () =
     })
     expect(readFileSync(file).equals(corruptBytes)).toBe(true)
   })
+
+  it('retains an unrecorded fork when side-chats.json vanishes during session/fork and reuses it on retry without forking twice (ADR-0426 D4)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-side-chats-vanish-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const file = join(dir, 'side-chats.json')
+    writeFileSync(file, JSON.stringify({ 'matter:existing': [{ sideChatId: 'side-old', sessionId: 'child-old', atSeq: null, createdAt: '2026-10-02T00:00:00.000Z' }] }))
+
+    let forkCount = 0
+    const instance = createSideChats({
+      callBridge: async (endpoint) => {
+        if (endpoint === 'session/fork') {
+          forkCount += 1
+          if (forkCount === 1) await rm(file, { force: true })
+          return { ok: true, result: { sessionId: `child-session-${forkCount}` } }
+        }
+        return { ok: true, result: {} }
+      },
+      streamCall: async () => ({ ok: true, result: { frames: [] } }),
+      ensureMainSession: async () => ({ ok: true, sessionId: 'main-session-1' }),
+      sendToMain: async () => ({ state: 'accepted' }),
+      isPaused: () => false,
+      now: () => '2026-10-02T00:00:00.000Z',
+      nextId: () => `id-${forkCount}`,
+      file,
+    })
+
+    await expect(instance.create('matter:new')).resolves.toEqual({
+      state: 'refused',
+      code: 'side-chat-store-unreadable',
+    })
+    expect(forkCount).toBe(1)
+
+    const retried = await instance.create('matter:new')
+    expect(retried).toEqual({
+      state: 'created',
+      item: {
+        sideChatId: 'side-id-1',
+        sessionId: 'child-session-1',
+        atSeq: null,
+        createdAt: '2026-10-02T00:00:00.000Z',
+        execution: 'not-read',
+        lastTurnEnd: null,
+      },
+    })
+    expect(forkCount).toBe(1)
+  })
 })

@@ -804,11 +804,15 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
     // binding write is the only remaining step, and it is idempotent.
     const known = unrecordedSessionIds.get(matterRef)
     if (known !== undefined) {
-      const retried = writeBinding(matterRef, known)
-      if (retried.ok) {
-        unrecordedSessionIds.delete(matterRef)
-        unrecordedSessions.delete(matterRef)
-        return { ok: true, sessionId: retried.sessionId }
+      try {
+        const retried = writeBinding(matterRef, known)
+        if (retried.ok) {
+          unrecordedSessionIds.delete(matterRef)
+          unrecordedSessions.delete(matterRef)
+          return { ok: true, sessionId: retried.sessionId }
+        }
+      } catch {
+        return { ok: false, code: 'session-binding-outcome-unknown' }
       }
       return { ok: false, code: 'session-binding-outcome-unknown' }
     }
@@ -931,6 +935,22 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         // say so, so its code occupies the status's code slot and the boolean fields degrade to
         // inert defaults instead of inventing "not paused, nothing queued".
         const pendingState = deps.pending?.snapshot(input.matterRef)
+        if (unrecordedSessions.has(input.matterRef)) {
+          lastTranscript = null
+          return {
+            state: 'unavailable', sessionId: null, execution: 'idle', lastTurnEnd: null, lastTurnEndEdge: null,
+            turnProcess: turnProcessView(EMPTY_TURN_PROCESS), contextUsage: null,
+            reply: { text: null, endKind: null, failed: false, actions: [] }, transcript: [],
+            reconciled: false, streamBroken: false,
+            code: pendingState?.state === 'unreadable' ? pendingState.code : 'session-binding-outcome-unknown',
+            records: 0, unapplied: 0,
+            paused: pendingState?.state === 'read' ? pendingState.paused : false,
+            pending: (pendingState?.state === 'read' ? pendingState.items : []).map((item) => ({
+              itemId: item.itemId, text: item.text, state: item.state, note: item.note ?? null, editable: item.state === 'pending',
+            })),
+            queue: { state: 'unavailable' as const, occurrences: [] },
+          }
+        }
         return {
           state: 'no-session', sessionId: null, execution: 'idle', lastTurnEnd: null, lastTurnEndEdge: null,
           turnProcess: turnProcessView(EMPTY_TURN_PROCESS),
@@ -1112,7 +1132,9 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       const binding = readBindings()
       if (!binding.ok) return { state: 'refused', code: binding.code }
       const sessionId = binding.bindings[input.matterRef]
-      if (sessionId === undefined) return { state: 'refused', code: 'queue-no-session' }
+      if (sessionId === undefined) {
+        return { state: 'refused', code: unrecordedSessions.has(input.matterRef) ? 'session-binding-outcome-unknown' : 'queue-no-session' }
+      }
       const text = input.action === 'edit' ? (input.text ?? '').trim() : ''
       if (input.action === 'edit' && (text === '' || text.length > MAX_TEXT)) return { state: 'refused', code: 'queue-edit-invalid' }
       const answer = input.action === 'edit'
@@ -1178,6 +1200,9 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       const binding = readBindings()
       if (!binding.ok) return { state: 'refused', code: binding.code, paused: false, drained: [], consumed: [], dispatched: [] }
       const sessionId = binding.bindings[input.matterRef]
+      if (sessionId === undefined && unrecordedSessions.has(input.matterRef)) {
+        return { state: 'refused', code: 'session-binding-outcome-unknown', paused: false, drained: [], consumed: [], dispatched: [] }
+      }
       if (pending === undefined) return { state: 'refused', code: 'pending-store-unavailable', paused: false, drained: [], consumed: [], dispatched: [] }
       // 1) Pause first: from here on nothing new can enter the inbox. An unreadable record refuses
       //    the pause — and refuses the whole stop with its own name: continuing would report

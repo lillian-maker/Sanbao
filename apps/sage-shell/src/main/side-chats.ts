@@ -99,6 +99,7 @@ export interface SideChats {
 export function createSideChats(deps: SideChatsDeps): SideChats {
   const records: LiveRecord[] = []
   const echoes = new Map<string, Array<{ readonly requestId: string, readonly text: string, readonly at: string }>>()
+  const unrecordedForks = new Map<string, LiveRecord>()
 
   const readPersisted = (): {
     readonly state: 'absent' | 'read' | 'unreadable'
@@ -139,21 +140,28 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
     }
   }
 
-  const load = (): boolean => {
+  const load = (): { readonly ok: boolean, readonly hadFile: boolean } => {
     const persisted = readPersisted()
-    if (persisted.state === 'unreadable') return false
+    if (persisted.state === 'unreadable') return { ok: false, hadFile: true }
     const known = new Set(records.map((record) => record.sideChatId))
     for (const entry of persisted.entries) {
       if (!known.has(entry.sideChatId)) {
         records.push({ ...entry, execution: 'not-read', lastTurnEnd: null })
       }
     }
-    return true
+    return { ok: true, hadFile: persisted.state === 'read' }
   }
 
-  const persist = (): boolean => {
+  const persist = (options?: { readonly requireExistingFile?: boolean }): boolean => {
     const check = readPersisted()
     if (check.state === 'unreadable') return false
+    if (options?.requireExistingFile === true && check.state === 'absent') return false
+    const known = new Set(records.map((record) => record.sideChatId))
+    for (const entry of check.entries) {
+      if (!known.has(entry.sideChatId)) {
+        records.push({ ...entry, execution: 'not-read', lastTurnEnd: null })
+      }
+    }
     const temporary = `${deps.file}.${randomUUID()}.tmp`
     try {
       const grouped: Record<string, PersistedSideChat[]> = {}
@@ -271,7 +279,23 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
 
   return {
     async create(matterRef) {
-      if (!load()) return { state: 'refused', code: 'side-chat-store-unreadable' }
+      const pendingFork = unrecordedForks.get(matterRef)
+      if (pendingFork !== undefined) {
+        const initial = load()
+        if (!initial.ok) return { state: 'refused', code: 'side-chat-store-unreadable' }
+        if (!records.some((entry) => entry.sideChatId === pendingFork.sideChatId)) {
+          records.push(pendingFork)
+        }
+        if (!persist({ requireExistingFile: initial.hadFile })) {
+          const index = records.findIndex((entry) => entry.sideChatId === pendingFork.sideChatId)
+          if (index >= 0) records.splice(index, 1)
+          return { state: 'refused', code: 'side-chat-store-unreadable' }
+        }
+        unrecordedForks.delete(matterRef)
+        return { state: 'created', item: project(pendingFork) }
+      }
+      const initial = load()
+      if (!initial.ok) return { state: 'refused', code: 'side-chat-store-unreadable' }
       if (records.filter((record) => record.matterRef === matterRef).length >= MAX_SIDE_CHATS) {
         return { state: 'refused', code: 'side-chat-limit' }
       }
@@ -293,15 +317,17 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
         lastTurnEnd: null,
       }
       records.push(record)
-      if (!persist()) {
-        records.pop()
+      if (!persist({ requireExistingFile: initial.hadFile })) {
+        const index = records.findIndex((entry) => entry.sideChatId === record.sideChatId)
+        if (index >= 0) records.splice(index, 1)
+        unrecordedForks.set(matterRef, record)
         return { state: 'refused', code: 'side-chat-store-unreadable' }
       }
       return { state: 'created', item: project(record) }
     },
 
     async send(input) {
-      if (!load()) return { state: 'refused', code: 'side-chat-store-unreadable' }
+      if (!load().ok) return { state: 'refused', code: 'side-chat-store-unreadable' }
       const record = find(input.sideChatId)
       if (record === undefined) return { state: 'refused', code: 'side-chat-unknown' }
       // Pause is the matter's main-chat contract; a side chat refuses instead of quietly deferring.
@@ -326,7 +352,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
     },
 
     async read(input) {
-      if (!load()) return { state: 'refused', code: 'side-chat-store-unreadable' }
+      if (!load().ok) return { state: 'refused', code: 'side-chat-store-unreadable' }
       const record = find(input.sideChatId)
       if (record === undefined) return { state: 'refused', code: 'side-chat-unknown' }
       const channel = await refreshFold(record)
@@ -335,7 +361,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
     },
 
     async returnToMain(input) {
-      if (!load()) return { state: 'refused', code: 'side-chat-store-unreadable' }
+      if (!load().ok) return { state: 'refused', code: 'side-chat-store-unreadable' }
       const record = find(input.sideChatId)
       if (record === undefined) return { state: 'refused', code: 'side-chat-unknown' }
       const text = input.text.trim()
@@ -351,7 +377,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
     },
 
     list(matterRef) {
-      if (!load()) return { state: 'unavailable', code: 'side-chat-store-unreadable', items: [] }
+      if (!load().ok) return { state: 'unavailable', code: 'side-chat-store-unreadable', items: [] }
       return {
         state: 'read',
         code: null,
@@ -361,7 +387,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
 
     /** ADR-0389: ownership only. `load()` is lazy on first call, so this works before any list. */
     scopeOf(sideChatId) {
-      if (!load()) return undefined
+      if (!load().ok) return undefined
       const record = find(sideChatId)
       if (record === undefined || record.matterRef === '') return undefined
       return { matterRef: record.matterRef }

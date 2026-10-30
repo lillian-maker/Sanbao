@@ -15238,6 +15238,14 @@
             "strictRehydrate and command-pipeline.ts step 3 must propagate MatterStoreFailureCode at stage rehydrate",
             "matter-custody.ts must call publicStoreFailure(error) across opened, provenReceipt load, and createMatter append catch blocks"
           ]
+        },
+        {
+          "id": "D4",
+          "text": "session-channel.ts 对 unrecordedSessions 下的 read、stop 与 queueItem 返回 session-binding-outcome-unknown 而不伪造 no-session，且 side-chats.ts 对 session/fork 后落盘失败的记录保存在 unrecordedForks 并在重试时复用同一子会话。",
+          "constraints": [
+            "session-channel.ts read, stop, and queueItem must report session-binding-outcome-unknown while unrecordedSessions holds the matter",
+            "side-chats.ts create must retain unrecorded forked child sessions and reuse them on retry without calling session/fork twice"
+          ]
         }
       ]
     }

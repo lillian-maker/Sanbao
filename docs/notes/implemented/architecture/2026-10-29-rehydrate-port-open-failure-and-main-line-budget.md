@@ -30,6 +30,9 @@ source: human+ai
 3. **`publicMatterStoreFailure` 单源化与 Step 3 `strictRehydrate` / `provenReceipt` 边界拒绝码透传（D3）**：
    - `matter-rehydrate-port.ts` 导出 `publicMatterStoreFailure` 作为 `STORAGE_BOUNDARY_CODES` 与 `STORAGE_OPEN_CODES` 的唯一事实源（P-07），由 `matter-custody.ts` 直接复用。
    - `strictRehydrate` 与 `command-pipeline.ts` 第 3 步 `rehydrate` 在命中白名单存储错误时返回并映射 `MatterStoreFailureCode`（防止第 3 步先于第 9 步将边界错误吞为可重试的 `identity-unavailable`），`matter-custody.ts` 的 `provenReceipt` `load` 捕获分支同样映射 `publicStoreFailure(error)`（`sage-route-authority` 自测增至 `73/73`）。
+4. **未记录会话与侧聊分支防伪造守卫及幂等复用（D4）**：
+   - `session-channel.ts` 在 `unrecordedSessions.has(matterRef)` 成立时令 `read`、`stop` 与 `queueItem` 返回 `session-binding-outcome-unknown`，不再伪造 `no-session` / `stopped` / `queue-no-session`，并对 `ensureSessionOnce` 的重试写盘加 `try/catch`。
+   - `side-chats.ts` 对 `session/fork` 后落盘失败或文件并发消失的记录保存在 `unrecordedForks`，重试 `create` 时直接复用已 fork 的 `childId` 而不二次调用 `session/fork`。
 
 ## Alternatives considered
 

@@ -361,6 +361,17 @@ describe('corrupt session bindings fail closed without replacing another matter 
     expect(outcome).toEqual({ state: 'unknown', code: 'session-binding-outcome-unknown' })
     expect(calls).toEqual(['session/create'])
     expect(existsSync(file)).toBe(false)
+
+    expect(await channel.read({ matterRef: 'matter:new' }))
+      .toMatchObject({ state: 'unavailable', code: 'session-binding-outcome-unknown' })
+    expect(await channel.stop({ matterRef: 'matter:new' }))
+      .toEqual({ state: 'refused', code: 'session-binding-outcome-unknown', paused: false, drained: [], consumed: [], dispatched: [] })
+    expect(await channel.queueItem({ matterRef: 'matter:new', itemId: 'item-1', action: 'remove' }))
+      .toEqual({ state: 'refused', code: 'session-binding-outcome-unknown' })
+
+    const recovered = await channel.send({ matterRef: 'matter:new', workspaceRoot: '/workspace', text: '恢复后发送' })
+    expect(recovered.state).toBe('accepted')
+    expect(calls.filter((endpoint) => endpoint === 'session/create')).toHaveLength(1)
   })
 
   it('adopts a binding that landed on disk during session/create instead of overwriting it', async () => {
