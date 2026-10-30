@@ -676,4 +676,30 @@ describe('the pipeline keeps an unconfirmed creation unretryable (US-119)', () =
     )).json() as { service: { command: { outcome: string, retryable: boolean } } }
     expect(state.service.command).toMatchObject({ outcome: 'unknown', retryable: false })
   })
+
+  it('keeps createDeviceSealer.open() read-only when .device-key is absent and writes drafts with non-predictable wx temp files (ADR-0426 D5)', async () => {
+    const { dir, store } = await freshStore()
+    const { createDeviceSealer } = await import('../src/main/draft-store.js')
+    const { existsSync, readFileSync, symlinkSync } = await import('node:fs')
+    const keyFile = join(dir, '.device-key')
+    const sealer = createDeviceSealer({
+      keyFile,
+      directory: dir,
+      randomKey: () => Buffer.alloc(32, 9),
+    })
+
+    const fakeEnvelope = Buffer.from(JSON.stringify({ v: 1, iv: 'a'.repeat(16), tag: 'b'.repeat(24), data: 'c'.repeat(16) }), 'utf8')
+    expect(sealer.open(fakeEnvelope)).toBeUndefined()
+    expect(existsSync(keyFile)).toBe(false)
+
+    const outsideTarget = join(dir, '..', `outside-${Date.now()}.txt`)
+    writeFileSync(outsideTarget, 'untouched', 'utf8')
+    cleanups.push(() => rm(outsideTarget, { force: true }))
+    symlinkSync(outsideTarget, join(dir, 'draft-id-1.draft.tmp'))
+
+    const created = store.create('测试草稿', true)
+    expect(created?.state).toBe('ready')
+    expect(readFileSync(outsideTarget, 'utf8')).toBe('untouched')
+    expect(readdirSync(dir).filter((name) => name.endsWith('.tmp') && name !== 'draft-id-1.draft.tmp')).toEqual([])
+  })
 })

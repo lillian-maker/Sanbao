@@ -53,7 +53,11 @@ function readPluginsLayer(root: string): ExtensionsCategoryState {
   if (!existsSync(file)) return PLUGINS_EMPTY
   let content: string
   try {
-    content = readFileSync(file, 'utf8')
+    const bytes = readFileSync(file)
+    content = bytes.toString('utf8')
+    if (!Buffer.from(content, 'utf8').equals(bytes)) {
+      return { state: 'unavailable', code: 'extensions-plugins-unreadable' }
+    }
   } catch {
     return { state: 'unavailable', code: 'extensions-plugins-unreadable' }
   }

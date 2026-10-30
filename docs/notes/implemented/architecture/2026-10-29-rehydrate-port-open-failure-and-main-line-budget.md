@@ -33,6 +33,9 @@ source: human+ai
 4. **未记录会话与侧聊分支防伪造守卫及幂等复用（D4）**：
    - `session-channel.ts` 在 `unrecordedSessions.has(matterRef)` 成立时令 `read`、`stop` 与 `queueItem` 返回 `session-binding-outcome-unknown`，不再伪造 `no-session` / `stopped` / `queue-no-session`，并对 `ensureSessionOnce` 的重试写盘加 `try/catch`。
    - `side-chats.ts` 对 `session/fork` 后落盘失败或文件并发消失的记录保存在 `unrecordedForks`，重试 `create` 时直接复用已 fork 的 `childId` 而不二次调用 `session/fork`。
+5. **扩展层 UTF-8 往返校验与设备密封器只读 `open()` / 随机独占临时写（D5）**：
+   - `extensions.ts` 的 `readPluginsLayer` 按 `Buffer` 读取并执行 UTF-8 字节往返校验（对齐 ADR-0392 D1），非法 UTF-8 字节返回 `extensions-plugins-unreadable`。
+   - `draft-store.ts` 的 `createDeviceSealer.open()` 使用只读 `readExistingKey()`，在 `.device-key` 缺席时保持零磁盘写入并返回 `undefined`；草案 `write()` 改用 `${path}.${randomUUID()}.tmp` + `flag: 'wx'` + `finally` 清理（对齐 TRT-2）。
 
 ## Alternatives considered
 

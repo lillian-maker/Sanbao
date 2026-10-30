@@ -13,8 +13,8 @@
  * selected fragments into the custody action (ADR-0201), and the draft only records the receipt
  * the custody side returned.
  */
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { createCipheriv, createDecipheriv, createHash, randomBytes, randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { isDeviceDraftId } from '../appservice/draft-custody-admission.js'
 
@@ -198,14 +198,17 @@ export interface DeviceSealer {
 
 export function createDeviceSealer(input: { readonly keyFile: string, readonly directory: string, readonly randomKey: () => Buffer }): DeviceSealer {
   let cachedKey: Buffer | undefined
-  const deviceKey = (): Buffer => {
+  const readExistingKey = (): Buffer | undefined => {
     if (cachedKey !== undefined) return cachedKey
-    if (existsSync(input.keyFile)) {
-      const key = readFileSync(input.keyFile)
-      if (key.byteLength !== KEY_BYTES) throw new Error('sage shell: device key has an unexpected length')
-      cachedKey = key
-      return key
-    }
+    if (!existsSync(input.keyFile)) return undefined
+    const key = readFileSync(input.keyFile)
+    if (key.byteLength !== KEY_BYTES) throw new Error('sage shell: device key has an unexpected length')
+    cachedKey = key
+    return key
+  }
+  const deviceKey = (): Buffer => {
+    const existing = readExistingKey()
+    if (existing !== undefined) return existing
     mkdirSync(input.directory, { recursive: true, mode: 0o700 })
     const key = input.randomKey()
     if (key.byteLength !== KEY_BYTES) throw new Error('sage shell: device key must be 32 bytes')
@@ -236,12 +239,13 @@ export function createDeviceSealer(input: { readonly keyFile: string, readonly d
       const record = envelope as Record<string, unknown>
       if (record.v !== FILE_VERSION || typeof record.iv !== 'string' || typeof record.tag !== 'string' || typeof record.data !== 'string') return undefined
       try {
-        const decipher = createDecipheriv('aes-256-gcm', deviceKey(), Buffer.from(record.iv, 'base64'))
+        const key = readExistingKey()
+        if (key === undefined) return undefined
+        const decipher = createDecipheriv('aes-256-gcm', key, Buffer.from(record.iv, 'base64'))
         decipher.setAuthTag(Buffer.from(record.tag, 'base64'))
         const plain = Buffer.concat([decipher.update(Buffer.from(record.data, 'base64')), decipher.final()])
         return JSON.parse(plain.toString('utf8')) as unknown
       } catch {
-        // An unreadable or tampered record is absent, never partially adopted.
         return undefined
       }
     },
@@ -300,9 +304,13 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
     if (!isDeviceDraftId(record.draftId)) throw new Error('sage shell: invalid draft id')
     mkdirSync(deps.draftsDir, { recursive: true, mode: 0o700 })
     const path = fileOf(record.draftId)
-    const temporary = `${path}.tmp`
-    writeFileSync(temporary, seal(record), { mode: 0o600 })
-    renameSync(temporary, path)
+    const temporary = `${path}.${randomUUID()}.tmp`
+    try {
+      writeFileSync(temporary, seal(record), { mode: 0o600, flag: 'wx' })
+      renameSync(temporary, path)
+    } finally {
+      try { rmSync(temporary, { force: true }) } catch {}
+    }
   }
 
   const snapshot = (allowed: boolean): DraftGate => {

@@ -147,4 +147,18 @@ describe('the plugins home reads (empty is a fact) and every other home is named
       expect(categories.plugins).toEqual({ state: 'unavailable', code: 'extensions-plugins-unsupported-shape' })
     }
   })
+
+  it('rejects invalid UTF-8 bytes as extensions-plugins-unreadable instead of decoding with replacement characters (ADR-0426 D5)', async () => {
+    const root = await freshRoot()
+    const raw = Buffer.concat([Buffer.from('[{"id":"plugin-1","name":"'), Buffer.from([0xff]), Buffer.from('"}]')])
+    await writeFile(join(root, 'cordis.local.patch.yml'), raw)
+    const categories = await readCategories(root)
+    expect(categories.plugins).toEqual({ state: 'unavailable', code: 'extensions-plugins-unreadable' })
+
+    const commentRoot = await freshRoot()
+    const commentRaw = Buffer.concat([Buffer.from('# '), Buffer.from([0xff]), Buffer.from('\n[]\n')])
+    await writeFile(join(commentRoot, 'cordis.local.patch.yml'), commentRaw)
+    const commentCategories = await readCategories(commentRoot)
+    expect(commentCategories.plugins).toEqual({ state: 'unavailable', code: 'extensions-plugins-unreadable' })
+  })
 })

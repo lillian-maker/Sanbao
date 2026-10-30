@@ -15246,6 +15246,14 @@
             "session-channel.ts read, stop, and queueItem must report session-binding-outcome-unknown while unrecordedSessions holds the matter",
             "side-chats.ts create must retain unrecorded forked child sessions and reuse them on retry without calling session/fork twice"
           ]
+        },
+        {
+          "id": "D5",
+          "text": "extensions.ts 的 readPluginsLayer 执行 UTF-8 字节往返校验，draft-store.ts 的 createDeviceSealer.open() 在 .device-key 缺席时保持零磁盘写入，且草案写入使用 randomUUID() 临时名与 wx 独占标志。",
+          "constraints": [
+            "extensions.ts readPluginsLayer must verify byte-level UTF-8 round-trip before parsing",
+            "createDeviceSealer.open must not create .device-key on read and draft-store write must use randomUUID temp name with wx flag"
+          ]
         }
       ]
     }
