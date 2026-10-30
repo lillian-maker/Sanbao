@@ -158,4 +158,25 @@ describe('the first session-prompt publication (ADR-0278)', () => {
     expect(movedPublication.candidate.proposedMatrixRule.runtimeDescriptorDigest)
       .not.toBe(publication.candidate.proposedMatrixRule.runtimeDescriptorDigest)
   })
+
+  it('rejects publication files containing invalid UTF-8 bytes before JSON.parse (ADR-0426 D7)', async () => {
+    const { mkdtempSync, mkdirSync, rmSync, writeFileSync } = await import('node:fs')
+    const { tmpdir } = await import('node:os')
+    const { join } = await import('node:path')
+    const { loadSessionPromptRequirementBundle } = await import('../src/main/publication-bundle.js')
+
+    const baseDir = mkdtempSync(join(tmpdir(), 'sage-pub-utf8-'))
+    try {
+      mkdirSync(join(baseDir, 'publications'), { recursive: true })
+      const raw = Buffer.concat([Buffer.from('{"note":"'), Buffer.from([0xff]), Buffer.from('"}')])
+      writeFileSync(join(baseDir, 'publications', 'session-prompt.requirement-snapshot.json'), raw)
+      const loaded = loadSessionPromptRequirementBundle({ baseDir })
+      expect(loaded).toEqual({
+        ok: false,
+        reason: 'requirement bundle: publications/session-prompt.requirement-snapshot.json is not valid UTF-8',
+      })
+    } finally {
+      rmSync(baseDir, { recursive: true, force: true })
+    }
+  })
 })

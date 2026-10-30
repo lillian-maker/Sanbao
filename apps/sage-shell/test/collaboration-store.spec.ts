@@ -356,4 +356,22 @@ describe('work item domain (QDR.P09)', () => {
       reason: 'collaboration-store-unavailable',
     })
   })
+
+  it('ADR-0426 D7: rejects non-array discussions/workItems or non-record elements as unavailable instead of folding to empty and overwriting', () => {
+    const path = collaborationIndexPath(root)
+    mkdirSync(join(root, 'collaboration'), { recursive: true })
+    for (const payload of [
+      { schema: 'sage.collaboration.index.v1', projects: [], issues: [], discussions: 'corrupt', workItems: [] },
+      { schema: 'sage.collaboration.index.v1', projects: [], issues: [], discussions: [], workItems: 42 },
+      { schema: 'sage.collaboration.index.v1', projects: [null], issues: [], discussions: [], workItems: [] },
+    ]) {
+      const text = JSON.stringify(payload)
+      writeFileSync(path, text, 'utf8')
+      assert.deepEqual(readCollaboration(root), { state: 'unavailable', reason: 'collaboration-store-unavailable' })
+      assert.deepEqual(addWorkItem(root, { workItemId: 'w1', title: '不该覆盖', kind: 'needs', now: NOW }), {
+        state: 'unavailable',
+        reason: 'collaboration-store-unavailable',
+      })
+    }
+  })
 })

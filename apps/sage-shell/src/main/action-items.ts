@@ -29,7 +29,7 @@ const MAX_ITEMS = 128
 const MAX_CORRECTIONS = 128
 
 export interface ActionItemSendOutcome {
-  readonly state: 'accepted' | 'deferred' | 'refused'
+  readonly state: 'accepted' | 'deferred' | 'unknown' | 'refused'
   readonly requestId?: string
   readonly itemId?: string
   readonly code?: string
@@ -80,6 +80,7 @@ interface CorrectionRecord {
   readonly submittedAt: string
   readonly send: { readonly kind: 'received', readonly requestId: string }
     | { readonly kind: 'deferred', readonly itemId: string }
+    | { readonly kind: 'unknown' }
     | { readonly kind: 'refused', readonly code: string }
 }
 
@@ -107,6 +108,9 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
     if (record.send.kind === 'received') {
       // 受理回执在手；本版没有把 requestId 追到消费的读数，永不把它冒充生效（D-012）。
       return { state: 'received', requestId: record.send.requestId }
+    }
+    if (record.send.kind === 'unknown') {
+      return { state: 'pending-application', reason: 'unobserved' }
     }
     const state = deps.pendingStateOf(record.matterRef, record.send.itemId)
     if (state === 'consumed') return { state: 'effective' }
@@ -209,12 +213,19 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
       if (text === '' || text.length > MAX_TEXT) return { state: 'refused', code: 'correction-text-invalid' }
       // One correction, one send of the NEW text through the channel's own path. The original is
       // never re-sent and never retried: an unknown or refused outcome stays what it is (D-057).
-      const outcome = await deps.send({ matterRef: request.matterRef, workspaceRoot: request.workspaceRoot, text })
+      let outcome: ActionItemSendOutcome
+      try {
+        outcome = await deps.send({ matterRef: request.matterRef, workspaceRoot: request.workspaceRoot, text })
+      } catch {
+        outcome = { state: 'unknown' }
+      }
       const send: CorrectionRecord['send'] = outcome.state === 'accepted' && outcome.requestId !== undefined
         ? { kind: 'received', requestId: outcome.requestId }
         : outcome.state === 'deferred' && outcome.itemId !== undefined
           ? { kind: 'deferred', itemId: outcome.itemId }
-          : { kind: 'refused', code: outcome.code ?? 'correction-send-failed' }
+          : outcome.state === 'unknown'
+            ? { kind: 'unknown' }
+            : { kind: 'refused', code: outcome.code ?? 'correction-send-failed' }
       const record: CorrectionRecord = {
         correctionId: deps.nextId(),
         matterRef: request.matterRef,

@@ -96,10 +96,22 @@ function readIndexFile(path: string): CollaborationRead {
     if (!Array.isArray(parsed.projects) || !Array.isArray(parsed.issues)) {
       return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
     }
-    // A pre-P08 index has no `discussions` key. That is a readable older document, not damage:
-    // the missing collection is an empty one. Anything malformed still fails the checks above.
+    if (
+      (parsed.discussions !== undefined && !Array.isArray(parsed.discussions))
+      || (parsed.workItems !== undefined && !Array.isArray(parsed.workItems))
+    ) {
+      return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
+    }
     const discussions = Array.isArray(parsed.discussions) ? parsed.discussions as readonly DiscussionRecord[] : []
     const workItems = Array.isArray(parsed.workItems) ? parsed.workItems as readonly WorkItemRecord[] : []
+    if (
+      parsed.projects.some((entry) => !isRecord(entry))
+      || parsed.issues.some((entry) => !isRecord(entry))
+      || discussions.some((entry) => !isRecord(entry))
+      || workItems.some((entry) => !isRecord(entry))
+    ) {
+      return { state: 'unavailable', reason: 'collaboration-store-unavailable' }
+    }
     return {
       state: 'read',
       projects: parsed.projects as readonly ProjectRecord[],

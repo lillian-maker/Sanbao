@@ -149,6 +149,17 @@ describe('corrections link, never overwrite and never replay (US-148, D-057)', (
     expect(h.sends.map((call) => call.text)).toEqual(['更正', '再更正'])
   })
 
+  it('preserves an unknown send outcome as pending-application/unobserved instead of folding into refused (ADR-0426 D7)', async () => {
+    const h = harness({ outcomes: [{ state: 'unknown', code: 'session-binding-outcome-unknown' }] })
+    const outcome = await h.store.submitCorrection({
+      matterRef: 'matter:1', workspaceRoot: '/w', originalText: '原要求', text: '未知结果更正',
+    })
+    expect(outcome.state).toBe('created')
+    if (outcome.state !== 'created') return
+    expect(outcome.correction.receipt).toEqual({ state: 'pending-application', reason: 'unobserved' })
+    expect(h.store.list().corrections[0]?.receipt).toEqual({ state: 'pending-application', reason: 'unobserved' })
+  })
+
   it('refuses empty or oversized correction bodies before any send', async () => {
     const h = harness()
     expect(await h.store.submitCorrection({ matterRef: 'matter:1', workspaceRoot: '/w', originalText: '  ', text: 'x' }))

@@ -71,7 +71,11 @@ export type CapabilityRegistryPublicationLoad =
 function readJsonFile(baseDir: string, relPath: string): { ok: true; value: unknown } | { ok: false; reason: string } {
   let text: string
   try {
-    text = readFileSync(join(baseDir, relPath), 'utf8')
+    const bytes = readFileSync(join(baseDir, relPath))
+    text = bytes.toString('utf8')
+    if (!Buffer.from(text, 'utf8').equals(bytes)) {
+      return { ok: false, reason: `${relPath} is not valid UTF-8` }
+    }
   } catch (error) {
     return { ok: false, reason: `${relPath} is unreadable: ${error instanceof Error ? error.message : String(error)}` }
   }

@@ -15263,6 +15263,15 @@
             "organization-policy.ts loadOrganizationPolicy must verify byte-level UTF-8 round-trip before JSON.parse",
             "matter-workspace-links.ts readPaths must reject non-string or empty entries and include nextId in corrupt archive filenames"
           ]
+        },
+        {
+          "id": "D7",
+          "text": "action-items.ts 将 unknown 发送结果映射为 pending-application/unobserved，collaboration-store.ts 校验 discussions/workItems 非数组与非对象元素，且 publication-bundle.ts 的 readJsonFile 执行 UTF-8 字节往返校验。",
+          "constraints": [
+            "action-items.ts submitCorrection must preserve unknown send outcomes as pending-application/unobserved",
+            "collaboration-store.ts readIndexFile must reject non-array discussions/workItems and non-record elements",
+            "publication-bundle.ts readJsonFile must verify byte-level UTF-8 round-trip before JSON.parse"
+          ]
         }
       ]
     }

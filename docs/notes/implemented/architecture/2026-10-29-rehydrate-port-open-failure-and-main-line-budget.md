@@ -40,6 +40,10 @@ source: human+ai
    - `pending-inputs.ts` 的 `write()` 改用 `${path}.${randomUUID()}.tmp` + `flag: 'wx'` + `finally` 清理（防止可预测 `.tmp` 符号链接跟随）。
    - `organization-policy.ts` 的 `loadOrganizationPolicy` 在 `JSON.parse` 前执行 UTF-8 字节往返校验（对齐 ADR-0392 D1）。
    - `matter-workspace-links.ts` 的 `readPaths` 对空键、空串或非字符串值抛出异常进入归档与 `workspace-paths-unreadable` 分支（禁止静默丢弃损坏条目导致下次写回覆盖），并在 `.corrupt-` 归档文件名后追加 `-${deps.nextId()}` 防止同刻不同损坏载荷触发 `EEXIST`。
+7. **更正发送 `unknown` 保真、协作索引可选集合形状校验与发布包 UTF-8 往返校验（D7）**：
+   - `action-items.ts` 的 `submitCorrection` 将 `unknown` 发送结果与发送异常映射为 `{ state: 'pending-application', reason: 'unobserved' }`，不再压平为 `refused`（对齐 ADR-0392 D4）。
+   - `collaboration-store.ts` 的 `readIndexFile` 在 `discussions` / `workItems` 键存在但非数组或集合内含非对象元素时返回 `collaboration-store-unavailable`（禁止静默折叠为 `[]` 后在下次写入时覆盖）。
+   - `publication-bundle.ts` 的 `readJsonFile` 在 `JSON.parse` 前执行 UTF-8 字节往返校验。
 
 ## Alternatives considered
 
