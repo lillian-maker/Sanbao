@@ -1845,3 +1845,35 @@ test('ADR-0423: readSendState unavailable forwarding, pending-store-* idle guard
     'isIdleFirstSend must reject pending-store-* read codes and dispatch must forward sendState.code (ADR-0423)',
   )
 })
+
+test('ADR-0424: attempt-store openFailure/matterStoreFailureOf propagation and matter-custody append boundary mapping are pinned', () => {
+  const dropCustodyAppendBoundary = baseline.matterCustodyText.replace(
+    '      } catch (error) {\n        const code = publicStoreFailure(error)\n        return code === undefined ? undefined : { denied: code }\n      }\n      switch (result.kind) {',
+    '      } catch {\n        return undefined\n      }\n      switch (result.kind) {',
+  )
+  assert.notEqual(dropCustodyAppendBoundary, baseline.matterCustodyText)
+  expectNamedFailure(
+    check({ matterCustodyText: dropCustodyAppendBoundary }),
+    'matter-custody.ts must map BusinessMatterEventStoreError through publicStoreFailure on both open and append (ADR-0424)',
+  )
+
+  const dropPrepareOpenFailure = baseline.sessionPromptPrepareText.replaceAll(
+    'options.attempts.openFailure?.()',
+    'undefined',
+  )
+  assert.notEqual(dropPrepareOpenFailure, baseline.sessionPromptPrepareText)
+  expectNamedFailure(
+    check({ sessionPromptPrepareText: dropPrepareOpenFailure }),
+    'session-prompt-prepare.ts must propagate attempts.openFailure() and matterStoreFailureOf(error) (ADR-0424)',
+  )
+
+  const dropPersistOpenFailure = baseline.sessionPromptPersistenceText.replace(
+    'attempts.openFailure?.()',
+    'undefined',
+  )
+  assert.notEqual(dropPersistOpenFailure, baseline.sessionPromptPersistenceText)
+  expectNamedFailure(
+    check({ sessionPromptPersistenceText: dropPersistOpenFailure }),
+    'session-prompt-attempt-store.ts and session-prompt-persistence.ts must record and forward named store failures across open, load, readRevisionDigest, and appendAttempt (ADR-0424)',
+  )
+})

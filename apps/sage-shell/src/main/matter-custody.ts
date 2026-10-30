@@ -243,8 +243,9 @@ export function createMatterCustody(options: MatterCustodyOptions): MatterCustod
           appendId: `draft-conversion:${request.correlation}`,
           events,
         })
-      } catch {
-        return undefined
+      } catch (error) {
+        const code = publicStoreFailure(error)
+        return code === undefined ? undefined : { denied: code }
       }
       switch (result.kind) {
         case 'appended':

@@ -22,7 +22,7 @@ import { encodeBusinessMatterEvents } from '../domain/business-matter-codec.js'
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 import type { CompatibilityTargetRequirementSnapshotV1 } from '../security/compatibility-target-requirement.js'
 import type { RequirementBundleLoad } from './publication-bundle.js'
-import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
+import { matterStoreFailureOf, type SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
 
 export type SessionPrepareResult =
   | { readonly state: 'prepared' }
@@ -93,7 +93,9 @@ function decideRunRevision(
   if (!bundle.ok) return { state: 'refused', code: FAILURE_CODES.unavailable }
 
   const readMatter = options.attempts.readMatter(matterRef)
-  if (readMatter === undefined) return { state: 'refused', code: FAILURE_CODES.unavailable }
+  if (readMatter === undefined) {
+    return { state: 'refused', code: options.attempts.openFailure?.() ?? FAILURE_CODES.unavailable }
+  }
   if ('denied' in readMatter) {
     // An unknown matter is not this core's refusal: the caller fails closed on its own terms.
     return { state: 'not-needed' }
@@ -198,15 +200,23 @@ async function writeRunRevision(
       appendId: `session-prepare:${requestId}`,
       events,
     })
-  } catch {
-    return { state: 'refused', code: FAILURE_CODES.unavailable }
+  } catch (error) {
+    return {
+      state: 'refused',
+      code: matterStoreFailureOf(error) ?? options.attempts.openFailure?.() ?? FAILURE_CODES.unavailable,
+    }
   }
   switch (appended.kind) {
     case 'appended':
     case 'replayed':
       return { state: 'prepared' }
     default:
-      return { state: 'refused', code: FAILURE_CODES.unavailable }
+      return {
+        state: 'refused',
+        code: appended.kind === 'blocked'
+          ? (options.attempts.openFailure?.() ?? FAILURE_CODES.unavailable)
+          : FAILURE_CODES.unavailable,
+      }
   }
 }
 

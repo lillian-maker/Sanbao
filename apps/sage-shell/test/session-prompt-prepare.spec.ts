@@ -41,6 +41,7 @@ function runner(overrides: {
   readonly denied?: boolean
   readonly ports?: Partial<Record<'verifyCaller' | 'resolveActiveContext' | 'matchCandidate' | 'resolveIdentityPolicy', unknown>>
   readonly appendRevision?: unknown
+  readonly openFailure?: string
   readonly requirementBundle?: unknown
 } = {}) {
   const appended: unknown[] = []
@@ -62,6 +63,7 @@ function runner(overrides: {
       } as never,
       attempts: {
         readMatter: () => (overrides.denied === true ? { denied: 'not-found' } : matter === undefined ? undefined : { matter, version: 2 }),
+        openFailure: () => overrides.openFailure,
         appendRevision: (request: { events: unknown }) => {
           appended.push(request)
           return { kind: overrides.appendRevision ?? 'appended' }
@@ -113,6 +115,18 @@ describe('the governed prepare runner (ADR-0290)', () => {
   it('refuses honestly on every front-port failure and a domain decline', async () => {
     const storeDown = runner({ matter: undefined })
     expect(await storeDown.run({ matterRef: MATTER_ID, text: 'run' })).toEqual({ state: 'refused', code: 'protected-effect-unavailable' })
+
+    const boundaryDown = runner({ matter: undefined, openFailure: 'storage-boundary-violation/non-canonical-root' })
+    expect(await boundaryDown.run({ matterRef: MATTER_ID, text: 'run' })).toEqual({
+      state: 'refused',
+      code: 'storage-boundary-violation/non-canonical-root',
+    })
+
+    const appendBlockedBoundary = runner({ appendRevision: 'blocked', openFailure: 'storage-boundary-violation/unsafe-mode' })
+    expect(await appendBlockedBoundary.run({ matterRef: MATTER_ID, text: 'run' })).toEqual({
+      state: 'refused',
+      code: 'storage-boundary-violation/unsafe-mode',
+    })
 
     const badText = runner()
     expect(await badText.run({ matterRef: MATTER_ID, text: '' })).toEqual({ state: 'refused', code: 'invalid-session-request' })

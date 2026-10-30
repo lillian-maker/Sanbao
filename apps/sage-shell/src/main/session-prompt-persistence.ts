@@ -31,7 +31,7 @@ import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 import { isIdleFirstSend, type SessionSendState } from './session-prompt-dispatch.js'
 import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from './publication-bundle.js'
 import { matrixBytesReference } from './session-prompt-evaluation-evidence.js'
-import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
+import { matterStoreFailureOf, type SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
 import { verifyAdmittedFactsStillHold, type SessionPromptReverifyReads } from './session-prompt-reverify.js'
 
 /** The reads are the shared step-9/10 re-verification shape (single home, ADR-0289). */
@@ -57,6 +57,14 @@ export interface SessionPromptPersistenceOptions extends SessionPromptReverifyRe
 function notIdle(sendState: SessionSendState | undefined): { readonly state: 'unavailable', readonly code?: string } {
   const code = typeof sendState?.code === 'string' && sendState.code !== '' ? sendState.code : undefined
   return code === undefined ? { state: 'unavailable' } : { state: 'unavailable', code }
+}
+
+function storeUnavailable(
+  attempts: SessionPromptAttemptStorePort,
+  error?: unknown,
+): { readonly state: 'unavailable', readonly code?: string } {
+  const cause = matterStoreFailureOf(error) ?? attempts.openFailure?.()
+  return typeof cause === 'string' && cause !== '' ? { state: 'unavailable', code: cause } : { state: 'unavailable' }
 }
 
 export function createSessionPromptPersistencePort(
@@ -97,7 +105,11 @@ export function createSessionPromptPersistencePort(
       context,
       revisionDigest: evidence.revisionDigest,
     })
-    if (!reverified.ok) return { state: reverified.state }
+    if (!reverified.ok) {
+      return reverified.state === 'unavailable'
+        ? storeUnavailable(options.attempts)
+        : { state: reverified.state }
+    }
 
     const canonicalBytes = publication.bundle.artifacts
       .find((artifact) => artifact.matrixId === publication.matrixId)?.canonicalMatrix
@@ -191,8 +203,8 @@ export function createSessionPromptPersistencePort(
         events,
         evidence: { evidence, historicalMatrix },
       })
-    } catch {
-      return { state: 'unavailable' }
+    } catch (error) {
+      return storeUnavailable(options.attempts, error)
     }
 
     switch (result.kind) {
@@ -209,7 +221,7 @@ export function createSessionPromptPersistencePort(
         // commit-unknown, version/idempotency conflicts, duplicate ids, blocked storage and
         // invalid requests all fail closed: nothing may proceed to dispatch without a proven
         // commit.
-        return { state: 'unavailable' }
+        return result.kind === 'blocked' ? storeUnavailable(options.attempts) : { state: 'unavailable' }
     }
   }
 }

@@ -223,6 +223,25 @@ describe('storage boundary failures preserve a safe creation reason', () => {
     })
   })
 
+  it('reports a storage boundary violation thrown during append after the store is already open (ADR-0424)', async () => {
+    const paths = await temporaryPaths('append-unsafe-after-open')
+    const custody = createMatterCustody({ sagePaths: paths, clock: () => '2026-10-10T00:00:00Z' })
+    cleanups.push(() => custody.close())
+
+    expect(custody.createMatter({ intent: creationIntent(), correlation: 'corr-first-ok' }))
+      .toEqual({ receiptRef: 'matter:corr-first-ok' })
+
+    chmodSync(paths.root, 0o755)
+    cleanups.push(() => chmodSync(paths.root, 0o700))
+
+    expect(runCreation(custody, 'corr-second-unsafe')).toEqual({
+      code: 'matter-store-unsafe-mode',
+      stage: 'create',
+      retryable: false,
+      correlation: 'corr-second-unsafe',
+    })
+  })
+
   it('reports an effective-owner mismatch without exposing uid or suggesting retry', async () => {
     if (typeof process.geteuid !== 'function') return
     const paths = await temporaryPaths('wrong-owner')

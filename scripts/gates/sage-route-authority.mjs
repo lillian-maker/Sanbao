@@ -842,6 +842,9 @@ function matterCustodyViolations(input) {
   if (!custodyText.includes("state: 'unknown', code: 'custodian-query-unavailable'")) {
     violations.push('an unobservable custodian query must stay unknown')
   }
+  if ((custodyText.match(/publicStoreFailure\(error\)/gu) ?? []).length < 2) {
+    violations.push('matter-custody.ts must map BusinessMatterEventStoreError through publicStoreFailure on both open and append (ADR-0424)')
+  }
   return violations
 }
 
@@ -1597,6 +1600,10 @@ function sessionPromptPrepareViolations(input) {
   if (!prepareText.includes("'session-prepare-declined'")) {
     violations.push('a domain decline must answer honestly, never as prepared')
   }
+  if (!prepareText.includes('options.attempts.openFailure?.()')
+    || !prepareText.includes('matterStoreFailureOf(error)')) {
+    violations.push('session-prompt-prepare.ts must propagate attempts.openFailure() and matterStoreFailureOf(error) (ADR-0424)')
+  }
   if (!prepareText.includes('session-prepare:${requestId}')) {
     violations.push('the prepare append must be idempotent per service-issued request identity')
   }
@@ -1724,6 +1731,11 @@ function sessionPromptPersistenceViolations(input) {
     || !readSendBlock.includes('code: status.code,')
     || readSendBlock.includes("status.state !== 'read'")) {
     violations.push('readSendState in main/index.ts must forward unavailable channel status and its named code (ADR-0423)')
+  }
+  if ((attemptStoreText.match(/matterStoreFailureOf\(error\)/gu) ?? []).length < 4
+    || !persistText.includes('attempts.openFailure?.()')
+    || !persistText.includes('matterStoreFailureOf(error)')) {
+    violations.push('session-prompt-attempt-store.ts and session-prompt-persistence.ts must record and forward named store failures across open, load, readRevisionDigest, and appendAttempt (ADR-0424)')
   }
   return violations
 }

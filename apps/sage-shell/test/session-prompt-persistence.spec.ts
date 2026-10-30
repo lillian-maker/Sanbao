@@ -463,6 +463,38 @@ describe('the real persistence step (ADR-0288)', () => {
       expect(await port(requestWith(harness.evidence)), kind).toEqual({ state: 'unavailable' })
       expect(attempts.appendAttempt).toHaveBeenCalledTimes(1)
     }
+
+    const withOpenFailure = Object.freeze({
+      ...realAttempts,
+      strictRehydrate: () => undefined,
+      openFailure: () => 'storage-boundary-violation/non-canonical-root',
+    })
+    const rehydrateFailedPort = assemblePort({
+      root: harness.root,
+      home: harness.home,
+      publication: harness.publication.publication,
+      attempts: withOpenFailure as never,
+    })
+    expect(await rehydrateFailedPort(requestWith(harness.evidence))).toEqual({
+      state: 'unavailable',
+      code: 'storage-boundary-violation/non-canonical-root',
+    })
+
+    const withDigestBoundaryFailure = Object.freeze({
+      ...realAttempts,
+      revisionDigest: () => undefined,
+      openFailure: () => 'storage-boundary-violation',
+    })
+    const digestFailedPort = assemblePort({
+      root: harness.root,
+      home: harness.home,
+      publication: harness.publication.publication,
+      attempts: withDigestBoundaryFailure as never,
+    })
+    expect(await digestFailedPort(requestWith(harness.evidence))).toEqual({
+      state: 'unavailable',
+      code: 'storage-boundary-violation',
+    })
   })
 })
 

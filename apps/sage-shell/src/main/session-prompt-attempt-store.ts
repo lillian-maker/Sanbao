@@ -31,7 +31,7 @@ import {
  * again — which can never work. The message is deliberately NOT carried: it can contain an
  * absolute path.
  */
-function matterStoreFailureOf(error: unknown): string | undefined {
+export function matterStoreFailureOf(error: unknown): string | undefined {
   if (!(error instanceof BusinessMatterEventStoreError)) return undefined
   return error.reason === undefined ? error.code : `${error.code}/${error.reason}`
 }
@@ -121,7 +121,8 @@ export function createSessionPromptAttemptStore(
       let loaded
       try {
         loaded = database.load(matterId)
-      } catch {
+      } catch (error) {
+        openFailure = matterStoreFailureOf(error) ?? openFailure
         return undefined
       }
       if (loaded.kind === 'not-found') return { denied: 'not-found' }
@@ -149,7 +150,8 @@ export function createSessionPromptAttemptStore(
       let loaded
       try {
         loaded = database.load(request.matterId)
-      } catch {
+      } catch (error) {
+        openFailure = matterStoreFailureOf(error) ?? openFailure
         return undefined
       }
       if (loaded.kind === 'not-found') return { denied: 'not-found' }
@@ -170,7 +172,8 @@ export function createSessionPromptAttemptStore(
       if (database === undefined) return undefined
       try {
         return database.readRevisionDigest(matterId, revisionId)
-      } catch {
+      } catch (error) {
+        openFailure = matterStoreFailureOf(error) ?? openFailure
         return undefined
       }
     },

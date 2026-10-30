@@ -15155,6 +15155,29 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0424",
+      "title": "ADR-0424 · Attempt 存储 `openFailure` 全链路消费接线与 Custody `append` 边界错误透传",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "session-prompt-attempt-store.ts 在 opened、readMatter、strictRehydrate 与 revisionDigest 四处记录 matterStoreFailureOf(error)，并由 session-prompt-persistence.ts 与 session-prompt-prepare.ts 读取 openFailure() 透传具名存储失败码。",
+          "constraints": [
+            "session-prompt-attempt-store.ts must record matterStoreFailureOf(error) across open, load and readRevisionDigest",
+            "session-prompt-persistence.ts and session-prompt-prepare.ts must propagate attempts.openFailure() and matterStoreFailureOf(error)"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "matter-custody.ts 在 database.append 的 catch 分支同样通过 publicStoreFailure(error) 映射白名单存储边界错误，防止已打开事件库的运行期边界违规退化为可重试的 persistence-unavailable。",
+          "constraints": [
+            "matter-custody.ts must call publicStoreFailure(error) in both opened() and createMatter() append catch blocks"
+          ]
+        }
+      ]
     }
   ]
 }
