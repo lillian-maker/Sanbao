@@ -15176,6 +15176,14 @@
           "constraints": [
             "matter-custody.ts must call publicStoreFailure(error) in both opened() and createMatter() append catch blocks"
           ]
+        },
+        {
+          "id": "D3",
+          "text": "main/index.ts 的 revisionDigestFor 保留并重抛 openBusinessMatterEventStore 异常，session-prompt-compatibility.ts 捕获 revisionDigest 抛出的 BusinessMatterEventStoreError 并通过 matterStoreFailureOf(error) 返回带具名 code 的 unavailable 结果。",
+          "constraints": [
+            "revisionDigestFor must retain and rethrow openBusinessMatterEventStore errors across calls",
+            "session-prompt-compatibility.ts must catch revisionDigest errors and map BusinessMatterEventStoreError via matterStoreFailureOf(error)"
+          ]
         }
       ]
     },

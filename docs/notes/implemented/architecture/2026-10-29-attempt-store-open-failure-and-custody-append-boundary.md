@@ -35,9 +35,12 @@ source: human+ai
 2. **在 `matter-custody.ts` 的 `database.append` 阶段接入 `publicStoreFailure(error)`**：
    - `apps/sage-shell/src/main/matter-custody.ts` 的 `database.append` `catch (error)` 块调用 `publicStoreFailure(error)`，命中白名单时返回 `{ denied: code }`（不可重试的具名边界码），未命中时保持返回 `undefined`。
 
-3. **门禁与测试锁死**：
-   - `scripts/gates/sage-route-authority.mjs` 与 `scripts/gates/sage-route-authority.test.mjs` 新增源码契约断言与 3 项反向突变自测（`71/71` 通过）。
-   - `test/matter-custody.spec.ts`、`test/session-prompt-persistence.spec.ts` 与 `test/session-prompt-prepare.spec.ts` 新增边界错误透传单测（`31/31` 通过）。
+3. **在第 6 步 `session-prompt-compatibility.ts` 与 `main/index.ts` 的 `revisionDigestFor` 保留并透传存储边界错误（D3）**：
+   - 十步受保护准入链中，第 6 步 `compatibility` 先于第 9 步 `persistence` 调用 `options.revisionDigest`；`main/index.ts` 的 `revisionDigestFor` 缓存并重抛 `openBusinessMatterEventStore` 抛出的异常，`session-prompt-compatibility.ts` 用 `try/catch (error)` 包裹 `options.revisionDigest(...)` 并通过 `matterStoreFailureOf(error)` 返回 `{ state: 'unavailable', code }`，防止异常被 `checkStep` 裸 `catch` 压平为通用 `protected-effect-unavailable`。
+
+4. **门禁与测试锁死**：
+   - `scripts/gates/sage-route-authority.mjs` 与 `scripts/gates/sage-route-authority.test.mjs` 新增源码契约断言与反向突变自测（`72/72` 通过）。
+   - `test/matter-custody.spec.ts`、`test/session-prompt-compatibility.spec.ts`、`test/session-prompt-persistence.spec.ts` 与 `test/session-prompt-prepare.spec.ts` 新增边界错误透传单测（`42/42` 通过）。
 
 ## Alternatives considered
 

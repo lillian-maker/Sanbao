@@ -257,6 +257,23 @@ describe('the real compatibility port', () => {
       .toEqual({ state: 'unavailable', code: 'runtime-inventory-observation-stale' })
     expect(await port({ revisionDigest: () => undefined })(request('session.send')))
       .toEqual({ state: 'unavailable' })
+    const { BusinessMatterEventStoreError } = await import('../src/persistence/business-matter-event-store.js')
+    expect(await port({
+      revisionDigest: () => {
+        throw new BusinessMatterEventStoreError('storage-boundary-violation', 'secret /path', 'non-canonical-root')
+      },
+    })(request('session.send'))).toEqual({
+      state: 'unavailable',
+      code: 'storage-boundary-violation/non-canonical-root',
+    })
+    expect(await port({
+      revisionDigest: () => {
+        throw new BusinessMatterEventStoreError('storage-boundary-violation', 'corrupt revision row')
+      },
+    })(request('session.send'))).toEqual({
+      state: 'unavailable',
+      code: 'storage-boundary-violation',
+    })
     expect(await port({ matrixPublication: { ok: false, reason: 'probe' } })(request('session.send')))
       .toEqual({ state: 'unavailable' })
     expect(await port({ requirementBundle: { ok: false, reason: 'probe' } })(request('session.send')))

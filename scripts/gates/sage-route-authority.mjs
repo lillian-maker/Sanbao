@@ -1034,6 +1034,10 @@ function sessionCoreCompatibilityViolations(input) {
     || !bundleText.includes('createBundledCompatibilityMatrixProviderV2(')) {
     violations.push('the publication loader must kernel-parse and assemble the bundled matrix provider')
   }
+  if (!compatibilityText.includes('const code = matterStoreFailureOf(error)')
+    || !indexText.includes('if (revisionDigestOpenError !== undefined) throw revisionDigestOpenError')) {
+    violations.push('session-prompt-compatibility.ts and revisionDigestFor must preserve BusinessMatterEventStoreError named causes (ADR-0424 D3)')
+  }
   return violations
 }
 

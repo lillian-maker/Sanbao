@@ -32,6 +32,7 @@ import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 import { loadOrganizationPolicy } from './organization-policy.js'
 import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from './publication-bundle.js'
 import type { RuntimeInventoryReadinessPort } from './runtime-inventory-readiness.js'
+import { matterStoreFailureOf } from './session-prompt-attempt-store.js'
 import { buildSessionPromptEvaluationEvidence } from './session-prompt-evaluation-evidence.js'
 import { computeTargetSemanticFromRequirement } from './target-requirement-candidate.js'
 
@@ -131,7 +132,14 @@ export function createSessionPromptCompatibilityPort(
 
     const targetSemantic = computeTargetSemanticFromRequirement(requirement, observation.descriptor)
 
-    const revisionDigest = options.revisionDigest(context.matterRef, context.revisionRef)
+    let revisionDigest: string | undefined
+    try {
+      revisionDigest = options.revisionDigest(context.matterRef, context.revisionRef)
+    } catch (error) {
+      const code = matterStoreFailureOf(error)
+      probeBranch('revision-digest', { matterRef: context.matterRef, revisionRef: context.revisionRef, code })
+      return code === undefined ? { state: 'unavailable' } : { state: 'unavailable', code }
+    }
     if (revisionDigest === undefined) {
       probeBranch('revision-digest', { matterRef: context.matterRef, revisionRef: context.revisionRef })
       return { state: 'unavailable' }

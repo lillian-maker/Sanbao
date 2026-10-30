@@ -330,10 +330,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
   let revisionDigestReader: ReturnType<typeof createRevisionDigestReader> | undefined
   let revisionDigestStore: ReturnType<typeof openBusinessMatterEventStore> | undefined
-  let revisionDigestOpenFailed = false
+  let revisionDigestOpenError: unknown
   const revisionDigestFor = (matterId: string, revisionId: string): string | undefined => {
     if (revisionDigestReader === undefined) {
-      if (revisionDigestOpenFailed) return undefined
+      if (revisionDigestOpenError !== undefined) throw revisionDigestOpenError
       try {
         revisionDigestStore = openBusinessMatterEventStore({
           sagePaths: paths,
@@ -343,12 +343,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           clock: () => new Date().toISOString(),
         })
         revisionDigestReader = createRevisionDigestReader({ store: revisionDigestStore })
-      } catch {
-        revisionDigestOpenFailed = true
-        return undefined
+      } catch (error) {
+        revisionDigestOpenError = error
+        throw error
       }
     }
-    if (revisionDigestReader === undefined) return undefined
     return revisionDigestReader.revisionDigest(matterId, revisionId)
   }
 

@@ -1877,3 +1877,25 @@ test('ADR-0424: attempt-store openFailure/matterStoreFailureOf propagation and m
     'session-prompt-attempt-store.ts and session-prompt-persistence.ts must record and forward named store failures across open, load, readRevisionDigest, and appendAttempt (ADR-0424)',
   )
 })
+
+test('ADR-0424 D3: compatibility step revisionDigest store boundary error propagation is pinned', () => {
+  const dropCompatibilityCatch = baseline.sessionPromptCompatibilityText.replace(
+    'const code = matterStoreFailureOf(error)',
+    'const code = undefined',
+  )
+  assert.notEqual(dropCompatibilityCatch, baseline.sessionPromptCompatibilityText)
+  expectNamedFailure(
+    check({ sessionPromptCompatibilityText: dropCompatibilityCatch }),
+    'session-prompt-compatibility.ts and revisionDigestFor must preserve BusinessMatterEventStoreError named causes (ADR-0424 D3)',
+  )
+
+  const dropIndexRethrow = baseline.mainIndexText.replace(
+    'if (revisionDigestOpenError !== undefined) throw revisionDigestOpenError',
+    'if (revisionDigestOpenError !== undefined) return undefined',
+  )
+  assert.notEqual(dropIndexRethrow, baseline.mainIndexText)
+  expectNamedFailure(
+    check({ mainIndexText: dropIndexRethrow }),
+    'session-prompt-compatibility.ts and revisionDigestFor must preserve BusinessMatterEventStoreError named causes (ADR-0424 D3)',
+  )
+})
