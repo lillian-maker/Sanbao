@@ -65,6 +65,13 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'local-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
+  'session.clarification.answer': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.clarification.answer',
+    actionScope: 'session.clarification',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
   // T05 prepare (ADR-0290): entering the first working revision is a local audit write. It
   // touches only the Sage-owned store, so it registers with a local-write class of its own —
   // a distinct grant from the external-write send it prepares for.

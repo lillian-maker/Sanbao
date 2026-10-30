@@ -1298,6 +1298,27 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async sessionClarificationAnswer(request: { readonly matterRef: string, readonly requestId: string, readonly answers: readonly unknown[] }): Promise<Response> {
+      const answer = options.sessionClarificationAnswer
+      if (answer !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.clarification.answer',
+            candidate: { kind: 'matter', matterRef: request.matterRef },
+            payload: { requestId: request.requestId, answers: request.answers },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts ?? {},
+        })
+        if (precheck.state === 'allowed') {
+          const settled = await answer(request).catch((): ClarificationAnswerOutcome => ({
+            state: 'refused',
+            code: 'protected-effect-outcome-unknown',
+          }))
+          return serviceJson(settled, 200)
+        }
+      }
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.clarification.answer',

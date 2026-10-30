@@ -36,9 +36,11 @@ const DIMENSION_LABEL = {
   visualAcceptance: '视觉验收',
 }
 
-/** 单维在 required 行上的读数。N/A 行不进分母。 */
+/** 单维在 required 行上的读数。整行 N/A 与该维自身 N/A（ADR-0379 D2 / ADR-0380）均不进分母。 */
 export function dimensionReading(matrix, dimension) {
-  const required = matrix.states.filter(state => state.delivery?.applicability === 'required')
+  const required = matrix.states.filter(state =>
+    state.delivery?.applicability === 'required'
+    && state.delivery?.[dimension]?.status !== 'not-applicable')
   const verified = required.filter(state => state.delivery?.[dimension]?.status === 'verified').length
   return { verified, required: required.length }
 }

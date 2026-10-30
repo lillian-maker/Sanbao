@@ -2,7 +2,7 @@
 
 - 日期：2026-10-05
 - 决策：[ADR-0271](../../../adr/ADR-0271.md)
-- 状态：脚本与合同已实施；真实 Sage identity、签名、DMG 与 packaged restart 仍以本页 Verification 的最终读数为准
+- 状态：脚本、合同与本机自签内测 DMG-04/05/06 验收已通过（见 [DMG-06 v21 验收记录](2026-10-24-dmg06-v21-acceptance.md) 与 [ADR-0428 Note](../architecture/2026-10-31-sage-2-0-reskin-and-attempt-closure-host-179.md)；仅用于受控内测，非公开发布证据）
 
 ## Problem
 
@@ -29,16 +29,15 @@ Sage 已有独立产品壳与本地开发入口，但没有产品自有的 produ
 - 本链产物只能作为本机内部安装与联调证据；没有公众 Gatekeeper 信任、公证或外发资格。
 - production closure 和 profile 首次物化较慢，但输出可独立审计且不依赖当前用户 profile。
 - source commit 只提供 HEAD 上下文；schema v4 会另记相关范围是否含 tracked/untracked dirty。dirty 本机诊断产物可以装配，但不能声称仅凭 commit 可重建；真实 byte provenance 以 input 与 packaging definition digest 为准。
-- DMG 与功能矩阵正交：即使 packaged smoke 全绿，206 行也不会自动从 0 提升。
-- T05 真实模型调用与 T06 完整主链若缺 authority/provider，必须继续写未完成，不能由 Host ready 或设置页通过替代。
+- DMG 与功能矩阵正交：DMG 验收仅证明安装包与核心启动/偏好/语音/知识中心路径，交付矩阵进度以 [tracked state matrix](../../../specs/2026-09-27-sanbao-to-sage-ui-state-map.json) 的派生 summary 为准。
+- T05 真实模型调用与 T06 完整主链已由 packaged `Sage.app` 真机回合取证闭合（见 [ADR-0428](../../../adr/ADR-0428.md)）。
 
 ## Verification
 
-截至当前断点，纯合同测试、producer 与装配/签名/DMG/acceptance 必须分别登记，前一步通过不得推断后一步。真实验收尚缺以下读数：
+本机自签内测链已完成 `DMG-00`～`DMG-06` 端到端实测验证（2026-10-24 v21 及 2026-10-31 ADR-0428 构建批次）：
 
-- `Sage Local Code Signing` 临时 identity 的 SecurityAgent trust 增加与移除；
+- `Sage Local Code Signing` 临时 identity 的 SecurityAgent trust 增加、28 个 Mach-O 叶到根签名与 trust 移除；
 - 成功且复验通过的 `sage.local-signing-receipt.v2`；
-- 真实 DMG hash、只读挂载/安装副本 receipt；
-- `sage.packaged-acceptance.v1` 且 `passed=true` 的 fresh-root 首启、same-root restart 与六张截图。
-
-在这些读数全部落档前，结论严格保持为“真实 DMG 尚未验收”。
+- 真实 `Sage-0.1.0-internal-arm64.dmg`（SHA-256 `3cd40f13ce1073bd6cb756b97caece5b0e4e2bb0ccfdc18e6f84a1372515dc10`）、只读挂载与安装副本 tree digest 核验；
+- `sage.packaged-acceptance.v1` 且 `passed=true` 的 fresh-root 首启、same-root restart、voice 与 knowledge 四阶段真机验收及 detach/cleanup 验证（详见 [DMG-06 v21 验收记录](2026-10-24-dmg06-v21-acceptance.md)）。
+- 边界保持不变：本机自签内测 DMG 不包含 Developer ID、Apple 公证或公开发布资格。

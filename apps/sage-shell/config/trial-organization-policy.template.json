@@ -35,6 +35,13 @@
     },
     {
       "roleRef": "role:owner",
+      "operation": "session.clarification.answer",
+      "actionScope": "session.clarification",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
       "operation": "workspace.adopt",
       "actionScope": "workspace.adopt",
       "effectClass": "local-write",

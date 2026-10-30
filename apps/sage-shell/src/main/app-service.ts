@@ -675,6 +675,9 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
           // projections. Every other collection (search spans multiple matters and global
           // sessions) still needs its own main-owned object resolver.
           if (candidate.kind === 'collection') {
+            if (candidate.collection === 'search' && options.search !== undefined) {
+              return { state: 'allowed' as const, value: { candidateRef: 'collection:search' } }
+            }
             return candidate.collection === 'state'
               ? { state: 'allowed' as const, value: { candidateRef: 'collection:state' } }
               : { state: 'unavailable' as const }

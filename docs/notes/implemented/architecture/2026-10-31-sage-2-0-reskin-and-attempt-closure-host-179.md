@@ -55,6 +55,12 @@ source: human+ai
      - **12 条零叶且已由设置页/专家页入口覆盖或属二期独立立项的伞行**（`P05, P10, P11, P17, O03, O05, O06, O07, O09, O14, S09, A06`）：逐行点名已覆盖的首版入口叶行及二期新 ADR + 新叶行收编规则。
    - 收敛后全表 237 行：`integrated: 179`，`not-applicable: 58`，`pending: 0`，`blocked: 0`，`unreviewed: 0`。
 
+5. **D5 · 打通 `ask_user` 澄清回答端到端提交（`session.clarification.answer`）与全局搜索读准入（`search.query`）**：
+   - `src/main/action-authority-table.ts` 与 `config/trial-organization-policy.template.json`：注册 `session.clarification.answer`（`actionScope: 'session.clarification'`, `effectClass: 'local-write'`, `requiresDecision: false`）。
+   - `src/appservice/composition.ts:1300`：在 `sessionClarificationAnswer` 中通过 `admitSessionCorePrecheck` 验证前置四步（caller → context → candidate → identity/policy），通过后直接调用 `options.sessionClarificationAnswer(request)` 向等待中的 `ask_user` 工具投递答案，不再因 active attempt 互斥而拒绝。
+   - `src/main/app-service.ts:677`：在 `matchCandidate` 中当 `candidate.collection === 'search' && options.search !== undefined` 时返回 `{ state: 'allowed', value: { candidateRef: 'collection:search' } }`，打通本地事项与 Host 会话全文搜索。
+   - `scripts/notify-feishu-progress.mjs:40`：`dimensionReading` 过滤维度级 `not-applicable` 行，使五维读数分母与注释「N/A 行不进分母」严格一致。
+
 ## Alternatives considered
 
 - **通过通用「重置卡死会话」按钮掩盖 TB-01 / TB-02**：属于症状层补丁（P-52），未解决合成 `interrupted` 边与未发出请求占用 attempt 的状态机根因，否决。

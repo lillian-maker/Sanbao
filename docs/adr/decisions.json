@@ -15366,6 +15366,14 @@
             "every umbrella row carries notApplicableDecisionRef pointing to docs/adr/ADR-0428.md and a per-row rationale naming the covering leaf rows or modules",
             "future leaf additions require a new ADR and new matrix rows per ADR-0283 D1"
           ]
+        },
+        {
+          "id": "D5",
+          "text": "注册 session.clarification.answer 并在 composition.ts 经 admitSessionCorePrecheck 放行澄清回答提交；在 app-service.ts matchCandidate 放行已接线 search provider 的 collection:search 投影读；修正 notify-feishu-progress.mjs 单维分母排除维度级 N/A。",
+          "constraints": [
+            "unwired search provider remains unavailable at candidate-match",
+            "unadmitted clarification-answer requests still fail closed via admitSessionCoreProtectedEffect"
+          ]
         }
       ]
     }

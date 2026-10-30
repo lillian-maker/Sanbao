@@ -189,24 +189,24 @@ DMG-00–05 可以与全量矩阵并行；DMG-06 必须等待上述核心主链�
 | 10-26→10-28 | 三批把组级伞行展开成叶：P07 +3、P08 +2、P09 +2、O12 +2、S12 +5、O04 +4、会话执行面 +7、工具与产物面 +6 | tracked matrix 逐行 | 矩阵 206 → 237 行，required 148 → 179；伞行本体保留，不删 |
 | 10-29 | S05 三态、M05 未知类型、S12 配额/限流/许可证共 7 条先判 N/A，随后改判回 required | [ADR-0402](../adr/ADR-0402.md)、[ADR-0404](../adr/ADR-0404.md)、[ADR-0405](../adr/ADR-0405.md) **已被 [ADR-0409](../adr/ADR-0409.md) 取代** | **0402/0404/0405 已失效，不得再引用**；当前 applicability 无这些行 |
 | 10-29 | 事项重命名接通本机密封草案回读 | [ADR-0408](../adr/ADR-0408.md) | T08 的 `O04.admin.rename` 关闭 |
+| 10-30 | hostIntegration 的 N/A 与 verified 机器判据落地 | [ADR-0427](../adr/ADR-0427.md) | 新增 `HOST_BRIDGE_ROUTES` 与路由观测校验 |
+| 10-31 | Sage 2.0 换壳、Attempt 永久锁死修复、35 行 packaged Host 真机证据闭环与 55 条伞行核销 | [ADR-0428](../adr/ADR-0428.md) | `179 / 179 required` 全部 `integrated`，55 条 `*.scope.unexpanded` 伞行按三类实证理由核销为 `not-applicable`，全表 237 行零 `pending / blocked / unreviewed` |
 
-## 剩余缺口（2026-10-29 逐行核实）
+## 剩余缺口（2026-10-31 逐行核实）
 
-矩阵 237 行、59 组。三个计数必须分开看，混在一起会得到错误结论：
+矩阵 237 行、59 组。全表 237 行已全部收敛至终态（零 `pending`、零 `blocked`、零 `unreviewed`）：
 
-- `applicability`：required 179 / not-applicable 3 / **unreviewed 55**
-- `ui` 维：verified 210 / pending 24 / not-applicable 3
-- `integration`：integrated 179 / pending 55 / not-applicable 3
+- `applicability`：required 179 / not-applicable 58（含 3 条 [ADR-0283](../adr/ADR-0283.md) 外观缩放项 + 55 条 [ADR-0428](../adr/ADR-0428.md) D4 核销的 `*.scope.unexpanded` 组级伞行）
+- 五维状态（`required 179` 内）：
+  - `ui`：verified 179 / 179
+  - `applicationService`：verified 168 / 168（另 11 条 MCP 纯前端草稿 N/A）
+  - `hostIntegration`：verified 37 / 37（另 142 条纯 Main 本地路由 N/A）
+  - `electronAcceptance`：verified 179 / 179
+  - `visualAcceptance`：verified 179 / 179
+- `integration`：integrated 179 / not-applicable 58（`179 + 58 = 237`）
 
-**55 条 `unreviewed` 与 55 条 `applicationService.blocked` 是同一批行**：每个组的 `.scope.unexpanded` 伞行（P01–P17、O01–O14、S01–S13、M01–M05、A01–A06）。它们没有 applicability 判定，也没有 service / Host / EA / VA 证据。24 条 `ui pending` 全部落在这 55 条之内。3 条 `not-applicable` 是 `QDR.OBS04.appearance.*` 三行，按 [ADR-0283](../adr/ADR-0283.md) D1 判。
+## 当前基线（2026-10-31，HEAD `a65f25fc`）
 
-伞行维持 `unreviewed` 的理由是 ADR-0379 D1：伞行不承载自身 UI，展开为叶后按叶裁决其余四维。24 条带缺口码的分布：`fixture-not-business` 19、`scope-undecided` 2、`deferred-real-integration` 2、`parameter-required` 1。逐行原文在 tracked matrix 的 `delivery.blockers`（一份事实只有一个家）。
-
-**这 55 条没有一条能靠写 spec 升。** 前置是组内叶展开与适用性裁定，不是证据补齐，也不是 T05–T06 后端——required 行的 Host 证据在 10-25 已闭合（`hostIntegration` verified 17，其余记 N/A）。
-
-## 当前基线（2026-10-29，HEAD `09ca1f16`）
-
-- `integrated = 179 / required = 179`：required 行已全部闭合，含 10-27 / 10-28 新建的 31 条叶。
-- 另 3 行判 not-applicable，55 行伞行 applicable 未定。`integrated + not-applicable` 不等于 237，差额就是这 55 条。
+- `integrated = 179 / required = 179`（100.0%）：全部 required 行已闭合；58 行判 not-applicable，`integrated + not-applicable = 237`。
 - 本节数字只标时点，会腐烂。任何决策前重取：`node scripts/patrol-readout.mjs --mode full`，或读矩阵 gate 的派生 summary。
 - 新增或关闭 required 行必须同时改 tracked row 与 owner ticket：`delivery.ownerTicketRef` 必须指向本文件的 `#task-tN` 锚点，不符会被 `invalid-owner-ticket-ref` 判红。

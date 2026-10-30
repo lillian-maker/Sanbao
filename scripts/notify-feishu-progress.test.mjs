@@ -62,13 +62,14 @@ test('buildSummaryLines reads all five dimensions across required rows', () => {
   }
 })
 
-test('dimensionReading counts only required rows in the denominator', () => {
+test('dimensionReading counts only required rows where the dimension is applicable in the denominator', () => {
   const fixture = {
     states: [
       row('A', { ...required(), ui: { status: 'verified' } }),
       row('B', { ...required(), ui: { status: 'pending' } }),
       row('C', { applicability: 'unreviewed', ui: { status: 'verified' } }),
       row('D', { applicability: 'not-applicable', ui: { status: 'not-applicable' } }),
+      row('E', { ...required(), ui: { status: 'not-applicable' } }),
     ],
   }
   assert.deepEqual(dimensionReading(fixture, 'ui'), { verified: 1, required: 2 })

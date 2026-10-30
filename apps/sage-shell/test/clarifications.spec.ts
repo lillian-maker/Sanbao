@@ -363,6 +363,37 @@ describe('the clarification answer route (ticket 034)', () => {
     )
     expect(await (await postUnwired({ matterRef: 'matter:1', requestId: 'req-1', answers: [{ questionId: 'q1', selected: ['A'] }] })).json())
       .toMatchObject({ state: 'refused', code: 'protected-effect-unavailable' })
+
+    // When front-authority precheck ports allow the request, the route dispatches to sessionClarificationAnswer
+    const admittedSeen: unknown[] = []
+    const admittedProviders = createUnavailableFirstService(null, {
+      sessionClarificationAnswer: async (request) => {
+        admittedSeen.push(request)
+        return {
+          state: 'recorded',
+          receipt: { requestId: request.requestId, state: 'accepted', submittedAt: '2026-10-31T00:00:00Z', code: null },
+        }
+      },
+      protectedEffectPorts: {
+        verifyCaller: async () => ({ state: 'allowed', value: { bindingRef: 'caller:1' } }),
+        resolveActiveContext: async () => ({
+          state: 'allowed',
+          value: { scope: 'request', callerBindingRef: 'caller:1', sessionRef: 's:1', matterRef: 'matter:1', revisionRef: 'rev:1', generation: '1' },
+        }),
+        matchCandidate: async () => ({ state: 'allowed', value: { candidateRef: 'matter:1' } }),
+        resolveIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'dec:1', actorScopeRef: 'act:1' } }),
+      },
+    })
+    const postAdmitted = (body: unknown) => handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/session/clarification-answer', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) }),
+      { callerBinding: { correlation: 'c-034' }, providers: admittedProviders } as never,
+    )
+    expect(await (await postAdmitted({ matterRef: 'matter:1', requestId: 'req-1', answers: [{ questionId: 'q1', selected: ['A'], custom: '补充' }] })).json())
+      .toEqual({
+        state: 'recorded',
+        receipt: { requestId: 'req-1', state: 'accepted', submittedAt: '2026-10-31T00:00:00Z', code: null },
+      })
+    expect(admittedSeen).toEqual([{ matterRef: 'matter:1', requestId: 'req-1', answers: [{ questionId: 'q1', selected: ['A'], custom: '补充' }] }])
   })
 
   it('an unreadable bindings table answers by name on read and answer, and archives nothing', async () => {

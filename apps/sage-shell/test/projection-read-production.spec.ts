@@ -196,7 +196,7 @@ describe('production projection-read assembly', () => {
     expect(raw).toHaveBeenCalledTimes(1)
   })
 
-  it('still keeps the multi-matter search collection at candidate-match unavailable', async () => {
+  it('still keeps the multi-matter search collection at candidate-match unavailable when search provider is unwired, and admits it when wired', async () => {
     const { options } = productionOptions()
     const raw = vi.fn(async () => Response.json({ raw: true }))
 
@@ -207,6 +207,17 @@ describe('production projection-read assembly', () => {
 
     expect(result).toMatchObject({ state: 'unavailable', stage: 'candidate-match' })
     expect(raw).not.toHaveBeenCalled()
+
+    const { options: wiredOptions } = productionOptions({
+      search: async ({ query }) => ({ state: 'read', query, matters: [], sessions: { state: 'available', items: [], hasMore: false } }),
+    })
+    const wiredRaw = vi.fn(async () => Response.json({ state: 'read' }))
+    const wiredResult = await run(wiredOptions, {
+      operation: 'search.query',
+      candidate: { kind: 'collection', collection: 'search' },
+    }, wiredRaw)
+    expect(wiredResult.state).toBe('read')
+    expect(wiredRaw).toHaveBeenCalledTimes(1)
   })
 
   it('keeps opaque object reads blocked until a main-owned object-to-scope resolver exists', async () => {
