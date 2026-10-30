@@ -13,7 +13,8 @@
  * Records are sealed with the same device sealer drafts use (0600 key file), so this family cannot
  * silently get a weaker at-rest scheme.
  */
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
 import { createDeviceSealer } from './draft-store.js'
@@ -230,9 +231,13 @@ export function createPendingInputs(deps: PendingInputsDeps): PendingInputsStore
   const write = (matterRef: string, record: RecordShape): void => {
     mkdirSync(deps.pendingDir, { recursive: true, mode: 0o700 })
     const path = fileOf(matterRef)
-    const temporary = `${path}.tmp`
-    writeFileSync(temporary, sealer.seal(record), { mode: 0o600 })
-    renameSync(temporary, path)
+    const temporary = `${path}.${randomUUID()}.tmp`
+    try {
+      writeFileSync(temporary, sealer.seal(record), { mode: 0o600, flag: 'wx' })
+      renameSync(temporary, path)
+    } finally {
+      try { rmSync(temporary, { force: true }) } catch {}
+    }
   }
 
   const snapshotOf = (record: RecordShape): PendingInputsSnapshot => ({

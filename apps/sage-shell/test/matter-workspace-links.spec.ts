@@ -206,6 +206,27 @@ describe('the trail is the store', () => {
     expect(readdirSync(dir).filter((name) => name.startsWith('workspace-paths.json.corrupt-'))).toHaveLength(1)
   })
 
+  it('refuses a paths file with a non-string entry instead of dropping it, and archives distinct corrupt payloads at the same clock tick (ADR-0426 D6)', async () => {
+    const { store, dir } = await freshStore()
+    const { writeFileSync, readFileSync, readdirSync } = await import('node:fs')
+    const pathsFile = join(dir, 'workspace-paths.json')
+    const malformed = '{"ws-1":42,"ws-2":"/a/two"}'
+    writeFileSync(pathsFile, malformed, { mode: 0o600 })
+
+    expect(store.snapshot()).toMatchObject({ state: 'unavailable', code: 'workspace-paths-unreadable' })
+    expect(store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-3', workspacePath: '/a/three', actorRef: 'session:verified' }))
+      .toMatchObject({ state: 'unavailable', code: 'workspace-paths-unreadable' })
+    expect(readFileSync(pathsFile, 'utf8')).toBe(malformed)
+
+    const secondMalformed = '{"ws-1":"","ws-2":"/a/two"}'
+    writeFileSync(pathsFile, secondMalformed, { mode: 0o600 })
+    expect(store.snapshot()).toMatchObject({ state: 'unavailable', code: 'workspace-paths-unreadable' })
+
+    const archives = readdirSync(dir).filter((name) => name.startsWith('workspace-paths.json.corrupt-'))
+    expect(archives).toHaveLength(2)
+    expect(archives.map((name) => readFileSync(join(dir, name), 'utf8')).sort()).toEqual([malformed, secondMalformed].sort())
+  })
+
   it('keeps every other workspace path when one more link is recorded', async () => {
     const { store, dir } = await freshStore()
     store.link({ matterRef: 'receipt:1', workspaceRef: 'ws-1', workspacePath: '/a/one', actorRef: 'session:verified' })

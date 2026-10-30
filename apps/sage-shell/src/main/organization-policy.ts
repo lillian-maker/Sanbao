@@ -221,9 +221,11 @@ export function loadOrganizationPolicy(input: LocalOrganizationPolicyProviderInp
     return { kind: 'unavailable' }
   }
   if (bytes.byteLength > MAX_POLICY_BYTES) return { kind: 'invalid' }
+  const decoded = bytes.toString('utf8')
+  if (!Buffer.from(decoded, 'utf8').equals(bytes)) return { kind: 'invalid' }
   let parsedJson: unknown
   try {
-    parsedJson = JSON.parse(bytes.toString('utf8'))
+    parsedJson = JSON.parse(decoded)
   } catch {
     return { kind: 'invalid' }
   }

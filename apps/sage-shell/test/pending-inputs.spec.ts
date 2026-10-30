@@ -573,4 +573,18 @@ describe('an unreadable record refuses every mutation and is preserved, never bu
     expect(calls.filter((entry) => entry.startsWith('session/prompt:'))).toEqual([])
     expect(readFileSync(path).equals(corrupted)).toBe(true)
   })
+
+  it('writes pending records via non-predictable wx temp files without following pre-planted .tmp symlinks (ADR-0426 D6)', async () => {
+    const { store, dir } = await fresh()
+    const { symlinkSync, readdirSync } = await import('node:fs')
+    const outsideTarget = join(dir, '..', `outside-pending-${Date.now()}.txt`)
+    writeFileSync(outsideTarget, 'untouched', 'utf8')
+    cleanups.push(() => rm(outsideTarget, { force: true }))
+    symlinkSync(outsideTarget, `${fileOf(dir, 'receipt:1')}.tmp`)
+
+    store.pause('receipt:1')
+    store.enqueue('receipt:1', '安全写入')
+    expect(readFileSync(outsideTarget, 'utf8')).toBe('untouched')
+    expect(readdirSync(dir).filter((name) => name.endsWith('.tmp') && name !== 'receipt_1.pending.tmp')).toEqual([])
+  })
 })

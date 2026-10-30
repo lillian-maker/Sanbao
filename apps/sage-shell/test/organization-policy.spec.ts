@@ -302,5 +302,16 @@ describe('local organization policy provider (WT-02B.2E)', () => {
       expect(noteText).toContain('`ACTION_AUTHORITY_TABLE` 含前 39 条中的 31 条 operation；另外 8 条是')
       expect(adrText).toContain('31 条与 `ACTION_AUTHORITY_TABLE` 的 operation 集合')
     })
+
+    it('rejects organization-policy.json bytes containing invalid UTF-8 instead of decoding lossily with U+FFFD (ADR-0426 D6)', () => {
+      const prefix = Buffer.from('{"schemaVersion":"sage.organization-policy.v1","organizationId":"org-')
+      const suffix = Buffer.from('","policy":{"identity":"p1","version":"1"},"validFrom":"2026-10-01T00:00:00Z","expiresAt":"2027-10-01T00:00:00Z","membership":{"mode":"instance-operator","roleRefs":["role:owner"]},"grants":[{"roleRef":"role:owner","operation":"session.send","actionScope":"session.prompt","effectClass":"external-write","requiresDecision":false}]}')
+      const corruptBytes = Buffer.concat([prefix, Buffer.from([0xff]), suffix])
+      const loaded = loadOrganizationPolicy({
+        policyPath: '/virtual/organization-policy.json',
+        readFileBytes: () => corruptBytes,
+      })
+      expect(loaded).toEqual({ kind: 'invalid' })
+    })
   })
 })

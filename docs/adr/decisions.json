@@ -15254,6 +15254,15 @@
             "extensions.ts readPluginsLayer must verify byte-level UTF-8 round-trip before parsing",
             "createDeviceSealer.open must not create .device-key on read and draft-store write must use randomUUID temp name with wx flag"
           ]
+        },
+        {
+          "id": "D6",
+          "text": "pending-inputs.ts 写入使用 randomUUID() 临时名与 wx 独占标志，organization-policy.ts 执行 UTF-8 字节往返校验，且 matter-workspace-links.ts 的 readPaths 拒绝非空字符串以外的条目并以 nextId() 去重归档。",
+          "constraints": [
+            "pending-inputs.ts write must use randomUUID temp name with wx flag and finally cleanup",
+            "organization-policy.ts loadOrganizationPolicy must verify byte-level UTF-8 round-trip before JSON.parse",
+            "matter-workspace-links.ts readPaths must reject non-string or empty entries and include nextId in corrupt archive filenames"
+          ]
         }
       ]
     }

@@ -36,6 +36,10 @@ source: human+ai
 5. **扩展层 UTF-8 往返校验与设备密封器只读 `open()` / 随机独占临时写（D5）**：
    - `extensions.ts` 的 `readPluginsLayer` 按 `Buffer` 读取并执行 UTF-8 字节往返校验（对齐 ADR-0392 D1），非法 UTF-8 字节返回 `extensions-plugins-unreadable`。
    - `draft-store.ts` 的 `createDeviceSealer.open()` 使用只读 `readExistingKey()`，在 `.device-key` 缺席时保持零磁盘写入并返回 `undefined`；草案 `write()` 改用 `${path}.${randomUUID()}.tmp` + `flag: 'wx'` + `finally` 清理（对齐 TRT-2）。
+6. **待继续队列随机独占写、策略文件 UTF-8 往返校验与工作区路径表形状/归档防撞（D6）**：
+   - `pending-inputs.ts` 的 `write()` 改用 `${path}.${randomUUID()}.tmp` + `flag: 'wx'` + `finally` 清理（防止可预测 `.tmp` 符号链接跟随）。
+   - `organization-policy.ts` 的 `loadOrganizationPolicy` 在 `JSON.parse` 前执行 UTF-8 字节往返校验（对齐 ADR-0392 D1）。
+   - `matter-workspace-links.ts` 的 `readPaths` 对空键、空串或非字符串值抛出异常进入归档与 `workspace-paths-unreadable` 分支（禁止静默丢弃损坏条目导致下次写回覆盖），并在 `.corrupt-` 归档文件名后追加 `-${deps.nextId()}` 防止同刻不同损坏载荷触发 `EEXIST`。
 
 ## Alternatives considered
 

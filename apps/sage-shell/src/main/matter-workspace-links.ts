@@ -182,16 +182,17 @@ export function createMatterLinkStore(deps: MatterLinkStoreDeps): MatterLinkStor
       }
       const out: Record<string, string> = {}
       for (const [key, entry] of Object.entries(value as Record<string, unknown>)) {
-        if (typeof entry === 'string') out[key] = entry
+        if (key === '' || typeof entry !== 'string' || entry === '') {
+          throw new Error('workspace paths have an invalid entry')
+        }
+        out[key] = entry
       }
       return { ok: true, paths: out }
     } catch {
-      // D3: keep the original bytes untouched and drop a 0600 copy beside them, deduplicated by
-      // bytes so an unreadable file that is read repeatedly does not stack copies.
       try {
         const backups = readdirSync(deps.linksDir).filter((name) => name.startsWith(`${basename(pathsFile)}.corrupt-`))
         if (!backups.some((name) => readFileSync(join(deps.linksDir, name)).equals(bytes))) {
-          writeFileSync(`${pathsFile}.corrupt-${deps.now().replaceAll(':', '-')}`, bytes, { mode: 0o600, flag: 'wx' })
+          writeFileSync(`${pathsFile}.corrupt-${deps.now().replaceAll(':', '-')}-${deps.nextId()}`, bytes, { mode: 0o600, flag: 'wx' })
         }
       } catch {
         return { ok: false, code: 'workspace-paths-archive-failed' }
