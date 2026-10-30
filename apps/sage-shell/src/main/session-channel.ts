@@ -992,12 +992,22 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         let pageCode: string | null = null
         let complete = false
         for (let index = 0; index < MAX_HISTORY_PAGES; index++) {
-          const page = asAnswer(await callBridge('session/page', [{
-            sessionId,
-            throughSeq: fold.cursor,
-            maxMessages: 200,
-            ...(beforeSeq === undefined ? {} : { beforeSeq }),
-          }]))
+          let page: { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }
+          try {
+            page = asAnswer(await callBridge('session/page', [{
+              sessionId,
+              throughSeq: fold.cursor,
+              maxMessages: 200,
+              ...(beforeSeq === undefined ? {} : { beforeSeq }),
+            }]))
+          } catch (error) {
+            page = {
+              ok: false,
+              code: error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string' && (error as { code: string }).code !== ''
+                ? (error as { code: string }).code
+                : 'bridge-host-not-ready',
+            }
+          }
           if (!page.ok) {
             pageCode = page.code
             break

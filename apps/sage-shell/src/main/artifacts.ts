@@ -12,6 +12,7 @@
  *   deliverable was accepted, and no generator is ever re-run by any read path.
  */
 import type { ArtifactCard, ArtifactKind, ArtifactObserveOutcome, ArtifactStatus } from '../appservice/contracts.js'
+import { callBridgeAnswer } from './workspace-files.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 
 const MAX_OBSERVED = 32
@@ -176,7 +177,7 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
           continue
         }
         // Confirm the clue: only a fresh stat names a readable version (US-031/034).
-        const stat = asAnswer(await deps.callBridge('workspaceFiles/stat', [{ workspaceRoot: input.workspaceRoot, path: clue.path }]))
+        const stat = await callBridgeAnswer(deps.callBridge, 'workspaceFiles/stat', [{ workspaceRoot: input.workspaceRoot, path: clue.path }])
         if (!stat.ok) {
           if (stat.code === 'bridge-file-not-found') {
             if (record !== undefined) record.state = 'absent'

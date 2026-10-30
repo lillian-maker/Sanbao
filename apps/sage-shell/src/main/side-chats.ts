@@ -214,11 +214,16 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
     if (streamBroken || fold.assistantText === null) {
       // A1a: a negative fold cursor means nothing was observed yet — ask for the latest cut
       // (omitting throughSeq) instead of clamping to 0, which returns the empty prefix.
-      const page = asAnswer(await deps.callBridge('session/page', [{
-        sessionId: record.sessionId,
-        ...(fold.cursor < 0 ? {} : { throughSeq: fold.cursor }),
-        maxMessages: 200,
-      }]))
+      let page: { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }
+      try {
+        page = asAnswer(await deps.callBridge('session/page', [{
+          sessionId: record.sessionId,
+          ...(fold.cursor < 0 ? {} : { throughSeq: fold.cursor }),
+          maxMessages: 200,
+        }]))
+      } catch (error) {
+        page = { ok: false, code: isRecord(error) && typeof error.code === 'string' && error.code !== '' ? error.code : 'bridge-host-not-ready' }
+      }
       if (page.ok && isRecord(page.result) && Array.isArray(page.result.records)) {
         const pageFold = foldSessionFrames(page.result.records.map((entry) => entry))
         fold = {

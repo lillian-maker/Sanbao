@@ -140,6 +140,42 @@ describe('artifact cards come from confirmed clues', () => {
     await expect(notReady.observe({ matterRef: 'm', workspaceRoot: '/work' }))
       .resolves.toEqual({ state: 'refused', code: 'artifact-feed-not-ready' })
   })
+
+  it('continues confirming remaining clues when workspaceFiles/stat throws BridgeCallError on one clue (ADR-0426 D9)', async () => {
+    let counter = 0
+    const instance = createArtifacts({
+      callBridge: async (_endpoint, payload = []) => {
+        const path = (payload[0] as { path?: string } | undefined)?.path ?? ''
+        if (path === '/work/dir') {
+          throw Object.assign(new Error('not regular'), { code: 'bridge-file-not-regular' })
+        }
+        if (path === '/work/flaky.txt') {
+          throw Object.assign(new Error('provider failed'), { code: 'bridge-provider-failed' })
+        }
+        return statOk('v1', 128)
+      },
+      streamCall: async (_endpoint, _payload, onFrame) => {
+        for (const frame of [
+          { kind: 'ready' },
+          change('/work/dir', 'v1'),
+          change('/work/flaky.txt', 'v1'),
+          change('/work/good.md', 'v1'),
+        ]) {
+          if (!onFrame(frame)) break
+        }
+        return { ok: true, result: { frames: 4 } }
+      },
+      now: () => 't',
+      nextId: () => String(++counter),
+    })
+
+    const outcome = await instance.observe({ matterRef: 'm', workspaceRoot: '/work' })
+    expect(outcome).toEqual({ state: 'observed', observed: 3, cards: 2 })
+    expect(instance.cardsFor('m').map((card) => [card.name, card.state])).toEqual([
+      ['flaky.txt', 'unconfirmed'],
+      ['good.md', 'ready'],
+    ])
+  })
 })
 
 describe('kind selection is explicit and extension-based (US-038/040)', () => {

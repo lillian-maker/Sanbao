@@ -46,6 +46,9 @@ source: human+ai
    - `publication-bundle.ts` 的 `readJsonFile` 在 `JSON.parse` 前执行 UTF-8 字节往返校验。
 8. **`callBridgeAnswer` 统一捕获文件读链 `BridgeCallError` 并映射具名拒绝码（D8）**：
    - `workspace-files.ts` 导出 `callBridgeAnswer` 捕获 `callBridge` 抛出的 `BridgeCallError` 并提取 `error.code` 返回 `{ ok: false, code }`（对齐 `artifact-preview.ts` 的 ADR-0403），由 `workspace-files.ts`、`run-logs.ts` 与 `edit-drafts.ts` 共用，使 `source-not-readable`、`source-unreadable` 等具名拒绝码在真实桥接抛错时可达。
+9. **产物观察逐条 `stat` 与主/侧聊 `session/page` 对账循环的 `BridgeCallError` 容错（D9）**：
+   - `artifacts.ts` 的 `observe()` 对逐条线索的 `workspaceFiles/stat` 改用 `callBridgeAnswer`，单条线索抛 `BridgeCallError` 时按 `stat.code` 标为 `absent`、跳过目录或记为 `unconfirmed`，继续确认剩余线索。
+   - `session-channel.ts` 与 `side-chats.ts` 在 `session/page` 补读对账分支捕获 `BridgeCallError`，在 `session/follow` 流中断后补读失败时保留降级读状态与具名 `code`，不抛未捕获异常。
 
 ## Alternatives considered
 

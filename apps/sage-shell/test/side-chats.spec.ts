@@ -300,4 +300,37 @@ describe('side chats fork the main session and stay separate (US-102~104)', () =
     })
     expect(forkCount).toBe(1)
   })
+
+  it('degrades cleanly when both session/follow and session/page throw BridgeCallError during read (ADR-0426 D9)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-side-chats-page-throw-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const file = join(dir, 'side-chats.json')
+    writeFileSync(file, JSON.stringify({
+      'matter:1': [{ sideChatId: 'side-1', sessionId: 'child-1', atSeq: null, createdAt: '2026-10-02T00:00:00.000Z' }],
+    }))
+    const instance = createSideChats({
+      callBridge: async () => {
+        throw Object.assign(new Error('page failed'), { code: 'bridge-page-unavailable' })
+      },
+      streamCall: async () => {
+        throw Object.assign(new Error('follow failed'), { code: 'bridge-follow-unavailable' })
+      },
+      ensureMainSession: async () => ({ ok: true, sessionId: 'main-1' }),
+      sendToMain: async () => ({ state: 'accepted' }),
+      isPaused: () => false,
+      now: () => '2026-10-02T00:00:00.000Z',
+      nextId: () => 'id-1',
+      file,
+    })
+
+    const result = await instance.read({ sideChatId: 'side-1' })
+    expect(result).toMatchObject({
+      state: 'read',
+      channel: {
+        state: 'read',
+        streamBroken: true,
+        code: 'bridge-follow-unavailable',
+      },
+    })
+  })
 })

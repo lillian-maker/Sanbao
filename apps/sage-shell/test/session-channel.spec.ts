@@ -809,4 +809,37 @@ describe('attachments ride the one send path (014)', () => {
       { itemId: 'pending-p-1', text: '暂停期间的待继续输入', state: 'pending', note: null, editable: true },
     ])
   })
+
+  it('degrades cleanly when session/page throws BridgeCallError during read reconciliation (ADR-0426 D9)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-session-page-throw-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const bindingsFile = join(dir, 'sessions', 'bindings.json')
+    await mkdir(join(dir, 'sessions'), { recursive: true })
+    await writeFile(bindingsFile, JSON.stringify({ 'matter-1': 'session-1' }), 'utf8')
+    const instance = createSessionChannel(
+      async (endpoint) => {
+        if (endpoint === 'session/page') {
+          throw Object.assign(new Error('page failed'), { code: 'bridge-page-unavailable' })
+        }
+        return { ok: false, code: 'unused' }
+      },
+      {
+        bindingsFile,
+        now: () => '2026-10-02T12:00:00.000Z',
+        nextId: () => 'id-1',
+        streamCall: async () => {
+          throw Object.assign(new Error('follow failed'), { code: 'bridge-follow-unavailable' })
+        },
+      },
+    )
+
+    const status = await instance.read({ matterRef: 'matter-1' })
+    expect(status).toMatchObject({
+      state: 'read',
+      sessionId: 'session-1',
+      streamBroken: true,
+      reconciled: false,
+      code: 'bridge-follow-unavailable',
+    })
+  })
 })

@@ -15279,6 +15279,14 @@
           "constraints": [
             "workspace-files.ts, run-logs.ts, and edit-drafts.ts must route callBridge calls through callBridgeAnswer so thrown BridgeCallError instances map to named refusal codes"
           ]
+        },
+        {
+          "id": "D9",
+          "text": "artifacts.ts 在 observe 逐条 stat 确认中使用 callBridgeAnswer，且 session-channel.ts 与 side-chats.ts 在 session/page 补读对账中捕获 BridgeCallError 并返回降级读状态。",
+          "constraints": [
+            "artifacts.ts observe must use callBridgeAnswer for per-clue workspaceFiles/stat calls",
+            "session-channel.ts and side-chats.ts must catch BridgeCallError on session/page reconciliation calls"
+          ]
         }
       ]
     }
