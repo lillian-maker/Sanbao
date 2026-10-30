@@ -106,7 +106,7 @@ export interface CommandPipelinePorts {
   readonly resolveIdentityPolicy: (req: { readonly intent: SageDispatchIntent; readonly correlation: string }) => IdentityPolicyResolution | undefined
   readonly strictRehydrate: (req: { readonly matterId: string; readonly revisionId: string }) =>
     | { readonly matter: BusinessMatter; readonly current: boolean }
-    | { readonly denied: 'not-found' | 'stale-revision' }
+    | { readonly denied: 'not-found' | 'stale-revision' | MatterStoreFailureCode }
     | undefined
   /** Creation custodian (ADR-0005). A formal matter is created by the custody side, never by a
    *  local write and never by appending to the execution-side store; absence of this port is the

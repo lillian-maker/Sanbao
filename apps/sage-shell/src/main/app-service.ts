@@ -14,7 +14,7 @@ import type { CredentialOutcome, DevicePreferencesState, EditDraftCreatePreparat
 import { admitDeviceAggregateRead, admitProjectionRead } from '../appservice/projection-read-admission.js'
 import type { ProjectionReadIdentityFailureCode, ProjectionReadOperation, ProjectionReadScope } from '../appservice/projection-read-admission.js'
 import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'
-import type { CommandPipelinePorts, SageDispatchIntent } from '../appservice/command-contracts.js'
+import { isMatterStoreFailureCode, type CommandPipelinePorts, type SageDispatchIntent } from '../appservice/command-contracts.js'
 import type { ActionConfirmationsWiring } from '../appservice/action-confirmations.js'
 import type { DraftCallerScope } from './edit-drafts.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
@@ -628,7 +628,7 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
             matterId: snapshot.matterId,
             revisionId: snapshot.revisionId,
           })
-          if (currentRevision === undefined) return { state: 'unavailable' as const }
+          if (currentRevision === undefined || ('denied' in currentRevision && isMatterStoreFailureCode(currentRevision.denied))) return { state: 'unavailable' as const }
           if ('denied' in currentRevision || !currentRevision.current) return { state: 'stale' as const }
 
           const links = options.matterLinks?.()
@@ -1364,7 +1364,7 @@ function createSessionCoreProtectedEffectPorts(
         matterId: snapshot.matterId,
         revisionId: snapshot.revisionId,
       })
-      if (currentRevision === undefined) return { state: 'unavailable' as const }
+      if (currentRevision === undefined || ('denied' in currentRevision && isMatterStoreFailureCode(currentRevision.denied))) return { state: 'unavailable' as const }
       if ('denied' in currentRevision || !currentRevision.current) return { state: 'stale' as const }
 
       const links = options.matterLinks?.()

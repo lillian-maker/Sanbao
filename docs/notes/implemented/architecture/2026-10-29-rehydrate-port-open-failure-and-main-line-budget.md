@@ -27,6 +27,9 @@ source: human+ai
    - `apps/sage-shell/src/main/matter-rehydrate-port.ts` 新增 `rehydrateStoreFailureOf(error)` 辅助函数与 `openFailure: () => string | undefined`，在 `opened()`、`strictRehydrate()` 与 `resolveCurrent()` 的 `catch (error)` 中统一记录 `storage-boundary-violation/non-canonical-root`、`storage-boundary-violation/unsafe-mode` 等脱敏边界码。
 2. **收敛 `app-service.ts` 与 `index.ts` 行数至 2000 行以内并加测试钉死**：
    - 在不改变任何运行时逻辑与 `sage-route-authority` 源码锚点的前提下，精简 `apps/sage-shell/src/main/app-service.ts` 与 `apps/sage-shell/src/main/index.ts` 的冗余多行注释与导入分行，并在 `test/matter-rehydrate-port.spec.ts` 增加 `< 2000` 行预算断言。
+3. **`publicMatterStoreFailure` 单源化与 Step 3 `strictRehydrate` / `provenReceipt` 边界拒绝码透传（D3）**：
+   - `matter-rehydrate-port.ts` 导出 `publicMatterStoreFailure` 作为 `STORAGE_BOUNDARY_CODES` 与 `STORAGE_OPEN_CODES` 的唯一事实源（P-07），由 `matter-custody.ts` 直接复用。
+   - `strictRehydrate` 与 `command-pipeline.ts` 第 3 步 `rehydrate` 在命中白名单存储错误时返回并映射 `MatterStoreFailureCode`（防止第 3 步先于第 9 步将边界错误吞为可重试的 `identity-unavailable`），`matter-custody.ts` 的 `provenReceipt` `load` 捕获分支同样映射 `publicStoreFailure(error)`（`sage-route-authority` 自测增至 `73/73`）。
 
 ## Alternatives considered
 

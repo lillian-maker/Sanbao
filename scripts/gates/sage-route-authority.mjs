@@ -842,7 +842,7 @@ function matterCustodyViolations(input) {
   if (!custodyText.includes("state: 'unknown', code: 'custodian-query-unavailable'")) {
     violations.push('an unobservable custodian query must stay unknown')
   }
-  if ((custodyText.match(/publicStoreFailure\(error\)/gu) ?? []).length < 2) {
+  if ((custodyText.match(/publicStoreFailure\(error\)/gu) ?? []).length < 3) {
     violations.push('matter-custody.ts must map BusinessMatterEventStoreError through publicStoreFailure on both open and append (ADR-0424)')
   }
   return violations

@@ -15229,6 +15229,15 @@
           "constraints": [
             "app-service.ts and main/index.ts must each remain strictly under 2000 lines while preserving all sage-route-authority source anchors"
           ]
+        },
+        {
+          "id": "D3",
+          "text": "matter-rehydrate-port.ts 导出唯一的 publicMatterStoreFailure 供 matter-custody.ts 共用，strictRehydrate 与 command-pipeline.ts 第 3 步 rehydrate 透传 MatterStoreFailureCode，且 matter-custody.ts 的 provenReceipt load 分支同样通过 publicStoreFailure(error) 映射边界错误。",
+          "constraints": [
+            "publicMatterStoreFailure must have a single home in matter-rehydrate-port.ts and be reused by matter-custody.ts",
+            "strictRehydrate and command-pipeline.ts step 3 must propagate MatterStoreFailureCode at stage rehydrate",
+            "matter-custody.ts must call publicStoreFailure(error) across opened, provenReceipt load, and createMatter append catch blocks"
+          ]
         }
       ]
     }

@@ -242,6 +242,33 @@ describe('storage boundary failures preserve a safe creation reason', () => {
     })
   })
 
+  it('reports a storage boundary violation thrown during provenReceipt load on idempotency-conflict (ADR-0426 D3)', async () => {
+    const paths = await temporaryPaths('proven-receipt-load-unsafe')
+    let now = '2026-10-10T00:00:00Z'
+    const custody = createMatterCustody({ sagePaths: paths, clock: () => now })
+    cleanups.push(() => {
+      chmodSync(paths.root, 0o700)
+      custody.close()
+    })
+
+    expect(custody.createMatter({ intent: creationIntent(), correlation: 'corr-drift-load' }))
+      .toEqual({ receiptRef: 'matter:corr-drift-load' })
+
+    now = '2026-10-10T00:00:05Z'
+    const originalParse = JSON.parse
+    vi.spyOn(JSON, 'parse').mockImplementation(((text: string, reviver?: (this: unknown, key: string, value: unknown) => unknown) => {
+      chmodSync(paths.root, 0o755)
+      return originalParse(text, reviver)
+    }) as typeof JSON.parse)
+
+    expect(runCreation(custody, 'corr-drift-load')).toEqual({
+      code: 'matter-store-unsafe-mode',
+      stage: 'create',
+      retryable: false,
+      correlation: 'corr-drift-load',
+    })
+  })
+
   it('reports an effective-owner mismatch without exposing uid or suggesting retry', async () => {
     if (typeof process.geteuid !== 'function') return
     const paths = await temporaryPaths('wrong-owner')

@@ -58,6 +58,16 @@ describe('runCommand step mapping', () => {
     const ports = recordingPorts({ strictRehydrate: () => ({ denied: 'not-found' as const }) })
     expect(runCommand({ intent, correlation: 'c3', ports })).toMatchObject({ code: 'policy-denied', stage: 'rehydrate' })
   })
+  it('classifies a public store refusal at step 3 rehydrate without calling target (ADR-0426 D3)', () => {
+    const ports = recordingPorts({ strictRehydrate: () => ({ denied: 'matter-store-non-canonical-root' }) })
+    expect(runCommand({ intent, correlation: 'c3-store', ports })).toEqual({
+      code: 'matter-store-non-canonical-root',
+      stage: 'rehydrate',
+      retryable: false,
+      correlation: 'c3-store',
+    })
+    expect(ports.calls).toEqual(['identity', 'rehydrate'])
+  })
   it('denies at step 4 target-unavailable as compatibility-unknown', () => {
     const ports = recordingPorts({ resolveTarget: () => ({ denied: 'target-unavailable' as const }) })
     expect(runCommand({ intent, correlation: 'c4', ports })).toMatchObject({ code: 'compatibility-unknown', stage: 'target' })

@@ -7,6 +7,7 @@
  * kernel refuses are all reported as "provider unavailable" (`undefined`), which the pipeline
  * already maps to a retryable denial at the rehydrate stage.
  */
+import type { MatterStoreFailureCode } from '../appservice/command-contracts.js'
 import { projectBusinessMatter, type BusinessMatter } from '../domain/business-matter.js'
 import {
   BusinessMatterEventStoreError,
@@ -14,6 +15,32 @@ import {
   type BusinessMatterEventStore,
 } from '../persistence/business-matter-event-store.js'
 import type { SagePaths } from '../profile/paths.js'
+
+const STORAGE_BOUNDARY_CODES = {
+  'non-canonical-root': 'matter-store-non-canonical-root',
+  'unsafe-mode': 'matter-store-unsafe-mode',
+  'wrong-owner': 'matter-store-wrong-owner',
+} as const satisfies Partial<Record<NonNullable<BusinessMatterEventStoreError['reason']>, MatterStoreFailureCode>>
+
+const STORAGE_OPEN_CODES = {
+  'capability-unavailable': 'matter-store-capability-unavailable',
+  'invalid-config': 'matter-store-invalid-config',
+  'io-unavailable': 'matter-store-io-unavailable',
+  'schema-mismatch': 'matter-store-schema-mismatch',
+  'storage-busy': 'matter-store-storage-busy',
+} as const satisfies Partial<Record<BusinessMatterEventStoreError['code'], MatterStoreFailureCode>>
+
+export function publicMatterStoreFailure(error: unknown): MatterStoreFailureCode | undefined {
+  if (!(error instanceof BusinessMatterEventStoreError)) return undefined
+  if (error.code === 'storage-boundary-violation') {
+    return Object.hasOwn(STORAGE_BOUNDARY_CODES, error.reason ?? '')
+      ? STORAGE_BOUNDARY_CODES[error.reason as keyof typeof STORAGE_BOUNDARY_CODES]
+      : undefined
+  }
+  return Object.hasOwn(STORAGE_OPEN_CODES, error.code)
+    ? STORAGE_OPEN_CODES[error.code as keyof typeof STORAGE_OPEN_CODES]
+    : undefined
+}
 
 function rehydrateStoreFailureOf(error: unknown): string | undefined {
   if (!(error instanceof BusinessMatterEventStoreError)) return undefined
@@ -33,7 +60,7 @@ export const MATTER_STORE_BUSY_TIMEOUT_MS = 2000
 
 export type StrictRehydratePort = (req: { readonly matterId: string; readonly revisionId: string }) =>
   | { readonly matter: BusinessMatter; readonly current: boolean }
-  | { readonly denied: 'not-found' | 'stale-revision' }
+  | { readonly denied: 'not-found' | 'stale-revision' | MatterStoreFailureCode }
   | undefined
 
 export interface MatterRehydratePortOptions {
@@ -62,6 +89,7 @@ export function createMatterRehydratePort(options: MatterRehydratePortOptions): 
   let store: BusinessMatterEventStore | undefined
   let closed = false
   let openFailure: string | undefined
+  let openDenied: MatterStoreFailureCode | undefined
 
   const opened = (): BusinessMatterEventStore | undefined => {
     if (closed) return undefined
@@ -74,9 +102,11 @@ export function createMatterRehydratePort(options: MatterRehydratePortOptions): 
         busyTimeoutMs: options.busyTimeoutMs ?? MATTER_STORE_BUSY_TIMEOUT_MS,
         clock: options.clock ?? (() => new Date().toISOString()),
       })
+      openDenied = undefined
       return store
     } catch (error) {
       openFailure = rehydrateStoreFailureOf(error)
+      openDenied = publicMatterStoreFailure(error)
       return undefined
     }
   }
@@ -84,13 +114,17 @@ export function createMatterRehydratePort(options: MatterRehydratePortOptions): 
   return {
     strictRehydrate: (request) => {
       const database = opened()
-      if (database === undefined) return undefined
+      if (database === undefined) {
+        return !closed && openDenied !== undefined ? { denied: openDenied } : undefined
+      }
       let loaded
       try {
         loaded = database.load(request.matterId)
       } catch (error) {
         openFailure = rehydrateStoreFailureOf(error) ?? openFailure
-        return undefined
+        const code = publicMatterStoreFailure(error) ?? openDenied
+        if (code !== undefined) openDenied = code
+        return code === undefined ? undefined : { denied: code }
       }
       if (loaded.kind === 'not-found') return { denied: 'not-found' }
       if (loaded.kind === 'blocked') return undefined
@@ -110,6 +144,7 @@ export function createMatterRehydratePort(options: MatterRehydratePortOptions): 
         loaded = database.load(matterId)
       } catch (error) {
         openFailure = rehydrateStoreFailureOf(error) ?? openFailure
+        openDenied = publicMatterStoreFailure(error) ?? openDenied
         return undefined
       }
       if (loaded.kind === 'not-found') return { denied: 'not-found' }

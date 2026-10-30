@@ -149,7 +149,8 @@ describe('the rehydrate port reads the real store and fails closed on everything
     const port = createMatterRehydratePort({ sagePaths: { ...paths, root: rootAlias } })
     cleanups.push(() => port.close())
 
-    expect(port.strictRehydrate({ matterId: 'matter:x', revisionId: 'revision:1' })).toBeUndefined()
+    expect(port.strictRehydrate({ matterId: 'matter:x', revisionId: 'revision:1' }))
+      .toEqual({ denied: 'matter-store-non-canonical-root' })
     expect(port.openFailure()).toBe('storage-boundary-violation/non-canonical-root')
 
     const runtimePaths = await temporaryPaths('runtime-unsafe')
@@ -163,6 +164,8 @@ describe('the rehydrate port reads the real store and fails closed on everything
     cleanups.push(() => chmodSync(runtimePaths.root, 0o700))
     expect(runtimePort.resolveCurrent('matter:stored')).toBeUndefined()
     expect(runtimePort.openFailure()).toBe('storage-boundary-violation/unsafe-mode')
+    expect(runtimePort.strictRehydrate({ matterId: 'matter:stored', revisionId: 'revision:1' }))
+      .toEqual({ denied: 'matter-store-unsafe-mode' })
 
     const appServiceLines = readFileSync(new URL('../src/main/app-service.ts', import.meta.url), 'utf8').split('\n').length
     const mainIndexLines = readFileSync(new URL('../src/main/index.ts', import.meta.url), 'utf8').split('\n').length
@@ -188,6 +191,26 @@ describe('the wired step 3 changes the denial, not the guard', () => {
       ports: { ...PRODUCTION_FAIL_CLOSED_PORTS, ...authorityAllows, strictRehydrate: port.strictRehydrate },
     })
     expect(result).toMatchObject({ code: 'policy-denied', stage: 'rehydrate', retryable: false })
+  })
+
+  it('surfaces MatterStoreFailureCode at the rehydrate stage without suggesting retry on boundary violations (ADR-0426 D3)', async () => {
+    const paths = await temporaryPaths('unsafe-stage')
+    const { chmodSync } = await import('node:fs')
+    chmodSync(paths.root, 0o755)
+    cleanups.push(() => chmodSync(paths.root, 0o700))
+    const port = createMatterRehydratePort({ sagePaths: paths })
+    cleanups.push(() => port.close())
+    const result = runCommand({
+      intent,
+      correlation: 'c-rehydrate-unsafe',
+      ports: { ...PRODUCTION_FAIL_CLOSED_PORTS, ...authorityAllows, strictRehydrate: port.strictRehydrate },
+    })
+    expect(result).toEqual({
+      code: 'matter-store-unsafe-mode',
+      stage: 'rehydrate',
+      retryable: false,
+      correlation: 'c-rehydrate-unsafe',
+    })
   })
 
   it('lets a stored matter past step 3 and still stops at the next fail-closed step', async () => {

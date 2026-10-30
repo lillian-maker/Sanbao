@@ -174,7 +174,7 @@ append(input) {
    `wrong-owner` / `unsafe-mode` / `non-canonical-root`，重试永远不会成功。
 2. 要修，最小改动是给 `MatterCreationAnswer` 增加一个具名拒绝形态（例如
    `{ denied: 'custody-unavailable', reason?: string }`），并把四个裸 catch 改成绑定 error
-   再判断类型。**已由 [ADR-0390](../../../adr/ADR-0390.md)（`opened` 段）与 [ADR-0424](../../../adr/ADR-0424.md)（`append` 段）完成收口**。
+   再判断类型。**已由 [ADR-0390](../../../adr/ADR-0390.md)（`opened` 段）、[ADR-0424](../../../adr/ADR-0424.md)（`append` 段）与 [ADR-0426](../../../adr/ADR-0426.md) D3（`provenReceipt` `load` 段及 `strictRehydrate` 第 3 步）完成收口**。
 3. `readRevisionDigest` 的三处 `storage-boundary-violation` 与 create 无关；它们的吞错点是
    `session-prompt-attempt-store.ts:142-144`，是另一条独立线索。**已由 [ADR-0424](../../../adr/ADR-0424.md) 在 `session-prompt-attempt-store.ts`、`session-prompt-persistence.ts` 与 `session-prompt-prepare.ts` 打通 `openFailure()` / `matterStoreFailureOf(error)` 传播**。
 

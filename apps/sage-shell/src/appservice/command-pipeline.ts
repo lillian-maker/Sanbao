@@ -6,7 +6,7 @@ function denied(correlation: string, stage: string, code: CommandDenied['code'],
   return { code, stage, retryable: false, correlation, ...extra }
 }
 
-function storeFailure(correlation: string, stage: 'create' | 'persist', code: MatterStoreFailureCode): CommandDenied {
+function storeFailure(correlation: string, stage: 'create' | 'rehydrate' | 'persist', code: MatterStoreFailureCode): CommandDenied {
   return denied(correlation, stage, code, {
     retryable: code === 'matter-store-io-unavailable' || code === 'matter-store-storage-busy',
   })
@@ -63,6 +63,9 @@ export function runCommand(input: {
   if ('denied' in rehydrated) {
     if (rehydrated.denied === 'stale-revision') {
       return denied(correlation, 'rehydrate', 'stale-revision', { requiresNewRevision: true })
+    }
+    if (isMatterStoreFailureCode(rehydrated.denied)) {
+      return storeFailure(correlation, 'rehydrate', rehydrated.denied)
     }
     // not-found maps onto the policy-denied code family: no existence leak to the renderer.
     return denied(correlation, 'rehydrate', 'policy-denied')

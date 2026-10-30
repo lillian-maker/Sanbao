@@ -1899,3 +1899,15 @@ test('ADR-0424 D3: compatibility step revisionDigest store boundary error propag
     'session-prompt-compatibility.ts and revisionDigestFor must preserve BusinessMatterEventStoreError named causes (ADR-0424 D3)',
   )
 })
+
+test('ADR-0426 D3: provenReceipt load boundary error mapping in matter-custody.ts is pinned', () => {
+  const dropProvenReceiptBoundary = baseline.matterCustodyText.replace(
+    '    try {\n      loaded = database.load(matterId)\n    } catch (error) {\n      const code = publicStoreFailure(error)\n      return code === undefined ? undefined : { denied: code }\n    }',
+    '    try {\n      loaded = database.load(matterId)\n    } catch {\n      return undefined\n    }',
+  )
+  assert.notEqual(dropProvenReceiptBoundary, baseline.matterCustodyText)
+  expectNamedFailure(
+    check({ matterCustodyText: dropProvenReceiptBoundary }),
+    'matter-custody.ts must map BusinessMatterEventStoreError through publicStoreFailure on both open and append (ADR-0424)',
+  )
+})

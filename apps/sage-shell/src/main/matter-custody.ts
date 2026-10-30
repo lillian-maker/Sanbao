@@ -17,7 +17,6 @@ import type { MatterStoreFailureCode, SageDispatchIntent } from '../appservice/c
 import { createBusinessMatter, enterEvidence } from '../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../domain/business-matter-codec.js'
 import {
-  BusinessMatterEventStoreError,
   openBusinessMatterEventStore,
   type BusinessMatterEventStore,
   type EncodedNewBusinessMatterEvent,
@@ -27,6 +26,7 @@ import {
   MATTER_STORE_BUSY_TIMEOUT_MS,
   MATTER_STORE_MAX_PAYLOAD_BYTES,
   MATTER_STORE_MAX_STREAM_EVENTS,
+  publicMatterStoreFailure as publicStoreFailure,
 } from './matter-rehydrate-port.js'
 
 /** The pipeline's creation-branch answer, byte-for-byte the `CommandPipelinePorts.createMatter`
@@ -61,32 +61,6 @@ const CREATION_PERMISSION_BOUNDARY = '创建时未声明额外权限边界'
 const CREATION_DATA_DESTINATION = '本机 Sage 数据根'
 const MAX_FIELD_CHARS = 4096
 const MAX_FRAGMENTS = 64
-
-const STORAGE_BOUNDARY_CODES = {
-  'non-canonical-root': 'matter-store-non-canonical-root',
-  'unsafe-mode': 'matter-store-unsafe-mode',
-  'wrong-owner': 'matter-store-wrong-owner',
-} as const satisfies Partial<Record<NonNullable<BusinessMatterEventStoreError['reason']>, MatterStoreFailureCode>>
-
-const STORAGE_OPEN_CODES = {
-  'capability-unavailable': 'matter-store-capability-unavailable',
-  'invalid-config': 'matter-store-invalid-config',
-  'io-unavailable': 'matter-store-io-unavailable',
-  'schema-mismatch': 'matter-store-schema-mismatch',
-  'storage-busy': 'matter-store-storage-busy',
-} as const satisfies Partial<Record<BusinessMatterEventStoreError['code'], MatterStoreFailureCode>>
-
-function publicStoreFailure(error: unknown): MatterStoreFailureCode | undefined {
-  if (!(error instanceof BusinessMatterEventStoreError)) return undefined
-  if (error.code === 'storage-boundary-violation') {
-    return Object.hasOwn(STORAGE_BOUNDARY_CODES, error.reason ?? '')
-      ? STORAGE_BOUNDARY_CODES[error.reason as keyof typeof STORAGE_BOUNDARY_CODES]
-      : undefined
-  }
-  return Object.hasOwn(STORAGE_OPEN_CODES, error.code)
-    ? STORAGE_OPEN_CODES[error.code as keyof typeof STORAGE_OPEN_CODES]
-    : undefined
-}
 
 interface CreationInput {
   readonly draftId: string
@@ -171,17 +145,22 @@ export function createMatterCustody(options: MatterCustodyOptions): MatterCustod
   /** Proof by the stream itself: a conflict result still settles exactly when the committed
    *  stream carries this attempt's creation event and the same goal. Anything else means the
    *  request's fate is genuinely unproven and must stay unknown. */
-  const provenReceipt = (database: BusinessMatterEventStore, matterId: string, input: CreationInput): string | undefined => {
+  const provenReceipt = (
+    database: BusinessMatterEventStore,
+    matterId: string,
+    input: CreationInput,
+  ): { readonly receiptRef: string } | { readonly denied: MatterStoreFailureCode } | undefined => {
     let loaded
     try {
       loaded = database.load(matterId)
-    } catch {
-      return undefined
+    } catch (error) {
+      const code = publicStoreFailure(error)
+      return code === undefined ? undefined : { denied: code }
     }
     if (loaded.kind !== 'loaded') return undefined
     const first = loaded.matter.events[0]
     return first?.type === 'matter-created' && first.eventId === `${matterId}:created` && first.goal === input.goal
-      ? matterId
+      ? { receiptRef: matterId }
       : undefined
   }
 
@@ -260,8 +239,8 @@ export function createMatterCustody(options: MatterCustodyOptions): MatterCustod
         case 'version-conflict':
         case 'idempotency-conflict':
         case 'duplicate-event-id': {
-          const receiptRef = provenReceipt(database, matterId, input)
-          return receiptRef === undefined ? { unknown: true } : { receiptRef }
+          const proven = provenReceipt(database, matterId, input)
+          return proven === undefined ? { unknown: true } : proven
         }
         case 'invalid-request':
           // A malformed append is our bug, and provably nothing was written.
