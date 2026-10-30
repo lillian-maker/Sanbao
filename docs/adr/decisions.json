@@ -15201,6 +15201,28 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0426",
+      "title": "ADR-0426 · Rehydrate 端口 `openFailure` 边界原因记录对齐与主进程入口行数收敛",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "matter-rehydrate-port.ts 在 opened、strictRehydrate 与 resolveCurrent 三处捕获 BusinessMatterEventStoreError 并通过 openFailure() 暴露脱敏的具名边界原因码。",
+          "constraints": [
+            "matter-rehydrate-port.ts must record BusinessMatterEventStoreError code and reason across open and load paths without exposing filesystem paths"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "apps/sage-shell/src/main/app-service.ts 与 apps/sage-shell/src/main/index.ts 保持在 2000 行以内，并由 matter-rehydrate-port.spec.ts 断言锁死。",
+          "constraints": [
+            "app-service.ts and main/index.ts must each remain strictly under 2000 lines while preserving all sage-route-authority source anchors"
+          ]
+        }
+      ]
     }
   ]
 }

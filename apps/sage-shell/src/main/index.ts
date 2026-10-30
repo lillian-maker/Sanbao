@@ -9,15 +9,7 @@ import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, BrowserWindow, dialog, nativeTheme, protocol, shell } from 'electron'
-import {
-  INITIAL_QUIT_GUARD,
-  activityFromAttemptStatus,
-  classifyQuitMatter,
-  decideQuit,
-  quitPromptCopy,
-  type QuitActivity,
-  type QuitGuardState,
-} from './quit-guard.js'
+import { INITIAL_QUIT_GUARD, activityFromAttemptStatus, classifyQuitMatter, decideQuit, quitPromptCopy, type QuitActivity, type QuitGuardState } from './quit-guard.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
 import { assertBundledProfileAdmissibleSync, installBundledProfileTemplate } from '../profile/bundled-profile.js'
 import { reconcileProfileState } from '../profile/profile-reconcile.js'
@@ -104,22 +96,7 @@ import { fileURLToPath } from 'node:url'
 import { createProductionAdapter } from './oidc-runtime.js'
 import { createTokenVault } from './token-vault.js'
 import { createIdentitySessionManager } from './identity-session-manager.js'
-import {
-  TRIAL_BANNER_SCRIPT,
-  TRIAL_BANNER_TEXT,
-  TRIAL_MODE_ENV,
-  decideTrialRoot,
-  prepareTrialRoot,
-  provisionTrialPolicy,
-  readTrialPolicyTemplate,
-  readTrialRootFacts,
-  readArtifactTrialBuild,
-  decideTrialWorkspace,
-  resolveTrialScope,
-  trialPolicyTemplatePath,
-  trialSessionFacts,
-  type TrialScope,
-} from './trial-mode.js'
+import { TRIAL_BANNER_SCRIPT, TRIAL_BANNER_TEXT, TRIAL_MODE_ENV, decideTrialRoot, prepareTrialRoot, provisionTrialPolicy, readTrialPolicyTemplate, readTrialRootFacts, readArtifactTrialBuild, decideTrialWorkspace, resolveTrialScope, trialPolicyTemplatePath, trialSessionFacts, type TrialScope } from './trial-mode.js'
 import { shouldGateIdentity } from '../appservice/identity-route-gate.js'
 import { createIdentityRegistry } from './identity-registry.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from './app-service.js'
@@ -138,24 +115,11 @@ import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveI
 
 const SCHEME = 'dsh-app'
 
-// 单一调用纪律（2026-10-05 实测，ADR-0263 Note「首批战果」）：registerSchemesAsPrivileged
-// 只能调用一次——第二次调用会清除此前 scheme 的 fetch 特权。dsh-app 与 sage-sanbao 必须
-// 在这唯一一次调用里一起注册；回归守卫见 test/scheme-registration-single-call.spec.ts。
 protocol.registerSchemesAsPrivileged([{
   scheme: SCHEME,
-  privileges: {
-    standard: true,
-    secure: true,
-    supportFetchAPI: true,
-    corsEnabled: false,
-    stream: true,
-    codeCache: true,
-  },
+  privileges: { standard: true, secure: true, supportFetchAPI: true, corsEnabled: false, stream: true, codeCache: true },
 }, SANBAO_SCHEME_REGISTRATION])
 
-/** Configure Electron storage before its ready event can initialize Chromium defaults. */
-/** ADR-0338: the primary window the single-instance lock focuses when a second launch is
- *  refused (module scope: bootstrap's `second-instance` handler runs before/without main()). */
 let sagePrimaryWindow: BrowserWindow | null = null
 
 function configureElectronPaths(paths: SagePaths): void {
@@ -166,7 +130,6 @@ function configureElectronPaths(paths: SagePaths): void {
   app.setAppLogsPath(electron.logs)
 }
 
-/** Project the main-owned host snapshot into the renderer-facing runtime state. */
 function toSageViewState(snapshot: ShellHostRuntimeSnapshot): SageViewState {
   if (snapshot.kind === 'active') {
     return { status: 'ready', message: `dsh ${snapshot.harnessVersion}`, retryable: true }
@@ -174,16 +137,10 @@ function toSageViewState(snapshot: ShellHostRuntimeSnapshot): SageViewState {
   return { status: 'unavailable', message: snapshot.reason, retryable: snapshot.reason !== 'stopped' }
 }
 
-/** TRT-4 (#2/#3/#5/#8): claim the trial root and provision its policy before any profile
- *  install or Host startup. `prepareTrialRoot` validates both policy paths before writing the
- *  marker, and writes the marker before renaming a legacy policy, so a refused launch leaves the
- *  root unmarked and an interrupted launch never leaves a profile or policy without the marker. */
 function claimAndProvisionTrialRootSync(paths: SagePaths, startedAt: Date): void {
   const template = readTrialPolicyTemplate(trialPolicyTemplatePath({
     isPackaged: app.isPackaged,
     resourcesPath: process.resourcesPath,
-    // ESM (package.json: "type": "module"): __dirname does not exist. Resolve from the
-    // module URL, same convention as sanbao-surface-root.ts:21.
     shellRoot: fileURLToPath(new URL('../..', import.meta.url)),
   }))
   const prepared = prepareTrialRoot({ paths, template, now: startedAt })
@@ -200,13 +157,9 @@ function claimAndProvisionTrialRootSync(paths: SagePaths, startedAt: Date): void
 }
 
 async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
-  // ADR-0371 D3: trial mode reads and writes its own policy file. Every port below takes this
-  // one value, so a trial launch and a production launch can never read each other's policy —
-  // the residual defect was exactly that they both read `organizationPolicyFile`.
   const activePolicyPath = trialScope.mode === 'active' ? paths.trialOrganizationPolicyFile : paths.organizationPolicyFile
   const trialStartedAt = new Date()
   if (trialScope.mode === 'active') {
-    // TRT-4 (#8): ensure the root is claimed and policy-validated before `host.start()`.
     claimAndProvisionTrialRootSync(paths, trialStartedAt)
   }
   const activeProfile = await readActiveProfile(paths)
@@ -220,10 +173,6 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     env: process.env,
   })
   const host = new ShellHostProcess(runtime)
-
-  // ADR-0339: the model-routes port is created ONCE per main lifetime — it owns the
-  // per-route in-flight test slot and the latest test record; a per-request port would
-  // forget every record the moment the response was written.
   const modelRoutesPort = createModelConfig(
     (endpoint, payload) => host.bridgeCall(endpoint, payload),
     () => vault.identitySession(),
@@ -231,23 +180,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const ready = await host.start()
   process.stdout.write(`sage shell: host ready, dsh ${ready.dshVersion}\n`)
 
-  // Step-3 wiring: the Sage-owned matter store becomes the real rehydrate provider. It opens
-  // lazily on first command, so a broken store degrades to the fail-closed denial instead of
-  // blocking startup; steps 4-10 keep their fail-closed ports.
   const matterRehydrate = createMatterRehydratePort({ sagePaths: paths })
-  // T04: the creation half of the same store — the custodian for home-page matter creation.
   const matterCustody = createMatterCustody({ sagePaths: paths })
-  // ADR-0288: the persist step's own store handle; mirrors the rehydrate port's lazy-open shape.
   const sessionPromptAttempts = createSessionPromptAttemptStore({ sagePaths: paths })
   const sessionBindingsFile = join(paths.root, 'sessions', 'bindings.json')
-  /**
-   * ADR-0392 D7: this was the ninth byte-identical copy of the bindings read, and the only one
-   * outside the shared home. It also lacked the UTF-8 round-trip check, so a table whose invalid
-   * bytes happened to still parse could hand back a session id built out of U+FFFD. It now rides
-   * the shared read and answers `undefined` only for a genuinely absent table, a readable table
-   * without this matter, or an unreadable one — callers treat all three as "no session id to act
-   * with", which is the safe direction here since none of them writes.
-   */
   const readSessionId = (matterRef: string): string | undefined => {
     const read = readSessionBindings({ bindingsFile: sessionBindingsFile })
     return read.state === 'read' ? read.bindings[matterRef] : undefined

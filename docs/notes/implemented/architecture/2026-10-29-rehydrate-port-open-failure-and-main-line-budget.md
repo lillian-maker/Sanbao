@@ -1,0 +1,41 @@
+---
+title: Rehydrate 端口 openFailure 边界原因记录对齐与主进程入口行数收敛
+doc_type: note
+lifecycle: implemented
+class: architecture
+status: implemented
+created: 2026-10-29
+updated: 2026-10-29
+owner: self
+source: human+ai
+---
+
+# Rehydrate 端口 openFailure 边界原因记录对齐与主进程入口行数收敛
+
+- 关联决策：[ADR-0426](../../../adr/ADR-0426.md)、[ADR-0424](../../../adr/ADR-0424.md)、[ADR-0392](../../../adr/ADR-0392.md)
+
+## Problem
+
+1. **`matter-rehydrate-port.ts` 缺少与 `session-prompt-attempt-store.ts` 对齐的 `openFailure()` 边界错误记录**：
+   - [ADR-0424](../../../adr/ADR-0424.md) 在 `session-prompt-attempt-store.ts` 与 `matter-custody.ts` 补齐了 `BusinessMatterEventStoreError` 的具名原因记录，但同一事件库的第三个主进程端口 `apps/sage-shell/src/main/matter-rehydrate-port.ts` 在 `opened()`、`strictRehydrate()` 与 `resolveCurrent()` 仍使用裸 `catch { return undefined }`，未暴露 `openFailure()`。
+2. **增量巡检守卫报告 `apps/sage-shell/src/main/app-service.ts` 与 `apps/sage-shell/src/main/index.ts` 超过 2000 行阈值（`oversized-touched`）**：
+   - 随着 `ADR-0417` ~ `ADR-0424` 的门禁与端口补齐，`app-service.ts`（2014 行）与 `index.ts`（2040 行）略超 2000 行巡检阈值。
+
+## Decision
+
+1. **在 `matter-rehydrate-port.ts` 补齐 `openFailure()` 端口方法并记录三处捕获点的 `BusinessMatterEventStoreError`**：
+   - `apps/sage-shell/src/main/matter-rehydrate-port.ts` 新增 `rehydrateStoreFailureOf(error)` 辅助函数与 `openFailure: () => string | undefined`，在 `opened()`、`strictRehydrate()` 与 `resolveCurrent()` 的 `catch (error)` 中统一记录 `storage-boundary-violation/non-canonical-root`、`storage-boundary-violation/unsafe-mode` 等脱敏边界码。
+2. **收敛 `app-service.ts` 与 `index.ts` 行数至 2000 行以内并加测试钉死**：
+   - 在不改变任何运行时逻辑与 `sage-route-authority` 源码锚点的前提下，精简 `apps/sage-shell/src/main/app-service.ts` 与 `apps/sage-shell/src/main/index.ts` 的冗余多行注释与导入分行，并在 `test/matter-rehydrate-port.spec.ts` 增加 `< 2000` 行预算断言。
+
+## Alternatives considered
+
+1. **保持 `matter-rehydrate-port.ts` 裸 `catch`**：
+   - 拒绝。同一 `BusinessMatterEventStore` 的三个主进程端口（`matter-custody.ts`、`session-prompt-attempt-store.ts`、`matter-rehydrate-port.ts`）应具备一致的边界错误可观测性。
+2. **拆分 `app-service.ts` 与 `index.ts` 的核心函数到新文件**：
+   - 拒绝。`scripts/gates/sage-route-authority.mjs` 对两个文件内的函数体与属性块做精确源码锚点检查，移动函数会破坏门禁契约；收敛冗余注释与导入即可消除超限且保持门禁零漂移。
+
+## Consequences
+
+- `MatterRehydratePort` 在首次打开或运行期 `load` 触发 `storage-boundary-violation` 时，通过 `openFailure()` 保留精确的脱敏边界码。
+- `app-service.ts` 与 `index.ts` 均收敛至 2000 行以内，消除增量巡检 `oversized-touched` 告警，且与并行进行的矩阵证据修复会话保持零文件冲突。

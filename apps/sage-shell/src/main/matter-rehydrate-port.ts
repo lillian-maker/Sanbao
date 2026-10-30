@@ -9,10 +9,16 @@
  */
 import { projectBusinessMatter, type BusinessMatter } from '../domain/business-matter.js'
 import {
+  BusinessMatterEventStoreError,
   openBusinessMatterEventStore,
   type BusinessMatterEventStore,
 } from '../persistence/business-matter-event-store.js'
 import type { SagePaths } from '../profile/paths.js'
+
+function rehydrateStoreFailureOf(error: unknown): string | undefined {
+  if (!(error instanceof BusinessMatterEventStoreError)) return undefined
+  return error.reason === undefined ? error.code : `${error.code}/${error.reason}`
+}
 
 /** Production limits. The store ships no defaults on purpose (see the store's own architecture
  *  note), so these are chosen here and reviewed as part of the wiring:
@@ -46,6 +52,8 @@ export interface MatterRehydratePort {
     | { readonly currentRevisionId: string }
     | { readonly denied: 'not-found' }
     | undefined
+  /** Named cause of a failed open or runtime boundary violation (`storage-boundary-violation/non-canonical-root`, …). */
+  readonly openFailure: () => string | undefined
   /** Stop serving and release the database handle; later calls fail closed. */
   close(): void
 }
@@ -53,6 +61,7 @@ export interface MatterRehydratePort {
 export function createMatterRehydratePort(options: MatterRehydratePortOptions): MatterRehydratePort {
   let store: BusinessMatterEventStore | undefined
   let closed = false
+  let openFailure: string | undefined
 
   const opened = (): BusinessMatterEventStore | undefined => {
     if (closed) return undefined
@@ -66,8 +75,8 @@ export function createMatterRehydratePort(options: MatterRehydratePortOptions): 
         clock: options.clock ?? (() => new Date().toISOString()),
       })
       return store
-    } catch {
-      // An unopenable store is a missing provider, never an empty history.
+    } catch (error) {
+      openFailure = rehydrateStoreFailureOf(error)
       return undefined
     }
   }
@@ -79,7 +88,8 @@ export function createMatterRehydratePort(options: MatterRehydratePortOptions): 
       let loaded
       try {
         loaded = database.load(request.matterId)
-      } catch {
+      } catch (error) {
+        openFailure = rehydrateStoreFailureOf(error) ?? openFailure
         return undefined
       }
       if (loaded.kind === 'not-found') return { denied: 'not-found' }
@@ -98,7 +108,8 @@ export function createMatterRehydratePort(options: MatterRehydratePortOptions): 
       let loaded
       try {
         loaded = database.load(matterId)
-      } catch {
+      } catch (error) {
+        openFailure = rehydrateStoreFailureOf(error) ?? openFailure
         return undefined
       }
       if (loaded.kind === 'not-found') return { denied: 'not-found' }
@@ -112,6 +123,7 @@ export function createMatterRehydratePort(options: MatterRehydratePortOptions): 
         return undefined
       }
     },
+    openFailure: () => openFailure,
     close: () => {
       closed = true
       store?.close()

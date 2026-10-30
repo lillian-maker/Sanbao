@@ -139,6 +139,36 @@ describe('the rehydrate port reads the real store and fails closed on everything
     port.close()
     expect(port.strictRehydrate({ matterId: 'matter:x', revisionId: 'revision:1' })).toBeUndefined()
   })
+
+  it('records openFailure for non-canonical root and runtime boundary violations, and keeps main files under 2000 lines (ADR-0426)', async () => {
+    const paths = await temporaryPaths('non-canonical')
+    const { symlinkSync, chmodSync } = await import('node:fs')
+    const aliasParent = join(dirname(paths.root), 'alias-parent')
+    symlinkSync(dirname(paths.root), aliasParent)
+    const rootAlias = join(aliasParent, 'Sage')
+    const port = createMatterRehydratePort({ sagePaths: { ...paths, root: rootAlias } })
+    cleanups.push(() => port.close())
+
+    expect(port.strictRehydrate({ matterId: 'matter:x', revisionId: 'revision:1' })).toBeUndefined()
+    expect(port.openFailure()).toBe('storage-boundary-violation/non-canonical-root')
+
+    const runtimePaths = await temporaryPaths('runtime-unsafe')
+    await storeWithMatter('matter:stored', runtimePaths)
+    const runtimePort = createMatterRehydratePort({ sagePaths: runtimePaths })
+    cleanups.push(() => runtimePort.close())
+    expect(runtimePort.resolveCurrent('matter:stored')).toEqual({ currentRevisionId: 'revision:1' })
+    expect(runtimePort.openFailure()).toBeUndefined()
+
+    chmodSync(runtimePaths.root, 0o755)
+    cleanups.push(() => chmodSync(runtimePaths.root, 0o700))
+    expect(runtimePort.resolveCurrent('matter:stored')).toBeUndefined()
+    expect(runtimePort.openFailure()).toBe('storage-boundary-violation/unsafe-mode')
+
+    const appServiceLines = readFileSync(new URL('../src/main/app-service.ts', import.meta.url), 'utf8').split('\n').length
+    const mainIndexLines = readFileSync(new URL('../src/main/index.ts', import.meta.url), 'utf8').split('\n').length
+    expect(appServiceLines).toBeLessThan(2000)
+    expect(mainIndexLines).toBeLessThan(2000)
+  })
 })
 
 describe('the wired step 3 changes the denial, not the guard', () => {

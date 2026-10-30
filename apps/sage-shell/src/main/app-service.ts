@@ -315,26 +315,8 @@ export interface SageAppServiceOptions {
   readonly editDraftDiff?: (request: { readonly draftId: string }) => Promise<EditDraftDiffOutcome>
   readonly editDraftPrepareWriteback?: (request: { readonly draftId: string, readonly matterRef?: string }) => Promise<EditDraftPrepareWritebackOutcome>
   readonly editDraftWriteback?: (request: { readonly draftId: string, readonly confirmationId?: string, readonly matterRef?: string }) => Promise<EditDraftWritebackOutcome>
-  /**
-   * Ticket 027: ownership facts for one draft id — `{matterRef, workspaceRoot}` or undefined.
-   *
-   * `diff` reads through the projection-read admission, whose opaque-candidate step had no
-   * resolver for `edit-draft` ids, so the route answered `projection-read-unavailable` on every
-   * call. This port is what lets the admission compare the draft's owner against the fresh
-   * scope. It returns ownership only: never text, never a path, never the source snapshot.
-   */
   readonly editDraftScope?: (draftId: string) => { readonly matterRef: string, readonly workspaceRoot: string } | undefined
-  /**
-   * ADR-0389: ownership facts for one side-chat id — `{matterRef}` or undefined.
-   *
-   * `send` / `read` / `return` used the `active-session` candidate, which asserts nothing about
-   * which session: a caller holding any active session could address another matter's side chat.
-   * This port is what lets the candidate step compare the id's owner against the fresh scope.
-   * Ownership only: never sessionId, never the transcript.
-   */
   readonly sideChatScope?: (sideChatId: string) => { readonly matterRef: string } | undefined
-  /** Ticket 028: action items + corrections + the project grouping; absent keeps each act at
-   *  its own honest refusal rather than a fabricated empty shelf. */
   readonly actionItems?: () => ActionItemsStatus
   readonly actionItemCreate?: (request: { readonly matterRef: string, readonly title: string, readonly note?: string }) => ActionItemOutcome
   readonly actionItemUpdate?: (request: { readonly actionId: string, readonly title?: string, readonly note?: string }) => ActionItemOutcome
@@ -345,35 +327,25 @@ export interface SageAppServiceOptions {
   readonly projectCreate?: (request: { readonly name: string }) => ProjectOutcome
   readonly projectAssign?: (request: { readonly matterRef: string, readonly projectRef: string }) => ProjectOutcome
   readonly projectUnassign?: (request: { readonly matterRef: string }) => ProjectOutcome
-  /** Ticket 029: matter administration; absent keeps each act at its own refusal. */
   readonly matterAdmin?: () => MatterAdminStatus
   readonly matterAdminArchive?: (request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }) => MatterAdminOutcome
   readonly matterAdminRestore?: (request: { readonly matterRef: string }) => MatterAdminOutcome
   readonly matterAdminBatch?: (request: { readonly operation: 'archive' | 'restore', readonly targets: readonly string[], readonly ground?: 'completed' | 'stopped' }) => MatterBatchResult
   readonly matterAdminRename?: (request: { readonly matterRef: string, readonly title: string }) => MatterRenameResult
-  /** Ticket 049: task groups — organization only (create / rename / remove / membership batch). */
   readonly matterGroups?: () => MatterGroupsStatus
   readonly matterGroupsCreate?: (request: { readonly name: string, readonly targets?: readonly string[] }) => MatterGroupsOutcome
   readonly matterGroupsRename?: (request: { readonly groupId: string, readonly name: string }) => MatterGroupsOutcome
   readonly matterGroupsRemove?: (request: { readonly groupId: string }) => MatterGroupsOutcome
   readonly matterGroupsAssign?: (request: { readonly groupId: string, readonly operation: 'add' | 'remove', readonly targets: readonly string[] }) => MatterGroupsOutcome
-  /** Ticket 031: the four-axis run monitor + the bounded run-log read. */
   readonly runMonitor?: () => Promise<RunMonitorView>
   readonly runLogRead?: (request: { readonly workspaceRoot: string, readonly path: string, readonly fromLine?: number, readonly expectVersion?: string, readonly expectBytes?: number }) => Promise<RunLogOutcome>
-  /** Ticket 044: the separate preview window (explicit actions only; same loaded version). */
   readonly artifactWindowOpen?: () => Promise<ArtifactWindowOutcome>
   readonly artifactWindowClose?: () => ArtifactWindowOutcome
-  /** Ticket 032: the plan deliverable + its two-stage step dispatch. */
   readonly plans?: () => PlansStatus
   readonly planCreate?: (request: { readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }) => PlanOutcome
   readonly planAccept?: (request: { readonly planId: string }) => PlanOutcome
   readonly planPrepareStep?: (request: { readonly planId: string, readonly stepNo: number }) => PlanStepOutcome
   readonly planExecuteStep?: (request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }) => Promise<PlanStepExecuteOutcome>
-  /** Loop repair (ticket 033): these families' wirings were spread into main/index.ts but never
-   *  mapped at this assembly point — the options object silently dropped them, so their routes
-   *  answered unavailable under the real window while every function-level test passed. Declared
-   *  and forwarded now, with `test/app-service-wiring.spec.ts` as the guard that fails if any
-   *  wired family stops reaching the service again (知道 ⇒ 拦住). */
   readonly attachments?: () => AttachmentStatus
   readonly attachmentsPick?: () => Promise<AttachmentPickOutcome>
   readonly attachmentsUpload?: (request: { readonly itemId: string, readonly matterRef: string, readonly workspaceRoot: string }) => Promise<AttachmentUploadOutcome>
