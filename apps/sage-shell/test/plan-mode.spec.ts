@@ -186,6 +186,29 @@ describe('the plan-mode route (ticket 039)', () => {
 
     const unwired = createUnavailableFirstService(null, {})
     expect(await (await post({ active: true }, unwired)).json()).toEqual({ state: 'refused', code: 'protected-effect-unavailable' })
+
+    const admittedProviders = createUnavailableFirstService(null, {
+      sessionPlanModeSwitch: async (request) => {
+        seen.push(request)
+        return {
+          state: 'settled', outcome: 'committed', family: 'applied',
+          view: { active: request.active, pending: false }, viewCode: null, at: '2026-10-03T12:00:00.000Z',
+        }
+      },
+      protectedEffectPorts: {
+        verifyCaller: async () => ({ state: 'allowed', value: { bindingRef: 'caller:1' } }),
+        resolveActiveContext: async () => ({
+          state: 'allowed',
+          value: { scope: 'request', callerBindingRef: 'caller:1', sessionRef: 's:1', matterRef: 'matter:1', revisionRef: 'rev:1', generation: '1' },
+        }),
+        matchCandidate: async () => ({ state: 'allowed', value: { candidateRef: 'session:s:1' } }),
+        resolveIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'dec:1', actorScopeRef: 'act:1' } }),
+      },
+    })
+    expect(await (await post({ active: true }, admittedProviders)).json()).toMatchObject({
+      state: 'settled', outcome: 'committed', family: 'applied',
+    })
+    expect(seen).toEqual([{ active: true }])
   })
 
   it('an unreadable bindings table is unavailable by name on read and switch, and archives nothing', async () => {

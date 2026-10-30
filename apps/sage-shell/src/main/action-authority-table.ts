@@ -72,6 +72,41 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'local-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
+  'session.plan-mode.switch': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.plan-mode.switch',
+    actionScope: 'session.plan-mode',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'session.side-chat.create': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.side-chat.create',
+    actionScope: 'session.side-chat',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'session.side-chat.send': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.side-chat.send',
+    actionScope: 'session.side-chat',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'session.side-chat.read': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.side-chat.read',
+    actionScope: 'session.side-chat',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'session.side-chat.return': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.side-chat.return',
+    actionScope: 'session.side-chat',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
   // T05 prepare (ADR-0290): entering the first working revision is a local audit write. It
   // touches only the Sage-owned store, so it registers with a local-write class of its own —
   // a distinct grant from the external-write send it prepares for.

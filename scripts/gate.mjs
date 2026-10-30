@@ -75,6 +75,7 @@ import { checkBrandDerivatives } from './gates/brand-derivatives-sync.mjs'
 import { checkBrandAvatarsPin } from './gates/brand-avatars-pin.mjs'
 import { checkRoleBriefShape } from './gates/role-brief-shape.mjs'
 import { assertRemediationDeclared, computeNotCovered, isCheckActive, renderGateSummary, runGateChecks } from './gates/gate-result.mjs'
+import { cleanupStaleAttestationDirs } from './gates/attestation-temp-janitor.mjs'
 import { appResourcesRoot } from './lib/app-resources.mjs'
 import { checkResourcePathReachability } from './gates/resource-path-reachability.mjs'
 import { identical as snapshotIdentical, snapshotRepo } from './lib/repo-snapshot.mjs'
@@ -4046,6 +4047,15 @@ function main() {
     return
   }
 
+  // A timeout or SIGKILL skips the `finally` in runtime-artifact-attestation.ts.
+  // Sweep only roots older than any live run, before the checks start.
+  const staleAttestationRoots = cleanupStaleAttestationDirs()
+  if (staleAttestationRoots.removed.length > 0 || staleAttestationRoots.failed.length > 0) {
+    process.stderr.write(
+      `gate: attestation temp janitor removed ${staleAttestationRoots.removed.length} stale root(s)`
+      + `${staleAttestationRoots.failed.length > 0 ? `, ${staleAttestationRoots.failed.length} failed` : ''}\n`,
+    )
+  }
 
   // 分母的两半由**同一个谓词**推出：跑哪些（`isCheckActive`）与哪些没跑
   // （`computeNotCovered` = 它的补集）。两者一旦各写各的，就会出现「既没跑、

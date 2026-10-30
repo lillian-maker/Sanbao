@@ -960,6 +960,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     // Ticket 039: the plan/goal mode rides the base's own collaboration state; the switch is one
     // named request and never writes a default (the store only talks to the two session endpoints).
     sessionPlanMode: () => planMode.read({ matterRef: scopedMatterRef() }),
+    sessionPlanModeSwitch: (req: { readonly active: boolean }) => { const m = selectedMatterRef(); return m === undefined ? Promise.resolve({ state: 'refused' as const, code: 'plan-mode-no-session' }) : planMode.switch({ matterRef: m, active: req.active }) },
     siteTemplates: () => siteTemplates.read(),
     sessionApprovals: () => approvals.read({ matterRef: scopedMatterRef() }),
     sessionApprovalAnswer: (request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected' }) => approvals.answer(request),

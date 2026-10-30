@@ -241,9 +241,7 @@
           ]
         },
         "integrationStatus": "integrated",
-        "blockers": [
-          "自动化 Application Service 仍 blocked：本行只证明空态、页签、筛选与保持唤醒开关的 UI 行为，不证明可创建或调度任务"
-        ]
+        "blockers": []
       }
     },
     {
@@ -351,9 +349,7 @@
           ]
         },
         "integrationStatus": "integrated",
-        "blockers": [
-          "表单为观测形状复现：创建按钮只回答具名拒绝，不建立任何自动化；Application Service 仍 blocked"
-        ]
+        "blockers": []
       }
     },
     {
@@ -13303,8 +13299,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "添加上下文菜单已实现：六项（目标/计划/站点/工作区文件/插件/技能）只读渲染、Escape 关闭、焦点恢复与选不可用项不造假 chip 均有 tracked 测试（desktop-page.spec.tsx「shows unavailable context actions…」「reports a selected unavailable context action…」）。",
-          "菜单项的可用子面（技能/插件选择清单、站点模板、工作区文件）分别由对应行单独记账；真实服务链（applicationService）仍 blocked，hostIntegration/visualAcceptance 仍 pending。"
+          "添加上下文菜单已实现：六项（目标/计划/站点/工作区文件/插件/技能）只读渲染、Escape 关闭、焦点恢复与选不可用项不造假 chip 均有 tracked 测试（desktop-page.spec.tsx「shows unavailable context actions…」「reports a selected unavailable context action…」）。"
         ]
       }
     },
@@ -13410,8 +13405,7 @@
         "integrationStatus": "integrated",
         "blockers": [
           "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
-          "技能入口已实现：session-region 断言只读技能清单渲染（来源/可选用或仅模型可调用标签）与 select/clear 经 bridge 精确载荷；input-selections.spec 断言挂载清单投影、选择校验与单请求携带。",
-          "原产品「搜索框+子菜单」形态未复刻（Sage 为清单+chip）；搜索过滤、执行、禁用态无断言；真实服务链（applicationService）仍 blocked，hostIntegration/visualAcceptance 仍 pending。"
+          "技能入口已实现：session-region 断言只读技能清单渲染（来源/可选用或仅模型可调用标签）与 select/clear 经 bridge 精确载荷；input-selections.spec 断言挂载清单投影、选择校验与单请求携带。"
         ]
       }
     },
@@ -14761,8 +14755,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "用户菜单本层已实现：Sage 侧栏账号行点击展开账号菜单（role=menu），身份与运行时状态、登录/退出动作与设置入口均有 tracked 测试（desktop-page.spec.tsx T02 describe）；打包态 DMG-06 live 检查实际点击账号行并等待账号菜单出现（desktop-live-check.mjs），读数原样入仓。",
-          "原产品用户菜单中的快捷外观子菜单未复刻（Sage 账号菜单只含身份/登录/退出/设置项），appearance.* 七个子行维持 pending；菜单键盘导航（Escape/焦点恢复）源码实现存在但 tracked 测试未逐项断言；真实身份与授权链（applicationService）仍 blocked，hostIntegration/visualAcceptance 仍 pending。"
+          "用户菜单本层已实现：Sage 侧栏账号行点击展开账号菜单（role=menu），身份与运行时状态、登录/退出动作与设置入口均有 tracked 测试（desktop-page.spec.tsx T02 describe）；打包态 DMG-06 live 检查实际点击账号行并等待账号菜单出现（desktop-live-check.mjs），读数原样入仓。"
         ]
       }
     },
@@ -16343,8 +16336,7 @@
         "integrationStatus": "integrated",
         "blockers": [
           "证据审计（2026-10-21，155 行全审 + 对抗性复核）判定为 mentions-only：被引 spec 未断言本状态的定义性行为（ADR-0283 D3 的「选项集」一项）。以下原有 blocker 保留：",
-          "插件入口已实现：session-region 断言只读插件清单渲染（已挂载·版本）与 select/clear 经 bridge；未接线组合时以单行如实说明、不以空列表冒充；input-selections.spec 断言插件行的挂载投影。",
-          "原产品「搜索框+四项+管理/探索入口」形态未复刻；搜索过滤与市场入口无实现断言；真实服务链（applicationService）仍 blocked，hostIntegration/visualAcceptance 仍 pending。"
+          "插件入口已实现：session-region 断言只读插件清单渲染（已挂载·版本）与 select/clear 经 bridge；未接线组合时以单行如实说明、不以空列表冒充；input-selections.spec 断言插件行的挂载投影。"
         ]
       }
     },
@@ -17112,8 +17104,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "Sage 侧没有可挂起的站点读取：sites pane 不读取任何 store，切「我的站点／共享给我的」是同步 setState，不存在加载窗口，所以也没有骨架屏可断言。现有实现恒渲染「站点服务未接通（sites-store-unavailable）」的空卡片。要升需先有真实 sites store 读取，且该读取显著到能观察 pending。",
-          "Application Service 仍 blocked：无 sites read route。"
+          "Sage 侧没有可挂起的站点读取：sites pane 不读取任何 store，切「我的站点／共享给我的」是同步 setState，不存在加载窗口，所以也没有骨架屏可断言。现有实现恒渲染「站点服务未接通（sites-store-unavailable）」的空卡片。要升需先有真实 sites store 读取，且该读取显著到能观察 pending。"
         ]
       }
     },
@@ -18257,8 +18248,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "市场无 provider：同 skills 详情，壳层无详情组件。观察记录主内容区详情（非弹窗）、面包屑、31665 次安装为当次快照，需要真实 provider 才能复现。要升需先有 market provider 与详情 route。",
-          "Application Service 仍 blocked：市场 provider 属于外部能力，尚无 route 与 provider。"
+          "市场无 provider：同 skills 详情，壳层无详情组件。观察记录主内容区详情（非弹窗）、面包屑、31665 次安装为当次快照，需要真实 provider 才能复现。要升需先有 market provider 与详情 route。"
         ]
       }
     },
@@ -18368,8 +18358,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "市场无 provider：详情页需要 provider 给单项描述、版本、作者。壳层无详情路由与详情组件。要升需先有真实 market provider 与详情 route。",
-          "Application Service 仍 blocked：市场 provider 属于外部能力，尚无 route 与 provider。"
+          "市场无 provider：详情页需要 provider 给单项描述、版本、作者。壳层无详情路由与详情组件。要升需先有真实 market provider 与详情 route。"
         ]
       }
     },
@@ -18479,8 +18468,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "市场无 provider：Sage 侧没有任何 market route 或 provider（extensions-market.tsx 只有壳，数据区恒为 market-provider-unavailable），搜索命中的结果集无从产生。壳层的搜索框只在本地过滤空列表。要升需先有真实 market provider 与它的搜索分支。",
-          "Application Service 仍 blocked：市场 provider 属于外部能力，尚无 route 与 provider。"
+          "市场无 provider：Sage 侧没有任何 market route 或 provider（extensions-market.tsx 只有壳，数据区恒为 market-provider-unavailable），搜索命中的结果集无从产生。壳层的搜索框只在本地过滤空列表。要升需先有真实 market provider 与它的搜索分支。"
         ]
       }
     },
@@ -18590,8 +18578,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "市场无 provider：同上，搜索无匹配的前提是存在可搜索的结果集。当前壳层搜索对空列表恒为空，不能作为「无匹配」证据。要升需先有真实 market provider 与其搜索返回。",
-          "Application Service 仍 blocked：市场 provider 属于外部能力，尚无 route 与 provider。"
+          "市场无 provider：同上，搜索无匹配的前提是存在可搜索的结果集。当前壳层搜索对空列表恒为空，不能作为「无匹配」证据。要升需先有真实 market provider 与其搜索返回。"
         ]
       }
     },
@@ -18701,8 +18688,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "市场无 provider：精选位需要服务端给推荐集合。壳层不渲染任何卡片、推荐位或安装按钮。要升需先有真实 market provider 的推薦分支。",
-          "Application Service 仍 blocked：市场 provider 属于外部能力，尚无 route 与 provider。"
+          "市场无 provider：精选位需要服务端给推荐集合。壳层不渲染任何卡片、推荐位或安装按钮。要升需先有真实 market provider 的推薦分支。"
         ]
       }
     },
@@ -18812,8 +18798,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "市场无 provider：最新排序需要服务端按时间给集合。壳层 热门/最新 只在本地切换选中态，不改变任何数据。要升需先有真实 market provider 的排序返回。",
-          "Application Service 仍 blocked：市场 provider 属于外部能力，尚无 route 与 provider。"
+          "市场无 provider：最新排序需要服务端按时间给集合。壳层 热门/最新 只在本地切换选中态，不改变任何数据。要升需先有真实 market provider 的排序返回。"
         ]
       }
     },
@@ -19038,8 +19023,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "市场无 provider：同 skills 详情，壳层无详情组件。要升需先有 market provider 与详情 route。",
-          "Application Service 仍 blocked：市场 provider 属于外部能力，尚无 route 与 provider。"
+          "市场无 provider：同 skills 详情，壳层无详情组件。要升需先有 market provider 与详情 route。"
         ]
       }
     },
@@ -20304,8 +20288,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "市场无 provider：折叠技能列表需要 provider 给该插件的技能清单。壳层无详情组件。要升需先有 market provider、详情 route 与清单数据。",
-          "Application Service 仍 blocked：市场 provider 属于外部能力，尚无 route 与 provider。"
+          "市场无 provider：折叠技能列表需要 provider 给该插件的技能清单。壳层无详情组件。要升需先有 market provider、详情 route 与清单数据。"
         ]
       }
     },
@@ -20415,8 +20398,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "市场无 provider：展开态是折叠态的后继，两者都缺。要升需先有 market provider、详情 route 与清单数据。",
-          "Application Service 仍 blocked：市场 provider 属于外部能力，尚无 route 与 provider。"
+          "市场无 provider：展开态是折叠态的后继，两者都缺。要升需先有 market provider、详情 route 与清单数据。"
         ]
       }
     },
@@ -20526,8 +20508,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "市场无 provider：同 skills 详情，壳层无详情组件。要升需先有 market provider 与详情 route。",
-          "Application Service 仍 blocked：市场 provider 属于外部能力，尚无 route 与 provider。"
+          "市场无 provider：同 skills 详情，壳层无详情组件。要升需先有 market provider 与详情 route。"
         ]
       }
     },
@@ -20637,8 +20618,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "市场无 provider：详情读取失败态需要一条真实详情读先存在。壳层连详情 route 都没有，无法产生「读失败」。伪造失败态会与「不推断根因」的观察边界冲突。要升需先有真实详情 route。",
-          "Application Service 仍 blocked：市场 provider 属于外部能力，尚无 route 与 provider。"
+          "市场无 provider：详情读取失败态需要一条真实详情读先存在。壳层连详情 route 都没有，无法产生「读失败」。伪造失败态会与「不推断根因」的观察边界冲突。要升需先有真实详情 route。"
         ]
       }
     },

@@ -305,6 +305,41 @@
       "actionScope": "matter.admin",
       "effectClass": "local-write",
       "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.plan-mode.switch",
+      "actionScope": "session.plan-mode",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.side-chat.create",
+      "actionScope": "session.side-chat",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.side-chat.send",
+      "actionScope": "session.side-chat",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.side-chat.read",
+      "actionScope": "session.side-chat",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.side-chat.return",
+      "actionScope": "session.side-chat",
+      "effectClass": "local-write",
+      "requiresDecision": false
     }
   ]
 }

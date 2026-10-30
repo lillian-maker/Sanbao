@@ -232,10 +232,11 @@ describe('the production assembly forwards every wired family (ticket 033 repair
       sideChats: () => ({ state: 'read' as const, code: null, items: [] }),
     }
 
-    // With the full front the command reaches the candidate step, which asks the resolver.
+    // With the full front the command reaches the candidate step, which asks the resolver, and
+    // then reaches step 4 (identity-policy), which answers denied under the empty grants list.
     const wired = assemble(front)
     expect(await (await wired.readSideChat({ sideChatId: 'sc-mine' })).json())
-      .toMatchObject({ state: 'refused', code: 'protected-effect-unavailable' })
+      .toMatchObject({ state: 'refused', code: 'protected-effect-denied' })
     expect(scope).toHaveBeenCalledWith('sc-mine')
 
     // create carries a matter candidate, so a disagreement is visible on the wire: the kernel
@@ -243,7 +244,7 @@ describe('the production assembly forwards every wired family (ticket 033 repair
     expect(await (await wired.createSideChat({ matterRef: 'm-other' })).json())
       .toMatchObject({ state: 'refused', code: 'protected-effect-stale' })
     expect(await (await wired.createSideChat({ matterRef: 'm-1' })).json())
-      .toMatchObject({ state: 'refused', code: 'protected-effect-unavailable' })
+      .toMatchObject({ state: 'refused', code: 'protected-effect-denied' })
 
     // Contrast: without an active context the chain stops before the candidate step, so the
     // resolver must stay untouched. That is what makes the call above evidence of the wiring.

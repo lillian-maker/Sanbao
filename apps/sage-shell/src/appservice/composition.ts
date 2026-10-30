@@ -1397,6 +1397,27 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async sessionPlanModeSwitch(request: { readonly active: boolean }): Promise<Response> {
+      const run = options.sessionPlanModeSwitch
+      if (run !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.plan-mode.switch',
+            candidate: { kind: 'active-session' },
+            payload: { active: request.active },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts ?? {},
+        })
+        if (precheck.state === 'allowed') {
+          const settled = await run(request).catch((): PlanModeSwitchReceipt => ({
+            state: 'refused',
+            code: 'protected-effect-outcome-unknown',
+          }))
+          return serviceJson(settled, 200)
+        }
+      }
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.plan-mode.switch',
@@ -1580,6 +1601,27 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     async createSideChat(request: { readonly matterRef: string }): Promise<Response> {
       // The one side-chat command that carries a matter: the renderer's ref is only a candidate,
       // matched against main-owned active context by the candidate-match step.
+      const run = options.sideChatCreate
+      if (run !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.side-chat.create',
+            candidate: { kind: 'matter', matterRef: request.matterRef },
+            payload: {},
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts ?? {},
+        })
+        if (precheck.state === 'allowed') {
+          const settled = await run({ matterRef: request.matterRef }).catch((): SideChatCreateOutcome => ({
+            state: 'refused',
+            code: 'protected-effect-outcome-unknown',
+          }))
+          return serviceJson(settled, 200)
+        }
+      }
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.side-chat.create',
@@ -1593,6 +1635,27 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async sendSideChat(request: { readonly sideChatId: string, readonly text: string }): Promise<Response> {
+      const run = options.sideChatSend
+      if (run !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.side-chat.send',
+            candidate: { kind: 'side-chat', sideChatId: request.sideChatId },
+            payload: { sideChatId: request.sideChatId, text: request.text },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts ?? {},
+        })
+        if (precheck.state === 'allowed') {
+          const settled = await run({ sideChatId: request.sideChatId, text: request.text }).catch((): SideChatSendOutcome => ({
+            state: 'refused',
+            code: 'protected-effect-outcome-unknown',
+          }))
+          return serviceJson(settled, 200)
+        }
+      }
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.side-chat.send',
@@ -1606,6 +1669,27 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async readSideChat(request: { readonly sideChatId: string }): Promise<Response> {
+      const run = options.sideChatRead
+      if (run !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.side-chat.read',
+            candidate: { kind: 'side-chat', sideChatId: request.sideChatId },
+            payload: { sideChatId: request.sideChatId },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts ?? {},
+        })
+        if (precheck.state === 'allowed') {
+          const settled = await run({ sideChatId: request.sideChatId }).catch((): SideChatReadOutcome => ({
+            state: 'refused',
+            code: 'protected-effect-outcome-unknown',
+          }))
+          return serviceJson(settled, 200)
+        }
+      }
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.side-chat.read',
@@ -1619,6 +1703,27 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async returnSideChat(request: { readonly sideChatId: string, readonly text: string }): Promise<Response> {
+      const run = options.sideChatReturn
+      if (run !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.side-chat.return',
+            candidate: { kind: 'side-chat', sideChatId: request.sideChatId },
+            payload: { sideChatId: request.sideChatId, text: request.text },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts ?? {},
+        })
+        if (precheck.state === 'allowed') {
+          const settled = await run({ sideChatId: request.sideChatId, text: request.text }).catch((): SideChatReturnOutcome => ({
+            state: 'refused',
+            code: 'protected-effect-outcome-unknown',
+          }))
+          return serviceJson(settled, 200)
+        }
+      }
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.side-chat.return',
