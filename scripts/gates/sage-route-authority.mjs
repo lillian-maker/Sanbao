@@ -6,6 +6,19 @@
  * are safe, accepted, or exempted.
  */
 
+import { readFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+const REPO_ROOT = join(dirname(fileURLToPath(import.meta.url)), '..', '..')
+const readDefaultRepoText = (relPath) => {
+  try {
+    return readFileSync(join(REPO_ROOT, relPath), 'utf8')
+  } catch {
+    return ''
+  }
+}
+
 // Unique route paths / source constants. A path may register one record per method — the
 // settings route carries GET (read) and POST (save) records — so `routes.length` may exceed
 // this denominator while the unique-path count must match it exactly.
@@ -1237,6 +1250,43 @@ function rendererPathAuthorityViolations(input) {
     || mainIndexText.includes('workspaceRoot: request.workspaceRoot')
   ) {
     violations.push('main/index.ts must derive session workspaceRoot from trustedDefaultWorkspaceRoot and never forward caller workspaceRoot (P1-T31 / ADR-0418)')
+  }
+
+  return violations
+}
+
+function deviceInstanceConfigAdmissionViolations(input) {
+  const violations = []
+  const admissionText = typeof input?.deviceInstanceConfigAdmissionText === 'string'
+    ? input.deviceInstanceConfigAdmissionText
+    : readDefaultRepoText('apps/sage-shell/src/appservice/device-instance-config-admission.ts')
+  const credentialText = typeof input?.instanceCredentialText === 'string'
+    ? input.instanceCredentialText
+    : readDefaultRepoText('apps/sage-shell/src/main/instance-credential.ts')
+  const modelConfigText = typeof input?.modelConfigText === 'string'
+    ? input.modelConfigText
+    : readDefaultRepoText('apps/sage-shell/src/main/model-config.ts')
+
+  if (
+    !admissionText.includes('export function admitDeviceInstanceConfig(')
+    || !admissionText.includes('if (input.identitySession() === null)')
+    || !admissionText.includes("code: input.operation === 'credentials' ? 'credential-identity-unavailable' : 'model-config-identity-unavailable'")
+  ) {
+    violations.push('device-instance-config-admission.ts must export admitDeviceInstanceConfig and refuse null identitySession with named codes (ADR-0381)')
+  }
+
+  const credAdmissionAt = credentialText.indexOf("const admission = admitDeviceInstanceConfig({ operation: 'credentials', identitySession })")
+  const credRefusalAt = credentialText.indexOf("if (admission.state === 'refused')", credAdmissionAt)
+  const credBridgeAt = credentialText.indexOf('await callBridgeAnswer(')
+  if (credAdmissionAt < 0 || credRefusalAt < credAdmissionAt || credBridgeAt < credRefusalAt) {
+    violations.push('instance-credential.ts must gate on admitDeviceInstanceConfig before any callBridgeAnswer call (ADR-0381)')
+  }
+
+  const modelAdmissionAt = modelConfigText.indexOf("const admission = admitDeviceInstanceConfig({ operation: 'model-config', identitySession })")
+  const modelRefusalAt = modelConfigText.indexOf("if (admission.state === 'refused')", modelAdmissionAt)
+  const modelBridgeAt = modelConfigText.indexOf('await callBridgeAnswer(')
+  if (modelAdmissionAt < 0 || modelRefusalAt < modelAdmissionAt || modelBridgeAt < modelRefusalAt) {
+    violations.push('model-config.ts must gate on admitDeviceInstanceConfig before any callBridgeAnswer call (ADR-0381)')
   }
 
   return violations
@@ -2789,6 +2839,9 @@ export function checkSageRouteAuthority(input) {
 
   const pathAuthorityViolations = rendererPathAuthorityViolations(input)
   for (const violation of pathAuthorityViolations) failGlobal(violation)
+
+  const deviceInstanceConfigViolations = deviceInstanceConfigAdmissionViolations(input)
+  for (const violation of deviceInstanceConfigViolations) failGlobal(violation)
 
   if (violations.length === 0) {
     return {

@@ -47,6 +47,9 @@ const baseline = Object.freeze({
   matterGovernanceAdmissionText: read('apps/sage-shell/src/appservice/matter-governance-admission.ts'),
   runtimeInventoryCurrencyText: read('apps/sage-shell/src/main/runtime-inventory-currency.ts'),
   sageReadoutText: read('apps/sage-shell/src/main/sage-readout.ts'),
+  deviceInstanceConfigAdmissionText: read('apps/sage-shell/src/appservice/device-instance-config-admission.ts'),
+  instanceCredentialText: read('apps/sage-shell/src/main/instance-credential.ts'),
+  modelConfigText: read('apps/sage-shell/src/main/model-config.ts'),
 })
 
 const check = (patch = {}) => checkSageRouteAuthority({ ...baseline, ...patch })
@@ -1737,5 +1740,37 @@ test('P1-T31 / ADR-0418 / ADR-0419: renderer workspaceRoot parser inventory, tru
   expectNamedFailure(
     check({ mainIndexText: forwardCallerRoot }),
     'main/index.ts must derive session workspaceRoot from trustedDefaultWorkspaceRoot and never forward caller workspaceRoot (P1-T31 / ADR-0418)',
+  )
+})
+
+test('ADR-0381 / ADR-0421: device-instance-config admission contract and both port call sites are pinned before bridge calls', () => {
+  const dropKernelCheck = baseline.deviceInstanceConfigAdmissionText.replace(
+    'if (input.identitySession() === null)',
+    'if (false)',
+  )
+  assert.notEqual(dropKernelCheck, baseline.deviceInstanceConfigAdmissionText)
+  expectNamedFailure(
+    check({ deviceInstanceConfigAdmissionText: dropKernelCheck }),
+    'device-instance-config-admission.ts must export admitDeviceInstanceConfig and refuse null identitySession with named codes (ADR-0381)',
+  )
+
+  const dropCredGate = baseline.instanceCredentialText.replace(
+    "const admission = admitDeviceInstanceConfig({ operation: 'credentials', identitySession })",
+    "const admission = { state: 'admitted' as const }",
+  )
+  assert.notEqual(dropCredGate, baseline.instanceCredentialText)
+  expectNamedFailure(
+    check({ instanceCredentialText: dropCredGate }),
+    'instance-credential.ts must gate on admitDeviceInstanceConfig before any callBridgeAnswer call (ADR-0381)',
+  )
+
+  const dropModelGate = baseline.modelConfigText.replace(
+    "const admission = admitDeviceInstanceConfig({ operation: 'model-config', identitySession })",
+    "const admission = { state: 'admitted' as const }",
+  )
+  assert.notEqual(dropModelGate, baseline.modelConfigText)
+  expectNamedFailure(
+    check({ modelConfigText: dropModelGate }),
+    'model-config.ts must gate on admitDeviceInstanceConfig before any callBridgeAnswer call (ADR-0381)',
   )
 })

@@ -13478,8 +13478,8 @@
     {
       "id": "ADR-0381",
       "title": "ADR-0381 · device-instance-config admission family——model-config / credentials 从 bypass 记账升为具名 protected-effect 家族",
-      "status": "accepted（2026-10-24，owner 裁定）。D2/D3/D4 已实现；D6 的 11 行仍未升 verified，因为它们的证据是注入式的，不是路由驱动",
-      "date": "2026-10-21（起草）；2026-10-24（裁定并实现 D1/D2/D4）",
+      "status": "accepted（2026-10-24，owner 裁定；D1–D6 已全部落地并由 [ADR-0421](ADR-0421.md) 补齐源码门禁）",
+      "date": "2026-10-21（起草）；2026-10-24（裁定并实现 D1/D2/D4）；2026-10-29（D6 11 行全量 verified/integrated 对账与 D2 源码门禁收口）",
       "decisions": [
         {
           "id": "D1",
@@ -15081,6 +15081,28 @@
           "text": "artifact-set-recording.ts 与 produce-inputs.mjs 在 artifactSetDigest 之外同步核对 overlayPolicyDigest 与 capabilities，失配时以 OVERLAY STALE 或 CAPABILITY STALE 拒绝。",
           "constraints": [
             "produce-inputs.mjs and artifact-set-recording.spec.ts verify overlayPolicyDigest and capabilities against reobs-runtime-inventory.json"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0421",
+      "title": "ADR-0421 · `device-instance-config` 准入家族源码契约门禁与 D6 状态对账",
+      "status": "accepted（2026-10-29）",
+      "date": "2026-10-29",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "sage-route-authority 校验 device-instance-config-admission.ts 的 admitDeviceInstanceConfig 实现以及 instance-credential.ts 与 model-config.ts 在调用 bridge 前的准入拦截。",
+          "constraints": [
+            "removing admitDeviceInstanceConfig or placing callBridgeAnswer before the admission check in instance-credential.ts or model-config.ts fails sage-route-authority"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "同步 ADR-0381 及其 Note 与索引中 D6 11 行 QDR.P06.settings.models.* 已全部 verified/integrated 的事实状态。",
+          "constraints": [
+            "ADR-0381 and its index entry accurately reflect D1-D6 completion"
           ]
         }
       ]

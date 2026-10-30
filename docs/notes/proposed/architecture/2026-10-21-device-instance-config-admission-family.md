@@ -14,7 +14,7 @@ source: human+ai
 
 - 对应决策：[ADR-0381](../../../adr/ADR-0381.md)
 - 关联：[ADR-0334](../../../adr/ADR-0334.md) D6（credentials 的 bespoke main-owned admission）、[ADR-0315](../../../adr/ADR-0315.md) D1（admission 收口独立成批）、[ADR-0379](../../../adr/ADR-0379.md)（维度适用范围）
-- 状态：已裁定并实现（ADR-0381 accepted，2026-10-24）。D1/D2/D4 的代码与门禁改动已落地；D6 的 11 行仍未升 verified，理由见该 ADR 头部。
+- 状态：已裁定并全部实现（ADR-0381 accepted，2026-10-24；2026-10-29 由 [ADR-0421](../../../adr/ADR-0421.md) 补齐 `admitDeviceInstanceConfig` 源码调用门禁，D6 的 11 行 `QDR.P06.settings.models.*` 已全部 `verified` / `integrated`）。
 
 ## Problem
 

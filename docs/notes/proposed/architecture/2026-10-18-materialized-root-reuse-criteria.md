@@ -98,9 +98,8 @@ console.log('active generation:', a?.generation ?? 'UNUSABLE')
 ## 4. 这条判据写进哪个 Note
 
 1. **本 Note 是唯一家**：它是一条可复用规则，不属于某一次 preflight 或某一次 procedure。
-2. `matrix-republish-preflight.md` 的「本机是否有可用的已物化根」一节应改为链接本 Note，并保留其实测读数（三根相同的证据）。
-3. `matrix-republish-procedure.md` 的第 4 步应链接本 Note，不重复判据。
-4. 本次硬约束只允许写本 Note，故上述两处链接是后续小改，不在本票执行。
+2. `matrix-republish-preflight.md` 的「本机是否有可用的已物化根」一节已链接本 Note（`:62`），并保留其实测读数。
+3. `matrix-republish-procedure.md` 的第 1 节第 2 步已链接本 Note（`:29`），不重复判据。
 
 ## 5. 本次证据（P1-T45）
 
