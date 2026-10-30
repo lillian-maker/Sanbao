@@ -29,20 +29,26 @@ function mutateCatalog(assets: string, mutate: (catalog: any) => void): void {
 }
 
 describe('EP-1 bundled expert assets', () => {
-  it('builds 53 same-origin avatars and a design-only renderer projection from the repository', () => {
+  it('builds 53 same-origin 512x512 WebP avatars and a design-only renderer projection from the repository', () => {
+    const manifestPath = fileURLToPath(new URL('../../../../Sage-2.0-main/drafts/sage-app-ui-kit-20261022/assets/avatars/manifest.json', import.meta.url))
     const result = loadExpertRendererAssets(assetsRoot)
     expect(result.registry.counts).toEqual({ managers: 3, agents: 50, total: 53 })
     expect(result.registry.experts).toHaveLength(53)
     expect(result.registry.designStatus).toBe('design_only')
     expect(Object.keys(result.avatarAssets)).toHaveLength(53)
+    expect(result.registry.experts[0]?.alias).toBe('天时')
     for (const expert of result.registry.experts) {
       const relativePath = `avatars/${expert.id.toLowerCase()}/light/list-64.webp`
       expect(expert.avatar).toBe(`/assets/experts/${relativePath}`)
-      expect(Buffer.from(result.avatarAssets[expert.avatar], 'base64')).toEqual(readFileSync(join(assetsRoot, relativePath)))
+      const bytes = Buffer.from(result.avatarAssets[expert.avatar], 'base64')
+      expect(bytes).toEqual(readFileSync(join(assetsRoot, relativePath)))
+      expect(bytes.toString('ascii', 0, 4)).toBe('RIFF')
+      expect(bytes.toString('ascii', 8, 12)).toBe('WEBP')
       expect(expert).not.toHaveProperty('sourceRefs')
       expect(expert).not.toHaveProperty('soulDigest')
       expect(expert).not.toHaveProperty('productionAuthorized')
     }
+    void manifestPath
   })
 
   it('rejects a stale generated module without rewriting it', () => {
@@ -51,7 +57,7 @@ describe('EP-1 bundled expert assets', () => {
     const generated = loadExpertRendererAssets(assets).moduleSource
     writeFileSync(output, generated)
     expect(() => assertExpertProjectionCurrent(assets, output)).not.toThrow()
-    writeFileSync(output, generated.replace('天時', '过期目录'))
+    writeFileSync(output, generated.replace('天时', '过期目录'))
     const stale = readFileSync(output, 'utf8')
     expect(() => assertExpertProjectionCurrent(assets, output)).toThrow(/stale/)
     expect(readFileSync(output, 'utf8')).toBe(stale)

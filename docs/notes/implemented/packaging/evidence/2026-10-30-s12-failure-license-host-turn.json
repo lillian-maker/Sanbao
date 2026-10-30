@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 2,
+  "kind": "sage.host-turn-evidence.v2",
+  "passed": true,
+  "capturedAt": "2026-10-30T18:24:59.937Z",
+  "scope": {
+    "bindsTo": "packaged first-run driver run (trial Sage.app, fresh data root)",
+    "historical": false,
+    "provesCurrentHead": false
+  },
+  "artifact": {
+    "app": "packaged Sage.app (trial build)",
+    "sourceCommit": "ad75d8ddd435dd4ab358d422794cd58b7070779f",
+    "worktreeClean": false,
+    "trialBuild": true,
+    "headCommit": "ad75d8ddd435dd4ab358d422794cd58b7070779f"
+  },
+  "observed": {
+    "startedAt": "2026-10-30T18:24:51.191Z",
+    "finishedAt": "2026-10-30T18:24:58.397Z"
+  },
+  "send": {
+    "state": "accepted",
+    "mode": "queue",
+    "sessionId": "session-a222c10b-4309-4458-9df0-7365e7922145",
+    "requestId": "req-sage.44806c7f-9b4f-4e93-b0a4-566bd3e872e4"
+  },
+  "host": {
+    "sourceRpcId": "req-sage.44806c7f-9b4f-4e93-b0a4-566bd3e872e4",
+    "receiptRequestId": "req-sage.44806c7f-9b4f-4e93-b0a4-566bd3e872e4",
+    "rpcIdEqualsReceiptRequestId": true,
+    "evidence": "attempt-status active.requestId during the send settlement loop"
+  },
+  "turn": {
+    "lastTurnEnd": "86:error",
+    "attempt": {
+      "attemptId": "attempt:sage.44806c7f-9b4f-4e93-b0a4-566bd3e872e4",
+      "status": "failed"
+    },
+    "durableRun": {
+      "runSeq": 80,
+      "endReason": "error",
+      "endSeq": 86,
+      "errorCode": null
+    }
+  },
+  "stream": {
+    "route": "GET /.sage/session/stream",
+    "observed": true,
+    "requestCount": 2,
+    "responseCount": 2,
+    "responses": [
+      {
+        "status": 200,
+        "mimeType": "text/event-stream",
+        "at": "2026-10-30T18:23:48.627Z"
+      },
+      {
+        "status": 200,
+        "mimeType": "text/event-stream",
+        "at": "2026-10-30T18:24:14.327Z"
+      }
+    ],
+    "enabledAt": "2026-10-30T18:23:33.950Z",
+    "firstRequestAt": "2026-10-30T18:23:48.474Z",
+    "firstResponseAt": "2026-10-30T18:23:48.627Z",
+    "lastResponseAt": "2026-10-30T18:24:14.327Z",
+    "reason": null,
+    "source": "CDP Network.requestWillBeSent / Network.responseReceived during the same driver run"
+  },
+  "observedRoutes": [
+    {
+      "route": "GET /.sage/bootstrap",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "GET /.sage/device-preferences",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "GET /.sage/session/stream",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "GET /.sage/state",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/artifacts/observe",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/context/select",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/credentials",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/draft/convert",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/draft/create",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/draft/prepare-confirm",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/draft/update",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/matter/link",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/model-config",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/search",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/attempt-status",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/history",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/resume",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/send",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/stop",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/workspace/adopt",
+      "statuses": [
+        200
+      ]
+    }
+  ],
+  "rowFacts": {
+    "stateId": "QDR.S12.failure.license",
+    "errorCode": "AUTH",
+    "replyError": {
+      "code": "AUTH",
+      "message": "403 Forbidden: enterprise license seat required for this model."
+    },
+    "dom": {
+      "rendered": true,
+      "label": "许可证不可用",
+      "summary": "模型服务拒绝了当前账号或席位的访问权限（HTTP 403 / 权限受限），这一轮没有完成。 在设置中核对当前账号授权，或切换到有权限的模型路由。",
+      "raw": "AUTH · 403 Forbidden: enterprise license seat required for this model."
+    }
+  },
+  "desensitization": {
+    "retained": [
+      "state",
+      "sessionId",
+      "requestId",
+      "rpcId",
+      "timestamps",
+      "provider and model names",
+      "turn and attempt facts",
+      "stream route response metadata",
+      "observedRoutes",
+      "rowFacts"
+    ],
+    "removed": [
+      "absolute paths",
+      "home-relative root",
+      "workspace root",
+      "matter references",
+      "pid",
+      "port",
+      "credential values"
+    ],
+    "assertion": "pre-write scan of the serialized document against machine-path and credential patterns plus the driver input paths returns no match; a hit refuses the write"
+  }
+}

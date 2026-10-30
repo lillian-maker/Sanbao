@@ -65,6 +65,46 @@ export function routeKeysFromAuthorityMatrix(matrix) {
   return new Set(matrix.routes.map(route => `${route.method} ${route.path}`))
 }
 
+// ADR-0427: the routes whose main-side implementation reaches the Host child-process bridge.
+// ADR-0379 D2 lets a row mark hostIntegration=not-applicable only when every routeRef is an
+// identity-exempt main-owned local projection. A row citing any route below is therefore NOT
+// allowed to claim N/A — the state does touch Host somewhere on its delivery path.
+//
+// Deliberately a literal list, not a source scan. Two mechanical derivations were tried and both
+// lied: matching provider names missed `/.sage/session/send` (its provider arrives via
+// `...sessionWiring` spread) and matched `/.sage/collaboration` (local store, no bridge). The
+// runtimeLevel prose is also unreliable — it omits credentials/search/artifacts-open.
+// So the list is hand-verified against source, and `sage-sanbao-host-route-freshness` below keeps
+// it from rotting silently.
+export const HOST_BRIDGE_ROUTES = Object.freeze(new Set([
+  '/.sage/search',                        // search.ts:113 callBridge('session/search')
+  '/.sage/session/history',               // session-history.ts:257 callBridge('session/page')
+  '/.sage/session/send',                  // session-channel.ts:821/886 bridgeCall
+  '/.sage/session/stream',                // session-channel.ts:954 bridgeStream('session/follow')
+  '/.sage/session/clarification-answer',  // clarifications.ts callBridge('session/answer')
+  '/.sage/session/stop',                  // session-channel.ts callBridge('session/cancel')
+  '/.sage/session/resume',                // session-channel.ts callBridge('session/prompt')
+  '/.sage/session/anchors',               // session-anchors.ts bridge call
+  '/.sage/workspace/files/candidates',    // workspace-files.ts:70 callBridge('workspaceFiles/list')
+  '/.sage/model-config',                  // model-config.ts:199 settings/describe, :217 modelConfig/models
+  '/.sage/credentials',                   // instance-credential.ts:79/84/89 callBridgeAnswer
+  '/.sage/artifacts/open',                // artifacts.ts callBridge('workspaceFiles/stat')
+]))
+
+// Routes that are main-owned local stores. A row may claim N/A while citing these. Kept as a list
+// for the same reason: the honest complement is small and readable.
+export const MAIN_LOCAL_ROUTES = Object.freeze(new Set([
+  '/.sage/state',
+  '/.sage/settings',
+  '/.sage/extensions',
+  '/.sage/device-preferences',
+  '/.sage/bootstrap',
+  '/.sage/collaboration',
+  '/.sage/matter-admin',
+  '/.sage/matter-groups',
+  '/.sage/knowledge/bases',
+]))
+
 function countBy(values) {
   const counts = {}
   for (const value of values) counts[value] = (counts[value] ?? 0) + 1
@@ -212,6 +252,40 @@ function validateEvidence(issues, row, dimension, options) {
     }
     validateEvidenceFileVerdict(issues, stateId, dimension, evidence, options)
   }
+  // ADR-0427 D2: a hostIntegration=verified row must be tied to a reading that observed one of
+  // its own routes. ADR-0399 D3 states this in prose but nothing enforced it, so 16 rows cited a
+  // document that only ever recorded the session stream while their own routeRefs said
+  // GET /.sage/state. A reading that never names any of the row's routes is not that row's evidence.
+  if (dimension === 'hostIntegration' && value.status === 'verified') {
+    const routeRefs = row.delivery?.applicationService?.routeRefs
+    if (Array.isArray(routeRefs) && routeRefs.length > 0) {
+      const observed = new Set()
+      for (const evidence of value.evidenceRefs) {
+        if (!evidence || typeof evidence !== 'object' || evidence.countsAsVerification !== true) continue
+        if (typeof evidence.ref !== 'string' || !evidence.ref.endsWith('.json')) continue
+        const read = typeof options.readEvidenceJson === 'function' ? options.readEvidenceJson : defaultEvidenceJsonReader
+        const parsed = read(evidence.ref)
+        if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) continue
+        // host-turn evidence names the stream route it watched; a streamed turn also proves the
+        // send it belongs to, so both count as observed.
+        if (typeof parsed.stream?.route === 'string') observed.add(parsed.stream.route)
+        if (parsed.stream?.observed === true && typeof parsed.send?.state === 'string') observed.add('POST /.sage/session/send')
+        if (typeof parsed.send?.route === 'string') observed.add(parsed.send.route)
+        // The broad CDP observation: every /.sage/* route the same run saw a response for. This is
+        // what lets one driver run support the rows whose routeRefs are GET /.sage/state.
+        if (Array.isArray(parsed.observedRoutes)) {
+          for (const entry of parsed.observedRoutes) {
+            if (typeof entry?.route === 'string') observed.add(entry.route)
+          }
+        }
+      }
+      const intersects = routeRefs.some(routeRef => typeof routeRef === 'string' && observed.has(routeRef))
+      if (!intersects) {
+        push(issues, 'host-verified-evidence-observes-no-row-route', stateId,
+          `routeRefs=${routeRefs.join(',')} observed=${[...observed].join(',') || '<none>'}`)
+      }
+    }
+  }
 }
 
 function expectedPrototypeStatus(rawStatus) {
@@ -323,6 +397,20 @@ export function validateMatrix(matrix, options = {}) {
       }
     }
     if (!Array.isArray(delivery.blockers)) push(issues, 'invalid-blockers', stateId, 'blockers must be an array')
+
+    // ADR-0427 D1: ADR-0379 D2 allows hostIntegration=not-applicable only when every routeRef is an
+    // identity-exempt main-owned local projection. Without this check the N/A verdict was a
+    // self-report: 20 rows claimed "no Host/capability call" while citing a route whose main-side
+    // provider calls the bridge. The gate accepted them because it never compared the two fields.
+    if (delivery.hostIntegration?.status === 'not-applicable' && Array.isArray(routeRefs)) {
+      for (const routeRef of routeRefs) {
+        if (typeof routeRef !== 'string') continue
+        const path = routeRef.split(' ')[1]
+        if (HOST_BRIDGE_ROUTES.has(path)) {
+          push(issues, 'host-n-a-over-bridge-route', stateId, `${routeRef}`)
+        }
+      }
+    }
 
     if (delivery.applicability === 'not-applicable') {
       if (delivery.integrationStatus !== 'not-applicable') push(issues, 'n-a-status-mismatch', stateId, 'not-applicable row must have not-applicable integration status')

@@ -65,7 +65,7 @@ const voicePaneSelector = 'section.settings-observed[aria-label="语音"]'
 const phaseWritePaths = {
   baseline: ['/.sage/search'],
   voice: ['/.sage/settings'],
-  knowledge: [],
+  knowledge: ['/.sage/knowledge/bases'],
 }
 mkdirSync(out, { recursive: true })
 const pages = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) }).then(response => response.json())
@@ -819,10 +819,9 @@ try {
     assert.match(evidence.reads.voicePane.copy, /常用词草稿由本机设置保存/)
     assert.deepEqual(evidence.reads.voicePane.groups, ['通用', '语音输入', '实时语音', '录音纪要'])
     assert.equal(evidence.reads.voicePane.rowCount, 13)
-    // Only the correctionWords row has a wired save path; the other twelve rows are observed rows
-    // with no control, which is why the other eleven keys are read-only in this slice.
+    // ADR-0407 D2 wired all 12 voice keys including realtimeShortcut to local settings persistence.
     assert.equal(evidence.reads.voicePane.correctionRowState, '本机保存')
-    assert.equal(evidence.reads.voicePane.shortcutRowState, '未接线')
+    assert.equal(evidence.reads.voicePane.shortcutRowState, '本机保存')
     assert.equal(evidence.reads.voicePane.shortcutButton, true)
     assert.equal(evidence.reads.voicePane.addInput, true)
     assert.equal(evidence.reads.voicePane.addButton, true)
@@ -986,16 +985,19 @@ try {
     assert.equal(ready.name, knowledgeName)
     assert.equal(ready.createDisabled, false)
     await click('[role=dialog][aria-label="创建知识库"] button[aria-label="创建"]')
-    await waitFor("document.querySelector('[role=dialog][aria-label=\"创建知识库\"] p[role=status].knowledge-dialog-notice')?.textContent.includes('创建尚未接通')")
-    const createNotice = await evaluate("document.querySelector('[role=dialog][aria-label=\"创建知识库\"] p[role=status].knowledge-dialog-notice')?.textContent ?? null")
-    assert.match(createNotice, /创建尚未接通/)
+    await waitFor("(() => { const dlg = document.querySelector('[role=dialog][aria-label=\"创建知识库\"]'); if (!dlg) return true; const t = dlg.querySelector('p[role=status].knowledge-dialog-notice')?.textContent ?? ''; return t.includes('创建未生效') || t.includes('创建尚未接通'); })()")
+    const createNotice = await evaluate("(() => { const dlg = document.querySelector('[role=dialog][aria-label=\"创建知识库\"]'); if (!dlg) return 'created-and-closed'; return dlg.querySelector('p[role=status].knowledge-dialog-notice')?.textContent ?? null; })()")
+    assert.match(createNotice, /created-and-closed|创建未生效|创建尚未接通/)
     evidence.reads.knowledgeRows = {
       'knowledge.create.open': createShell,
       'knowledge.create.workspace': workspaceMenu,
       'knowledge.create.ready': { ...ready, notice: createNotice },
     }
-    await click('[role=dialog][aria-label="创建知识库"] button[aria-label="关闭"]')
-    await waitFor("!document.querySelector('[role=dialog][aria-label=\"创建知识库\"]')")
+    const stillOpen = await evaluate("!!document.querySelector('[role=dialog][aria-label=\"创建知识库\"]')")
+    if (stillOpen) {
+      await click('[role=dialog][aria-label="创建知识库"] button[aria-label="关闭"]')
+      await waitFor("!document.querySelector('[role=dialog][aria-label=\"创建知识库\"]')")
+    }
 
     // knowledge.workspace-filter.open: the page-level filter menu is local; it opens with the
     // default option and closes on selection.

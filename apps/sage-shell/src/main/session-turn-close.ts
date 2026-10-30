@@ -42,7 +42,7 @@ export interface SessionTurnCloseOptions {
 const MAX_PAGES = 8
 const MAX_MESSAGES = 200
 const SUCCESS_KINDS = new Set(['completed'])
-const FAILURE_KINDS = new Set(['error', 'max-tokens', 'aborted'])
+const FAILURE_KINDS = new Set(['error', 'max-tokens', 'aborted', 'interrupted'])
 
 function isRecord(value: unknown): value is Readonly<Record<string, unknown>> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -211,7 +211,10 @@ export function createSessionTurnClose(options: SessionTurnCloseOptions): Sessio
     try {
       const sessionId = await hasMatchingTurn(options.readDurablePage, matterRef, endSeq, endKind, attemptId)
       if (sessionId === undefined) return false
-      if (!await options.readPersistedTurnEnd({ matterRef, sessionId, endSeq, endKind })) return false
+      // Crash-interrupted turns synthesize turn/end in memory (cold-read.ts:16) and never write it to disk.
+      if (endKind !== 'interrupted') {
+        if (!await options.readPersistedTurnEnd({ matterRef, sessionId, endSeq, endKind })) return false
+      }
     } catch {
       return false
     }

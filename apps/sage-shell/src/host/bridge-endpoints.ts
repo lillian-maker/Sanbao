@@ -84,7 +84,11 @@ interface SessionControllerProvider {
   fork(input: { readonly sessionId: string, readonly atSeq?: number }): unknown
 }
 interface SessionControllerStreamProvider {
-  follow(input: { readonly address: { readonly kind: 'session', readonly sessionId: string }, readonly assistantStream?: true }, signal: AbortSignal): unknown
+  follow(input: {
+    readonly address: { readonly kind: 'session', readonly sessionId: string }
+    readonly assistantStream?: true
+    readonly turnWindow?: { readonly minMessages?: number, readonly minTurns?: number }
+  }, signal: AbortSignal): unknown
   control(signal: AbortSignal): unknown
 }
 /** Pinned runtime 0.2.0-rc.2 exposes only `create`/`open`/`flush`/`stat`/`list` on the
@@ -1825,6 +1829,7 @@ export async function resolveBridgeStreamCall(
       const iterator = (sessions.follow({
         address: { kind: 'session', sessionId: record.sessionId as string },
         assistantStream: true,
+        turnWindow: { minMessages: 1, minTurns: 1 },
       }, cancellation.signal) as AsyncIterable<unknown>)[Symbol.asyncIterator]()
       for (;;) {
         const next = await nextFrameOrQuiet(iterator, quietMs)

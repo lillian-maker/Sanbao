@@ -56,7 +56,7 @@ function bridgeThrowCode(error: unknown): string | undefined {
     : undefined
 }
 
-const PROVABLY_NOT_SENT_BRIDGE_CODES = new Set([
+export const PROVABLY_NOT_SENT_BRIDGE_CODES = new Set([
   'bridge-host-not-ready',
   'bridge-endpoint-unsupported',
   'bridge-stream-requires-consumer',

@@ -1,18 +1,66 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { EXPERT_REGISTRY, type ExpertRecord } from './expert-registry.generated.js'
 import { Icon } from './icons.js'
 
 const KIND_LABEL: Record<ExpertRecord['roleKind'], string> = { MGT: '管理身份', AGT: '岗位专家' }
 
+export interface ExpertsPageProps {
+  /** Option B: clicking 对话 on an expert card or profile view pre-fills the composer draft and
+   *  navigates to 新任务, reusing the real session send flow. When omitted (e.g. isolated unit
+   *  mounts), the control stays disabled and references #expert-catalogue-note. */
+  readonly onStartChat?: (expert: ExpertRecord, promptText: string) => void
+}
+
+function splitTraits(personality: string): readonly string[] {
+  return personality
+    .split(/[、，,/\s]+/u)
+    .map((item) => item.trim())
+    .filter((item) => item !== '')
+}
+
+export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
+  return `请以「${expert.title}（${expert.alias}）」的岗位职责协助我：${expert.mission}。请先帮我梳理目标、可用资源与关键约束，并列出下一步需要确认的取舍。`
+}
+
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
-export function ExpertsPage(): ReactNode {
+export function ExpertsPage({ onStartChat }: ExpertsPageProps = {}): ReactNode {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind']>('all')
+  const [selectedExpertId, setSelectedExpertId] = useState<string | null>(null)
+  const [createNoticeOpen, setCreateNoticeOpen] = useState(false)
+  const createRootRef = useRef<HTMLDivElement>(null)
+  const createTriggerRef = useRef<HTMLButtonElement>(null)
+  const searchInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    if (!createNoticeOpen) return
+    const handleOutside = (event: Event) => {
+      if (event.target instanceof Node && !createRootRef.current?.contains(event.target)) {
+        setCreateNoticeOpen(false)
+      }
+    }
+    const handleKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        setCreateNoticeOpen(false)
+        createTriggerRef.current?.focus()
+      }
+    }
+    document.addEventListener('pointerdown', handleOutside)
+    document.addEventListener('click', handleOutside)
+    document.addEventListener('keydown', handleKey)
+    return () => {
+      document.removeEventListener('pointerdown', handleOutside)
+      document.removeEventListener('click', handleOutside)
+      document.removeEventListener('keydown', handleKey)
+    }
+  }, [createNoticeOpen])
+
   const q = query.trim().toLocaleLowerCase()
   const experts = EXPERT_REGISTRY.experts.filter(expert => {
     if (kind !== 'all' && expert.roleKind !== kind) return false
-    return [expert.id, expert.alias, expert.title, expert.mission, expert.group]
+    return [expert.id, expert.alias, expert.title, expert.mission, expert.group, expert.personality]
       .some(value => value?.toLocaleLowerCase().includes(q))
   })
   const { managers, agents, total } = EXPERT_REGISTRY.counts
@@ -21,46 +69,168 @@ export function ExpertsPage(): ReactNode {
     { kind: 'MGT', label: `管理身份 ${managers}` },
     { kind: 'AGT', label: `岗位专家 ${agents}` },
   ] as const
+
+  const selectedExpert = selectedExpertId === null
+    ? undefined
+    : EXPERT_REGISTRY.experts.find((entry) => entry.id === selectedExpertId)
+
+  if (selectedExpert !== undefined) {
+    const traits = splitTraits(selectedExpert.personality)
+    const promptText = buildExpertAssignmentPrompt(selectedExpert)
+    return <section className="experts-page sg-profile-page" aria-label="专家">
+      <header className="sg-pagehead">
+        <nav className="sg-breadcrumbs" aria-label="面包屑">
+          <button type="button" className="text-button sg-breadcrumb-back" aria-label="返回专家目录"
+            onClick={() => setSelectedExpertId(null)}>
+            <Icon name="back" size={15} />专家
+          </button>
+          <Icon name="right" size={13} />
+          <span aria-current="page">员工资料</span>
+        </nav>
+      </header>
+      <div className="sg-profile-scroll">
+        <section className="sg-profile-hero" aria-label={`${selectedExpert.alias} 资料概览`}>
+          <img className="expert-avatar sg-avatar--128" src={selectedExpert.avatar} alt={selectedExpert.alias} width={128} height={128} />
+          <div className="sg-profile-identity">
+            <p className="sg-profile-kicker">{KIND_LABEL[selectedExpert.roleKind]}{selectedExpert.group === null ? '' : ` · ${selectedExpert.group}`}</p>
+            <h1>{selectedExpert.title}</h1>
+            <p className="sg-profile-name">{selectedExpert.alias}</p>
+            <div className="sg-traits" aria-label="工作风格">
+              {traits.map((trait) => <span key={trait} className="sg-tag">{trait}</span>)}
+            </div>
+          </div>
+          <button type="button" className="sg-button"
+            aria-label={`与 ${selectedExpert.alias} 对话`}
+            aria-describedby="expert-catalogue-note"
+            disabled={onStartChat === undefined}
+            onClick={() => onStartChat?.(selectedExpert, promptText)}>
+            <Icon name="chat" size={17} />对话
+          </button>
+        </section>
+        <div className="sg-profile-layout">
+          <section className="sg-card" aria-label="负责事项与工作方式">
+            <h2>负责事项</h2>
+            <p>{selectedExpert.mission}</p>
+            <div className="sg-divider" />
+            <h2>工作方式</h2>
+            <ul className="sg-profile-list">
+              <li><span>01</span><div><strong>先明确目标与边界</strong><p>先确认目标、约束与可用资料，再组织需要讨论的事项。</p></div></li>
+              <li><span>02</span><div><strong>让依据与取舍清晰可见</strong><p>保留关键信息来源，将假设、依据与待确认内容分开呈现。</p></div></li>
+              <li><span>03</span><div><strong>形成便于继续推进的结果</strong><p>用结论、备选方案和下一步清单组织交付内容。</p></div></li>
+            </ul>
+            <small className="sg-help">工作方式为资料页内容设计说明，实际进展以任务和交付物为准。</small>
+          </section>
+          <aside className="sg-card sg-assignment-card" aria-label="交办示例">
+            <span className="sg-badge">交办示例</span>
+            <h2>从一个具体目标开始</h2>
+            <p>准备好目标、时间范围和资源约束，可以让首次对话更聚焦。</p>
+            <div className="sg-assignment-prompt">{promptText}</div>
+            <button type="button" className="sg-button"
+              aria-label={`填入 ${selectedExpert.alias} 交办示例并对话`}
+              disabled={onStartChat === undefined}
+              onClick={() => onStartChat?.(selectedExpert, promptText)}>
+              <Icon name="chat" size={17} />对话
+            </button>
+            <p id="expert-catalogue-note" className="sg-help">员工形象用于识别身份，实际工作进展以任务和交付物为准。</p>
+          </aside>
+        </div>
+      </div>
+    </section>
+  }
+
   return <section className="experts-page" aria-label="专家">
-    <header className="experts-header">
-      <div><h1>专家</h1><p>浏览管理身份与岗位专家，了解各自的使命与工作方式。</p></div>
-      <span className="experts-count">内置专家 {total}</span>
+    <header className="experts-header sg-heading-row">
+      <div>
+        <h1>专家</h1>
+        <p>了解每位同事的负责事项与工作方式。</p>
+      </div>
+      <div className="experts-header-actions" ref={createRootRef}>
+        <span className="experts-count">内置专家 {total}</span>
+        <button ref={createTriggerRef} type="button" className="sg-create"
+          aria-label="新建专家" aria-expanded={createNoticeOpen} aria-controls="expert-create-notice"
+          aria-describedby="expert-catalogue-note"
+          onClick={() => setCreateNoticeOpen((open) => !open)}
+          onKeyDown={(event: KeyboardEvent<HTMLButtonElement>) => {
+            if (event.key === 'Escape' && createNoticeOpen) {
+              event.preventDefault()
+              setCreateNoticeOpen(false)
+            }
+          }}>
+          <Icon name="plus" size={17} />新建专家
+        </button>
+        {createNoticeOpen
+          ? <section className="sg-popover" id="expert-create-notice" role="status" aria-label="新建专家说明">
+            <strong>暂未开放</strong>
+            <p>可先与内置专家对话。</p>
+          </section>
+          : null}
+      </div>
     </header>
-    <div className="experts-tools">
-      <div className="experts-filters" role="group" aria-label="专家类别">
+    <div className="experts-tools sg-toolbar">
+      <div className="experts-filters sg-tabs" role="group" aria-label="专家类别">
         {filters.map(filter => <button key={filter.kind} type="button" className="text-button"
           aria-pressed={kind === filter.kind} onClick={() => setKind(filter.kind)}>{filter.label}</button>)}
       </div>
-      <label className="experts-search">
-        <span>搜索专家</span>
-        <input type="search" aria-label="搜索专家" placeholder="搜索名称、使命或岗位"
+      <label className="experts-search sg-input-wrap">
+        <span className="sg-sr-only">搜索专家</span>
+        <Icon name="search" size={17} />
+        <input ref={searchInputRef} type="search" aria-label="搜索专家" placeholder="搜索名称、岗位或使命"
           value={query} onChange={event => setQuery(event.currentTarget.value)} />
       </label>
     </div>
-    <p id="expert-catalogue-note" className="expert-catalogue-note">设计目录 · 来源：AI 组织变革。目录不代表任何权限，暂不支持新建或对话。</p>
+    <p id="expert-catalogue-note" className="expert-catalogue-note sg-directory-note">
+      <Icon name="info" size={15} />
+      <span>{onStartChat === undefined
+        ? '设计目录 · 来源：AI 组织变革。目录不代表任何权限，暂不支持新建或对话。'
+        : '设计目录 · 来源：AI 组织变革。点击头像了解负责事项与工作方式，点击对话将交办目标填入新任务草稿。'}</span>
+    </p>
     <p className="experts-result-count" role="status" aria-live="polite">显示 {experts.length} 位专家</p>
     {experts.length === 0
-      ? <div className="experts-empty"><p>没有匹配的专家。</p><button type="button" className="text-button"
-        aria-label="清空搜索" onClick={() => setQuery('')}>清空搜索</button></div>
-      : <ul className="experts-grid" aria-label="专家目录">
-        <li className="expert-create-card">
-          <button type="button" className="expert-create-button" disabled aria-label="新建专家" aria-describedby="expert-catalogue-note">
+      ? <div className="experts-empty sg-empty">
+        <Icon name="search" size={32} />
+        <h3>没有匹配的专家</h3>
+        <p>试试其他名称、岗位或使命。</p>
+        <button type="button" className="text-button sg-button-secondary"
+          aria-label="清空搜索" onClick={() => { setQuery(''); setKind('all') }}>清空搜索</button>
+      </div>
+      : <ul className="experts-grid sg-employee-grid" aria-label="专家目录">
+        <li className="expert-create-card" hidden>
+          <button type="button" className="expert-create-button" disabled aria-label="新建专家占位" aria-describedby="expert-catalogue-note" tabIndex={-1}>
             <span className="expert-create-icon" aria-hidden="true"><Icon name="plus" size={24} /></span>
             <strong>新建专家</strong>
             <span>尚未开放</span>
           </button>
         </li>
-        {experts.map(expert => <li className="expert-card" key={expert.id} data-expert-id={expert.id} data-role-kind={expert.roleKind}>
-          <img className="expert-avatar" src={expert.avatar} alt="" width={64} height={64} />
-          <h2 className="expert-alias">{expert.alias}</h2>
-          <span className="expert-title">{KIND_LABEL[expert.roleKind]} · {expert.title}</span>
-          <p className="expert-mission">{expert.mission}</p>
-          <p className="expert-personality">{expert.personality}</p>
-          <div className="expert-actions">
-            <button type="button" className="text-button" disabled aria-label={`与 ${expert.alias} 对话`}
-              aria-describedby="expert-catalogue-note">对话</button>
-          </div>
-        </li>)}
+        {experts.map(expert => {
+          const traits = splitTraits(expert.personality)
+          return <li className="expert-card sg-employee-card" key={expert.id} data-expert-id={expert.id} data-role-kind={expert.roleKind}>
+            <div className="sg-identity">
+              <button type="button" className="sg-avatar sg-avatar--88"
+                aria-label={`查看${expert.alias}资料`}
+                onClick={() => setSelectedExpertId(expert.id)}>
+                <img className="expert-avatar" src={expert.avatar} alt="" width={88} height={88} />
+              </button>
+              <div className="sg-identity-text">
+                <h2 className="expert-role-heading">{expert.title}</h2>
+                <div className="expert-alias sg-employee-name">{expert.alias}</div>
+                <span className="expert-title sg-sr-only">{KIND_LABEL[expert.roleKind]} · {expert.title}</span>
+              </div>
+            </div>
+            <p className="expert-mission sg-mission">{expert.mission}</p>
+            <div className="expert-personality sg-traits" aria-label="工作风格">
+              {traits.map((trait) => <span key={trait} className="sg-tag">{trait}</span>)}
+            </div>
+            <div className="expert-actions">
+              <button type="button" className="sg-button"
+                disabled={onStartChat === undefined}
+                aria-label={`与 ${expert.alias} 对话`}
+                aria-describedby="expert-catalogue-note"
+                onClick={() => onStartChat?.(expert, buildExpertAssignmentPrompt(expert))}>
+                <Icon name="chat" size={17} />对话
+              </button>
+            </div>
+          </li>
+        })}
       </ul>}
   </section>
 }

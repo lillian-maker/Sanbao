@@ -372,6 +372,84 @@ describe('packaged first-run host-turn evidence builder', () => {
       .toMatchObject({ observed: false, reason: 'not-observed' })
   })
 
+  it('records every /.sage/* route the run saw a response for, not just the stream', () => {
+    // ADR-0427 D2: a row whose routeRefs say GET /.sage/state needs a reading that observed that
+    // route. Keeping only the stream here is what let 16 rows cite a stream reading for state rows.
+    const withRoutes = Object.assign(completedResult(), {
+      routeReadings: {
+        routes: {
+          'GET /.sage/state': { requests: 16, responses: 16, firstRequestAt: '2026-10-22T12:00:01.000Z', statuses: [200] },
+          'POST /.sage/context/select': { requests: 1, responses: 1, firstRequestAt: '2026-10-22T12:00:02.000Z', statuses: [200] },
+          // Requested but never answered: must not be reported as observed.
+          'POST /.sage/session/send': { requests: 1, responses: 0, firstRequestAt: '2026-10-22T12:00:03.000Z', statuses: [] },
+        },
+      },
+    })
+    const built = buildHostTurnEvidence(withRoutes, source, { now })
+    expect(built.ok).toBe(true)
+    if (!built.ok) throw new Error(built.reason)
+    const observedRoutes = (built.value as { observedRoutes?: { route: string, statuses: number[] }[] }).observedRoutes
+    expect(observedRoutes).toBeDefined()
+    expect(observedRoutes?.map(entry => entry.route)).toEqual([
+      'GET /.sage/state',
+      'POST /.sage/context/select',
+    ])
+    expect(observedRoutes?.[0].statuses).toEqual([200])
+  })
+
+  it('records additive turnProcess, artifacts, runningObserved, writingObserved, rowFacts and supports interrupted / ui-read outcomes', () => {
+    const rich = Object.assign(completedResult(), {
+      runningObserved: true,
+      writingObserved: { name: 'write', file: 'demo.html', state: 'running' },
+      turnProcess: {
+        durationMs: 4200,
+        iterations: 2,
+        fileWrites: [{ name: 'write', file: 'demo.html', state: 'done', durationMs: 800, added: 10, removed: 0, hunks: [{ old: null, new: '<h1>纸飞机清单</h1>' }] }],
+      },
+      actions: ['copy', 'retry'],
+      artifacts: { state: 'read', items: [{ artifactId: 'art-1', name: 'demo.html', kind: 'html', state: 'ready' }] },
+      rowFacts: { stateId: 'QDR.S01.session.running', runningObserved: true },
+    })
+    const builtRich = buildHostTurnEvidence(rich, source, { now, slug: 's01-session-running' })
+    expect(builtRich.ok).toBe(true)
+    if (!builtRich.ok) throw new Error(builtRich.reason)
+    expect(builtRich.fileName).toBe('2026-10-22-s01-session-running-host-turn.json')
+    const val = builtRich.value as Record<string, unknown>
+    expect((val.observed as Record<string, unknown>).runningObserved).toBe(true)
+    expect((val.observed as Record<string, unknown>).writingObserved).toEqual({ name: 'write', file: 'demo.html', state: 'running' })
+    expect((val.turn as Record<string, unknown>).turnProcess).toEqual({
+      durationMs: 4200,
+      iterations: 2,
+      fileWrites: [{ name: 'write', file: 'demo.html', state: 'done', durationMs: 800, added: 10, removed: 0, hunkCount: 1 }],
+    })
+    expect((val.turn as Record<string, unknown>).actions).toEqual(['copy', 'retry'])
+    expect(val.artifacts).toEqual({ state: 'read', count: 1, items: [{ artifactId: 'art-1', name: 'demo.html', kind: 'html', state: 'ready' }] })
+    expect(val.rowFacts).toEqual({ stateId: 'QDR.S01.session.running', runningObserved: true })
+
+    // Interrupted turn evidence (S08.reply.interrupted)
+    const interrupted = buildHostTurnEvidence({
+      inputs: PROBE_INPUTS,
+      startedAt: '2026-10-22T12:00:00.000Z',
+      finishedAt: '2026-10-22T12:00:10.000Z',
+      paused: true,
+      turnEnd: '15:aborted',
+      attemptOutcome: 'failed',
+      routeReadings: { routes: { 'POST /.sage/session/stop': { requests: 1, responses: 1, statuses: [200] } } },
+      rowFacts: { stateId: 'QDR.S08.reply.interrupted', paused: true },
+    }, source, { now, expectedOutcome: 'interrupted', slug: 's08-reply-interrupted' })
+    expect(interrupted.ok).toBe(true)
+
+    // UI-triggered host route read evidence (e.g. model-config, files menu, anchor, history)
+    const uiRead = buildHostTurnEvidence({
+      inputs: PROBE_INPUTS,
+      startedAt: '2026-10-22T12:00:00.000Z',
+      finishedAt: '2026-10-22T12:00:02.000Z',
+      routeReadings: { routes: { 'POST /.sage/model-config': { requests: 1, responses: 1, statuses: [200] } } },
+      rowFacts: { stateId: 'QDR.P06.settings.models.entry', dialog: 'models-entry' },
+    }, source, { now, expectedOutcome: 'ui-read', slug: 'p06-settings-models-entry' })
+    expect(uiRead.ok).toBe(true)
+  })
+
   it('lands a completed document on disk under the dated name, and refuses to write anything else', () => {
     const base = mkdtempSync(join(tmpdir(), 'sage-first-run-evidence-'))
     scratch.push(base)

@@ -1,0 +1,214 @@
+{
+  "schemaVersion": 2,
+  "kind": "sage.host-turn-evidence.v2",
+  "passed": true,
+  "capturedAt": "2026-10-30T17:47:43.972Z",
+  "scope": {
+    "bindsTo": "packaged first-run driver run (trial Sage.app, fresh data root)",
+    "historical": false,
+    "provesCurrentHead": false
+  },
+  "artifact": {
+    "app": "packaged Sage.app (trial build)",
+    "sourceCommit": "ad75d8ddd435dd4ab358d422794cd58b7070779f",
+    "worktreeClean": false,
+    "trialBuild": true,
+    "headCommit": "ad75d8ddd435dd4ab358d422794cd58b7070779f"
+  },
+  "observed": {
+    "startedAt": "2026-10-30T17:47:34.505Z",
+    "finishedAt": "2026-10-30T17:47:43.647Z"
+  },
+  "send": {
+    "state": "accepted",
+    "mode": "queue",
+    "sessionId": "session-e3d11ccd-78fb-48ec-a22c-2cf28b3c4f24",
+    "requestId": "req-sage.b2df9bd8-5e97-4fb6-b863-c6f6835b7364"
+  },
+  "host": {
+    "sourceRpcId": "req-sage.b2df9bd8-5e97-4fb6-b863-c6f6835b7364",
+    "receiptRequestId": "req-sage.b2df9bd8-5e97-4fb6-b863-c6f6835b7364",
+    "rpcIdEqualsReceiptRequestId": true,
+    "evidence": "attempt-status active.requestId during the send settlement loop"
+  },
+  "turn": {
+    "lastTurnEnd": "28:completed",
+    "attempt": {
+      "attemptId": "attempt:sage.b2df9bd8-5e97-4fb6-b863-c6f6835b7364",
+      "status": "succeeded"
+    },
+    "durableRun": {
+      "runSeq": 22,
+      "endReason": "completed",
+      "endSeq": 28
+    },
+    "durableAssistant": {
+      "textLength": 72,
+      "textSha256": "b8aedd0387c00fe761cef0a609130a4df8d020e8eadf316ca3bdaa956407c2db",
+      "truncated": false
+    }
+  },
+  "stream": {
+    "route": "GET /.sage/session/stream",
+    "observed": true,
+    "requestCount": 1,
+    "responseCount": 1,
+    "responses": [
+      {
+        "status": 200,
+        "mimeType": "text/event-stream",
+        "at": "2026-10-30T17:47:24.737Z"
+      }
+    ],
+    "enabledAt": "2026-10-30T17:47:09.151Z",
+    "firstRequestAt": "2026-10-30T17:47:24.581Z",
+    "firstResponseAt": "2026-10-30T17:47:24.737Z",
+    "lastResponseAt": "2026-10-30T17:47:24.737Z",
+    "reason": null,
+    "source": "CDP Network.requestWillBeSent / Network.responseReceived during the same driver run"
+  },
+  "observedRoutes": [
+    {
+      "route": "GET /.sage/bootstrap",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "GET /.sage/device-preferences",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "GET /.sage/session/stream",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "GET /.sage/state",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/context/select",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/credentials",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/draft/convert",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/draft/create",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/draft/prepare-confirm",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/draft/update",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/matter/link",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/model-config",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/attempt-status",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/clarification-answer",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/history",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/resume",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/send",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/stop",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/workspace/adopt",
+      "statuses": [
+        200
+      ]
+    }
+  ],
+  "rowFacts": {
+    "stateId": "QDR.S08.reply.continued",
+    "resumeState": "resumed",
+    "turnEnd": "28:completed"
+  },
+  "desensitization": {
+    "retained": [
+      "state",
+      "sessionId",
+      "requestId",
+      "rpcId",
+      "timestamps",
+      "provider and model names",
+      "turn and attempt facts",
+      "stream route response metadata",
+      "observedRoutes"
+    ],
+    "removed": [
+      "absolute paths",
+      "home-relative root",
+      "workspace root",
+      "matter references",
+      "pid",
+      "port",
+      "credential values"
+    ],
+    "assertion": "pre-write scan of the serialized document against machine-path and credential patterns plus the driver input paths returns no match; a hit refuses the write"
+  }
+}

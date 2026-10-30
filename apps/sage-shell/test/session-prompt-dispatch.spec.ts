@@ -205,14 +205,24 @@ describe('the real dispatch step (ADR-0289)', () => {
     expect(refused.recordDispatchUnknown).not.toHaveBeenCalled()
   })
 
-  it('keeps a created-but-unrecorded Session as a durable unknown instead of a failed Attempt', async () => {
+  it('closes a created-but-unrecorded Session or provably-unsent bridge error as a failed Attempt (TB-02)', async () => {
     const harness = dispatchHarness({
       sessionSend: vi.fn(async () => ({ state: 'unknown' as const, code: 'session-binding-outcome-unknown' as const })),
     })
 
-    expect(await harness.port(harness.request)).toEqual({ state: 'outcome-unknown' })
-    expect(harness.recordDispatchUnknown).toHaveBeenCalledWith({ matterRef: MATTER_ID, attemptId: EVIDENCE.attemptId })
-    expect(harness.appendRevision).not.toHaveBeenCalled()
+    expect(await harness.port(harness.request)).toEqual({ state: 'refused', code: 'session-binding-outcome-unknown' })
+    expect(harness.recordDispatchUnknown).not.toHaveBeenCalled()
+    expect(harness.appendRevision).toHaveBeenCalledWith(expect.objectContaining({
+      appendId: `session-send-failed:${EVIDENCE.attemptId}`,
+      events: [expect.objectContaining({ eventType: 'attempt-failed' })],
+    }))
+
+    const notReady = dispatchHarness({
+      sessionSend: vi.fn(async () => { throw Object.assign(new Error('not ready'), { code: 'bridge-host-not-ready' }) }),
+    })
+    expect(await notReady.port(notReady.request)).toEqual({ state: 'refused', code: 'bridge-host-not-ready' })
+    expect(notReady.recordDispatchUnknown).not.toHaveBeenCalled()
+    expect(notReady.appendRevision).toHaveBeenCalledTimes(1)
   })
 
   it('fails closed on a second idle read that is executing or paused before reaching the channel', async () => {

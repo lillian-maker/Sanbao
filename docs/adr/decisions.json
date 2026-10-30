@@ -15289,6 +15289,85 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0427",
+      "title": "ADR-0427 · hostIntegration 的 N/A 与 verified 都必须在机器上可判定",
+      "status": "accepted（2026-10-30，owner 裁定：允许 integrated 下降并同步改基线）",
+      "date": "2026-10-30",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "hostIntegration=not-applicable 的行不得引用 HOST_BRIDGE_ROUTES 中的路由，违者判 host-n-a-over-bridge-route。",
+          "constraints": [
+            "HOST_BRIDGE_ROUTES is a hand-verified literal list, never a source scan or runtimeLevel match",
+            "a required row claiming host N/A must cite only identity-exempt main-owned local routes"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "hostIntegration=verified 的行必须有至少一份 countsAsVerification 的 JSON 证据观测到本行 routeRefs 之一，违者判 host-verified-evidence-observes-no-row-route。",
+          "constraints": [
+            "the observed set is read from the evidence document, not from the citing row's label",
+            "a reading that watched only the session stream cannot stand in for a GET /.sage/state row"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "撤回 20 行 N/A 与 16 行 verified，integrated 179→143，INTEGRATED_BASELINE 同步缩减并保留逐条撤回理由。",
+          "constraints": [
+            "every removed baseline entry carries a withdrawal reason in the array header",
+            "QDR.S01.session.streaming stays verified because its evidence reads sage-build.json"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "capture-session-18-rows-visual.mjs 从挂载进程读 artifact 身份，非 packaged 拒绝产出 host-turn 证据。",
+          "constraints": [
+            "appPath, trialBuild, worktreeClean and commit come from the running process, never from the repo or a literal"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0428",
+      "title": "ADR-0428 · Sage 2.0 品牌换壳、Attempt 永久锁死根因修复与 179/179 Host 真机证据闭环",
+      "status": "accepted（2026-10-31）",
+      "date": "2026-10-31",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "桌面端切换为 Sage 2.0 品牌主题色板与 32 枚线性图标，全量替换 53 张 512x512 数字员工头像，专家卡片与员工资料页点击对话自动带入交办提示词草稿并跳转新任务。",
+          "constraints": [
+            "consumer stylesheets must use only --sage-* semantic CSS variables with zero literal hex/rgb colors",
+            "all 53 avatar WebP files match their manifest SHA-256 digests"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "修复 TB-01（FAILURE_KINDS 纳入 interrupted 并豁免合成边的物理 readPersistedTurnEnd）、TB-02（PROVABLY_NOT_SENT_BRIDGE_CODES 与 session-binding-outcome-unknown 立即 failSendForRequest 释放 attempt）与 TB-03（session/follow 传 turnWindow:{minMessages:1,minTurns:1}）。",
+          "constraints": [
+            "crash-interrupted turns must still pass hasMatchingTurn before closing as attempt-failed",
+            "uncertain post-prompt transport failures remain outcome-unknown"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "buildHostTurnEvidence 保持 schemaVersion 2 扩容 turnProcess/artifacts/runningObserved/writingObserved/rowFacts 与 failed/interrupted/ui-read 形态，在 packaged Sage.app 完成 35 行真机取证并将交付矩阵推至 179/179 integrated。",
+          "constraints": [
+            "every verified hostIntegration row cites a tracked v2 evidence JSON that observed its routeRefs",
+            "INTEGRATED_BASELINE explicitly lists all 179 integrated required rows"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "将 55 条 static-only 的 *.scope.unexpanded 组级伞行按三类实证理由（组内叶已全部 integrated、已由默认桌面组件与相邻叶合并承载、已由设置/专家页入口覆盖或属二期新立项）收敛为 not-applicable，清零全表 unreviewed/pending/blocked。",
+          "constraints": [
+            "every umbrella row carries notApplicableDecisionRef pointing to docs/adr/ADR-0428.md and a per-row rationale naming the covering leaf rows or modules",
+            "future leaf additions require a new ADR and new matrix rows per ADR-0283 D1"
+          ]
+        }
+      ]
     }
   ]
 }

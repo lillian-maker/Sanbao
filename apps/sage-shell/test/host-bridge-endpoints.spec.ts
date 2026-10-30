@@ -1413,4 +1413,26 @@ describe('the session fork endpoint (ticket 024)', () => {
     const noTurn = { get: (name: string) => (name === 'sessionController' ? { fork: async () => { throw Object.assign(new Error('none'), { isDSHRemoteError: true, code: 'session/fork-unavailable' }) } } : undefined) }
     expect(await resolveBridgeCall(noTurn, 'session/fork', [{ sessionId: 'session-main' }])).toEqual({ ok: false, code: 'bridge-fork-unavailable' })
   })
+
+  it('passes turnWindow: { minMessages: 1, minTurns: 1 } to session/follow so long turns retain turn/start (TB-03)', async () => {
+    const seen: unknown[] = []
+    const follow = (input: unknown) => {
+      seen.push(input)
+      return (async function* () {
+        yield { type: 'snapshot', header: {}, cursor: 1, records: [], hasMore: false, projections: {} }
+      })()
+    }
+    const ctx = { get: (name: string) => (name === 'sessionController' ? { follow } : undefined) }
+    const frames: unknown[] = []
+    const outcome = await resolveBridgeStreamCall(ctx, 'session/follow', [{ sessionId: 'session-1' }], (frame) => {
+      frames.push(frame)
+      return true
+    }, 10)
+    expect(outcome).toEqual({ ok: true, result: { frames: 1 } })
+    expect(seen).toEqual([{
+      address: { kind: 'session', sessionId: 'session-1' },
+      assistantStream: true,
+      turnWindow: { minMessages: 1, minTurns: 1 },
+    }])
+  })
 })

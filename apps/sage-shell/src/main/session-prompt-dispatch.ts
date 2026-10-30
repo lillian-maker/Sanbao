@@ -25,6 +25,7 @@ import { failAttempt } from '../domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../domain/business-matter-codec.js'
 import type { ApprovalAnswerOutcome, ApprovalWithdrawOutcome, QueueItemOutcome, SessionChannelStatus, SessionSendOutcome } from '../appservice/contracts.js'
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
+import { PROVABLY_NOT_SENT_BRIDGE_CODES } from './session-channel.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
 import type { SessionControlCloseOutcome, SessionControlCloseRecorder } from './session-control-close.js'
 import { verifyAdmittedFactsStillHold, type SessionPromptReverifyReads } from './session-prompt-reverify.js'
@@ -307,7 +308,13 @@ export function createSessionPromptDispatchPort(
           ...(prepared.mode === undefined ? {} : { mode: prepared.mode }),
           requestId: sessionRequestIdForAttempt(evidence.attemptId),
         })
-      } catch {
+      } catch (error) {
+        const thrownCode = typeof error === 'object' && error !== null && typeof (error as { readonly code?: unknown }).code === 'string'
+          ? (error as { readonly code: string }).code
+          : undefined
+        if (thrownCode !== undefined && PROVABLY_NOT_SENT_BRIDGE_CODES.has(thrownCode)) {
+          return failSendForRequest(thrownCode)
+        }
         return answerUnknownForRequest()
       }
 
@@ -324,7 +331,13 @@ export function createSessionPromptDispatchPort(
           },
         }
       }
-      if (outcome.state === 'unknown') return answerUnknownForRequest()
+      if (outcome.state === 'unknown') {
+        // Pre-prompt binding write failure occurs before session/prompt is ever called.
+        if (outcome.code === 'session-binding-outcome-unknown') {
+          return failSendForRequest(outcome.code)
+        }
+        return answerUnknownForRequest()
+      }
       if (outcome.state === 'deferred') return failSendForRequest('session-send-deferred')
       return failSendForRequest(outcome.code)
     }

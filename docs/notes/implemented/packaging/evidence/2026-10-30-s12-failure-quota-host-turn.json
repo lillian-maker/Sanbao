@@ -1,0 +1,231 @@
+{
+  "schemaVersion": 2,
+  "kind": "sage.host-turn-evidence.v2",
+  "passed": true,
+  "capturedAt": "2026-10-30T18:24:40.163Z",
+  "scope": {
+    "bindsTo": "packaged first-run driver run (trial Sage.app, fresh data root)",
+    "historical": false,
+    "provesCurrentHead": false
+  },
+  "artifact": {
+    "app": "packaged Sage.app (trial build)",
+    "sourceCommit": "ad75d8ddd435dd4ab358d422794cd58b7070779f",
+    "worktreeClean": false,
+    "trialBuild": true,
+    "headCommit": "ad75d8ddd435dd4ab358d422794cd58b7070779f"
+  },
+  "observed": {
+    "startedAt": "2026-10-30T18:24:31.467Z",
+    "finishedAt": "2026-10-30T18:24:38.617Z"
+  },
+  "send": {
+    "state": "accepted",
+    "mode": "queue",
+    "sessionId": "session-a222c10b-4309-4458-9df0-7365e7922145",
+    "requestId": "req-sage.af42b695-11ce-4a28-b9f0-219374fa8732"
+  },
+  "host": {
+    "sourceRpcId": "req-sage.af42b695-11ce-4a28-b9f0-219374fa8732",
+    "receiptRequestId": "req-sage.af42b695-11ce-4a28-b9f0-219374fa8732",
+    "rpcIdEqualsReceiptRequestId": true,
+    "evidence": "attempt-status active.requestId during the send settlement loop"
+  },
+  "turn": {
+    "lastTurnEnd": "55:error",
+    "attempt": {
+      "attemptId": "attempt:sage.af42b695-11ce-4a28-b9f0-219374fa8732",
+      "status": "failed"
+    },
+    "durableRun": {
+      "runSeq": 49,
+      "endReason": "error",
+      "endSeq": 55,
+      "errorCode": null
+    }
+  },
+  "stream": {
+    "route": "GET /.sage/session/stream",
+    "observed": true,
+    "requestCount": 2,
+    "responseCount": 2,
+    "responses": [
+      {
+        "status": 200,
+        "mimeType": "text/event-stream",
+        "at": "2026-10-30T18:23:48.627Z"
+      },
+      {
+        "status": 200,
+        "mimeType": "text/event-stream",
+        "at": "2026-10-30T18:24:14.327Z"
+      }
+    ],
+    "enabledAt": "2026-10-30T18:23:33.950Z",
+    "firstRequestAt": "2026-10-30T18:23:48.474Z",
+    "firstResponseAt": "2026-10-30T18:23:48.627Z",
+    "lastResponseAt": "2026-10-30T18:24:14.327Z",
+    "reason": null,
+    "source": "CDP Network.requestWillBeSent / Network.responseReceived during the same driver run"
+  },
+  "observedRoutes": [
+    {
+      "route": "GET /.sage/bootstrap",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "GET /.sage/device-preferences",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "GET /.sage/session/stream",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "GET /.sage/state",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/artifacts/observe",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/context/select",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/credentials",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/draft/convert",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/draft/create",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/draft/prepare-confirm",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/draft/update",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/matter/link",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/model-config",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/search",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/attempt-status",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/history",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/resume",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/send",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/session/stop",
+      "statuses": [
+        200
+      ]
+    },
+    {
+      "route": "POST /.sage/workspace/adopt",
+      "statuses": [
+        200
+      ]
+    }
+  ],
+  "rowFacts": {
+    "stateId": "QDR.S12.failure.quota",
+    "errorCode": "QUOTA",
+    "replyError": {
+      "code": "QUOTA",
+      "message": "You exceeded your current quota, please check your plan and billing details."
+    },
+    "dom": {
+      "rendered": true,
+      "label": "配额耗尽",
+      "summary": "当前模型服务商报告配额或余额不足，这一轮没有完成。 到模型设置里切换到其他可用模型，或在服务商侧补充额度后再发送。",
+      "raw": "QUOTA · You exceeded your current quota, please check your plan and billing details."
+    }
+  },
+  "desensitization": {
+    "retained": [
+      "state",
+      "sessionId",
+      "requestId",
+      "rpcId",
+      "timestamps",
+      "provider and model names",
+      "turn and attempt facts",
+      "stream route response metadata",
+      "observedRoutes",
+      "rowFacts"
+    ],
+    "removed": [
+      "absolute paths",
+      "home-relative root",
+      "workspace root",
+      "matter references",
+      "pid",
+      "port",
+      "credential values"
+    ],
+    "assertion": "pre-write scan of the serialized document against machine-path and credential patterns plus the driver input paths returns no match; a hit refuses the write"
+  }
+}

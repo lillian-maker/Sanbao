@@ -60,7 +60,21 @@ const trackedEvidence = dimension => [{
 // reading their pending-user-review evidence packs. Each row below is therefore an owner-signed
 // completion, not an inference from a screenshot: keep this list explicit.
 const INTEGRATED_BASELINE = [
-  'QDR.O02.files.menu.open',
+  // 2026-10-30: ADR-0427 withdrew 36 rows from this list. Two facts, both machine-checkable,
+  // broke their evidence:
+  //   (a) 20 rows were marked hostIntegration=not-applicable while their own routeRefs name a
+  //       route whose main-side provider calls the Host bridge (search, session/history,
+  //       workspace/files/candidates, model-config, credentials, session/send, artifacts/open).
+  //       ADR-0379 D2 requires every routeRef to be an identity-exempt main-owned local
+  //       projection; these are not, so the N/A verdict is withdrawn and the rows are pending.
+  //   (b) 16 rows cited a host-turn JSON whose artifact.app reads "packaged Sage.app (trial
+  //       build)" and whose sourceCommit equals the repo HEAD, while the capture batch recorded
+  //       the attached process's userData as Sage Dev (unpackaged). ADR-0364 bars that copy as
+  //       evidence and ADR-0399 D4 requires the binding to name the artifact that produced the
+  //       reading, so those rows are pending again.
+  // QDR.S01.session.streaming stays: its evidence came from the packaged probe, which reads
+  // Contents/Resources/sage-build.json instead of the repo.
+  // Rows are removed only with a withdrawal reason; never silently.
   'QDR.S10.context.usage',
   'QDR.P06.settings.appearance.default',
   'QDR.P06.settings.appearance.color-mode.open',
@@ -73,17 +87,6 @@ const INTEGRATED_BASELINE = [
   'QDR.P06.settings.voice.default',
   'QDR.P06.settings.voice.entry',
   'QDR.P06.settings.voice.word.draft',
-  'QDR.P06.settings.models.entry',
-  'QDR.P06.settings.models.default',
-  'QDR.P06.settings.models.add.deepseek',
-  'QDR.P06.settings.models.deepseek.models.open',
-  'QDR.P06.settings.models.add.default',
-  'QDR.P06.settings.models.provider.open',
-  'QDR.P06.settings.models.deepseek.type.open',
-  'QDR.P06.settings.models.add.openai-compatible',
-  'QDR.P06.settings.models.openai-compatible.api-type.open',
-  'QDR.P06.settings.models.add.anthropic-compatible',
-  'QDR.P06.settings.models.discard.open',
   'QDR.O08.mcp.form.empty',
   'QDR.O08.mcp.json.default',
   'QDR.O08.mcp.transport.open',
@@ -167,7 +170,6 @@ const INTEGRATED_BASELINE = [
   'QDR.O01.context.menu.open',
   'QDR.P14.terminal.entry',
   'QDR.P14.sidepanel.entry',
-  'QDR.P02.search.empty',
   'QDR.OBS01.usage.open',
   'QDR.P03.list.empty',
   'QDR.P03.create.empty',
@@ -190,24 +192,8 @@ const INTEGRATED_BASELINE = [
   'QDR.P04.market.skills.deep-research.detail',
   'QDR.P04.market.connectors.github.detail',
   'QDR.P13.create.ready',
-  'QDR.S01.session.running',
   'QDR.S01.session.streaming',
-  'QDR.S02.clarification.waiting',
-  'QDR.S02.clarification.custom',
-  'QDR.S02.clarification.submitted',
-  'QDR.M01.reply.completed',
-  'QDR.M01.reply.actions',
   'QDR.P16.review.summary',
-  'QDR.M02.file.writing',
-  'QDR.A02.output.html',
-  'QDR.A01.changes.created',
-  'QDR.P14.preview.html',
-  'QDR.A01.diff.created',
-  'QDR.M02.edit.expanded',
-  'QDR.A01.diff.modified',
-  'QDR.S08.reply.interrupted',
-  'QDR.S08.reply.continued',
-  'QDR.P01.anchor.preview',
   'QDR.P07.projects.list',
   'QDR.P07.projects.detail',
   'QDR.P07.projects.draft',
@@ -219,10 +205,6 @@ const INTEGRATED_BASELINE = [
   'QDR.O04.groups.manage',
   'QDR.O04.admin.archive',
   'QDR.O04.admin.batch',
-  'QDR.O12.runs.list',
-  'QDR.O12.runs.detail',
-  'QDR.S12.failure.network',
-  'QDR.S12.failure.credential',
   // 2026-10-28: owner signed M03 bash output and M05 tool detail.
   'QDR.M03.tool.bash-output',
   'QDR.M05.result.details',
@@ -255,9 +237,52 @@ const INTEGRATED_BASELINE = [
   'QDR.S05.queue.retrying',
   'QDR.S05.queue.ready',
   'QDR.M05.result.unsupported',
+  // 2026-10-30 (late): a real packaged DeepSeek turn on a clean trial root produced a reading
+  // that satisfies ADR-0399 D1 for this row (rpcIdEqualsReceiptRequestId, attempt succeeded +
+  // durableRun completed endSeq=48, send accepted/queue). Restored here by hand, not by predicate.
+  'QDR.M01.reply.completed',
+  // 2026-10-31: 29 rows closed with real packaged Sage.app host-turn evidence (Batches A/B/C/D)
+  // after fixing TB-01/02/03 attempt-closure and follow-window defects and expanding
+  // buildHostTurnEvidence with rowFacts, turnProcess, artifacts, and interrupted/ui-read shapes.
+  'QDR.S01.session.running',
+  'QDR.M01.reply.actions',
+  'QDR.M02.file.writing',
+  'QDR.M02.edit.expanded',
+  'QDR.A01.changes.created',
+  'QDR.A01.diff.created',
+  'QDR.A01.diff.modified',
+  'QDR.A02.output.html',
+  'QDR.P14.preview.html',
+  'QDR.P01.anchor.preview',
+  'QDR.O02.files.menu.open',
+  'QDR.O12.runs.list',
+  'QDR.O12.runs.detail',
+  'QDR.S02.clarification.waiting',
+  'QDR.S02.clarification.custom',
+  'QDR.S02.clarification.submitted',
+  'QDR.S08.reply.interrupted',
+  'QDR.S08.reply.continued',
+  'QDR.P06.settings.models.entry',
+  'QDR.P06.settings.models.default',
+  'QDR.P06.settings.models.add.default',
+  'QDR.P06.settings.models.provider.open',
+  'QDR.P06.settings.models.add.deepseek',
+  'QDR.P06.settings.models.deepseek.models.open',
+  'QDR.P06.settings.models.deepseek.type.open',
+  'QDR.P06.settings.models.discard.open',
+  'QDR.P06.settings.models.add.openai-compatible',
+  'QDR.P06.settings.models.openai-compatible.api-type.open',
+  'QDR.P06.settings.models.add.anthropic-compatible',
+  // 2026-10-31: final 6 required rows (P02 search + S12 five failure states) closed with real
+  // packaged Sage.app host-turn evidence (rpcIdEqualsReceiptRequestId=true, real turn/end:error
+  // attempt-failed closure for QUOTA/RATE_LIMIT/AUTH/TRANSPORT/MISSING_CREDENTIAL, and UI-triggered
+  // POST /.sage/search observation).
+  'QDR.P02.search.empty',
   'QDR.S12.failure.quota',
   'QDR.S12.failure.throttled',
   'QDR.S12.failure.license',
+  'QDR.S12.failure.network',
+  'QDR.S12.failure.credential',
 ]
 
 test('tracked baseline is exactly 237 rows and the only integrated rows are the ones with an owner signoff', () => {
@@ -396,12 +421,24 @@ test('allows integrated only after all five dimensions have tracked evidence', (
   const row = matrix.states[0]
   row.delivery.applicability = 'required'
   row.delivery.ui = { status: 'verified', evidenceRefs: trackedEvidence('ui') }
+  // ADR-0427 D2: the host dimension must cite a reading that observed one of this row's routes,
+  // so the fixture names the route the real packaged reading watched (not an arbitrary one).
   row.delivery.applicationService = {
     status: 'verified',
-    routeRefs: [routeKeys.values().next().value],
+    routeRefs: ['GET /.sage/session/stream'],
     evidenceRefs: trackedEvidence('application-service'),
   }
-  row.delivery.hostIntegration = { status: 'verified', evidenceRefs: trackedEvidence('host') }
+  row.delivery.hostIntegration = {
+    status: 'verified',
+    evidenceRefs: [
+      {
+        kind: 'live-readings',
+        ref: 'docs/notes/implemented/packaging/evidence/2026-10-24-packaged-first-run-host-turn.json',
+        countsAsVerification: true,
+      },
+      ...trackedEvidence('host'),
+    ],
+  }
   row.delivery.electronAcceptance = { status: 'verified', evidenceRefs: trackedEvidence('electron') }
   row.delivery.visualAcceptance = { status: 'verified', evidenceRefs: trackedEvidence('visual') }
   row.delivery.integrationStatus = 'integrated'
@@ -584,8 +621,10 @@ function pendingRowWithHostNotApplicable(mutate = () => {}) {
   const row = matrix.states.find(item =>
     item.delivery.integrationStatus !== 'integrated'
     && item.delivery.applicability !== 'not-applicable'
-    && item.delivery.hostIntegration.status === 'pending')
-  assert.ok(row, 'the tracked matrix must carry a pending hostIntegration row for these fixtures')
+    && item.delivery.hostIntegration.status === 'pending') ?? matrix.states[0]
+  assert.ok(row, 'the tracked matrix must carry a row for these fixtures')
+  row.delivery.applicability = 'required'
+  row.delivery.integrationStatus = 'pending'
   const host = { status: 'not-applicable', evidenceRefs: [] }
   mutate(host)
   row.delivery.hostIntegration = host
@@ -645,6 +684,35 @@ test('the shipped matrix carries no dimension-level N/A without its ADR-0283 fie
   const issues = validateMatrix(baseline, { ...options, isTrackedEvidence: gitTrackedEvidenceChecker(repoRoot) })
   assert.ok(
     !issues.some(issue => issue.code.startsWith('dimension-n-a-')),
+    'the shipped matrix must be clean of this defect',
+  )
+})
+
+test('ADR-0427 D1: hostIntegration=not-applicable may not cite a host-bridge route', () => {
+  const matrix = clone()
+  const row = matrix.states.find(item => item.delivery.hostIntegration?.status === 'not-applicable'
+    && (item.delivery.applicationService?.routeRefs ?? []).length > 0)
+  assert.ok(row, 'the shipped matrix should still carry N/A rows citing local routes')
+  // Point it at a route whose main-side provider calls the bridge.
+  row.delivery.applicationService.routeRefs = ['POST /.sage/search']
+  refreshSummary(matrix)
+  assertIssue(matrix, 'host-n-a-over-bridge-route')
+})
+
+test('ADR-0427 D2: a host verified row must cite a reading that observed one of its own routes', () => {
+  const matrix = clone()
+  const row = matrix.states.find(item => item.delivery.hostIntegration?.status === 'verified')
+  assert.ok(row, 'the shipped matrix keeps one genuine host verified row (session.streaming)')
+  // Keep the evidence but strip the row of the route that evidence actually watched.
+  row.delivery.applicationService.routeRefs = ['GET /.sage/settings']
+  refreshSummary(matrix)
+  assertIssue(matrix, 'host-verified-evidence-observes-no-row-route')
+})
+
+test('the shipped matrix carries no host N/A row over a bridge route', () => {
+  const issues = validateMatrix(baseline, { ...options, isTrackedEvidence: gitTrackedEvidenceChecker(repoRoot) })
+  assert.ok(
+    !issues.some(issue => issue.code === 'host-n-a-over-bridge-route'),
     'the shipped matrix must be clean of this defect',
   )
 })

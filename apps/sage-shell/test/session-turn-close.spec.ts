@@ -191,6 +191,26 @@ describe('turn-end closure (ADR-0293)', () => {
     expect(loadedFailed.matter.events.at(-1)?.type).toBe('attempt-failed')
     expect(projectBusinessMatter(loadedFailed.matter).attempts[0]?.status).toBe('failed')
 
+    // TB-01: crash-interrupted turn synthesizes turn/end in memory (no physical persisted turn/end)
+    // and must still settle the active attempt as failed so the matter is not permanently locked.
+    const interruptedRoot = await temporaryRoot('interrupted')
+    const interruptedCase = await seeded(interruptedRoot.root, interruptedRoot.home, true)
+    const interruptedAttempts = createSessionPromptAttemptStore({ sagePaths: interruptedCase.paths })
+    cleanups.push(() => interruptedAttempts.close())
+    const readPersistedInterrupted = vi.fn(async () => false)
+    const closeInterrupted = createSessionTurnClose({
+      attempts: interruptedAttempts,
+      now: () => '2026-10-12T00:00:01.000Z',
+      readDurablePage: async ({ throughSeq }) => pageFor(throughSeq, 'interrupted'),
+      readPersistedTurnEnd: readPersistedInterrupted,
+    })
+    expect(await closeInterrupted({ matterRef: MATTER_ID, endKind: 'interrupted', edge: '3:interrupted' })).toBe(true)
+    expect(readPersistedInterrupted).not.toHaveBeenCalled()
+    const loadedInterrupted = interruptedCase.store.load(MATTER_ID)
+    if (loadedInterrupted.kind !== 'loaded') throw new Error('expected loaded')
+    expect(loadedInterrupted.matter.events.at(-1)?.type).toBe('attempt-failed')
+    expect(projectBusinessMatter(loadedInterrupted.matter).activeAttemptId).toBeUndefined()
+
     for (const kind of ['blocked', 'mystery']) {
       const openRoot = await temporaryRoot(`open-${kind}`)
       const openCase = await seeded(openRoot.root, openRoot.home, true)

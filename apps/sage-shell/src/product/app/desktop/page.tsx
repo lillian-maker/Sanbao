@@ -4,7 +4,7 @@ import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../.
 import { cancelDesktopDraft, createDesktopKnowledgeBase, readDesktopBootstrapState, readDesktopState, postDesktopMatterLink, type DesktopBootstrapRead, type DesktopDrafts, type DesktopRead, type DesktopReadoutKnowledge } from './client.js'
 import { adoptDesktopWorkspace } from './adopt.js'
 import { selectDesktopMatter } from './matter-selection.js'
-import { Icon, TreeStamp, type DesktopIconName } from './icons.js'
+import { Icon, SageBrandLogo, SageBrandMark, TreeStamp, type DesktopIconName } from './icons.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
 import { createDevicePreferencesController, type DevicePreferencesController } from './device-preferences.js'
 import { createInstanceCredentialController } from './instance-credential.js'
@@ -26,6 +26,8 @@ import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileRe
 import { McpForm } from './mcp-form.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { ExpertsPage } from './experts.js'
+import { EXPERT_REGISTRY, type ExpertRecord } from './expert-registry.generated.js'
+import { buildExpertAssignmentPrompt } from './experts.js'
 import { MobilePage } from './mobile-page.js'
 import { AutomationPage, KnowledgePage, SitesPage } from './observed-pages.js'
 import { CollaborationPage } from './collaboration-page.js'
@@ -62,9 +64,9 @@ const ACCOUNT_CONVERGENCE_MAX_ATTEMPTS = 150
 // Keep the research desktop's structure, not its routes, fixtures or optimistic send/clear behavior.
 type Page = '新任务' | '通用' | '搜索' | '工作区' | '专家' | '知识中心' | '协作' | '站点' | '自动化' | '扩展' | '账号与设置' | '移动端' | '运行模式'
 const navigation = [
-  { label: '专家', icon: 'bolt' }, { label: '知识中心', icon: 'book' },
+  { label: '专家', icon: 'expert' }, { label: '知识中心', icon: 'book' },
   { label: '协作', icon: 'folder' }, { label: '站点', icon: 'globe' },
-  { label: '自动化', icon: 'clock' }, { label: '扩展', icon: 'grid' },
+  { label: '自动化', icon: 'clock' }, { label: '扩展', icon: 'puzzle' },
 ] as const
 const contextItems = [
   { label: '目标', icon: 'bolt' }, { label: '计划', icon: 'file' },
@@ -1325,12 +1327,35 @@ const QUICK_APPEARANCE_FIELDS = [
 function AccountEntry({ account, navigate, preferences }: { readonly account: DesktopAccountState, readonly navigate: (page: Page) => void, readonly preferences: DevicePreferencesController }): ReactNode {
   const [open, setOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
+  const [aboutOpen, setAboutOpen] = useState(false)
   const [preferenceState, setPreferenceState] = useState(() => preferences.snapshot())
   useEffect(() => preferences.subscribe(setPreferenceState), [preferences])
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
+  const aboutCloseRef = useRef<HTMLButtonElement>(null)
   const close = () => { setOpen(false); setAppearanceOpen(false); opener.current?.focus() }
+  const openAbout = () => {
+    setOpen(false)
+    setAppearanceOpen(false)
+    setAboutOpen(true)
+  }
+  const closeAbout = () => {
+    setAboutOpen(false)
+    opener.current?.focus()
+  }
+  useEffect(() => {
+    if (!aboutOpen) return
+    aboutCloseRef.current?.focus()
+    const handleKey = (event: globalThis.KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault()
+        closeAbout()
+      }
+    }
+    document.addEventListener('keydown', handleKey)
+    return () => document.removeEventListener('keydown', handleKey)
+  }, [aboutOpen])
   useEffect(() => {
     if (!open) return
     menu.current?.querySelector<HTMLElement>('[role="menuitem"]')?.focus()
@@ -1368,24 +1393,34 @@ function AccountEntry({ account, navigate, preferences }: { readonly account: De
     <button className="account-row" ref={opener} aria-label="账号与设置" aria-haspopup="menu"
       aria-expanded={open} aria-controls={open ? 'sage-account-menu' : undefined}
       onClick={() => { if (open) close(); else setOpen(true) }}>
-      <span className="avatar" aria-hidden="true">?</span><span><strong>账号与设置</strong><small>{identity}</small></span><Icon name="settings" size={15} />
+      <span className="avatar" aria-hidden="true">S</span><span><strong>账号与设置</strong><small>{identity}</small></span><Icon name="down" size={14} />
     </button>
-    {open && <div className="small-menu account-menu" id="sage-account-menu" ref={menu} role="menu" aria-label="账号菜单">
-      <p className="account-menu-status">身份：{identity}{runtime === null ? '' : ` · 运行时：${runtime}`}</p>
+    {open && <div className="small-menu account-menu sg-account-menu" id="sage-account-menu" ref={menu} role="menu" aria-label="账号菜单">
+      <div className="sg-account-profile">
+        <span className="avatar sg-account-avatar" aria-hidden="true">S</span>
+        <div>
+          <strong>Sage 桌面账号</strong>
+          <small className="account-menu-status">身份：{identity}{runtime === null ? '' : ` · 运行时：${runtime}`}</small>
+        </div>
+      </div>
+      <div className="sg-plan">
+        <strong>套餐状态</strong>
+        <p>用量待同步</p>
+      </div>
       {account.read.kind === 'read' && (account.read.state.identityFailure === 'identity-refresh-unavailable'
         || account.read.state.identityFailure === 'identity-refresh-rejected')
         ? <p className="account-menu-status" role="status">会话自动续期失败，请重新登录。</p>
         : null}
-      {account.read.kind === 'read' && account.read.state.auth === 'signed-out' && <button type="button" role="menuitem" aria-label="登录"
-        disabled={account.busy} onClick={() => { void account.onAction('login') }}>登录</button>}
-      {account.read.kind === 'read' && account.read.state.auth === 'signed-in' && <button type="button" role="menuitem" aria-label="退出登录"
-        disabled={account.busy} onClick={() => { void account.onAction('logout') }}>退出登录</button>}
-      {account.read.kind !== 'read' && <button type="button" role="menuitem" aria-label="重新读取账号状态"
-        disabled={account.busy} onClick={() => { void account.onRefresh() }}>重新读取账号状态</button>}
-      {account.read.kind === 'read' && account.read.state.auth === 'pending' && <button type="button" role="menuitem" aria-label="重新读取身份状态"
-        disabled={account.busy} onClick={() => { void account.onRefresh() }}>重新读取身份状态</button>}
-      <button type="button" role="menuitem" aria-label="外观" aria-haspopup="menu" aria-expanded={appearanceOpen}
-        onClick={() => setAppearanceOpen(value => !value)}>外观</button>
+      {account.read.kind === 'read' && account.read.state.auth === 'signed-out' && <button type="button" className="sg-menu-item" role="menuitem" aria-label="登录"
+        disabled={account.busy} onClick={() => { void account.onAction('login') }}><Icon name="user" size={18} />登录</button>}
+      {account.read.kind === 'read' && account.read.state.auth === 'signed-in' && <button type="button" className="sg-menu-item" data-danger="true" role="menuitem" aria-label="退出登录"
+        disabled={account.busy} onClick={() => { void account.onAction('logout') }}><Icon name="logout" size={18} />退出登录</button>}
+      {account.read.kind !== 'read' && <button type="button" className="sg-menu-item" role="menuitem" aria-label="重新读取账号状态"
+        disabled={account.busy} onClick={() => { void account.onRefresh() }}><Icon name="refresh" size={18} />重新读取账号状态</button>}
+      {account.read.kind === 'read' && account.read.state.auth === 'pending' && <button type="button" className="sg-menu-item" role="menuitem" aria-label="重新读取身份状态"
+        disabled={account.busy} onClick={() => { void account.onRefresh() }}><Icon name="refresh" size={18} />重新读取身份状态</button>}
+      <button type="button" className="sg-menu-item" role="menuitem" aria-label="外观" aria-haspopup="menu" aria-expanded={appearanceOpen}
+        onClick={() => setAppearanceOpen(value => !value)}><Icon name="theme" size={18} />外观<Icon name="right" size={14} /></button>
       {appearanceOpen && <div className="small-menu appearance-menu" role="menu" aria-label="快捷外观">
         {preferenceState.read.kind !== 'read'
           ? <p className="appearance-note">偏好不可读（{preferenceState.read.code ?? 'device-preferences-unavailable'}）</p>
@@ -1401,7 +1436,28 @@ function AccountEntry({ account, navigate, preferences }: { readonly account: De
             </select>
           </label>)}
       </div>}
-      <button type="button" role="menuitem" aria-label="账号与设置页" onClick={() => { close(); navigate('账号与设置') }}>账号与设置</button>
+      <button type="button" className="sg-menu-item" role="menuitem" aria-label="关于 Sage"
+        onClick={openAbout}><Icon name="info" size={18} />关于 Sage</button>
+      <button type="button" className="sg-menu-item" role="menuitem" aria-label="账号与设置页" onClick={() => { close(); navigate('账号与设置') }}><Icon name="settings" size={18} />账号与设置</button>
+    </div>}
+    {aboutOpen && <div className="sg-dialog-backdrop" onClick={closeAbout}>
+      <div className="sg-dialog sg-about" role="dialog" aria-modal="true" aria-labelledby="sage-about-title" onClick={event => event.stopPropagation()}>
+        <button ref={aboutCloseRef} type="button" className="icon-button sg-dialog-close" aria-label="关闭关于 Sage" onClick={closeAbout}>
+          <Icon name="close" size={18} />
+        </button>
+        <div className="sg-about-content">
+          <SageBrandMark width={72} height={93} className="sg-about-mark" />
+          <h2 id="sage-about-title">Sage</h2>
+          <dl>
+            <dt>版本</dt><dd>—</dd>
+            <dt>构建</dt><dd>—</dd>
+            <dt>发布日期</dt><dd>—</dd>
+          </dl>
+          <button type="button" className="sg-button" disabled title="版本信息待接入">检查更新</button>
+          <div className="sg-divider" />
+          <p>Copyright © 2026 Sage</p>
+        </div>
+      </div>
     </div>}
   </div>
 }
@@ -1419,12 +1475,15 @@ function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchT
         aria-controls="desktop-sidebar-content" onClick={() => setCollapsed(value => !value)}><Icon name="panel" /></button>
     </div>
     <nav id="desktop-sidebar-content" className="sidebar-content" aria-label="主导航" hidden={collapsed}>
+      <div className="sg-brand-row">
+        <SageBrandLogo width={112} height={49} />
+      </div>
       <div className="mode-tabs" aria-label="任务模式">
-        <button className={page !== '通用' ? 'active' : ''} aria-pressed={page !== '通用'} onClick={() => navigate('新任务')}><Icon name="code" size={14} />编程</button>
-        <button className={page === '通用' ? 'active' : ''} aria-pressed={page === '通用'} onClick={() => navigate('通用')}><Icon name="globe" size={14} />通用</button>
+        <button className={page !== '通用' ? 'active' : ''} aria-pressed={page !== '通用'} onClick={() => navigate('新任务')}><Icon name="code" size={15} />编程</button>
+        <button className={page === '通用' ? 'active' : ''} aria-pressed={page === '通用'} onClick={() => navigate('通用')}><Icon name="globe" size={15} />通用</button>
       </div>
       <div className="sidebar-primary">
-        <button className="sidebar-row new-task" aria-label="新任务" aria-current={page === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="plus" />新任务</button>
+        <button className={`sidebar-row new-task ${page === '新任务' ? 'active' : ''}`} aria-label="新任务" aria-current={page === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务</button>
         <button type="button" ref={searchTrigger} className={`sidebar-row ${page === '搜索' ? 'active' : ''}`} aria-label="搜索"
           aria-current={page === '搜索' ? 'page' : undefined} onClick={() => navigate('搜索')}><Icon name="search" />搜索</button>
         <div className="sidebar-label">工作区<button className="icon-button" aria-label="新建工作区" onClick={() => navigate('工作区')}><Icon name="plus" /></button></div>
@@ -1449,8 +1508,12 @@ function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], b
   readonly onSelectWorkspace?: (workspaceId: string) => void
 }): ReactNode {
   const [tab, setTab] = useState<'会话' | 'Credits'>('会话')
+  const featuredColleagues: readonly ExpertRecord[] = EXPERT_REGISTRY.experts.slice(0, 3)
   return <div className="welcome-content">
-    <div className="welcome-heading"><TreeStamp /></div>
+    <div className="welcome-heading">
+      <TreeStamp />
+      <p className="sg-task-kicker">与数字同事一起，把事情推进。描述目标，补充资料，让每一次交办有清晰的起点。</p>
+    </div>
     <div className="workspace-summary" aria-label={workspace.bound ? '当前绑定的workspace' : '工作区状态未知'}>
       <span className="workspace-mark"><Icon name="folder" size={14} /></span>
       {workspace.bound
@@ -1475,10 +1538,28 @@ function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], b
       <div className="activity-caption"><span>从一个想法，开始新的探索</span><span>数据接入后自动显示</span></div>
     </section>
     <div className="welcome-prompts">
-      <button onClick={() => suggest('帮我梳理一个想法')}><Icon name="chat" size={14} />帮我梳理一个想法</button>
-      <button onClick={() => suggest('制作一个小工具')}><Icon name="code" size={14} />制作一个小工具</button>
-      <button onClick={() => navigate('自动化')}><Icon name="clock" size={14} />安排一项自动化</button>
+      <button onClick={() => suggest('帮我梳理一个想法')}><Icon name="chat" size={15} />帮我梳理一个想法</button>
+      <button onClick={() => suggest('制作一个小工具')}><Icon name="code" size={15} />制作一个小工具</button>
+      <button onClick={() => navigate('自动化')}><Icon name="clock" size={15} />安排一项自动化</button>
     </div>
+    <section className="sg-recent-colleagues" aria-label="从熟悉的同事开始">
+      <div className="sg-recent-colleagues-head">
+        <h2>从熟悉的同事开始</h2>
+        <button type="button" className="text-button" aria-label="查看全部专家" onClick={() => navigate('专家')}>全部专家 <Icon name="right" size={13} /></button>
+      </div>
+      <div className="sg-recent-colleagues-grid">
+        {featuredColleagues.map((colleague) => <button key={colleague.id} type="button" className="sg-colleague-card"
+          aria-label={`交办给 ${colleague.alias}（${colleague.title}）`}
+          onClick={() => suggest(buildExpertAssignmentPrompt(colleague))}>
+          <img className="sg-avatar sg-avatar--48" src={colleague.avatar} alt={colleague.alias} width={48} height={48} />
+          <span>
+            <strong>{colleague.alias}</strong>
+            <small>{colleague.title}</small>
+          </span>
+          <Icon name="right" size={14} />
+        </button>)}
+      </div>
+    </section>
   </div>
 }
 
@@ -2255,7 +2336,11 @@ export function DesktopPage({
               onSuggest={suggest}
               {...archive} />)
           : page === '专家'
-            ? <ExpertsPage />
+            ? <ExpertsPage onStartChat={(expert, promptText) => {
+              changeDraft(promptText)
+              setNotice(`已选择专家「${expert.alias}（${expert.title}）」，交办目标已填入草稿，确认后可发送。`)
+              setPage('新任务')
+            }} />
           : page === '扩展'
             ? <ExtensionsPage controller={extensionsController} />
           : page === '知识中心'

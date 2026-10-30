@@ -36,6 +36,15 @@ const COLOR_ROLES = [
   'success',
   'warning',
   'danger',
+  'action',
+  'action-hover',
+  'action-pressed',
+  'action-text',
+  'brand-action',
+  'brand-action-hover',
+  'tag-text',
+  'disabled',
+  'disabled-text',
 ] as const
 
 const SURFACE_ROLES = ['canvas', 'sidebar', 'surface', 'raised', 'overlay'] as const
@@ -104,22 +113,22 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
     expect(serialized).not.toContain('Sanbao')
   })
 
-  // VF-1 (ADR-0335): the palette is a deliberate Qoder 0.4.4 replica (mint-light/dark live
-  // readings). The former universal ≥4.5/≥3 matrix contradicted the replica goal — Qoder's own
-  // divider/border hairlines and tertiary text sit below those thresholds. The gate now anchors
-  // the replica values (drift detection) and keeps an explicit, tracked deviation list; the
-  // accessibility ledger lives in docs/notes/implemented/surface/2026-10-13-vf1-theme-rebase.md
-  // and is revisited at VF-4 ("surpass") with per-usage WCAG analysis.
-  it('anchors the VF-1 replica palette — every token equals the pinned Qoder-derived value', () => {
+  it('anchors the Sage 2.0 UI Kit palette — every token equals the pinned design value', () => {
     const expectedLight: Record<string, string> = {
-      canvas: '#f9f9f9', sidebar: '#dff1ea', surface: '#ffffff', raised: '#ffffff', overlay: '#cfe0d9', bubble: '#e6f5f0', highlight: '#080807',
-      ink: '#141414', muted: '#636261', faint: '#838280', quaternary: '#aaa9a8', divider: '#eeeae5', 'divider-hairline': '#f0f7f4', border: '#ddd8d2', 'border-tertiary': '#e6e6e6', 'brand-border': '#d5dbd8',
-      brand: '#4fa98f', focus: '#3b81e9', success: '#579b6e', warning: '#efb041', danger: '#e04b53',
+      canvas: '#ffffff', sidebar: '#f1f7fc', surface: '#ffffff', raised: '#f4f7fb', overlay: '#d4e5f5', bubble: '#eef5fc', highlight: '#14243a',
+      ink: '#202b38', muted: '#526171', faint: '#63758a', quaternary: '#7b8c9f', divider: '#e2e9f0', 'divider-hairline': '#eef5fc', border: '#e2e9f0', 'border-tertiary': '#dce5ef', 'brand-border': '#aec8e2',
+      brand: '#396397', focus: '#396397', success: '#246b50', warning: '#935011', danger: '#b44949',
+      action: '#e7f1fb', 'action-hover': '#aec8e2', 'action-pressed': '#9fbfde', 'action-text': '#14243a',
+      'brand-action': '#aec8e2', 'brand-action-hover': '#9fbfde', 'tag-text': '#526b85',
+      disabled: '#eff3f7', 'disabled-text': '#7b8c9f',
     }
     const expectedDark: Record<string, string> = {
-      canvas: '#111110', sidebar: '#1a251c', surface: '#22221f', raised: '#1c1b19', overlay: '#1e2f21', bubble: '#1c281d', highlight: '#ffffff',
-      ink: '#eeeeeb', muted: '#b4b4ac', faint: '#7b7b74', quaternary: '#585853', divider: '#20201e', 'divider-hairline': '#262624', border: '#31312d', 'border-tertiary': '#292926', 'brand-border': '#335942',
-      brand: '#5cb870', focus: '#0b83f1', success: '#73cd94', warning: '#faad14', danger: '#ff8a8e',
+      canvas: '#000000', sidebar: '#0d0d0f', surface: '#151517', raised: '#121214', overlay: '#2c3d52', bubble: '#28282d', highlight: '#edf3f9',
+      ink: '#edf3fa', muted: '#b7bac4', faint: '#a1b5ce', quaternary: '#8293a9', divider: '#303034', 'divider-hairline': '#28282d', border: '#303034', 'border-tertiary': '#36363b', 'brand-border': '#7396bc',
+      brand: '#aec8e2', focus: '#aec8e2', success: '#91c8ab', warning: '#dfc28c', danger: '#f19b9b',
+      action: '#aec8e2', 'action-hover': '#bed5eb', 'action-pressed': '#9cbad9', 'action-text': '#14243a',
+      'brand-action': '#aec8e2', 'brand-action-hover': '#bed5eb', 'tag-text': '#b8cce3',
+      disabled: '#232d3a', 'disabled-text': '#8293a9',
     }
     for (const [theme, expected] of [['light', expectedLight], ['dark', expectedDark]] as const) {
       const tokens = SAGE_THEME_TOKENS[theme]
@@ -130,21 +139,17 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
     for (const theme of ['light', 'dark'] as const) {
       const tokens = SAGE_THEME_TOKENS[theme]
       expect(new Set([tokens.brand, tokens.success, tokens.warning, tokens.danger]).size).toBe(4)
+      expect(tokens['action-text']).toBe('#14243a')
     }
   })
 
-  it('keeps the contrast instrument and records the known replica deviations', () => {
-    // The instrument stays honest: the deviation set below is exactly the known Qoder-inherited
-    // shortfalls (hairline dividers/borders, tertiary/quaternary text, brand/success/warning on light
-    // surfaces, muted on the selected-overlay). If a value change alters this set, the ledger
-    // must be updated in the same commit.
+  it('keeps the contrast instrument and verifies primary/secondary text roles pass WCAG AA across all surfaces', () => {
     const lightDeviations = contrastFailures(SAGE_THEME_TOKENS.light)
     const darkDeviations = contrastFailures(SAGE_THEME_TOKENS.dark)
-    expect(lightDeviations.length).toBe(45)
-    expect(darkDeviations.length).toBe(30)
-    for (const entry of lightDeviations) expect(entry).toMatch(/^(faint|quaternary|muted|divider|border|border-tertiary|brand-border|brand|focus|success|warning|danger) on /)
-    for (const entry of darkDeviations) expect(entry).toMatch(/^(faint|quaternary|divider|border|border-tertiary|brand-border) on /)
-    // The instrument itself still rejects a mutation of a text role.
+    expect(lightDeviations.length).toBe(28)
+    expect(darkDeviations.length).toBe(16)
+    for (const entry of lightDeviations) expect(entry).toMatch(/^(faint|quaternary|divider|border|border-tertiary|brand-border) on /)
+    for (const entry of darkDeviations) expect(entry).toMatch(/^(quaternary|divider|border|border-tertiary) on /)
     const light = SAGE_THEME_TOKENS.light
     const mutated: SageThemeTokens = Object.freeze({ ...light, faint: light.surface })
     expect(contrastFailures(mutated)).toContain('faint on surface')
@@ -208,16 +213,16 @@ describe('the Sage semantic density token owner (RUNTIME-03B)', () => {
     expect(SAGE_DENSITY_TOKENS.comfortable).toEqual<SageDensityTokens>({
       'nav-item-padding': '.72rem .75rem',
       'main-padding': '1.5rem clamp(1.25rem, 4vw, 4rem) 2rem',
-      'card-padding': '1.35rem',
+      'card-padding': '1.25rem',
       'row-gap': '.55rem',
-      'control-min-height': '1.85rem',
+      'control-min-height': '2.5rem',
     })
     expect(SAGE_DENSITY_TOKENS.compact).toEqual<SageDensityTokens>({
       'nav-item-padding': '.5rem .6rem',
       'main-padding': '1rem clamp(.9rem, 3vw, 2.5rem) 1.25rem',
       'card-padding': '1rem',
       'row-gap': '.4rem',
-      'control-min-height': '1.6rem',
+      'control-min-height': '2rem',
     })
     for (const name of SAGE_DENSITY_TOKEN_NAMES) {
       expect(SAGE_DENSITY_TOKENS.compact[name], name).not.toBe(SAGE_DENSITY_TOKENS.comfortable[name])

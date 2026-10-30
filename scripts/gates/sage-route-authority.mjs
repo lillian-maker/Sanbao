@@ -1502,7 +1502,7 @@ function sessionPromptTurnCloseViolations(input) {
   }
   // The closure runner: kind taxonomy, honest left-open, idempotent append, domain-authored.
   if (!closeText.includes("const SUCCESS_KINDS = new Set(['completed'])")
-    || !closeText.includes("const FAILURE_KINDS = new Set(['error', 'max-tokens', 'aborted'])")) {
+    || !closeText.includes("const FAILURE_KINDS = new Set(['error', 'max-tokens', 'aborted', 'interrupted'])")) {
     violations.push('the closure taxonomy must keep completed light and error kinds as failures')
   }
   if (!closeText.includes('succeedAttempt(readMatter.matter, {')

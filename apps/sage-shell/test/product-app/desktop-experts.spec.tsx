@@ -15,11 +15,11 @@ afterEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = originalActEnvironment
 })
 
-function mount() {
+function mount(props: Parameters<typeof ExpertsPage>[0] = {}) {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
-  act(() => { root.render(createElement(ExpertsPage)) })
+  act(() => { root.render(createElement(ExpertsPage, props)) })
   cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
   return container
 }
@@ -40,8 +40,8 @@ function typeInto(input: HTMLInputElement, value: string): void {
   act(() => { input.dispatchEvent(new Event('input', { bubbles: true })) })
 }
 
-describe('EP-1 expert design catalogue', () => {
-  it('renders 3 management identities and 50 job designs with same-origin avatars', () => {
+describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
+  it('renders 3 management identities and 50 job designs with 88x88 same-origin avatars and role-first layout', () => {
     const container = mount()
     expect(container.querySelector('[aria-label="专家"]')).not.toBeNull()
     expect(container.querySelectorAll('.expert-card')).toHaveLength(53)
@@ -49,7 +49,7 @@ describe('EP-1 expert design catalogue', () => {
     expect(container.querySelectorAll('.expert-card[data-role-kind="AGT"]')).toHaveLength(50)
     expect(container.textContent).toContain('内置专家 53')
     expect(container.textContent).toContain('设计目录')
-    expect(container.textContent).toContain('天時')
+    expect(container.textContent).toContain('天时')
     expect(container.textContent).toContain('管理身份 · 首席执行官 CEO')
     expect(container.textContent).toContain('衡远')
     expect(container.textContent).toContain('岗位专家 · 经营目标与资源统筹')
@@ -75,6 +75,7 @@ describe('EP-1 expert design catalogue', () => {
   it('combines case-insensitive search with the active filter and supports empty-state recovery', () => {
     const container = mount()
     const search = container.querySelector<HTMLInputElement>('input[aria-label="搜索专家"]')!
+    expect(search.getAttribute('placeholder')).toBe('搜索名称、岗位或使命')
     typeInto(search, '衡远')
     expect(container.querySelectorAll('.expert-card')).toHaveLength(1)
     expect(container.querySelector('.expert-card')?.textContent).toContain('衡远')
@@ -85,29 +86,57 @@ describe('EP-1 expert design catalogue', () => {
     expect(container.textContent).toContain('没有匹配的专家')
     click(button(container, '清空搜索'))
     expect(search.value).toBe('')
-    expect(container.querySelectorAll('.expert-card')).toHaveLength(3)
-    click(button(container, '全部 53'))
     expect(container.querySelectorAll('.expert-card')).toHaveLength(53)
   })
 
-  it('keeps new-expert and conversation controls disabled and explains the unavailable capability', () => {
+  it('opens the anchored 新建专家 popover and opens the employee profile view on avatar click', () => {
+    const container = mount()
+    const create = button(container, '新建专家')
+    expect(create.getAttribute('aria-expanded')).toBe('false')
+    click(create)
+    expect(create.getAttribute('aria-expanded')).toBe('true')
+    const notice = container.querySelector('#expert-create-notice')
+    expect(notice?.textContent).toContain('暂未开放')
+    expect(notice?.textContent).toContain('可先与内置专家对话。')
+    click(create)
+    expect(container.querySelector('#expert-create-notice')).toBeNull()
+
+    // Click avatar to open profile view
+    click(button(container, '查看天时资料'))
+    expect(container.querySelector('.sg-profile-hero')).not.toBeNull()
+    expect(container.textContent).toContain('员工资料')
+    expect(container.textContent).toContain('负责事项')
+    expect(container.textContent).toContain('工作方式')
+    expect(container.textContent).toContain('交办示例')
+    click(button(container, '返回专家目录'))
+    expect(container.querySelectorAll('.expert-card')).toHaveLength(53)
+  })
+
+  it('keeps conversation controls disabled when onStartChat is omitted, and invokes onStartChat when wired (Option B)', () => {
     const fetch = vi.spyOn(globalThis, 'fetch')
     const storage = vi.spyOn(Storage.prototype, 'setItem')
     const container = mount()
     expect(container.querySelector('.expert-create-card')).not.toBeNull()
-    const create = button(container, '新建专家')
-    expect(create.disabled).toBe(true)
-    const conversations = Array.from(container.querySelectorAll<HTMLButtonElement>('.expert-card button'))
+    const conversations = Array.from(container.querySelectorAll<HTMLButtonElement>('.expert-card .expert-actions button'))
     expect(conversations).toHaveLength(53)
     expect(conversations.every(item => item.disabled)).toBe(true)
     const reason = container.querySelector('#expert-catalogue-note')
     expect(reason?.textContent).toContain('暂不支持新建或对话')
-    for (const control of [create, ...conversations]) {
+    for (const control of conversations) {
       expect(control.getAttribute('aria-describedby')).toBe('expert-catalogue-note')
       click(control)
     }
     expect(fetch).not.toHaveBeenCalled()
     expect(storage).not.toHaveBeenCalled()
-    expect(container.querySelectorAll('.expert-card')).toHaveLength(53)
+
+    // Option B: wired onStartChat callback
+    const onStartChat = vi.fn()
+    const wiredContainer = mount({ onStartChat })
+    const wiredChatBtn = button(wiredContainer, '与 天时 对话')
+    expect(wiredChatBtn.disabled).toBe(false)
+    click(wiredChatBtn)
+    expect(onStartChat).toHaveBeenCalledTimes(1)
+    expect(onStartChat.mock.calls[0]?.[0]?.alias).toBe('天时')
+    expect(onStartChat.mock.calls[0]?.[1]).toContain('首席执行官 CEO（天时）')
   })
 })

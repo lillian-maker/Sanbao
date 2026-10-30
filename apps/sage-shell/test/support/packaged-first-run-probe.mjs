@@ -112,6 +112,11 @@ const evidence = {
     lastResponseAt: null,
     reason: 'not-observed',
   },
+  /** Every `/.sage/*` route the driver observed over CDP in this run, keyed by `METHOD path`.
+   *  The stream block above stays a narrow, named reading; this is the broad observation a
+   *  multi-row evidence document needs (ADR-0427 D2). A plain object, not a Map: the whole
+   *  evidence tree is written with JSON.stringify, which turns a Map into `{}` silently. */
+  routeReadings: { routes: {} },
   bootstrap: null,
   steps: { adopt: null, draft: null, link: null, select: null, send: null, attempt: null, history: null },
   /** B1: the two matrix rows this driver closes — real DOM readings, not route echoes. */
@@ -915,29 +920,54 @@ async function main() {
   evidence.artifact = readArtifactBinding()
   if (evidence.launch.pid === null) startApp()
   const page = await waitForPage(READY_TIMEOUT_MS)
+  // requestId -> `METHOD /path` for the routes we care about. `Network.responseReceived` carries
+  // no request method on every CDP build, so the response half resolves its key from the request
+  // half instead of re-reading it off the event.
+  const pendingRoutes = new Map()
   const client = await connect(page.webSocketDebuggerUrl, (message) => {
-    const url = message.method === 'Network.requestWillBeSent'
-      ? message.params?.request?.url
-      : message.method === 'Network.responseReceived'
-        ? message.params?.response?.url
-        : undefined
-    if (typeof url !== 'string') return
-    let pathname
-    try { pathname = new URL(url).pathname } catch { return }
-    if (pathname !== '/.sage/session/stream') return
-    if (message.method === 'Network.requestWillBeSent') {
+    const isRequest = message.method === 'Network.requestWillBeSent'
+    if (!isRequest && message.method !== 'Network.responseReceived') return
+    const requestId = message.params?.requestId
+    if (typeof requestId !== 'string') return
+    const routes = evidence.routeReadings.routes
+    if (isRequest) {
+      const url = message.params?.request?.url
+      const method = message.params?.request?.method
+      if (typeof url !== 'string' || typeof method !== 'string') return
+      let pathname
+      try { pathname = new URL(url).pathname } catch { return }
+      // Every /.sage/* route is recorded, not just the stream. A reading that only watches one
+      // route cannot support a row whose routeRefs name another — that gap is exactly what let 16
+      // rows cite a stream reading for GET /.sage/state rows (ADR-0427 D2).
+      if (!pathname.startsWith('/.sage/')) return
+      const key = `${method} ${pathname}`
+      pendingRoutes.set(requestId, key)
       const at = new Date().toISOString()
-      evidence.stream.requests += 1
-      if (evidence.stream.firstRequestAt === null) evidence.stream.firstRequestAt = at
+      const seen = routes[key]
+      if (seen === undefined) routes[key] = { requests: 1, responses: 0, firstRequestAt: at, statuses: [] }
+      else seen.requests += 1
+      if (pathname === '/.sage/session/stream') {
+        evidence.stream.requests += 1
+        if (evidence.stream.firstRequestAt === null) evidence.stream.firstRequestAt = at
+      }
       return
     }
+    const key = pendingRoutes.get(requestId)
+    if (key === undefined) return
+    pendingRoutes.delete(requestId)
     const at = new Date().toISOString()
+    const seen = routes[key] ?? { requests: 1, responses: 0, firstRequestAt: at, statuses: [] }
+    seen.responses += 1
+    const status = typeof message.params?.response?.status === 'number' ? message.params.response.status : null
+    if (status !== null && !seen.statuses.includes(status)) seen.statuses.push(status)
+    routes[key] = seen
+    if (!key.endsWith(' /.sage/session/stream')) return
     evidence.stream.observed = true
     evidence.stream.reason = null
     if (evidence.stream.firstResponseAt === null) evidence.stream.firstResponseAt = at
     evidence.stream.lastResponseAt = at
     evidence.stream.responses.push({
-      status: typeof message.params?.response?.status === 'number' ? message.params.response.status : null,
+      status,
       mimeType: typeof message.params?.response?.mimeType === 'string' ? message.params.response.mimeType : null,
       at,
     })

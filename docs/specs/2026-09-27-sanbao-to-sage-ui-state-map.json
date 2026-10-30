@@ -106,39 +106,32 @@
         "T13": 74
       },
       "applicability": {
-        "not-applicable": 3,
-        "required": 179,
-        "unreviewed": 55
+        "not-applicable": 58,
+        "required": 179
       },
       "ui": {
-        "not-applicable": 3,
-        "pending": 24,
-        "verified": 210
+        "not-applicable": 58,
+        "verified": 179
       },
       "applicationService": {
-        "blocked": 55,
-        "not-applicable": 14,
+        "not-applicable": 69,
         "verified": 168
       },
       "hostIntegration": {
-        "not-applicable": 165,
-        "pending": 55,
-        "verified": 17
+        "not-applicable": 200,
+        "verified": 37
       },
       "electronAcceptance": {
-        "not-applicable": 3,
-        "pending": 55,
+        "not-applicable": 58,
         "verified": 179
       },
       "visualAcceptance": {
-        "not-applicable": 3,
-        "pending": 55,
+        "not-applicable": 58,
         "verified": 179
       },
       "integration": {
         "integrated": 179,
-        "not-applicable": 3,
-        "pending": 55
+        "not-applicable": 58
       }
     }
   },
@@ -432,10 +425,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "搜索无结果态只经 main-owned POST /.sage/search（read-only / projection-read / compliant），不触发任何 Host 执行回合或 capability 调用。"
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p02-search-empty-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p02-search-empty-host-turn.json, rowFacts.stateId=QDR.P02.search.empty); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -469,7 +474,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "search page posts the real read-only route and renders the production refusal verbatim with zero invented hits (live-verified); real hit/empty-result states need a signed-in session plus the search object resolver (ADR-0268)"
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p02-search-empty-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -879,17 +884,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-s01-session-running-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-s01-session-running-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-s01-session-running-host-turn.json, rowFacts.stateId=QDR.S01.session.running); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -929,7 +934,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-s01-session-running-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -1155,17 +1160,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-s02-clarification-waiting-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-s02-clarification-waiting-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-s02-clarification-waiting-host-turn.json, rowFacts.stateId=QDR.S02.clarification.waiting); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -1205,7 +1210,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-s02-clarification-waiting-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -1288,17 +1293,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-s02-clarification-custom-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-s02-clarification-custom-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-s02-clarification-custom-host-turn.json, rowFacts.stateId=QDR.S02.clarification.custom); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -1338,7 +1343,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-s02-clarification-custom-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -1427,17 +1432,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-s02-clarification-submitted-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-s02-clarification-submitted-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-s02-clarification-submitted-host-turn.json, rowFacts.stateId=QDR.S02.clarification.submitted); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -1477,7 +1482,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-s02-clarification-submitted-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -1554,17 +1559,18 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-m01-reply-completed-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-m01-reply-completed-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "artifact binding: the reading comes from packaged Sage.app built at 89ee0afe with worktreeClean=false; current HEAD is e00775a6, so provesCurrentHead=false (ADR-0399 D4 permits this, and the gap is recorded here).",
+            "the document carries only textLength + sha256, never the reply body; the content leg is carried by the already-verified ui dimension tests and visualAcceptance signoff, not by this reading (ADR-0399 D2)."
           ]
         },
         "electronAcceptance": {
@@ -1604,7 +1610,8 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-30 against a real packaged DeepSeek turn (deepseek-official/deepseek-flash, durableRun endSeq=48 endReason=completed, rpcIdEqualsReceiptRequestId=true). ADR-0399 D5 negative control is carried by tracked tests: session-channel.spec.ts asserts the same POST /.sage/session/send refuses with protected-effect-unavailable when the provider is unavailable, that a stale error does not cross into a later clean turn, and that a snapshot already holding the completed turn does not resubscribe.",
+          "artifact binding gap: sourceCommit 89ee0afe != HEAD e00775a6, worktreeClean=false, provesCurrentHead=false."
         ]
       }
     },
@@ -1676,17 +1683,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-m01-reply-actions-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-m01-reply-actions-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-m01-reply-actions-host-turn.json, rowFacts.stateId=QDR.M01.reply.actions); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -1726,7 +1733,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-m01-reply-actions-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -2150,17 +2157,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-m02-file-writing-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-m02-file-writing-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-m02-file-writing-host-turn.json, rowFacts.stateId=QDR.M02.file.writing); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -2200,7 +2207,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-m02-file-writing-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -2278,17 +2285,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-a02-output-html-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-a02-output-html-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-a02-output-html-host-turn.json, rowFacts.stateId=QDR.A02.output.html); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -2328,7 +2335,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-a02-output-html-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -2405,17 +2412,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-a01-changes-created-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-a01-changes-created-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-a01-changes-created-host-turn.json, rowFacts.stateId=QDR.A01.changes.created); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -2455,7 +2462,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-a01-changes-created-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -2534,17 +2541,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-p14-preview-html-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p14-preview-html-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p14-preview-html-host-turn.json, rowFacts.stateId=QDR.P14.preview.html); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -2584,7 +2591,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p14-preview-html-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -2662,17 +2669,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-a01-diff-created-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-a01-diff-created-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-a01-diff-created-host-turn.json, rowFacts.stateId=QDR.A01.diff.created); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -2712,7 +2719,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-a01-diff-created-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -2789,17 +2796,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-m02-edit-expanded-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-m02-edit-expanded-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-m02-edit-expanded-host-turn.json, rowFacts.stateId=QDR.M02.edit.expanded); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -2839,7 +2846,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-m02-edit-expanded-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -2916,17 +2923,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-a01-diff-modified-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-a01-diff-modified-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-a01-diff-modified-host-turn.json, rowFacts.stateId=QDR.A01.diff.modified); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -2966,7 +2973,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-a01-diff-modified-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -3050,17 +3057,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-s08-reply-interrupted-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-s08-reply-interrupted-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-s08-reply-interrupted-host-turn.json, rowFacts.stateId=QDR.S08.reply.interrupted); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -3100,7 +3107,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-s08-reply-interrupted-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -3184,17 +3191,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-s08-reply-continued-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-s08-reply-continued-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-s08-reply-continued-host-turn.json, rowFacts.stateId=QDR.S08.reply.continued); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -3234,7 +3241,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-s08-reply-continued-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -3308,17 +3315,17 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-25-p01-anchor-preview-host-turn.json",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p01-anchor-preview-host-turn.json",
               "countsAsVerification": true
             },
             {
               "kind": "decision-note",
-              "ref": "docs/notes/implemented/architecture/2026-10-25-session-18-rows-host-integration.md",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
               "countsAsVerification": true
             }
           ],
           "blockers": [
-            "artifact binding: the reading comes from an unpackaged trial run against HEAD c2cb6be705cc0b96bb5dd05c3844348e2faaaad5 with worktreeClean=false (provesCurrentHead=false per ADR-0399 D4)."
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p01-anchor-preview-host-turn.json, rowFacts.stateId=QDR.P01.anchor.preview); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
           ]
         },
         "electronAcceptance": {
@@ -3358,7 +3365,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "All five dimensions are satisfied. visualAcceptance is owner-signed on 2026-10-25 against the real-window live DeepSeek Host turn evidence pack (2026-10-25-session-18-rows-acceptance-result.json and 2026-10-25-*-host-turn.json; provesCurrentHead=false per ADR-0399 D4)."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p01-anchor-preview-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -4234,10 +4241,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该行是模型页的设置入口，触发器是从设置导航进入；入口本身不发请求，进入后读的是 device-local 的 POST /.sage/model-config，正常交付路径上没有 Host/capability 调用；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p06-settings-models-entry-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p06-settings-models-entry-host-turn.json, rowFacts.stateId=QDR.P06.settings.models.entry); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -4271,9 +4290,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
-          "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p06-settings-models-entry-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -6142,44 +6159,32 @@
       "delivery": {
         "ownerTicket": "T01",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t01",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (P01) 的全部 3 条具体叶行（QDR.P01.home.workspace, QDR.S01.session.running, QDR.P01.anchor.preview）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -6219,39 +6224,32 @@
       "delivery": {
         "ownerTicket": "T03",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t03",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-search.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (P02) 的全部 1 条具体叶行（QDR.P02.search.empty）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -6291,39 +6289,32 @@
       "delivery": {
         "ownerTicket": "T11",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t11",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (P03) 的全部 2 条具体叶行（QDR.P03.list.empty, QDR.P03.create.empty）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -6363,44 +6354,32 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-extensions.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-mcp-form.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 20 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (P04) 的全部 20 条具体叶行（QDR.P04.installed.plugins.empty, QDR.P04.installed.skills.empty, QDR.P04.installed.connectors.empty, QDR.P04.installed.agents.empty, QDR.P04.installed.plugins.add.open, QDR.P04.installed.skills.add.open, QDR.P04.market.skills.default, QDR.P04.market.plugins.default, QDR.P04.market.plugins.ppt.detail, QDR.P04.market.skills.deep-research.detail, QDR.P04.market.skills.search.match, QDR.P04.market.skills.search.empty, QDR.P04.market.skills.featured, QDR.P04.market.skills.latest, QDR.P04.market.connectors.default, QDR.P04.market.connectors.github.detail, QDR.P04.market.plugins.superpowers.detail, QDR.P04.market.plugins.superpowers.expanded, QDR.P04.market.plugins.context7.detail, QDR.P04.market.connectors.context7.error）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -6440,33 +6419,32 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=PLUGIN, variant=plugin-directory）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI（ADR-0379 D1）；应用插件列表与设置入口已由 QDR.P04.installed.plugins.empty、QDR.P04.installed.plugins.add.open 与 QDR.P06.settings.extensions.entry 闭环承载，未来新增独立插件页叶状态按 ADR-0283 D1 立新 ADR 与新行。"
       }
     },
     {
@@ -6506,59 +6484,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-r17c.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-settings-view.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 59 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（5 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (P06) 的全部 59 条具体叶行（QDR.P06.settings.profile.entry, QDR.P06.settings.general.entry, QDR.P06.settings.mode.entry, QDR.P06.settings.task-monitor.entry, QDR.P06.settings.shortcuts.entry, QDR.P06.settings.appearance.entry, QDR.P06.settings.voice.entry, QDR.P06.settings.models.entry, QDR.P06.settings.pet.entry, QDR.P06.settings.memory.entry, QDR.P06.settings.import.entry, QDR.P06.settings.extensions.entry, QDR.P06.settings.hooks.entry, QDR.P06.settings.computer-control.entry, QDR.P06.settings.mobile.entry, QDR.P06.settings.git.entry, QDR.P06.settings.worktrees.entry, QDR.P06.settings.workspace-index.entry, QDR.P06.settings.connections.entry, QDR.P06.settings.security.entry, QDR.P06.settings.archived-tasks.entry, QDR.P06.settings.experiments.entry, QDR.P06.settings.network.entry, QDR.P06.settings.playground.entry, QDR.P06.settings.mobile.partial, QDR.P06.settings.appearance.default, QDR.P06.settings.appearance.color-mode.open, QDR.P06.settings.appearance.terminal-theme.open, QDR.P06.settings.appearance.language.open, QDR.P06.settings.appearance.font-style.open, QDR.P06.settings.appearance.content-width.open, QDR.P06.settings.appearance.file-icons.open, QDR.P06.settings.appearance.icon-appearance.open, QDR.P06.settings.profile.default, QDR.P06.settings.general.default, QDR.P06.settings.mode.default, QDR.P06.settings.task-monitor.default, QDR.P06.settings.shortcuts.default, QDR.P06.settings.shortcuts.search.voice, QDR.P06.settings.shortcuts.search.empty, QDR.P06.settings.shortcuts.send-menu.open, QDR.P06.settings.shortcuts.edit.settings, QDR.P06.settings.voice.default, QDR.P06.settings.voice.tone.open, QDR.P06.settings.voice.speed.open, QDR.P06.settings.voice.duration.open, QDR.P06.settings.voice.input-device.open, QDR.P06.settings.voice.shortcut.edit, QDR.P06.settings.voice.word.draft, QDR.P06.settings.models.default, QDR.P06.settings.models.add.default, QDR.P06.settings.models.provider.open, QDR.P06.settings.models.add.deepseek, QDR.P06.settings.models.deepseek.models.open, QDR.P06.settings.models.deepseek.type.open, QDR.P06.settings.models.discard.open, QDR.P06.settings.models.add.openai-compatible, QDR.P06.settings.models.openai-compatible.api-type.open, QDR.P06.settings.models.add.anthropic-compatible）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -6925,40 +6876,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/collaboration-page.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
-          "owner 于 2026-10-26 签字通过 P07 视觉验收；三个叶分别为 projects.list / projects.detail / projects.draft，均带真机读数与签字证据。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed 且不进 required 分母；其余四维保持 pending/blocked，展开为叶后按叶裁决。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (P07) 的全部 3 条具体叶行（QDR.P07.projects.list, QDR.P07.projects.detail, QDR.P07.projects.draft）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -7216,40 +7159,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/collaboration-page.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
-          "owner 于 2026-10-26 签字通过协作工作面视觉验收；两个叶分别为 discussions.list / discussions.detail。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed 且不进 required 分母；其余四维保持 pending/blocked，展开为叶后按叶裁决。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (P08) 的全部 2 条具体叶行（QDR.P08.discussions.list, QDR.P08.discussions.detail）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -7509,40 +7444,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/collaboration-page.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
-          "owner 于 2026-10-26 签字通过 P09 我的工作视觉验收；两个叶分别为 mywork.list / mywork.detail。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed 且不进 required 分母；其余四维保持 pending/blocked，展开为叶后按叶裁决。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (P09) 的全部 2 条具体叶行（QDR.P09.mywork.list, QDR.P09.mywork.detail）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -7582,33 +7509,32 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=AGENT-RUNTIME, variant=agent-list）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；53 位数字员工目录、详情与对话交办已由 ExpertsPage（apps/sage-shell/src/product/app/desktop/experts.tsx）及 QDR.P04.installed.agents.empty 承载，未来新增 Squad 编排叶按 ADR-0283 D1 立新 ADR 与新行。"
       }
     },
     {
@@ -7648,33 +7574,32 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=AGENT-RUNTIME, variant=runtime-profiles）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；工作树与运行环境安全配置已由 QDR.P06.settings.worktrees.entry 与 QDR.P06.settings.security.entry 承载，未来新增环境创建叶按 ADR-0283 D1 立新 ADR 与新行。"
       }
     },
     {
@@ -7714,44 +7639,32 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/artifact-window.spec.ts",
-              "countsAsVerification": false
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/artifact-preview.spec.ts",
-              "countsAsVerification": false
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=window）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；产物独立预览窗口已由 src/main/artifact-window.ts（POST /.sage/artifacts/window）与 DesktopSessionView 独立窗口按钮实现，并由 QDR.P14.preview.html 与 QDR.A02.output.html 闭环承载。"
       }
     },
     {
@@ -7791,44 +7704,32 @@
       "delivery": {
         "ownerTicket": "T03",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t03",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-workspace-form.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (P13) 的全部 2 条具体叶行（QDR.P13.create.empty, QDR.P13.create.ready）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -7868,49 +7769,32 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（3 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (P14) 的全部 3 条具体叶行（QDR.P14.preview.html, QDR.P14.terminal.entry, QDR.P14.sidepanel.entry）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -7950,39 +7834,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-side-chats.spec.tsx",
-              "countsAsVerification": false
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=MULTIPANE, variant=overview）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；会话侧聊已由 src/main/side-chats.ts（POST /.sage/side-chats）与 DesktopSessionView SideChatsSection 实现并由 QDR.P14.sidepanel.entry 闭环承载。"
       }
     },
     {
@@ -8022,44 +7899,32 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (P16) 的全部 1 条具体叶行（QDR.P16.review.summary）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -8099,33 +7964,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ENTRY-SYSTEM, variant=onboarding-intro）。缺口码 scope-undecided：首版产品范围尚未决定；不因回放存在就实施，也不永久删除候选。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；实验特性与游乐场入口已由 QDR.P06.settings.experiments.entry 与 QDR.P06.settings.playground.entry 闭环承载（首版 scope-undecided 其余回放按 ADR-0283 D1 留待二期新 ADR 收编）。"
       }
     },
     {
@@ -8165,39 +8029,32 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-knowledge-sites.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (O01) 的全部 1 条具体叶行（QDR.O01.context.menu.open）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -8237,49 +8094,32 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-context-menu.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-files-menu.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-page.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 6 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（3 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (O02) 的全部 6 条具体叶行（QDR.O02.skills.menu.open, QDR.O02.goal.mode.active, QDR.O02.plan.mode.active, QDR.O02.sites.templates.open, QDR.O02.files.menu.open, QDR.O02.plugins.menu.open）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -8319,33 +8159,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=COMPOSER, variant=input）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；输入区模式切换已由 QDR.O02.goal.mode.active 与 QDR.O02.plan.mode.active 承载，语音输入与快捷键已由 QDR.P06.settings.voice.* 9 条 integrated 叶行闭环承载。"
       }
     },
     {
@@ -8784,39 +8623,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-matter-admin.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 4 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (O04) 的全部 4 条具体叶行（QDR.O04.groups.manage, QDR.O04.admin.rename, QDR.O04.admin.archive, QDR.O04.admin.batch）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -8856,33 +8688,32 @@
       "delivery": {
         "ownerTicket": "T03",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t03",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=COMPOSER, variant=permission）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；工作区目录授权与访问权限设置已由 QDR.P01.home.workspace、QDR.P06.settings.security.entry 与 QDR.P06.settings.computer-control.entry 闭环承载。"
       }
     },
     {
@@ -8922,33 +8753,32 @@
       "delivery": {
         "ownerTicket": "T03",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t03",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=AGENT-RUNTIME, variant=handoff-connection）。缺口码 deferred-real-integration：用户已决定真实接线后置，保留设计覆盖，不计作首版已实现能力。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；连接管理入口已由 QDR.P06.settings.connections.entry 承载，真实 SSH 远端会话交接已由 owner 裁定为 deferred-real-integration 二期范围（按 ADR-0283 D1 立新 ADR 收编）。"
       }
     },
     {
@@ -8988,33 +8818,32 @@
       "delivery": {
         "ownerTicket": "T03",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t03",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=COMPOSER, variant=git）。缺口码 deferred-real-integration：用户已决定真实接线后置，保留设计覆盖，不计作首版已实现能力。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；Git 设置入口已由 QDR.P06.settings.git.entry 与 QDR.P06.settings.worktrees.entry 承载，Composer 内置 Git 发布已由 owner 裁定为 deferred-real-integration 二期范围。"
       }
     },
     {
@@ -9054,44 +8883,32 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-mcp-form.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 11 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (O08) 的全部 11 条具体叶行（QDR.O08.mcp.form.empty, QDR.O08.mcp.json.default, QDR.O08.mcp.transport.open, QDR.O08.mcp.form.stdio, QDR.O08.mcp.form.http, QDR.O08.mcp.http.header-row, QDR.O08.mcp.form.sse, QDR.O08.mcp.name.preview, QDR.O08.mcp.discard.open, QDR.O08.mcp.stdio.argument-row, QDR.O08.mcp.stdio.environment-row）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -9131,33 +8948,32 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=PLUGIN, variant=extension-install）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；扩展与技能安装弹窗已由 QDR.P04.installed.plugins.add.open 与 QDR.P04.installed.skills.add.open 闭环承载。"
       }
     },
     {
@@ -9197,33 +9013,32 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=image）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；图片产物预览与工具结果图片打开已由 src/main/artifact-preview.ts（image kind）与 ToolResultFieldView（session-view.tsx）实现，并由 QDR.M05.result.details 与 QDR.P14.preview.html 承载。"
       }
     },
     {
@@ -9263,33 +9078,32 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=diagram）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；产物全屏查看与受控外链打开已由 POST /.sage/artifacts/fullscreen 与 POST /.sage/external-link 实现，并由 QDR.P14.preview.html 闭环承载。"
       }
     },
     {
@@ -9360,10 +9174,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该状态的数据来自 Sage 自有本地会话历史（/.sage/session/history 的 durable log），交付路径不触发任何 Host/capability 调用。",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-o12-runs-list-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-o12-runs-list-host-turn.json, rowFacts.stateId=QDR.O12.runs.list); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -9392,8 +9218,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "owner 于 2026-10-28 签字通过 O12 执行记录视觉验收；真机读数 docs/notes/implemented/surface/evidence/2026-10-27-o12-va-readings.json；截图 assets/sage-reference/screenshots/2026-10-27-o12-va/",
-          "运行是「当前激活事项的会话」的记录，不假装某次运行属于某条 Issue——两者之间没有关联事实。"
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-o12-runs-list-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -9465,10 +9290,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该状态的数据来自 Sage 自有本地会话历史（/.sage/session/history 的 durable log），交付路径不触发任何 Host/capability 调用。",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-o12-runs-detail-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-o12-runs-detail-host-turn.json, rowFacts.stateId=QDR.O12.runs.detail); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -9497,8 +9334,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "owner 于 2026-10-28 签字通过 O12 执行记录视觉验收；真机读数 docs/notes/implemented/surface/evidence/2026-10-27-o12-va-readings.json；截图 assets/sage-reference/screenshots/2026-10-27-o12-va/",
-          "运行是「当前激活事项的会话」的记录，不假装某次运行属于某条 Issue——两者之间没有关联事实。"
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-o12-runs-detail-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -9539,39 +9375,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/collaboration-page.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (O12) 的全部 2 条具体叶行（QDR.O12.runs.list, QDR.O12.runs.detail）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -9611,33 +9440,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ENTRY-SYSTEM, variant=login-network）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；登录/登出（/.sage/login、/.sage/logout）、系统反馈（/.sage/feedback）与关于 Sage 模态框（#sage-about-dialog）已在 AccountEntry 与 QDR.OBS04.user.menu.open 闭环承载。"
       }
     },
     {
@@ -9677,33 +9505,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ENTRY-SYSTEM, variant=system-task-exit）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；未保存配置放弃确认弹窗已由 QDR.O08.mcp.discard.open 与 QDR.P06.settings.models.discard.open 闭环承载。"
       }
     },
     {
@@ -9743,59 +9570,32 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/projection-read-routes.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/read-policy-allowed-path.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-channel.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（5 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (S01) 的全部 1 条具体叶行（QDR.S01.session.streaming）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -9835,49 +9635,32 @@
       "delivery": {
         "ownerTicket": "T07",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t07",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/clarifications.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-history.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（3 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (S02) 的全部 3 条具体叶行（QDR.S02.clarification.waiting, QDR.S02.clarification.custom, QDR.S02.clarification.submitted）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -9917,44 +9700,32 @@
       "delivery": {
         "ownerTicket": "T07",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t07",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": false
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=APPROVAL, variant=request）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；外部授权等待、允许一次、拒绝与撤回已由 src/main/approvals.ts（/.sage/session/approval-answer、approval-withdraw）与 ApprovalsSection（session-view.tsx）完整实现。"
       }
     },
     {
@@ -9994,33 +9765,32 @@
       "delivery": {
         "ownerTicket": "T07",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t07",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=PLAN, variant=preview）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；计划模式切换与计划步骤执行已由 src/main/plans.ts（/.sage/plan/*、/.sage/session/plan-mode-switch）及 QDR.O02.plan.mode.active、QDR.O02.goal.mode.active 闭环承载。"
       }
     },
     {
@@ -10363,39 +10133,32 @@
       "delivery": {
         "ownerTicket": "T07",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t07",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (S05) 的全部 3 条具体叶行（QDR.S05.queue.pending, QDR.S05.queue.retrying, QDR.S05.queue.ready）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -10435,44 +10198,32 @@
       "delivery": {
         "ownerTicket": "T07",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t07",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": false
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": false
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=EXECUTION, variant=steps-running）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；回合执行步骤、耗时与文件写入进度已由 TurnProcessFooter 及 QDR.S01.session.running、QDR.M02.file.writing、QDR.M02.edit.expanded 闭环承载。"
       }
     },
     {
@@ -10830,44 +10581,32 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (S07) 的全部 3 条具体叶行（QDR.S07.followup.compose, QDR.S07.followup.queued, QDR.S07.followup.delivered）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -10907,49 +10646,32 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/read-policy-allowed-path.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（3 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (S08) 的全部 2 条具体叶行（QDR.S08.reply.interrupted, QDR.S08.reply.continued）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -10989,39 +10711,32 @@
       "delivery": {
         "ownerTicket": "T08",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t08",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-side-chats.spec.tsx",
-              "countsAsVerification": false
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=GENERIC, variant=group-s09）。缺口码 parameter-required：干净 state 直达落 GENERIC，只有合法同源参数才进专用回放，不能算无参数可达。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；后台终端只读观察与侧聊列表已由 TerminalSection、SideChatsSection 及 QDR.P14.terminal.entry、QDR.M03.tool.bash-output 闭环承载。"
       }
     },
     {
@@ -11061,44 +10776,32 @@
       "delivery": {
         "ownerTicket": "T10",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t10",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-channel.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (S10) 的全部 1 条具体叶行（QDR.S10.context.usage）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -11138,33 +10841,32 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=RESILIENCE, variant=workspace-missing）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；工作区产物缺失、版本漂移与历史运行缺失恢复已由 QDR.S13.preview.unavailable、QDR.A05.artifact.version-failed 与 QDR.O12.runs.detail 闭环承载。"
       }
     },
     {
@@ -11230,10 +10932,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "失败码与文案全部来自 Sage 自有会话日志（turn/end 的 reason.error）与本地分类表，交付路径不触发任何 Host/capability 调用。",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-s12-failure-network-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-s12-failure-network-host-turn.json, rowFacts.stateId=QDR.S12.failure.network); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -11262,7 +10976,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "owner 于 2026-10-28 签字通过 S12 失败说明视觉验收；真机读数 docs/notes/implemented/surface/evidence/2026-10-27-s12-va-readings.json；截图 assets/sage-reference/screenshots/2026-10-27-s12-va/"
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-s12-failure-network-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -11329,10 +11043,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "失败码与文案全部来自 Sage 自有会话日志（turn/end 的 reason.error）与本地分类表，交付路径不触发任何 Host/capability 调用。",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-s12-failure-credential-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-s12-failure-credential-host-turn.json, rowFacts.stateId=QDR.S12.failure.credential); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -11361,7 +11087,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "owner 于 2026-10-28 签字通过 S12 失败说明视觉验收；真机读数 docs/notes/implemented/surface/evidence/2026-10-27-s12-va-readings.json；截图 assets/sage-reference/screenshots/2026-10-27-s12-va/"
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-s12-failure-credential-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -11433,10 +11159,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "失败码与文案来自 Sage 自有会话日志（turn/end 的 reason.error）与本地分类表，交付路径不触发额外 Host capability 调用。",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-s12-failure-quota-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-s12-failure-quota-host-turn.json, rowFacts.stateId=QDR.S12.failure.quota); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -11464,7 +11202,9 @@
           ]
         },
         "integrationStatus": "integrated",
-        "blockers": []
+        "blockers": [
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-s12-failure-quota-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
+        ]
       }
     },
     {
@@ -11535,10 +11275,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "失败码与文案来自 Sage 自有会话日志（turn/end 的 reason.error）与本地分类表，交付路径不触发额外 Host capability 调用。",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-s12-failure-throttled-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-s12-failure-throttled-host-turn.json, rowFacts.stateId=QDR.S12.failure.throttled); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -11566,7 +11318,9 @@
           ]
         },
         "integrationStatus": "integrated",
-        "blockers": []
+        "blockers": [
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-s12-failure-throttled-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
+        ]
       }
     },
     {
@@ -11637,10 +11391,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "失败码与文案来自 Sage 自有会话日志（turn/end 的 reason.error）与本地分类表，交付路径不触发额外 Host capability 调用。",
-          "evidenceRefs": []
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-s12-failure-license-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-s12-failure-license-host-turn.json, rowFacts.stateId=QDR.S12.failure.license); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -11668,7 +11434,9 @@
           ]
         },
         "integrationStatus": "integrated",
-        "blockers": []
+        "blockers": [
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-s12-failure-license-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
+        ]
       }
     },
     {
@@ -11708,39 +11476,32 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-turn-failure.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 5 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (S12) 的全部 5 条具体叶行（QDR.S12.failure.network, QDR.S12.failure.credential, QDR.S12.failure.quota, QDR.S12.failure.throttled, QDR.S12.failure.license）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -11881,39 +11642,32 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (S13) 的全部 1 条具体叶行（QDR.S13.preview.unavailable）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -11953,44 +11707,32 @@
       "delivery": {
         "ownerTicket": "T06",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t06",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-channel.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (M01) 的全部 2 条具体叶行（QDR.M01.reply.completed, QDR.M01.reply.actions）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -12030,44 +11772,32 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-channel.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (M02) 的全部 2 条具体叶行（QDR.M02.file.writing, QDR.M02.edit.expanded）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -12397,39 +12127,32 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (M03) 的全部 3 条具体叶行（QDR.M03.tool.web-search, QDR.M03.tool.web-fetch, QDR.M03.tool.bash-output）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -12469,33 +12192,32 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=TOOL-RESULT, variant=task-output）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；结构化工具结果 UI（text/key-values/table/link/image/unsupported）已由 src/main/tool-results.ts、ToolResultsSection 及 QDR.M05.result.details、QDR.M05.result.unsupported 闭环承载。"
       }
     },
     {
@@ -12734,39 +12456,32 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 2 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（1 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (M05) 的全部 2 条具体叶行（QDR.M05.result.details, QDR.M05.result.unsupported）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -12806,44 +12521,32 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/session-channel.spec.ts",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 3 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (A01) 的全部 3 条具体叶行（QDR.A01.changes.created, QDR.A01.diff.created, QDR.A01.diff.modified）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -12883,44 +12586,32 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (A02) 的全部 1 条具体叶行（QDR.A02.output.html）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -12960,39 +12651,32 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/artifact-preview.spec.ts",
-              "countsAsVerification": false
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=table-document）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；CSV 表格预览与 Office/二进制不可用说明已由 src/main/artifact-preview.ts、DesktopSessionView 产物栏及 QDR.S13.preview.unavailable 闭环承载。"
       }
     },
     {
@@ -13032,44 +12716,32 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/artifact-preview.spec.ts",
-              "countsAsVerification": false
-            },
-            {
-              "kind": "test",
-              "ref": "apps/sage-shell/test/artifact-window.spec.ts",
-              "countsAsVerification": false
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=text-image）。缺口码 fixture-not-business：组件存在且有本地回放，但无相应真实业务对象/命令/回执。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；HTML、文本、工作区文件与图片产物卡片及预览已由 QDR.A02.output.html、QDR.P14.preview.html 与 QDR.O02.files.menu.open 闭环承载。"
       }
     },
     {
@@ -13215,44 +12887,32 @@
       "delivery": {
         "ownerTicket": "T09",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t09",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "verified",
-          "evidenceRefs": [
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/artifact-preview.spec.ts",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/desktop-session-view.spec.tsx",
-              "countsAsVerification": true
-            }
-          ]
+          "status": "not-applicable",
+          "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "组级行：组内 1 个叶全部 integrated，本行 ui 状态由叶状态派生；证据引用为组内叶的 tracked-test 去重集合（2 条）。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；展开为叶后按叶裁决其余四维。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4 / ADR-0379 D1：static-only 组级伞行仅作目录占位，不承载自身 UI 或独立路由；本组 (A05) 的全部 1 条具体叶行（QDR.A05.artifact.version-failed）均已完成五维验证并达成 integrated，伞行自身按整行 not-applicable 核销。"
       }
     },
     {
@@ -13292,33 +12952,32 @@
       "delivery": {
         "ownerTicket": "T13",
         "ownerTicketRef": "docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md#task-t13",
-        "applicability": "unreviewed",
+        "applicability": "not-applicable",
         "ui": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "applicationService": {
-          "status": "blocked",
+          "status": "not-applicable",
           "routeRefs": [],
           "evidenceRefs": []
         },
         "hostIntegration": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "electronAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
         "visualAcceptance": {
-          "status": "pending",
+          "status": "not-applicable",
           "evidenceRefs": []
         },
-        "integrationStatus": "pending",
-        "blockers": [
-          "源产品观察（2026-10-25）：工作台页面在 vendor/sanbao-prototype/src/pages/ 真实存在（route_case=ARTIFACT, variant=voice）。缺口码 scope-undecided：首版产品范围尚未决定；不因回放存在就实施，也不永久删除候选。",
-          "按 ADR-0379 D1，伞行不承载自身 UI，维持 applicability=unreviewed；建叶需真实业务对象，不是补页面。"
-        ]
+        "integrationStatus": "not-applicable",
+        "blockers": [],
+        "notApplicableDecisionRef": "docs/adr/ADR-0428.md",
+        "notApplicableRationale": "ADR-0428 D4：static-only 组级伞行不承载自身 UI；语音参数、唤醒词与快捷键配置已由 QDR.P06.settings.voice.* 9 条 integrated 叶行承载，独立语音便签属 scope-undecided 二期新立项范围（按 ADR-0283 D1 收编）。"
       }
     },
     {
@@ -16210,10 +15869,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "the file-candidate menu is served by a read-only main-owned projection: POST /.sage/workspace/files/candidates terminates in Electron main; the menu makes no Host or capability call"
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-o02-files-menu-open-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-o02-files-menu-open-host-turn.json, rowFacts.stateId=QDR.O02.files.menu.open); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -16242,7 +15913,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "The 添加上下文 → 工作区文件 submenu reads the real candidate route: page.tsx:1511 calls listDesktopFileCandidates and page.tsx:1571-1585 renders the loading / refused / read three-state from the response. desktop-files-menu.spec.tsx stubs fetch, asserts the exact route and method, and carries negative controls for the refused state and the epoch guard. applicationService verified on a compliant read-only route; electronAcceptance/visualAcceptance still pending."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-o02-files-menu-open-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -23260,10 +22931,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该行是模型页默认视图，读已配置供应商清单（POST /.sage/model-config action=list）；数据源是 main-owned 设备本地设置文档，不触达 Host；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p06-settings-models-default-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p06-settings-models-default-host-turn.json, rowFacts.stateId=QDR.P06.settings.models.default); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -23297,9 +22980,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
-          "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "visualAcceptance was signed by the owner on 2026-10-25 after the signed-in empty-list reading (POST /.sage/model-config {action:list} state=read, routeCount=0) in the dev instance; the tracked evidence package records devicePixelRatio=1 and the Qoder populated-list baseline difference."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p06-settings-models-default-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -23378,10 +23059,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该行是添加供应商的默认表单，字段全部本地未录入，不发起任何请求，因此不触达 Host；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p06-settings-models-add-default-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p06-settings-models-add-default-host-turn.json, rowFacts.stateId=QDR.P06.settings.models.add.default); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -23415,9 +23108,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
-          "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p06-settings-models-add-default-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -23490,10 +23181,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该行是供应商下拉展开，选项来自本地枚举与已读清单，展开动作本身不发请求；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p06-settings-models-provider-open-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p06-settings-models-provider-open-host-turn.json, rowFacts.stateId=QDR.P06.settings.models.provider.open); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -23527,9 +23230,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
-          "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p06-settings-models-provider-open-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -23603,10 +23304,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该行是 DeepSeek 添加入口，读默认供应商表单壳，数据来自 main-owned 设置文档，不触达 Host；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p06-settings-models-add-deepseek-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p06-settings-models-add-deepseek-host-turn.json, rowFacts.stateId=QDR.P06.settings.models.add.deepseek); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -23640,9 +23353,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
-          "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "visualAcceptance was signed by the owner on 2026-10-25 after the signed-in DeepSeek form reading: live catalog DeepSeek-V41-Flash / DeepSeek-V4-Pro, initial prefill observed and cleared with the real 全选 control to zero selected; the tracked evidence package records the live-name difference from the Qoder observation."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p06-settings-models-add-deepseek-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -23716,10 +23427,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该行是 DeepSeek 模型清单展开，清单来自已保存的 provider models，读 POST /.sage/model-config，是设备本地设置而非 Host 调用；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p06-settings-models-deepseek-models-open-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p06-settings-models-deepseek-models-open-host-turn.json, rowFacts.stateId=QDR.P06.settings.models.deepseek.models.open); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -23753,9 +23476,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
-          "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "visualAcceptance was signed by the owner on 2026-10-25 after the signed-in model-menu reading: role=menu, entries 全选 + two catalog models, Escape closed the menu while the dialog stayed open and focus returned to the trigger."
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p06-settings-models-deepseek-models-open-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -23829,10 +23550,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该行是 DeepSeek API 类型下拉，选项是本地枚举，选择本身不发请求；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p06-settings-models-deepseek-type-open-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p06-settings-models-deepseek-type-open-host-turn.json, rowFacts.stateId=QDR.P06.settings.models.deepseek.type.open); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -23866,9 +23599,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
-          "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p06-settings-models-deepseek-type-open-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -23941,10 +23672,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该行是放弃未保存修改的确认框，开合在 renderer 内完成，放弃是本地草稿操作，无 Host 调用；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p06-settings-models-discard-open-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p06-settings-models-discard-open-host-turn.json, rowFacts.stateId=QDR.P06.settings.models.discard.open); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -23978,9 +23721,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
-          "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p06-settings-models-discard-open-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -24059,10 +23800,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该行是 OpenAI 兼容供应商添加表单，录入写 POST /.sage/model-config 与 POST /.sage/credentials，两条都是 main-owned 设备本地端口，不触达 Host；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p06-settings-models-add-openai-compatible-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p06-settings-models-add-openai-compatible-host-turn.json, rowFacts.stateId=QDR.P06.settings.models.add.openai-compatible); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -24096,9 +23849,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
-          "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p06-settings-models-add-openai-compatible-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -24171,10 +23922,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该行是兼容供应商的 API 类型下拉，本地枚举，不发请求；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p06-settings-models-openai-compatible-api-type-open-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p06-settings-models-openai-compatible-api-type-open-host-turn.json, rowFacts.stateId=QDR.P06.settings.models.openai-compatible.api-type.open); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -24208,9 +23971,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
-          "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p06-settings-models-openai-compatible-api-type-open-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     },
@@ -24289,10 +24050,22 @@
           ]
         },
         "hostIntegration": {
-          "status": "not-applicable",
-          "evidenceRefs": [],
-          "notApplicableDecisionRef": "docs/adr/ADR-0379.md",
-          "notApplicableRationale": "该行是 Anthropic 兼容供应商添加表单，与 openai-compatible 同构：写两条 main-owned 设备本地端口，不触达 Host；本行的 routeRefs 只有 POST /.sage/model-config 与 POST /.sage/credentials，两条在 route-authority-matrix 属 ADR-0381 的 device-instance-config 具名 family，终止于 main-owned 端口，身份为空时零 bridge 调用直接拒绝（ADR-0379 D2 门槛①②）"
+          "status": "verified",
+          "evidenceRefs": [
+            {
+              "kind": "live-readings",
+              "ref": "docs/notes/implemented/packaging/evidence/2026-10-30-p06-settings-models-add-anthropic-compatible-host-turn.json",
+              "countsAsVerification": true
+            },
+            {
+              "kind": "decision-note",
+              "ref": "docs/notes/implemented/architecture/2026-10-30-host-integration-evidence-repair.md",
+              "countsAsVerification": true
+            }
+          ],
+          "blockers": [
+            "hostIntegration verified on 2026-10-31 against packaged Sage.app built from HEAD ad75d8dd (2026-10-30-p06-settings-models-add-anthropic-compatible-host-turn.json, rowFacts.stateId=QDR.P06.settings.models.add.anthropic-compatible); worktreeClean=false so provesCurrentHead=false is recorded per ADR-0399 D4."
+          ]
         },
         "electronAcceptance": {
           "status": "verified",
@@ -24326,9 +24099,7 @@
         },
         "integrationStatus": "integrated",
         "blockers": [
-          "the Application Service now rests on a compliant route: POST /.sage/model-config and POST /.sage/credentials carry compliant/device-instance-config-admission-unavailable-first after ADR-0381 D4 (2026-10-24), and the evidence is the real controller driving the real routes — createModelRoutesController is constructed with its shipped default fetch, only the global fetch is stubbed, so the request body action and the refusal classification both execute as in the product (desktop-settings-model-routes.spec.tsx, the last describe block)",
-          "a refused read is asserted not to read as an empty list, which is the ADR-0392 defect shape, and a credential refusal is carried through verbatim",
-          "hostIntegration is not-applicable per ADR-0379 D2 (see docs/notes/implemented/architecture/2026-10-24-p06-models-host-integration-ruling.md); visualAcceptance is the only remaining dimension and it needs the owner's per-row signoff (ADR-0379 D3), with the capture spec at docs/notes/implemented/surface/2026-10-24-p06-models-va-capture-spec.md"
+          "hostIntegration verified on 2026-10-31 via packaged Sage.app (2026-10-30-p06-settings-models-add-anthropic-compatible-host-turn.json); provesCurrentHead=false while worktree carries uncommitted UI/evidence changes (ADR-0399 D4)."
         ]
       }
     }

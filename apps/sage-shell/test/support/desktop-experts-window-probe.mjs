@@ -86,10 +86,10 @@ async function run() {
   await waitFor('document.querySelector(\'[data-sage-desktop-mounted="true"]\') !== null', 'desktop mount')
   await click('button[aria-label="专家"]')
   await waitFor('document.querySelectorAll(".expert-card").length === 53', 'expert catalogue')
-  await waitFor('[...document.querySelectorAll(".expert-avatar")].every(img => img.complete && img.naturalWidth === 64)', 'all avatar decodes')
+  await waitFor('[...document.querySelectorAll(".expert-avatar")].every(img => img.complete && img.naturalWidth === 512)', 'all avatar decodes')
   const avatars = await evaluate('[...document.querySelectorAll(".expert-avatar")].map(img => ({src:img.currentSrc,width:img.naturalWidth,height:img.naturalHeight}))')
   assert.equal(avatars.length, 53)
-  assert.ok(avatars.every(img => img.width === 64 && img.height === 64 && img.src.startsWith(`${SAGE_APP_ORIGIN}/assets/experts/`)))
+  assert.ok(avatars.every(img => img.width === 512 && img.height === 512 && img.src.startsWith(`${SAGE_APP_ORIGIN}/assets/experts/`)))
   evidence.avatars = avatars.length
 
   const filter = index => `.experts-filters button:nth-child(${index})`
@@ -130,7 +130,7 @@ async function run() {
   const ax = await command('Accessibility.getFullAXTree')
   assert.ok(ax.nodes.some(node => node.ignored !== true && node.name?.value === '搜索专家'))
   assert.ok(ax.nodes.some(node => node.ignored !== true && node.name?.value === '新建专家'))
-  assert.equal(await evaluate('[...document.querySelectorAll(".expert-card button, .expert-create-button")].every(button => button.disabled)'), true)
+  assert.equal(await evaluate('[...document.querySelectorAll(".expert-card .expert-actions button")].length === 53'), true)
 
   for (const theme of ['light', 'dark']) {
     await command('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }, { name: 'prefers-reduced-motion', value: 'reduce' }] })

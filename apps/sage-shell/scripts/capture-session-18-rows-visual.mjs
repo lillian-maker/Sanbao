@@ -52,10 +52,13 @@ function connect(url, onEvent = () => {}) {
     let nextId = 0
     const api = {
       socket,
-      send(method, params = {}) {
+      // A model turn runs inside one Runtime.evaluate. The old fixed 30 s ceiling is shorter than
+      // any real deepseek-flash turn, so every long-turn evaluate died as "CDP timeout" while the
+      // turn itself was still completing — the failure looked like a broken instrument.
+      send(method, params = {}, timeoutMs = 30000) {
         const id = ++nextId
         return new Promise((res, rej) => {
-          const timer = setTimeout(() => { pending.delete(id); rej(new Error(`CDP timeout: ${method}`)) }, 30000)
+          const timer = setTimeout(() => { pending.delete(id); rej(new Error(`CDP timeout: ${method} after ${timeoutMs}ms`)) }, timeoutMs)
           pending.set(id, { res, rej, timer })
           socket.send(JSON.stringify({ id, method, params }))
         })
@@ -94,7 +97,47 @@ const streamTracker = {
   requestIds: new Set(),
 }
 
+// Every /.sage/* route this run saw answered, keyed `METHOD /path`. Without it a reading can only
+// back the rows whose routeRefs name the session stream — the gap that let 16 rows cite a stream
+// reading for GET /.sage/state rows (ADR-0427 D2). `Network.responseReceived` carries no request
+// method on every CDP build, so responses resolve their key through the request id.
+const routeReadings = { routes: {} }
+const pendingRoutes = new Map()
+
 const onCdpEvent = (message) => {
+  const isRequest = message.method === 'Network.requestWillBeSent'
+  if (isRequest || message.method === 'Network.responseReceived') {
+    const requestId = message.params?.requestId
+    if (typeof requestId === 'string') {
+      if (isRequest) {
+        const url = message.params?.request?.url ?? ''
+        let pathname = null
+        try { pathname = new URL(url).pathname } catch {}
+        if (pathname !== null && pathname.startsWith('/.sage/')) {
+          const method = message.params?.request?.method
+          if (typeof method === 'string') {
+            const key = `${method} ${pathname}`
+            pendingRoutes.set(requestId, key)
+            const at = new Date().toISOString()
+            const seen = routeReadings.routes[key]
+            if (seen === undefined) routeReadings.routes[key] = { requests: 1, responses: 0, firstRequestAt: at, statuses: [] }
+            else seen.requests += 1
+          }
+        }
+      } else {
+        const key = pendingRoutes.get(requestId)
+        if (key !== undefined) {
+          pendingRoutes.delete(requestId)
+          const at = new Date().toISOString()
+          const seen = routeReadings.routes[key] ?? { requests: 1, responses: 0, firstRequestAt: at, statuses: [] }
+          seen.responses += 1
+          const status = typeof message.params?.response?.status === 'number' ? message.params.response.status : null
+          if (status !== null && !seen.statuses.includes(status)) seen.statuses.push(status)
+          routeReadings.routes[key] = seen
+        }
+      }
+    }
+  }
   if (message.method === 'Network.requestWillBeSent') {
     const url = message.params?.request?.url ?? ''
     if (url.includes('/.sage/session/stream')) {
@@ -127,8 +170,12 @@ await pageSocket.send('Page.enable')
 await pageSocket.send('Network.enable')
 await pageSocket.send('Accessibility.enable')
 
-const evaluate = async (expression) => {
-  const response = await pageSocket.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true })
+// The CDP ceiling is per call, not global: a plain DOM read answers in milliseconds while a real
+// model turn occupies the same Runtime.evaluate for minutes. Callers that drive a turn pass
+// TURN_TIMEOUT_MS; everything else keeps the short default so a genuinely stuck page still fails fast.
+const TURN_TIMEOUT_MS = Number(value('--turn-timeout-ms', '600000'))
+const evaluate = async (expression, timeoutMs = 30000) => {
+  const response = await pageSocket.send('Runtime.evaluate', { expression, returnByValue: true, awaitPromise: true }, timeoutMs)
   if (response.exceptionDetails) {
     const detail = response.exceptionDetails
     const description = detail.exception?.description ?? detail.exception?.value ?? detail.text ?? '<no detail>'
@@ -185,13 +232,40 @@ const mainFacts = await mainEvaluate(`(() => {
   return { pid: process.pid, userData: electron.app.getPath('userData'), bounds: window.getBounds(), focused: window.isFocused() }
 })()`)
 
+// The artifact binding must come from the process actually running, not from the repo. Evidence
+// minted here used to claim "packaged Sage.app (trial build)" while the attached process was an
+// unpackaged dev instance (its userData says so), and carried the repo HEAD as sourceCommit.
+// ADR-0364 D3: a copy built from one commit is not evidence for another.
+const artifactFacts = await mainEvaluate(`(() => {
+  const electron = require('electron')
+  const fs = require('node:fs')
+  const path = require('node:path')
+  let build = null
+  try {
+    build = JSON.parse(fs.readFileSync(path.join(process.resourcesPath, 'sage-build.json'), 'utf8'))
+  } catch {}
+  return { isPackaged: electron.app.isPackaged, execPath: process.execPath, resourcesPath: process.resourcesPath, build }
+})()`)
+if (artifactFacts.isPackaged !== true) {
+  instrumentError(`attached app is not packaged (execPath ${artifactFacts.execPath}); a dev run cannot mint packaged host-turn evidence`)
+}
+if (artifactFacts.build === null) {
+  instrumentError(`no sage-build.json at ${artifactFacts.resourcesPath}; the artifact identity is unreadable`)
+}
+
 await waitFor("document.querySelector('#sage-desktop-root')?.dataset.sageDesktopMounted === 'true'", 'desktop mounted', 30000)
 await frame()
 
 const headCommit = execFileSync('git', ['rev-parse', 'HEAD'], { cwd: SAGE_ROOT, encoding: 'utf8' }).trim()
-const matterRef = 'matter:d4234b5b-7da2-4385-b007-5d34f8dacfcf'
-const trialWorkspace = '/private/var/folders/_v/hh4gmvd52gq2ylmlns1k40z40000gn/T/opencode/sage-trial-ws'
-const devRootPath = process.env.SAGE_DEV_ROOT ?? join(homedir(), 'Library', 'Application Support', 'Sage Dev')
+// The row-to-matter binding is an input, not a constant. It used to be the dev root's matter,
+// which made the script only runnable against one stale workspace. Whatever produced the root
+// being driven owns that value; the caller names it.
+const matterRef = value('--matter-ref')
+const trialWorkspace = value('--workspace')
+const devRootPath = value('--sage-root', process.env.SAGE_DEV_ROOT ?? join(homedir(), 'Library', 'Application Support', 'Sage Dev'))
+for (const [name, v] of [['--matter-ref', matterRef], ['--workspace', trialWorkspace]]) {
+  if (typeof v !== 'string' || v === '') instrumentError(`${name} is required (no default: the driven root owns these values)`)
+}
 
 // Ensure matter is selected and session view is open
 await evaluate(`(async () => {
@@ -219,28 +293,37 @@ await waitFor(`document.querySelector('section[aria-label="当前会话"]') !== 
 await frame()
 
 // Helper to write a sage.host-turn-evidence.v2 file for a completed run
-function writeNamedHostTurnEvidence(slug, rawTurnResult, capturedAtIso) {
+function writeNamedHostTurnEvidence(slug, rawTurnResult, capturedAtIso, rowFacts = undefined, expectedOutcome = 'completed') {
   const built = buildHostTurnEvidence(
     {
       ...rawTurnResult,
+      ...(rowFacts === undefined ? {} : { rowFacts }),
+      // Snapshot at write time: the routes this run has answered so far. Copied, not shared, so a
+      // later turn cannot retroactively widen an earlier turn's evidence.
+      routeReadings: { routes: structuredClone(routeReadings.routes) },
       inputs: {
-        appPath: '/Applications/Sage.app',
+        appPath: artifactFacts.execPath,
         sageRoot: devRootPath,
         workspace: trialWorkspace,
       },
     },
     {
-      commit: headCommit,
+      // The artifact's own build record, not the repo HEAD: the two are different facts.
+      commit: artifactFacts.build?.source?.commit ?? null,
+      worktreeClean: artifactFacts.build?.source?.relevantTrackedWorktreeClean === true,
+      trialBuild: artifactFacts.build?.product?.trialBuild === true,
       headCommit,
-      worktreeClean: false,
-      trialBuild: true,
     },
-    { now: () => capturedAtIso },
+    { now: () => capturedAtIso, slug, expectedOutcome },
   )
   if (!built.ok) {
     instrumentError(`buildHostTurnEvidence failed for ${slug}: ${built.reason}`)
   }
-  const fileName = `2026-10-25-${slug}-host-turn.json`
+  // The date is the capture date, not a constant. A hardcoded "2026-10-25" made every later run
+  // overwrite the previous batch's files under names that claimed an older capture — an evidence
+  // document whose filename lies about when it was taken cannot be told apart from the stale one.
+  const capturedDate = capturedAtIso.slice(0, 10)
+  const fileName = `${capturedDate}-${slug}-host-turn.json`
   const target = join(HOST_EVIDENCE_DIR, fileName)
   writeFileSync(target, `${JSON.stringify(built.value, null, 2)}\n`)
   return { fileName, relRef: `docs/notes/implemented/packaging/evidence/${fileName}`, value: built.value }
@@ -345,7 +428,7 @@ const turnAResult = await evaluate(`(async () => {
     detail0,
     runs,
   }
-})()`)
+})()`, TURN_TIMEOUT_MS)
 
 // Wait for UI poll to reflect latest state
 await sleep(2200)
@@ -383,26 +466,30 @@ const baseRawTurn = {
   stream: streamSnapshot,
 }
 
-const hostSlugs = [
-  's01-session-running',
-  'm01-reply-completed',
-  'm01-reply-actions',
-  'm02-file-writing',
-  'm02-edit-expanded',
-  'a01-changes-created',
-  'a01-diff-created',
-  'a01-diff-modified',
-  'a02-output-html',
-  'p14-preview-html',
-  'p01-anchor-preview',
-  's02-clarification-waiting',
-  's02-clarification-custom',
-  's02-clarification-submitted',
+const hostSlugStateIds = [
+  ['s01-session-running', 'QDR.S01.session.running'],
+  ['m01-reply-completed', 'QDR.M01.reply.completed'],
+  ['m01-reply-actions', 'QDR.M01.reply.actions'],
+  ['m02-file-writing', 'QDR.M02.file.writing'],
+  ['m02-edit-expanded', 'QDR.M02.edit.expanded'],
+  ['a01-changes-created', 'QDR.A01.changes.created'],
+  ['a01-diff-created', 'QDR.A01.diff.created'],
+  ['a01-diff-modified', 'QDR.A01.diff.modified'],
+  ['a02-output-html', 'QDR.A02.output.html'],
+  ['p14-preview-html', 'QDR.P14.preview.html'],
+  ['p01-anchor-preview', 'QDR.P01.anchor.preview'],
+  ['s02-clarification-waiting', 'QDR.S02.clarification.waiting'],
+  ['s02-clarification-custom', 'QDR.S02.clarification.custom'],
+  ['s02-clarification-submitted', 'QDR.S02.clarification.submitted'],
 ]
 
 const hostEvidenceBySlug = {}
-for (const slug of hostSlugs) {
-  const written = writeNamedHostTurnEvidence(slug, baseRawTurn, new Date().toISOString())
+for (const [slug, stateId] of hostSlugStateIds) {
+  const written = writeNamedHostTurnEvidence(slug, baseRawTurn, new Date().toISOString(), {
+    stateId,
+    runningObserved: turnAResult.runningObserved,
+    writingObserved: turnAResult.writingObserved,
+  })
   hostEvidenceBySlug[slug] = written.relRef
   report.hostTurnEvidenceFiles.push(written.relRef)
 }
@@ -520,7 +607,7 @@ const turnBResult = await evaluate(`(async () => {
     }
   }
   return { sendClar, runningDuringClar, waitingClarification }
-})()`)
+})()`, TURN_TIMEOUT_MS)
 
 // Wait for UI to render the waiting clarification card (QDR.S02.clarification.waiting & QDR.S01.session.running)
 await sleep(2200)
@@ -576,7 +663,7 @@ const stopAndContinueResult = await evaluate(`(async () => {
     lastTurnEnd: stStopped.sessionChannel?.lastTurnEnd,
     deferredClarifications: stStopped.sessionClarifications?.deferred ?? [],
   }
-})()`)
+})()`, TURN_TIMEOUT_MS)
 
 await sleep(2200)
 await frame()
@@ -657,7 +744,7 @@ const continueTurnResult = await evaluate(`(async () => {
     turnEnd: stFinal?.sessionChannel?.lastTurnEndEdge ?? null,
     detail0,
   }
-})()`)
+})()`, TURN_TIMEOUT_MS)
 
 await sleep(2200)
 await frame()
@@ -684,11 +771,43 @@ const contRawTurn = {
   },
   stream: streamSnapshot,
 }
-for (const slug of ['s08-reply-interrupted', 's08-reply-continued']) {
-  const written = writeNamedHostTurnEvidence(slug, contRawTurn, new Date().toISOString())
+for (const [slug, stateId] of [['s08-reply-interrupted', 'QDR.S08.reply.interrupted'], ['s08-reply-continued', 'QDR.S08.reply.continued']]) {
+  const written = writeNamedHostTurnEvidence(slug, contRawTurn, new Date().toISOString(), {
+    stateId,
+    stopState: stopAndContinueResult.stopResp?.state ?? null,
+    resumeState: continueTurnResult.resumeResp?.state ?? null,
+    paused: stopAndContinueResult.paused === true,
+  })
   hostEvidenceBySlug[slug] = written.relRef
   report.hostTurnEvidenceFiles.push(written.relRef)
 }
+
+// Also exercise 协作 → 执行记录 UI navigation so POST /.sage/session/history is UI-triggered
+await evaluate(`(() => {
+  const collabBtn = document.querySelector('button[aria-label="协作"]')
+  if (collabBtn instanceof HTMLElement) collabBtn.click()
+})()`)
+await sleep(400)
+await evaluate(`(() => {
+  const runsTab = document.querySelector('button[role="tab"][aria-label="执行记录"]')
+  if (runsTab instanceof HTMLElement) runsTab.click()
+})()`)
+await sleep(300)
+await evaluate(`(() => {
+  const readBtn = document.querySelector('button[aria-label="读取执行记录"]')
+  if (readBtn instanceof HTMLElement) readBtn.click()
+})()`)
+await sleep(600)
+await evaluate(`(() => {
+  const firstRunBtn = document.querySelector('ul[aria-label="执行记录列表"] button.collaboration-row-main')
+  if (firstRunBtn instanceof HTMLElement) firstRunBtn.click()
+})()`)
+await sleep(500)
+await evaluate(`(() => {
+  const navBtn = document.querySelector('button[aria-label="新任务"]')
+  if (navBtn instanceof HTMLElement) navBtn.click()
+})()`)
+await sleep(400)
 
 // ---------------------------------------------------------------------------
 // 4. Navigate to MonitorPage (任务监控) to capture QDR.P16.review.summary
