@@ -52,6 +52,10 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 - 在 `scripts/gates/sage-policy-grant-reconcile.mjs` 增加对 `trial-organization-policy.template.json` 61 条 grant（42 表内 + 19 读取）的集合对账，并将 `/.sage/matter-admin` 的 `rename` 从 `unsupportedOperations` 移除。
 - 在 `DesktopPage` 打通行动项（create/update/start/complete）、项目归属（create/assign/unassign）、计划接受与步骤确认卡准备、批量事项归档/恢复、设备草案续编、文件引用生成修改稿、工作区排序与运行日志分页读取，并在 `desktop-live-check.mjs` 增加打包 `trialBuild` 自动登录与 `attempt-status` 终态无挂起断言。
 
+### D6 · 主进程双核心文件行数预算释放与激活期残留 Attempt 自愈
+
+- 将 `src/main/index.ts` 从 1996 行压降至 1666 行、`src/main/app-service.ts` 从 1989 行压降至 1894 行，并在 `selectActiveMatter` 成功分支调用 `sessionSendReconcile.reconcile` 实现选中事项时的残留 attempt 自动对账收口。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

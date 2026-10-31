@@ -386,11 +386,7 @@ function createAuthorizationCommandPorts(options: SageAppServiceOptions & { read
   const policyInput = { policyPath: authority.policyPath, readFileBytes: authority.readFileBytes }
   return {
     ...PRODUCTION_FAIL_CLOSED_PORTS,
-    // Step 3 becomes a real read when a store port is wired; without it the fail-closed default
-    // still answers, so the merge cannot silently open a later step.
     ...(options.matterRehydrate === undefined ? {} : { strictRehydrate: options.matterRehydrate }),
-    // T04: the creation branch gets its custodian; with it absent the fail-closed default still
-    // answers, so the merge cannot silently open the branch.
     ...(options.createMatter === undefined ? {} : { createMatter: options.createMatter }),
     resolveIdentityPolicy: ({ intent }) => {
       if ('type' in intent) return undefined // defensive: retry rides the availability branch, never this port
@@ -499,14 +495,6 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
       }
     }
 
-    // CTX-01C (ADR-0324): while the active context is inactive, exactly one read may bootstrap
-    // selection — the device aggregation (`state.read`), which is how the renderer learns the
-    // matter roster and the CAS generation. It is session-scoped and carries no matter fact; an
-    // absent caller, a signed-out vault or a not-ready frame still fails closed, and every
-    // other operation (and every active-context read) keeps the full chain below, unchanged.
-    // A3: identity freshness precedes every read admission (including the inactive device
-    // aggregation): an expired session is refreshed once by the manager, and an unrecoverable one
-    // refuses with its own named stage instead of reaching a context/policy/provider read.
     if (options.identityFreshness !== undefined) {
       let fresh: { readonly state: 'fresh' } | { readonly state: 'signed-out', readonly code: string | null }
       try {
@@ -669,11 +657,6 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
           }
         },
         matchCandidate: async ({ candidate, scope }) => {
-          // T03/A (user-authorised): the device `state` aggregate rides the same active-matter grant
-          // as the rest of the read surface — the fresh scope already binds exact session, matter,
-          // revision, workspace and generations, and composition only assembles main-owned
-          // projections. Every other collection (search spans multiple matters and global
-          // sessions) still needs its own main-owned object resolver.
           if (candidate.kind === 'collection') {
             if (candidate.collection === 'search' && options.search !== undefined) {
               return { state: 'allowed' as const, value: { candidateRef: 'collection:search' } }
@@ -697,8 +680,6 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
           }
           if (candidate.resource === 'file-reference' && candidate.id !== undefined) {
             const reference = options.fileReferences?.().find((entry) => entry.referenceId === candidate.id)
-            // An opaque id is only a clue. Unknown and out-of-scope records deliberately share the
-            // unavailable result so the route cannot enumerate references from another matter or root.
             return reference !== undefined
               && reference.matterRef === scope.matterRef
               && reference.workspaceRoot === scope.trustedWorkspaceRoot
@@ -707,11 +688,6 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
           }
           if (candidate.resource === 'edit-draft' && candidate.id !== undefined) {
             const owned = options.editDraftScope?.(candidate.id)
-            // Same conjunction as the file-reference case, and the same non-enumerating answer:
-            // an unknown id, another matter's id and a draft minted against a root that is no
-            // longer the trusted one all return `unavailable`. `diff` stats the draft's own
-            // recorded workspaceRoot (`edit-drafts.ts`), so comparing only the matter would keep
-            // a stale root readable after the matter moved on.
             return owned !== undefined
               && owned.matterRef === scope.matterRef
               && owned.workspaceRoot === scope.trustedWorkspaceRoot
@@ -720,11 +696,6 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
           }
           if (candidate.resource === 'artifact' && candidate.id !== undefined) {
             const owned = options.artifactScope?.(candidate.id)
-            // ADR-0403: same conjunction and the same non-enumerating answer as file-reference and
-            // edit-draft — an unknown id, another matter's id and a record observed against a root
-            // that is no longer the trusted one all return `unavailable`. `artifacts.open` resolves
-            // the record again in main, so allowing a stale root here would let the preview read a
-            // file the fresh scope already rejected.
             return owned !== undefined
               && owned.matterRef === scope.matterRef
               && owned.workspaceRoot === scope.trustedWorkspaceRoot
@@ -733,9 +704,6 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
           }
           if (candidate.resource === 'current-artifact') {
             const current = options.currentArtifactScope?.()
-            // ADR-0422: `artifacts.retry` has no caller-supplied id — it retries `artifactPreview`'s
-            // private `lastFailed` record at its exact version (US-035 no-version-advance). Absent
-            // failed selection, foreign matter and stale workspace root all return `unavailable`.
             return current !== undefined
               && current.matterRef === scope.matterRef
               && current.workspaceRoot === scope.trustedWorkspaceRoot
@@ -769,8 +737,6 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
     })
     if (result.state !== 'read') return result
     if (result.value instanceof Response) return { ...result, value: result.value }
-    // No await may separate the last scope check from the local commit. The admission's
-    // asynchronous return can yield to a context change even after post-read freshness passed.
     const state = readScope === undefined ? 'unavailable' : matchesProjectionReadScope(options, readScope)
     if (state === 'unavailable') {
       return { state, code: 'projection-read-unavailable', stage: 'post-read-freshness', retryable: true, correlation }
@@ -809,7 +775,6 @@ function createLocalSystemBootstrapRunner(options: SageAppServiceOptions): () =>
           const beforeStatus = options.vault.status()
           const preferences = options.preferences?.()
           if (preferences === undefined) return { state: 'unavailable' as const }
-          // Identity may not flip between the two observations; a torn read stays unavailable.
           if (options.vault.status() !== beforeStatus) return { state: 'unavailable' as const }
           return {
             state: 'allowed' as const,
@@ -1001,10 +966,6 @@ function createCollaborationWriteRunner(options: SageAppServiceOptions): (reques
             : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
         },
         write: async () => {
-          // A domain refusal is a determinate answer, not an admission failure: it must not be
-          // collapsed into `unavailable`, or the caller cannot tell "wrong move" from "store dead".
-          // The refusal therefore travels as the written value, and the receipt validator accepts
-          // both shapes so the kernel's own freshness re-check still runs after it.
           const written = options.collaborationWrite?.(request)
           if (written === undefined) return { state: 'unavailable' as const }
           return { state: 'allowed' as const, value: written }
@@ -1155,7 +1116,6 @@ function isCollaborationWriteReceipt(value: unknown): value is CollaborationWrit
   const idOk = typeof record.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(record.id)
   const savedOk = typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
   if (record.state !== 'saved' || !idOk || !savedOk) return false
-  // A work item has no status; it has a kind. Two shapes, each with its own exact key set.
   if (record.entity === 'work-item') {
     if (!hasExactKeys(record, ['entity', 'id', 'savedAt', 'state', 'workItemKind'])) return false
     return record.workItemKind === 'needs' || record.workItemKind === 'clarification' || record.workItemKind === 'updates'
@@ -1290,9 +1250,6 @@ function createSessionCoreProtectedEffectPorts(
   /** L1-C (ADR-0323): the draft-custody family rides the same front closures. */
   readonly draftPorts: DraftCustodyAdmissionPorts
 } {
-  // The live context/session/frame reads are one closure set for every family and every step
-  // (ADR-0288/0289/0320): the session re-verify, the matter re-verify and the dispatches all
-  // re-read through these same instances.
   const readContextClosure = () => {
     const snapshot = options.activeMatterContext?.snapshot()
     if (snapshot === undefined || snapshot === null || snapshot.sessionRef === null) return null
@@ -1306,7 +1263,6 @@ function createSessionCoreProtectedEffectPorts(
   }
   const readIdentitySessionClosure = () => options.vault.identitySession()
   const readFrameClosure = () => options.framePolicySnapshot?.()
-  // Shared re-verification reads for steps 9 and 10 (ADR-0288/0289): one closure set, one home.
   const reverifyReads = options.activeMatterContext === undefined
     || options.framePolicySnapshot === undefined
     || options.sessionPromptAttempts === undefined
@@ -1319,8 +1275,6 @@ function createSessionCoreProtectedEffectPorts(
         runtimeEffective: options.runtimeEffective,
         attempts: options.sessionPromptAttempts,
       }
-  // The cheap real ports are built once and shared: the dispatch step re-invokes the same
-  // instances at the dispatch instant (ADR-0289) instead of running a second implementation.
   const targetPort = options.authority === undefined || options.requirementBundle === undefined
     ? undefined
     : createSessionPromptTargetPort({
@@ -1359,8 +1313,6 @@ function createSessionCoreProtectedEffectPorts(
       }
       const identitySession = options.vault.identitySession()
       if (identitySession === null) return { state: 'unavailable' as const }
-      // A login identity handle is not an authorization actor scope. Only the session binding is
-      // comparable here; the independent policy stage must bind actorScopeRef later.
       if (identitySession.sessionRef !== snapshot.sessionRef) return { state: 'stale' as const }
 
       const currentRevision = options.matterRehydrate?.({
@@ -1432,11 +1384,6 @@ function createSessionCoreProtectedEffectPorts(
         frameGeneration: snapshot.frameGeneration,
       })
       if (!matched.ok) return { state: 'stale' as const }
-      // ADR-0389: a side-chat id carries no matter, so the thing being authorised is the id
-      // itself. Resolve its owner from the Sage-owned store and pair it with the matter the
-      // kernel already bound — one fact source, no second active-context read. A missing
-      // resolver, an unknown id and another matter's id all answer `unavailable`: the caller
-      // must not be able to tell "not yours" from "does not exist".
       const candidate = intent.candidate
       if (candidate.kind === 'side-chat') {
         const owned = options.sideChatScope?.(candidate.sideChatId)
@@ -1449,9 +1396,6 @@ function createSessionCoreProtectedEffectPorts(
         value: { candidateRef: `active:${context.matterRef}:${context.revisionRef}:${context.generation}` },
       }
   }
-  // P0-4: device-local drafts bind only the verified caller session and current frame. The draft
-  // store is consulted after that binding, and the route still receives one generic refusal when
-  // the opaque id is absent so it cannot become an existence oracle.
   const deviceDraftContextPort: NonNullable<DraftCustodyAdmissionPorts['resolveDeviceDraftContext']> = async ({ caller }) => {
     const binding = options.callerBinding
     if (binding === undefined || binding === null || caller.bindingRef !== binding.correlation) {
@@ -1495,8 +1439,6 @@ function createSessionCoreProtectedEffectPorts(
       value: { generation: frame.generation, ready: true as const, contaminated: false as const },
     }
   }
-  // T05 first cut: the real Identity / Policy step for registered session-family operations.
-  // Without the instance authority option the step stays absent, exactly as before.
   const identityPolicyPort = options.authority === undefined
     ? undefined
     : createSessionCoreIdentityPort({ vault: options.vault, authority: options.authority })
@@ -1506,7 +1448,6 @@ function createSessionCoreProtectedEffectPorts(
     matchCandidate: candidatePort,
     ...(identityPolicyPort === undefined ? {} : { resolveIdentityPolicy: identityPolicyPort }),
   }
-  // T05 prepare (ADR-0290): the governed local preparation write rides these SAME front ports.
   const prepareSessionPrompt = options.callerBinding === undefined || options.callerBinding === null
     || options.authority === undefined
     || options.sessionPromptAttempts === undefined
@@ -1522,12 +1463,7 @@ function createSessionCoreProtectedEffectPorts(
       })
   const ports: ProtectedEffectAdmissionPorts = {
     ...sessionCorePorts,
-    // T05-mid: the real target step over the shipped requirement bundle (ADR-0282). The target
-    // step rides the same instance clock as the identity step; without the authority switch the
-    // chain already stops at identity, so the target port is wired only when both exist.
     ...(targetPort === undefined ? {} : { resolveTarget: targetPort }),
-    // T05-mid step 6: the real compatibility step over the shipped matrix publication (ADR-0284).
-    // Wired only when every main-owned input exists; any missing piece keeps the step absent.
     ...(options.authority === undefined
       || options.requirementBundle === undefined
       || options.compatibilityPublication === undefined
@@ -1546,14 +1482,8 @@ function createSessionCoreProtectedEffectPorts(
             now: options.authority.now,
           }),
         }),
-    // T05-mid step 7: the real registry step over the shipped first-party publication (ADR-0286).
-    // Wired only when every main-owned input exists; any missing piece keeps the step absent.
     ...(registryPort === undefined ? {} : { resolveRegistry: registryPort }),
-    // T05-mid step 8: the real preflight step over the live runtime-effective observation of the
-    // Host epoch (ADR-0287). Wired only when the bundle and the live read both exist.
     ...(preflightPort === undefined ? {} : { preflight: preflightPort }),
-    // T05-mid step 9: the persistence step — pre-write re-verification plus the atomic
-    // attempt + evaluation-evidence append (ADR-0288). Every main-owned input must exist.
     ...(options.authority === undefined
       || options.requirementBundle === undefined
       || options.compatibilityPublication === undefined
@@ -1572,10 +1502,6 @@ function createSessionCoreProtectedEffectPorts(
             now: options.authority.now,
           }),
         }),
-    // T05-mid step 10: the dispatch step — the only place the admitted chain calls the real
-    // channel (ADR-0289). Wired only when the channel port and every re-verification input exist.
-    // B batch stage 3 (ADR-0317 D4): the six session-control handlers ride the same step, each
-    // optional — an unwired handler keeps exactly its own operation not-dispatched.
     ...(reverifyReads === undefined
       || options.sessionSend === undefined
       || options.matterLinks === undefined
@@ -1591,13 +1517,10 @@ function createSessionCoreProtectedEffectPorts(
             sessionSend: options.sessionSend,
             ...(options.readSendState === undefined ? {} : { readSendState: options.readSendState }),
             now: options.authority.now,
-            // ADR-0296 D4: the same store handle the revertify reads hold, plus trusted clock.
             recordDispatchUnknown: createSessionDispatchUnknownRecorder({
               attempts: options.sessionPromptAttempts,
               now: options.authority.now,
             }),
-            // B batch stage 4 (ADR-0317 D4): the synchronous closure for a control outcome —
-            // same store handle, so a control attempt never outlives its own request.
             recordControlClosed: createSessionControlCloseRecorder({
               attempts: options.sessionPromptAttempts,
               now: options.authority.now,
@@ -1618,17 +1541,12 @@ function createSessionCoreProtectedEffectPorts(
           }),
         }),
   }
-  // L1-A (ADR-0320): the matter-governance family shares the front closures (caller / context /
-  // candidate / identity) — the intents differ, the behavior cannot. The cast at this one seam
-  // is type-level only: the closures read fields both intents carry.
   const matterPorts: MatterGovernanceAdmissionPorts = {
     verifyCaller: (request) => verifyCallerPort(request as never),
     resolveActiveContext: (request) => activeContextPort(request as never),
     matchCandidate: (request) => candidatePort(request as never),
     ...(identityPolicyPort === undefined ? {} : { resolveIdentityPolicy: (request) => identityPolicyPort(request as never) }),
     ...(() => {
-      // L1-A/L1-B: one family dispatch multiplexes by operation — each op family keeps its own
-      // provider binding, and an unwired family keeps exactly its own operations not-dispatched.
       const admin = options.matterAdminArchive === undefined
         || options.matterAdminRestore === undefined
         || options.matterAdminBatch === undefined
@@ -1667,10 +1585,6 @@ function createSessionCoreProtectedEffectPorts(
       }
     })(),
   }
-  // L1-C (ADR-0323): the draft-custody family — same front closures; the dispatch binds the
-  // custody store. Reconcile resolves the draft's open-attempt correlation at call time (the
-  // custodian asks about the same request); a missing open attempt is 'no-open-attempt', never a
-  // settled guess.
   const readAttemptCorrelation = (draftId: string): string | undefined => {
     const draft = options.draftList?.()?.drafts.find((entry) => entry.draftId === draftId)
     return draft?.attempt?.correlation
@@ -1717,7 +1631,6 @@ function createSessionCoreProtectedEffectPorts(
 /** Assemble providers for one request; callers pass a fresh `viewState` per evaluation. */
 export function createSageAppServiceProviders(options: SageAppServiceOptions): ServiceProviders {
   const { viewState, vault, adapter } = options
-  // One assembly per request; the prepare runner shares the exact same front ports.
   const sessionCoreAssembly = createSessionCoreProtectedEffectPorts(options)
   return createUnavailableFirstService(viewState, {
     authSnapshot: () => vault.status() === 'pending'
@@ -1747,9 +1660,6 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
       ? {}
       : { prepareSessionPrompt: sessionCoreAssembly.prepareSessionPrompt }),
     ...(options.sessionSendReconcile === undefined ? {} : { reconcileSessionAttempt: options.sessionSendReconcile }),
-    // ADR-0401 D1: a mid-turn followup rides the base's own `agent.followup` and never builds an
-    // attempt. Both ports ride the same channel and matter-link inputs the send chain already uses,
-    // so an unwired channel keeps every send on the pre-ADR path rather than widening the surface.
     ...(options.readSendState === undefined || options.sessionSend === undefined
       ? {}
       : {
@@ -1760,8 +1670,6 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
               return { state: 'unavailable' as const, code: status.code ?? 'session-read-unavailable' }
             }
             if (status.execution !== 'executing') return { state: 'not-executing' as const }
-            // The base owns queue capacity; Sage only reports whether the snapshot is readable.
-            // An unreadable queue never blocks a followup the base itself would still take.
             return { state: 'executing' as const, queueAccepting: status.queue.state !== 'unavailable' }
           },
           midTurnFollowup: async (request: {
@@ -1775,7 +1683,6 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
               : links.links.filter((link) => link.matterRef === request.matterRef && link.isDefault)
             const workspaceRoot = defaults.length === 1 ? defaults[0]?.workspacePath : undefined
             if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
-            // The base owns the queue/steer difference; Sage forwards the user's own choice.
             const outcome = await options.sessionSend!({
               matterRef: request.matterRef,
               workspaceRoot,
@@ -1791,7 +1698,6 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
               }
             }
             if (outcome.state === 'refused') return { state: 'refused' as const, code: outcome.code }
-            // deferred/unknown: no receipt we can trust, and nothing durable to settle.
             return { state: 'refused' as const, code: 'session-followup-outcome-unknown' }
           },
         }),
@@ -1926,8 +1832,6 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.planAccept === undefined ? {} : { planAccept: options.planAccept }),
     ...(options.planPrepareStep === undefined ? {} : { planPrepareStep: options.planPrepareStep }),
     ...(options.planExecuteStep === undefined ? {} : { planExecuteStep: options.planExecuteStep }),
-    // Loop repair (ticket 033): the five families below were wired in index.ts but dropped here;
-    // the guard spec `test/app-service-wiring.spec.ts` now fails if any of them goes missing again.
     ...(options.attachments === undefined ? {} : { attachments: options.attachments }),
     ...(options.attachmentsPick === undefined ? {} : { attachmentsPick: options.attachmentsPick }),
     ...(options.attachmentsUpload === undefined ? {} : { attachmentsUpload: options.attachmentsUpload }),

@@ -15424,6 +15424,14 @@
             "resuming an editing device draft must start at draft/update and never call draft/create",
             "trial-organization-policy.template.json must reconcile at 42 in-table + 19 read = 61 grants with only start-attempt withheld"
           ]
+        },
+        {
+          "id": "D6",
+          "text": "清理 src/main/index.ts（1996→1666 行）与 src/main/app-service.ts（1989→1894 行）非锚点历史注释以释放 2000 行硬预算余量，并在 selectActiveMatter 成功分支触发 sessionSendReconcile.reconcile 自愈残留 open attempt。",
+          "constraints": [
+            "main/index.ts and main/app-service.ts must remain strictly under 2000 lines per matter-rehydrate-port.spec.ts",
+            "selecting an active matter triggers best-effort sessionSendReconcile without blocking context selection"
+          ]
         }
       ]
     }
