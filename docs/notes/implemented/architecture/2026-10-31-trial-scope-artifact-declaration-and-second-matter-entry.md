@@ -84,6 +84,10 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - 为 `artifacts.ts`、`edit-drafts.ts`、`input-selections.ts` 与 `feedback.ts` 接入跨重启原子落盘；在 `HomeContent` 增加「继续已有事项」一键恢复；在 `settings-view.tsx` 与 `session-view.tsx` 补齐常规开关跨刷新保持与完整消费；将 `WorkspacePage` / `MatterSection` / `DraftSection` 抽离至 `workspace-and-matter-pages.tsx`（`page.tsx` 压降至 1473 行）。
 
+### D14 · 4 条会话/产物 local-preference 路由转正受保护准入与 session-rail-sections.tsx 抽离
+
+- 注册 `session.selections.{select,clear}`、`artifact.{close,fullscreen}`、`artifact.window.{open,close}` 共 6 个 operation（授权表 65 条、Note 86 条、trial 模板 83 条），将 4 条 `local-preference` 路由升级为 `protected-effect-admission-unavailable-first`（合规受保护路由达 36 条）；将 `TerminalSection` / `SideChatsSection` / `SessionArchiveSection` 抽离至 `session-rail-sections.tsx`（`session-view.tsx` 压降至 1179 行）。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

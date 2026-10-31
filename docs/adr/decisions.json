@@ -15488,6 +15488,14 @@
             "reloaded editDrafts reset confirmationId to null and prepared writeback state to none so stale confirmation credentials cannot survive restart",
             "createFeedback without sink and without filePath keeps returning feedback-sink-unavailable"
           ]
+        },
+        {
+          "id": "D14",
+          "text": "注册 6 个会话引用选择与产物预览控制 local-write operation（授权表 65 条、Note 86 条、trial 模板 83 条），将 4 条 local-preference 路由转正为合规受保护准入（36 条 compliant）；抽离 session-rail-sections.tsx 将 session-view.tsx 压降至 1179 行。",
+          "constraints": [
+            "all 36 compliant protected-effect routes require protectedAdmission.actual === true",
+            "trial-organization-policy.template.json reconciles at 64 in-table + 19 read = 83 grants"
+          ]
         }
       ]
     }

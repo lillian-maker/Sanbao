@@ -1112,8 +1112,8 @@
       "sourceConstant": "SAGE_SESSION_SELECTIONS_PATH",
       "path": "/.sage/session/selections",
       "method": "POST",
-      "classification": "local-preference",
-      "policyProfile": "local-preference",
+      "classification": "protected-effect",
+      "policyProfile": "business-command",
       "operations": [
         "select",
         "clear"
@@ -1132,8 +1132,12 @@
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "partial",
-        "mode": "local-main-with-partial-caller-binding"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {
@@ -1590,8 +1594,8 @@
       "sourceConstant": "SAGE_ARTIFACTS_CLOSE_PATH",
       "path": "/.sage/artifacts/close",
       "method": "POST",
-      "classification": "local-preference",
-      "policyProfile": "local-preference",
+      "classification": "protected-effect",
+      "policyProfile": "business-command",
       "operations": [
         "close-preview"
       ],
@@ -1608,8 +1612,12 @@
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "partial",
-        "mode": "local-main-with-partial-caller-binding"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {
@@ -1646,8 +1654,8 @@
       "sourceConstant": "SAGE_ARTIFACTS_FULLSCREEN_PATH",
       "path": "/.sage/artifacts/fullscreen",
       "method": "POST",
-      "classification": "local-preference",
-      "policyProfile": "local-preference",
+      "classification": "protected-effect",
+      "policyProfile": "business-command",
       "operations": [
         "set-fullscreen"
       ],
@@ -1664,16 +1672,20 @@
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "partial",
-        "mode": "local-main-with-partial-caller-binding"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {
       "sourceConstant": "SAGE_ARTIFACTS_WINDOW_PATH",
       "path": "/.sage/artifacts/window",
       "method": "POST",
-      "classification": "local-preference",
-      "policyProfile": "local-preference",
+      "classification": "protected-effect",
+      "policyProfile": "business-command",
       "operations": [
         "open",
         "close"
@@ -1692,8 +1704,12 @@
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "partial",
-        "mode": "local-main-with-partial-caller-binding"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {

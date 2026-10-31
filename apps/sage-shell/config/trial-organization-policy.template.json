@@ -550,6 +550,48 @@
       "actionScope": "actions.prepare",
       "effectClass": "local-write",
       "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.selections.select",
+      "actionScope": "session.selections",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.selections.clear",
+      "actionScope": "session.selections",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "artifact.close",
+      "actionScope": "artifact.preview",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "artifact.fullscreen",
+      "actionScope": "artifact.preview",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "artifact.window.open",
+      "actionScope": "artifact.window",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "artifact.window.close",
+      "actionScope": "artifact.window",
+      "effectClass": "local-write",
+      "requiresDecision": false
     }
   ]
 }

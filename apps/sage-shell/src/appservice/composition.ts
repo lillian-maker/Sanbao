@@ -424,6 +424,12 @@ type SessionCoreProtectedEffectOperation =
   | 'attachment.pick'
   | 'edit-drafts.prepare-writeback'
   | 'actions.prepare'
+  | 'session.selections.select'
+  | 'session.selections.clear'
+  | 'artifact.close'
+  | 'artifact.fullscreen'
+  | 'artifact.window.open'
+  | 'artifact.window.close'
 
 async function admitSessionCoreProtectedEffect(
   options: ServiceOptions,
@@ -1388,17 +1394,55 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async inputSelectionsSelect(request: { readonly action: 'select', readonly kind: 'skill' | 'plugin', readonly ref: string }): Promise<Response> {
       const select = options.inputSelectionsSelect
-      const outcome: InputSelectionOutcome = select === undefined
-        ? { state: 'refused', code: 'input-selections-unavailable' }
-        : select(request)
-      return serviceJson(outcome, 200)
+      if (select !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(select(request), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.selections.select',
+            candidate: { kind: 'active-session' },
+            payload: { kind: request.kind, ref: request.ref },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(select(request), 200)
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies InputSelectionOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'input-selections-unavailable' } satisfies InputSelectionOutcome, 200)
+      }
+      return serviceJson({
+        state: 'refused',
+        code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'session.selections.select', { kind: 'active-session' }, { kind: request.kind, ref: request.ref })),
+      } satisfies InputSelectionOutcome, 200)
     },
     async inputSelectionsClear(request: { readonly action: 'clear', readonly kind: 'skill' | 'plugin', readonly ref?: string }): Promise<Response> {
       const clear = options.inputSelectionsClear
-      const outcome: InputSelectionOutcome = clear === undefined
-        ? { state: 'refused', code: 'input-selections-unavailable' }
-        : clear(request)
-      return serviceJson(outcome, 200)
+      if (clear !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(clear(request), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.selections.clear',
+            candidate: { kind: 'active-session' },
+            payload: { kind: request.kind, ...(request.ref === undefined ? {} : { ref: request.ref }) },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(clear(request), 200)
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies InputSelectionOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'input-selections-unavailable' } satisfies InputSelectionOutcome, 200)
+      }
+      return serviceJson({
+        state: 'refused',
+        code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'session.selections.clear', { kind: 'active-session' }, { kind: request.kind, ...(request.ref === undefined ? {} : { ref: request.ref }) })),
+      } satisfies InputSelectionOutcome, 200)
     },
     async feedbackSubmit(request: { readonly action: 'submit', readonly text: string, readonly code?: string, readonly stage?: string, readonly correlation?: string }): Promise<Response> {
       const submit = options.feedbackSubmit
@@ -1723,10 +1767,26 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async closeArtifact(): Promise<Response> {
       const close = options.artifactClose
-      const outcome: ArtifactCloseOutcome = close === undefined
-        ? { state: 'refused', code: 'artifact-preview-unavailable' }
-        : await close().catch((): ArtifactCloseOutcome => ({ state: 'refused', code: 'artifact-close-failed' }))
-      return serviceJson(outcome, 200)
+      if (close !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+          const outcome: ArtifactCloseOutcome = await close().catch((): ArtifactCloseOutcome => ({ state: 'refused', code: 'artifact-close-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        const precheck = await admitSessionCorePrecheck({
+          intent: { family: 'session-core', requestId: randomUUID(), operation: 'artifact.close', candidate: { kind: 'active-session' }, payload: {} },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') {
+          const outcome: ArtifactCloseOutcome = await close().catch((): ArtifactCloseOutcome => ({ state: 'refused', code: 'artifact-close-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ArtifactCloseOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'artifact-preview-unavailable' } satisfies ArtifactCloseOutcome, 200)
+      }
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'artifact.close', { kind: 'active-session' }, {})) } satisfies ArtifactCloseOutcome, 200)
     },
     async retryArtifact(): Promise<Response> {
       const retry = options.artifactRetry
@@ -1737,24 +1797,60 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async fullscreenArtifact(request: { readonly on: boolean }): Promise<Response> {
       const run = options.artifactFullscreen
-      const outcome: ArtifactFullscreenOutcome = run === undefined
-        ? { state: 'refused', code: 'artifact-preview-unavailable' }
-        : run(request)
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: { family: 'session-core', requestId: randomUUID(), operation: 'artifact.fullscreen', candidate: { kind: 'active-session' }, payload: { on: request.on } },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ArtifactFullscreenOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'artifact-preview-unavailable' } satisfies ArtifactFullscreenOutcome, 200)
+      }
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'artifact.fullscreen', { kind: 'active-session' }, { on: request.on })) } satisfies ArtifactFullscreenOutcome, 200)
     },
     async artifactWindowOpen(): Promise<Response> {
       const open = options.artifactWindowOpen
-      const outcome: ArtifactWindowOutcome = open === undefined
-        ? { state: 'refused', code: 'artifact-window-unavailable' }
-        : await open().catch((): ArtifactWindowOutcome => ({ state: 'refused', code: 'artifact-window-failed' }))
-      return serviceJson(outcome, 200)
+      if (open !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+          const outcome: ArtifactWindowOutcome = await open().catch((): ArtifactWindowOutcome => ({ state: 'refused', code: 'artifact-window-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        const precheck = await admitSessionCorePrecheck({
+          intent: { family: 'session-core', requestId: randomUUID(), operation: 'artifact.window.open', candidate: { kind: 'active-session' }, payload: {} },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') {
+          const outcome: ArtifactWindowOutcome = await open().catch((): ArtifactWindowOutcome => ({ state: 'refused', code: 'artifact-window-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ArtifactWindowOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'artifact-window-unavailable' } satisfies ArtifactWindowOutcome, 200)
+      }
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'artifact.window.open', { kind: 'active-session' }, {})) } satisfies ArtifactWindowOutcome, 200)
     },
     async artifactWindowClose(): Promise<Response> {
       const close = options.artifactWindowClose
-      const outcome: ArtifactWindowOutcome = close === undefined
-        ? { state: 'refused', code: 'artifact-window-unavailable' }
-        : close()
-      return serviceJson(outcome, 200)
+      if (close !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(close(), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: { family: 'session-core', requestId: randomUUID(), operation: 'artifact.window.close', candidate: { kind: 'active-session' }, payload: {} },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(close(), 200)
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ArtifactWindowOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'artifact-window-unavailable' } satisfies ArtifactWindowOutcome, 200)
+      }
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'artifact.window.close', { kind: 'active-session' }, {})) } satisfies ArtifactWindowOutcome, 200)
     },
     async openExternalLink(request: { readonly url: string }): Promise<Response> {
       const run = options.externalLinkOpen

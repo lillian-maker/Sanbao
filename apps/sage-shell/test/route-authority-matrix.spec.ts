@@ -51,7 +51,7 @@ describe('route authority truth matrix', () => {
     expect(Object.fromEntries(['read-only', 'local-preference', 'local-system', 'protected-effect', 'unsupported'].map((classification) => [
       classification,
       matrix.routes.filter((route) => route.classification === classification).length,
-    ]))).toEqual({ 'read-only': 15, 'local-preference': 5, 'local-system': 7, 'protected-effect': 40, unsupported: 2 })
+    ]))).toEqual({ 'read-only': 15, 'local-preference': 1, 'local-system': 7, 'protected-effect': 44, unsupported: 2 })
   })
 
   it('records every authority dimension instead of treating route presence as authority', () => {
@@ -99,6 +99,9 @@ describe('route authority truth matrix', () => {
     expect(throughProtectedAdmission.map((route) => route.path).sort()).toEqual([
       '/.sage/action-items',
       '/.sage/actions/prepare',
+      '/.sage/artifacts/close',
+      '/.sage/artifacts/fullscreen',
+      '/.sage/artifacts/window',
       '/.sage/attachments/cancel',
       '/.sage/attachments/pick',
       '/.sage/attachments/upload',
@@ -128,6 +131,7 @@ describe('route authority truth matrix', () => {
       '/.sage/session/plan-mode',
       '/.sage/session/queue',
       '/.sage/session/resume',
+      '/.sage/session/selections',
       '/.sage/session/send',
       '/.sage/session/stop',
       // Ticket 024 (ADR-0388): the four side-chat commands joined the core admission. None is
