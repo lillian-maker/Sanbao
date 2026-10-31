@@ -14,7 +14,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { readExtensionsUserLayer } from '../src/main/extensions.js'
+import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions.js'
 
 const caller = { correlation: 'extensions:one' } as const
 
@@ -160,5 +160,26 @@ describe('the plugins home reads (empty is a fact) and every other home is named
     await writeFile(join(commentRoot, 'cordis.local.patch.yml'), commentRaw)
     const commentCategories = await readCategories(commentRoot)
     expect(commentCategories.plugins).toEqual({ state: 'unavailable', code: 'extensions-plugins-unreadable' })
+  })
+
+  it('writes and reads back connectors (MCP), skills, and agents declarations atomically (Stage 2)', async () => {
+    const root = await freshRoot()
+    expect(writeExtensionsCategoryLayer({ root } as never, 'connectors', [{ id: 'mcp:shopify_admin', name: 'Shopify Admin MCP', version: '1.2.0' }])).toBe(true)
+    expect(writeExtensionsCategoryLayer({ root } as never, 'skills', [{ id: '1688-sourcing', name: '1688 采购比价', version: '1.0.0' }])).toBe(true)
+    expect(writeExtensionsCategoryLayer({ root } as never, 'agents', [{ id: 'agt-015', name: '采购比价专家', version: '2.0.0' }])).toBe(true)
+
+    const categories = await readCategories(root)
+    expect(categories.connectors).toEqual({
+      state: 'read',
+      items: [{ id: 'mcp:shopify_admin', displayName: 'Shopify Admin MCP', version: '1.2.0', origin: 'user' }],
+    })
+    expect(categories.skills).toEqual({
+      state: 'read',
+      items: [{ id: '1688-sourcing', displayName: '1688 采购比价', version: '1.0.0', origin: 'user' }],
+    })
+    expect(categories.agents).toEqual({
+      state: 'read',
+      items: [{ id: 'agt-015', displayName: '采购比价专家', version: '2.0.0', origin: 'user' }],
+    })
   })
 })

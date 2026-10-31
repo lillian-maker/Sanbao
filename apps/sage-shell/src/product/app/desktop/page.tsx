@@ -22,7 +22,8 @@ import { useDesktopSession, type DesktopReadState } from './session-controller.j
 import { NewMatterPanel } from './new-matter.js'
 import { SUBMIT_GATE_LABEL, type DesktopClarificationAnswer, type DesktopPlans, type DesktopSession, type DesktopSubmitGate } from './session.js'
 import type { DesktopArtifacts, DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
-import { ComposerModeChip, ComposerPluginChip, ComposerSiteChip, ComposerSkillChip, SiteTemplatesPanel } from './composer-context-extras.js'
+import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSiteChip, ComposerSkillChip, SiteTemplatesPanel } from './composer-context-extras.js'
+import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference, type DesktopFileCandidate } from './files.js'
 import { McpForm } from './mcp-form.js'
 import { ExtensionsMarketView } from './extensions-market.js'
@@ -377,7 +378,7 @@ function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchT
   </aside>
 }
 
-function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], boundWorkspaceId, onSelectWorkspace, resumableMatters = [], onResumeMatter }: {
+function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], boundWorkspaceId, onSelectWorkspace, resumableMatters = [], onResumeMatter, onPickExpert }: {
   readonly navigate: (page: Page) => void
   readonly suggest: (text: string) => void
   readonly workspace: WorkspaceSummaryCard
@@ -386,6 +387,7 @@ function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], b
   readonly onSelectWorkspace?: (workspaceId: string) => void
   readonly resumableMatters?: readonly { readonly matterRef: string; readonly title: string }[]
   readonly onResumeMatter?: (matterRef: string) => void
+  readonly onPickExpert?: (expert: ExpertRecord) => void
 }): ReactNode {
   const [tab, setTab] = useState<'会话' | 'Credits'>('会话')
   const featuredColleagues: readonly ExpertRecord[] = EXPERT_REGISTRY.experts.slice(0, 3)
@@ -437,7 +439,7 @@ function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], b
       <div className="sg-recent-colleagues-grid">
         {featuredColleagues.map((colleague) => <button key={colleague.id} type="button" className="sg-colleague-card"
           aria-label={`交办给 ${colleague.alias}（${colleague.title}）`}
-          onClick={() => suggest(buildExpertAssignmentPrompt(colleague))}>
+          onClick={() => { onPickExpert?.(colleague); suggest(buildExpertAssignmentPrompt(colleague)) }}>
           <img className="sg-avatar sg-avatar--48" src={colleague.avatar} alt={colleague.alias} width={48} height={48} />
           <span>
             <strong>{colleague.alias}</strong>
@@ -809,7 +811,7 @@ function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, naviga
   </div>
 }
 
-function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, siteTemplates, sessionPlanMode, attachments, onRefreshState }: {
+function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, siteTemplates, sessionPlanMode, attachments, activeExpert, onClearExpert, onRefreshState }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -838,6 +840,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   readonly siteTemplates?: DesktopSiteTemplates
   readonly sessionPlanMode?: DesktopSessionPlanMode
   readonly attachments?: DesktopAttachmentStatus
+  readonly activeExpert?: ExpertRecord | null
+  readonly onClearExpert?: () => void
   readonly onRefreshState?: () => void
 }): ReactNode {
   const composing = useRef(false)
@@ -992,7 +996,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   return <div className="home-composer">
     <div className="composer composer-with-context">
       {templatesOpen && <SiteTemplatesPanel {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} />}
-      {(mode !== null || site || skill !== null || plugin !== null || visibleAttachments.length > 0) && <div className="composer-chips">
+      {(mode !== null || site || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0) && <div className="composer-chips">
+        {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} onRemove={() => { onClearExpert?.(); focusInput() }} />}
         {mode !== null && <ComposerModeChip mode={mode} {...(sessionPlanMode === undefined ? {} : { planMode: sessionPlanMode })} onClose={closeMode} />}
         {skill !== null && <ComposerSkillChip skill={skill} onRemove={() => { const removed = skill.name; setSkill(null); focusInput(); if (hasSession) { void clearDesktopInput('skill', removed).then(() => onRefreshState?.()) } }} />}
         {plugin !== null && <ComposerPluginChip plugin={plugin} onRemove={() => { const removed = plugin.identity; setPlugin(null); focusInput(); if (hasSession) { void clearDesktopInput('plugin', removed).then(() => onRefreshState?.()) } }} />}
@@ -1079,6 +1084,7 @@ export function DesktopPage({
   readonly preferencesController?: DevicePreferencesController
 }): ReactNode {
   const [page, setPage] = useState<Page>('新任务')
+  const [activeExpert, setActiveExpert] = useState<ExpertRecord | null>(null)
   const [preferencesController] = useState(() => suppliedPreferencesController ?? createDevicePreferencesController())
   // ADR-0334: the settings models pane consumes the credential card's narrow port.
   const [credentialController] = useState(() => createInstanceCredentialController())
@@ -1333,6 +1339,7 @@ export function DesktopPage({
               availableWorkspaces={availableWorkspaces}
               {...(boundWorkspaceId === undefined ? {} : { boundWorkspaceId })}
               onSelectWorkspace={(workspaceId) => { setHomePrefillWorkspaceId(workspaceId); navigate('工作区') }}
+              onPickExpert={(expert) => setActiveExpert(expert)}
               resumableMatters={state.kind === 'read' && state.activeContext?.state === 'inactive' && state.matterList?.state === 'read' && state.matterLinks?.state === 'read'
                 ? state.matterList.items
                     .filter((item) => item.lifecycle === 'active' && item.matterRef !== null && item.matterRef !== '' && state.matterLinks!.links.some((l) => l.matterRef === item.matterRef && l.isDefault))
@@ -1392,7 +1399,12 @@ export function DesktopPage({
               {...archive} />)
           : page === '专家'
             ? <ExpertsPage onStartChat={(expert, promptText) => {
+              setActiveExpert(expert)
               changeDraft(promptText)
+              const bundle = EXPERT_PRESET_BUNDLES[expert.id]
+              if (session !== undefined && bundle !== undefined && bundle.coreSkills.length > 0) {
+                void selectDesktopInput({ kind: 'skill', ref: bundle.coreSkills[0]! }).then(() => refreshNow())
+              }
               setNotice(`已选择专家「${expert.alias}（${expert.title}）」，交办目标已填入草稿，确认后可发送。`)
               setPage('新任务')
             }} />
@@ -1466,6 +1478,8 @@ export function DesktopPage({
           {...(state.kind === 'read' && state.sessionPlanMode !== undefined ? { sessionPlanMode: state.sessionPlanMode } : {})}
           {...(state.kind === 'read' && state.attachments !== undefined ? { attachments: state.attachments } : {})}
           {...(session === undefined ? {} : { matterRef: session.context.matterRef })}
+          activeExpert={activeExpert}
+          onClearExpert={() => setActiveExpert(null)}
           onRefreshState={() => refreshNow()} /> : null}
       </div>
     </main>

@@ -96,6 +96,10 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - 将 `WorkspacePage` 与 `MatterSection` 写操作后刷新改为 `refreshNow ?? retry`；为 `workspace-files.ts` 的 `createFileReferences` 接入 `$SAGE_ROOT/matters/file-references.json` 落盘；加固 `session-turn-close.ts` 对工具调用/chunk 回复与早期失败回合的收口；打通 `extensions.ts` 四分类读取与 `experts.tsx` 53 位专家 Preset 技能包展示。
 
+### D17 · Composer 专家身份芯片与扩展四分类原子写盘
+
+- 在 `composer-context-extras.tsx` 与 `page.tsx` 接通 `ComposerExpertChip` 及专家核心技能自动携带；在 `extensions.ts` 新增 `writeExtensionsCategoryLayer` 四分类原子写盘，并在 `mcp-form.tsx` 支持 `mcpServers` JSON 批量解析。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

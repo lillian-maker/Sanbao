@@ -133,3 +133,15 @@ export function ComposerSiteChip({ templatesOpen, onToggle, onRemove }: {
     <button type="button" aria-label="移除站点" onClick={onRemove}>×</button>
   </span>
 }
+
+export function ComposerExpertChip({ expert, presetId, onRemove }: {
+  readonly expert: { readonly id: string; readonly alias: string; readonly title: string }
+  readonly presetId?: string
+  readonly onRemove: () => void
+}): ReactNode {
+  return <span className="composer-mode-chip" aria-label={`已选专家 ${expert.alias}`}>
+    <Icon name="bolt" size={12} />{expert.alias} · {expert.title}
+    {presetId !== undefined ? <small className="composer-site-tag">{presetId}</small> : null}
+    <button type="button" aria-label={`移除专家 ${expert.alias}`} onClick={onRemove}>×</button>
+  </span>
+}

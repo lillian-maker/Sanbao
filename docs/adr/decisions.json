@@ -15512,6 +15512,14 @@
             "readOptionalCategoryLayer returns HOME_ABSENT when $SAGE_ROOT/extensions/<category>.json is absent so default roots keep extensions-home-absent",
             "createFileReferences persists references via loadPersistedArray and savePersistedArray without breaking in-memory callers"
           ]
+        },
+        {
+          "id": "D17",
+          "text": "在 composer-context-extras.tsx 新增 ComposerExpertChip 并在 page.tsx 挂载所选专家 Preset 芯片与核心技能；在 extensions.ts 导出 writeExtensionsCategoryLayer 实现四分类扩展声明原子写盘并在 mcp-form.tsx 支持 mcpServers JSON 导入解析。",
+          "constraints": [
+            "writeExtensionsCategoryLayer writes insert-wrapped declaration entries via 0700 dir + 0600 wx .tmp + renameSync",
+            "selecting an expert attaches ComposerExpertChip in Composer and triggers selectDesktopInput for the primary bundle skill when a session is bound"
+          ]
         }
       ]
     }

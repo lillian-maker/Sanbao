@@ -13,8 +13,9 @@
  *   optionally `insert:`-wrapped) -> read with those items;
  * - anything else fails closed under a code that names the exact shape it did not understand.
  */
-import { existsSync, readFileSync } from 'node:fs'
-import { join } from 'node:path'
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 import type { ExtensionEntry, ExtensionsCategoryState, ExtensionsStoreStatus } from '../appservice/contracts.js'
 
@@ -117,5 +118,32 @@ export function readExtensionsUserLayer(paths: SagePaths): ExtensionsStoreStatus
       connectors: readOptionalCategoryLayer(paths.root, 'connectors'),
       agents: readOptionalCategoryLayer(paths.root, 'agents'),
     },
+  }
+}
+
+export function writeExtensionsCategoryLayer(
+  paths: SagePaths,
+  category: 'plugins' | 'skills' | 'connectors' | 'agents',
+  items: readonly { readonly id: string; readonly name?: string; readonly version?: string }[],
+): boolean {
+  const target = category === 'plugins'
+    ? join(paths.root, LOCAL_PATCH_FILE)
+    : join(paths.root, 'extensions', `${category}.json`)
+  const tmp = `${target}.${randomUUID()}.tmp`
+  try {
+    mkdirSync(dirname(target), { recursive: true, mode: 0o700 })
+    const payload = items.map((item) => ({
+      insert: [{
+        id: item.id.trim(),
+        ...(item.name !== undefined && item.name.trim() !== '' ? { name: item.name.trim() } : {}),
+        ...(item.version !== undefined ? { version: item.version } : {}),
+      }],
+    }))
+    writeFileSync(tmp, JSON.stringify(payload, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    renameSync(tmp, target)
+    return true
+  } catch {
+    try { rmSync(tmp, { force: true }) } catch {}
+    return false
   }
 }

@@ -70,6 +70,22 @@ export function McpForm({ onClose, onRegisterLocal }: McpFormProps): ReactNode {
       setNotice(`${what}尚未接通；已登记本机候选预览「${normalizedId}」，本次修改不会保存或导入。`)
       return
     }
+    if (onRegisterLocal !== undefined && what === '预览导入') {
+      try {
+        const parsed = JSON.parse(json) as { mcpServers?: Record<string, { type?: string }> }
+        if (parsed && typeof parsed === 'object' && parsed.mcpServers && typeof parsed.mcpServers === 'object') {
+          const keys = Object.keys(parsed.mcpServers).filter((k) => k.trim() !== '')
+          for (const k of keys) {
+            const normalizedId = `mcp:${serverNamePreview(k.trim())}`
+            onRegisterLocal({ id: normalizedId, displayName: `${k.trim()} (JSON)`, version: '1.0.0', origin: 'user' })
+          }
+          if (keys.length > 0) {
+            setNotice(`${what}尚未接通；已识别 ${String(keys.length)} 个 MCP 候选预览，本次修改不会保存或导入。`)
+            return
+          }
+        }
+      } catch {}
+    }
     setNotice(`${what}尚未接通；本次修改不会保存或导入。`)
   }
   const rowList = (
