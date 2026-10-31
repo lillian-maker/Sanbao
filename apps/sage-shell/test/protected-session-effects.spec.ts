@@ -8,6 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
+import { createSessionCoreIdentityPort } from '../src/main/session-core-identity.js'
 import { createActiveMatterContext } from '../src/main/active-matter-context.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
 import type { ServiceProviders } from '../src/appservice/contracts.js'
@@ -490,13 +491,43 @@ describe('T05 first cut: the session family evaluates the real identity step (AD
 
   it('answers not-ready for an unregistered operation before any policy read', async () => {
     const granted = await temporaryAuthority([SESSION_SEND_GRANT])
-    const harness = assemble({ active: true, authority: granted.wiring })
+    const identityPort = createSessionCoreIdentityPort({
+      vault: {
+        ...vault,
+        identitySession: () => ({
+          sessionRef: 'session:active',
+          identityHandle: 'actor:local',
+          issuer: 'https://issuer.invalid',
+          authenticatedAt: '2026-10-03T00:00:00.000Z',
+          expiresAt: '2026-10-03T01:00:00.000Z',
+        }),
+      } as never,
+      authority: granted.wiring,
+    })
 
-    // `session.plan-mode.switch` still has no registered entry: a prerequisite, not a denial —
-    // and no read.
-    expect(await (await post(harness.providers, '/.sage/session/plan-mode', {
-      active: true,
-    })).json()).toMatchObject({ state: 'refused', code: 'protected-effect-unavailable' })
+    // `session.clarification.withdraw` has no registered entry in ACTION_AUTHORITY_TABLE:
+    // a prerequisite, not a denial — and no read.
+    const step = await identityPort({
+      intent: {
+        family: 'session-core',
+        requestId: 'req:unregistered',
+        operation: 'session.clarification.withdraw',
+        candidate: { kind: 'active-session' },
+        payload: {},
+      },
+      correlation: 'corr:unregistered',
+      caller: { bindingRef: callerBinding.correlation },
+      context: {
+        scope: 'request',
+        callerBindingRef: callerBinding.correlation,
+        sessionRef: 'session:active',
+        matterRef: 'matter:active',
+        revisionRef: 'revision:active.1',
+        generation: '1',
+      },
+      candidateMatch: { candidateRef: 'candidate:active' },
+    })
+    expect(step).toEqual({ state: 'unavailable' })
     expect(granted.reads()).toBe(0)
   })
 
@@ -728,8 +759,11 @@ describe('AUTH-02D attachment upload admission', () => {
     }
   })
 
-  it('still performs zero upload dispatch when every pre-dispatch port is allowed', async () => {
-    const attachmentsUpload = vi.fn(async () => ({ state: 'refused' as const, code: 'raw-provider-called' }))
+  it('dispatches upload without renderer workspaceRoot once precheck allows', async () => {
+    const attachmentsUpload = vi.fn(async () => ({
+      state: 'stored' as const,
+      item: { itemId: 'attachment-1', name: 'doc.md', bytes: 12, stage: 'stored' as const, sentBytes: null, code: null },
+    }))
     const providers = createUnavailableFirstService(null, {
       attachmentsUpload,
       protectedEffectCorrelation: () => 'correlation:attachment-upload',
@@ -757,8 +791,12 @@ describe('AUTH-02D attachment upload admission', () => {
     })
 
     expect(await (await post(providers, attachmentUploadCase.path, attachmentUploadCase.body)).json())
-      .toEqual({ state: 'refused', code: 'protected-effect-unavailable' })
-    expect(attachmentsUpload).not.toHaveBeenCalled()
+      .toEqual({
+        state: 'stored',
+        item: { itemId: 'attachment-1', name: 'doc.md', bytes: 12, stage: 'stored', sentBytes: null, code: null },
+      })
+    expect(attachmentsUpload).toHaveBeenCalledTimes(1)
+    expect(attachmentsUpload).toHaveBeenCalledWith({ itemId: 'attachment-1', matterRef: 'matter:active' })
   })
 })
 
@@ -802,8 +840,8 @@ describe('AUTH-02E attachment cancel admission', () => {
     }
   })
 
-  it('still performs zero cancel dispatch when every pre-dispatch port is allowed', async () => {
-    const attachmentsCancel = vi.fn(async () => ({ state: 'refused' as const, code: 'raw-provider-called' }))
+  it('dispatches cancel once precheck allows', async () => {
+    const attachmentsCancel = vi.fn(async () => ({ state: 'cancelled' as const, itemId: 'attachment-1' }))
     const providers = createUnavailableFirstService(null, {
       attachmentsCancel,
       protectedEffectCorrelation: () => 'correlation:attachment-cancel',
@@ -831,8 +869,9 @@ describe('AUTH-02E attachment cancel admission', () => {
     })
 
     expect(await (await post(providers, attachmentCancelCase.path, attachmentCancelCase.body)).json())
-      .toEqual({ state: 'refused', code: 'protected-effect-unavailable' })
-    expect(attachmentsCancel).not.toHaveBeenCalled()
+      .toEqual({ state: 'cancelled', itemId: 'attachment-1' })
+    expect(attachmentsCancel).toHaveBeenCalledTimes(1)
+    expect(attachmentsCancel).toHaveBeenCalledWith({ itemId: 'attachment-1' })
   })
 })
 

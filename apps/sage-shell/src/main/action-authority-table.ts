@@ -107,6 +107,48 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'local-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
+  'session.attachment.upload': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.attachment.upload',
+    actionScope: 'attachment.upload',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'session.attachment.cancel': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.attachment.cancel',
+    actionScope: 'attachment.cancel',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'session.correction.submit': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.correction.submit',
+    actionScope: 'session.correction',
+    effectClass: 'external-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'session.edits.save': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.edits.save',
+    actionScope: 'session.edits',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'session.edits.resend': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.edits.resend',
+    actionScope: 'session.edits',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'session.edits.verify': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'session.edits.verify',
+    actionScope: 'session.edits',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
   // T05 prepare (ADR-0290): entering the first working revision is a local audit write. It
   // touches only the Sage-owned store, so it registers with a local-write class of its own —
   // a distinct grant from the external-write send it prepares for.

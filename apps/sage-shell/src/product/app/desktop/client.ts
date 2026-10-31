@@ -1,6 +1,7 @@
 import { SAGE_BOOTSTRAP_PATH, SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from './session.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from './edit-drafts.js'
+import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from './attachments.js'
 
 export type DesktopRead =
   | { readonly kind: 'blocked'; readonly code: string }
@@ -39,6 +40,7 @@ export type DesktopRead =
       readonly sessionPlanMode?: DesktopSessionPlanMode
       /** Ticket 040 (W5 O02): the site starting-template catalog behind the 站点起步模板 panel. */
       readonly siteTemplates?: DesktopSiteTemplates
+      readonly attachments?: DesktopAttachmentStatus
     }
 
 /** Ticket 038: one mounted skill as the desktop renders it — display facts only; selection is a
@@ -827,6 +829,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const inputSelections = parseInputSelections(input.inputSelections)
   const sessionPlanMode = parseSessionPlanMode(input.sessionPlanMode)
   const siteTemplates = parseSiteTemplates(input.siteTemplates)
+  const attachments = parseDesktopAttachmentStatus(input.attachments)
   const readout = isRecord(input.readout) ? input.readout : null
   const readoutKnowledge = parseReadoutKnowledge(readout === null ? null : readout.knowledge)
   const readoutCollaboration = parseReadoutCollaboration(readout === null ? null : readout.collaboration)
@@ -850,6 +853,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(inputSelections === null ? {} : { inputSelections }),
     ...(sessionPlanMode === null ? {} : { sessionPlanMode }),
     ...(siteTemplates === null ? {} : { siteTemplates }),
+    ...(attachments === null ? {} : { attachments }),
   }
 }
 

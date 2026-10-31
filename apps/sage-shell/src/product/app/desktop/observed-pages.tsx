@@ -173,7 +173,14 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
       </div>
       <div className="knowledge-topbar-tools">
         <button type="button" className="text-button" aria-label="刷新"
-          onClick={() => setTopNote('知识库刷新尚未接通（knowledge-store-unavailable）。')}>刷新</button>
+          onClick={() => {
+            if (onKnowledgeChanged !== undefined) {
+              onKnowledgeChanged()
+              setTopNote('已触发知识库状态刷新。')
+            } else {
+              setTopNote('知识库刷新尚未接通（knowledge-store-unavailable）。')
+            }
+          }}>刷新</button>
         <button type="button" className="text-button" aria-label="问题反馈"
           onClick={() => setTopNote('问题反馈尚未接通：不会提交任何内容。')}>问题反馈</button>
         {view === '知识库'

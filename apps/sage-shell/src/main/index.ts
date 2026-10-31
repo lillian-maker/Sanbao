@@ -831,7 +831,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const attachmentWiring = {
     attachments: () => attachments.snapshot(scopedMatterRef()),
     attachmentsPick: () => attachments.pick(),
-    attachmentsUpload: (request: { readonly itemId: string, readonly matterRef: string, readonly workspaceRoot: string }) => attachments.upload(request),
+    attachmentsUpload: async (request: { readonly itemId: string, readonly matterRef: string }) => {
+      const workspaceRoot = trustedDefaultWorkspaceRoot(request.matterRef)
+      if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
+      return attachments.upload({ itemId: request.itemId, matterRef: request.matterRef, workspaceRoot })
+    },
     attachmentsCancel: (request: { readonly itemId: string }) => attachments.cancel(request),
   }
   // Ticket 015: artifact cards come from the session's own observation feed, stat-confirmed; the
@@ -995,6 +999,23 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     feedbackVerify: (request: { readonly action: 'verify', readonly requestId: string }) => feedback.verify(request),
     terminalRead: (request: { readonly terminalId: string, readonly offset?: number, readonly lines?: number }) => terminal.read({ matterRef: scopedMatterRef(), ...request }),
     sessionEdits: () => sessionEdits.status(scopedMatterRef()),
+    sessionEditsSave: (request: { readonly action: 'save', readonly messageRef: string, readonly text: string }) => {
+      const matterRef = selectedMatterRef()
+      if (matterRef === undefined) return { state: 'refused' as const, code: 'edit-no-active-matter' }
+      return sessionEdits.save({ matterRef, messageRef: request.messageRef, text: request.text })
+    },
+    sessionEditsResend: async (request: { readonly action: 'resend', readonly editId: string }) => {
+      const matterRef = selectedMatterRef()
+      if (matterRef === undefined) return { state: 'refused' as const, code: 'edit-no-active-matter' }
+      const workspaceRoot = trustedDefaultWorkspaceRoot(matterRef)
+      if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
+      return sessionEdits.resend({ matterRef, editId: request.editId, workspaceRoot })
+    },
+    sessionEditsVerify: async (request: { readonly action: 'verify', readonly editId: string }) => {
+      const matterRef = selectedMatterRef()
+      if (matterRef === undefined) return { state: 'refused' as const, code: 'edit-no-active-matter' }
+      return sessionEdits.verify({ matterRef, editId: request.editId })
+    },
   }
 
   // One fold function serves the state projection and the link checks: the workspace facts keep

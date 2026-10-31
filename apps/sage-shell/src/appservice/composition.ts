@@ -167,7 +167,7 @@ export interface ServiceOptions {
   /** Ticket 014: the attachment chain — this run's items, and the pick/upload/cancel acts. */
   readonly attachments?: () => AttachmentStatus
   readonly attachmentsPick?: () => Promise<AttachmentPickOutcome>
-  readonly attachmentsUpload?: (request: { readonly itemId: string, readonly matterRef: string, readonly workspaceRoot: string }) => Promise<AttachmentUploadOutcome>
+  readonly attachmentsUpload?: (request: { readonly itemId: string, readonly matterRef: string }) => Promise<AttachmentUploadOutcome>
   readonly attachmentsCancel?: (request: { readonly itemId: string }) => Promise<AttachmentControlOutcome>
   /** Ticket 015: artifact cards (from observed changes) and the one side-preview's acts. */
   readonly artifacts?: () => ArtifactStatus
@@ -1318,6 +1318,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           }))
           return serviceJson(settled, 200)
         }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ClarificationAnswerOutcome, 200)
       }
       const admission = await admitSessionCoreProtectedEffect(
         options,
@@ -1417,6 +1418,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           }))
           return serviceJson(settled, 200)
         }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlanModeSwitchReceipt, 200)
       }
       const admission = await admitSessionCoreProtectedEffect(
         options,
@@ -1431,6 +1433,30 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async sessionEditsSave(request: { readonly action: 'save', readonly messageRef: string, readonly text: string }): Promise<Response> {
+      const run = options.sessionEditsSave
+      if (run !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.edits.save',
+            candidate: { kind: 'active-session' },
+            payload: { messageRef: request.messageRef, text: request.text },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts ?? {},
+        })
+        if (precheck.state === 'allowed') {
+          let settled: SessionEditSaveOutcome
+          try {
+            settled = run(request)
+          } catch {
+            settled = { state: 'refused', code: 'protected-effect-outcome-unknown' }
+          }
+          return serviceJson(settled, 200)
+        }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies SessionEditSaveOutcome, 200)
+      }
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.edits.save',
@@ -1444,6 +1470,28 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async sessionEditsResend(request: { readonly action: 'resend', readonly editId: string, readonly workspaceRoot?: string }): Promise<Response> {
+      const run = options.sessionEditsResend
+      if (run !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.edits.resend',
+            candidate: { kind: 'active-session' },
+            payload: { editId: request.editId },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts ?? {},
+        })
+        if (precheck.state === 'allowed') {
+          const settled = await run({ action: 'resend', editId: request.editId }).catch((): SessionEditResendOutcome => ({
+            state: 'refused',
+            code: 'protected-effect-outcome-unknown',
+          }))
+          return serviceJson(settled, 200)
+        }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies SessionEditResendOutcome, 200)
+      }
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.edits.resend',
@@ -1457,6 +1505,28 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async sessionEditsVerify(request: { readonly action: 'verify', readonly editId: string }): Promise<Response> {
+      const run = options.sessionEditsVerify
+      if (run !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.edits.verify',
+            candidate: { kind: 'active-session' },
+            payload: { editId: request.editId },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts ?? {},
+        })
+        if (precheck.state === 'allowed') {
+          const settled = await run(request).catch((): SessionEditVerifyOutcome => ({
+            state: 'refused',
+            code: 'protected-effect-outcome-unknown',
+          }))
+          return serviceJson(settled, 200)
+        }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies SessionEditVerifyOutcome, 200)
+      }
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.edits.verify',
@@ -1510,6 +1580,28 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async uploadAttachment(request: { readonly itemId: string, readonly matterRef: string, readonly workspaceRoot: string }): Promise<Response> {
+      const run = options.attachmentsUpload
+      if (run !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.attachment.upload',
+            candidate: { kind: 'matter', matterRef: request.matterRef },
+            payload: { itemId: request.itemId },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts ?? {},
+        })
+        if (precheck.state === 'allowed') {
+          const settled = await run({ itemId: request.itemId, matterRef: request.matterRef }).catch((): AttachmentUploadOutcome => ({
+            state: 'refused',
+            code: 'protected-effect-outcome-unknown',
+          }))
+          return serviceJson(settled, 200)
+        }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies AttachmentUploadOutcome, 200)
+      }
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.attachment.upload',
@@ -1523,6 +1615,28 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson(outcome, 200)
     },
     async cancelAttachment(request: { readonly itemId: string }): Promise<Response> {
+      const run = options.attachmentsCancel
+      if (run !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.attachment.cancel',
+            candidate: { kind: 'active-session' },
+            payload: { itemId: request.itemId },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts ?? {},
+        })
+        if (precheck.state === 'allowed') {
+          const settled = await run({ itemId: request.itemId }).catch((): AttachmentControlOutcome => ({
+            state: 'refused',
+            code: 'protected-effect-outcome-unknown',
+          }))
+          return serviceJson(settled, 200)
+        }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies AttachmentControlOutcome, 200)
+      }
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.attachment.cancel',
@@ -1621,6 +1735,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           }))
           return serviceJson(settled, 200)
         }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies SideChatCreateOutcome, 200)
       }
       const admission = await admitSessionCoreProtectedEffect(
         options,
@@ -1655,6 +1770,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           }))
           return serviceJson(settled, 200)
         }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies SideChatSendOutcome, 200)
       }
       const admission = await admitSessionCoreProtectedEffect(
         options,
@@ -1689,6 +1805,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           }))
           return serviceJson(settled, 200)
         }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies SideChatReadOutcome, 200)
       }
       const admission = await admitSessionCoreProtectedEffect(
         options,
@@ -1723,6 +1840,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           }))
           return serviceJson(settled, 200)
         }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies SideChatReturnOutcome, 200)
       }
       const admission = await admitSessionCoreProtectedEffect(
         options,

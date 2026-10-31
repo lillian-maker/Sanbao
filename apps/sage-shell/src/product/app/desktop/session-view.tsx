@@ -16,6 +16,20 @@ import type {
 import type { DesktopTerminalRead } from './terminal.js'
 import type { DesktopObserveOutcome } from './run-log.js'
 import { describeControlRefusal, type SessionControlResult } from './session-controls.js'
+import {
+  resendDesktopSessionEdit,
+  saveDesktopSessionEdit,
+  verifyDesktopSessionEdit,
+  type DesktopSessionEditRecord,
+  type DesktopSessionEditVersion,
+} from './session-edits.js'
+import {
+  createDesktopSideChat,
+  readDesktopSideChat,
+  returnDesktopSideChat,
+  sendDesktopSideChat,
+  type DesktopSideChatMessage,
+} from './side-chats.js'
 import { explainTurnFailure, rawTurnFailureLine } from '../turn-failure.js'
 
 export interface DesktopSessionViewProps {
@@ -25,6 +39,7 @@ export interface DesktopSessionViewProps {
   readonly paused: boolean
   readonly streamBroken: boolean
   readonly messages: readonly { role: 'user' | 'assistant'; text: string }[]
+  readonly messageEditableRefs?: readonly (string | null)[]
   /** QDR.S12: the failed turn's own scalars. Rendered as an explanation, never as a guess. */
   readonly replyError?: { readonly code: string, readonly message: string }
   /** ADR-0298: the live delta text while the turn executes (null when nothing is streaming). */
@@ -41,8 +56,10 @@ export interface DesktopSessionViewProps {
   readonly terminal?: DesktopTerminal | null
   readonly toolResults?: DesktopToolResults | null
   readonly onTerminalRead?: (terminalId: string) => Promise<DesktopTerminalRead>
-  /** ADR-0316 (R16/P15): the side-chat roster — read rows only; no action is wired. */
+  /** ADR-0316 / ADR-0428: the side-chat roster and its active matter ref for create/send/read/return. */
   readonly sideChats?: DesktopSideChats | null
+  readonly matterRef?: string
+  readonly onSideChatChanged?: () => void
   readonly onApprovalAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected') => Promise<SessionControlResult>
   readonly onApprovalWithdraw?: (requestId: string) => Promise<SessionControlResult>
   readonly onClarificationAnswer?: (requestId: string, answers: readonly DesktopClarificationAnswer[]) => Promise<SessionControlResult>
@@ -706,11 +723,27 @@ export function TerminalSection({ terminal, onRead }: {
   </section>
 }
 
-/** ADR-0316 (R16/P15): the side-chat roster (Ticket 024 machine) — read rows only. Every action
- *  rides a direct-provider-bypass violation route, so none is wired: a click names the state and
- *  submits nothing (ADR-0315 D2 pure-shell posture; the transcript view waits for the same batch). */
-function SideChatsSection({ sideChats }: { readonly sideChats: DesktopSideChats }): ReactNode {
+/** ADR-0316 / ADR-0428 (R16/P15): the side-chat roster and its four admitted actions (create,
+ *  send, read, return). Every action posts to `/.sage/side-chats` through `admitSessionCorePrecheck`
+ *  and renders the service receipt verbatim. */
+function SideChatsSection({
+  sideChats,
+  matterRef,
+  onChanged,
+}: {
+  readonly sideChats: DesktopSideChats
+  readonly matterRef?: string
+  readonly onChanged?: () => void
+}): ReactNode {
   const [note, setNote] = useState('')
+  const [busyKey, setBusyKey] = useState<string | null>(null)
+  const [drafts, setDrafts] = useState<Readonly<Record<string, string>>>({})
+  const [viewed, setViewed] = useState<{
+    readonly sideChatId: string
+    readonly execution: 'idle' | 'executing' | 'not-read'
+    readonly messages: readonly DesktopSideChatMessage[]
+  } | null>(null)
+
   if (sideChats.state !== 'read') {
     return <section className="side-chats-section" aria-label="侧聊">
       <details className="session-drawer">
@@ -721,7 +754,98 @@ function SideChatsSection({ sideChats }: { readonly sideChats: DesktopSideChats 
       </details>
     </section>
   }
-  const name = (action: string) => () => setNote(`「${action}」尚未接通（写路径 admission 收口在独立批——本版不提交任何动作）。`)
+
+  const runCreate = async () => {
+    if (busyKey !== null) return
+    if (matterRef === undefined || matterRef.trim() === '') {
+      setNote('当前事项尚未激活，无法新建侧聊。')
+      return
+    }
+    setBusyKey('create')
+    try {
+      const outcome = await createDesktopSideChat(matterRef)
+      if (outcome.kind === 'created') {
+        setNote(`已新建侧聊 ${outcome.item.sideChatId}（派生自 ${outcome.item.sessionId}）。`)
+        onChanged?.()
+      } else if (outcome.kind === 'unknown') {
+        setNote('新建侧聊未完成（网络或超时）——请刷新核对。')
+      } else {
+        setNote(`新建侧聊被拒绝（${outcome.code}）。`)
+      }
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  const runSend = async (sideChatId: string) => {
+    if (busyKey !== null) return
+    const text = (drafts[sideChatId] ?? '').trim()
+    if (text === '') {
+      setNote(`请先输入要发送到侧聊 ${sideChatId} 的内容。`)
+      return
+    }
+    setBusyKey(`send:${sideChatId}`)
+    try {
+      const outcome = await sendDesktopSideChat(sideChatId, text)
+      if (outcome.kind === 'accepted') {
+        setDrafts((prev) => ({ ...prev, [sideChatId]: '' }))
+        setNote(`已发送到侧聊 ${sideChatId}（回执 ${outcome.requestId}）。`)
+        onChanged?.()
+      } else if (outcome.kind === 'unknown') {
+        setNote(`发送到侧聊 ${sideChatId} 结果未知（网络或超时）——请先单独回看核对，勿直接重发。`)
+      } else {
+        setNote(`发送到侧聊 ${sideChatId} 被拒绝（${outcome.code}）。`)
+      }
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  const runRead = async (sideChatId: string) => {
+    if (busyKey !== null) return
+    setBusyKey(`read:${sideChatId}`)
+    try {
+      const outcome = await readDesktopSideChat(sideChatId)
+      if (outcome.kind === 'read') {
+        setViewed({ sideChatId, execution: outcome.execution, messages: outcome.messages })
+        setNote(`已读取侧聊 ${sideChatId}（共 ${String(outcome.messages.length)} 条消息）。`)
+      } else if (outcome.kind === 'unknown') {
+        setNote(`回看侧聊 ${sideChatId} 未完成（网络或超时）。`)
+      } else {
+        setNote(`回看侧聊 ${sideChatId} 被拒绝（${outcome.code}）。`)
+      }
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
+  const runReturn = async (sideChatId: string) => {
+    if (busyKey !== null) return
+    const lastViewedAssistant = viewed?.sideChatId === sideChatId
+      ? [...viewed.messages].reverse().find((m) => m.role === 'assistant')?.text ?? ''
+      : ''
+    const text = ((drafts[sideChatId] ?? '').trim() || lastViewedAssistant.trim())
+    if (text === '') {
+      setNote(`请先在侧聊 ${sideChatId} 输入框填写要带回主对话的结论，或先点击「单独回看」读取侧聊回复。`)
+      return
+    }
+    setBusyKey(`return:${sideChatId}`)
+    try {
+      const outcome = await returnDesktopSideChat(sideChatId, text)
+      if (outcome.kind === 'accepted') {
+        setDrafts((prev) => ({ ...prev, [sideChatId]: '' }))
+        setNote(`已从侧聊 ${sideChatId} 带回主对话（主会话回执 ${outcome.mainRequestId}）。`)
+        onChanged?.()
+      } else if (outcome.kind === 'unknown') {
+        setNote(`带回主对话结果未确认（${outcome.code}）——主对话可能已收到，请核对主会话消息，切勿直接重发。`)
+      } else {
+        setNote(`带回主对话被拒绝（${outcome.code}）。`)
+      }
+    } finally {
+      setBusyKey(null)
+    }
+  }
+
   return <section className="side-chats-section" aria-label="侧聊">
     <details className="session-drawer" open={sideChats.items.length > 0}>
       <summary><strong>侧聊（{sideChats.items.length}）</strong></summary>
@@ -732,11 +856,29 @@ function SideChatsSection({ sideChats }: { readonly sideChats: DesktopSideChats 
             <span className="control-item-text">{chat.sideChatId}</span>
             <span className="control-item-badge">{chat.execution === 'executing' ? '执行中' : chat.execution === 'idle' ? '空闲' : '状态未读'}</span>
             <span className="tool-result-note">派生自 {chat.sessionId}{chat.atSeq === null ? '（整段前缀）' : `（锚点 ${String(chat.atSeq)}）`}</span>
-            <button type="button" className="text-button" aria-label={`发送到侧聊 ${chat.sideChatId}`} onClick={name('发送到侧聊')}>发送到侧聊</button>
-            <button type="button" className="text-button" aria-label={`带回主对话 ${chat.sideChatId}`} onClick={name('带回主对话')}>带回主对话</button>
-            <button type="button" className="text-button" aria-label={`单独回看 ${chat.sideChatId}`} onClick={name('单独回看')}>单独回看</button>
+            <input
+              type="text"
+              aria-label={`侧聊输入 ${chat.sideChatId}`}
+              placeholder="输入发送到侧聊或带回主对话的内容…"
+              value={drafts[chat.sideChatId] ?? ''}
+              onChange={(event) => {
+                const value = event.target.value
+                setDrafts((prev) => ({ ...prev, [chat.sideChatId]: value }))
+              }}
+            />
+            <button type="button" className="text-button" aria-label={`发送到侧聊 ${chat.sideChatId}`} disabled={busyKey !== null} onClick={() => { void runSend(chat.sideChatId) }}>发送到侧聊</button>
+            <button type="button" className="text-button" aria-label={`带回主对话 ${chat.sideChatId}`} disabled={busyKey !== null} onClick={() => { void runReturn(chat.sideChatId) }}>带回主对话</button>
+            <button type="button" className="text-button" aria-label={`单独回看 ${chat.sideChatId}`} disabled={busyKey !== null} onClick={() => { void runRead(chat.sideChatId) }}>单独回看</button>
           </li>)}</ul>}
-        <button type="button" className="text-button" aria-label="新建侧聊" onClick={name('新建侧聊（派生主对话）')}>新建侧聊（派生主对话）</button>
+        {viewed !== null
+          ? <div className="side-chat-transcript" aria-label={`侧聊回看 ${viewed.sideChatId}`}>
+            <strong>侧聊 {viewed.sideChatId} 消息记录（{viewed.messages.length}）</strong>
+            {viewed.messages.length === 0
+              ? <p className="control-note">该侧聊尚无消息。</p>
+              : <ul>{viewed.messages.map((msg, idx) => <li key={idx}><strong>{msg.role === 'user' ? '你' : 'Sage'}：</strong>{msg.text}</li>)}</ul>}
+          </div>
+          : null}
+        <button type="button" className="text-button" aria-label="新建侧聊" disabled={busyKey !== null} onClick={() => { void runCreate() }}>新建侧聊（派生主对话）</button>
         {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
       </div>
     </details>
@@ -1042,11 +1184,131 @@ function turnFailureRaw(error: { readonly code: string, readonly message: string
   return rawTurnFailureLine(error) ?? ''
 }
 
+
+function UserMessageItem({
+  text,
+  messageRef,
+  workspacePath,
+  onChanged,
+}: {
+  readonly text: string
+  readonly messageRef: string | null
+  readonly workspacePath?: string
+  readonly onChanged?: () => void
+}): ReactNode {
+  const [editing, setEditing] = useState(false)
+  const [draft, setDraft] = useState(text)
+  const [busy, setBusy] = useState(false)
+  const [record, setRecord] = useState<DesktopSessionEditRecord | null>(null)
+  const [latestVersion, setLatestVersion] = useState<DesktopSessionEditVersion | null>(null)
+  const [note, setNote] = useState('')
+
+  const runSave = async () => {
+    if (busy || messageRef === null) return
+    const trimmed = draft.trim()
+    if (trimmed === '') {
+      setNote('编辑内容不能为空。')
+      return
+    }
+    setBusy(true)
+    try {
+      const outcome = await saveDesktopSessionEdit(messageRef, trimmed)
+      if (outcome.kind === 'saved') {
+        setRecord(outcome.record)
+        const v = outcome.record.versions.find((x) => x.version === outcome.record.activeVersion) ?? outcome.record.versions[outcome.record.versions.length - 1] ?? null
+        setLatestVersion(v)
+        setEditing(false)
+        setNote(`已保存编辑版本 v${String(outcome.record.activeVersion)}（原消息保持不变）。`)
+        onChanged?.()
+      } else if (outcome.kind === 'unknown') {
+        setNote('保存编辑版本未完成（网络或超时）。')
+      } else {
+        setNote(`保存编辑版本被拒绝（${outcome.code}）。`)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const runResend = async () => {
+    if (busy || record === null) return
+    setBusy(true)
+    try {
+      const outcome = await resendDesktopSessionEdit(record.editId, workspacePath)
+      if (outcome.kind === 'recorded') {
+        setLatestVersion(outcome.version)
+        if (outcome.version.submission === 'accepted' || outcome.version.submission === 'effective') {
+          setNote(`编辑版本 v${String(outcome.version.version)} 已重发（回执 ${outcome.version.requestId}）。`)
+        } else if (outcome.version.submission === 'unknown') {
+          setNote(`编辑版本 v${String(outcome.version.version)} 重发结果未知（${outcome.version.code ?? 'unknown'}）——请先点击「核对重发状态」，切勿直接重发。`)
+        } else {
+          setNote(`编辑版本 v${String(outcome.version.version)} 状态：${outcome.version.submission}。`)
+        }
+        onChanged?.()
+      } else if (outcome.kind === 'unknown') {
+        setNote('重发请求结果未知（网络或超时）——请先点击「核对重发状态」。')
+      } else {
+        setNote(`重发编辑版本被拒绝（${outcome.code}）。`)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const runVerify = async () => {
+    if (busy || record === null) return
+    setBusy(true)
+    try {
+      const outcome = await verifyDesktopSessionEdit(record.editId)
+      if (outcome.kind === 'checked') {
+        setLatestVersion(outcome.version)
+        setNote(`核对完成：版本 v${String(outcome.version.version)} 状态为 ${outcome.version.submission}${outcome.code === null ? '' : `（${outcome.code}）`}`)
+        onChanged?.()
+      } else if (outcome.kind === 'unknown') {
+        setNote('核对未完成（网络或超时）。')
+      } else {
+        setNote(`核对被拒绝（${outcome.code}）。`)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <div className="user-message">
+    <span>{text}</span>
+    {messageRef !== null && !editing
+      ? <button type="button" className="text-button" aria-label={`编辑消息 ${messageRef}`} disabled={busy} onClick={() => { setDraft(latestVersion?.text ?? text); setEditing(true) }}>编辑</button>
+      : null}
+    {editing
+      ? <div className="user-message-edit" aria-label={`编辑消息面板 ${messageRef ?? ''}`}>
+        <input
+          type="text"
+          aria-label={`编辑消息输入 ${messageRef ?? ''}`}
+          value={draft}
+          onChange={(event) => setDraft(event.target.value)}
+        />
+        <button type="button" className="text-button" aria-label={`保存消息编辑 ${messageRef ?? ''}`} disabled={busy} onClick={() => { void runSave() }}>保存版本</button>
+        <button type="button" className="text-button" aria-label={`取消消息编辑 ${messageRef ?? ''}`} disabled={busy} onClick={() => setEditing(false)}>取消</button>
+      </div>
+      : null}
+    {record !== null
+      ? <div className="user-message-versions" aria-label={`消息编辑版本 ${record.editId}`}>
+        <span className="control-item-badge">版本 v{String(latestVersion?.version ?? record.activeVersion)} · {latestVersion?.submission ?? 'unsent'}</span>
+        {latestVersion?.submission !== 'unknown'
+          ? <button type="button" className="text-button" aria-label={`重发编辑版本 ${record.editId}`} disabled={busy} onClick={() => { void runResend() }}>重发此版本</button>
+          : null}
+        <button type="button" className="text-button" aria-label={`核对编辑版本 ${record.editId}`} disabled={busy} onClick={() => { void runVerify() }}>核对重发状态</button>
+      </div>
+      : null}
+    {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
+  </div>
+}
+
 export function DesktopSessionView({
-  title, execution, lastTurnEnd, paused, streamBroken, messages, replyError, streaming = null,
+  title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, replyError, streaming = null,
   turnProcess, artifacts, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [] },
-  terminal = null, toolResults = null, sideChats = null,
+  terminal = null, toolResults = null, sideChats = null, matterRef, onSideChatChanged,
   onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
   onReadAnchors, onLocateAnchor, onSelectInput, onClearInput,
@@ -1191,7 +1453,13 @@ export function DesktopSessionView({
             : null}
           {messages.length === 0 ? <p className="session-empty">当前会话尚无可读消息</p>
             : messages.map((message, index) => message.role === 'user'
-              ? <div className="user-message" key={index}><span>{message.text}</span></div>
+              ? <UserMessageItem
+                key={index}
+                text={message.text}
+                messageRef={messageEditableRefs?.[index] ?? null}
+                {...(workspace === undefined ? {} : { workspacePath: workspace.path })}
+                {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })}
+              />
               : <div className="assistant-message" key={index}>
                 <div className="assistant-heading"><strong>Sage</strong></div>
                 <div className="reply-body"><MarkdownText text={message.text} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} /></div>
@@ -1199,7 +1467,17 @@ export function DesktopSessionView({
                   ? <>
                     <div className="reply-actions" role="group" aria-label="回复操作">
                       <button type="button" className="icon-button" aria-label="复制回复"
-                        onClick={() => setReplyNote('回复复制入口已记录；本版本不直接改写系统剪贴板。')}><Icon name="file" size={14} /></button>
+                        onClick={() => {
+                          const writeText = typeof navigator !== 'undefined' ? navigator.clipboard?.writeText : undefined
+                          if (typeof writeText === 'function') {
+                            void writeText.call(navigator.clipboard, message.text).then(
+                              () => setReplyNote('已复制回复内容到剪贴板。'),
+                              () => setReplyNote('回复复制入口已记录；剪贴板写入未授权。'),
+                            )
+                          } else {
+                            setReplyNote('回复复制入口已记录；本环境未提供系统剪贴板写入接口。')
+                          }
+                        }}><Icon name="file" size={14} /></button>
                       <button type="button" className="icon-button" aria-label="评价回复"
                         onClick={() => setReplyNote('评价回复尚未接通服务写路径。')}>♧</button>
                       <button type="button" className="icon-button" aria-label="从回复分支"
@@ -1246,7 +1524,7 @@ export function DesktopSessionView({
         {toolResults !== null
           ? <ToolResultsSection toolResults={toolResults} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} />
           : null}
-        {sideChats !== null ? <SideChatsSection sideChats={sideChats} /> : null}
+        {sideChats !== null ? <SideChatsSection sideChats={sideChats} {...(matterRef === undefined ? {} : { matterRef })} {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })} /> : null}
         <ControlItemList label="待继续输入"
           items={pending.map((item) => ({
             id: item.itemId, text: item.text,

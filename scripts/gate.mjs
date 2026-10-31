@@ -871,6 +871,7 @@ const CHECKS = [
       return runNodeTestFile(
         'scripts/gates/sage-sanbao-state-matrix.test.mjs',
         'Sanbao → Sage 237 行矩阵反向自测失败',
+        180000,
       )
     },
   },

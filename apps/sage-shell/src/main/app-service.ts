@@ -348,7 +348,7 @@ export interface SageAppServiceOptions {
   readonly planExecuteStep?: (request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }) => Promise<PlanStepExecuteOutcome>
   readonly attachments?: () => AttachmentStatus
   readonly attachmentsPick?: () => Promise<AttachmentPickOutcome>
-  readonly attachmentsUpload?: (request: { readonly itemId: string, readonly matterRef: string, readonly workspaceRoot: string }) => Promise<AttachmentUploadOutcome>
+  readonly attachmentsUpload?: (request: { readonly itemId: string, readonly matterRef: string }) => Promise<AttachmentUploadOutcome>
   readonly attachmentsCancel?: (request: { readonly itemId: string }) => Promise<AttachmentControlOutcome>
   readonly artifacts?: () => ArtifactStatus
   readonly artifactsObserve?: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<ArtifactObserveOutcome>

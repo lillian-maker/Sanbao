@@ -23,6 +23,7 @@ describe('desktop session projection binding', () => {
     expect(parsed.title).toBe('核对清单')
     expect(parsed.context).toEqual({ matterRef: 'matter:one', revisionRef: 'revision:one', workspaceRef: 'workspace:one', workspaceRoot: '/controlled/workspace', contextGeneration: 3, frameGeneration: 5, sessionId: 'session:one' })
     expect(parsed.messages).toEqual([{ role: 'user', text: '实际问题' }, { role: 'assistant', text: '实际回复' }])
+    expect(parsed.messageEditableRefs).toEqual(['request:old', null])
     expect(parsed.execution).toBe('idle')
     expect(parsed.canSubmit).toBe(true)
     expect(JSON.stringify(parsed)).not.toContain('private-actor')

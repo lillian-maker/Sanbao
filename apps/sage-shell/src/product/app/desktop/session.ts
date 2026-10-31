@@ -50,6 +50,7 @@ export interface DesktopSession {
   readonly context: DesktopSessionContext
   readonly title: string
   readonly messages: readonly { readonly role: 'user' | 'assistant'; readonly text: string }[]
+  readonly messageEditableRefs?: readonly (string | null)[]
   readonly execution: 'idle' | 'executing'
   readonly lastTurnEnd: string | null
   /** ADR-0301: the last turn's process facts (display-only; tolerant parse below). */
@@ -621,11 +622,13 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
     : channel.sessionId !== null || channel.transcript.length !== 0 || channel.execution !== 'idle' || channel.lastTurnEnd !== null) return null
 
   const messages: Array<{ role: 'user' | 'assistant'; text: string }> = []
+  const messageEditableRefs: Array<string | null> = []
   for (const entry of channel.transcript as unknown[]) {
     if (!isRecord(entry) || (entry.role !== 'user' && entry.role !== 'assistant') || typeof entry.text !== 'string'
       || (entry.source !== 'echo' && entry.source !== 'history')
       || (entry.at !== null && typeof entry.at !== 'string') || !Array.isArray(entry.attachments)) return null
     messages.push({ role: entry.role, text: entry.text })
+    messageEditableRefs.push(entry.role === 'user' && reference(entry.messageRef) ? entry.messageRef : null)
   }
   const rosterItem = matter === null && matterList?.state === 'read'
     ? matterList.items.find(item => item.matterRef === active.matterId && item.lifecycle === 'active' && item.title.trim() !== '')
@@ -658,7 +661,7 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
       workspaceRoot: workspace.path, contextGeneration: active.contextGeneration, frameGeneration: active.frameGeneration,
       sessionId: channel.sessionId as string | null,
     },
-    title, messages, execution: channel.execution, lastTurnEnd: channel.lastTurnEnd,
+    title, messages, ...(messageEditableRefs.some((r) => r !== null) ? { messageEditableRefs } : {}), execution: channel.execution, lastTurnEnd: channel.lastTurnEnd,
     ...(parseReplyError(channel.reply) === null ? {} : { replyError: parseReplyError(channel.reply) as { readonly code: string, readonly message: string } }),
     turnProcess: parseTurnProcess(channel.turnProcess),
     contextUsage: parseContextUsage(channel.contextUsage),

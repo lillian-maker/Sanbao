@@ -428,6 +428,41 @@ async function run() {
   evidence.classification = ['accepted', 'deferred', 'refused', 'unknown'].includes(receipt?.state)
     ? receipt.state
     : 'unrecognised'
+  // ADR-0428 D5: verify that the newly admitted session-core routes reach their main-owned
+  // stores (answering store-level verdicts rather than protected-effect-unavailable/denied).
+  const activeMatterRef = surface.active?.matterId ?? 'matter:probe'
+  const planModeRes = await route('/.sage/session/plan-mode', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ active: true }),
+  }).catch(() => null)
+  const sideChatCreateRes = await route('/.sage/side-chats', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'create', matterRef: activeMatterRef }),
+  }).catch(() => null)
+  const attachmentUploadRes = await route('/.sage/attachments/upload', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ itemId: 'att-nonexistent', matterRef: activeMatterRef, workspaceRoot: surface.workspaceRoot }),
+  }).catch(() => null)
+  const attachmentCancelRes = await route('/.sage/attachments/cancel', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ itemId: 'att-nonexistent' }),
+  }).catch(() => null)
+  const sessionEditSaveRes = await route('/.sage/session/edits', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ action: 'save', messageRef: 'msg-nonexistent', text: 'probe edit' }),
+  }).catch(() => null)
+  evidence.sessionCoreRoutes = {
+    planMode: planModeRes?.body ?? null,
+    sideChatCreate: sideChatCreateRes?.body ?? null,
+    attachmentUpload: attachmentUploadRes?.body ?? null,
+    attachmentCancel: attachmentCancelRes?.body ?? null,
+    sessionEditSave: sessionEditSaveRes?.body ?? null,
+  }
 
   // A receipt is only the send's acknowledgement. Host-turn evidence additionally needs the
   // facts that prove the turn actually reached the Host and settled. Each is read through the

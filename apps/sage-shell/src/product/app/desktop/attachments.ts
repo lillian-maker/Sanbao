@@ -1,3 +1,4 @@
+import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 /**
  * The attachment family's pick act: `POST /.sage/attachments/pick`.
  *
@@ -84,6 +85,8 @@ export type DesktopAttachmentPickOutcome =
 
 const PATHS = {
   pick: '/.sage/attachments/pick',
+  upload: '/.sage/attachments/upload',
+  cancel: '/.sage/attachments/cancel',
 } as const
 
 const INVALID_REQUEST = 'invalid-attachment-request'
@@ -246,6 +249,109 @@ export async function pickDesktopAttachments(
     // Any other non-2xx (notably 5xx) may have happened after the dialog ran: indeterminate.
     if (!response.ok) return { kind: 'unknown' }
     return classifyAttachmentPickOutcome(await response.json())
+  } catch {
+    return { kind: 'unknown' }
+  }
+}
+
+export interface DesktopAttachmentStatus {
+  readonly state: 'read' | 'unavailable'
+  readonly items: readonly DesktopAttachmentItem[]
+}
+
+export type DesktopAttachmentUploadOutcome =
+  | { readonly kind: 'stored'; readonly item: DesktopAttachmentItem }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unknown' }
+
+export type DesktopAttachmentCancelOutcome =
+  | { readonly kind: 'cancelled'; readonly itemId: string }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unknown' }
+
+export function parseDesktopAttachmentStatus(input: unknown): DesktopAttachmentStatus | null {
+  if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
+  if (!Array.isArray(input.items)) return null
+  const items: DesktopAttachmentItem[] = []
+  for (const candidate of input.items) {
+    const item = parseItem(candidate)
+    if (item === null) return null
+    items.push(item)
+  }
+  return { state: input.state, items }
+}
+
+export function classifyAttachmentUploadOutcome(input: unknown): DesktopAttachmentUploadOutcome {
+  if (!isRecord(input)) return { kind: 'unknown' }
+  const identity = identityRefusal(input)
+  if (identity !== null) return { kind: 'refused', code: identity }
+  const projection = projectionRefusal(input)
+  if (projection !== null) return { kind: 'refused', code: projection }
+  if (input.state === 'refused') {
+    return { kind: 'refused', code: nonEmpty(input.code) ? input.code : 'attachment-upload-result-unrecognised' }
+  }
+  if (input.state !== 'stored') return { kind: 'unknown' }
+  const item = parseItem(input.item)
+  if (item === null) return { kind: 'unknown' }
+  return { kind: 'stored', item }
+}
+
+export function classifyAttachmentCancelOutcome(input: unknown): DesktopAttachmentCancelOutcome {
+  if (!isRecord(input)) return { kind: 'unknown' }
+  const identity = identityRefusal(input)
+  if (identity !== null) return { kind: 'refused', code: identity }
+  const projection = projectionRefusal(input)
+  if (projection !== null) return { kind: 'refused', code: projection }
+  if (input.state === 'refused') {
+    return { kind: 'refused', code: nonEmpty(input.code) ? input.code : 'attachment-cancel-result-unrecognised' }
+  }
+  if (input.state !== 'cancelled' || !nonEmpty(input.itemId)) return { kind: 'unknown' }
+  return { kind: 'cancelled', itemId: input.itemId }
+}
+
+export async function uploadDesktopAttachment(
+  itemId: string,
+  matterRef: string,
+  workspaceRoot: string,
+): Promise<DesktopAttachmentUploadOutcome> {
+  if (!nonEmpty(itemId) || itemId.length > MAX_MATTER_REF_LENGTH
+    || !nonEmpty(matterRef) || matterRef.length > MAX_MATTER_REF_LENGTH
+    || !nonEmpty(workspaceRoot) || workspaceRoot.length > MAX_WORKSPACE_ROOT_LENGTH) {
+    return { kind: 'refused', code: INVALID_REQUEST }
+  }
+  try {
+    const response = await fetch(PATHS.upload, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ itemId, matterRef, workspaceRoot }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const transportRefusal = TRANSPORT_REFUSALS[response.status]
+    if (transportRefusal !== undefined) return { kind: 'refused', code: transportRefusal }
+    if (!response.ok) return { kind: 'unknown' }
+    return classifyAttachmentUploadOutcome(await response.json())
+  } catch {
+    return { kind: 'unknown' }
+  }
+}
+
+export async function cancelDesktopAttachment(itemId: string): Promise<DesktopAttachmentCancelOutcome> {
+  if (!nonEmpty(itemId) || itemId.length > MAX_MATTER_REF_LENGTH) {
+    return { kind: 'refused', code: INVALID_REQUEST }
+  }
+  try {
+    const response = await fetch(PATHS.cancel, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ itemId }),
+      cache: 'no-store',
+      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const transportRefusal = TRANSPORT_REFUSALS[response.status]
+    if (transportRefusal !== undefined) return { kind: 'refused', code: transportRefusal }
+    if (!response.ok) return { kind: 'unknown' }
+    return classifyAttachmentCancelOutcome(await response.json())
   } catch {
     return { kind: 'unknown' }
   }

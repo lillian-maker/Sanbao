@@ -150,7 +150,7 @@ describe('packaged first-run driver: fresh-root precondition', () => {
     const hostTurnNames = existsSync(hostTurnDir) ? readdirSync(hostTurnDir).filter((name) => name.endsWith('-host-turn.json')) : []
     expect(hostTurnNames).toEqual([])
     const evidence = JSON.parse(readFileSync(join(evidenceDir, 'packaged-first-run-result.json'), 'utf8'))
-    expect(evidence.hostTurnEvidence).toEqual({ written: false, fileName: null, reason: 'turn-not-completed' })
+    expect(evidence.hostTurnEvidence).toEqual({ written: false, fileName: null, reason: 'artifact-not-trial' })
   })
 })
 

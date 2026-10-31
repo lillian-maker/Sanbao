@@ -340,6 +340,41 @@
       "actionScope": "session.side-chat",
       "effectClass": "local-write",
       "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.attachment.upload",
+      "actionScope": "attachment.upload",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.attachment.cancel",
+      "actionScope": "attachment.cancel",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.edits.save",
+      "actionScope": "session.edits",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.edits.resend",
+      "actionScope": "session.edits",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.edits.verify",
+      "actionScope": "session.edits",
+      "effectClass": "local-write",
+      "requiresDecision": false
     }
   ]
 }

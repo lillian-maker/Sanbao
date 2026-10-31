@@ -44,6 +44,7 @@ interface ProbeResult {
   readonly receipt: Record<string, unknown> | null
   readonly dialogStub?: { readonly installed?: boolean, readonly calls?: number } | null
   readonly adopt?: Record<string, unknown> | null
+  readonly sessionCoreRoutes?: Record<string, { readonly state?: string; readonly code?: string } | null>
   readonly classification: string | null
   readonly blockers: ReadonlyArray<{ readonly id: string, readonly reason: string }>
   readonly cleanup: { readonly hostExitRequested: boolean, readonly forceExitUsed?: boolean }
@@ -146,6 +147,14 @@ describe('P1-T13 real desktop send probe', () => {
       expect(result.dialogStub?.installed, diagnostics).toBe(true)
       expect(result.classification, diagnostics).not.toBeNull()
       expect(CLASSIFICATIONS.has(result.classification ?? ''), String(result.classification)).toBe(true)
+      expect(result.sessionCoreRoutes?.attachmentUpload?.code).toBe('attachment-unknown')
+      expect(result.sessionCoreRoutes?.attachmentCancel?.code).toBe('attachment-unknown')
+      expect(result.sessionCoreRoutes?.sessionEditSave?.code).not.toBe('protected-effect-unavailable')
+      expect(result.sessionCoreRoutes?.sessionEditSave?.code).not.toBe('protected-effect-denied')
+      expect(result.sessionCoreRoutes?.planMode?.code).not.toBe('protected-effect-unavailable')
+      expect(result.sessionCoreRoutes?.planMode?.code).not.toBe('protected-effect-denied')
+      expect(result.sessionCoreRoutes?.sideChatCreate?.code).not.toBe('protected-effect-unavailable')
+      expect(result.sessionCoreRoutes?.sideChatCreate?.code).not.toBe('protected-effect-denied')
       for (const blocker of result.blockers) {
         expect(BLOCKERS.has(blocker.reason), `blocker: ${blocker.reason}`).toBe(true)
       }

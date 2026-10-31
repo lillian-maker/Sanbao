@@ -41,7 +41,14 @@ import { openDesktopExternalLink } from './governance.js'
 import { createDesktopPlan, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
 import { mutateDesktopWorkspace } from './workspace-mutations.js'
 import { EditDraftsSection } from './edit-drafts-view.js'
-import { pickDesktopAttachments } from './attachments.js'
+import {
+  cancelDesktopAttachment,
+  pickDesktopAttachments,
+  uploadDesktopAttachment,
+  type DesktopAttachmentItem,
+  type DesktopAttachmentStatus,
+} from './attachments.js'
+import { switchDesktopPlanMode } from './plan-mode.js'
 import {
   clearDesktopInput,
   locateDesktopAnchor,
@@ -1898,7 +1905,7 @@ function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, naviga
   </div>
 }
 
-function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, siteTemplates, sessionPlanMode }: {
+function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, siteTemplates, sessionPlanMode, attachments, onRefreshState }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -1926,6 +1933,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   readonly inputSelections?: DesktopInputSelections
   readonly siteTemplates?: DesktopSiteTemplates
   readonly sessionPlanMode?: DesktopSessionPlanMode
+  readonly attachments?: DesktopAttachmentStatus
+  readonly onRefreshState?: () => void
 }): ReactNode {
   const composing = useRef(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -1937,12 +1946,51 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   const [site, setSite] = useState(false)
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [skill, setSkill] = useState<DesktopInputSkill | null>(null)
+  const pickMode = (picked: 'goal' | 'plan') => {
+    setMode(picked)
+    focusInput()
+    if (picked === 'plan' && hasSession) {
+      void switchDesktopPlanMode(true).then((outcome) => {
+        if (outcome.kind === 'settled') {
+          onRefreshState?.()
+        }
+      })
+    } else if (picked === 'goal' && mode === 'plan' && hasSession) {
+      void switchDesktopPlanMode(false).then((outcome) => {
+        if (outcome.kind === 'settled') {
+          onRefreshState?.()
+        }
+      })
+    }
+  }
+  const closeMode = () => {
+    const previous = mode
+    setMode(null)
+    focusInput()
+    if (previous === 'plan' && hasSession) {
+      void switchDesktopPlanMode(false).then((outcome) => {
+        if (outcome.kind === 'settled') {
+          onRefreshState?.()
+        }
+      })
+    }
+  }
   const draftBytes = new TextEncoder().encode(draft).length
   // Attachment pick. The route opens the OS dialog, so it gets its own long budget and its own
   // honesty rule: `cancelled` is a user decision (not a failure), and a timeout is `unknown`
   // because the dialog cannot be aborted from here — main may still seal candidates afterwards.
   const [pickBusy, setPickBusy] = useState(false)
   const [pickNote, setPickNote] = useState('')
+  const [localAttachments, setLocalAttachments] = useState<readonly DesktopAttachmentItem[]>([])
+  const [attBusyId, setAttBusyId] = useState<string | null>(null)
+  const visibleAttachments: readonly DesktopAttachmentItem[] = (() => {
+    const byId = new Map<string, DesktopAttachmentItem>()
+    if (attachments?.state === 'read') {
+      for (const item of attachments.items) byId.set(item.itemId, item)
+    }
+    for (const item of localAttachments) byId.set(item.itemId, item)
+    return [...byId.values()].filter((item) => item.stage !== 'cancelled' && item.stage !== 'sent')
+  })()
   const pickFiles = async (workspaceRoot: string, matterRef: string) => {
     if (pickBusy) return
     setPickBusy(true)
@@ -1950,10 +1998,16 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     try {
       const outcome = await pickDesktopAttachments(workspaceRoot, matterRef)
       if (outcome.kind === 'picked') {
+        setLocalAttachments((prev) => {
+          const map = new Map(prev.map((x) => [x.itemId, x]))
+          for (const item of outcome.items) map.set(item.itemId, item)
+          return [...map.values()]
+        })
         const refused = outcome.refused.length
         setPickNote(outcome.items.length === 0 && refused === 0
           ? '没有选中任何文件；草稿已保留。'
           : `已选择 ${String(outcome.items.length)} 个文件${refused === 0 ? '' : `，${String(refused)} 个被拒绝`}；这些只是候选，尚未上传。`)
+        onRefreshState?.()
       } else if (outcome.kind === 'cancelled') {
         setPickNote('已取消选择；没有附加任何内容，草稿已保留。')
       } else if (outcome.kind === 'unknown') {
@@ -1963,6 +2017,52 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       }
     } finally {
       setPickBusy(false)
+    }
+  }
+  const uploadAttachmentItem = async (itemId: string) => {
+    if (attBusyId !== null || matterRef === undefined || workspaceRoot === undefined) return
+    setAttBusyId(itemId)
+    try {
+      const outcome = await uploadDesktopAttachment(itemId, matterRef, workspaceRoot)
+      if (outcome.kind === 'stored') {
+        setLocalAttachments((prev) => {
+          const map = new Map(prev.map((x) => [x.itemId, x]))
+          map.set(itemId, outcome.item)
+          return [...map.values()]
+        })
+        setNotice(`附件「${outcome.item.name}」已上传就绪，将随下一条非空消息一同发送。`)
+        onRefreshState?.()
+      } else if (outcome.kind === 'unknown') {
+        setNotice('附件上传结果未知（网络或超时）——请刷新状态核对。')
+      } else {
+        setNotice(`附件上传被拒绝（${outcome.code}）。`)
+      }
+    } finally {
+      setAttBusyId(null)
+    }
+  }
+  const cancelAttachmentItem = async (itemId: string, name: string) => {
+    if (attBusyId !== null) return
+    setAttBusyId(itemId)
+    try {
+      const outcome = await cancelDesktopAttachment(itemId)
+      if (outcome.kind === 'cancelled') {
+        setLocalAttachments((prev) => {
+          const existing = prev.find((x) => x.itemId === itemId) ?? attachments?.items.find((x) => x.itemId === itemId)
+          if (existing === undefined) return prev
+          const map = new Map(prev.map((x) => [x.itemId, x]))
+          map.set(itemId, { ...existing, stage: 'cancelled' as const })
+          return [...map.values()]
+        })
+        setNotice(`已取消附件「${name}」。`)
+        onRefreshState?.()
+      } else if (outcome.kind === 'unknown') {
+        setNotice('取消附件结果未知（网络或超时）。')
+      } else {
+        setNotice(`取消附件被拒绝（${outcome.code}）。`)
+      }
+    } finally {
+      setAttBusyId(null)
     }
   }
   const submit = () => {
@@ -1987,11 +2087,25 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   return <div className="home-composer">
     <div className="composer composer-with-context">
       {templatesOpen && <SiteTemplatesPanel {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} />}
-      {(mode !== null || site || skill !== null) && <div className="composer-chips">
-        {mode !== null && <ComposerModeChip mode={mode} {...(sessionPlanMode === undefined ? {} : { planMode: sessionPlanMode })} onClose={() => { setMode(null); focusInput() }} />}
-        {skill !== null && <ComposerSkillChip skill={skill} onRemove={() => { setSkill(null); focusInput() }} />}
+      {(mode !== null || site || skill !== null || visibleAttachments.length > 0) && <div className="composer-chips">
+        {mode !== null && <ComposerModeChip mode={mode} {...(sessionPlanMode === undefined ? {} : { planMode: sessionPlanMode })} onClose={closeMode} />}
+        {skill !== null && <ComposerSkillChip skill={skill} onRemove={() => { const removed = skill.name; setSkill(null); focusInput(); if (hasSession) { void clearDesktopInput('skill', removed).then(() => onRefreshState?.()) } }} />}
         {site && <ComposerSiteChip templatesOpen={templatesOpen} onToggle={() => setTemplatesOpen(value => !value)}
           onRemove={() => { setSite(false); setTemplatesOpen(false); focusInput() }} />}
+        {visibleAttachments.map((att) => <span key={att.itemId} className="composer-mode-chip" aria-label={`附件 ${att.name}`} data-attachment-stage={att.stage}>
+          <Icon name="file" size={12} />{att.name}
+          <small className="composer-site-tag">
+            {att.stage === 'candidate' ? '待上传'
+              : att.stage === 'uploading' ? `上传中${att.sentBytes === null ? '' : ` ${String(att.sentBytes)}B`}`
+              : att.stage === 'stored' ? '已就绪（随下条消息发送）'
+              : att.stage === 'source-changed' ? `源文件已变更（${att.code ?? 'attachment-source-changed'}）`
+              : `失败（${att.code ?? 'failed'}）`}
+          </small>
+          {(att.stage === 'candidate' || att.stage === 'failed') && matterRef !== undefined && workspaceRoot !== undefined
+            ? <button type="button" className="text-button" aria-label={`上传附件 ${att.name}`} disabled={attBusyId !== null} onClick={() => { void uploadAttachmentItem(att.itemId) }}>上传</button>
+            : null}
+          <button type="button" aria-label={`取消附件 ${att.name}`} disabled={attBusyId !== null} onClick={() => { void cancelAttachmentItem(att.itemId, att.name) }}>×</button>
+        </span>)}
       </div>}
       <textarea ref={inputRef} aria-label="任务输入" placeholder="描述你想完成的任务…" value={draft}
         onChange={event => changeDraft(event.target.value)}
@@ -2005,9 +2119,9 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
         <ContextMenu notice={setNotice} navigate={navigate} {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
           {...(matterRef === undefined ? {} : { matterRef })}
           {...(inputSelections === undefined ? {} : { inputSelections })}
-          onPickMode={(picked) => { setMode(picked); focusInput() }}
+          onPickMode={pickMode}
           onPickSite={() => { setSite(true); setTemplatesOpen(true); focusInput() }}
-          onPickSkill={(picked) => { setSkill(picked); focusInput() }} />
+          onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then(() => onRefreshState?.()) } }} />
         {workspaceRoot === undefined || matterRef === undefined
           ? null
           : <button type="button" className="text-button" aria-label="附加文件"
@@ -2103,7 +2217,7 @@ export function DesktopPage({
   const archive = {
     runs,
     anchors,
-    selectedInputs,
+    selectedInputs: state.kind === 'read' && state.inputSelections?.state === 'read' ? state.inputSelections.selected : selectedInputs,
     onReadRuns: async () => {
       const outcome = await readDesktopRuns()
       setRuns(outcome)
@@ -2286,9 +2400,15 @@ export function DesktopPage({
           <div className="home-top-actions">
             <button type="button" className="text-button" aria-label="终端"
               data-terminal-state={session?.terminal?.state ?? 'unverified'}
-              onClick={() => setNotice(session?.terminal?.state === 'read'
-                ? `工作台独立终端面板尚未接通；当前会话已记录 ${String(session.terminal.terminals.length)} 个只读终端输出。`
-                : '工作台独立终端面板尚未接通；会话内只读终端输出见当前会话的集成终端区。')}>
+              onClick={() => {
+                const termSection = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('[aria-label="集成终端"]') : null
+                const details = termSection?.querySelector<HTMLDetailsElement>('details.session-drawer') ?? null
+                if (details !== null) details.open = true
+                if (typeof termSection?.scrollIntoView === 'function') termSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+                setNotice(session?.terminal?.state === 'read'
+                  ? `工作台独立终端面板尚未接通；已展开集成终端区（当前会话已记录 ${String(session.terminal.terminals.length)} 个只读终端输出）。`
+                  : '工作台独立终端面板尚未接通；会话内只读终端输出见当前会话的集成终端区。')
+              }}>
               <Icon name="monitor" size={14} />终端
             </button>
             <button className="text-button" onClick={() => navigate('移动端')}><Icon name="monitor" size={15} />下载移动端 <Icon name="chevron" size={12} /></button>
@@ -2302,6 +2422,7 @@ export function DesktopPage({
               onSelectWorkspace={(workspaceId) => { setHomePrefillWorkspaceId(workspaceId); navigate('工作区') }} />
             : <DesktopSessionView title={session.title} execution={session.execution} lastTurnEnd={session.lastTurnEnd}
               paused={session.paused} streamBroken={session.streamBroken} messages={session.messages}
+              {...(session.messageEditableRefs === undefined ? {} : { messageEditableRefs: session.messageEditableRefs })}
               {...(session.replyError === undefined ? {} : { replyError: session.replyError })}
               streaming={streamingText}
               turnProcess={session.turnProcess}
@@ -2313,6 +2434,8 @@ export function DesktopPage({
               terminal={session.terminal}
               toolResults={session.toolResults}
               sideChats={session.sideChats}
+              matterRef={session.context.matterRef}
+              onSideChatChanged={() => refreshNow()}
               {...(boundWorkspace.bound ? { workspace: { title: boundWorkspace.title, path: boundWorkspace.path } } : {})}
               onApprovalAnswer={(requestId, outcome) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome))}
               onApprovalWithdraw={(requestId) => runSessionControl(() => withdrawDesktopApproval(session.context.matterRef, requestId))}
@@ -2407,7 +2530,9 @@ export function DesktopPage({
           {...(state.kind === 'read' && state.inputSelections !== undefined ? { inputSelections: state.inputSelections } : {})}
           {...(state.kind === 'read' && state.siteTemplates !== undefined ? { siteTemplates: state.siteTemplates } : {})}
           {...(state.kind === 'read' && state.sessionPlanMode !== undefined ? { sessionPlanMode: state.sessionPlanMode } : {})}
-          {...(session === undefined ? {} : { matterRef: session.context.matterRef })} /> : null}
+          {...(state.kind === 'read' && state.attachments !== undefined ? { attachments: state.attachments } : {})}
+          {...(session === undefined ? {} : { matterRef: session.context.matterRef })}
+          onRefreshState={() => refreshNow()} /> : null}
       </div>
     </main>
   </div>

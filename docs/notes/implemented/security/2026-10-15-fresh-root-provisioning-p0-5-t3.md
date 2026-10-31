@@ -5,7 +5,7 @@ module: security
 topic: organization-policy-provisioning
 status: stable
 created: 2026-10-15
-updated: 2026-10-16
+updated: 2026-10-31
 owner: self
 source: human+ai
 ---
@@ -19,7 +19,7 @@ source: human+ai
 ADR-0352 确立四项决定：
 
 - D1：供给时序——新根首启落 pristine → 再写 `organization-policy.json` → 记录 sha256。
-- D2：grant 样例是 `ACTION_AUTHORITY_TABLE` 的超集：31 条 grant 的 operation 在表内，roleRef / actionScope / effectClass / requiresDecision 维度逐项匹配；8 条表外 grant 不被当前表求值。**2026-10-16 修订**：原样例遗漏全部读取 grant（`effectClass: "local-read"` 0 条），已补 19 条；见 [ADR-0358](../../../adr/ADR-0358.md)。**2026-10-19 修订（RD-1）**：`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 由表外进入表内，表内 29→31、表外 10→8，样例总数 58 不变。
+- D2：grant 样例是 `ACTION_AUTHORITY_TABLE` 的超集：43 条 grant 的 operation 在表内，roleRef / actionScope / effectClass / requiresDecision 维度逐项匹配；3 条表外 grant 不被当前表求值。**2026-10-16 修订**：原样例遗漏全部读取 grant（`effectClass: "local-read"` 0 条），已补 19 条；见 [ADR-0358](../../../adr/ADR-0358.md)。**2026-10-19 修订（RD-1）**：`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 由表外进入表内，表内 29→31、表外 10→8。**2026-10-31 修订（ADR-0428 D5）**：`session.clarification.answer`、`session.plan-mode.switch`、`session.side-chat.{create,send,read,return}`、`session.attachment.{upload,cancel}`、`session.correction.submit`、`session.edits.{save,resend,verify}` 共 12 条进入表内，表内 31→43、表外 8→3，样例总数 58→65。
 - D3：测试边界——本 P0 的供给验证限于四入口（context/select、matter/link、draft.create、session/send）；缺 policy 时具名拒绝 + 零写；不覆盖 offline 时失效（offline=拒绝）或撤销流程（未实现）。
 - D4：文档留痕——样例与 sha256 入 Note；来源/有效期/撤销/测试边界入 ADR。
 
@@ -32,9 +32,9 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 
 不是产品缺陷——是既有 profile materialization 的输入契约：root 已有 policy 会改变 provision 路径。
 
-## Grant 样例全量（58 条）
+## Grant 样例全量（65 条）
 
-以下是 policy 样例的 58 条 grant，按 actionScope 分组。13 个家族的分项合计为 1+10+8+6+1+4+2+1+2+1+1+1+1=39，另加 2026-10-16 补入的 19 条读取 grant。`ACTION_AUTHORITY_TABLE` 含前 39 条中的 31 条 operation；另外 8 条是 `attachment.cancel`、`attachment.upload`、`session.clarification.answer`、`session.clarification.withdraw`、`session.correction`、`session.plan-mode.enter`、`actions.prepare`、`generic-action`（`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 进入表内）。这些表外 grant 是惰性的：`session-core-identity.ts` 在读取 policy 前对未注册 operation 返回 `unavailable`，因此不会求值表外 grant；见 [ADR-0352 D2](../../../adr/ADR-0352.md)。
+以下是 policy 样例的 65 条 grant，按 actionScope 分组。15 个家族的分项合计为 1+10+8+6+1+4+2+1+2+1+4+3+1+1+1=46，另加 2026-10-16 补入的 19 条读取 grant。`ACTION_AUTHORITY_TABLE` 含前 46 条中的 43 条 operation；另外 3 条是 `actions.prepare`、`generic-action`、`session.clarification.withdraw`（`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 进入表内，其余 12 条会话内写操作随 [ADR-0428](../../../adr/ADR-0428.md) 进入表内）。这些表外 grant 是惰性的：`session-core-identity.ts` 在读取 policy 前对未注册 operation 返回 `unavailable`，因此不会求值表外 grant；见 [ADR-0352 D2](../../../adr/ADR-0352.md)。
 
 ### 1. matter.create（1 条）
 - `create-matter`：external-write，不需 decision
@@ -49,7 +49,7 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 - `session.queue.edit`：session.queue，external-write，不需 decision
 - `session.queue.remove`：session.queue，external-write，不需 decision
 - `session.stop`：session.stop，external-write，不需 decision
-- `session.plan-mode.enter`：session.plan-mode，local-write，不需 decision
+- `session.plan-mode.switch`：session.plan-mode，local-write，不需 decision
 
 ### 3. matter.admin + matter.groups（8 条）
 - `matter.admin.{archive,restore,batch,rename}`：matter.admin，local-write，全不需 decision
@@ -68,18 +68,24 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 - `matter.link.default.{set,clear}`：matter.link，local-write，全不需 decision
 
 ### 7. attachment 家族（2 条）
-- `attachment.upload`：attachment.upload，local-write，不需 decision
-- `attachment.cancel`：attachment.cancel，local-write，不需 decision
+- `session.attachment.upload`：attachment.upload，local-write，不需 decision
+- `session.attachment.cancel`：attachment.cancel，local-write，不需 decision
 
 ### 8. correction（1 条）
-- `session.correction`：session.correction，external-write，不需 decision
+- `session.correction.submit`：session.correction，external-write，不需 decision
 
 ### 9. session clarification（2 条）
-- `session.clarification.answer`：session.clarification，external-write，不需 decision
+- `session.clarification.answer`：session.clarification，local-write，不需 decision
 - `session.clarification.withdraw`：session.clarification，external-write，不需 decision
 
 ### 10. session resume（1 条）
 - `session.resume`：session.resume，local-write，不需 decision
+
+### 10b. session.side-chat 家族（4 条）
+- `session.side-chat.{create,send,read,return}`：session.side-chat，local-write，全不需 decision
+
+### 10c. session.edits 家族（3 条）
+- `session.edits.{save,resend,verify}`：session.edits，local-write，全不需 decision
 
 ### 11. 历史 shopify probe（1 条）
 - `start-attempt`：shopify.orders.read，external-read，**需 decision**
@@ -117,7 +123,7 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
     {"roleRef":"role:owner","operation":"session.queue.edit","actionScope":"session.queue","effectClass":"external-write","requiresDecision":false},
     {"roleRef":"role:owner","operation":"session.queue.remove","actionScope":"session.queue","effectClass":"external-write","requiresDecision":false},
     {"roleRef":"role:owner","operation":"session.stop","actionScope":"session.stop","effectClass":"external-write","requiresDecision":false},
-    {"roleRef":"role:owner","operation":"session.plan-mode.enter","actionScope":"session.plan-mode","effectClass":"local-write","requiresDecision":false},
+    {"roleRef":"role:owner","operation":"session.plan-mode.switch","actionScope":"session.plan-mode","effectClass":"local-write","requiresDecision":false},
     {"roleRef":"role:owner","operation":"matter.admin.archive","actionScope":"matter.admin","effectClass":"local-write","requiresDecision":false},
     {"roleRef":"role:owner","operation":"matter.admin.restore","actionScope":"matter.admin","effectClass":"local-write","requiresDecision":false},
     {"roleRef":"role:owner","operation":"matter.admin.batch","actionScope":"matter.admin","effectClass":"local-write","requiresDecision":false},
@@ -137,15 +143,22 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
     {"roleRef":"role:owner","operation":"matter.link.remove","actionScope":"matter.link","effectClass":"local-write","requiresDecision":false},
     {"roleRef":"role:owner","operation":"matter.link.default.set","actionScope":"matter.link","effectClass":"local-write","requiresDecision":false},
     {"roleRef":"role:owner","operation":"matter.link.default.clear","actionScope":"matter.link","effectClass":"local-write","requiresDecision":false},
-    {"roleRef":"role:owner","operation":"attachment.upload","actionScope":"attachment.upload","effectClass":"local-write","requiresDecision":false},
-    {"roleRef":"role:owner","operation":"attachment.cancel","actionScope":"attachment.cancel","effectClass":"local-write","requiresDecision":false},
-    {"roleRef":"role:owner","operation":"session.correction","actionScope":"session.correction","effectClass":"external-write","requiresDecision":false},
-    {"roleRef":"role:owner","operation":"session.clarification.answer","actionScope":"session.clarification","effectClass":"external-write","requiresDecision":false},
+    {"roleRef":"role:owner","operation":"session.attachment.upload","actionScope":"attachment.upload","effectClass":"local-write","requiresDecision":false},
+    {"roleRef":"role:owner","operation":"session.attachment.cancel","actionScope":"attachment.cancel","effectClass":"local-write","requiresDecision":false},
+    {"roleRef":"role:owner","operation":"session.correction.submit","actionScope":"session.correction","effectClass":"external-write","requiresDecision":false},
+    {"roleRef":"role:owner","operation":"session.clarification.answer","actionScope":"session.clarification","effectClass":"local-write","requiresDecision":false},
     {"roleRef":"role:owner","operation":"session.clarification.withdraw","actionScope":"session.clarification","effectClass":"external-write","requiresDecision":false},
     {"roleRef":"role:owner","operation":"session.resume","actionScope":"session.resume","effectClass":"local-write","requiresDecision":false},
     {"roleRef":"role:owner","operation":"start-attempt","actionScope":"shopify.orders.read","effectClass":"external-read","requiresDecision":true},
     {"roleRef":"role:owner","operation":"actions.prepare","actionScope":"actions.prepare","effectClass":"local-write","requiresDecision":false},
     {"roleRef":"role:owner","operation":"generic-action","actionScope":"generic-action","effectClass":"external-write","requiresDecision":false},
+    {"roleRef":"role:owner","operation":"session.edits.verify","actionScope":"session.edits","effectClass":"local-write","requiresDecision":false},
+    {"roleRef":"role:owner","operation":"session.edits.resend","actionScope":"session.edits","effectClass":"local-write","requiresDecision":false},
+    {"roleRef":"role:owner","operation":"session.edits.save","actionScope":"session.edits","effectClass":"local-write","requiresDecision":false},
+    {"roleRef":"role:owner","operation":"session.side-chat.return","actionScope":"session.side-chat","effectClass":"local-write","requiresDecision":false},
+    {"roleRef":"role:owner","operation":"session.side-chat.read","actionScope":"session.side-chat","effectClass":"local-write","requiresDecision":false},
+    {"roleRef":"role:owner","operation":"session.side-chat.send","actionScope":"session.side-chat","effectClass":"local-write","requiresDecision":false},
+    {"roleRef":"role:owner","operation":"session.side-chat.create","actionScope":"session.side-chat","effectClass":"local-write","requiresDecision":false},
     {"roleRef":"role:owner","operation":"matter.read","actionScope":"matter.read","effectClass":"local-read","requiresDecision":false},
     {"roleRef":"role:owner","operation":"state.read","actionScope":"projection.read","effectClass":"local-read","requiresDecision":false},
     {"roleRef":"role:owner","operation":"workspace.files.list-candidates","actionScope":"projection.read","effectClass":"local-read","requiresDecision":false},
@@ -203,8 +216,8 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 
 - P0 内测可通过手动配置 `organization-policy.json` 跑通 draft/link/adopt/send 链路。
 - 供给时序（首启落 pristine 后写）成为文档化约束，违反会白屏。
-- 58 条 grant 样例可直接复制（仅需改 organizationId / validFrom / expiresAt）；其中 8 条表外 grant 不会被当前授权表求值（`session-core-identity.ts` 在 policy 读取前对未注册 operation 返回 `unavailable`），19 条读取 grant 由 `projection-read-policy.ts` 的 `evaluateGrant` 求值。
-- 测试只覆盖四入口的 provider 接线，**不代表**对 31 条表内 operation 逐项验证。
+- 65 条 grant 样例可直接复制（仅需改 organizationId / validFrom / expiresAt）；其中 3 条表外 grant 不会被当前授权表求值（`session-core-identity.ts` 在 policy 读取前对未注册 operation 返回 `unavailable`），19 条读取 grant 由 `projection-read-policy.ts` 的 `evaluateGrant` 求值。
+- 测试只覆盖四入口的 provider 接线，**不代表**对 43 条表内 operation 逐项验证。
 - **已闭合（2026-10-16）**：四入口的 fresh-root 行为验证见 [ADR-0353](../../../adr/ADR-0353.md) 与 [ADR-0357](../../../adr/ADR-0357.md)；env-gate 已撤除，spec 进默认 suite。offline 策略与撤销流程仍留待 WT-02D。
 
 ## Remaining

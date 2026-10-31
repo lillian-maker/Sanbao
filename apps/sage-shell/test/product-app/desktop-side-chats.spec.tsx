@@ -33,7 +33,52 @@ const control = (container: HTMLElement, label: string) => {
   return button!
 }
 const click = async (node: HTMLElement) => { await act(async () => { node.click() }) }
-const fetcher = vi.fn(async () => Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:one', mode: 'queue' }))
+const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+  if (url.endsWith('/.sage/side-chats') && typeof init?.body === 'string') {
+    const parsed = JSON.parse(init.body) as Record<string, unknown>
+    if (parsed.action === 'create') {
+      return Response.json({
+        state: 'created',
+        item: {
+          sideChatId: 'side:2',
+          sessionId: 'session:two',
+          atSeq: 15,
+          createdAt: '2026-10-31T00:00:00Z',
+          execution: 'idle',
+          lastTurnEnd: null,
+        },
+      })
+    }
+    if (parsed.action === 'send') {
+      return Response.json({ state: 'accepted', requestId: 'req:side-send-1' })
+    }
+    if (parsed.action === 'read') {
+      return Response.json({
+        state: 'read',
+        item: {
+          sideChatId: 'side:1',
+          sessionId: 'session:one',
+          atSeq: 12,
+          createdAt: '2026-10-11T00:00:00Z',
+          execution: 'idle',
+          lastTurnEnd: 'completed',
+        },
+        channel: {
+          execution: 'idle',
+          transcript: [
+            { role: 'user', text: '侧聊问题' },
+            { role: 'assistant', text: '侧聊独立结论' },
+          ],
+        },
+      })
+    }
+    if (parsed.action === 'return') {
+      return Response.json({ state: 'accepted', mainRequestId: 'req:main-return-1' })
+    }
+  }
+  return Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:one', mode: 'queue' })
+})
 beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); vi.stubGlobal('fetch', fetcher) })
 afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals() })
 
@@ -45,13 +90,12 @@ const SIDE_CHATS = {
   }],
 }
 
-describe('the session side-chat roster (ADR-0316 R16/P15)', () => {
-  it('renders read rows and names every action as unwired without posting anything', async () => {
+describe('the session side-chat roster and actions (ADR-0316 / ADR-0428)', () => {
+  it('submits create, send, read, and return to /.sage/side-chats and renders their receipts', async () => {
     const read = classifyDesktopState({
       ...desktopSessionPayload(),
       sideChats: SIDE_CHATS,
     })
-    const callsBefore = fetcher.mock.calls.length
     const container = await mount(async () => read)
     const section = container.querySelector('[aria-label="侧聊"]')
     expect(section).not.toBeNull()
@@ -59,16 +103,26 @@ describe('the session side-chat roster (ADR-0316 R16/P15)', () => {
     expect(section?.textContent).toContain('side:1')
     expect(section?.textContent).toContain('空闲')
     expect(section?.textContent).toContain('派生自 session:one（锚点 12）')
+
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="侧聊输入 side:1"]')
+    expect(input).not.toBeNull()
+    await act(async () => {
+      const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
+      setter?.call(input, '验证侧聊子问题')
+      input!.dispatchEvent(new Event('input', { bubbles: true }))
+    })
     await click(control(container, '发送到侧聊 side:1'))
-    expect(container.textContent).toContain('「发送到侧聊」尚未接通（写路径 admission 收口在独立批——本版不提交任何动作）。')
-    await click(control(container, '带回主对话 side:1'))
-    expect(container.textContent).toContain('「带回主对话」尚未接通')
+    expect(container.textContent).toContain('已发送到侧聊 side:1（回执 req:side-send-1）。')
+
     await click(control(container, '单独回看 side:1'))
-    expect(container.textContent).toContain('「单独回看」尚未接通')
+    expect(container.textContent).toContain('已读取侧聊 side:1（共 2 条消息）。')
+    expect(container.textContent).toContain('侧聊独立结论')
+
+    await click(control(container, '带回主对话 side:1'))
+    expect(container.textContent).toContain('已从侧聊 side:1 带回主对话（主会话回执 req:main-return-1）。')
+
     await click(control(container, '新建侧聊'))
-    expect(container.textContent).toContain('「新建侧聊（派生主对话）」尚未接通')
-    // Nothing was posted for any action: the roster never rides the violation route.
-    expect(fetcher.mock.calls.length).toBe(callsBefore)
+    expect(container.textContent).toContain('已新建侧聊 side:2（派生自 session:two）。')
   })
 
   it('names an unavailable read and keeps an empty read distinct from it', async () => {
@@ -85,7 +139,6 @@ describe('the session side-chat roster (ADR-0316 R16/P15)', () => {
     })
     const second = await mount(async () => empty)
     expect(second.querySelector('[aria-label="侧聊"]')?.textContent).toContain('当前没有侧聊。')
-    // A malformed slot is omitted entirely — absence is not an empty roster.
     const malformed = classifyDesktopState({ ...desktopSessionPayload(), sideChats: { state: 'read', code: null, items: [{ sideChatId: '' }] } })
     const third = await mount(async () => malformed)
     expect(third.querySelector('[aria-label="侧聊"]')).toBeNull()

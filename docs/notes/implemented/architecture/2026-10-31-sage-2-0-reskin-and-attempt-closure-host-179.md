@@ -55,11 +55,13 @@ source: human+ai
      - **12 条零叶且已由设置页/专家页入口覆盖或属二期独立立项的伞行**（`P05, P10, P11, P17, O03, O05, O06, O07, O09, O14, S09, A06`）：逐行点名已覆盖的首版入口叶行及二期新 ADR + 新叶行收编规则。
    - 收敛后全表 237 行：`integrated: 179`，`not-applicable: 58`，`pending: 0`，`blocked: 0`，`unreviewed: 0`。
 
-5. **D5 · 打通 `ask_user` 澄清回答端到端提交（`session.clarification.answer`）与全局搜索读准入（`search.query`）**：
+5. **D5 · 一次性收口 43 项授权表，打通澄清回答、全局搜索、计划模式、侧聊四动作、附件上传/取消与已发消息编辑重发端到端闭环**：
    - `src/main/action-authority-table.ts` 与 `config/trial-organization-policy.template.json`：注册 `session.clarification.answer`（`actionScope: 'session.clarification'`, `effectClass: 'local-write'`, `requiresDecision: false`）。
    - `src/appservice/composition.ts:1300`：在 `sessionClarificationAnswer` 中通过 `admitSessionCorePrecheck` 验证前置四步（caller → context → candidate → identity/policy），通过后直接调用 `options.sessionClarificationAnswer(request)` 向等待中的 `ask_user` 工具投递答案，不再因 active attempt 互斥而拒绝。
    - `src/main/app-service.ts:677`：在 `matchCandidate` 中当 `candidate.collection === 'search' && options.search !== undefined` 时返回 `{ state: 'allowed', value: { candidateRef: 'collection:search' } }`，打通本地事项与 Host 会话全文搜索。
    - `scripts/notify-feishu-progress.mjs:40`：`dimensionReading` 过滤维度级 `not-applicable` 行，使五维读数分母与注释「N/A 行不进分母」严格一致。
+   - `src/main/action-authority-table.ts`、`config/trial-organization-policy.template.json` 与 [Fresh-Root Provisioning Note](../security/2026-10-15-fresh-root-provisioning-p0-5-t3.md)：一次性完成 43 条表内 + 3 条表外 + 19 条读取（65 条）三方对账。
+   - `src/main/index.ts`、`src/appservice/composition.ts` 与 `src/product/app/desktop/`：打通计划模式切换（`plan-mode.ts`）、侧聊四动作（`side-chats.ts`）、附件上传/取消（`attachments.ts`）、已发消息编辑保存/重发/核对（`session-edits.ts`）、技能选择携带、知识中心刷新与回复复制的端到端闭环。
 
 ## Alternatives considered
 

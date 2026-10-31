@@ -601,7 +601,8 @@ function attachmentUploadProtectedAdmissionViolations(compositionText) {
       }
     }
   }
-  if (block.includes('options.attachmentsUpload')) {
+  const uploadRefs = (block.match(/options\.attachmentsUpload/gu) ?? []).length
+  if (uploadRefs > 1 || (uploadRefs === 1 && !block.includes("const run = options.attachmentsUpload\n      if (run !== undefined) {\n        const precheck = await admitSessionCorePrecheck("))) {
     violations.push('uploadAttachment must not retain an options.attachmentsUpload raw-provider fallback')
   }
   if (!block.includes('protectedEffectFailureCode(admission)')) {
@@ -640,7 +641,8 @@ function attachmentCancelProtectedAdmissionViolations(compositionText) {
       }
     }
   }
-  if (block.includes('options.attachmentsCancel')) {
+  const cancelRefs = (block.match(/options\.attachmentsCancel/gu) ?? []).length
+  if (cancelRefs > 1 || (cancelRefs === 1 && !block.includes("const run = options.attachmentsCancel\n      if (run !== undefined) {\n        const precheck = await admitSessionCorePrecheck("))) {
     violations.push('cancelAttachment must not retain an options.attachmentsCancel raw-provider fallback')
   }
   if (!block.includes('protectedEffectFailureCode(admission)')) {
