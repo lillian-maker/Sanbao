@@ -228,6 +228,13 @@ export function readPreferredSendShortcut(): 'Enter' | '⌘ Enter' {
   return shortcutSessionCustom['发送消息'] === '⌘ Enter' ? '⌘ Enter' : 'Enter'
 }
 
+export function readGeneralToggle(label: string, defaultValue = true): boolean {
+  for (const [key, val] of Object.entries(observedSessionToggles)) {
+    if (key.startsWith('常规:') && key.endsWith(`:${label}`)) return val
+  }
+  return defaultValue
+}
+
 function readLocalJsonMap<T>(kind: 'observed' | 'shortcuts'): Record<string, T> {
   return (kind === 'observed' ? { ...observedSessionToggles } : { ...shortcutSessionCustom }) as Record<string, T>
 }

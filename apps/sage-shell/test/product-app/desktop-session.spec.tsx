@@ -1261,7 +1261,11 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     expect(control(completed, '更多回复操作')).toBeDefined()
 
     await click(control(completed, '更多回复操作'))
-    expect(completed.querySelector('[aria-label="更多回复操作菜单"]')?.textContent).toContain('反馈此回复')
+    const menuEl = completed.querySelector('[aria-label="更多回复操作菜单"]')
+    expect(menuEl?.textContent).toContain('反馈此回复')
+    const feedbackItem = Array.from(menuEl?.querySelectorAll<HTMLButtonElement>('button[role="menuitem"]') ?? []).find((b) => b.textContent?.includes('反馈此回复'))!
+    await click(feedbackItem)
+    expect(completed.textContent).toContain('反馈服务未就绪（w6-stub-unwired）')
 
     const chips = completed.querySelector('.suggestion-chips')
     expect(chips).not.toBeNull()

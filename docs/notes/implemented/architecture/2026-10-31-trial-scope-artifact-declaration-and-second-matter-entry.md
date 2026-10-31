@@ -72,6 +72,10 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - 在 `composition.ts` 的 `submitCorrection` 接入 `admitSessionCorePrecheck` 并在 `main/index.ts` 以 `trustedDefaultWorkspaceRoot` 派生工作区根路径；在 `governance.ts` 与 `matter-governance.tsx` 接通需求更正提交表单；将 `action-items.ts` 的 `corrections` 与 `matter-groups.ts` 的分组/轨迹一并纳入 `$SAGE_ROOT/matters/*.json` 原子落盘；在 `composer-context-extras.tsx` 与 `page.tsx` 接通插件引用选择芯片（`ComposerPluginChip`）。
 
+### D11 · 问题反馈路由（POST /.sage/feedback）与常规设置开关端到端消费
+
+- 在 `governance.ts` 新增 `submitDesktopFeedback` 与 `verifyDesktopFeedback`，打通 `session-view.tsx` 回复菜单「反馈此回复」/「核对反馈回执」与 `observed-pages.tsx` 知识中心「问题反馈」；在 `settings-view.tsx` 导出 `readGeneralToggle`，在 `DesktopSessionView` 与 `TurnProcessFooter` 实时消费「提示建议」、「折叠回复过程」与「默认展开工具调用」开关。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

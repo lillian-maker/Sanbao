@@ -1,3 +1,4 @@
+import { submitDesktopFeedback } from './governance.js'
 /**
  * 观测页面的壳：站点、知识库、Repo Wiki、自动化，以及创建知识库对话框。
  *
@@ -182,7 +183,19 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
             }
           }}>刷新</button>
         <button type="button" className="text-button" aria-label="问题反馈"
-          onClick={() => setTopNote('问题反馈尚未接通：不会提交任何内容。')}>问题反馈</button>
+          onClick={() => {
+            void submitDesktopFeedback({ text: '知识中心页面问题反馈' }).then((outcome) => {
+              if (outcome.kind === 'accepted') {
+                setTopNote(`问题反馈已提交（回执 ${outcome.requestId}）。`)
+              } else if (outcome.kind === 'unavailable') {
+                setTopNote(`问题反馈尚未接通（${outcome.code}）：不会提交任何内容。`)
+              } else if (outcome.kind === 'unknown') {
+                setTopNote('问题反馈提交结果未知（网络或超时）。')
+              } else {
+                setTopNote(`问题反馈被拒绝（${outcome.code}）。`)
+              }
+            })
+          }}>问题反馈</button>
         {view === '知识库'
           ? <input aria-label="搜索知识库" placeholder="搜索知识库" value={kbQuery}
             onChange={(event) => setKbQuery(event.target.value)} />

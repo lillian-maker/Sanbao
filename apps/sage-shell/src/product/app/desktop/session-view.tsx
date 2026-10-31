@@ -31,6 +31,8 @@ import {
   type DesktopSideChatMessage,
 } from './side-chats.js'
 import { explainTurnFailure, rawTurnFailureLine } from '../turn-failure.js'
+import { submitDesktopFeedback, verifyDesktopFeedback } from './governance.js'
+import { readGeneralToggle } from './settings-view.js'
 
 export interface DesktopSessionViewProps {
   readonly title: string
@@ -149,7 +151,7 @@ export function TurnProcessFooter({ lastTurnEnd, turnProcess }: {
   readonly lastTurnEnd: string | null
   readonly turnProcess: DesktopTurnProcess
 }): ReactNode {
-  const [open, setOpen] = useState(false)
+  const [open, setOpen] = useState(() => readGeneralToggle('默认展开工具调用', false) || !readGeneralToggle('折叠回复过程', true))
   const label = lastTurnEnd === null ? '正在执行'
     : lastTurnEnd === 'completed' ? '已完成'
     : lastTurnEnd === 'error' ? '回合失败'
@@ -1321,6 +1323,7 @@ export function DesktopSessionView({
       && window.matchMedia('(max-width: 950px)').matches)
   const [replyMenuOpen, setReplyMenuOpen] = useState(false)
   const [replyNote, setReplyNote] = useState('')
+  const [feedbackRequestId, setFeedbackRequestId] = useState<string | null>(null)
   const [anchorOpen, setAnchorOpen] = useState(false)
   const [anchorPreviewOutcome, setAnchorPreviewOutcome] = useState<DesktopAnchorOutcome | null>(anchors)
   const [anchorLocated, setAnchorLocated] = useState<DesktopAnchorLocateOutcome | null>(null)
@@ -1489,13 +1492,38 @@ export function DesktopSessionView({
                         {replyMenuOpen
                           ? <div className="small-menu reply-more-menu" role="menu" aria-label="更多回复操作菜单">
                             <button type="button" role="menuitem" onClick={() => { setReplyMenuOpen(false); setReplyNote('回复操作 · 待采集') }}>回复操作 · 待采集</button>
-                            <button type="button" role="menuitem" onClick={() => { setReplyMenuOpen(false); setReplyNote('反馈此回复尚未接通自动提交。') }}>反馈此回复</button>
+                            <button type="button" role="menuitem" onClick={() => {
+                              setReplyMenuOpen(false)
+                              void submitDesktopFeedback({ text: `反馈回复：${message.text.slice(0, 120) || '空回复'}` }).then((outcome) => {
+                                if (outcome.kind === 'accepted') {
+                                  setFeedbackRequestId(outcome.requestId)
+                                  setReplyNote(`已提交回复反馈（回执 ${outcome.requestId}）。`)
+                                } else if (outcome.kind === 'unavailable') {
+                                  setReplyNote(`反馈服务未就绪（${outcome.code}）——未提交任何内容。`)
+                                } else if (outcome.kind === 'unknown') {
+                                  setFeedbackRequestId(outcome.requestId)
+                                  setReplyNote(`反馈提交结果未知（${outcome.code ?? 'unknown'}）——请核对回执，勿重复提交。`)
+                                } else {
+                                  setReplyNote(`反馈被拒绝（${outcome.code}）。`)
+                                }
+                              })
+                            }}>反馈此回复</button>
                           </div>
                           : null}
                       </div>
                     </div>
-                    {replyNote !== '' ? <p className="control-note" role="status">{replyNote}</p> : null}
-                    <div className="suggestion-chips" role="group" aria-label="后续建议">
+                    {replyNote !== '' ? <p className="control-note" role="status">{replyNote}
+                      {feedbackRequestId !== null
+                        ? <button type="button" className="text-button" aria-label="核对反馈回执" onClick={() => {
+                          void verifyDesktopFeedback(feedbackRequestId).then((v) => {
+                            if (v.kind === 'accepted') setReplyNote(`反馈回执已核实（${v.requestId}）。`)
+                            else if (v.kind === 'refused') setReplyNote(`反馈回执核对：${v.code}。`)
+                            else setReplyNote(`反馈回执状态：${v.kind}。`)
+                          })
+                        }}>核对反馈回执</button>
+                        : null}
+                    </p> : null}
+                    {readGeneralToggle('提示建议', true) ? <div className="suggestion-chips" role="group" aria-label="后续建议">
                       {['按计划创建页面', '进一步明确设计', '查看示例产物'].map((chip) => (
                         <button key={chip} type="button" className="text-button suggestion-chip"
                           aria-label={`建议 ${chip}`}
@@ -1506,7 +1534,7 @@ export function DesktopSessionView({
                           <span>{chip}</span><Icon name="arrow" size={12} />
                         </button>
                       ))}
-                    </div>
+                    </div> : null}
                   </>
                   : null}
               </div>)}

@@ -8,7 +8,7 @@ import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { GENERAL_SETTINGS_DEFAULTS } from '../../src/appservice/contracts.js'
-import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
+import { DesktopSettingsView, readGeneralToggle } from '../../src/product/app/desktop/settings-view.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
 import { createSettingsController, type SettingsController, type SettingsRead } from '../../src/product/app/desktop/settings-controller.js'
 
@@ -390,6 +390,7 @@ describe('R17-C: the voice page (QDR.P06.settings.voice)', () => {
     expect(sw.getAttribute('aria-checked')).toBe('false')
     click(sw)
     expect(sw.getAttribute('aria-checked')).toBe('true')
+    expect(readGeneralToggle('提示建议', false)).toBe(true)
 
     click(button(container, '设置项 扩展管理'))
     click(button(container, '前往扩展页'))

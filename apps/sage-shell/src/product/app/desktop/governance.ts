@@ -32,6 +32,7 @@ const PATHS = {
   corrections: '/.sage/corrections',
   projects: '/.sage/projects',
   externalLink: '/.sage/external-link',
+  feedback: '/.sage/feedback',
 } as const
 
 /** 400 is route-scoped: each parser names its own request grammar in the code it returns. */
@@ -42,6 +43,11 @@ const ACTION_ITEM_TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
 
 const CORRECTION_TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
   400: 'invalid-correction-request', 403: 'caller-denied', 405: 'method-not-allowed',
+  413: 'request-too-large', 415: 'content-type-rejected',
+}
+
+const FEEDBACK_TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
+  400: 'invalid-feedback-request', 403: 'caller-denied', 405: 'method-not-allowed',
   413: 'request-too-large', 415: 'content-type-rejected',
 }
 
@@ -140,6 +146,12 @@ export type DesktopCorrectionOutcome =
   | { readonly kind: 'created'; readonly correction: DesktopCorrection }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unknown' }
+
+export type DesktopFeedbackOutcome =
+  | { readonly kind: 'accepted'; readonly requestId: string; readonly at: string | null }
+  | { readonly kind: 'unavailable'; readonly code: string }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unknown'; readonly requestId: string | null; readonly code: string | null }
 
 export type DesktopProjectsOutcome =
   | { readonly kind: 'read'; readonly projects: readonly DesktopProject[]; readonly trail: readonly DesktopProjectTrailRecord[] }
@@ -541,4 +553,54 @@ export async function submitDesktopCorrection(request: {
   const correction = parseCorrection(input.correction)
   if (correction === null) return { kind: 'unknown' }
   return { kind: 'created', correction }
+}
+
+function classifyFeedbackReceipt(input: unknown): DesktopFeedbackOutcome {
+  if (!isRecord(input)) return { kind: "unknown", requestId: null, code: null }
+  const identity = identityRefusal(input)
+  if (identity !== null) return { kind: "refused", code: identity }
+  const reqId = typeof input.requestId === "string" && input.requestId !== "" ? input.requestId : null
+  const at = typeof input.at === "string" && input.at !== "" ? input.at : null
+  const code = typeof input.code === "string" && input.code !== "" ? input.code : null
+  if (input.state === "accepted" && reqId !== null) {
+    return { kind: "accepted", requestId: reqId, at }
+  }
+  if (input.state === "unavailable") {
+    return { kind: "unavailable", code: code ?? "feedback-sink-unavailable" }
+  }
+  if (input.state === "refused" || input.state === "not-found") {
+    return { kind: "refused", code: code ?? "feedback-refused" }
+  }
+  return { kind: "unknown", requestId: reqId, code }
+}
+
+export async function submitDesktopFeedback(request: {
+  readonly text: string
+  readonly code?: string
+  readonly stage?: string
+  readonly correlation?: string
+}): Promise<DesktopFeedbackOutcome> {
+  const text = request.text.trim()
+  if (text === "" || text.length > 4000) return { kind: "refused", code: "invalid-feedback-request" }
+  const response = await postGovernance(PATHS.feedback, {
+    action: "submit",
+    text,
+    ...(request.code === undefined ? {} : { code: request.code }),
+    ...(request.stage === undefined ? {} : { stage: request.stage }),
+    ...(request.correlation === undefined ? {} : { correlation: request.correlation }),
+  }, FEEDBACK_TRANSPORT_REFUSALS)
+  if (response.kind === "refused") return response
+  if (response.kind === "unknown") return { kind: "unknown", requestId: null, code: null }
+  return classifyFeedbackReceipt(response.body)
+}
+
+export async function verifyDesktopFeedback(requestId: string): Promise<DesktopFeedbackOutcome> {
+  if (requestId.trim() === "" || requestId.length > 128) return { kind: "refused", code: "invalid-feedback-request" }
+  const response = await postGovernance(PATHS.feedback, {
+    action: "verify",
+    requestId: requestId.trim(),
+  }, FEEDBACK_TRANSPORT_REFUSALS)
+  if (response.kind === "refused") return response
+  if (response.kind === "unknown") return { kind: "unknown", requestId, code: null }
+  return classifyFeedbackReceipt(response.body)
 }

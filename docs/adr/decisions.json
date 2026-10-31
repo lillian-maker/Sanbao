@@ -15464,6 +15464,14 @@
             "submitCorrection must not forward renderer workspaceRoot to correctionCreate",
             "action-items corrections and matter-groups persist atomically across restarts via wx .tmp + renameSync"
           ]
+        },
+        {
+          "id": "D11",
+          "text": "在 governance.ts 新增 submitDesktopFeedback 与 verifyDesktopFeedback 并接入会话回复菜单与知识中心问题反馈；在 settings-view.tsx 导出 readGeneralToggle 并在 DesktopSessionView 与 TurnProcessFooter 消费常规开关。",
+          "constraints": [
+            "verifyDesktopFeedback must call action:verify on POST /.sage/feedback and never resubmit",
+            "readGeneralToggle defaults to preserving existing session-view behavior until toggled in Settings"
+          ]
         }
       ]
     }
