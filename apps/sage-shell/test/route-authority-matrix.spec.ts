@@ -51,7 +51,7 @@ describe('route authority truth matrix', () => {
     expect(Object.fromEntries(['read-only', 'local-preference', 'local-system', 'protected-effect', 'unsupported'].map((classification) => [
       classification,
       matrix.routes.filter((route) => route.classification === classification).length,
-    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 7, 'protected-effect': 46, unsupported: 1 })
+    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 7, 'protected-effect': 47, unsupported: 0 })
   })
 
   it('records every authority dimension instead of treating route presence as authority', () => {
@@ -116,6 +116,7 @@ describe('route authority truth matrix', () => {
       '/.sage/draft/update',
       '/.sage/edit-drafts/prepare-writeback',
       '/.sage/edit-drafts/update',
+      '/.sage/edit-drafts/writeback',
       '/.sage/external-link',
       '/.sage/feedback',
       // L1-A/L1-B (ADR-0320/0321): the matter-governance family's admitted routes.
@@ -269,8 +270,8 @@ describe('route authority truth matrix', () => {
       unsupportedOperations: [],
     })
     expect(byPath.get('/.sage/edit-drafts/writeback')).toMatchObject({
-      classification: 'unsupported',
-      unsupportedOperations: ['writeback'],
+      classification: 'protected-effect',
+      unsupportedOperations: [],
     })
     expect(byPath.get('/.sage/matter-admin')).toMatchObject({
       classification: 'protected-effect',

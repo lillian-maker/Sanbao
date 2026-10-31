@@ -1,6 +1,7 @@
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { EXPERT_PRESET_BUNDLES } from '../product/app/desktop/expert-skill-bundles.js'
 import type { DraftGate } from './draft-store.js'
 import { readSessionBindings } from './session-bindings.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'
@@ -623,7 +624,21 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase }
         : { kind: 'unavailable' })
       if (classified.state !== 'read') return { state: 'unavailable', code: classified.code ?? 'inventory-not-read' }
-      return { state: 'read', rows: classified.components.map((component) => ({ identity: component.identity, version: component.version, digestShort: component.artifactDigestShort })) }
+      const extPlugins = readExtensionsUserLayer(paths).entries.plugins
+      const userPluginRows = extPlugins.state === 'read' ? extPlugins.items.map((p) => ({ identity: p.id, version: p.version || null, digestShort: null })) : []
+      const baseRows = classified.components.map((component) => ({ identity: component.identity, version: component.version, digestShort: component.artifactDigestShort }))
+      const seen = new Set(baseRows.map((r) => r.identity))
+      return { state: 'read', rows: [...baseRows, ...userPluginRows.filter((u) => !seen.has(u.identity))] }
+    },
+    localSkills: () => {
+      const extSkills = readExtensionsUserLayer(paths).entries.skills
+      const userSkillRows = extSkills.state === 'read'
+        ? extSkills.items.map((s) => ({ name: s.id, description: s.displayName, source: 'user', provider: 'local', userInvocable: true, modelInvocable: true }))
+        : []
+      const bundleSkillNames = [...new Set(Object.values(EXPERT_PRESET_BUNDLES).flatMap((b) => b.coreSkills))]
+      const bundleRows = bundleSkillNames.map((name) => ({ name, description: '垂类跨境电商专家核心技能', source: 'preset', provider: 'sage-overseas', userInvocable: true, modelInvocable: true }))
+      const seen = new Set(userSkillRows.map((r) => r.name))
+      return [...userSkillRows, ...bundleRows.filter((b) => !seen.has(b.name))]
     },
   })
   const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
@@ -1063,6 +1078,17 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     nextId: () => randomUUID(),
     references: fileReferences.list,
     confirmations: actionConfirmations,
+    executeWriteback: async (req) => {
+      const tmp = `${req.absolutePath}.${randomUUID()}.tmp`
+      try {
+        writeFileSync(tmp, req.proposedText, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+        renameSync(tmp, req.absolutePath)
+        return { receiptRef: `wb-${randomUUID()}` }
+      } catch {
+        try { rmSync(tmp, { force: true }) } catch {}
+        return { denied: 'writeback-io-failed' }
+      }
+    },
   })
   const editDraftWiring = {
     editDrafts: editDrafts.list,
@@ -1105,6 +1131,15 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       return { state: 'read' as const, environmentRef, environmentPresent: fold.entries.some((entry) => entry.workspaceId === environmentRef), reason: null }
     },
     confirmations: actionConfirmations,
+    executeStep: async (intent) => {
+      const workspaceRoot = trustedDefaultWorkspaceRoot(intent.matterId)
+      if (workspaceRoot === undefined) return { denied: 'session-workspace-unavailable' }
+      const title = typeof intent.payload?.title === 'string' ? intent.payload.title : `步骤 ${String(intent.payload?.stepNo ?? 1)}`
+      const outcome = await sendWithSelections({ matterRef: intent.matterId, workspaceRoot, text: `请执行已确认计划步骤：${title}` })
+      if (outcome.state === 'accepted') return { receiptRef: outcome.requestId }
+      if (outcome.state === 'deferred') return { receiptRef: outcome.itemId }
+      return { denied: outcome.code }
+    },
   })
   const planWiring = {
     plans: plans.list,

@@ -37,6 +37,7 @@ export interface InputSelectionsDeps {
   readonly now: () => string
   /** The composed runtime inventory's component rows — the SAME projection the readout prints. */
   readonly plugins: () => { readonly state: 'read', readonly rows: readonly InputPluginView[] } | { readonly state: 'unavailable', readonly code: string }
+  readonly localSkills?: () => readonly InputSkillView[]
 }
 
 export interface InputSelectionsStore {
@@ -100,16 +101,26 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
 
   const selectedOf = (matterRef: string): readonly InputSelectedView[] => pending.get(matterRef) ?? []
 
-  const snapshotOf = (matterRef: string, pluginView: ReturnType<InputSelectionsDeps['plugins']>): InputSelectionsStatus => ({
-    state: skillsRead ? 'read' : 'unavailable',
-    skills,
+  const mergedSkills = (): readonly InputSkillView[] => {
+    const locals = deps.localSkills?.() ?? []
+    if (locals.length === 0) return skills
+    const seen = new Set(skills.map((s) => s.name))
+    return [...skills, ...locals.filter((l) => !seen.has(l.name))].slice(0, MAX_SKILLS)
+  }
+
+  const snapshotOf = (matterRef: string, pluginView: ReturnType<InputSelectionsDeps['plugins']>): InputSelectionsStatus => {
+    const allSkills = mergedSkills()
+    const ready = skillsRead || allSkills.length > 0
+    return {
+    state: ready ? 'read' : 'unavailable',
+    skills: allSkills,
     skillsNote,
     plugins: pluginView.state === 'read' ? pluginView.rows.slice(0, MAX_PLUGINS) : [],
     pluginsNote: pluginView.state === 'read' ? null : '未核验：挂载清单不可读（不以空列表冒充，也不说成已停用）。',
     selected: selectedOf(matterRef),
-    code: skillsRead ? null : (skillsCode ?? (pluginView.state === 'unavailable' ? pluginView.code : null)),
+    code: ready ? null : (skillsCode ?? (pluginView.state === 'unavailable' ? pluginView.code : null)),
     at: deps.now(),
-  })
+  }}
 
   return {
     async read(input) {
@@ -156,8 +167,9 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
       const ref = input.ref.trim()
       if (ref === '' || ref.length > MAX_REF_CHARS) return { state: 'refused', code: 'selection-ref-invalid' }
       if (input.kind === 'skill') {
-        if (!skillsRead) return { state: 'refused', code: 'selection-skills-unread' }
-        const skill = skills.find((entry) => entry.name === ref)
+        const allSkills = mergedSkills()
+        if (!skillsRead && allSkills.length === 0) return { state: 'refused', code: 'selection-skills-unread' }
+        const skill = allSkills.find((entry) => entry.name === ref)
         // US-190: not in the mounted catalog keeps its own honest name — never "已失效".
         if (skill === undefined) return { state: 'refused', code: 'selection-skill-not-listed' }
         if (!skill.userInvocable) return { state: 'refused', code: 'selection-skill-model-only' }

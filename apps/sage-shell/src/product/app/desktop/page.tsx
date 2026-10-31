@@ -1427,6 +1427,7 @@ export function DesktopPage({
               onRefresh={async () => { refreshNow(); await new Promise((resolve) => setTimeout(resolve, 180)) }} />
           : page === '自动化'
             ? <AutomationPage onBack={() => navigate('新任务')}
+              onRunAutomation={(promptText) => { changeDraft(promptText); setNotice('已将自动化任务填入会话草稿，确认后可发送。'); setPage('新任务') }}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
                 : {})} />

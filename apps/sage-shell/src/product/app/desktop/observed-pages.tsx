@@ -462,9 +462,10 @@ export function SitesPage({ siteTemplates, onRefresh }: {
  *  refusal because the automation service is not wired. 到期日 is present and off (the
  *  observation recorded it as closed), 执行授权 defaults to on (the observation recorded that).
  */
-function AutomationForm({ onClose, workspaces }: {
+function AutomationForm({ onClose, workspaces, onCreated }: {
   readonly onClose: () => void
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
+  readonly onCreated?: (item: { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }) => void
 }): ReactNode {
   const [name, setName] = useState('')
   const [task, setTask] = useState('')
@@ -531,19 +532,24 @@ function AutomationForm({ onClose, workspaces }: {
     <footer className="mcp-form-footer">
       <button type="button" className="text-button" aria-label="取消" onClick={onClose}>取消</button>
       <button type="button" className="send-button" aria-label="创建" disabled={!canCreate}
-        onClick={() => setNotice('创建尚未接通：自动化服务未建立；不会创建或安排任何任务。')}>创建</button>
+        onClick={() => {
+          onCreated?.({ name: name.trim(), task: task.trim(), time, mode })
+          setNotice('创建尚未接通：自动化服务未建立；不会创建或安排任何任务（已登记为本机草稿）。')
+        }}>创建</button>
     </footer>
   </div>
 }
 
-export function AutomationPage({ onBack, workspaces }: {
+export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
   readonly onBack: () => void
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
+  readonly onRunAutomation?: (promptText: string) => void
 }): ReactNode {
   const [tab, setTab] = useState<'自动化' | '模板' | '执行记录'>('自动化')
   const [scope, setScope] = useState<'全部' | '本地' | '云端'>('全部')
   const [note, setNote] = useState('')
   const [creating, setCreating] = useState(false)
+  const [localAutomations, setLocalAutomations] = useState<readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]>([])
   return <section className="automation-page" aria-label="自动化"
     data-automation-workspaces={workspaces === undefined ? 'unverified' : String(workspaces.length)}>
     <header className="automation-header">
@@ -580,11 +586,25 @@ export function AutomationPage({ onBack, workspaces }: {
     <section className="empty-card outstanding-feature" role="status">
       <p>自动化尚未接通。暂时不能安排任务或启动定时运行。</p>
     </section>
+    {localAutomations.length > 0
+      ? <ul className="workspace-list" aria-label="本机自动化草稿列表">
+        {localAutomations.map((item, idx) => <li key={idx} className="matter-row">
+          <strong>{item.name}</strong>
+          <span className="control-item-badge">{item.mode} · 每天 {item.time}</span>
+          <small>{item.task}</small>
+          {onRunAutomation !== undefined
+            ? <button type="button" className="text-button" aria-label={`立即运行自动化 ${item.name}`}
+              onClick={() => onRunAutomation(`[自动化任务：${item.name}] ${item.task}`)}>立即带入会话</button>
+            : null}
+        </li>)}
+      </ul>
+      : null}
     {workspaces !== undefined
       ? <p className="page-note automation-workspace-status">{`已读取可用工作区：${String(workspaces.length)} 个`}</p>
       : null}
     {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
     {creating ? <div className="settings-modal-backdrop" role="presentation"><AutomationForm onClose={() => setCreating(false)}
-      {...(workspaces === undefined ? {} : { workspaces })} /></div> : null}
+      {...(workspaces === undefined ? {} : { workspaces })}
+      onCreated={(item) => setLocalAutomations((prev) => [...prev, item])} /></div> : null}
   </section>
 }

@@ -433,6 +433,7 @@ type SessionCoreProtectedEffectOperation =
   | 'preferences.save'
   | 'feedback.submit'
   | 'feedback.verify'
+  | 'edit-drafts.writeback'
 
 async function admitSessionCoreProtectedEffect(
   options: ServiceOptions,
@@ -2171,10 +2172,26 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async writebackEditDraft(request: { readonly draftId: string, readonly confirmationId?: string }): Promise<Response> {
       const run = options.editDraftWriteback
-      const outcome: EditDraftWritebackOutcome = run === undefined
-        ? { state: 'refused', draftId: request.draftId, code: 'edit-draft-unavailable' }
-        : await run({ ...request, caller: callerScope() }).catch((): EditDraftWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-writeback-failed' }))
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+          const outcome: EditDraftWritebackOutcome = await run({ ...request, caller: callerScope() }).catch((): EditDraftWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-writeback-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        const precheck = await admitSessionCorePrecheck({
+          intent: { family: 'session-core', requestId: randomUUID(), operation: 'edit-drafts.writeback', candidate: { kind: 'active-session' }, payload: { draftId: request.draftId } },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') {
+          const outcome: EditDraftWritebackOutcome = await run({ ...request, caller: callerScope() }).catch((): EditDraftWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-writeback-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        return serviceJson({ state: 'refused', draftId: request.draftId, code: protectedEffectFailureCode(precheck) } satisfies EditDraftWritebackOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', draftId: request.draftId, code: 'edit-draft-unavailable' } satisfies EditDraftWritebackOutcome, 200)
+      }
+      return serviceJson({ state: 'refused', draftId: request.draftId, code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'edit-drafts.writeback', { kind: 'active-session' }, { draftId: request.draftId })) } satisfies EditDraftWritebackOutcome, 200)
     },
     async createActionItem(request: { readonly matterRef: string, readonly title: string, readonly note?: string }): Promise<Response> {
       const run = options.actionItemCreate

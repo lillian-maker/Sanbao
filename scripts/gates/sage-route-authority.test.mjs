@@ -149,7 +149,7 @@ test('current 68-path registry (69 method records) matches source without claimi
   assert.match(result.reason, /68 Sage routes match/)
   assert.match(result.note, /15 read-only routes enter projection-read admission/)
   assert.match(result.note, /6 local-system route records enter device-local admission/)
-  assert.match(result.note, /38 protected-effect routes enter unavailable-first admission/)
+  assert.match(result.note, /39 protected-effect routes enter unavailable-first admission/)
   assert.match(result.note, /4 protected-effect bypasses remain registered as violations/)
   assert.match(result.note, /0 direct-provider bypasses/)
   assert.match(result.note, /Matter link \(ADR-0348\)/)

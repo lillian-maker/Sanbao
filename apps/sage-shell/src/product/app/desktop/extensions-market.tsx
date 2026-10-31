@@ -91,13 +91,14 @@ function detailForEntry(kind: MarketKind, name: string): MarketDetailId | null {
   return null
 }
 
-function MarketDetailView({ detail, expanded, onToggleExpanded, onOpenContext7Error, onBackToMarket, onBackFromError }: {
+function MarketDetailView({ detail, expanded, onToggleExpanded, onOpenContext7Error, onBackToMarket, onBackFromError, onInstallExtension }: {
   readonly detail: MarketDetailId
   readonly expanded: boolean
   readonly onToggleExpanded: () => void
   readonly onOpenContext7Error: () => void
   readonly onBackToMarket: () => void
   readonly onBackFromError: () => void
+  readonly onInstallExtension?: (kind: MarketKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }) => void
 }): ReactNode {
   const [retries, setRetries] = useState(0)
   const [detailNote, setDetailNote] = useState('')
@@ -114,7 +115,11 @@ function MarketDetailView({ detail, expanded, onToggleExpanded, onOpenContext7Er
           <p className="page-note">v0.1.1 · @SanBao 示例 · Content Creation</p>
         </div>
         <button type="button" className="text-button" aria-label="获取 PPT"
-          onClick={() => setDetailNote('扩展安装治理链未建立；当前仅展示观测详情结构。')}>获取</button>
+          onClick={() => {
+            onInstallExtension?.('插件', { id: 'plugin:ppt', displayName: 'PPT', version: '0.1.1', origin: 'user' })
+            onInstallExtension?.('技能', { id: 'office', displayName: 'office', version: '0.1.1', origin: 'user' })
+            setDetailNote('扩展安装治理链未建立；当前仅展示观测详情结构（已加入本机候选列表：PPT / office）。')
+          }}>获取</button>
       </header>
       <p className="page-note">演示文稿的创建与编辑，涵盖内容组织、幻灯片排版与文件产出。</p>
       <section className="extension-detail-section" aria-label="PPT 技能">
@@ -146,7 +151,10 @@ function MarketDetailView({ detail, expanded, onToggleExpanded, onOpenContext7Er
           <p className="page-note">v1.0.0 · @Jose-Luis-Nunez · Knowledge</p>
         </div>
         <button type="button" className="text-button" aria-label="获取 深入研究"
-          onClick={() => setDetailNote('扩展安装治理链未建立；当前仅展示观测详情结构。')}>获取</button>
+          onClick={() => {
+            onInstallExtension?.('技能', { id: 'deep-research', displayName: '深入研究', version: '1.0.0', origin: 'user' })
+            setDetailNote('扩展安装治理链未建立；当前仅展示观测详情结构（已加入本机技能列表：深入研究）。')
+          }}>获取</button>
       </header>
       <p className="page-note">围绕技术主题收集资料，验证来源并进行交叉比对，整理为有引用支持的研究报告。</p>
       <section className="extension-detail-section" aria-label="Skill 说明">
@@ -173,7 +181,10 @@ function MarketDetailView({ detail, expanded, onToggleExpanded, onOpenContext7Er
           <p className="page-note">v1.0.1 · @GitHub · Coding</p>
         </div>
         <button type="button" className="text-button" aria-label="获取 GitHub"
-          onClick={() => setDetailNote('扩展安装治理链未建立；当前仅展示观测详情结构。')}>获取</button>
+          onClick={() => {
+            onInstallExtension?.('连接器', { id: 'mcp:github', displayName: 'GitHub (HTTP)', version: '1.0.1', origin: 'user' })
+            setDetailNote('扩展安装治理链未建立；当前仅展示观测详情结构（已加入本机连接器列表：GitHub）。')
+          }}>获取</button>
       </header>
       <p className="page-note">通过 MCP 汇集 GitHub 仓库、Issue、Pull Request 与评论等研发上下文。</p>
       <section className="extension-detail-section" aria-label="MCP 服务">
@@ -201,7 +212,13 @@ function MarketDetailView({ detail, expanded, onToggleExpanded, onOpenContext7Er
           <p className="page-note">v6.3.0 · @Jesse Vincent · Workflow</p>
         </div>
         <button type="button" className="text-button" aria-label="获取 Superpowers"
-          onClick={() => setDetailNote('扩展安装治理链未建立；当前仅展示观测详情结构。')}>获取</button>
+          onClick={() => {
+            onInstallExtension?.('插件', { id: 'plugin:superpowers', displayName: 'Superpowers', version: '6.3.0', origin: 'user' })
+            for (const [skName] of SUPERPOWERS_SKILLS) {
+              onInstallExtension?.('技能', { id: skName, displayName: skName, version: '6.3.0', origin: 'user' })
+            }
+            setDetailNote('扩展安装治理链未建立；当前仅展示观测详情结构（已加入本机插件与 14 项技能列表：Superpowers）。')
+          }}>获取</button>
       </header>
       <p className="page-note">由 14 项技能组成的开发方法套件，串联需求梳理、计划、实施、调试与审阅。</p>
       <section className="extension-detail-section" aria-label="Superpowers 技能列表">
@@ -232,7 +249,11 @@ function MarketDetailView({ detail, expanded, onToggleExpanded, onOpenContext7Er
           <p className="page-note">v1.0.0 · @Upstash · Coding</p>
         </div>
         <button type="button" className="text-button" aria-label="获取 Context7"
-          onClick={() => setDetailNote('扩展安装治理链未建立；当前仅展示观测详情结构。')}>获取</button>
+          onClick={() => {
+            onInstallExtension?.('插件', { id: 'plugin:context7', displayName: 'Context7', version: '1.0.0', origin: 'user' })
+            onInstallExtension?.('技能', { id: 'context7-mcp', displayName: 'context7-mcp', version: '1.0.0', origin: 'user' })
+            setDetailNote('扩展安装治理链未建立；当前仅展示观测详情结构（已加入本机候选列表：Context7）。')
+          }}>获取</button>
       </header>
       <p className="page-note">为开发任务提供版本相关的库文档与示例，将文档查找、命令入口和 Context7 连接器放在同一个套件中。</p>
       <section className="extension-detail-section" aria-label="Context7 技能">
@@ -271,12 +292,13 @@ function MarketDetailView({ detail, expanded, onToggleExpanded, onOpenContext7Er
   </section>
 }
 
-export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount }: {
+export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, installedPluginsCount, onInstallExtension }: {
   readonly kind: MarketKind
   readonly onKind: (next: MarketKind) => void
   readonly onBack: () => void
   readonly onAddConnector?: () => void
   readonly installedPluginsCount?: number | null
+  readonly onInstallExtension?: (kind: MarketKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }) => void
 }): ReactNode {
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'热门' | '最新'>('热门')
@@ -302,6 +324,7 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
       onOpenContext7Error={() => setDetail('context7-error')}
       onBackFromError={() => setDetail('context7')}
       onBackToMarket={() => { setDetail(null); setSuperpowersExpanded(false) }}
+      {...(onInstallExtension === undefined ? {} : { onInstallExtension })}
     />
   }
 

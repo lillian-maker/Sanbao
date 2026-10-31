@@ -100,6 +100,10 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - 在 `composer-context-extras.tsx` 与 `page.tsx` 接通 `ComposerExpertChip` 及专家核心技能自动携带；在 `extensions.ts` 新增 `writeExtensionsCategoryLayer` 四分类原子写盘，并在 `mcp-form.tsx` 支持 `mcpServers` JSON 批量解析。
 
+### D18 · 技能选择触发全链路贯通、修改稿回写/计划步骤执行接通与 UNSUPPORTED_PATHS 清零
+
+- 在 `input-selections.ts` 与 `main/index.ts` 合并本地扩展技能与 53 位专家技能池；为 `createEditDrafts` 与 `createPlans` 注入 `executeWriteback` 与 `executeStep`；注册 `edit-drafts.writeback` 将 `UNSUPPORTED_PATHS` 清零（授权表 69 条、Note 90 条、trial 模板 87 条、全矩阵 `compliant` 65/69）；打通扩展市场获取、专家单技能芯片调用与自动化草稿带入会话。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

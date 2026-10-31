@@ -34,7 +34,7 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 
 ## Grant 样例全量（80 条）
 
-以下是 policy 样例的 89 条 grant，按 actionScope 分组。15 个家族的分项合计为 1+10+8+6+1+4+2+1+2+1+4+3+1+1+1=46，另加 2026-10-16 补入的 19 条读取 grant。`ACTION_AUTHORITY_TABLE` 含前 70 条中的 68 条 operation；另外 2 条是 `generic-action`、`session.clarification.withdraw`（`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 进入表内，其余 12 条会话内写操作随 [ADR-0428](../../../adr/ADR-0428.md) 进入表内）。这些表外 grant 是惰性的：`session-core-identity.ts` 在读取 policy 前对未注册 operation 返回 `unavailable`，因此不会求值表外 grant；见 [ADR-0352 D2](../../../adr/ADR-0352.md)。
+以下是 policy 样例的 90 条 grant，按 actionScope 分组。15 个家族的分项合计为 1+10+8+6+1+4+2+1+2+1+4+3+1+1+1=46，另加 2026-10-16 补入的 19 条读取 grant。`ACTION_AUTHORITY_TABLE` 含前 71 条中的 69 条 operation；另外 2 条是 `generic-action`、`session.clarification.withdraw`（`session.resume` 与 `session.stop` 已随 [ADR-0370](../../../adr/ADR-0370.md) 进入表内，其余 12 条会话内写操作随 [ADR-0428](../../../adr/ADR-0428.md) 进入表内）。这些表外 grant 是惰性的：`session-core-identity.ts` 在读取 policy 前对未注册 operation 返回 `unavailable`，因此不会求值表外 grant；见 [ADR-0352 D2](../../../adr/ADR-0352.md)。
 
 ### 1. matter.create（1 条）
 - `create-matter`：external-write，不需 decision
@@ -607,6 +607,13 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
     },
     {
       "roleRef": "role:owner",
+      "operation": "edit-drafts.writeback",
+      "actionScope": "edit-drafts",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
       "operation": "matter.read",
       "actionScope": "matter.read",
       "effectClass": "local-read",
@@ -776,7 +783,7 @@ policy **必须在首启之后**写入新根。首启前预放会导致 bundled 
 
 - P0 内测可通过手动配置 `organization-policy.json` 跑通 draft/link/adopt/send 链路。
 - 供给时序（首启落 pristine 后写）成为文档化约束，违反会白屏。
-- 89 条 grant 样例可直接复制（仅需改 organizationId / validFrom / expiresAt）；其中 2 条表外 grant 不会被当前授权表求值（`session-core-identity.ts` 在 policy 读取前对未注册 operation 返回 `unavailable`），19 条读取 grant 由 `projection-read-policy.ts` 的 `evaluateGrant` 求值。
+- 90 条 grant 样例可直接复制（仅需改 organizationId / validFrom / expiresAt）；其中 2 条表外 grant 不会被当前授权表求值（`session-core-identity.ts` 在 policy 读取前对未注册 operation 返回 `unavailable`），19 条读取 grant 由 `projection-read-policy.ts` 的 `evaluateGrant` 求值。
 - 测试只覆盖四入口的 provider 接线，**不代表**对 59 条表内 operation 逐项验证。
 - **已闭合（2026-10-16）**：四入口的 fresh-root 行为验证见 [ADR-0353](../../../adr/ADR-0353.md) 与 [ADR-0357](../../../adr/ADR-0357.md)；env-gate 已撤除，spec 进默认 suite。offline 策略与撤销流程仍留待 WT-02D。
 

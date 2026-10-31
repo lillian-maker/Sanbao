@@ -121,7 +121,7 @@ export function ExpertsPage({ onStartChat }: ExpertsPageProps = {}): ReactNode {
                 <div className="sg-divider" />
                 <h2>岗位 Preset 与专属垂类技能包（{EXPERT_PRESET_BUNDLES[selectedExpert.id]!.presetId}）</h2>
                 <div className="sg-traits" aria-label="专属技能包">
-                  {EXPERT_PRESET_BUNDLES[selectedExpert.id]!.coreSkills.map((sk) => <span key={sk} className="sg-tag">{sk}</span>)}
+                  {EXPERT_PRESET_BUNDLES[selectedExpert.id]!.coreSkills.map((sk) => <button key={sk} type="button" className="sg-tag text-button" aria-label={`选用专家技能 ${sk}`} disabled={onStartChat === undefined} onClick={() => onStartChat?.(selectedExpert, `[/skill:${sk}] ${promptText}`)}>{sk}</button>)}
                 </div>
               </>
               : null}

@@ -1872,8 +1872,8 @@
       "sourceConstant": "SAGE_EDIT_DRAFTS_WRITEBACK_PATH",
       "path": "/.sage/edit-drafts/writeback",
       "method": "POST",
-      "classification": "unsupported",
-      "policyProfile": "unsupported-operation",
+      "classification": "protected-effect",
+      "policyProfile": "business-command",
       "operations": [
         "writeback"
       ],
@@ -1888,12 +1888,14 @@
         "required": false,
         "actual": false
       },
-      "unsupportedOperations": [
-        "writeback"
-      ],
+      "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "unsupported",
-        "mode": "named-unavailable"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {

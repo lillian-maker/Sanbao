@@ -141,3 +141,19 @@ describe('the input-selections route (ticket 038)', () => {
     expect(await (await postUnwired({ action: 'clear', kind: 'skill' })).json()).toMatchObject({ code: 'input-selections-unavailable' })
   })
 })
+
+describe('localSkills and expert preset bundle skills integration (ADR-0429 D18)', () => {
+  it('merges localSkills into the selectable catalog and carries [/skill:<name>] prefix on send even before bridge snapshot', () => {
+    const store = createInputSelections({
+      callBridge: async () => ({ ok: false, code: 'bridge-host-not-ready' }),
+      now: () => '2026-10-31T00:00:00Z',
+      plugins: () => ({ state: 'read', rows: [] }),
+      localSkills: () => [
+        { name: '1688-sourcing', description: '1688 采购比价', source: 'preset', provider: 'sage-overseas', userInvocable: true, modelInvocable: true },
+      ],
+    })
+    const outcome = store.select({ matterRef: 'matter:1', kind: 'skill', ref: '1688-sourcing' })
+    expect(outcome).toEqual({ state: 'selected', selected: [{ kind: 'skill', ref: '1688-sourcing' }] })
+    expect(store.carryPrefix('matter:1')).toBe('[/skill:1688-sourcing] ')
+  })
+})

@@ -520,4 +520,11 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'local-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
+  'edit-drafts.writeback': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'edit-drafts.writeback',
+    actionScope: 'edit-drafts',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
 })

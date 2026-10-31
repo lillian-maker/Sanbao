@@ -15520,6 +15520,14 @@
             "writeExtensionsCategoryLayer writes insert-wrapped declaration entries via 0700 dir + 0600 wx .tmp + renameSync",
             "selecting an expert attaches ComposerExpertChip in Composer and triggers selectDesktopInput for the primary bundle skill when a session is bound"
           ]
+        },
+        {
+          "id": "D18",
+          "text": "在 input-selections.ts 合并本地安装技能与 53 位跨境电商专家技能池实现可点选与发送触发；在 main/index.ts 注入 editDrafts.executeWriteback 与 plans.executeStep；注册 edit-drafts.writeback 清零 UNSUPPORTED_PATHS（授权表 69 条、Note 90 条、trial 模板 87 条、compliant 65/69）；打通扩展市场获取、专家单技能芯片调用与自动化草稿带入会话。",
+          "constraints": [
+            "UNSUPPORTED_PATHS is empty (0 unsupported routes remain in route-authority-matrix.json)",
+            "all 39 compliant protected-effect routes require protectedAdmission.actual === true"
+          ]
         }
       ]
     }

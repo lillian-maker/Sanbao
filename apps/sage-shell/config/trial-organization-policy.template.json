@@ -613,6 +613,13 @@
       "actionScope": "feedback",
       "effectClass": "local-write",
       "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "edit-drafts.writeback",
+      "actionScope": "edit-drafts",
+      "effectClass": "local-write",
+      "requiresDecision": false
     }
   ]
 }

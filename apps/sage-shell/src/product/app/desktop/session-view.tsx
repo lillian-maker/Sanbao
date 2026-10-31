@@ -1042,7 +1042,16 @@ export function DesktopSessionView({
                           }
                         }}><Icon name="file" size={14} /></button>
                       <button type="button" className="icon-button" aria-label="评价回复"
-                        onClick={() => setReplyNote('评价回复尚未接通服务写路径。')}>♧</button>
+                        onClick={() => {
+                          void submitDesktopFeedback({ text: `评价回复：${message.text.slice(0, 120) || '空回复'}` }).then((outcome) => {
+                            if (outcome.kind === 'accepted') {
+                              setFeedbackRequestId(outcome.requestId)
+                              setReplyNote(`已记录回复评价（回执 ${outcome.requestId}）。`)
+                            } else {
+                              setReplyNote('评价回复尚未接通服务写路径。')
+                            }
+                          })
+                        }}>♧</button>
                       <button type="button" className="icon-button" aria-label="从回复分支"
                         onClick={() => {
                           if (matterRef === undefined || matterRef.trim() === '') {

@@ -149,7 +149,10 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
   const [query, setQuery] = useState('')
   const [addMenuOpen, setAddMenuOpen] = useState(false)
   const [addNote, setAddNote] = useState('')
-  const [localConnectors, setLocalConnectors] = useState<readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>([])
+  const [localItems, setLocalItems] = useState<Readonly<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>>({ 插件: [], 技能: [], 连接器: [], 智能体: [] })
+  const addLocalItem = (targetKind: ExtensionKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }) => {
+    setLocalItems((prev) => ({ ...prev, [targetKind]: [...prev[targetKind].filter((x) => x.id !== entry.id), entry] }))
+  }
   const [snapshot, setSnapshot] = useState<ExtensionsControllerSnapshot | null>(controller?.snapshot() ?? null)
   useEffect(() => {
     if (controller === undefined) return
@@ -174,7 +177,8 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
       <ExtensionsMarketView kind={kind === '智能体' ? '插件' : kind} onKind={setMarketKind}
         onBack={() => setMarket(false)}
         installedPluginsCount={pluginsCount}
-        onAddConnector={() => { setMarket(false); setKind('连接器'); setAdding(true) }} />
+        onAddConnector={() => { setMarket(false); setKind('连接器'); setAdding(true) }}
+        onInstallExtension={(targetKind, entry) => addLocalItem(targetKind, entry)} />
     </section>
   }
   return <section className="extensions-page" aria-label="扩展管理">
@@ -194,8 +198,12 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
           onClick={() => { setKind(label); setAdding(false); setAddMenuOpen(false); setAddNote('') }}>{label}
           <span className="extensions-count">{(() => {
             const cat = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories[EXTENSION_CATEGORY_KEY[label]] : null
-            if (cat?.state === 'read') return String(cat.count ?? cat.items.length)
-            if (label === '连接器' && localConnectors.length > 0) return String(localConnectors.length)
+            const locals = localItems[label]
+            if (cat?.state === 'read') {
+              const extra = locals.filter((l) => !cat.items.some((b) => b.id === l.id)).length
+              return String((cat.count ?? cat.items.length) + extra)
+            }
+            if (locals.length > 0) return String(locals.length)
             return '—'
           })()}</span></button>)}
       </div>
@@ -225,12 +233,11 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
     </div>
     <p className="page-note extensions-section-label">已安装项</p>
     {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
-    {activeCategory?.state === 'read' || (kind === '连接器' && localConnectors.length > 0)
+    {activeCategory?.state === 'read' || localItems[kind].length > 0
       ? (() => {
         const baseItems = activeCategory?.state === 'read' ? activeCategory.items : []
-        const merged = kind === '连接器'
-          ? [...baseItems, ...localConnectors.filter((c) => !baseItems.some((b) => b.id === c.id))]
-          : baseItems
+        const locals = localItems[kind]
+        const merged = [...baseItems, ...locals.filter((c) => !baseItems.some((b) => b.id === c.id))]
         const q = query.trim().toLowerCase()
         const visible = q === '' ? merged : merged.filter((e) => e.displayName.toLowerCase().includes(q) || e.id.toLowerCase().includes(q))
         return visible.length === 0
