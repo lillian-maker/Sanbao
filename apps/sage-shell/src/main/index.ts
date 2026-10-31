@@ -1121,6 +1121,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     matterAdminRename: matterAdmin.rename,
   }
   const matterGroups = createMatterGroups({
+    filePath: join(paths.root, 'matters', 'groups.json'),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     knownItem: (itemId) => matterList.derive().items.some((item) => item.itemId === itemId),
@@ -1138,7 +1139,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     actionItemUpdate: actionItems.updateItem,
     actionItemStart: actionItems.start,
     actionItemComplete: actionItems.complete,
-    correctionCreate: actionItems.submitCorrection,
+    correctionCreate: async (request: { readonly matterRef: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }) => {
+      const workspaceRoot = trustedDefaultWorkspaceRoot(request.matterRef)
+      if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
+      return actionItems.submitCorrection({ ...request, workspaceRoot })
+    },
     projects: matterProjects.list,
     projectCreate: matterProjects.create,
     projectAssign: matterProjects.assign,

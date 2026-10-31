@@ -111,9 +111,16 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
       const text = raw.toString('utf8')
       if (Buffer.from(text, 'utf8').equals(raw)) {
         const parsed: unknown = JSON.parse(text)
-        if (parsed !== null && typeof parsed === 'object' && Array.isArray((parsed as { items?: unknown }).items)) {
-          for (const row of (parsed as { items: ActionItemRecord[] }).items) {
-            if (row && typeof row.actionId === 'string' && typeof row.matterRef === 'string') items.push(row)
+        if (parsed !== null && typeof parsed === 'object') {
+          if (Array.isArray((parsed as { items?: unknown }).items)) {
+            for (const row of (parsed as { items: ActionItemRecord[] }).items) {
+              if (row && typeof row.actionId === 'string' && typeof row.matterRef === 'string') items.push(row)
+            }
+          }
+          if (Array.isArray((parsed as { corrections?: unknown }).corrections)) {
+            for (const row of (parsed as { corrections: CorrectionRecord[] }).corrections) {
+              if (row && typeof row.correctionId === 'string' && typeof row.matterRef === 'string') corrections.push(row)
+            }
           }
         }
       }
@@ -126,7 +133,7 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
     const tmp = `${deps.filePath}.${randomUUID()}.tmp`
     try {
       mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
-      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, items }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, items, corrections }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
       renameSync(tmp, deps.filePath)
     } catch {
       try { rmSync(tmp, { force: true }) } catch {}
@@ -272,6 +279,7 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
       }
       corrections.push(record)
       if (corrections.length > MAX_CORRECTIONS) corrections.shift()
+      persist()
       return { state: 'created', correction: correctionView(record) }
     },
   }

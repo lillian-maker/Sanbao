@@ -21,8 +21,8 @@ import { DesktopSettingsView, readPreferredSendShortcut } from './settings-view.
 import { useDesktopSession, type DesktopReadState } from './session-controller.js'
 import { NewMatterPanel } from './new-matter.js'
 import { SUBMIT_GATE_LABEL, type DesktopClarificationAnswer, type DesktopPlans, type DesktopSession, type DesktopSubmitGate } from './session.js'
-import type { DesktopArtifacts, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
-import { ComposerModeChip, ComposerSiteChip, ComposerSkillChip, SiteTemplatesPanel } from './composer-context-extras.js'
+import type { DesktopArtifacts, DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
+import { ComposerModeChip, ComposerPluginChip, ComposerSiteChip, ComposerSkillChip, SiteTemplatesPanel } from './composer-context-extras.js'
 import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference, type DesktopFileCandidate } from './files.js'
 import { McpForm } from './mcp-form.js'
 import { ExtensionsMarketView } from './extensions-market.js'
@@ -1795,7 +1795,7 @@ type FilesMenuState =
   | { readonly kind: 'read'; readonly entries: readonly DesktopFileCandidate[]; readonly truncated: boolean }
   | { readonly kind: 'refused'; readonly code: string }
 
-function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, navigate, onPickMode, onPickSite, onPickSkill }: {
+function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, navigate, onPickMode, onPickSite, onPickSkill, onPickPlugin }: {
   readonly notice: (message: string) => void
   readonly workspaceRoot?: string
   /** The active matter, needed by the file-reference half: a workspace path alone cannot
@@ -1812,6 +1812,7 @@ function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, naviga
   readonly onPickSite: () => void
   /** A user-invocable skill pick becomes a local composer chip; nothing is posted. */
   readonly onPickSkill: (skill: DesktopInputSkill) => void
+  readonly onPickPlugin?: (plugin: DesktopInputPlugin) => void
 }): ReactNode {
   const [open, setOpen] = useState(false)
   // ADR-0311: the 工作区文件 submenu — real candidates from the T03 route. The local substring
@@ -2123,10 +2124,16 @@ function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, naviga
               const rows = query === '' ? inputSelections.plugins : inputSelections.plugins.filter((entry) => entry.identity.toLowerCase().includes(query))
               return rows.length === 0
                 ? <button type="button" role="menuitem" disabled>未找到匹配的插件</button>
-                : rows.map((entry) => <button type="button" role="menuitem" key={entry.identity} aria-label={`插件 ${entry.identity}`} disabled>
-                  <span className="composer-context-item"><Icon name="grid" size={14} />{entry.identity}</span>
-                  {entry.version !== null ? <small>{entry.version}</small> : null}
-                </button>)
+                : rows.map((entry) => <div key={entry.identity} className="context-plugin-row">
+                  <button type="button" role="menuitem" aria-label={`插件 ${entry.identity}`} disabled>
+                    <span className="composer-context-item"><Icon name="grid" size={14} />{entry.identity}</span>
+                    {entry.version !== null ? <small>{entry.version}</small> : null}
+                  </button>
+                  {onPickPlugin !== undefined
+                    ? <button type="button" className="text-button" aria-label={`携带插件引用 ${entry.identity}`}
+                      onClick={() => { close(); onPickPlugin(entry) }}>携带引用</button>
+                    : null}
+                </div>)
             })() : null}
             {inputSelections?.state === 'read' && inputSelections.pluginsNote !== null
               ? <p className="context-files-note" role="status">{inputSelections.pluginsNote}</p>
@@ -2181,6 +2188,7 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   const [site, setSite] = useState(false)
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [skill, setSkill] = useState<DesktopInputSkill | null>(null)
+  const [plugin, setPlugin] = useState<DesktopInputPlugin | null>(null)
   const pickMode = (picked: 'goal' | 'plan') => {
     setMode(picked)
     focusInput()
@@ -2322,9 +2330,10 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   return <div className="home-composer">
     <div className="composer composer-with-context">
       {templatesOpen && <SiteTemplatesPanel {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} />}
-      {(mode !== null || site || skill !== null || visibleAttachments.length > 0) && <div className="composer-chips">
+      {(mode !== null || site || skill !== null || plugin !== null || visibleAttachments.length > 0) && <div className="composer-chips">
         {mode !== null && <ComposerModeChip mode={mode} {...(sessionPlanMode === undefined ? {} : { planMode: sessionPlanMode })} onClose={closeMode} />}
         {skill !== null && <ComposerSkillChip skill={skill} onRemove={() => { const removed = skill.name; setSkill(null); focusInput(); if (hasSession) { void clearDesktopInput('skill', removed).then(() => onRefreshState?.()) } }} />}
+        {plugin !== null && <ComposerPluginChip plugin={plugin} onRemove={() => { const removed = plugin.identity; setPlugin(null); focusInput(); if (hasSession) { void clearDesktopInput('plugin', removed).then(() => onRefreshState?.()) } }} />}
         {site && <ComposerSiteChip templatesOpen={templatesOpen} onToggle={() => setTemplatesOpen(value => !value)}
           onRemove={() => { setSite(false); setTemplatesOpen(false); focusInput() }} />}
         {visibleAttachments.map((att) => <span key={att.itemId} className="composer-mode-chip" aria-label={`附件 ${att.name}`} data-attachment-stage={att.stage}>
@@ -2362,7 +2371,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
           {...(inputSelections === undefined ? {} : { inputSelections })}
           onPickMode={pickMode}
           onPickSite={() => { setSite(true); setTemplatesOpen(true); focusInput() }}
-          onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then(() => onRefreshState?.()) } }} />
+          onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then(() => onRefreshState?.()) } }}
+          onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then(() => onRefreshState?.()) } }} />
         {workspaceRoot === undefined || matterRef === undefined
           ? null
           : <button type="button" className="text-button" aria-label="附加文件"

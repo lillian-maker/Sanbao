@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import {
   actDesktopActionItem,
   actDesktopProject,
+  submitDesktopCorrection,
   type DesktopActionItem,
   type DesktopCorrection,
   type DesktopProject,
@@ -38,6 +39,8 @@ export function MatterGovernancePanel({
   const [editNote, setEditNote] = useState('')
   const [actionBusy, setActionBusy] = useState(false)
   const [actionStatus, setActionStatus] = useState('')
+  const [correctionOriginal, setCorrectionOriginal] = useState('')
+  const [correctionText, setCorrectionText] = useState('')
 
   const [newProjectName, setNewProjectName] = useState('')
   const [selectedProjectRef, setSelectedProjectRef] = useState('')
@@ -119,6 +122,36 @@ export function MatterGovernancePanel({
         setActionStatus('更新行动项结果未知（网络或超时）。')
       } else {
         setActionStatus(`更新行动项被拒绝（${outcome.code}）。`)
+      }
+    } finally {
+      setActionBusy(false)
+    }
+  }
+
+  const submitCorrection = async () => {
+    if (actionBusy) return
+    if (matterRef === undefined || matterRef.trim() === '') {
+      setActionStatus('请先激活一个当前事项，再提交需求更正。')
+      return
+    }
+    const originalText = correctionOriginal.trim()
+    const text = correctionText.trim()
+    if (originalText === '' || text === '') {
+      setActionStatus('原要求与更正内容均不能为空。')
+      return
+    }
+    setActionBusy(true)
+    try {
+      const outcome = await submitDesktopCorrection({ matterRef, originalText, text })
+      if (outcome.kind === 'created') {
+        setCorrectionOriginal('')
+        setCorrectionText('')
+        setActionStatus(`已提交需求更正（${outcome.correction.correctionId}）。`)
+        onChanged?.()
+      } else if (outcome.kind === 'unknown') {
+        setActionStatus('提交需求更正结果未知（网络或超时）——请刷新核对。')
+      } else {
+        setActionStatus(`提交需求更正被拒绝（${outcome.code}）。`)
       }
     } finally {
       setActionBusy(false)
@@ -236,6 +269,11 @@ export function MatterGovernancePanel({
             <input type="text" aria-label="新行动项标题" placeholder="新行动项标题" value={newActionTitle} disabled={actionBusy} onChange={(e) => setNewActionTitle(e.target.value)} />
             <input type="text" aria-label="新行动项备注" placeholder="备注（选填）" value={newActionNote} disabled={actionBusy} onChange={(e) => setNewActionNote(e.target.value)} />
             <button type="button" className="text-button" aria-label="创建行动项" disabled={actionBusy || newActionTitle.trim() === '' || matterRef === undefined} onClick={() => { void createAction() }}>创建行动项</button>
+          </div>
+          <div className="matter-admin-actions" aria-label="提交需求更正">
+            <input type="text" aria-label="原要求摘要" placeholder="原要求摘要" value={correctionOriginal} disabled={actionBusy} onChange={(e) => setCorrectionOriginal(e.target.value)} />
+            <input type="text" aria-label="需求更正内容" placeholder="需求更正内容" value={correctionText} disabled={actionBusy} onChange={(e) => setCorrectionText(e.target.value)} />
+            <button type="button" className="text-button" aria-label="发送需求更正" disabled={actionBusy || correctionOriginal.trim() === '' || correctionText.trim() === '' || matterRef === undefined} onClick={() => { void submitCorrection() }}>发送需求更正</button>
           </div>
           {scopedCorrections.length > 0
             ? <div className="matter-corrections" aria-label="事项需求更正回执">

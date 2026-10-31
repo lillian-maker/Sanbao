@@ -656,18 +656,18 @@ describe('AUTH-02B session-family admission', () => {
 })
 
 describe('AUTH-02C correction admission', () => {
-  it('keeps the correction raw owner and downstream send at zero even when every pre-dispatch port is allowed', async () => {
-    const downstreamSend = vi.fn(async () => ({ state: 'accepted' as const, requestId: 'raw-request' }))
-    const correctionCreate = vi.fn(async (request: {
-      readonly matterRef: string
-      readonly workspaceRoot: string
-      readonly originalText: string
-      readonly originalAt?: string
-      readonly text: string
-    }) => {
-      await downstreamSend(request)
-      return { state: 'refused' as const, code: 'raw-provider-called' }
-    })
+  it('dispatches correctionCreate without renderer workspaceRoot once precheck allows', async () => {
+    const correctionCreate = vi.fn(async () => ({
+      state: 'created' as const,
+      correction: {
+        correctionId: 'corr-1',
+        matterRef: 'matter:active',
+        original: { text: 'before', at: null },
+        text: 'after',
+        submittedAt: '2026-10-31T00:00:00Z',
+        receipt: { state: 'received' as const, requestId: 'req-1' },
+      },
+    }))
     const providers = createUnavailableFirstService(null, {
       correctionCreate,
       protectedEffectCorrelation: () => 'correlation:correction',
@@ -699,9 +699,22 @@ describe('AUTH-02C correction admission', () => {
       workspaceRoot: '/renderer/path',
       originalText: 'before',
       text: 'after',
-    })).json()).toEqual({ state: 'refused', code: 'protected-effect-unavailable' })
-    expect(correctionCreate).not.toHaveBeenCalled()
-    expect(downstreamSend).not.toHaveBeenCalled()
+    })).json()).toEqual({
+      state: 'created',
+      correction: {
+        correctionId: 'corr-1',
+        matterRef: 'matter:active',
+        original: { text: 'before', at: null },
+        text: 'after',
+        submittedAt: '2026-10-31T00:00:00Z',
+        receipt: { state: 'received', requestId: 'req-1' },
+      },
+    })
+    expect(correctionCreate).toHaveBeenCalledWith({
+      matterRef: 'matter:active',
+      originalText: 'before',
+      text: 'after',
+    })
   })
 
   it('rechecks frame freshness after context resolution and before correction dispatch', async () => {

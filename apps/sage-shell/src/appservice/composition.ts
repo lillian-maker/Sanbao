@@ -247,7 +247,7 @@ export interface ServiceOptions {
   readonly actionItemUpdate?: (request: { readonly actionId: string, readonly title?: string, readonly note?: string }) => ActionItemOutcome
   readonly actionItemStart?: (request: { readonly actionId: string }) => ActionItemOutcome
   readonly actionItemComplete?: (request: { readonly actionId: string }) => ActionItemOutcome
-  readonly correctionCreate?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }) => Promise<CorrectionOutcome>
+  readonly correctionCreate?: (request: { readonly matterRef: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }) => Promise<CorrectionOutcome>
   /** Ticket 028: the project grouping (create / assign / unassign); read via the same slot. */
   readonly projects?: () => ProjectsStatus
   readonly projectCreate?: (request: { readonly name: string }) => ProjectOutcome
@@ -2147,6 +2147,37 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ActionItemOutcome, 200)
     },
     async submitCorrection(request: { readonly matterRef: string, readonly workspaceRoot: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }): Promise<Response> {
+      const run = options.correctionCreate
+      if (run !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'session.correction.submit',
+            candidate: { kind: 'matter', matterRef: request.matterRef },
+            payload: {
+              originalText: request.originalText,
+              ...(request.originalAt === undefined ? {} : { originalAt: request.originalAt }),
+              text: request.text,
+            },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts ?? {},
+        })
+        if (precheck.state === 'allowed') {
+          const settled = await run({
+            matterRef: request.matterRef,
+            originalText: request.originalText,
+            ...(request.originalAt === undefined ? {} : { originalAt: request.originalAt }),
+            text: request.text,
+          }).catch((): CorrectionOutcome => ({
+            state: 'refused',
+            code: 'protected-effect-outcome-unknown',
+          }))
+          return serviceJson(settled, 200)
+        }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies CorrectionOutcome, 200)
+      }
       const admission = await admitSessionCoreProtectedEffect(
         options,
         'session.correction.submit',

@@ -15456,6 +15456,14 @@
             "collaboration status changes must ride project-move, issue-move, and discussion-move commands on POST /.sage/collaboration",
             "all 32 compliant protected-effect routes require protectedAdmission.actual === true"
           ]
+        },
+        {
+          "id": "D10",
+          "text": "打通 submitCorrection 受保护准入派发（主进程 trustedDefaultWorkspaceRoot 派生 workspaceRoot）与客户端提交表单；将 corrections 与 matter-groups 纳入 $SAGE_ROOT/matters/*.json 跨重启原子落盘；在 Composer 与 ContextMenu 接通插件引用携带与移除。",
+          "constraints": [
+            "submitCorrection must not forward renderer workspaceRoot to correctionCreate",
+            "action-items corrections and matter-groups persist atomically across restarts via wx .tmp + renameSync"
+          ]
         }
       ]
     }

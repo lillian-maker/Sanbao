@@ -559,8 +559,13 @@ function correctionProtectedAdmissionViolations(compositionText) {
       }
     }
   }
-  if (block.includes('options.correctionCreate')) {
+  const correctionRefs = (block.match(/options\.correctionCreate/gu) ?? []).length
+  if (correctionRefs > 1 || (correctionRefs === 1 && !block.includes("const run = options.correctionCreate\n      if (run !== undefined) {\n        const precheck = await admitSessionCorePrecheck("))) {
     violations.push('submitCorrection must not retain an options.correctionCreate raw-provider fallback')
+  }
+  const bodyStart = block.indexOf(")\n") >= 0 ? block.indexOf(")\n") + 2 : block.indexOf("): Promise<Response> {") + "): Promise<Response> {".length
+  if (/\bworkspaceRoot\b/u.test(block.slice(bodyStart))) {
+    violations.push('submitCorrection must not forward renderer workspaceRoot')
   }
   if (!block.includes('protectedEffectFailureCode(admission)')) {
     violations.push('submitCorrection must derive its unavailable-first outcome from admission')

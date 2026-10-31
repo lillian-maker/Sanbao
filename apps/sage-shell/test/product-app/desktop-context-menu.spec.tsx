@@ -261,6 +261,20 @@ describe('QDR.O02.plugins.menu.open', () => {
     expect(container.querySelector('[role="menu"]')).toBeNull()
     expect(document.activeElement).toBe(opener)
   })
+
+  it('carries a plugin reference into a composer chip and clears it on removal', async () => {
+    const container = await mountOverFetch(statePayload({ inputSelections: READ_SELECTIONS }))
+    const root = await openContextMenu(container)
+    await click(menuControl(root, '插件'))
+    const plugins = menu(container, '插件选择')
+    await click(menuControl(plugins, '携带插件引用 qoder-canvas'))
+    expect(container.querySelector('[role="menu"]')).toBeNull()
+    const chip = control(container, '移除插件 qoder-canvas')
+    expect(chip).not.toBeNull()
+    expect(container.textContent).toContain('qoder-canvas')
+    await click(chip)
+    expect(container.querySelector('button[aria-label="移除插件 qoder-canvas"]')).toBeNull()
+  })
 })
 
 describe('QDR.O02.goal.mode.active and QDR.O02.plan.mode.active', () => {

@@ -322,7 +322,7 @@ export interface SageAppServiceOptions {
   readonly actionItemUpdate?: (request: { readonly actionId: string, readonly title?: string, readonly note?: string }) => ActionItemOutcome
   readonly actionItemStart?: (request: { readonly actionId: string }) => ActionItemOutcome
   readonly actionItemComplete?: (request: { readonly actionId: string }) => ActionItemOutcome
-  readonly correctionCreate?: (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }) => Promise<CorrectionOutcome>
+  readonly correctionCreate?: (request: { readonly matterRef: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }) => Promise<CorrectionOutcome>
   readonly projects?: () => ProjectsStatus
   readonly projectCreate?: (request: { readonly name: string }) => ProjectOutcome
   readonly projectAssign?: (request: { readonly matterRef: string, readonly projectRef: string }) => ProjectOutcome

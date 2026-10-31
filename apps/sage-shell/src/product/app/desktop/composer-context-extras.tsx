@@ -1,7 +1,7 @@
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
-import type { DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
+import type { DesktopInputPlugin, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
 
 /**
  * W5 O02 composer context extras (QDR.O02.goal.mode.active / plan.mode.active /
@@ -106,6 +106,16 @@ export function ComposerSkillChip({ skill, onRemove }: {
   return <span className="composer-mode-chip" aria-label={`已选技能 ${skill.name}`}>
     <Icon name="bolt" size={12} />{skill.name}
     <button type="button" aria-label={`移除技能 ${skill.name}`} onClick={onRemove}>×</button>
+  </span>
+}
+
+export function ComposerPluginChip({ plugin, onRemove }: {
+  readonly plugin: DesktopInputPlugin
+  readonly onRemove: () => void
+}): ReactNode {
+  return <span className="composer-mode-chip" aria-label={`已选插件 ${plugin.identity}`}>
+    <Icon name="grid" size={12} />{plugin.identity}
+    <button type="button" aria-label={`移除插件 ${plugin.identity}`} onClick={onRemove}>×</button>
   </span>
 }
 

@@ -29,6 +29,7 @@ import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 const PATHS = {
   state: '/.sage/state',
   actionItems: '/.sage/action-items',
+  corrections: '/.sage/corrections',
   projects: '/.sage/projects',
   externalLink: '/.sage/external-link',
 } as const
@@ -36,6 +37,11 @@ const PATHS = {
 /** 400 is route-scoped: each parser names its own request grammar in the code it returns. */
 const ACTION_ITEM_TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
   400: 'invalid-action-item-request', 403: 'caller-denied', 405: 'method-not-allowed',
+  413: 'request-too-large', 415: 'content-type-rejected',
+}
+
+const CORRECTION_TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
+  400: 'invalid-correction-request', 403: 'caller-denied', 405: 'method-not-allowed',
   413: 'request-too-large', 415: 'content-type-rejected',
 }
 
@@ -127,6 +133,11 @@ export type DesktopActionItemsOutcome =
 
 export type DesktopActionItemOutcome =
   | { readonly kind: 'acted'; readonly item: DesktopActionItem }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unknown' }
+
+export type DesktopCorrectionOutcome =
+  | { readonly kind: 'created'; readonly correction: DesktopCorrection }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unknown' }
 
@@ -495,4 +506,39 @@ export async function openDesktopExternalLink(url: string): Promise<DesktopExter
   const response = await postGovernance(PATHS.externalLink, { url }, EXTERNAL_LINK_TRANSPORT_REFUSALS)
   if (response.kind !== 'body') return response
   return classifyExternalLinkOutcome(response.body)
+}
+
+export async function submitDesktopCorrection(request: {
+  readonly matterRef: string
+  readonly workspaceRoot?: string
+  readonly originalText: string
+  readonly originalAt?: string
+  readonly text: string
+}): Promise<DesktopCorrectionOutcome> {
+  if (request.matterRef === '' || request.matterRef.length > MAX_REF_LENGTH) {
+    return { kind: 'refused', code: 'invalid-correction-request' }
+  }
+  if (request.originalText.trim() === '' || request.originalText.length > 16_384) {
+    return { kind: 'refused', code: 'invalid-correction-request' }
+  }
+  if (request.text.trim() === '' || request.text.length > 16_384) {
+    return { kind: 'refused', code: 'invalid-correction-request' }
+  }
+  const response = await postGovernance(PATHS.corrections, {
+    matterRef: request.matterRef,
+    workspaceRoot: request.workspaceRoot !== undefined && request.workspaceRoot !== '' ? request.workspaceRoot : '/default',
+    originalText: request.originalText,
+    ...(request.originalAt === undefined ? {} : { originalAt: request.originalAt }),
+    text: request.text,
+  }, CORRECTION_TRANSPORT_REFUSALS)
+  if (response.kind !== 'body') return response
+  const input = response.body
+  if (!isRecord(input)) return { kind: 'unknown' }
+  const identity = identityRefusal(input)
+  if (identity !== null) return { kind: 'refused', code: identity }
+  if (input.state === 'refused') return nonEmpty(input.code) ? { kind: 'refused', code: input.code } : { kind: 'unknown' }
+  if (input.state !== 'created') return { kind: 'unknown' }
+  const correction = parseCorrection(input.correction)
+  if (correction === null) return { kind: 'unknown' }
+  return { kind: 'created', correction }
 }

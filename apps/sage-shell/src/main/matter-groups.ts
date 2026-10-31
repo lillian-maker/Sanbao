@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 /** Ticket 049 (FW-041, US-225/226): task groups — a Sage-owned ORGANIZATION object.
  *
  * The two rules the ticket names:
@@ -26,6 +29,7 @@ const MAX_TARGETS = 32
 const MAX_TRAIL = 512
 
 export interface MatterGroupsDeps {
+  readonly filePath?: string
   readonly now: () => string
   readonly nextId: () => string
   /** Whether the matter list holds this itemId. Unknown and unauthorized share one refusal
@@ -54,6 +58,53 @@ export function createMatterGroups(deps: MatterGroupsDeps): MatterGroupsStore {
   const trail: MatterGroupTrailRecord[] = []
   let lastRename: MatterGroupRenameView | null = null
   let lastBatch: MatterGroupBatchView | null = null
+  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
+    try {
+      const raw = readFileSync(deps.filePath)
+      const text = raw.toString('utf8')
+      if (Buffer.from(text, 'utf8').equals(raw)) {
+        const parsed: unknown = JSON.parse(text)
+        if (parsed !== null && typeof parsed === 'object' && Array.isArray((parsed as { groups?: unknown }).groups)) {
+          for (const row of (parsed as { groups: MatterGroupEntry[] }).groups) {
+            if (row && typeof row.groupId === 'string' && typeof row.name === 'string' && Array.isArray(row.memberIds)) {
+              groups.set(row.groupId, {
+                groupId: row.groupId,
+                name: row.name,
+                memberIds: new Set(row.memberIds.filter((id): id is string => typeof id === 'string')),
+                createdAt: typeof row.createdAt === 'string' ? row.createdAt : deps.now(),
+                updatedAt: typeof row.updatedAt === 'string' ? row.updatedAt : deps.now(),
+              })
+            }
+          }
+        }
+        if (parsed !== null && typeof parsed === 'object' && Array.isArray((parsed as { trail?: unknown }).trail)) {
+          for (const entry of (parsed as { trail: MatterGroupTrailRecord[] }).trail) {
+            if (entry && typeof entry.groupId === 'string') trail.push(entry)
+          }
+        }
+      }
+    } catch {
+      // Ignore corrupt/unreadable file on load; keep empty in-memory fallback.
+    }
+  }
+  const persist = (): void => {
+    if (deps.filePath === undefined) return
+    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
+    try {
+      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
+      const snapshotGroups = [...groups.values()].map((g) => ({
+        groupId: g.groupId,
+        name: g.name,
+        memberIds: [...g.memberIds],
+        createdAt: g.createdAt,
+        updatedAt: g.updatedAt,
+      }))
+      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, groups: snapshotGroups, trail }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+      renameSync(tmp, deps.filePath)
+    } catch {
+      try { rmSync(tmp, { force: true }) } catch {}
+    }
+  }
 
   const note = (record: MatterGroupTrailRecord): void => {
     trail.push(record)
@@ -116,6 +167,7 @@ export function createMatterGroups(deps: MatterGroupsDeps): MatterGroupsStore {
         const unchangedCount = rows.filter((row) => row.outcome === 'unchanged').length
         lastBatch = { operation: 'add', groupId, rows, okCount, unchangedCount, refusedCount: rows.length - okCount - unchangedCount }
       }
+      persist()
       return { state: 'created', status: status() }
     },
 
@@ -129,6 +181,7 @@ export function createMatterGroups(deps: MatterGroupsDeps): MatterGroupsStore {
       // 回读值才是生效值：请求字符串绝不冒充生效（US-225）。
       lastRename = { groupId: group.groupId, requested: request.name.trim(), effective: name, at: group.updatedAt }
       note({ at: group.updatedAt, action: 'rename', groupId: group.groupId, name, count: 0 })
+      persist()
       return { state: 'renamed', status: status() }
     },
 
@@ -138,6 +191,7 @@ export function createMatterGroups(deps: MatterGroupsDeps): MatterGroupsStore {
       // 移除的是组织对象本身：事项事实、可见范围与责任不因移除而改变（US-226）。
       groups.delete(group.groupId)
       note({ at: deps.now(), action: 'remove', groupId: group.groupId, name: group.name, count: group.memberIds.size })
+      persist()
       return { state: 'removed', status: status() }
     },
 
@@ -162,6 +216,7 @@ export function createMatterGroups(deps: MatterGroupsDeps): MatterGroupsStore {
           count: okCount,
         })
       }
+      persist()
       return { state: 'batch', status: status() }
     },
   }

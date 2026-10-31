@@ -3,6 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { createPlans } from '../src/main/plans.js'
 import { createMatterProjects } from '../src/main/matter-projects.js'
+import { createMatterGroups } from '../src/main/matter-groups.js'
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
 import { describe, expect, it } from 'vitest'
 
@@ -179,7 +180,7 @@ describe('corrections link, never overwrite and never replay (US-148, D-057)', (
 })
 
 describe('durable file persistence across restarts (Batch D)', () => {
-  it('persists action items, matter projects, and plans across restarts when filePath is supplied', () => {
+  it('persists action items, corrections, matter projects, plans, and matter groups across restarts when filePath is supplied', async () => {
     const dir = mkdtempSync(join(tmpdir(), 'sage-batch-d-persist-'))
     try {
       const aiFile = join(dir, 'matters', 'action-items.json')
@@ -195,6 +196,7 @@ describe('durable file persistence across restarts (Batch D)', () => {
       })
       expect(ai1.createItem({ matterRef: 'matter:1', title: '持久化行动项', note: '备注' }).state).toBe('ok')
       expect(ai1.start({ actionId: 'act-persist-1' }).state).toBe('ok')
+      expect((await ai1.submitCorrection({ matterRef: 'matter:1', workspaceRoot: '/w', originalText: '旧口径', text: '新口径' })).state).toBe('created')
 
       const ai2 = createActionItems({
         filePath: aiFile,
@@ -205,6 +207,14 @@ describe('durable file persistence across restarts (Batch D)', () => {
       })
       expect(ai2.list().items).toHaveLength(1)
       expect(ai2.list().items[0]).toMatchObject({ actionId: 'act-persist-1', title: '持久化行动项', state: 'in-progress' })
+      expect(ai2.list().corrections).toHaveLength(1)
+      expect(ai2.list().corrections[0]).toMatchObject({ matterRef: 'matter:1', text: '新口径', receipt: { state: 'received', requestId: 'r1' } })
+
+      const mgFile = join(dir, 'matters', 'groups.json')
+      const mg1 = createMatterGroups({ filePath: mgFile, now: () => '2026-10-31T00:00:00Z', nextId: () => 'grp-persist-1', knownItem: () => true })
+      expect(mg1.create({ name: '核心事项组', targets: ['m-1'] }).state).toBe('created')
+      const mg2 = createMatterGroups({ filePath: mgFile, now: () => '2026-10-31T00:01:00Z', nextId: () => 'grp-persist-2', knownItem: () => true })
+      expect(mg2.list().groups).toEqual([{ groupId: 'grp-persist-1', name: '核心事项组', memberIds: ['m-1'], createdAt: '2026-10-31T00:00:00Z', updatedAt: '2026-10-31T00:00:00Z' }])
 
       const mp1 = createMatterProjects({ filePath: mpFile, now: () => '2026-10-31T00:00:00Z', nextId: () => 'proj-persist-1' })
       expect(mp1.create({ name: '持久化项目' }).state).toBe('ok')
