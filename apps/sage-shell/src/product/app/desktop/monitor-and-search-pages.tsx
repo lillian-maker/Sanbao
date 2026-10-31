@@ -149,6 +149,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
   const [query, setQuery] = useState('')
   const [addMenuOpen, setAddMenuOpen] = useState(false)
   const [addNote, setAddNote] = useState('')
+  const [localConnectors, setLocalConnectors] = useState<readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>([])
   const [snapshot, setSnapshot] = useState<ExtensionsControllerSnapshot | null>(controller?.snapshot() ?? null)
   useEffect(() => {
     if (controller === undefined) return
@@ -191,7 +192,12 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
         {EXTENSION_KINDS.map((label) => <button key={label} type="button" role="tab" aria-label={label}
           aria-selected={kind === label} className={kind === label ? 'active' : ''}
           onClick={() => { setKind(label); setAdding(false); setAddMenuOpen(false); setAddNote('') }}>{label}
-          <span className="extensions-count">{label === '插件' && pluginsCount !== null ? String(pluginsCount) : '—'}</span></button>)}
+          <span className="extensions-count">{(() => {
+            const cat = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories[EXTENSION_CATEGORY_KEY[label]] : null
+            if (cat?.state === 'read') return String(cat.count ?? cat.items.length)
+            if (label === '连接器' && localConnectors.length > 0) return String(localConnectors.length)
+            return '—'
+          })()}</span></button>)}
       </div>
       <div className="extensions-install-tools">
         <button type="button" className="text-button" aria-label="刷新已安装项"
@@ -219,19 +225,24 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
     </div>
     <p className="page-note extensions-section-label">已安装项</p>
     {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
-    {kind === '插件' && pluginsCategory?.state === 'read'
-      // A successful read with entries used to render "暂无已安装扩展" — the one branch this tab
-      // can actually reach was the empty one, so a non-empty read was indistinguishable from no
-      // read at all. The count badge above already had the number; the list did not use it.
-      ? (pluginsCategory.items.length === 0
-        ? <div className="extensions-empty" role="status"><strong>暂无已安装扩展</strong><small>从市场安装或本地上传的扩展会显示在这里。</small></div>
-        : <ul className="extensions-list" aria-label="已安装插件">
-          {pluginsCategory.items.map((entry) => <li key={entry.id} className="extensions-row" data-extension-id={entry.id}>
-            <span className="extensions-row-name">{entry.displayName}</span>
-            <span className="extensions-row-version">{entry.version}</span>
-            <span className="extensions-row-origin">{entry.origin === 'user' ? '本机声明' : '本地上传'}</span>
-          </li>)}
-        </ul>)
+    {activeCategory?.state === 'read' || (kind === '连接器' && localConnectors.length > 0)
+      ? (() => {
+        const baseItems = activeCategory?.state === 'read' ? activeCategory.items : []
+        const merged = kind === '连接器'
+          ? [...baseItems, ...localConnectors.filter((c) => !baseItems.some((b) => b.id === c.id))]
+          : baseItems
+        const q = query.trim().toLowerCase()
+        const visible = q === '' ? merged : merged.filter((e) => e.displayName.toLowerCase().includes(q) || e.id.toLowerCase().includes(q))
+        return visible.length === 0
+          ? <div className="extensions-empty" role="status"><strong>暂无已安装扩展</strong><small>从市场安装或本地上传的扩展会显示在这里。</small></div>
+          : <ul className="extensions-list" aria-label={`已安装${kind}`}>
+            {visible.map((entry) => <li key={entry.id} className="extensions-row" data-extension-id={entry.id}>
+              <span className="extensions-row-name">{entry.displayName}</span>
+              <span className="extensions-row-version">{entry.version}</span>
+              <span className="extensions-row-origin">{entry.origin === 'user' ? '本机声明' : '本地上传'}</span>
+            </li>)}
+          </ul>
+      })()
       : <div className="extensions-empty" role="status">{extensionsUnavailableText(unavailableCode)}</div>}
     {kind === '连接器' && adding
       ? <McpForm onClose={() => setAdding(false)} />

@@ -92,6 +92,10 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - 注册 `preferences.save`、`feedback.submit`、`feedback.verify`（授权表 68 条、Note 89 条、trial 模板 86 条），将 `/.sage/preferences` 与 `/.sage/feedback` 转正为 `protected-effect-admission-unavailable-first`（全矩阵 `partial` 路由清零，合规受保护路由达 38 条，全矩阵 `compliant` 64/69）；在 `session-view.tsx` 将「从回复分支」接入 `createDesktopSideChat`，并在 `workspace-and-matter-pages.tsx` 新增「进入当前事项会话」快捷跳转。
 
+### D16 · 工作区无闪烁刷新、文件引用落盘、回合收口加固与扩展/专家 Preset 地基
+
+- 将 `WorkspacePage` 与 `MatterSection` 写操作后刷新改为 `refreshNow ?? retry`；为 `workspace-files.ts` 的 `createFileReferences` 接入 `$SAGE_ROOT/matters/file-references.json` 落盘；加固 `session-turn-close.ts` 对工具调用/chunk 回复与早期失败回合的收口；打通 `extensions.ts` 四分类读取与 `experts.tsx` 53 位专家 Preset 技能包展示。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

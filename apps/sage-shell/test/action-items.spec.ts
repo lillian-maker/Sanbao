@@ -10,6 +10,7 @@ import { createArtifacts } from '../src/main/artifacts.js'
 import { createEditDrafts } from '../src/main/edit-drafts.js'
 import { createInputSelections } from '../src/main/input-selections.js'
 import { createFeedback } from '../src/main/feedback.js'
+import { createFileReferences } from '../src/main/workspace-files.js'
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
 import { describe, expect, it } from 'vitest'
 
@@ -328,6 +329,14 @@ describe('durable file persistence across restarts (Batch D)', () => {
         nextId: () => 'fb-persist-2',
       })
       expect(await fb2.verify({ requestId: 'fb-persist-1' })).toMatchObject({ state: 'accepted', requestId: 'fb-persist-1' })
+
+      const frFile = join(dir, 'matters', 'file-references.json')
+      const frBridge = async () => ({ ok: true, result: { absolutePath: '/w/readme.md', version: 'v1', bytes: 100 } })
+      const fr1 = createFileReferences(frBridge, { filePath: frFile, now: () => '2026-10-31T00:00:00Z', nextId: () => 'fref-1' })
+      expect((await fr1.create({ matterRef: 'matter:1', workspaceRoot: '/w', path: 'readme.md' })).state).toBe('created')
+      const fr2 = createFileReferences(frBridge, { filePath: frFile, now: () => '2026-10-31T00:01:00Z', nextId: () => 'fref-2' })
+      expect(fr2.list()).toHaveLength(1)
+      expect(fr2.list()[0]?.referenceId).toBe('fref-1')
 
       const mp1 = createMatterProjects({ filePath: mpFile, now: () => '2026-10-31T00:00:00Z', nextId: () => 'proj-persist-1' })
       expect(mp1.create({ name: '持久化项目' }).state).toBe('ok')

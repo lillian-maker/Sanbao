@@ -620,10 +620,10 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
       const outcome = await mutateDesktopWorkspace({ kind: 'rename', workspaceId: entry.workspaceId, title })
       if (outcome.state === 'settled') {
         setMutateNote(`已重命名为「${title}」，列表以下一次读取为准。`)
-        setRenaming(null); retry()
+        setRenaming(null); ;(refreshNow ?? retry)()
       } else if (outcome.state === 'unknown') {
         setMutateNote('改名未完成（网络或超时）——列表保持原样，正在重新读取。')
-        retry()
+        ;(refreshNow ?? retry)()
       } else {
         setMutateNote(`改名被拒绝（${outcome.code}）——列表未改变。`)
       }
@@ -643,7 +643,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         retry()
       } else if (outcome.state === 'unknown') {
         setMutateNote('移除登记未完成（网络或超时）——列表保持原样，正在重新读取。')
-        retry()
+        ;(refreshNow ?? retry)()
       } else {
         setMutateNote(`移除登记被拒绝（${outcome.code}）——列表未改变。`)
       }
@@ -659,7 +659,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         retry()
       } else if (outcome.state === 'unknown') {
         setMutateNote('排序未完成（网络或超时）——列表保持原样，正在重新读取。')
-        retry()
+        ;(refreshNow ?? retry)()
       } else {
         setMutateNote(`排序被拒绝（${outcome.code}）——列表未改变。`)
       }
@@ -677,7 +677,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         // P1 follow-up: the adopted workspace is immediately pre-selected in the link select,
         // so the next click binds it instead of the user re-picking it from the dropdown.
         setPrefillWorkspaceId(outcome.workspaceId)
-        retry()
+        ;(refreshNow ?? retry)()
       }
     })
   }
@@ -691,7 +691,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
       else {
         setCreateDir({ title: outcome.title, path: outcome.path })
         setCreateNote(`已接入工作区 ${outcome.title}；列表以下一次读取为准。名称、图标和颜色尚未保存。`)
-        retry()
+        ;(refreshNow ?? retry)()
       }
     })
   }
@@ -804,7 +804,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
     <MatterSection state={state}
       {...(state.kind === 'read' && state.session !== undefined ? { currentMatterRef: state.session.context.matterRef } : {})}
       {...(prefillWorkspaceId !== undefined ? { prefillWorkspaceId } : {})}
-      refresh={retry}
+      refresh={refreshNow ?? retry}
       onEnterSession={() => navigate('新任务')} />
     <DraftSection
       {...(state.kind === 'read' && state.drafts !== undefined ? { drafts: state.drafts } : {})}

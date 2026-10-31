@@ -15504,6 +15504,14 @@
             "LOCAL_PREFERENCE_PATHS is empty (0 partial routes remain in the matrix)",
             "all 38 compliant protected-effect routes require protectedAdmission.actual === true"
           ]
+        },
+        {
+          "id": "D16",
+          "text": "修复 WorkspacePage 写操作刷新卸载闪烁（改用 refreshNow ?? retry）；为 createFileReferences 接入 $SAGE_ROOT/matters/file-references.json 落盘；加固 session-turn-close.ts 的工具调用与早期失败回合收口；打通扩展中心四分类读取与 53 位专家 Preset 技能包展示。",
+          "constraints": [
+            "readOptionalCategoryLayer returns HOME_ABSENT when $SAGE_ROOT/extensions/<category>.json is absent so default roots keep extensions-home-absent",
+            "createFileReferences persists references via loadPersistedArray and savePersistedArray without breaking in-memory callers"
+          ]
         }
       ]
     }

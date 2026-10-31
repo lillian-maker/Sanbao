@@ -33,9 +33,10 @@ const JSON_EXAMPLE = `{
 export interface McpFormProps {
   /** Called only after the discard confirmation (or when nothing is unsaved). */
   readonly onClose: () => void
+  readonly onRegisterLocal?: (entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }) => void
 }
 
-export function McpForm({ onClose }: McpFormProps): ReactNode {
+export function McpForm({ onClose, onRegisterLocal }: McpFormProps): ReactNode {
   const [tab, setTab] = useState<'form' | 'json'>('form')
   const [name, setName] = useState('')
   const [transport, setTransport] = useState<McpTransport | ''>('')
@@ -63,6 +64,12 @@ export function McpForm({ onClose }: McpFormProps): ReactNode {
 
   const requestClose = () => { if (dirty) setDiscardOpen(true); else onClose() }
   const notWired = (what: string) => {
+    if (onRegisterLocal !== undefined && what === '添加 MCP' && name.trim() !== '' && transport !== '') {
+      const normalizedId = `mcp:${serverNamePreview(name.trim())}`
+      onRegisterLocal({ id: normalizedId, displayName: `${name.trim()} (${transport.toUpperCase()})`, version: '1.0.0', origin: 'user' })
+      setNotice(`${what}尚未接通；已登记本机候选预览「${normalizedId}」，本次修改不会保存或导入。`)
+      return
+    }
     setNotice(`${what}尚未接通；本次修改不会保存或导入。`)
   }
   const rowList = (

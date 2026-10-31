@@ -108,6 +108,7 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     expect(container.textContent).toContain('负责事项')
     expect(container.textContent).toContain('工作方式')
     expect(container.textContent).toContain('交办示例')
+    expect(container.textContent).toContain('岗位 Preset 与专属垂类技能包（mgt-001）')
     click(button(container, '返回专家目录'))
     expect(container.querySelectorAll('.expert-card')).toHaveLength(53)
   })

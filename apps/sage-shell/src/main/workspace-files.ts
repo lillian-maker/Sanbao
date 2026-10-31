@@ -1,3 +1,4 @@
+import { loadPersistedArray, savePersistedArray } from './action-items.js'
 /** Ticket 013: local file references — candidates, one stat at creation, live reads at use.
  *
  * Three rules carry the ticket's acceptance:
@@ -116,10 +117,19 @@ export interface FileReferenceStore {
 
 /** In-process reference records: this run only, and the surface says so. */
 export function createFileReferences(callBridge: BridgeCaller, options: {
+  readonly filePath?: string
   readonly now: () => string
   readonly nextId: () => string
 }): FileReferenceStore {
   const references: FileReferenceRecord[] = []
+  for (const row of loadPersistedArray<FileReferenceRecord>(options.filePath, 'references')) {
+    if (row && typeof row.referenceId === 'string' && typeof row.matterRef === 'string' && typeof row.path === 'string') {
+      references.push(row)
+    }
+  }
+  const persist = (): void => {
+    savePersistedArray(options.filePath, 'references', references)
+  }
 
   const statOf = async (workspaceRoot: string, path: string): Promise<{ ok: true, absolutePath: string, version: string, bytes?: number } | { ok: false, code: string }> => {
     const answer = await callBridgeAnswer(callBridge, 'workspaceFiles/stat', [{ workspaceRoot, path }])
@@ -156,6 +166,7 @@ export function createFileReferences(callBridge: BridgeCaller, options: {
         lastUse: 'unused',
       }
       references.push(reference)
+      persist()
       return { state: 'created', code: null, reference }
     },
     async use(request) {
@@ -198,6 +209,7 @@ export function createFileReferences(callBridge: BridgeCaller, options: {
       }
       const used = { ...reference, lastUse: 'live' as const }
       references[index] = used
+      persist()
       return { state: 'live', code: null, reference: used, text }
     },
   }

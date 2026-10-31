@@ -123,6 +123,7 @@ async function hasMatchingTurn(
       const event = range.event
       if (event === undefined) {
         if (turn === undefined || range.chunkTurn !== turn) return undefined
+        if (assistantSeq === undefined) assistantSeq = range.lastSeq
         continue
       }
       const seq = range.firstSeq
@@ -153,7 +154,7 @@ async function hasMatchingTurn(
       if (event.type === 'assistant/message' && data !== undefined && turnOf(data.turn) === turn && data.interrupted !== true) {
         const message = isRecord(data.message) ? data.message : undefined
         if (message !== undefined && Array.isArray(message.content) && message.content.some((part: unknown) =>
-          isRecord(part) && part.type === 'text' && typeof part.text === 'string' && part.text.trim() !== '')) assistantSeq = seq
+          isRecord(part) && ((part.type === 'text' && typeof part.text === 'string' && part.text.trim() !== '') || part.type === 'tool_use' || part.type === 'tool-call'))) assistantSeq = seq
       }
       if (event.type === 'user/message' && data !== undefined) {
         const source = isRecord(data.source) ? data.source : undefined
@@ -161,7 +162,7 @@ async function hasMatchingTurn(
           requestSeq = seq
           // Reaching the attempt's own request is what settles the match once the turn already
           // opened (the mid-turn followup case): every other proof was established on the way in.
-          if (turnOpen) {
+          if (turnOpen || FAILURE_KINDS.has(endKind)) {
             const duration = assistantSeq !== undefined && assistantSeq > requestSeq
             if (endKind !== 'completed' || duration) return sessionId
             return undefined

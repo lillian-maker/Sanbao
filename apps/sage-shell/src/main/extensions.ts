@@ -85,14 +85,37 @@ function readPluginsLayer(root: string): ExtensionsCategoryState {
   return { state: 'read', items }
 }
 
+function readOptionalCategoryLayer(root: string, category: 'skills' | 'connectors' | 'agents'): ExtensionsCategoryState {
+  const file = join(root, 'extensions', `${category}.json`)
+  if (!existsSync(file)) return HOME_ABSENT
+  try {
+    const bytes = readFileSync(file)
+    const content = bytes.toString('utf8')
+    if (!Buffer.from(content, 'utf8').equals(bytes)) {
+      return { state: 'unavailable', code: `extensions-${category}-unreadable` }
+    }
+    const parsed: unknown = JSON.parse(content)
+    if (!Array.isArray(parsed)) return { state: 'unavailable', code: `extensions-${category}-unsupported-shape` }
+    const items: ExtensionEntry[] = []
+    for (const element of parsed) {
+      const declared = declaredEntries(element)
+      if (declared === undefined) return { state: 'unavailable', code: `extensions-${category}-unsupported-shape` }
+      items.push(...declared)
+    }
+    return { state: 'read', items }
+  } catch {
+    return { state: 'unavailable', code: `extensions-${category}-unparseable` }
+  }
+}
+
 export function readExtensionsUserLayer(paths: SagePaths): ExtensionsStoreStatus {
   return {
     capturedAt: new Date().toISOString(),
     entries: {
       plugins: readPluginsLayer(paths.root),
-      skills: HOME_ABSENT,
-      connectors: HOME_ABSENT,
-      agents: HOME_ABSENT,
+      skills: readOptionalCategoryLayer(paths.root, 'skills'),
+      connectors: readOptionalCategoryLayer(paths.root, 'connectors'),
+      agents: readOptionalCategoryLayer(paths.root, 'agents'),
     },
   }
 }

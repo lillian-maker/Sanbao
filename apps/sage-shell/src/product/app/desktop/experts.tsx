@@ -1,3 +1,4 @@
+import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { EXPERT_REGISTRY, type ExpertRecord } from './expert-registry.generated.js'
@@ -20,7 +21,11 @@ function splitTraits(personality: string): readonly string[] {
 }
 
 export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
-  return `请以「${expert.title}（${expert.alias}）」的岗位职责协助我：${expert.mission}。请先帮我梳理目标、可用资源与关键约束，并列出下一步需要确认的取舍。`
+  const bundle = EXPERT_PRESET_BUNDLES[expert.id]
+  const skillSuffix = bundle !== undefined && bundle.coreSkills.length > 0
+    ? `（推荐挂载专属技能包 [${bundle.presetId}]：${bundle.coreSkills.slice(0, 4).join('、')}）`
+    : ''
+  return `请以「${expert.title}（${expert.alias}）」的岗位职责协助我：${expert.mission}。请先帮我梳理目标、可用资源与关键约束，并列出下一步需要确认的取舍。${skillSuffix}`
 }
 
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
@@ -111,6 +116,15 @@ export function ExpertsPage({ onStartChat }: ExpertsPageProps = {}): ReactNode {
           <section className="sg-card" aria-label="负责事项与工作方式">
             <h2>负责事项</h2>
             <p>{selectedExpert.mission}</p>
+            {EXPERT_PRESET_BUNDLES[selectedExpert.id] !== undefined
+              ? <>
+                <div className="sg-divider" />
+                <h2>岗位 Preset 与专属垂类技能包（{EXPERT_PRESET_BUNDLES[selectedExpert.id]!.presetId}）</h2>
+                <div className="sg-traits" aria-label="专属技能包">
+                  {EXPERT_PRESET_BUNDLES[selectedExpert.id]!.coreSkills.map((sk) => <span key={sk} className="sg-tag">{sk}</span>)}
+                </div>
+              </>
+              : null}
             <div className="sg-divider" />
             <h2>工作方式</h2>
             <ul className="sg-profile-list">
