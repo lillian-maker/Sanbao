@@ -122,6 +122,9 @@ function collaborationBody(
   selected: { readonly kind: 'project' | 'issue' | 'discussion' | 'work-item', readonly id: string } | null,
   onSelect: (target: { readonly kind: 'project' | 'issue', readonly id: string }) => void,
   issueCountOf: (projectId: string) => number,
+  onMoveProject?: (projectId: string, status: 'backlog' | 'active' | 'review' | 'done') => void,
+  onMoveIssue?: (issueId: string, status: 'backlog' | 'active' | 'review' | 'done') => void,
+  moveNote?: string,
 ): ReactNode {
   if (readout === undefined) {
     return <div className="collaboration-pending" role="status"><p className="page-note">协作数据尚未读取。</p></div>
@@ -142,8 +145,8 @@ function collaborationBody(
     const discussion = selected.kind === 'discussion'
       ? readout.discussions.find((row) => row.discussionId === selected.id)
       : undefined
-    if (project !== undefined) return projectDetail(project, readout.issues)
-    if (issue !== undefined) return issueDetail(issue, readout.projects)
+    if (project !== undefined) return projectDetail(project, readout.issues, onMoveProject, moveNote)
+    if (issue !== undefined) return issueDetail(issue, readout.projects, onMoveIssue, moveNote)
     if (discussion !== undefined) return discussionDetail(discussion)
     // 选中项已不在读取结果里（例如被别处改动）：说清事实，不静默显示空详情。
     return <div className="empty-card"><p className="page-note" role="status">选中的条目已不在当前协作数据中。</p></div>
@@ -190,12 +193,28 @@ function collaborationBody(
   </>
 }
 
-function projectDetail(project: DesktopCollaborationProject, issues: readonly DesktopCollaborationIssue[]): ReactNode {
+const COLLAB_STATUS_OPTIONS = ['backlog', 'active', 'review', 'done'] as const
+const DISCUSSION_STATUS_OPTIONS = ['open', 'waiting', 'resolved'] as const
+
+function projectDetail(
+  project: DesktopCollaborationProject,
+  issues: readonly DesktopCollaborationIssue[],
+  onMove?: (projectId: string, status: 'backlog' | 'active' | 'review' | 'done') => void,
+  moveNote?: string,
+): ReactNode {
   const own = issues.filter((row) => row.projectId === project.projectId)
   return <section className="collaboration-detail" aria-label="项目详情">
     <strong>{project.title}</strong>
     <p className="page-note">{project.summary === '' ? '无摘要' : project.summary}</p>
     <p className="page-note" role="status">{`状态：${STATUS_LABEL[project.status]} · 更新于 ${project.updatedAt}`}</p>
+    {onMove !== undefined
+      ? <div className="page-tools" role="group" aria-label="切换项目状态">
+        {COLLAB_STATUS_OPTIONS.map((st) => <button key={st} type="button" className="text-button"
+          aria-label={`项目状态设为 ${STATUS_LABEL[st]}`} disabled={project.status === st}
+          onClick={() => onMove(project.projectId, st)}>{STATUS_LABEL[st]}</button>)}
+      </div>
+      : null}
+    {moveNote ? <p className="page-note" role="status">{moveNote}</p> : null}
     <p className="page-note">{`本地 Issue ${own.length} 条`}</p>
     {own.length > 0
       ? <ul aria-label="该项目下的 Issue">{own.map((row) => <li key={row.issueId}>{`${row.title}（${STATUS_LABEL[row.status]}）`}</li>)}</ul>
@@ -203,21 +222,46 @@ function projectDetail(project: DesktopCollaborationProject, issues: readonly De
   </section>
 }
 
-function issueDetail(issue: DesktopCollaborationIssue, projects: readonly DesktopCollaborationProject[]): ReactNode {
+function issueDetail(
+  issue: DesktopCollaborationIssue,
+  projects: readonly DesktopCollaborationProject[],
+  onMove?: (issueId: string, status: 'backlog' | 'active' | 'review' | 'done') => void,
+  moveNote?: string,
+): ReactNode {
   const project = projects.find((row) => row.projectId === issue.projectId)
   return <section className="collaboration-detail" aria-label="Issue 详情">
     <strong>{issue.title}</strong>
     <p className="page-note">{issue.summary === '' ? '无摘要' : issue.summary}</p>
     <p className="page-note" role="status">{`状态：${STATUS_LABEL[issue.status]} · 更新于 ${issue.updatedAt}`}</p>
+    {onMove !== undefined
+      ? <div className="page-tools" role="group" aria-label="切换 Issue 状态">
+        {COLLAB_STATUS_OPTIONS.map((st) => <button key={st} type="button" className="text-button"
+          aria-label={`Issue 状态设为 ${STATUS_LABEL[st]}`} disabled={issue.status === st}
+          onClick={() => onMove(issue.issueId, st)}>{STATUS_LABEL[st]}</button>)}
+      </div>
+      : null}
+    {moveNote ? <p className="page-note" role="status">{moveNote}</p> : null}
     <p className="page-note">{`所属项目：${project?.title ?? issue.projectId}`}</p>
   </section>
 }
 
-function discussionDetail(discussion: DesktopCollaborationDiscussion): ReactNode {
+function discussionDetail(
+  discussion: DesktopCollaborationDiscussion,
+  onMove?: (discussionId: string, status: 'open' | 'waiting' | 'resolved') => void,
+  moveNote?: string,
+): ReactNode {
   return <section className="collaboration-detail" aria-label="讨论详情">
     <strong>{discussion.title}</strong>
     <p className="page-note">{discussion.summary === '' ? '无摘要' : discussion.summary}</p>
     <p className="page-note" role="status">{`状态：${DISCUSSION_STATUS_LABEL[discussion.status]} · 更新于 ${discussion.updatedAt}`}</p>
+    {onMove !== undefined
+      ? <div className="page-tools" role="group" aria-label="切换讨论状态">
+        {DISCUSSION_STATUS_OPTIONS.map((st) => <button key={st} type="button" className="text-button"
+          aria-label={`讨论状态设为 ${DISCUSSION_STATUS_LABEL[st]}`} disabled={discussion.status === st}
+          onClick={() => onMove(discussion.discussionId, st)}>{DISCUSSION_STATUS_LABEL[st]}</button>)}
+      </div>
+      : null}
+    {moveNote ? <p className="page-note" role="status">{moveNote}</p> : null}
     <p className="page-note">{`${discussion.participantCount} 位本地参与者 · ${discussion.messageCount} 条消息`}</p>
   </section>
 }
@@ -230,6 +274,8 @@ function discussionBody(
   query: string,
   selected: { readonly kind: 'project' | 'issue' | 'discussion' | 'work-item', readonly id: string } | null,
   onSelect: (id: string) => void,
+  onMoveDiscussion?: (discussionId: string, status: 'open' | 'waiting' | 'resolved') => void,
+  moveNote?: string,
 ): ReactNode {
   if (readout === undefined) {
     return <div className="collaboration-pending" role="status"><p className="page-note">协作数据尚未读取。</p></div>
@@ -241,7 +287,7 @@ function discussionBody(
     const found = selected.kind === 'discussion'
       ? readout.discussions.find((row) => row.discussionId === selected.id)
       : undefined
-    if (found !== undefined) return discussionDetail(found)
+    if (found !== undefined) return discussionDetail(found, onMoveDiscussion, moveNote)
     return <div className="empty-card"><p className="page-note" role="status">选中的条目已不在当前协作数据中。</p></div>
   }
   const needle = query.trim().toLocaleLowerCase('zh-CN')
@@ -408,6 +454,28 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
   // meta 是源工作台那一行的上下文（「今天 · 设计评审」）。列表与搜索都读它，
   // 没有输入就等于每一条都画成「—」，而搜索那一维永远搜不到东西。
   const [draftMeta, setDraftMeta] = useState('')
+  const [moveNote, setMoveNote] = useState('')
+  const moveProject = (projectId: string, status: 'backlog' | 'active' | 'review' | 'done') => {
+    setMoveNote('')
+    void postDesktopCollaboration({ kind: 'project-move', projectId, status }).then((res) => {
+      if (res.ok) { setMoveNote(`已更新项目状态为「${STATUS_LABEL[status]}」。`); onChanged?.() }
+      else setMoveNote(`项目状态更新被拒绝（${res.code ?? 'collaboration-store-unavailable'}）。`)
+    })
+  }
+  const moveIssue = (issueId: string, status: 'backlog' | 'active' | 'review' | 'done') => {
+    setMoveNote('')
+    void postDesktopCollaboration({ kind: 'issue-move', issueId, status }).then((res) => {
+      if (res.ok) { setMoveNote(`已更新 Issue 状态为「${STATUS_LABEL[status]}」。`); onChanged?.() }
+      else setMoveNote(`Issue 状态更新被拒绝（${res.code ?? 'collaboration-store-unavailable'}）。`)
+    })
+  }
+  const moveDiscussion = (discussionId: string, status: 'open' | 'waiting' | 'resolved') => {
+    setMoveNote('')
+    void postDesktopCollaboration({ kind: 'discussion-move', discussionId, status }).then((res) => {
+      if (res.ok) { setMoveNote(`已更新讨论状态为「${DISCUSSION_STATUS_LABEL[status]}」。`); onChanged?.() }
+      else setMoveNote(`讨论状态更新被拒绝（${res.code ?? 'collaboration-store-unavailable'}）。`)
+    })
+  }
 
   const projects = readoutCollaboration?.state === 'read' ? readoutCollaboration.projects : []
   const discussions = readoutCollaboration?.state === 'read' ? readoutCollaboration.discussions : []
@@ -602,12 +670,14 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
         : section === 'discussions'
         ? discussionBody(readoutCollaboration, view, discussionFilter, query, selected, (id) => {
           setSelected({ kind: 'discussion', id })
+          setMoveNote('')
           setView('detail')
-        })
+        }, moveDiscussion, moveNote)
         : collaborationBody(readoutCollaboration, view, filter, query, selected, (target) => {
           setSelected(target)
+          setMoveNote('')
           setView('detail')
-        }, issueCountOf)}
+        }, issueCountOf, moveProject, moveIssue, moveNote)}
 
     {view === 'list' && readoutCollaboration?.state === 'read'
       ? <p className="page-note" role="status">

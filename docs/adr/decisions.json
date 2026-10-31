@@ -15448,6 +15448,14 @@
             "action-items, projects, and plans persist atomically via wx .tmp + renameSync with UTF-8 round-trip verification",
             "DIRECT_PROVIDER_BYPASS_PATHS must remain empty (0 routes)"
           ]
+        },
+        {
+          "id": "D9",
+          "text": "在 CollaborationPage 接通 project-move / issue-move / discussion-move 状态流转并在 MatterGovernancePanel 展示更正回执；注册 edit-drafts.prepare-writeback 与 actions.prepare 将两条 prepare 路由纳入受保护准入（授权表 59 条、Note 80 条、trial 模板 77 条、合规受保护路由 32 条）。",
+          "constraints": [
+            "collaboration status changes must ride project-move, issue-move, and discussion-move commands on POST /.sage/collaboration",
+            "all 32 compliant protected-effect routes require protectedAdmission.actual === true"
+          ]
         }
       ]
     }

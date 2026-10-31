@@ -339,13 +339,17 @@
       "persistence": "run-local confirmation store",
       "runtimeLevel": "L3 local confirmation seam",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "prepare-only-bypass"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {
@@ -1829,13 +1833,17 @@
       "persistence": "run-local confirmation store",
       "runtimeLevel": "L3 local confirmation seam",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "prepare-only-bypass"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {

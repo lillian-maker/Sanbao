@@ -64,6 +64,10 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - 为 `action-items.ts`、`matter-projects.ts`、`plans.ts` 接入 `$SAGE_ROOT/matters/*.json` 原子落盘；将 `workspace/adopt`、`workspace/mutate`、`attachments/pick` 转入 `PROTECTED_ADMISSION_PATHS`（`direct-provider-bypass` 8→0，合规受保护准入路由达 30 条，授权表 57 条 / Note 79 条 / trial 模板 75 条）；在 Composer 消费设置页发送消息快捷键（`Enter` vs `⌘ Enter`）。
 
+### D9 · 协作页状态流转、更正回执可视与 prepare 路由受保护准入收口
+
+- 在 `collaboration-page.tsx` 接通项目、Issue、讨论状态流转（`project-move` / `issue-move` / `discussion-move`），在 `matter-governance.tsx` 展示需求更正回执；在 `ACTION_AUTHORITY_TABLE` 注册 `edit-drafts.prepare-writeback` 与 `actions.prepare`（59 条表内 + 2 条表外 + 19 条读取 = 80 条，trial 模板 77 条），使合规受保护准入路由达 32 条。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

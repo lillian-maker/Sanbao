@@ -536,6 +536,20 @@
       "actionScope": "attachment.pick",
       "effectClass": "local-write",
       "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "edit-drafts.prepare-writeback",
+      "actionScope": "edit-drafts",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "actions.prepare",
+      "actionScope": "actions.prepare",
+      "effectClass": "local-write",
+      "requiresDecision": false
     }
   ]
 }

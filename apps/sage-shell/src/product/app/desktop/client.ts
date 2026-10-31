@@ -835,7 +835,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const siteTemplates = parseSiteTemplates(input.siteTemplates)
   const attachments = parseDesktopAttachmentStatus(input.attachments)
   const parsedActionItems = classifyActionItemsSlot(input.actionItems)
-  const actionItems: DesktopActionItemsSlot | null = parsedActionItems.kind === 'read' ? { state: 'read', items: parsedActionItems.items } : null
+  const actionItems: DesktopActionItemsSlot | null = parsedActionItems.kind === 'read' ? { state: 'read', items: parsedActionItems.items, ...(parsedActionItems.corrections.length > 0 ? { corrections: parsedActionItems.corrections } : {}) } : null
   const parsedProjects = classifyProjectsSlot(input.projects)
   const projects: DesktopProjectsSlot | null = parsedProjects.kind === 'read' ? { state: 'read', projects: parsedProjects.projects, trail: parsedProjects.trail } : null
   const readout = isRecord(input.readout) ? input.readout : null

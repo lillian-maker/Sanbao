@@ -88,7 +88,7 @@ describe('route authority truth matrix', () => {
     ])
   })
 
-  it('records two runCommand routes, thirty-one admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 6 remaining bypasses', () => {
+  it('records two runCommand routes, thirty-three admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 4 remaining bypasses', () => {
     const protectedRoutes = matrix.routes.filter((route) => route.classification === 'protected-effect')
     const throughRunCommand = protectedRoutes.filter((route) => route.runCommand.actual)
     const throughProtectedAdmission = protectedRoutes.filter((route) => route.protectedAdmission?.actual === true)
@@ -98,6 +98,7 @@ describe('route authority truth matrix', () => {
     expect(throughRunCommand.every((route) => route.currentAuthority.status === 'compliant')).toBe(true)
     expect(throughProtectedAdmission.map((route) => route.path).sort()).toEqual([
       '/.sage/action-items',
+      '/.sage/actions/prepare',
       '/.sage/attachments/cancel',
       '/.sage/attachments/pick',
       '/.sage/attachments/upload',
@@ -110,6 +111,7 @@ describe('route authority truth matrix', () => {
       '/.sage/draft/prepare-confirm',
       '/.sage/draft/reconcile',
       '/.sage/draft/update',
+      '/.sage/edit-drafts/prepare-writeback',
       '/.sage/edit-drafts/update',
       '/.sage/external-link',
       // L1-A/L1-B (ADR-0320/0321): the matter-governance family's admitted routes.
@@ -169,7 +171,7 @@ describe('route authority truth matrix', () => {
       !route.runCommand.required
       && route.contextSelection?.required === true
       && route.currentAuthority.mode === 'active-context-selection-unavailable-first')).toBe(true)
-    expect(bypasses).toHaveLength(6)
+    expect(bypasses).toHaveLength(4)
     expect(bypasses.every((route) => route.runCommand.required && route.currentAuthority.status === 'violation')).toBe(true)
     expect(bypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')).toHaveLength(0)
     expect(matrix.routes.find((route) => route.path === '/.sage/edit-drafts/create')).toMatchObject({

@@ -63,7 +63,14 @@ const GOVERNANCE_PAYLOAD = {
       updatedAt: '2026-10-31T00:00:00Z',
       records: [],
     }],
-    corrections: [],
+    corrections: [{
+      correctionId: 'corr-1',
+      matterRef: 'matter:one',
+      original: { text: '原要求', at: '2026-10-31T00:00:00Z' },
+      text: '修订为按月度汇总',
+      submittedAt: '2026-10-31T00:00:02Z',
+      receipt: { state: 'effective' },
+    }],
   },
   projects: {
     state: 'read',
@@ -152,5 +159,47 @@ describe('DesktopPage matter governance: action items and projects (Ticket 028)'
     })
     await click(control(container, '创建事项项目'))
     expect(container.textContent).toContain('已创建项目「新立项分组」（本次运行内有效）。')
+    expect(container.textContent).toContain('需求更正回执（1）')
+    expect(container.textContent).toContain('修订为按月度汇总')
+    expect(container.textContent).toContain('已生效')
   })
 })
+
+  it('transitions collaboration project, issue, and discussion statuses via /.sage/collaboration', async () => {
+    fetcher.mockImplementation(async (input: RequestInfo | URL) => {
+      const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+      if (url.endsWith('/.sage/collaboration')) return Response.json({ state: 'saved' })
+      return Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:one', mode: 'queue' })
+    })
+    const read = classifyDesktopState({
+      ...desktopSessionPayload(),
+      readout: {
+        collaboration: {
+          state: 'read',
+          projects: [{ projectId: 'cproj-1', title: '协作主项目', summary: '摘要', status: 'backlog', createdAt: '2026-10-31T00:00:00Z', updatedAt: '2026-10-31T00:00:00Z' }],
+          issues: [{ issueId: 'ciss-1', projectId: 'cproj-1', title: '协作议题', summary: '议题摘要', status: 'active', createdAt: '2026-10-31T00:00:00Z', updatedAt: '2026-10-31T00:00:00Z' }],
+          discussions: [{ discussionId: 'cdisc-1', title: '架构讨论', summary: '讨论摘要', status: 'open', participantCount: 2, messageCount: 3, createdAt: '2026-10-31T00:00:00Z', updatedAt: '2026-10-31T00:00:00Z' }],
+          workItems: [],
+        },
+      },
+    })
+    const container = await mount(async () => read)
+    await click(control(container, '协作'))
+
+    const projRow = [...container.querySelectorAll<HTMLButtonElement>('.collaboration-row-main')].find((b) => b.textContent?.includes('协作主项目'))!
+    await click(projRow)
+    await click(control(container, '项目状态设为 进行中'))
+    expect(container.textContent).toContain('已更新项目状态为「进行中」。')
+    await click(control(container, '返回列表'))
+
+    const issueRow = [...container.querySelectorAll<HTMLButtonElement>('.collaboration-row-main')].find((b) => b.textContent?.includes('协作议题'))!
+    await click(issueRow)
+    await click(control(container, 'Issue 状态设为 已完成'))
+    expect(container.textContent).toContain('已更新 Issue 状态为「已完成」。')
+
+    await click(control(container, '讨论'))
+    const discRow = [...container.querySelectorAll<HTMLButtonElement>('.collaboration-row-main')].find((b) => b.textContent?.includes('架构讨论'))!
+    await click(discRow)
+    await click(control(container, '讨论状态设为 已解决'))
+    expect(container.textContent).toContain('已更新讨论状态为「已解决」。')
+  })

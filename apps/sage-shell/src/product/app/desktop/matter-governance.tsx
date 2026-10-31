@@ -3,6 +3,7 @@ import {
   actDesktopActionItem,
   actDesktopProject,
   type DesktopActionItem,
+  type DesktopCorrection,
   type DesktopProject,
   type DesktopProjectTrailRecord,
 } from './governance.js'
@@ -10,6 +11,7 @@ import {
 export interface DesktopActionItemsSlot {
   readonly state: 'read'
   readonly items: readonly DesktopActionItem[]
+  readonly corrections?: readonly DesktopCorrection[]
 }
 
 export interface DesktopProjectsSlot {
@@ -49,6 +51,11 @@ export function MatterGovernancePanel({
     : matterRef === undefined
       ? actionItems.items
       : actionItems.items.filter((item) => item.matterRef === matterRef)
+  const scopedCorrections = actionItems?.corrections === undefined
+    ? []
+    : matterRef === undefined
+      ? actionItems.corrections
+      : actionItems.corrections.filter((c) => c.matterRef === matterRef)
 
   const currentProject = projects !== undefined && matterRef !== undefined
     ? projects.projects.find((p) => p.matterRefs.includes(matterRef)) ?? null
@@ -230,6 +237,15 @@ export function MatterGovernancePanel({
             <input type="text" aria-label="新行动项备注" placeholder="备注（选填）" value={newActionNote} disabled={actionBusy} onChange={(e) => setNewActionNote(e.target.value)} />
             <button type="button" className="text-button" aria-label="创建行动项" disabled={actionBusy || newActionTitle.trim() === '' || matterRef === undefined} onClick={() => { void createAction() }}>创建行动项</button>
           </div>
+          {scopedCorrections.length > 0
+            ? <div className="matter-corrections" aria-label="事项需求更正回执">
+              <strong>需求更正回执（{scopedCorrections.length}）</strong>
+              <ul className="workspace-list">{scopedCorrections.map((c) => <li key={c.correctionId} className="matter-row">
+                <span>{c.text}</span>
+                <span className="control-item-badge">{c.receipt.state === 'effective' ? '已生效' : c.receipt.state === 'received' ? `已接收（${c.receipt.requestId}）` : c.receipt.state === 'pending-application' ? `待应用（${c.receipt.reason}）` : `被拒绝（${c.receipt.code}）`}</span>
+              </li>)}</ul>
+            </div>
+            : null}
           {actionStatus !== '' ? <p className="workspace-note" role="status">{actionStatus}</p> : null}
         </div>
       </details>

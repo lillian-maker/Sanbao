@@ -2082,7 +2082,7 @@ export type DraftConvertOutcome =
 /** Ticket 025 (US-124): the prepared single card, or the honest refusal while unwired. */
 export type ActionConfirmationPrepareOutcome =
   | { readonly state: 'prepared', readonly card: ActionConfirmationCard }
-  | { readonly state: 'refused', readonly code: 'confirmation-unavailable' }
+  | { readonly state: 'refused', readonly code: 'confirmation-unavailable' | (string & {}) }
 
 /** Ticket 025: the draft flow's card; refusals mirror the convert gate's own states. */
 export type DraftConfirmationOutcome =

@@ -422,6 +422,8 @@ type SessionCoreProtectedEffectOperation =
   | 'workspace.adopt'
   | 'workspace.mutate'
   | 'attachment.pick'
+  | 'edit-drafts.prepare-writeback'
+  | 'actions.prepare'
 
 async function admitSessionCoreProtectedEffect(
   options: ServiceOptions,
@@ -1090,7 +1092,29 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     async prepareActionConfirmation(intent: SageActionIntentV2): Promise<Response> {
       const confirmations = options.actionConfirmations
       if (confirmations === undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined) {
+          return serviceJson({
+            state: 'refused',
+            code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'actions.prepare', { kind: 'matter', matterRef: intent.matterId }, {})),
+          } satisfies ActionConfirmationPrepareOutcome, 200)
+        }
         return serviceJson({ state: 'refused', code: 'confirmation-unavailable' } satisfies ActionConfirmationPrepareOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined) {
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'actions.prepare',
+            candidate: { kind: 'matter', matterRef: intent.matterId },
+            payload: {},
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state !== 'allowed') {
+          return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ActionConfirmationPrepareOutcome, 200)
+        }
       }
       const card = confirmations.store.prepare(intent, confirmations.facts(intent))
       return serviceJson({ state: 'prepared', card } satisfies ActionConfirmationPrepareOutcome, 200)
@@ -1966,10 +1990,38 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async prepareEditDraftWriteback(request: { readonly draftId: string }): Promise<Response> {
       const run = options.editDraftPrepareWriteback
-      const outcome: EditDraftPrepareWritebackOutcome = run === undefined
-        ? { state: 'refused', draftId: request.draftId, code: 'edit-draft-unavailable' }
-        : await run({ ...request, caller: callerScope() }).catch((): EditDraftPrepareWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-prepare-failed' }))
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+          const outcome: EditDraftPrepareWritebackOutcome = await run({ ...request, caller: callerScope() }).catch((): EditDraftPrepareWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-prepare-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'edit-drafts.prepare-writeback',
+            candidate: { kind: 'active-session' },
+            payload: { draftId: request.draftId },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') {
+          const outcome: EditDraftPrepareWritebackOutcome = await run({ ...request, caller: callerScope() }).catch((): EditDraftPrepareWritebackOutcome => ({ state: 'refused', draftId: request.draftId, code: 'edit-draft-prepare-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        return serviceJson({ state: 'refused', draftId: request.draftId, code: protectedEffectFailureCode(precheck) } satisfies EditDraftPrepareWritebackOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', draftId: request.draftId, code: 'edit-draft-unavailable' } satisfies EditDraftPrepareWritebackOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'edit-drafts.prepare-writeback',
+        { kind: 'active-session' },
+        { draftId: request.draftId },
+      )
+      return serviceJson({ state: 'refused', draftId: request.draftId, code: protectedEffectFailureCode(admission) } satisfies EditDraftPrepareWritebackOutcome, 200)
     },
     async writebackEditDraft(request: { readonly draftId: string, readonly confirmationId?: string }): Promise<Response> {
       const run = options.editDraftWriteback
