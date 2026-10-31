@@ -42,6 +42,7 @@ export interface DesktopSessionViewProps {
   readonly streamBroken: boolean
   readonly messages: readonly { role: 'user' | 'assistant'; text: string }[]
   readonly messageEditableRefs?: readonly (string | null)[]
+  readonly sessionEdits?: readonly DesktopSessionEditRecord[]
   /** QDR.S12: the failed turn's own scalars. Rendered as an explanation, never as a guess. */
   readonly replyError?: { readonly code: string, readonly message: string }
   /** ADR-0298: the live delta text while the turn executes (null when nothing is streaming). */
@@ -1190,19 +1191,24 @@ function turnFailureRaw(error: { readonly code: string, readonly message: string
 function UserMessageItem({
   text,
   messageRef,
+  initialRecord = null,
   workspacePath,
   onChanged,
 }: {
   readonly text: string
   readonly messageRef: string | null
+  readonly initialRecord?: DesktopSessionEditRecord | null
   readonly workspacePath?: string
   readonly onChanged?: () => void
 }): ReactNode {
   const [editing, setEditing] = useState(false)
   const [draft, setDraft] = useState(text)
   const [busy, setBusy] = useState(false)
-  const [record, setRecord] = useState<DesktopSessionEditRecord | null>(null)
-  const [latestVersion, setLatestVersion] = useState<DesktopSessionEditVersion | null>(null)
+  const [record, setRecord] = useState<DesktopSessionEditRecord | null>(initialRecord)
+  const [latestVersion, setLatestVersion] = useState<DesktopSessionEditVersion | null>(() =>
+    initialRecord === null
+      ? null
+      : initialRecord.versions.find((x) => x.version === initialRecord.activeVersion) ?? initialRecord.versions[initialRecord.versions.length - 1] ?? null)
   const [note, setNote] = useState('')
 
   const runSave = async () => {
@@ -1307,7 +1313,7 @@ function UserMessageItem({
 }
 
 export function DesktopSessionView({
-  title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, replyError, streaming = null,
+  title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, sessionEdits, replyError, streaming = null,
   turnProcess, artifacts, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [] },
   terminal = null, toolResults = null, sideChats = null, matterRef, onSideChatChanged,
@@ -1460,6 +1466,7 @@ export function DesktopSessionView({
                 key={index}
                 text={message.text}
                 messageRef={messageEditableRefs?.[index] ?? null}
+                initialRecord={messageEditableRefs?.[index] != null ? (sessionEdits?.find((r) => r.messageRef === messageEditableRefs[index]) ?? null) : null}
                 {...(workspace === undefined ? {} : { workspacePath: workspace.path })}
                 {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })}
               />

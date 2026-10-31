@@ -1,3 +1,4 @@
+import { parseSessionEditRecord, type DesktopSessionEditRecord } from './session-edits.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import type { DesktopMatterList } from './client.js'
 
@@ -75,6 +76,7 @@ export interface DesktopSession {
   readonly toolResults: DesktopToolResults | null
   /** ADR-0316 (R16/P15): the side-chat roster (Ticket 024 machine) — read rows only. */
   readonly sideChats: DesktopSideChats | null
+  readonly sessionEdits?: readonly DesktopSessionEditRecord[]
   readonly paused: boolean
   readonly streamBroken: boolean
   /** QDR.S12: the last turn's own failure scalars, when the log carried a structured error.
@@ -675,6 +677,9 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
     terminal: parseTerminal(input.terminal),
     toolResults: parseToolResults(input.toolResults),
     sideChats: parseSideChats(input.sideChats),
+    ...(isRecord(input.sessionEdits) && input.sessionEdits.state === 'read' && Array.isArray(input.sessionEdits.records)
+      ? { sessionEdits: input.sessionEdits.records.map(parseSessionEditRecord).filter((r): r is DesktopSessionEditRecord => r !== null) }
+      : {}),
     paused: channel.paused, streamBroken: channel.streamBroken,
     canSubmit: submitBlocked === null,
     submitBlocked,

@@ -15472,6 +15472,14 @@
             "verifyDesktopFeedback must call action:verify on POST /.sage/feedback and never resubmit",
             "readGeneralToggle defaults to preserving existing session-view behavior until toggled in Settings"
           ]
+        },
+        {
+          "id": "D12",
+          "text": "为 matter-admin 与 session-edits 接入 $SAGE_ROOT/matters/admin.json 与 $SAGE_ROOT/sessions/edits.json 跨重启原子落盘；在 DesktopSessionView 回显持久化消息编辑版本；抽离 monitor-and-search-pages.tsx 并接通搜索命中事项点击跳转。",
+          "constraints": [
+            "matter-admin and session-edits persist atomically via wx .tmp + renameSync with UTF-8 round-trip verification",
+            "reloaded sessionEdits records reset inFlight to false so stale in-flight flags never block verification or resend after restart"
+          ]
         }
       ]
     }

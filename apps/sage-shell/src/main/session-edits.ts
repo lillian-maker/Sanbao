@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto"
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { dirname } from "node:path"
 /** Ticket 036 (US-185~187): editing a sent message and resending the edited content.
  *
  * The rules the ticket names, and the base facts they stand on:
@@ -55,6 +58,7 @@ export interface SessionEditsSendOutcome {
 }
 
 export interface SessionEditsDeps {
+  readonly filePath?: string
   readonly now: () => string
   readonly nextId: () => string
   /** The channel's last transcript for one matter (echo + history rows) — the original's home. */
@@ -99,6 +103,38 @@ function isRecord(value: unknown): value is Record<string, unknown> {
 export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
 
   const matters = new Map<string, EditRecord[]>()
+  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
+    try {
+      const raw = readFileSync(deps.filePath)
+      const text = raw.toString('utf8')
+      if (Buffer.from(text, 'utf8').equals(raw)) {
+        const parsed: unknown = JSON.parse(text)
+        if (isRecord(parsed) && isRecord(parsed.matters)) {
+          for (const [mRef, list] of Object.entries(parsed.matters)) {
+            if (Array.isArray(list)) {
+              matters.set(mRef, list.map((rec: EditRecord) => ({
+                ...rec,
+                versions: Array.isArray(rec.versions) ? rec.versions.map((v) => ({ ...v, inFlight: false })) : [],
+              })))
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+  const persist = (): void => {
+    if (deps.filePath === undefined) return
+    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
+    try {
+      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
+      const obj: Record<string, EditRecord[]> = {}
+      for (const [k, v] of matters.entries()) obj[k] = v
+      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, matters: obj }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+      renameSync(tmp, deps.filePath)
+    } catch {
+      try { rmSync(tmp, { force: true }) } catch {}
+    }
+  }
 
   const recordsOf = (matterRef: string): EditRecord[] => {
     let records = matters.get(matterRef)
@@ -166,6 +202,7 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
         inFlight: false,
       })
       record.activeVersion = version
+      persist()
       return { state: 'saved', record: recordViewOf(record) }
     },
 
@@ -177,7 +214,8 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
       if (version.inFlight) return { state: 'refused', code: 'edit-inflight' }
       if (version.submission === 'accepted' || version.submission === 'effective') {
         // Same receipt, zero calls — a repeat click is a re-read of the recorded outcome.
-        return { state: 'recorded', version: versionViewOf(version) }
+        persist()
+      return { state: 'recorded', version: versionViewOf(version) }
       }
       if (version.submission === 'unknown') {
         // US-187: no retry and no way back into the resendable queue — verify the same operation.
@@ -246,6 +284,7 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
       if (landed) {
         version.submission = 'effective'
         version.code = null
+        persist()
         return { state: 'checked', version: versionViewOf(version), code: null }
       }
       if (version.submission === 'accepted') {
@@ -256,6 +295,7 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
       // Unknown + a bounded window without the identity: verification confirms it never landed.
       version.submission = 'not-delivered'
       version.code = 'edit-not-delivered'
+      persist()
       return { state: 'checked', version: versionViewOf(version), code: version.code }
     },
 

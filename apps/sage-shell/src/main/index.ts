@@ -600,6 +600,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     now: () => new Date().toISOString(),
   })
   const sessionEdits = createSessionEdits({
+    filePath: join(paths.root, 'sessions', 'edits.json'),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     transcriptOf: (matterRef: string) => sessionChannel.transcriptOf(matterRef),
@@ -709,6 +710,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     sideChatScope: sideChats.scopeOf,
   }
   const matterAdmin = createMatterAdmin({
+    filePath: join(paths.root, 'matters', 'admin.json'),
     now: () => new Date().toISOString(),
     knownMatter: (matterRef) => matterList.derive().items.some((item) => item.matterRef === matterRef),
     renameMatter: ({ matterRef, title }) => drafts.renameConvertedMatter(matterRef, title, signedIn()),

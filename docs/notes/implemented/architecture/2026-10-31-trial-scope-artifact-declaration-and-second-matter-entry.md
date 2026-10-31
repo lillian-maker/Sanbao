@@ -76,6 +76,10 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - 在 `governance.ts` 新增 `submitDesktopFeedback` 与 `verifyDesktopFeedback`，打通 `session-view.tsx` 回复菜单「反馈此回复」/「核对反馈回执」与 `observed-pages.tsx` 知识中心「问题反馈」；在 `settings-view.tsx` 导出 `readGeneralToggle`，在 `DesktopSessionView` 与 `TurnProcessFooter` 实时消费「提示建议」、「折叠回复过程」与「默认展开工具调用」开关。
 
+### D12 · 事项归档与消息编辑版本跨重启落盘、搜索命中跳转与 page.tsx 模块化拆解
+
+- 为 `matter-admin.ts` 与 `session-edits.ts` 接入 `$SAGE_ROOT/matters/admin.json` 与 `$SAGE_ROOT/sessions/edits.json` 原子落盘；在 `session.ts` 与 `session-view.tsx` 回显已保存的消息编辑版本；将 `ExtensionsPage`、`MonitorPage`、`SearchPage` 抽离至 `monitor-and-search-pages.tsx`（`page.tsx` 压降 550 行至 2242 行）并接通搜索事项命中点击跳转。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

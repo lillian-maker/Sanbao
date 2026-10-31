@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto"
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { dirname } from "node:path"
 /** Ticket 029 (FW-030, US-150~154): matter administration — recoverable archive, service-
  *  adjudicated rename, per-target batch.
  *
@@ -30,6 +33,7 @@ const MAX_TITLE = 200
 const MAX_TRAIL = 512
 
 export interface MatterAdminDeps {
+  readonly filePath?: string
   readonly now: () => string
   /** Whether the service holds any record for this matterRef. Absent and unauthorized share the
    *  same refusal code (no existence leak). */
@@ -57,6 +61,40 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
   const trail: MatterAdminTrailRecord[] = []
   let lastRename: MatterAdminStatus['rename'] = null
   let lastBatch: MatterBatchView | null = null
+  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
+    try {
+      const raw = readFileSync(deps.filePath)
+      const text = raw.toString('utf8')
+      if (Buffer.from(text, 'utf8').equals(raw)) {
+        const parsed: unknown = JSON.parse(text)
+        if (parsed !== null && typeof parsed === 'object') {
+          if (Array.isArray((parsed as { entries?: unknown }).entries)) {
+            for (const row of (parsed as { entries: MatterArchiveEntry[] }).entries) {
+              if (row && typeof row.matterRef === 'string' && (row.ground === 'completed' || row.ground === 'stopped')) {
+                entries.set(row.matterRef, row)
+              }
+            }
+          }
+          if (Array.isArray((parsed as { trail?: unknown }).trail)) {
+            for (const item of (parsed as { trail: MatterAdminTrailRecord[] }).trail) {
+              if (item && typeof item.matterRef === 'string') trail.push(item)
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+  const persist = (): void => {
+    if (deps.filePath === undefined) return
+    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
+    try {
+      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
+      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, entries: [...entries.values()], trail }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+      renameSync(tmp, deps.filePath)
+    } catch {
+      try { rmSync(tmp, { force: true }) } catch {}
+    }
+  }
 
   const note = (record: MatterAdminTrailRecord): void => {
     trail.push(record)
@@ -96,12 +134,14 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
       // 自己的记录什么都不写，其他事实由读态逐槽断言保持不变。
       const outcome = archiveOne(request.matterRef, request.ground)
       if ('code' in outcome) return { state: 'refused', code: outcome.code }
+      persist()
       return { state: 'ok', status: status() }
     },
 
     restore(request) {
       const outcome = restoreOne(request.matterRef)
       if ('code' in outcome) return { state: 'refused', code: outcome.code }
+      persist()
       return { state: 'ok', status: status() }
     },
 
@@ -124,6 +164,7 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
       const okCount = rows.filter((row) => row.outcome === 'ok').length
       // Row by row, with counts — never a single “all succeeded” flag (US-153).
       lastBatch = { operation: request.operation, rows, okCount, refusedCount: rows.length - okCount }
+      if (okCount > 0) persist()
       return { state: 'batch', status: status() }
     },
 

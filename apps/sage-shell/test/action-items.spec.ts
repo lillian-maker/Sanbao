@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { createPlans } from '../src/main/plans.js'
 import { createMatterProjects } from '../src/main/matter-projects.js'
 import { createMatterGroups } from '../src/main/matter-groups.js'
+import { createMatterAdmin } from '../src/main/matter-admin.js'
+import { createSessionEdits } from '../src/main/session-edits.js'
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
 import { describe, expect, it } from 'vitest'
 
@@ -215,6 +217,36 @@ describe('durable file persistence across restarts (Batch D)', () => {
       expect(mg1.create({ name: '核心事项组', targets: ['m-1'] }).state).toBe('created')
       const mg2 = createMatterGroups({ filePath: mgFile, now: () => '2026-10-31T00:01:00Z', nextId: () => 'grp-persist-2', knownItem: () => true })
       expect(mg2.list().groups).toEqual([{ groupId: 'grp-persist-1', name: '核心事项组', memberIds: ['m-1'], createdAt: '2026-10-31T00:00:00Z', updatedAt: '2026-10-31T00:00:00Z' }])
+
+      const maFile = join(dir, 'matters', 'admin.json')
+      const ma1 = createMatterAdmin({ filePath: maFile, now: () => '2026-10-31T00:00:00Z', knownMatter: () => true })
+      expect(ma1.archive({ matterRef: 'matter:1', ground: 'completed' }).state).toBe('ok')
+      const ma2 = createMatterAdmin({ filePath: maFile, now: () => '2026-10-31T00:01:00Z', knownMatter: () => true })
+      expect(ma2.isArchived('matter:1')).toBe(true)
+      expect(ma2.list().entries).toEqual([{ matterRef: 'matter:1', archivedAt: '2026-10-31T00:00:00Z', ground: 'completed' }])
+
+      const seFile = join(dir, 'sessions', 'edits.json')
+      const se1 = createSessionEdits({
+        filePath: seFile,
+        now: () => '2026-10-31T00:00:00Z',
+        nextId: () => '1',
+        transcriptOf: () => [{ role: 'user', text: '原始消息', source: 'history', messageRef: 'msg-1' }],
+        send: async () => ({ state: 'accepted' }),
+        callBridge: async () => ({}),
+        bindingsFile: join(dir, 'sessions', 'bindings.json'),
+      })
+      expect(se1.save({ matterRef: 'matter:1', messageRef: 'msg-1', text: '修改后版本一' }).state).toBe('saved')
+      const se2 = createSessionEdits({
+        filePath: seFile,
+        now: () => '2026-10-31T00:01:00Z',
+        nextId: () => '2',
+        transcriptOf: () => [],
+        send: async () => ({ state: 'accepted' }),
+        callBridge: async () => ({}),
+        bindingsFile: join(dir, 'sessions', 'bindings.json'),
+      })
+      expect(se2.status('matter:1').records).toHaveLength(1)
+      expect(se2.status('matter:1').records[0]?.versions[0]?.text).toBe('修改后版本一')
 
       const mp1 = createMatterProjects({ filePath: mpFile, now: () => '2026-10-31T00:00:00Z', nextId: () => 'proj-persist-1' })
       expect(mp1.create({ name: '持久化项目' }).state).toBe('ok')
