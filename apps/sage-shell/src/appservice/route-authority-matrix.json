@@ -1264,8 +1264,8 @@
       "sourceConstant": "SAGE_FEEDBACK_PATH",
       "path": "/.sage/feedback",
       "method": "POST",
-      "classification": "unsupported",
-      "policyProfile": "mixed-read-unsupported",
+      "classification": "protected-effect",
+      "policyProfile": "business-command",
       "operations": [
         "submit",
         "verify"
@@ -1282,20 +1282,22 @@
         "required": false,
         "actual": false
       },
-      "unsupportedOperations": [
-        "submit"
-      ],
+      "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "unsupported",
-        "mode": "named-unavailable"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {
       "sourceConstant": "SAGE_PREFERENCES_PATH",
       "path": "/.sage/preferences",
       "method": "POST",
-      "classification": "local-preference",
-      "policyProfile": "local-preference",
+      "classification": "protected-effect",
+      "policyProfile": "business-command",
       "operations": [
         "save"
       ],
@@ -1312,8 +1314,12 @@
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "partial",
-        "mode": "local-main-with-partial-caller-binding"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {

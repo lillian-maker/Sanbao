@@ -1044,7 +1044,22 @@ export function DesktopSessionView({
                       <button type="button" className="icon-button" aria-label="评价回复"
                         onClick={() => setReplyNote('评价回复尚未接通服务写路径。')}>♧</button>
                       <button type="button" className="icon-button" aria-label="从回复分支"
-                        onClick={() => setReplyNote('从回复分支尚未接通。')}>⑂</button>
+                        onClick={() => {
+                          if (matterRef === undefined || matterRef.trim() === '') {
+                            setReplyNote('从回复分支尚未接通。')
+                            return
+                          }
+                          void createDesktopSideChat(matterRef).then((outcome) => {
+                            if (outcome.kind === 'created') {
+                              setReplyNote(`已从当前回复分支新建侧聊 ${outcome.item.sideChatId}（派生自 ${outcome.item.sessionId}）。`)
+                              onSideChatChanged?.()
+                            } else if (outcome.kind === 'unknown') {
+                              setReplyNote('从回复分支新建侧聊结果未知（网络或超时）。')
+                            } else {
+                              setReplyNote(`从回复分支未接通（${outcome.code}）。`)
+                            }
+                          })
+                        }}>⑂</button>
                       <div className="reply-more-wrap">
                         <button type="button" className="icon-button" aria-label="更多回复操作"
                           aria-expanded={replyMenuOpen}

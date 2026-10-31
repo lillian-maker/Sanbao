@@ -88,6 +88,10 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - 注册 `session.selections.{select,clear}`、`artifact.{close,fullscreen}`、`artifact.window.{open,close}` 共 6 个 operation（授权表 65 条、Note 86 条、trial 模板 83 条），将 4 条 `local-preference` 路由升级为 `protected-effect-admission-unavailable-first`（合规受保护路由达 36 条）；将 `TerminalSection` / `SideChatsSection` / `SessionArchiveSection` 抽离至 `session-rail-sections.tsx`（`session-view.tsx` 压降至 1179 行）。
 
+### D15 · 清零 partial 路由、转正 /.sage/feedback 受保护准入与打通从回复分支派生侧聊
+
+- 注册 `preferences.save`、`feedback.submit`、`feedback.verify`（授权表 68 条、Note 89 条、trial 模板 86 条），将 `/.sage/preferences` 与 `/.sage/feedback` 转正为 `protected-effect-admission-unavailable-first`（全矩阵 `partial` 路由清零，合规受保护路由达 38 条，全矩阵 `compliant` 64/69）；在 `session-view.tsx` 将「从回复分支」接入 `createDesktopSideChat`，并在 `workspace-and-matter-pages.tsx` 新增「进入当前事项会话」快捷跳转。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

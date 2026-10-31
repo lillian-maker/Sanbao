@@ -499,4 +499,25 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'local-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
+  'preferences.save': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'preferences.save',
+    actionScope: 'preferences',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'feedback.submit': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'feedback.submit',
+    actionScope: 'feedback',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'feedback.verify': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'feedback.verify',
+    actionScope: 'feedback',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
 })

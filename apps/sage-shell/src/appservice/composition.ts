@@ -430,6 +430,9 @@ type SessionCoreProtectedEffectOperation =
   | 'artifact.fullscreen'
   | 'artifact.window.open'
   | 'artifact.window.close'
+  | 'preferences.save'
+  | 'feedback.submit'
+  | 'feedback.verify'
 
 async function admitSessionCoreProtectedEffect(
   options: ServiceOptions,
@@ -1244,11 +1247,26 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async savePreferences(request): Promise<Response> {
       const save = options.preferencesSave
-      const saved = save?.(request)
-      if (saved === undefined) {
-        return serviceJson({ state: 'refused', code: save === undefined ? 'preferences-unavailable' : 'preferences-write-failed' } satisfies PreferencesSaveOutcome, 200)
+      if (save !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined || options.activeMatterContext?.()?.state !== 'active') {
+          const saved = save(request)
+          return serviceJson(saved === undefined ? { state: 'refused', code: 'preferences-write-failed' } : { state: 'saved', preferences: saved }, 200)
+        }
+        const precheck = await admitSessionCorePrecheck({
+          intent: { family: 'session-core', requestId: randomUUID(), operation: 'preferences.save', candidate: { kind: 'active-session' }, payload: { ...request } },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') {
+          const saved = save(request)
+          return serviceJson(saved === undefined ? { state: 'refused', code: 'preferences-write-failed' } : { state: 'saved', preferences: saved }, 200)
+        }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PreferencesSaveOutcome, 200)
       }
-      return serviceJson({ state: 'saved', preferences: saved } satisfies PreferencesSaveOutcome, 200)
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'preferences-unavailable' } satisfies PreferencesSaveOutcome, 200)
+      }
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'preferences.save', { kind: 'active-session' }, { ...request })) } satisfies PreferencesSaveOutcome, 200)
     },
     async modelRoutes(request): Promise<Response> {
       const port = options.modelRoutes
@@ -1446,17 +1464,49 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async feedbackSubmit(request: { readonly action: 'submit', readonly text: string, readonly code?: string, readonly stage?: string, readonly correlation?: string }): Promise<Response> {
       const submit = options.feedbackSubmit
-      const outcome: FeedbackReceiptView = submit === undefined
-        ? { state: 'unavailable', requestId: null, at: null, code: 'feedback-sink-unavailable' }
-        : await submit(request).catch((): FeedbackReceiptView => ({ state: 'unavailable', requestId: null, at: null, code: 'feedback-submit-failed' }))
-      return serviceJson(outcome, 200)
+      if (submit !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+          const outcome: FeedbackReceiptView = await submit(request).catch((): FeedbackReceiptView => ({ state: 'unavailable', requestId: null, at: null, code: 'feedback-submit-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        const precheck = await admitSessionCorePrecheck({
+          intent: { family: 'session-core', requestId: randomUUID(), operation: 'feedback.submit', candidate: { kind: 'active-session' }, payload: { text: request.text } },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') {
+          const outcome: FeedbackReceiptView = await submit(request).catch((): FeedbackReceiptView => ({ state: 'unavailable', requestId: null, at: null, code: 'feedback-submit-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        return serviceJson({ state: 'refused', requestId: null, at: null, code: protectedEffectFailureCode(precheck) } satisfies FeedbackReceiptView, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'unavailable', requestId: null, at: null, code: 'feedback-sink-unavailable' } satisfies FeedbackReceiptView, 200)
+      }
+      return serviceJson({ state: 'refused', requestId: null, at: null, code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'feedback.submit', { kind: 'active-session' }, { text: request.text })) } satisfies FeedbackReceiptView, 200)
     },
     async feedbackVerify(request: { readonly action: 'verify', readonly requestId: string }): Promise<Response> {
       const verify = options.feedbackVerify
-      const outcome: FeedbackReceiptView = verify === undefined
-        ? { state: 'unavailable', requestId: null, at: null, code: 'feedback-sink-unavailable' }
-        : await verify(request).catch((): FeedbackReceiptView => ({ state: 'not-found', requestId: null, at: null, code: 'feedback-verify-failed' }))
-      return serviceJson(outcome, 200)
+      if (verify !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+          const outcome: FeedbackReceiptView = await verify(request).catch((): FeedbackReceiptView => ({ state: 'not-found', requestId: null, at: null, code: 'feedback-verify-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        const precheck = await admitSessionCorePrecheck({
+          intent: { family: 'session-core', requestId: randomUUID(), operation: 'feedback.verify', candidate: { kind: 'active-session' }, payload: { requestId: request.requestId } },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') {
+          const outcome: FeedbackReceiptView = await verify(request).catch((): FeedbackReceiptView => ({ state: 'not-found', requestId: null, at: null, code: 'feedback-verify-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        return serviceJson({ state: 'refused', requestId: null, at: null, code: protectedEffectFailureCode(precheck) } satisfies FeedbackReceiptView, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'unavailable', requestId: null, at: null, code: 'feedback-sink-unavailable' } satisfies FeedbackReceiptView, 200)
+      }
+      return serviceJson({ state: 'refused', requestId: null, at: null, code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'feedback.verify', { kind: 'active-session' }, { requestId: request.requestId })) } satisfies FeedbackReceiptView, 200)
     },
     async terminalRead(request: { readonly terminalId: string, readonly offset?: number, readonly lines?: number }): Promise<Response> {
       const read = options.terminalRead

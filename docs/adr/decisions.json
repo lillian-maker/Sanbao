@@ -15496,6 +15496,14 @@
             "all 36 compliant protected-effect routes require protectedAdmission.actual === true",
             "trial-organization-policy.template.json reconciles at 64 in-table + 19 read = 83 grants"
           ]
+        },
+        {
+          "id": "D15",
+          "text": "注册 preferences.save、feedback.submit、feedback.verify（授权表 68 条、Note 89 条、trial 模板 86 条），将 /.sage/preferences 与 /.sage/feedback 转正为受保护准入（partial 路由清零，合规受保护路由达 38 条，全矩阵 compliant 64/69）；打通从回复分支新建侧聊与工作区进入当前事项会话直达。",
+          "constraints": [
+            "LOCAL_PREFERENCE_PATHS is empty (0 partial routes remain in the matrix)",
+            "all 38 compliant protected-effect routes require protectedAdmission.actual === true"
+          ]
         }
       ]
     }

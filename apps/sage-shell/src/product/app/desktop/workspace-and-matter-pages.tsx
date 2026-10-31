@@ -173,11 +173,12 @@ function DraftSection({ drafts, onChanged }: {
   </section>
 }
 
-export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId }: {
+export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId, onEnterSession }: {
   readonly state: DesktopReadState
   readonly currentMatterRef?: string
   readonly refresh?: () => void
   readonly prefillWorkspaceId?: string
+  readonly onEnterSession?: () => void
 }): ReactNode {
   // L1-B (ADR-0321): the group command entries — create / rename / remove. Membership stays a
   // named follow-up (its selection state lands with its own batch).
@@ -348,6 +349,10 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
                 never make a second one. The entry stays a sibling of the list, not a list item. */}
             <button type="button" className="text-button" aria-label="新建事项"
               disabled={refresh === undefined} onClick={() => setNewMatterOpen(true)}>＋ 新建事项</button>
+            {activeContext?.state === 'active' && onEnterSession !== undefined
+              ? <button type="button" className="text-button" aria-label="进入当前事项会话"
+                onClick={onEnterSession}>进入当前事项会话</button>
+              : null}
           </div>}
         {matterList.items.length === 0
           ? null
@@ -799,7 +804,8 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
     <MatterSection state={state}
       {...(state.kind === 'read' && state.session !== undefined ? { currentMatterRef: state.session.context.matterRef } : {})}
       {...(prefillWorkspaceId !== undefined ? { prefillWorkspaceId } : {})}
-      refresh={retry} />
+      refresh={retry}
+      onEnterSession={() => navigate('新任务')} />
     <DraftSection
       {...(state.kind === 'read' && state.drafts !== undefined ? { drafts: state.drafts } : {})}
       {...(refreshNow === undefined ? {} : { onChanged: refreshNow })} />

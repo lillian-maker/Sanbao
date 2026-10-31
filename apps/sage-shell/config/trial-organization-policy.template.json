@@ -592,6 +592,27 @@
       "actionScope": "artifact.window",
       "effectClass": "local-write",
       "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "preferences.save",
+      "actionScope": "preferences",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "feedback.submit",
+      "actionScope": "feedback",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "feedback.verify",
+      "actionScope": "feedback",
+      "effectClass": "local-write",
+      "requiresDecision": false
     }
   ]
 }
