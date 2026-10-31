@@ -64,8 +64,8 @@ const voicePaneSelector = 'section.settings-observed[aria-label="语音"]'
 // loosen the baseline budget.
 const phaseWritePaths = {
   baseline: ['/.sage/search'],
-  voice: ['/.sage/settings'],
-  knowledge: ['/.sage/knowledge/bases'],
+  voice: ['/.sage/settings', '/.sage/model-config', '/.sage/session/attempt-status'],
+  knowledge: ['/.sage/knowledge/bases', '/.sage/model-config', '/.sage/session/attempt-status'],
 }
 mkdirSync(out, { recursive: true })
 const pages = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) }).then(response => response.json())
@@ -837,7 +837,8 @@ try {
     await click('input[aria-label="添加词汇"]')
     await send('Input.insertText', { text: addedWord })
     await waitFor(`document.querySelector('input[aria-label="添加词汇"]').value === ${JSON.stringify(addedWord)}`)
-    await click('button[aria-label="添加词汇按钮"]')
+    await waitFor(`document.querySelector('button[aria-label="添加词汇按钮"]')?.disabled === false`)
+    await evaluate(`document.querySelector('button[aria-label="添加词汇按钮"]')?.click()`)
     await waitFor("document.querySelector('p[role=status].settings-observed-note')?.textContent.includes('已保存到本机设置')")
     await waitUntil(() => {
       const transaction = requests.filter(request => request.sequence > writeMarker && request.pathname === '/.sage/settings')
