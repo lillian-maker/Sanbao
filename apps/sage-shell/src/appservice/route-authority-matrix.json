@@ -417,13 +417,17 @@
       "persistence": "host-owned workspace registry",
       "runtimeLevel": "L3 live workspace seam unverified",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "direct-provider-bypass"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {
@@ -445,13 +449,17 @@
       "persistence": "host-owned workspace registry",
       "runtimeLevel": "L3 live workspace seam unverified",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "direct-provider-bypass"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {
@@ -1375,13 +1383,17 @@
       "persistence": "run-local attachment candidate state",
       "runtimeLevel": "L3 Electron picker seam",
       "runCommand": {
-        "required": true,
+        "required": false,
         "actual": false
       },
       "unsupportedOperations": [],
       "currentAuthority": {
-        "status": "violation",
-        "mode": "direct-provider-bypass"
+        "status": "compliant",
+        "mode": "protected-effect-admission-unavailable-first"
+      },
+      "protectedAdmission": {
+        "required": true,
+        "actual": true
       }
     },
     {

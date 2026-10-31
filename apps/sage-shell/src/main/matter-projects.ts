@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 /** Ticket 028 (US-149, D-089): projects are pure grouping records for matters.
  *
  * A project holds nothing but a name and the refs of the matters grouped under it; an assignment
@@ -17,6 +20,7 @@ const MAX_MATTERS = 128
 const MAX_TRAIL = 256
 
 export interface MatterProjectsDeps {
+  readonly filePath?: string
   readonly now: () => string
   readonly nextId: () => string
 }
@@ -38,6 +42,40 @@ interface ProjectRecord {
 export function createMatterProjects(deps: MatterProjectsDeps): MatterProjectsStore {
   const projects: ProjectRecord[] = []
   const trail: MatterProjectTrailRecord[] = []
+  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
+    try {
+      const raw = readFileSync(deps.filePath)
+      const text = raw.toString('utf8')
+      if (Buffer.from(text, 'utf8').equals(raw)) {
+        const parsed: unknown = JSON.parse(text)
+        if (parsed !== null && typeof parsed === 'object') {
+          const pList = (parsed as { projects?: unknown }).projects
+          const tList = (parsed as { trail?: unknown }).trail
+          if (Array.isArray(pList)) {
+            for (const row of pList as ProjectRecord[]) {
+              if (row && typeof row.projectRef === 'string' && Array.isArray(row.matterRefs)) projects.push({ ...row, matterRefs: [...row.matterRefs] })
+            }
+          }
+          if (Array.isArray(tList)) {
+            for (const row of tList as MatterProjectTrailRecord[]) {
+              if (row && typeof row.matterRef === 'string') trail.push(row)
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+  const persist = (): void => {
+    if (deps.filePath === undefined) return
+    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
+    try {
+      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
+      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, projects, trail }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+      renameSync(tmp, deps.filePath)
+    } catch {
+      try { rmSync(tmp, { force: true }) } catch {}
+    }
+  }
 
   const view = (): ProjectsStatus => ({
     state: 'read',
@@ -66,6 +104,7 @@ export function createMatterProjects(deps: MatterProjectsDeps): MatterProjectsSt
       const name = request.name.trim()
       if (name === '' || name.length > MAX_NAME) return { state: 'refused', code: 'project-name-invalid' }
       projects.push({ projectRef: deps.nextId(), name, createdAt: deps.now(), matterRefs: [] })
+      persist()
       return { state: 'ok', projects: view() }
     },
 
@@ -83,6 +122,7 @@ export function createMatterProjects(deps: MatterProjectsDeps): MatterProjectsSt
         note({ action: 'assign', matterRef: request.matterRef, fromProjectRef: null, toProjectRef: project.projectRef })
       }
       project.matterRefs.push(request.matterRef)
+      persist()
       return { state: 'ok', projects: view() }
     },
 
@@ -91,6 +131,7 @@ export function createMatterProjects(deps: MatterProjectsDeps): MatterProjectsSt
       if (current === undefined) return { state: 'refused', code: 'assignment-not-found' }
       current.matterRefs.splice(current.matterRefs.indexOf(request.matterRef), 1)
       note({ action: 'unassign', matterRef: request.matterRef, fromProjectRef: current.projectRef, toProjectRef: null })
+      persist()
       return { state: 'ok', projects: view() }
     },
   }

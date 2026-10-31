@@ -17,7 +17,7 @@ import { archiveDesktopMatter, batchDesktopMatters, renameDesktopMatter, restore
 import { MatterGovernancePanel } from './matter-governance.js'
 import { assignDesktopMatterGroup, createDesktopMatterGroup, removeDesktopMatterGroup, renameDesktopMatterGroup, type MatterGroupsActionResult } from './matter-groups-actions.js'
 import { describeControlRefusal } from './session-controls.js'
-import { DesktopSettingsView } from './settings-view.js'
+import { DesktopSettingsView, readPreferredSendShortcut } from './settings-view.js'
 import { useDesktopSession, type DesktopReadState } from './session-controller.js'
 import { NewMatterPanel } from './new-matter.js'
 import { SUBMIT_GATE_LABEL, type DesktopClarificationAnswer, type DesktopPlans, type DesktopSession, type DesktopSubmitGate } from './session.js'
@@ -2346,8 +2346,14 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
         onChange={event => changeDraft(event.target.value)}
         onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
         onKeyDown={event => {
-          if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing && !composing.current && event.keyCode !== 229) {
-            event.preventDefault(); submit()
+          if (event.key === 'Enter' && !event.nativeEvent.isComposing && !composing.current && event.keyCode !== 229) {
+            const sendShortcut = readPreferredSendShortcut()
+            const shouldSubmit = sendShortcut === '⌘ Enter'
+              ? (event.metaKey || event.ctrlKey)
+              : !event.shiftKey
+            if (shouldSubmit) {
+              event.preventDefault(); submit()
+            }
           }
         }} />
       <div className="composer-toolbar"><div className="composer-tools">

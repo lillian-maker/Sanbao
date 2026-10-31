@@ -1,3 +1,9 @@
+import { mkdtempSync, rmSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createPlans } from '../src/main/plans.js'
+import { createMatterProjects } from '../src/main/matter-projects.js'
+import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
 import { describe, expect, it } from 'vitest'
 
 import { createActionItems } from '../src/main/action-items.js'
@@ -169,5 +175,66 @@ describe('corrections link, never overwrite and never replay (US-148, D-057)', (
     expect(await h.store.submitCorrection({ matterRef: 'matter:1', workspaceRoot: '/w', originalText: 'x', text: 'x'.repeat(16_385) }))
       .toEqual({ state: 'refused', code: 'correction-text-invalid' })
     expect(h.sends).toEqual([])
+  })
+})
+
+describe('durable file persistence across restarts (Batch D)', () => {
+  it('persists action items, matter projects, and plans across restarts when filePath is supplied', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sage-batch-d-persist-'))
+    try {
+      const aiFile = join(dir, 'matters', 'action-items.json')
+      const mpFile = join(dir, 'matters', 'projects.json')
+      const plFile = join(dir, 'matters', 'plans.json')
+
+      const ai1 = createActionItems({
+        filePath: aiFile,
+        now: () => '2026-10-31T00:00:00Z',
+        nextId: () => 'act-persist-1',
+        send: async () => ({ state: 'accepted', requestId: 'r1' }),
+        pendingStateOf: () => undefined,
+      })
+      expect(ai1.createItem({ matterRef: 'matter:1', title: '持久化行动项', note: '备注' }).state).toBe('ok')
+      expect(ai1.start({ actionId: 'act-persist-1' }).state).toBe('ok')
+
+      const ai2 = createActionItems({
+        filePath: aiFile,
+        now: () => '2026-10-31T00:01:00Z',
+        nextId: () => 'act-persist-2',
+        send: async () => ({ state: 'accepted', requestId: 'r1' }),
+        pendingStateOf: () => undefined,
+      })
+      expect(ai2.list().items).toHaveLength(1)
+      expect(ai2.list().items[0]).toMatchObject({ actionId: 'act-persist-1', title: '持久化行动项', state: 'in-progress' })
+
+      const mp1 = createMatterProjects({ filePath: mpFile, now: () => '2026-10-31T00:00:00Z', nextId: () => 'proj-persist-1' })
+      expect(mp1.create({ name: '持久化项目' }).state).toBe('ok')
+      expect(mp1.assign({ matterRef: 'matter:1', projectRef: 'proj-persist-1' }).state).toBe('ok')
+
+      const mp2 = createMatterProjects({ filePath: mpFile, now: () => '2026-10-31T00:01:00Z', nextId: () => 'proj-persist-2' })
+      expect(mp2.list().projects).toEqual([{ projectRef: 'proj-persist-1', name: '持久化项目', createdAt: '2026-10-31T00:00:00Z', matterRefs: ['matter:1'] }])
+
+      const confirmations = { store: createActionConfirmationStore({ now: () => '2026-10-31T00:00:00Z' }), facts: () => ({ environmentRef: null }) }
+      const pl1 = createPlans({
+        filePath: plFile,
+        now: () => '2026-10-31T00:00:00Z',
+        nextId: () => 'plan-persist-1',
+        premises: () => ({ state: 'read', environmentRef: null, environmentPresent: null, reason: null }),
+        confirmations,
+      })
+      expect(pl1.create({ matterRef: 'matter:1', title: '持久化方案', steps: ['步骤一'] }).state).toBe('ok')
+      expect(pl1.accept({ planId: 'plan-persist-1' }).state).toBe('ok')
+
+      const pl2 = createPlans({
+        filePath: plFile,
+        now: () => '2026-10-31T00:01:00Z',
+        nextId: () => 'plan-persist-2',
+        premises: () => ({ state: 'read', environmentRef: null, environmentPresent: null, reason: null }),
+        confirmations,
+      })
+      expect(pl2.list().plans).toHaveLength(1)
+      expect(pl2.list().plans[0]).toMatchObject({ planId: 'plan-persist-1', title: '持久化方案', state: 'accepted' })
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
   })
 })

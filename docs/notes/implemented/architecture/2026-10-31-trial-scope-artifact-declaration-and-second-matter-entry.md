@@ -60,6 +60,10 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - 将 `/.sage/action-items`、`/.sage/projects`、`/.sage/edit-drafts/update`、`/.sage/plans`、`/.sage/external-link` 从 `DIRECT_PROVIDER_BYPASS_PATHS` 转入 `PROTECTED_ADMISSION_PATHS`（`direct-provider-bypass` 8→3，总 bypass 14→9，合规受保护准入 22→27），同步对齐 `ACTION_AUTHORITY_TABLE`（55 条）、Provisioning Note（77 条）与 `trial-organization-policy.template.json`（73 条）。
 
+### D8 · 行动项/项目/计划跨重启原子落盘、direct-provider-bypass 清零与发送快捷键消费
+
+- 为 `action-items.ts`、`matter-projects.ts`、`plans.ts` 接入 `$SAGE_ROOT/matters/*.json` 原子落盘；将 `workspace/adopt`、`workspace/mutate`、`attachments/pick` 转入 `PROTECTED_ADMISSION_PATHS`（`direct-provider-bypass` 8→0，合规受保护准入路由达 30 条，授权表 57 条 / Note 79 条 / trial 模板 75 条）；在 Composer 消费设置页发送消息快捷键（`Enter` vs `⌘ Enter`）。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

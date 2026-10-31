@@ -15437,8 +15437,16 @@
           "id": "D7",
           "text": "将 /.sage/action-items、/.sage/projects、/.sage/edit-drafts/update、/.sage/plans、/.sage/external-link 五条业务写路由从 direct-provider-bypass 转正为 protected-effect-admission-unavailable-first，注册 12 个 local-write operation（授权表 55 条、Note 77 条、trial 模板 73 条，direct-provider-bypass 8->3 条）。",
           "constraints": [
-            "DIRECT_PROVIDER_BYPASS_PATHS retains only workspace/adopt, workspace/mutate, and attachments/pick",
-            "all 27 compliant protected-effect routes require protectedAdmission.actual === true"
+            "DIRECT_PROVIDER_BYPASS_PATHS is empty (0 direct-provider bypasses)",
+            "all 30 compliant protected-effect routes require protectedAdmission.actual === true"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "为 action-items、matter-projects、plans 接入 $SAGE_ROOT/matters/*.json 跨重启原子持久化；注册 workspace.mutate 与 attachment.pick 将 DIRECT_PROVIDER_BYPASS_PATHS 清零（57 条授权表、79 条 Note、75 条 trial 模板、30 条合规受保护路由）；在 Composer 消费设置页发送快捷键（Enter vs ⌘ Enter）。",
+          "constraints": [
+            "action-items, projects, and plans persist atomically via wx .tmp + renameSync with UTF-8 round-trip verification",
+            "DIRECT_PROVIDER_BYPASS_PATHS must remain empty (0 routes)"
           ]
         }
       ]

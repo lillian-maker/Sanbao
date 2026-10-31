@@ -224,6 +224,10 @@ const GENERAL_ROW_KEY_MAP: Readonly<Record<string, keyof import('../../../appser
 let observedSessionToggles: Record<string, boolean> = {}
 let shortcutSessionCustom: Record<string, string> = {}
 
+export function readPreferredSendShortcut(): 'Enter' | '⌘ Enter' {
+  return shortcutSessionCustom['发送消息'] === '⌘ Enter' ? '⌘ Enter' : 'Enter'
+}
+
 function readLocalJsonMap<T>(kind: 'observed' | 'shortcuts'): Record<string, T> {
   return (kind === 'observed' ? { ...observedSessionToggles } : { ...shortcutSessionCustom }) as Record<string, T>
 }

@@ -88,7 +88,7 @@ describe('route authority truth matrix', () => {
     ])
   })
 
-  it('records two runCommand routes, twenty-eight admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 9 remaining bypasses', () => {
+  it('records two runCommand routes, thirty-one admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 6 remaining bypasses', () => {
     const protectedRoutes = matrix.routes.filter((route) => route.classification === 'protected-effect')
     const throughRunCommand = protectedRoutes.filter((route) => route.runCommand.actual)
     const throughProtectedAdmission = protectedRoutes.filter((route) => route.protectedAdmission?.actual === true)
@@ -99,6 +99,7 @@ describe('route authority truth matrix', () => {
     expect(throughProtectedAdmission.map((route) => route.path).sort()).toEqual([
       '/.sage/action-items',
       '/.sage/attachments/cancel',
+      '/.sage/attachments/pick',
       '/.sage/attachments/upload',
       '/.sage/corrections',
       // L1-C (ADR-0323): the draft-custody family's four commands.
@@ -130,6 +131,8 @@ describe('route authority truth matrix', () => {
       // Ticket 024 (ADR-0388): the four side-chat commands joined the core admission. None is
       // registered in ACTION_AUTHORITY_TABLE, so the route answers unavailable-first.
       '/.sage/side-chats',
+      '/.sage/workspace/adopt',
+      '/.sage/workspace/mutate',
     ])
     // Three admitted slices share the protectedAdmission fact but carry distinct authority modes:
     // - the core unavailable-first admission;
@@ -166,9 +169,9 @@ describe('route authority truth matrix', () => {
       !route.runCommand.required
       && route.contextSelection?.required === true
       && route.currentAuthority.mode === 'active-context-selection-unavailable-first')).toBe(true)
-    expect(bypasses).toHaveLength(9)
+    expect(bypasses).toHaveLength(6)
     expect(bypasses.every((route) => route.runCommand.required && route.currentAuthority.status === 'violation')).toBe(true)
-    expect(bypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')).toHaveLength(3)
+    expect(bypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')).toHaveLength(0)
     expect(matrix.routes.find((route) => route.path === '/.sage/edit-drafts/create')).toMatchObject({
       sourceReadAdmission: { required: true, actual: true },
       currentAuthority: { status: 'violation', mode: 'protected-effect-source-read-admitted' },
@@ -209,8 +212,9 @@ describe('route authority truth matrix', () => {
     expect(byPath.get('/.sage/attachments/cancel')?.activeContext).toContain('itemId is an opaque clue')
     expect(byPath.get('/.sage/attachments/pick')).toMatchObject({
       operations: ['pick'],
-      runCommand: { required: true, actual: false },
-      currentAuthority: { status: 'violation', mode: 'direct-provider-bypass' },
+      runCommand: { required: false, actual: false },
+      protectedAdmission: { required: true, actual: true },
+      currentAuthority: { status: 'compliant', mode: 'protected-effect-admission-unavailable-first' },
     })
   })
 

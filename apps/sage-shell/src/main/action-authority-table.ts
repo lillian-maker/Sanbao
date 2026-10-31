@@ -429,4 +429,18 @@ export const ACTION_AUTHORITY_TABLE: Readonly<Record<string, ActionAuthorityEntr
     effectClass: 'local-write',
     requiresDecision: false,
   } satisfies ActionAuthorityEntry),
+  'workspace.mutate': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'workspace.mutate',
+    actionScope: 'workspace.mutate',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
+  'attachment.pick': Object.freeze({
+    requiredRoleRef: 'role:owner',
+    operation: 'attachment.pick',
+    actionScope: 'attachment.pick',
+    effectClass: 'local-write',
+    requiresDecision: false,
+  } satisfies ActionAuthorityEntry),
 })

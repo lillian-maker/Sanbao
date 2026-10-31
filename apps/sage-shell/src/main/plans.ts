@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 /** Ticket 032 (US-165~167): the plan as a deliverable — the Sage-owned plan record, its step
  *  readiness, and the two-stage step dispatch that rides the shared confirmation store.
  *
@@ -47,6 +50,7 @@ export interface PlanStepExecution {
 }
 
 export interface PlansDeps {
+  readonly filePath?: string
   readonly now: () => string
   readonly nextId: () => string
   /** The readiness facts, read fresh from the 011 home (matter links + the live workspace fold). */
@@ -87,6 +91,31 @@ interface PendingStepRecord {
 
 export function createPlans(deps: PlansDeps): PlansStore {
   const plans: PlanRecord[] = []
+  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
+    try {
+      const raw = readFileSync(deps.filePath)
+      const text = raw.toString('utf8')
+      if (Buffer.from(text, 'utf8').equals(raw)) {
+        const parsed: unknown = JSON.parse(text)
+        if (parsed !== null && typeof parsed === 'object' && Array.isArray((parsed as { plans?: unknown }).plans)) {
+          for (const row of (parsed as { plans: PlanRecord[] }).plans) {
+            if (row && typeof row.planId === 'string' && Array.isArray(row.steps)) plans.push(row)
+          }
+        }
+      }
+    } catch {}
+  }
+  const persist = (): void => {
+    if (deps.filePath === undefined) return
+    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
+    try {
+      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
+      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, plans }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+      renameSync(tmp, deps.filePath)
+    } catch {
+      try { rmSync(tmp, { force: true }) } catch {}
+    }
+  }
   const pending = new Map<string, PendingStepRecord>()
   let lastStepRun: PlanStepRunView | null = null
 
@@ -175,6 +204,7 @@ export function createPlans(deps: PlansDeps): PlansStore {
         createdAt: deps.now(),
       }
       plans.push(plan)
+      persist()
       return { state: 'ok', plans: status(), planId: plan.planId }
     },
 
@@ -185,6 +215,7 @@ export function createPlans(deps: PlansDeps): PlansStore {
       if (plan.state !== 'accepted') {
         plan.state = 'accepted'
         plan.acceptedAt = deps.now()
+        persist()
       }
       return { state: 'ok', plans: status(), planId: plan.planId }
     },

@@ -1,3 +1,6 @@
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
 /** Ticket 028 (US-146~149): Sage-owned action items, their execution records, and the
  *  supplementary corrections (D-060 / D-057).
  *
@@ -36,6 +39,7 @@ export interface ActionItemSendOutcome {
 }
 
 export interface ActionItemsDeps {
+  readonly filePath?: string
   readonly now: () => string
   readonly nextId: () => string
   /** The one send path a correction may use — the session channel's own (ack ≠ effective). */
@@ -101,6 +105,33 @@ function viewOf(record: ActionItemRecord): ActionItemView {
 export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
   const items: ActionItemRecord[] = []
   const corrections: CorrectionRecord[] = []
+  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
+    try {
+      const raw = readFileSync(deps.filePath)
+      const text = raw.toString('utf8')
+      if (Buffer.from(text, 'utf8').equals(raw)) {
+        const parsed: unknown = JSON.parse(text)
+        if (parsed !== null && typeof parsed === 'object' && Array.isArray((parsed as { items?: unknown }).items)) {
+          for (const row of (parsed as { items: ActionItemRecord[] }).items) {
+            if (row && typeof row.actionId === 'string' && typeof row.matterRef === 'string') items.push(row)
+          }
+        }
+      }
+    } catch {
+      // Ignore corrupt/unreadable file on load; keep empty in-memory fallback.
+    }
+  }
+  const persist = (): void => {
+    if (deps.filePath === undefined) return
+    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
+    try {
+      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
+      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, items }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+      renameSync(tmp, deps.filePath)
+    } catch {
+      try { rmSync(tmp, { force: true }) } catch {}
+    }
+  }
   const itemIndex = (actionId: string): number => items.findIndex((entry) => entry.actionId === actionId)
 
   const receiptOf = (record: CorrectionRecord): CorrectionReceipt => {
@@ -155,6 +186,7 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
         records: [],
       }
       items.push(record)
+      persist()
       return { state: 'ok', item: viewOf(record) }
     },
 
@@ -176,6 +208,7 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
       // An edit is a new revision: later records will freeze against it, old ones keep theirs.
       record.revision += 1
       record.updatedAt = deps.now()
+      persist()
       return { state: 'ok', item: viewOf(record) }
     },
 
@@ -193,6 +226,7 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
       })
       record.state = 'in-progress'
       record.updatedAt = deps.now()
+      persist()
       return { state: 'ok', item: viewOf(record) }
     },
 
@@ -203,6 +237,7 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
       // 完成只是一次状态变更：不追加执行记录、不写任何回执、不触达任何其他存储（US-146/147）。
       record.state = 'done'
       record.updatedAt = deps.now()
+      persist()
       return { state: 'ok', item: viewOf(record) }
     },
 

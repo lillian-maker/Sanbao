@@ -419,6 +419,9 @@ type SessionCoreProtectedEffectOperation =
   | 'plan.accept'
   | 'plan.prepare-step'
   | 'external-link.open'
+  | 'workspace.adopt'
+  | 'workspace.mutate'
+  | 'attachment.pick'
 
 async function admitSessionCoreProtectedEffect(
   options: ServiceOptions,
@@ -839,7 +842,14 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async adoptWorkspace(): Promise<Response> {
       const adopt = options.adoptWorkspace
-      // No adoption provider is a refusal with its own code — never a silent "nothing happened".
+      if (adopt === undefined && options.protectedEffectPorts?.resolveIdentityPolicy !== undefined) {
+        const outcome: WorkspaceAdoptOutcome = {
+          state: 'refused',
+          code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'workspace.adopt', { kind: 'active-session' }, {})),
+        }
+        lastAdoption = outcome
+        return serviceJson(outcome, 200)
+      }
       let outcome: WorkspaceAdoptOutcome = adopt === undefined
         ? { state: 'refused', code: 'workspace-adoption-unavailable' }
         : { state: 'refused', code: 'workspace-adoption-failed' }
@@ -855,7 +865,15 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async mutateWorkspace(request: WorkspaceMutationRequest): Promise<Response> {
       const mutate = options.mutateWorkspace
-      // No mutation provider is a refusal with its own code — never a silent "nothing happened".
+      if (mutate === undefined && options.protectedEffectPorts?.resolveIdentityPolicy !== undefined) {
+        const outcome: WorkspaceMutationOutcome = {
+          state: 'refused',
+          kind: request.kind,
+          code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'workspace.mutate', { kind: 'active-session' }, { kind: request.kind })),
+        }
+        lastMutation = outcome
+        return serviceJson(outcome, 200)
+      }
       let outcome: WorkspaceMutationOutcome = { state: 'refused', kind: request.kind, code: 'workspace-mutation-unavailable' }
       if (mutate !== undefined) {
         try {
@@ -1586,6 +1604,10 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async pickAttachments(): Promise<Response> {
       const pick = options.attachmentsPick
+      if (pick === undefined && options.protectedEffectPorts?.resolveIdentityPolicy !== undefined) {
+        const admission = await admitSessionCoreProtectedEffect(options, 'attachment.pick', { kind: 'active-session' }, {})
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies AttachmentPickOutcome, 200)
+      }
       const outcome: AttachmentPickOutcome = pick === undefined
         ? { state: 'refused', code: 'attachment-store-unavailable' }
         : await pick().catch((): AttachmentPickOutcome => ({ state: 'refused', code: 'attachment-pick-failed' }))

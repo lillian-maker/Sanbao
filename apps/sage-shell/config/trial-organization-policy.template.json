@@ -522,6 +522,20 @@
       "actionScope": "external-link",
       "effectClass": "local-write",
       "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "workspace.mutate",
+      "actionScope": "workspace.mutate",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "attachment.pick",
+      "actionScope": "attachment.pick",
+      "effectClass": "local-write",
+      "requiresDecision": false
     }
   ]
 }

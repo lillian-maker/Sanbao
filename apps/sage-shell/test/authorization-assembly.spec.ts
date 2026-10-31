@@ -40,6 +40,7 @@ describe('action authority table (WT-02D.2A)', () => {
       'project.create', 'project.assign', 'project.unassign',
       'edit-drafts.update',
       'plan.create', 'plan.accept', 'plan.prepare-step', 'external-link.open',
+      'workspace.mutate', 'attachment.pick',
     ])
     expect(ACTION_AUTHORITY_TABLE['start-attempt']).toEqual({
       requiredRoleRef: 'role:owner',

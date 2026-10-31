@@ -1068,6 +1068,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
 
   const actionItems = createActionItems({
+    filePath: join(paths.root, 'matters', 'action-items.json'),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     send: async (request) => {
@@ -1080,9 +1081,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
     pendingStateOf: (matterRef, itemId) => pendingInputs.snapshot(matterRef).items.find((entry) => entry.itemId === itemId)?.state,
   })
-  const matterProjects = createMatterProjects({ now: () => new Date().toISOString(), nextId: () => randomUUID() })
+  const matterProjects = createMatterProjects({ filePath: join(paths.root, 'matters', 'projects.json'), now: () => new Date().toISOString(), nextId: () => randomUUID() })
   const runLogs = createRunLogs((endpoint, payload) => host.bridgeCall(endpoint, payload))
   const plans = createPlans({
+    filePath: join(paths.root, 'matters', 'plans.json'),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     premises: (matterRef) => {

@@ -35,12 +35,12 @@ const mutate = (change) => {
 }
 
 /** The baseline must pass, otherwise every negative below proves nothing. */
-test('the tracked table and provisioning sample reconcile at 55 + 3 + 19', () => {
+test('the tracked table and provisioning sample reconcile at 57 + 3 + 19', () => {
   const result = reconcile({ tableText, noteText, readOperationsText })
   assert.equal(result.passed, true, JSON.stringify(result.violations))
-  assert.equal(result.counts.table, 55)
-  assert.equal(result.counts.grants, 77)
-  assert.equal(result.counts.inTable, 55)
+  assert.equal(result.counts.table, 57)
+  assert.equal(result.counts.grants, 79)
+  assert.equal(result.counts.inTable, 57)
   assert.equal(result.counts.inert, 3)
   assert.equal(result.counts.read, 19)
   for (const [name, values] of Object.entries(result.differences)) {
@@ -97,7 +97,7 @@ test('the pre-RD-1 split cannot pass, even with the same total', () => {
   })
   const result = reconcile({ tableText, noteText: mutated, readOperationsText })
   assert.equal(result.passed, false)
-  assert.equal(result.counts.grants, 77)
+  assert.equal(result.counts.grants, 79)
   assert.ok(result.differences.missingGrant.includes('session.stop'), JSON.stringify(result.differences))
   assert.ok(result.differences.missingGrant.includes('session.resume'), JSON.stringify(result.differences))
 })
@@ -111,7 +111,7 @@ test('a removed grant is caught', () => {
   })
   const result = reconcile({ tableText, noteText: mutated, readOperationsText })
   assert.equal(result.passed, false)
-  assert.equal(result.counts.grants, 76)
+  assert.equal(result.counts.grants, 78)
   assert.ok(result.differences.missingGrant.includes('create-matter'))
 })
 
@@ -140,12 +140,12 @@ test('an empty authority table fails closed', () => {
 })
 
 /** (9) The shipped trial template reconciles with the table (42 in-table + 19 read = 61) and catches drift. */
-test('the shipped trial template reconciles at 54 + 19 and catches missing or forbidden grants', () => {
+test('the shipped trial template reconciles at 56 + 19 and catches missing or forbidden grants', () => {
   const pass = reconcile({ tableText, noteText, readOperationsText, trialTemplateText })
   assert.equal(pass.passed, true, JSON.stringify(pass.violations))
 
   const parsed = JSON.parse(trialTemplateText)
-  assert.equal(parsed.grants.length, 73)
+  assert.equal(parsed.grants.length, 75)
 
   const dropped = structuredClone(parsed)
   dropped.grants = dropped.grants.filter((g) => g.operation !== 'session.stop')
