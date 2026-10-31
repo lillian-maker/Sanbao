@@ -33,6 +33,7 @@ const PATHS = {
   update: '/.sage/edit-drafts/update',
   diff: '/.sage/edit-drafts/diff',
   prepareWriteback: '/.sage/edit-drafts/prepare-writeback',
+  writeback: '/.sage/edit-drafts/writeback',
 } as const
 
 /**
@@ -514,3 +515,36 @@ function parseEditDraftSlot(input: unknown): DesktopEditDraftSlot | null {
 }
 
 export { parseEditDraftSlot }
+
+export type DesktopWritebackOutcome =
+  | { readonly kind: 'written'; readonly draftId: string; readonly receiptRef: string }
+  | { readonly kind: 'not-ready'; readonly draftId: string; readonly code: string }
+  | { readonly kind: 'refused'; readonly draftId?: string; readonly code: string }
+  | { readonly kind: 'unknown'; readonly code?: string }
+
+export async function writebackDesktopEditDraft(draftId: string, confirmationId: string): Promise<DesktopWritebackOutcome> {
+  if (!boundedRef(draftId) || !boundedRef(confirmationId)) return { kind: 'refused', code: 'invalid-edit-draft-request' }
+  const body = JSON.stringify({ draftId, confirmationId })
+  if (utf8Length(body) > MAX_ACTION_BYTES) return { kind: 'refused', code: 'request-too-large' }
+  try {
+    const answer = await post(PATHS.writeback, body)
+    const transportRefusal = TRANSPORT_REFUSALS[answer.status]
+    if (transportRefusal !== undefined) return { kind: 'refused', code: transportRefusal }
+    if (!answer.ok || !isRecord(answer.body)) return { kind: 'unknown' }
+    const b = answer.body
+    const idRef = identityRefusal(b)
+    if (idRef !== null) return { kind: 'refused', code: idRef }
+    if (b.state === 'written' && typeof b.receiptRef === 'string' && b.receiptRef !== '') {
+      return { kind: 'written', draftId, receiptRef: b.receiptRef }
+    }
+    if (b.state === 'not-ready') {
+      return { kind: 'not-ready', draftId, code: typeof b.code === 'string' ? b.code : 'writeback-unavailable' }
+    }
+    if (b.state === 'refused') {
+      return { kind: 'refused', draftId, code: typeof b.code === 'string' ? b.code : UNRECOGNISED }
+    }
+    return { kind: 'unknown', ...(typeof b.code === 'string' ? { code: b.code } : {}) }
+  } catch {
+    return { kind: 'unknown' }
+  }
+}

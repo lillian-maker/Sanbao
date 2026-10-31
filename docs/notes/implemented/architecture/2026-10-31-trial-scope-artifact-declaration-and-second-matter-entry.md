@@ -132,3 +132,8 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 - 真实模型回合未在本轮跑通：环境无 `DEEPSEEK_API_KEY`。发送按钮当前显示「发送尚未接通」，其前置是 active matter context 与默认 workspace link，与试用身份无关。
 - 未重新出 DMG。`staging` 的 `sage-build.json` 仍记录旧 commit，本轮改动未提交，重新打包会留下 `worktreeClean:false` 的记录。
 - 未逐条复核其余 227 行台账，只依据本轮审计的抽样与统计。
+
+### D19 (2026-11-01 Wave 4)
+- Generated 202 `SKILL_SOP_BRIEFS` and 5 `BUILTIN_SITE_TEMPLATES` in `expert-skill-bundles.ts` and wired skill SOP injection + template catalog in `main/index.ts`.
+- Wired `writebackDesktopEditDraft` UI button in `edit-drafts-view.tsx` and `executeDesktopPlanStep` UI button in `monitor-and-search-pages.tsx`.
+- Wired template selection in `SiteTemplatesPanel`, workspace file snippet insertion in `ContextMenu`, and `window.name` cross-navigation persistence for market extensions and local automations.

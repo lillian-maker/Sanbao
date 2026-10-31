@@ -397,3 +397,28 @@ export async function prepareDesktopPlanStep(planId: string, stepNo: number): Pr
   if (posted.kind === 'unknown') return { kind: 'unknown' }
   return classifyPlanStepOutcome(posted.body, { planId, stepNo })
 }
+
+export type DesktopPlanStepExecuteOutcome =
+  | { readonly kind: 'settled'; readonly receiptRef: string }
+  | { readonly kind: 'not-ready'; readonly code: string }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unknown'; readonly code?: string }
+
+export async function executeDesktopPlanStep(planId: string, stepNo: number, confirmationId: string): Promise<DesktopPlanStepExecuteOutcome> {
+  if (!isPlanRef(planId) || !isStepNo(stepNo) || !isPlanRef(confirmationId)) {
+    return { kind: 'refused', code: INVALID }
+  }
+  const posted = await postPlan({ action: 'execute-step', planId, stepNo, confirmationId })
+  if (posted.kind === 'refused') return posted
+  if (posted.kind === 'unknown' || !isRecord(posted.body)) return { kind: 'unknown' }
+  const b = posted.body
+  const refusal = determinateRefusal(b)
+  if (refusal !== null) return { kind: 'refused', code: refusal }
+  if (b.state === 'settled' && typeof b.receiptRef === 'string' && b.receiptRef !== '') {
+    return { kind: 'settled', receiptRef: b.receiptRef }
+  }
+  if (b.state === 'not-ready') {
+    return { kind: 'not-ready', code: typeof b.code === 'string' ? b.code : 'step-execution-unavailable' }
+  }
+  return { kind: 'unknown', ...(typeof b.code === 'string' ? { code: b.code } : {}) }
+}

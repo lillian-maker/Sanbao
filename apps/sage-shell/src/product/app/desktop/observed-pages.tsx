@@ -549,7 +549,13 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
   const [scope, setScope] = useState<'全部' | '本地' | '云端'>('全部')
   const [note, setNote] = useState('')
   const [creating, setCreating] = useState(false)
-  const [localAutomations, setLocalAutomations] = useState<readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]>([])
+  const [localAutomations, setLocalAutomations] = useState<readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]>(() => {
+    try {
+      const p = JSON.parse(globalThis.window?.name || "{}")
+      if (Array.isArray(p?.sageLocalAutomations)) return p.sageLocalAutomations
+    } catch {}
+    return []
+  })
   return <section className="automation-page" aria-label="自动化"
     data-automation-workspaces={workspaces === undefined ? 'unverified' : String(workspaces.length)}>
     <header className="automation-header">
@@ -605,6 +611,15 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
     {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
     {creating ? <div className="settings-modal-backdrop" role="presentation"><AutomationForm onClose={() => setCreating(false)}
       {...(workspaces === undefined ? {} : { workspaces })}
-      onCreated={(item) => setLocalAutomations((prev) => [...prev, item])} /></div> : null}
+      onCreated={(item) => setLocalAutomations((prev) => {
+        const next = [...prev, item]
+        try {
+          if (globalThis.window) {
+            const p = JSON.parse(globalThis.window.name || "{}")
+            globalThis.window.name = JSON.stringify({ ...p, sageLocalAutomations: next })
+          }
+        } catch {}
+        return next
+      })} /></div> : null}
   </section>
 }

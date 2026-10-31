@@ -3,7 +3,7 @@ import type { DesktopArtifacts } from './client.js'
 import type { ExtensionsController, ExtensionsControllerSnapshot } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { McpForm } from './mcp-form.js'
-import { acceptDesktopPlan, createDesktopPlan, prepareDesktopPlanStep, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
+import { acceptDesktopPlan, createDesktopPlan, executeDesktopPlanStep, prepareDesktopPlanStep, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
 import { readDesktopRunLog, type DesktopRunLogOutcome } from './run-log.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
 import type { DesktopReadState } from './session-controller.js'
@@ -149,9 +149,26 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
   const [query, setQuery] = useState('')
   const [addMenuOpen, setAddMenuOpen] = useState(false)
   const [addNote, setAddNote] = useState('')
-  const [localItems, setLocalItems] = useState<Readonly<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>>({ 插件: [], 技能: [], 连接器: [], 智能体: [] })
+  const [localItems, setLocalItems] = useState<Readonly<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>>(() => {
+    try {
+      const p = JSON.parse(globalThis.window?.name || "{}")
+      if (p?.sageLocalExtensions && typeof p.sageLocalExtensions === "object") {
+        return { 插件: [], 技能: [], 连接器: [], 智能体: [], ...p.sageLocalExtensions }
+      }
+    } catch {}
+    return { 插件: [], 技能: [], 连接器: [], 智能体: [] }
+  })
   const addLocalItem = (targetKind: ExtensionKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }) => {
-    setLocalItems((prev) => ({ ...prev, [targetKind]: [...prev[targetKind].filter((x) => x.id !== entry.id), entry] }))
+    setLocalItems((prev) => {
+      const next = { ...prev, [targetKind]: [...prev[targetKind].filter((x) => x.id !== entry.id), entry] }
+      try {
+        if (globalThis.window) {
+          const p = JSON.parse(globalThis.window.name || "{}")
+          globalThis.window.name = JSON.stringify({ ...p, sageLocalExtensions: next })
+        }
+      } catch {}
+      return next
+    })
   }
   const [snapshot, setSnapshot] = useState<ExtensionsControllerSnapshot | null>(controller?.snapshot() ?? null)
   useEffect(() => {
@@ -365,6 +382,27 @@ function PlanWritePanel({ matterRef, plans, onChanged, onPrepareStep }: {
         <p className="control-note">费用影响：{card.card.costEstimate.state === 'unavailable' ? '无法预估' : card.card.costEstimate.note}</p>
         {/* `effect: 'not-yet-happened'` is the service's own word: the card exists, the step did not run. */}
         <p className="control-note" role="status">此卡只表示「尚未发生」；执行未接线（step-execution-unavailable），不提供执行按钮。</p>
+        <div className="plan-write-actions">
+          <button type="button" className="text-button" aria-label={`确认派发步骤 ${String(card.stepNo)}`} disabled={busy}
+            onClick={() => {
+              if (busy) return
+              setBusy(true); setNote('')
+              void executeDesktopPlanStep(card.planId, card.stepNo, card.card.confirmationId).then((res) => {
+                setBusy(false)
+                if (res.kind === 'settled') {
+                  setCard(null)
+                  setNote(`已派发计划步骤 ${String(card.stepNo)} 到当前会话（回执 ${res.receiptRef}）。`)
+                  onChanged?.()
+                } else if (res.kind === 'not-ready') {
+                  setNote(`步骤执行未就绪（${res.code}）。`)
+                } else if (res.kind === 'unknown') {
+                  setNote(`步骤派发结果未知（${res.code ?? 'unknown'}）——请核对会话消息。`)
+                } else {
+                  setNote(`步骤执行被拒绝（${res.code}）。`)
+                }
+              })
+            }}>确认派发此步骤</button>
+        </div>
       </div>
       : null}
   </section>

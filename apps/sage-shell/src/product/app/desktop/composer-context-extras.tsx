@@ -21,10 +21,11 @@ const LANDING_TEMPLATES: readonly (readonly [name: string, description: string])
 ]
 const TEMPLATE_CATEGORIES = ['落地页', '作品集', '博客与内容', '数据看板', '内部工具', '其他'] as const
 
-export function SiteTemplatesPanel({ catalog, onCollapse }: {
+export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate }: {
   /** The `siteTemplates` slot of `GET /.sage/state`; absent = the projection was not carried. */
   readonly catalog?: DesktopSiteTemplates
   readonly onCollapse: () => void
+  readonly onPickTemplate?: (prompt: string) => void
 }): ReactNode {
   const [category, setCategory] = useState<string>('落地页')
   const tabsRef = useRef<HTMLDivElement>(null)
@@ -55,6 +56,10 @@ export function SiteTemplatesPanel({ catalog, onCollapse }: {
         ? <ul className="composer-site-entries">
           {LANDING_TEMPLATES.map(([name, description]) => <li key={name} className="composer-site-entry">
             <span>{name}</span><small>· {description}</small><small className="composer-site-tag">原创占位</small>
+            {onPickTemplate !== undefined
+              ? <button type="button" className="text-button" aria-label={`使用模板 ${name}`}
+                onClick={() => onPickTemplate(`请使用「${name}（${description}）」起步模板，为我设计并实现对应的完整网页。`)}>使用模板</button>
+              : null}
           </li>)}
         </ul>
         : <p className="composer-site-note" role="status">「{category}」分类的模板内容尚未采集。</p>}
@@ -67,7 +72,12 @@ export function SiteTemplatesPanel({ catalog, onCollapse }: {
           : <div className="composer-site-catalog" aria-label="起步模板目录">
             {catalog.entries.map((entry) => <p key={entry.templateId} className="composer-site-entry">
               <span>{entry.name}</span><small>· {entry.source} · {entry.version}</small>
-              {entry.prompt === null ? <small className="composer-site-tag">未携带提示词</small> : null}
+              {entry.prompt === null
+                ? <small className="composer-site-tag">未携带提示词</small>
+                : onPickTemplate !== undefined
+                  ? <button type="button" className="text-button" aria-label={`选用目录模板 ${entry.name}`}
+                    onClick={() => onPickTemplate(entry.prompt!)}>选用模板</button>
+                  : null}
             </p>)}
           </div>)
         : <p className="composer-site-note" role="status">起步模板目录未接通（{catalog.reason}）。</p>}

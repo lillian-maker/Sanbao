@@ -4,6 +4,7 @@ import {
   prepareDesktopWriteback,
   readDesktopEditDraftDiff,
   updateDesktopEditDraft,
+  writebackDesktopEditDraft,
   type DesktopEditDraft,
   type DesktopEditDraftDiff,
   type DesktopEditDraftSlot,
@@ -91,6 +92,25 @@ export function EditDraftsSection({ slot, onChanged }: {
       } else {
         setNote(`Diff 被拒绝（${outcome.code}）——不据此断言没有差异。`)
         setDiff(null)
+      }
+    } finally { setBusy(null) }
+  }
+
+  const confirmWriteback = async (draftId: string, confirmationId: string) => {
+    if (busy !== null) return
+    setBusy(`wb:${draftId}`); setNote('')
+    try {
+      const outcome = await writebackDesktopEditDraft(draftId, confirmationId)
+      if (outcome.kind === 'written') {
+        setCard(null)
+        setNote(`已回写源文件（回执 ${outcome.receiptRef}）。`)
+        onChanged?.()
+      } else if (outcome.kind === 'not-ready') {
+        setNote(`回写端口未就绪（${outcome.code}）——未改动共享文件。`)
+      } else if (outcome.kind === 'unknown') {
+        setNote('回写结果未知（网络或超时）——请先重新读取核对源文件。')
+      } else {
+        setNote(`回写被拒绝（${outcome.code}）——未改动共享文件。`)
       }
     } finally { setBusy(null) }
   }
@@ -187,6 +207,14 @@ export function EditDraftsSection({ slot, onChanged }: {
             so there is deliberately no confirm button — a button that can only answer
             `writeback-unavailable` would dress a missing action as a present one. */}
         <p className="workspace-note" role="status">此卡只表示「尚未发生」。回写端口未接线，本版不提供回写动作，不会改动共享文件。</p>
+        <div className="edit-draft-actions">
+          <button type="button" className="text-button" aria-label="确认回写源文件" disabled={busy !== null}
+            onClick={() => { void confirmWriteback(card.target.draftId, card.confirmationId) }}>
+            {busy === `wb:${card.target.draftId}` ? '回写中…' : '确认回写源文件'}
+          </button>
+          <button type="button" className="text-button" aria-label="取消回写确认卡" disabled={busy !== null}
+            onClick={() => setCard(null)}>取消确认</button>
+        </div>
       </div>
       : null}
 

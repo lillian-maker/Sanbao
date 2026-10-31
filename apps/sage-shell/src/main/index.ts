@@ -1,7 +1,7 @@
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { EXPERT_PRESET_BUNDLES } from '../product/app/desktop/expert-skill-bundles.js'
+import { BUILTIN_SITE_TEMPLATES, EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/desktop/expert-skill-bundles.js'
 import type { DraftGate } from './draft-store.js'
 import { readSessionBindings } from './session-bindings.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'
@@ -635,15 +635,22 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const userSkillRows = extSkills.state === 'read'
         ? extSkills.items.map((s) => ({ name: s.id, description: s.displayName, source: 'user', provider: 'local', userInvocable: true, modelInvocable: true }))
         : []
-      const bundleSkillNames = [...new Set(Object.values(EXPERT_PRESET_BUNDLES).flatMap((b) => b.coreSkills))]
-      const bundleRows = bundleSkillNames.map((name) => ({ name, description: '垂类跨境电商专家核心技能', source: 'preset', provider: 'sage-overseas', userInvocable: true, modelInvocable: true }))
+      const bundleSkillNames = Object.keys(SKILL_SOP_BRIEFS)
+      const bundleRows = bundleSkillNames.map((name) => ({ name, description: SKILL_SOP_BRIEFS[name]?.summary ?? '垂类跨境电商专家核心技能', source: 'preset', provider: 'sage-overseas', userInvocable: true, modelInvocable: true }))
       const seen = new Set(userSkillRows.map((r) => r.name))
       return [...userSkillRows, ...bundleRows.filter((b) => !seen.has(b.name))]
     },
   })
   const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
     const prefix = inputSelections.carryPrefix(request.matterRef)
-    const outcome = await sessionChannel.send({ ...request, text: prefix + request.text })
+    const combined = prefix + request.text
+    const skillMatches = [...combined.matchAll(/\[\/skill:([^\]]+)\]/gu)].map((m) => m[1]!)
+    const sopLines = [...new Set(skillMatches)].flatMap((sk) => {
+      const brief = SKILL_SOP_BRIEFS[sk]
+      return brief !== undefined ? [`【技能规范 ${sk}（${brief.title}）：${brief.sop}】`] : []
+    })
+    const sopPrefix = sopLines.length > 0 ? sopLines.join('\n') + '\n' : ''
+    const outcome = await sessionChannel.send({ ...request, text: sopPrefix + combined })
     if (outcome.state === 'accepted' || outcome.state === 'deferred') inputSelections.consume(request.matterRef)
     return outcome
   }
@@ -652,7 +659,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
     now: () => new Date().toISOString(),
   })
-  const siteTemplates = createSiteTemplates({})
+  const siteTemplates = createSiteTemplates({ catalog: () => ({ entries: BUILTIN_SITE_TEMPLATES }) })
   const approvals = createApprovals({
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),

@@ -459,7 +459,7 @@ type FilesMenuState =
   | { readonly kind: 'read'; readonly entries: readonly DesktopFileCandidate[]; readonly truncated: boolean }
   | { readonly kind: 'refused'; readonly code: string }
 
-function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, navigate, onPickMode, onPickSite, onPickSkill, onPickPlugin }: {
+function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, navigate, onPickMode, onPickSite, onPickSkill, onPickPlugin, onInsertFileText }: {
   readonly notice: (message: string) => void
   readonly workspaceRoot?: string
   /** The active matter, needed by the file-reference half: a workspace path alone cannot
@@ -477,6 +477,7 @@ function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, naviga
   /** A user-invocable skill pick becomes a local composer chip; nothing is posted. */
   readonly onPickSkill: (skill: DesktopInputSkill) => void
   readonly onPickPlugin?: (plugin: DesktopInputPlugin) => void
+  readonly onInsertFileText?: (name: string, text: string) => void
 }): ReactNode {
   const [open, setOpen] = useState(false)
   // ADR-0311: the 工作区文件 submenu — real candidates from the T03 route. The local substring
@@ -580,6 +581,9 @@ function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, naviga
     try {
       const outcome = await useDesktopFileReference(reference.referenceId)
       if (outcome.kind === 'live') {
+        if (outcome.text !== null && onInsertFileText !== undefined) {
+          onInsertFileText(reference.name, outcome.text)
+        }
         setUseNote(outcome.text === null
           ? '引用仍有效，但服务未返回文本内容（该文件不是文本）。'
           : `已读取 ${String(outcome.text.length)} 个字符。`)
@@ -995,7 +999,7 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     null
   return <div className="home-composer">
     <div className="composer composer-with-context">
-      {templatesOpen && <SiteTemplatesPanel {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} />}
+      {templatesOpen && <SiteTemplatesPanel {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} onPickTemplate={(tplPrompt) => { changeDraft(draft.trim() === '' ? tplPrompt : `${draft}\n${tplPrompt}`); setTemplatesOpen(false); focusInput() }} />}
       {(mode !== null || site || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0) && <div className="composer-chips">
         {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} onRemove={() => { onClearExpert?.(); focusInput() }} />}
         {mode !== null && <ComposerModeChip mode={mode} {...(sessionPlanMode === undefined ? {} : { planMode: sessionPlanMode })} onClose={closeMode} />}
@@ -1039,7 +1043,12 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
           onPickMode={pickMode}
           onPickSite={() => { setSite(true); setTemplatesOpen(true); focusInput() }}
           onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then(() => onRefreshState?.()) } }}
-          onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then(() => onRefreshState?.()) } }} />
+          onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then(() => onRefreshState?.()) } }}
+          onInsertFileText={(fileName, fileText) => {
+            const snippet = fileText.slice(0, 1200)
+            const block = `【引用工作区文件 ${fileName}】\n${snippet}`
+            changeDraft(draft.trim() === '' ? block : `${draft}\n\n${block}`)
+          }} />
         {workspaceRoot === undefined || matterRef === undefined
           ? null
           : <button type="button" className="text-button" aria-label="附加文件"
