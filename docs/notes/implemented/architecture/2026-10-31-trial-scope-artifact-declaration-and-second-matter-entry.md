@@ -56,6 +56,10 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - 将 `src/main/index.ts` 从 1996 行压降至 1666 行、`src/main/app-service.ts` 从 1989 行压降至 1894 行，并在 `selectActiveMatter` 成功分支调用 `sessionSendReconcile.reconcile` 实现选中事项时的残留 attempt 自动对账收口。
 
+### D7 · 5 条 direct-provider-bypass 业务写路由转正受保护准入
+
+- 将 `/.sage/action-items`、`/.sage/projects`、`/.sage/edit-drafts/update`、`/.sage/plans`、`/.sage/external-link` 从 `DIRECT_PROVIDER_BYPASS_PATHS` 转入 `PROTECTED_ADMISSION_PATHS`（`direct-provider-bypass` 8→3，总 bypass 14→9，合规受保护准入 22→27），同步对齐 `ACTION_AUTHORITY_TABLE`（55 条）、Provisioning Note（77 条）与 `trial-organization-policy.template.json`（73 条）。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

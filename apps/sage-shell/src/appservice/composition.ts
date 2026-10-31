@@ -407,6 +407,18 @@ type SessionCoreProtectedEffectOperation =
   | 'session.side-chat.send'
   | 'session.side-chat.read'
   | 'session.side-chat.return'
+  | 'action-item.create'
+  | 'action-item.update'
+  | 'action-item.start'
+  | 'action-item.complete'
+  | 'project.create'
+  | 'project.assign'
+  | 'project.unassign'
+  | 'edit-drafts.update'
+  | 'plan.create'
+  | 'plan.accept'
+  | 'plan.prepare-step'
+  | 'external-link.open'
 
 async function admitSessionCoreProtectedEffect(
   options: ServiceOptions,
@@ -1700,10 +1712,38 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async openExternalLink(request: { readonly url: string }): Promise<Response> {
       const run = options.externalLinkOpen
-      const outcome: ExternalLinkOutcome = run === undefined
-        ? { state: 'refused', code: 'external-open-unavailable' }
-        : await run(request.url).catch((): ExternalLinkOutcome => ({ state: 'refused', code: 'external-open-failed' }))
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+          const outcome: ExternalLinkOutcome = await run(request.url).catch((): ExternalLinkOutcome => ({ state: 'refused', code: 'external-open-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'external-link.open',
+            candidate: { kind: 'active-session' },
+            payload: { url: request.url },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') {
+          const outcome: ExternalLinkOutcome = await run(request.url).catch((): ExternalLinkOutcome => ({ state: 'refused', code: 'external-open-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ExternalLinkOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'external-open-unavailable' } satisfies ExternalLinkOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'external-link.open',
+        { kind: 'active-session' },
+        { url: request.url },
+      )
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ExternalLinkOutcome, 200)
     },
     async search(request: { readonly query: string }): Promise<Response> {
       const run = options.search
@@ -1864,10 +1904,36 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async updateEditDraft(request: { readonly draftId: string, readonly proposedText: string }): Promise<Response> {
       const run = options.editDraftUpdate
-      const outcome: EditDraftUpdateOutcome = run === undefined
-        ? { state: 'refused', code: 'edit-draft-unavailable' }
-        : run({ ...request, caller: callerScope() })
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+          return serviceJson(run({ ...request, caller: callerScope() }), 200)
+        }
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'edit-drafts.update',
+            candidate: { kind: 'active-session' },
+            payload: { draftId: request.draftId, proposedText: request.proposedText },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') {
+          return serviceJson(run({ ...request, caller: callerScope() }), 200)
+        }
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies EditDraftUpdateOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'edit-draft-unavailable' } satisfies EditDraftUpdateOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'edit-drafts.update',
+        { kind: 'active-session' },
+        { draftId: request.draftId, proposedText: request.proposedText },
+      )
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies EditDraftUpdateOutcome, 200)
     },
     async diffEditDraft(request: { readonly draftId: string }): Promise<Response> {
       const run = options.editDraftDiff
@@ -1892,31 +1958,119 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async createActionItem(request: { readonly matterRef: string, readonly title: string, readonly note?: string }): Promise<Response> {
       const run = options.actionItemCreate
-      const outcome: ActionItemOutcome = run === undefined
-        ? { state: 'refused', code: 'action-items-unavailable' }
-        : run(request)
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'action-item.create',
+            candidate: { kind: 'matter', matterRef: request.matterRef },
+            payload: { title: request.title, ...(request.note === undefined ? {} : { note: request.note }) },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ActionItemOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'action-items-unavailable' } satisfies ActionItemOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'action-item.create',
+        { kind: 'matter', matterRef: request.matterRef },
+        { title: request.title, ...(request.note === undefined ? {} : { note: request.note }) },
+      )
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ActionItemOutcome, 200)
     },
     async updateActionItem(request: { readonly actionId: string, readonly title?: string, readonly note?: string }): Promise<Response> {
       const run = options.actionItemUpdate
-      const outcome: ActionItemOutcome = run === undefined
-        ? { state: 'refused', code: 'action-items-unavailable' }
-        : run(request)
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'action-item.update',
+            candidate: { kind: 'active-session' },
+            payload: { actionId: request.actionId },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ActionItemOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'action-items-unavailable' } satisfies ActionItemOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'action-item.update',
+        { kind: 'active-session' },
+        { actionId: request.actionId },
+      )
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ActionItemOutcome, 200)
     },
     async startActionItem(request: { readonly actionId: string }): Promise<Response> {
       const run = options.actionItemStart
-      const outcome: ActionItemOutcome = run === undefined
-        ? { state: 'refused', code: 'action-items-unavailable' }
-        : run(request)
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'action-item.start',
+            candidate: { kind: 'active-session' },
+            payload: { actionId: request.actionId },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ActionItemOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'action-items-unavailable' } satisfies ActionItemOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'action-item.start',
+        { kind: 'active-session' },
+        { actionId: request.actionId },
+      )
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ActionItemOutcome, 200)
     },
     async completeActionItem(request: { readonly actionId: string }): Promise<Response> {
       const run = options.actionItemComplete
-      const outcome: ActionItemOutcome = run === undefined
-        ? { state: 'refused', code: 'action-items-unavailable' }
-        : run(request)
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'action-item.complete',
+            candidate: { kind: 'active-session' },
+            payload: { actionId: request.actionId },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ActionItemOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'action-items-unavailable' } satisfies ActionItemOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'action-item.complete',
+        { kind: 'active-session' },
+        { actionId: request.actionId },
+      )
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ActionItemOutcome, 200)
     },
     async submitCorrection(request: { readonly matterRef: string, readonly workspaceRoot: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }): Promise<Response> {
       const admission = await admitSessionCoreProtectedEffect(
@@ -1937,24 +2091,90 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async createProject(request: { readonly name: string }): Promise<Response> {
       const run = options.projectCreate
-      const outcome: ProjectOutcome = run === undefined
-        ? { state: 'refused', code: 'projects-unavailable' }
-        : run(request)
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'project.create',
+            candidate: { kind: 'active-session' },
+            payload: { name: request.name },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ProjectOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'projects-unavailable' } satisfies ProjectOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'project.create',
+        { kind: 'active-session' },
+        { name: request.name },
+      )
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ProjectOutcome, 200)
     },
     async assignProject(request: { readonly matterRef: string, readonly projectRef: string }): Promise<Response> {
       const run = options.projectAssign
-      const outcome: ProjectOutcome = run === undefined
-        ? { state: 'refused', code: 'projects-unavailable' }
-        : run(request)
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'project.assign',
+            candidate: { kind: 'matter', matterRef: request.matterRef },
+            payload: { projectRef: request.projectRef },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ProjectOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'projects-unavailable' } satisfies ProjectOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'project.assign',
+        { kind: 'matter', matterRef: request.matterRef },
+        { projectRef: request.projectRef },
+      )
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ProjectOutcome, 200)
     },
     async unassignProject(request: { readonly matterRef: string }): Promise<Response> {
       const run = options.projectUnassign
-      const outcome: ProjectOutcome = run === undefined
-        ? { state: 'refused', code: 'projects-unavailable' }
-        : run(request)
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'project.unassign',
+            candidate: { kind: 'matter', matterRef: request.matterRef },
+            payload: {},
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies ProjectOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'projects-unavailable' } satisfies ProjectOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'project.unassign',
+        { kind: 'matter', matterRef: request.matterRef },
+        {},
+      )
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies ProjectOutcome, 200)
     },
     async archiveMatter(request: { readonly matterRef: string, readonly ground: 'completed' | 'stopped' }): Promise<Response> {
       // L1-A (ADR-0320): the route maps the dispatched receipt 1:1; the renderer's matterRef is
@@ -2089,18 +2309,90 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async createPlan(request: { readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }): Promise<Response> {
       const run = options.planCreate
-      const outcome: PlanOutcome = run === undefined ? { state: 'refused', code: 'plans-unavailable' } : run(request)
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'plan.create',
+            candidate: { kind: 'matter', matterRef: request.matterRef },
+            payload: { title: request.title, steps: request.steps },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlanOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'plans-unavailable' } satisfies PlanOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'plan.create',
+        { kind: 'matter', matterRef: request.matterRef },
+        { title: request.title, steps: request.steps },
+      )
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies PlanOutcome, 200)
     },
     async acceptPlan(request: { readonly planId: string }): Promise<Response> {
       const run = options.planAccept
-      const outcome: PlanOutcome = run === undefined ? { state: 'refused', code: 'plans-unavailable' } : run(request)
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'plan.accept',
+            candidate: { kind: 'active-session' },
+            payload: { planId: request.planId },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
+        return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlanOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', code: 'plans-unavailable' } satisfies PlanOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'plan.accept',
+        { kind: 'active-session' },
+        { planId: request.planId },
+      )
+      return serviceJson({ state: 'refused', code: protectedEffectFailureCode(admission) } satisfies PlanOutcome, 200)
     },
     async preparePlanStep(request: { readonly planId: string, readonly stepNo: number }): Promise<Response> {
       const run = options.planPrepareStep
-      const outcome: PlanStepOutcome = run === undefined ? { state: 'refused', planId: request.planId, stepNo: request.stepNo, code: 'plans-unavailable' } : run(request)
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) return serviceJson(run(request), 200)
+        const precheck = await admitSessionCorePrecheck({
+          intent: {
+            family: 'session-core',
+            requestId: randomUUID(),
+            operation: 'plan.prepare-step',
+            candidate: { kind: 'active-session' },
+            payload: { planId: request.planId, stepNo: request.stepNo },
+          },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') return serviceJson(run(request), 200)
+        return serviceJson({ state: 'refused', planId: request.planId, stepNo: request.stepNo, code: protectedEffectFailureCode(precheck) } satisfies PlanStepOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'refused', planId: request.planId, stepNo: request.stepNo, code: 'plans-unavailable' } satisfies PlanStepOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(
+        options,
+        'plan.prepare-step',
+        { kind: 'active-session' },
+        { planId: request.planId, stepNo: request.stepNo },
+      )
+      return serviceJson({ state: 'refused', planId: request.planId, stepNo: request.stepNo, code: protectedEffectFailureCode(admission) } satisfies PlanStepOutcome, 200)
     },
     async executePlanStep(request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }): Promise<Response> {
       const run = options.planExecuteStep

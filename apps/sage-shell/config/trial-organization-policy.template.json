@@ -438,6 +438,90 @@
       "actionScope": "session.correction",
       "effectClass": "external-write",
       "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "action-item.create",
+      "actionScope": "action-item",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "action-item.update",
+      "actionScope": "action-item",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "action-item.start",
+      "actionScope": "action-item",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "action-item.complete",
+      "actionScope": "action-item",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "project.create",
+      "actionScope": "project",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "project.assign",
+      "actionScope": "project",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "project.unassign",
+      "actionScope": "project",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "edit-drafts.update",
+      "actionScope": "edit-drafts",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "plan.create",
+      "actionScope": "plan",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "plan.accept",
+      "actionScope": "plan",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "plan.prepare-step",
+      "actionScope": "plan",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "external-link.open",
+      "actionScope": "external-link",
+      "effectClass": "local-write",
+      "requiresDecision": false
     }
   ]
 }

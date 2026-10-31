@@ -15432,6 +15432,14 @@
             "main/index.ts and main/app-service.ts must remain strictly under 2000 lines per matter-rehydrate-port.spec.ts",
             "selecting an active matter triggers best-effort sessionSendReconcile without blocking context selection"
           ]
+        },
+        {
+          "id": "D7",
+          "text": "将 /.sage/action-items、/.sage/projects、/.sage/edit-drafts/update、/.sage/plans、/.sage/external-link 五条业务写路由从 direct-provider-bypass 转正为 protected-effect-admission-unavailable-first，注册 12 个 local-write operation（授权表 55 条、Note 77 条、trial 模板 73 条，direct-provider-bypass 8->3 条）。",
+          "constraints": [
+            "DIRECT_PROVIDER_BYPASS_PATHS retains only workspace/adopt, workspace/mutate, and attachments/pick",
+            "all 27 compliant protected-effect routes require protectedAdmission.actual === true"
+          ]
         }
       ]
     }

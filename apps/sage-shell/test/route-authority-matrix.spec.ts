@@ -88,7 +88,7 @@ describe('route authority truth matrix', () => {
     ])
   })
 
-  it('records two runCommand routes, twenty-three admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 14 remaining bypasses', () => {
+  it('records two runCommand routes, twenty-eight admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 9 remaining bypasses', () => {
     const protectedRoutes = matrix.routes.filter((route) => route.classification === 'protected-effect')
     const throughRunCommand = protectedRoutes.filter((route) => route.runCommand.actual)
     const throughProtectedAdmission = protectedRoutes.filter((route) => route.protectedAdmission?.actual === true)
@@ -97,6 +97,7 @@ describe('route authority truth matrix', () => {
     expect(throughRunCommand.map((route) => route.path).sort()).toEqual(['/.sage/actions', '/.sage/draft/convert'])
     expect(throughRunCommand.every((route) => route.currentAuthority.status === 'compliant')).toBe(true)
     expect(throughProtectedAdmission.map((route) => route.path).sort()).toEqual([
+      '/.sage/action-items',
       '/.sage/attachments/cancel',
       '/.sage/attachments/upload',
       '/.sage/corrections',
@@ -108,10 +109,14 @@ describe('route authority truth matrix', () => {
       '/.sage/draft/prepare-confirm',
       '/.sage/draft/reconcile',
       '/.sage/draft/update',
+      '/.sage/edit-drafts/update',
+      '/.sage/external-link',
       // L1-A/L1-B (ADR-0320/0321): the matter-governance family's admitted routes.
       '/.sage/matter-admin',
       '/.sage/matter-groups',
       '/.sage/matter/link',
+      '/.sage/plans',
+      '/.sage/projects',
       '/.sage/session/approval-answer',
       '/.sage/session/approval-withdraw',
       '/.sage/session/clarification-answer',
@@ -161,9 +166,9 @@ describe('route authority truth matrix', () => {
       !route.runCommand.required
       && route.contextSelection?.required === true
       && route.currentAuthority.mode === 'active-context-selection-unavailable-first')).toBe(true)
-    expect(bypasses).toHaveLength(14)
+    expect(bypasses).toHaveLength(9)
     expect(bypasses.every((route) => route.runCommand.required && route.currentAuthority.status === 'violation')).toBe(true)
-    expect(bypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')).toHaveLength(8)
+    expect(bypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')).toHaveLength(3)
     expect(matrix.routes.find((route) => route.path === '/.sage/edit-drafts/create')).toMatchObject({
       sourceReadAdmission: { required: true, actual: true },
       currentAuthority: { status: 'violation', mode: 'protected-effect-source-read-admitted' },

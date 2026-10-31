@@ -1030,6 +1030,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     actionConfirmations,
   }
 
+  // Ticket 013: one in-process reference store
   const fileReferences = createFileReferences((endpoint, payload) => host.bridgeCall(endpoint, payload), {
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
