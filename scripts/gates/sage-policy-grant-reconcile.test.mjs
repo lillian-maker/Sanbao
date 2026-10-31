@@ -3,12 +3,13 @@ import { readFileSync } from 'node:fs'
 import test from 'node:test'
 import { join } from 'node:path'
 import { execFileSync } from 'node:child_process'
-import { NOTE_REL_PATH, READ_OPERATIONS_REL_PATH, TABLE_REL_PATH, reconcile } from './sage-policy-grant-reconcile.mjs'
+import { NOTE_REL_PATH, READ_OPERATIONS_REL_PATH, TABLE_REL_PATH, TRIAL_TEMPLATE_REL_PATH, reconcile } from './sage-policy-grant-reconcile.mjs'
 
 const repoRoot = execFileSync('git', ['rev-parse', '--show-toplevel'], { encoding: 'utf8' }).trim()
 const tableText = readFileSync(join(repoRoot, TABLE_REL_PATH), 'utf8')
 const noteText = readFileSync(join(repoRoot, NOTE_REL_PATH), 'utf8')
 const readOperationsText = readFileSync(join(repoRoot, READ_OPERATIONS_REL_PATH), 'utf8')
+const trialTemplateText = readFileSync(join(repoRoot, TRIAL_TEMPLATE_REL_PATH), 'utf8')
 
 /**
  * Negatives mutate the SAMPLE STRUCTURALLY, not by string surgery.
@@ -136,4 +137,25 @@ test('an empty authority table fails closed', () => {
   const result = reconcile({ tableText: '// no table', noteText, readOperationsText })
   assert.equal(result.passed, false)
   assert.equal(result.counts.table, 0)
+})
+
+/** (9) The shipped trial template reconciles with the table (42 in-table + 19 read = 61) and catches drift. */
+test('the shipped trial template reconciles at 42 + 19 and catches missing or forbidden grants', () => {
+  const pass = reconcile({ tableText, noteText, readOperationsText, trialTemplateText })
+  assert.equal(pass.passed, true, JSON.stringify(pass.violations))
+
+  const parsed = JSON.parse(trialTemplateText)
+  assert.equal(parsed.grants.length, 61)
+
+  const dropped = structuredClone(parsed)
+  dropped.grants = dropped.grants.filter((g) => g.operation !== 'session.stop')
+  const failDropped = reconcile({ tableText, noteText, readOperationsText, trialTemplateText: JSON.stringify(dropped) })
+  assert.equal(failDropped.passed, false)
+  assert.ok(failDropped.violations.some((v) => v.includes('session.stop')))
+
+  const withWithheld = structuredClone(parsed)
+  withWithheld.grants.push({ roleRef: 'role:owner', operation: 'start-attempt', actionScope: 'shopify.orders.read', effectClass: 'external-read', requiresDecision: true })
+  const failWithheld = reconcile({ tableText, noteText, readOperationsText, trialTemplateText: JSON.stringify(withWithheld) })
+  assert.equal(failWithheld.passed, false)
+  assert.ok(failWithheld.violations.some((v) => v.includes('start-attempt')))
 })

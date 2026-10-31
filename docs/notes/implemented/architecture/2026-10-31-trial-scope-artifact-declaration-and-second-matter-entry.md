@@ -1,0 +1,82 @@
+---
+title: 试用范围改由产物声明授予，以及第二个事项的创建入口
+doc_type: architecture
+module: sage-shell
+topic: trial-scope-artifact-declaration
+status: stable
+created: 2026-10-31
+updated: 2026-10-31
+owner: self
+source: human+ai
+---
+
+# 试用范围改由产物声明授予，以及第二个事项的创建入口
+
+- 日期：2026-10-31
+- 决策：[ADR-0429](../../../adr/ADR-0429.md)
+- 相关：[ADR-0371](../../../adr/ADR-0371.md)、[ADR-0374](../../../adr/ADR-0374.md)
+
+## Problem
+
+在打包产物 `packaging-sage/staging/Sage.app` 上用干净环境启动（只有 `HOME`/`PATH`/`TMPDIR`/`SAGE_ROOT`，等价 Finder 双击），观测到：
+
+1. `/.sage/state` 返回 `identity-refresh-unavailable`，`/.sage/bootstrap` 的 `auth.status` 是 `signed-out`。
+2. 数据根下不生成 `trial-organization-policy.json`，也不生成 `trial-root.json`。
+3. 知识库页显示「知识库服务未接通（knowledge-store-unavailable）」，站点/扩展同类的 not-wired 文案可达。
+
+根因是 `resolveTrialScope` 的第一行判定：
+
+```ts
+if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
+```
+
+环境变量缺失即 `off`，判定在读取产物声明之前返回。双击启动不提供任何 `SAGE_*` 变量，因此每一份出货件都以 `off` 启动：没有试用 policy，没有会话，所有受保护效果停在 `policy-provider-unavailable` 或 `identity-unavailable`。
+
+这与该 seam 自己的 ADR 相反。ADR-0371 D1 原文：
+
+> 「打包态必须由**产物标记作主判据**，环境变量只能**否决**、不能**授予**。」
+
+实现把授予权放在了环境变量上。同一份 ADR 的判据表要求「打包 + 元数据 `product.trialBuild === true` → 生效」，不要求 `SAGE_TRIAL_BUILD`。
+
+第二个独立缺陷在同一轮审计中确认：`page.tsx` 的「＋ 新建事项」按钮只在 `matterList.items.length === 0` 的分支渲染。用户一旦拥有任一件事项（含已归档），名册分支不再提供创建入口，`setNewMatterOpen(true)` 全仓只剩这一个调用点。后端 `createMatterCustody` 没有「只允许第一个事项」的判定——限制完全来自渲染分支。
+
+## Decision
+
+1. **`resolveTrialScope` 的授予判据改为产物声明。** 未打包构建保持「`SAGE_TRIAL_MODE=1` 即生效」（无产物可读，开发者就是操作员）。打包构建由 `product.trialBuild` 授予；环境变量只能否决——生产产物带有 `SAGE_TRIAL_MODE=1` 时返回 `refused`，不是 `off`，让矛盾显形而不是静默降级。
+2. **删除 `production-build-with-trial-mode` 这个 reason。** 它在旧判定里表示「产物有 trial 标记但没设 `SAGE_TRIAL_BUILD`」。新判定下这个状态就是正常的试用启动，保留它会把正常启动报告成拒绝。
+3. **`TRIAL_BUILD_ENV` 常量随之删除。** 它是旧判定的唯一消费者，判定改完后成为零使用孤儿。
+4. **事项名册分支渲染创建入口。** 创建按钮从「空态专属」改为「名册区域的兄弟节点」，与列表并列；空态文案保持不变。列表本身仍只在有事项时渲染。
+
+### D5 · 事项治理、计划生命周期、批量管理、草案续编、运行日志与 Trial 61 项门禁对账
+
+- 在 `scripts/gates/sage-policy-grant-reconcile.mjs` 增加对 `trial-organization-policy.template.json` 61 条 grant（42 表内 + 19 读取）的集合对账，并将 `/.sage/matter-admin` 的 `rename` 从 `unsupportedOperations` 移除。
+- 在 `DesktopPage` 打通行动项（create/update/start/complete）、项目归属（create/assign/unassign）、计划接受与步骤确认卡准备、批量事项归档/恢复、设备草案续编、文件引用生成修改稿、工作区排序与运行日志分页读取，并在 `desktop-live-check.mjs` 增加打包 `trialBuild` 自动登录与 `attempt-status` 终态无挂起断言。
+
+## Alternatives considered
+
+- **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。
+- **保留环境变量要求，改为在生产路径供给 `organization-policy.json`。** 未采纳作为本轮改动：仓库里没有任何生产写该文件的代码，新增供给流程需要 IdP 与策略来源的契约，属于公开上线门槛级别的独立立项，不是本轮可验证的最小改动。
+- **放开 trial 模板缺失的 9 条 grant。** 首轮实施时补入后回退——`docs/notes/implemented/architecture/2026-10-18-trial-identity-and-policy-seam.md` 记录「用户在本会话显式选定『最小集』」并逐条列出未授予项，`test/trial-mode.spec.ts` 把它固化为断言，属 owner 决策。**随后 user 于 2026-10-31 明确授权「放开这 9 条」**，故本轮实施：模板 52→61 条，字段逐条对齐 `action-authority-table.ts`。`start-attempt` 仍不授予（`actionScope` 为 `shopify.orders.read`、`effectClass` 为 `external-read`，legacy 夹具动作）。
+- **把 `start-attempt` 一并补进 trial 模板。** 未采纳：它的 `actionScope` 是 `shopify.orders.read`、`effectClass` 是 `external-read`，是 legacy 夹具动作，不属于试用闭环。
+
+## Consequences
+
+- 双击出货件即进入试用模式：`auth.signed-in`、`modelConfig.writable=true`、`knowledge`/`collaboration`/`matterLinks` 均为 `read`。实测证据见下。
+- **生产边界比改动前更强。** 声明写在 `sage-build.json` 内，落在 codesign 覆盖范围内，是真正的产物属性；改动前环境变量在授予，任何人都能用两个变量把生产包变成试用实例。改动后编译产物实测：生产包 + 无 env → `off`；生产包 + env 强塞 → `refused`；元数据读不到 → `refused`；试用包 + 无 env → `active`。
+- 风险与后续：`product.json` 的 `trialBuild` 现在是唯一的授予开关。出正式生产包时必须为 `false`。`packaging-sage/scripts/lib.mjs` 的注释已声明该标记是显式开关、不由 `distribution` 推导，因此本轮不新增「标记与 distribution 自洽」的门禁——那是未请求的改动；需要时单独立项。
+- 依据本轮审计，`179/179 Host` 与「零阻塞」两个对外读数不成立：`hostIntegration` 真实为 verified 37 / N-A 142，37 份证据全部 `provesCurrentHead=false`。本轮不修改台账，只记录该事实。
+
+## 验证
+
+- `npx tsc --noEmit` → exit 0。
+- `node scripts/test.mjs run test/trial-mode.spec.ts` → 59 passed。
+- `node scripts/test.mjs run test/product-app/desktop-page.spec.tsx` → 72 passed（含新增的「有事项后仍能新建」回归）。
+- `node scripts/test.mjs run`（全量）→ 284 files / 3088 passed / 1 skipped。
+- `pnpm run gate`（scope=sage, mode=quick）→ 51/51 通过，exit 0。
+- 打包产物验证：把新 `lib/main/trial-mode.js` 装入 `staging/Sage.app` 副本，零 `SAGE_*` 变量启动，日志出现 `trial mode active (trial-build)`，数据根生成 `trial-organization-policy.json` 与 `trial-root.json`，CDP 读到 `auth: signed-in / 本地操作员（试用）`，UI 顶部显示「已登录」。
+
+## 未覆盖
+
+- 真实模型回合未在本轮跑通：环境无 `DEEPSEEK_API_KEY`。发送按钮当前显示「发送尚未接通」，其前置是 active matter context 与默认 workspace link，与试用身份无关。
+- 未重新出 DMG。`staging` 的 `sage-build.json` 仍记录旧 commit，本轮改动未提交，重新打包会留下 `worktreeClean:false` 的记录。
+- 未逐条复核其余 227 行台账，只依据本轮审计的抽样与统计。

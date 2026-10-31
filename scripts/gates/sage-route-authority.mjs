@@ -227,7 +227,6 @@ const AUTH_LIFECYCLE_PATHS = new Set([
 const MIXED_POLICY = new Map([
   ['/.sage/feedback', { policyProfile: 'mixed-read-unsupported', unsupportedOperations: ['submit'] }],
   ['/.sage/edit-drafts/writeback', { policyProfile: 'unsupported-operation', unsupportedOperations: ['writeback'] }],
-  ['/.sage/matter-admin', { policyProfile: 'mixed-protected-unsupported', unsupportedOperations: ['rename'] }],
   ['/.sage/plans', { policyProfile: 'mixed-protected-prepare-unsupported', unsupportedOperations: ['execute-step'] }],
 ])
 

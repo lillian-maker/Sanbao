@@ -32,7 +32,7 @@ async function post(body: Record<string, unknown>): Promise<MatterAdminActionRes
     const result: unknown = await response.json()
     if (!isRecord(result)) return { ok: false, code: 'matter-admin-failed' }
     const code = typeof result.code === 'string' && result.code !== '' ? result.code : null
-    return { ok: result.state === 'ok' || result.state === 'renamed', code }
+    return { ok: result.state === 'ok' || result.state === 'renamed' || result.state === 'settled', code }
   } catch {
     return { ok: false, code: 'matter-admin-failed' }
   }
@@ -46,3 +46,15 @@ export const restoreDesktopMatter = (matterRef: string): Promise<MatterAdminActi
 
 export const renameDesktopMatter = (matterRef: string, title: string): Promise<MatterAdminActionResult> =>
   post({ action: 'rename', matterRef, title })
+
+export const batchDesktopMatters = (
+  operation: 'archive' | 'restore',
+  targets: readonly string[],
+  ground?: 'completed' | 'stopped',
+): Promise<MatterAdminActionResult> =>
+  post({
+    action: 'batch',
+    operation,
+    targets,
+    ...(operation === 'archive' ? { ground: ground ?? 'completed' } : {}),
+  })

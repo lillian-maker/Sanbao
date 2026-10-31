@@ -92,13 +92,27 @@ type Step =
   | { readonly kind: 'unknown', readonly draftId: string, readonly correlation: string }
   | { readonly kind: 'done', readonly matterRef: string }
 
+export interface NewMatterInitialDraft {
+  readonly draftId: string
+  readonly goal: string
+  readonly deliverable?: string
+  readonly responsibility?: string
+  readonly projectRef?: string
+}
+
 export interface NewMatterPanelProps {
+  readonly initialDraft?: NewMatterInitialDraft
   readonly onCreated: (matterRef: string) => void
   readonly onCancel: () => void
 }
 
-export function NewMatterPanel({ onCreated, onCancel }: NewMatterPanelProps): ReactNode {
-  const [fields, setFields] = useState<Fields>(EMPTY_FIELDS)
+export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterPanelProps): ReactNode {
+  const [fields, setFields] = useState<Fields>(() => initialDraft === undefined ? EMPTY_FIELDS : {
+    goal: initialDraft.goal,
+    deliverable: initialDraft.deliverable ?? '',
+    responsibility: initialDraft.responsibility ?? '',
+    projectRef: initialDraft.projectRef ?? '',
+  })
   const [step, setStep] = useState<Step>({ kind: 'form' })
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
@@ -117,16 +131,19 @@ export function NewMatterPanel({ onCreated, onCancel }: NewMatterPanelProps): Re
     setBusy(true)
     setNote('')
     try {
-      const created = await post(PATHS.create, { rawInput: fields.goal })
-      if (isRecord(created) && created.state === 'locked') {
-        fail('locked')
-        return
-      }
-      const draftId = draftIdOf(created)
+      let draftId = initialDraft?.draftId ?? null
       if (draftId === null) {
-        const failure = failureOf(created, 'draft-create-unavailable')
-        fail(failure.code, failure.stage)
-        return
+        const created = await post(PATHS.create, { rawInput: fields.goal })
+        if (isRecord(created) && created.state === 'locked') {
+          fail('locked')
+          return
+        }
+        draftId = draftIdOf(created)
+        if (draftId === null) {
+          const failure = failureOf(created, 'draft-create-unavailable')
+          fail(failure.code, failure.stage)
+          return
+        }
       }
       const updated = await post(PATHS.update, {
         draftId,

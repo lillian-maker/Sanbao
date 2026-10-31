@@ -13,7 +13,8 @@ import { createSettingsController } from './settings-controller.js'
 import { createExtensionsController, type ExtensionsController, type ExtensionsControllerSnapshot } from './extensions-controller.js'
 import { ModelSelector, selectionLabel } from './model-selector.js'
 import type { ModelRoutesController } from './model-routes.js'
-import { archiveDesktopMatter, renameDesktopMatter, restoreDesktopMatter, type MatterAdminActionResult } from './matter-admin-actions.js'
+import { archiveDesktopMatter, batchDesktopMatters, renameDesktopMatter, restoreDesktopMatter, type MatterAdminActionResult } from './matter-admin-actions.js'
+import { MatterGovernancePanel } from './matter-governance.js'
 import { assignDesktopMatterGroup, createDesktopMatterGroup, removeDesktopMatterGroup, renameDesktopMatterGroup, type MatterGroupsActionResult } from './matter-groups-actions.js'
 import { describeControlRefusal } from './session-controls.js'
 import { DesktopSettingsView } from './settings-view.js'
@@ -36,11 +37,13 @@ import { DesktopSessionView, TurnProcessFooter } from './session-view.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
 import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
 import { readDesktopTerminal } from './terminal.js'
-import { observeDesktopArtifacts, type DesktopObserveOutcome } from './run-log.js'
+import { observeDesktopArtifacts, readDesktopRunLog, type DesktopObserveOutcome, type DesktopRunLogOutcome } from './run-log.js'
 import { openDesktopExternalLink } from './governance.js'
-import { createDesktopPlan, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
+import { acceptDesktopPlan, createDesktopPlan, prepareDesktopPlanStep, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
 import { mutateDesktopWorkspace } from './workspace-mutations.js'
 import { EditDraftsSection } from './edit-drafts-view.js'
+import { createDesktopEditDraft } from './edit-drafts.js'
+import type { NewMatterInitialDraft } from './new-matter.js'
 import {
   cancelDesktopAttachment,
   pickDesktopAttachments,
@@ -204,6 +207,7 @@ function DraftSection({ drafts, onChanged }: {
 }): ReactNode {
   const [busy, setBusy] = useState<string | null>(null)
   const [note, setNote] = useState('')
+  const [resumingDraft, setResumingDraft] = useState<NewMatterInitialDraft | null>(null)
   const cancel = async (draftId: string) => {
     if (busy !== null) return
     setBusy(draftId); setNote('')
@@ -249,8 +253,25 @@ function DraftSection({ drafts, onChanged }: {
               {busy === draft.draftId ? '取消中…' : '取消未提交的确认'}
             </button>
             : null}
+          {draft.status === 'editing' && draft.attempt?.state !== 'dispatching' && draft.attempt?.state !== 'unknown'
+            ? <button type="button" className="text-button" aria-label={`继续编辑草案 ${draft.draftId}`}
+              disabled={busy !== null}
+              onClick={() => setResumingDraft({
+                draftId: draft.draftId,
+                goal: draft.goal,
+                ...(draft.deliverable === undefined ? {} : { deliverable: draft.deliverable }),
+                ...(draft.responsibility === undefined ? {} : { responsibility: draft.responsibility }),
+                ...(draft.projectRef === undefined ? {} : { projectRef: draft.projectRef }),
+              })}>继续编辑</button>
+            : null}
         </li>)}
       </ul>}
+    {resumingDraft !== null
+      ? <NewMatterPanel
+        initialDraft={resumingDraft}
+        onCreated={() => { setResumingDraft(null); onChanged?.() }}
+        onCancel={() => setResumingDraft(null)} />
+      : null}
     {note !== '' ? <p className="workspace-note" role="status">{note}</p> : null}
   </section>
 }
@@ -282,6 +303,9 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
   const autoSetup = useRef(new Set<string>())
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
+  const [batchTargets, setBatchTargets] = useState<readonly string[]>([])
+  const [batchBusy, setBatchBusy] = useState(false)
+  const [batchNote, setBatchNote] = useState('')
   // P1 follow-up: when exactly one candidate exists, both link selects prefill themselves —
   // the user confirms with one click instead of picking from two dropdowns. The explicit
   // `prefillWorkspaceId` prop (adopt outcome, home chip) always wins, and a just-created
@@ -307,7 +331,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
   // P1-T21: every hook in this component must run on every render. The read-state fields are
   // therefore read before the early returns, so the auto-bind effect below stays unconditional.
   const read = state.kind === 'read' ? state : undefined
-  const { matterList, matterAdmin, matterGroups, matterLinks, workspaces, activeContext } = read ?? {}
+  const { matterList, matterAdmin, matterGroups, matterLinks, workspaces, activeContext, actionItems, projects } = read ?? {}
   // P1-T3: immediately after creation, bind the one available workspace automatically. With zero
   // or several workspaces the choice is the user's; the row is prefilled and the note says why.
   useEffect(() => {
@@ -336,7 +360,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
     void linkAndSelect(created, workspaceRef).then((ok) => { if (ok) setCreatedMatterRef(null) })
   }, [createdMatterRef, workspaces, activeContext, linkBusy])
   if (read === undefined) return null
-  if (matterList === undefined && matterAdmin === undefined && matterGroups === undefined) return null
+  if (matterList === undefined && matterAdmin === undefined && matterGroups === undefined && actionItems === undefined && projects === undefined) return null
   const linkCandidates = matterList?.state === 'read'
     ? matterList.items.filter((item) => item.lifecycle === 'active' && item.matterRef !== null
       && item.matterRef !== '' && item.matterRef.trim() === item.matterRef)
@@ -361,6 +385,16 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
       setGroupsBusy(false)
       setRenamingGroupId(null)
       setRenameDraft('')
+      refresh?.()
+    })
+  }
+  const runBatchAdmin = (action: () => Promise<MatterAdminActionResult>, done: string): void => {
+    if (batchBusy) return
+    setBatchBusy(true)
+    void action().then((result) => {
+      setBatchNote(result.ok ? done : describeControlRefusal(result.code) ?? `未受理（${result.code ?? 'unknown'}）。`)
+      setBatchBusy(false)
+      if (result.ok) setBatchTargets([])
       refresh?.()
     })
   }
@@ -411,6 +445,15 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
             <button type="button" className="text-button" aria-label="新建事项"
               disabled={refresh === undefined} onClick={() => setNewMatterOpen(true)}>＋ 新建事项</button>
           </div>
+          : <div className="workspace-note" role="status">
+            {/* Once a matter exists the roster branch used to carry no creation entry, so the
+                only reachable creation path was the empty roster: a user with one matter could
+                never make a second one. The entry stays a sibling of the list, not a list item. */}
+            <button type="button" className="text-button" aria-label="新建事项"
+              disabled={refresh === undefined} onClick={() => setNewMatterOpen(true)}>＋ 新建事项</button>
+          </div>}
+        {matterList.items.length === 0
+          ? null
           : <ul className="workspace-list" aria-label="事项列表">{matterList.items.map(item => <li key={item.itemId} className="matter-row" data-matter-partition={item.partition}>
             <strong>{item.title}</strong>
             <span className="control-item-badge">{item.partition === 'action' ? '待我处理' : item.partition === 'in-progress' ? '进行中' : '验收'}</span>
@@ -471,7 +514,40 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
               <strong>{entry.matterRef}</strong>
               <span className="control-item-badge">{entry.ground === 'completed' ? '已完成归档' : '已停止归档'}</span>
               <small>{entry.archivedAt}</small>
+              {refresh !== undefined
+                ? <button type="button" className="text-button" aria-label={`恢复已归档事项 ${entry.matterRef}`} disabled={batchBusy}
+                  onClick={() => runBatchAdmin(() => restoreDesktopMatter(entry.matterRef), `已提交恢复 ${entry.matterRef}（以服务回读为准）。`)}>恢复此项</button>
+                : null}
             </li>)}</ul>}
+          {refresh !== undefined && (linkCandidates.length > 0 || matterAdmin.entries.length > 0)
+            ? <div className="matter-admin-actions" aria-label="事项批量管理">
+              <ul className="workspace-list" aria-label="批量候选事项">
+                {[
+                  ...linkCandidates.map((c) => ({ ref: c.matterRef!, label: `${c.title}（活动）` })),
+                  ...matterAdmin.entries.map((e) => ({ ref: e.matterRef, label: `${e.matterRef}（已归档）` })),
+                ].map((item) => {
+                  const picked = batchTargets.includes(item.ref)
+                  return <li key={item.ref} className="matter-row">
+                    <button type="button" className="text-button" aria-label={`${picked ? '取消勾选批量事项' : '勾选批量事项'} ${item.ref}`}
+                      aria-pressed={picked} disabled={batchBusy}
+                      onClick={() => setBatchTargets(picked ? batchTargets.filter((r) => r !== item.ref) : [...batchTargets, item.ref].slice(0, 32))}>
+                      {picked ? `已选：${item.label}` : item.label}
+                    </button>
+                  </li>
+                })}
+              </ul>
+              <button type="button" className="text-button" aria-label="批量归档所选事项（已完成）"
+                disabled={batchBusy || batchTargets.length === 0}
+                onClick={() => runBatchAdmin(() => batchDesktopMatters('archive', batchTargets, 'completed'), '批量归档（已完成）已提交（以服务回读为准）。')}>批量归档（已完成）</button>
+              <button type="button" className="text-button" aria-label="批量归档所选事项（已停止）"
+                disabled={batchBusy || batchTargets.length === 0}
+                onClick={() => runBatchAdmin(() => batchDesktopMatters('archive', batchTargets, 'stopped'), '批量归档（已停止）已提交（以服务回读为准）。')}>批量归档（已停止）</button>
+              <button type="button" className="text-button" aria-label="批量恢复所选事项"
+                disabled={batchBusy || batchTargets.length === 0}
+                onClick={() => runBatchAdmin(() => batchDesktopMatters('restore', batchTargets), '批量恢复已提交（以服务回读为准）。')}>批量恢复所选</button>
+              {batchNote !== '' ? <p className="workspace-note" role="status">{batchNote}</p> : null}
+            </div>
+            : null}
           {matterAdmin.rename === null ? null
             : <p className="control-note">{`最近重命名：${matterAdmin.rename.requested} → ${matterAdmin.rename.effective}（以服务回读为准）`}</p>}
           {matterAdmin.batch === null ? null
@@ -515,7 +591,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
                     disabled={groupsBusy}
                     onClick={() => runGroup(() => removeDesktopMatterGroup(group.groupId), '分组移除已提交（以服务回读为准）。')}>移除</button>
                   <button type="button" className="text-button" aria-label={`管理成员 ${group.name}`}
-                    disabled={groupsBusy || memberCandidates.length === 0}
+                    disabled={groupsBusy || (memberCandidates.length === 0 && (group.memberIds?.length ?? 0) === 0)}
                     onClick={() => {
                       // Toggling closed clears the picks: a stale selection under a different
                       // group name is how a bulk write lands on the wrong roster.
@@ -524,6 +600,16 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
                     }}>{memberGroupId === group.groupId ? '收起成员' : '管理成员'}</button>
                 </>}
               {memberGroupId === group.groupId ? <div className="matter-admin-actions" aria-label={`成员选择 ${group.name}`}>
+                {group.memberIds !== undefined && group.memberIds.length > 0
+                  ? <ul className="workspace-list" aria-label={`现有成员 ${group.name}`}>
+                    {group.memberIds.map((memberRef) => <li key={memberRef} className="matter-row">
+                      <span>成员：{memberRef}</span>
+                      <button type="button" className="text-button" aria-label={`从 ${group.name} 移出成员 ${memberRef}`}
+                        disabled={groupsBusy}
+                        onClick={() => runGroup(() => assignDesktopMatterGroup(group.groupId, 'remove', [memberRef]), `已提交移出成员 ${memberRef}（以服务回读为准）。`)}>移出此项</button>
+                    </li>)}
+                  </ul>
+                  : null}
                 {memberCandidates.length === 0
                   ? <p className="control-note" role="status">当前没有可加入的事项（需要已存在且处于活动状态的事项）。</p>
                   : <ul className="workspace-list" aria-label={`可选事项 ${group.name}`}>
@@ -584,6 +670,11 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
           <p className="control-note" role="status">{GROUPS_UNWIRED_NOTE}</p>
         </div>
       </details>)}
+    <MatterGovernancePanel
+      {...(currentMatterRef === undefined ? {} : { matterRef: currentMatterRef })}
+      {...(actionItems === undefined ? {} : { actionItems })}
+      {...(projects === undefined ? {} : { projects })}
+      {...(refresh === undefined ? {} : { onChanged: refresh })} />
   </section>
 }
 
@@ -656,6 +747,22 @@ function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefillWorks
       }
     } finally { setMutating(null) }
   }
+  const reorderWorkspace = async (workspaceId: string, beforeWorkspaceId: string | null) => {
+    if (mutating !== null) return
+    setMutating(workspaceId); setMutateNote('')
+    try {
+      const outcome = await mutateDesktopWorkspace({ kind: 'reorder', workspaceId, beforeWorkspaceId })
+      if (outcome.state === 'settled') {
+        setMutateNote('已调整工作区顺序；列表以下一次读取为准。')
+        retry()
+      } else if (outcome.state === 'unknown') {
+        setMutateNote('排序未完成（网络或超时）——列表保持原样，正在重新读取。')
+        retry()
+      } else {
+        setMutateNote(`排序被拒绝（${outcome.code}）——列表未改变。`)
+      }
+    } finally { setMutating(null) }
+  }
   const startAdopt = () => {
     if (adoptBusy) return
     setAdoptBusy(true)
@@ -696,7 +803,7 @@ function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefillWorks
       body = rows.length === 0
         ? <p className="workspace-note" role="status">暂无已接入工作区。</p>
         : <ul className="workspace-list" aria-label="已接入工作区列表">
-          {rows.map(entry => <li key={entry.workspaceId} className="workspace-entry"
+          {rows.map((entry, idx) => <li key={entry.workspaceId} className="workspace-entry"
             {...(canPrefill
               ? {
                 role: 'button',
@@ -712,6 +819,16 @@ function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefillWorks
               }
               : {})}>
             <strong>{entry.title}</strong><span>{entry.path}</span><small>{`会话数 ${entry.sessionCount}`}</small>
+            {idx > 0
+              ? <button type="button" className="text-button" aria-label={`上移工作区 ${entry.title}`}
+                disabled={mutating !== null}
+                onClick={(e) => { e.stopPropagation(); void reorderWorkspace(entry.workspaceId, rows[idx - 1]!.workspaceId) }}>上移</button>
+              : null}
+            {idx < rows.length - 1
+              ? <button type="button" className="text-button" aria-label={`下移工作区 ${entry.title}`}
+                disabled={mutating !== null}
+                onClick={(e) => { e.stopPropagation(); void reorderWorkspace(entry.workspaceId, rows[idx + 2]?.workspaceId ?? null) }}>下移</button>
+              : null}
             <button type="button" className="text-button" aria-label={`重命名工作区 ${entry.title}`}
               disabled={mutating !== null} onClick={() => { setRenaming(entry.workspaceId); setRenameText(entry.title) }}>重命名</button>
             <button type="button" className="text-button" aria-label={`移除登记 ${entry.title}`}
@@ -1034,9 +1151,11 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
  * receives an executor, so every call answers `step-execution-unavailable`. Rendering a button
  * that can only fail would be a dead control wearing an action's clothes.
  */
-function PlanWritePanel({ matterRef, onChanged }: {
+function PlanWritePanel({ matterRef, plans, onChanged, onPrepareStep }: {
   readonly matterRef?: string
+  readonly plans?: DesktopPlans | null
   readonly onChanged?: () => void
+  readonly onPrepareStep?: (planId: string, stepNo: number) => Promise<DesktopPlanStepOutcome>
 }): ReactNode {
   const [title, setTitle] = useState('')
   const [steps, setSteps] = useState('')
@@ -1074,6 +1193,51 @@ function PlanWritePanel({ matterRef, onChanged }: {
       <button type="button" className="text-button" aria-label="形成方案" disabled={busy || matterRef === undefined}
         onClick={submit}>{busy ? '提交中…' : '形成方案'}</button>
     </div>
+    {plans !== undefined && plans !== null && plans.state === 'read' && plans.plans.length > 0
+      ? <div className="plan-lifecycle" aria-label="计划方案操作">
+        {plans.plans.map((plan) => <div key={plan.planId} className="plan-lifecycle-item" aria-label={`计划操作 ${plan.planId}`}>
+          <strong>{plan.title}（{plan.state === 'accepted' ? '已接受' : '草稿'}）</strong>
+          {plan.state === 'draft'
+            ? <button type="button" className="text-button" aria-label={`接受方案 ${plan.planId}`} disabled={busy}
+              onClick={() => {
+                if (busy) return
+                setBusy(true); setNote('')
+                void acceptDesktopPlan(plan.planId).then((outcome) => {
+                  setBusy(false)
+                  if (outcome.kind === 'ok') {
+                    setNote(`已接受计划（${outcome.planId}）；接受只记回执，不等于执行。`)
+                    onChanged?.()
+                  } else if (outcome.kind === 'unknown') {
+                    setNote('接受计划未完成（网络或超时）。')
+                  } else {
+                    setNote(`接受计划被拒绝（${outcome.code}）。`)
+                  }
+                })
+              }}>接受方案</button>
+            : <ul>{plan.steps.filter((s) => s.readiness === 'ready').map((step) => <li key={step.stepNo}>
+              <span>步骤 {String(step.stepNo)}：{step.title}</span>
+              <button type="button" className="text-button" aria-label={`准备执行确认卡 ${plan.planId} 步骤 ${String(step.stepNo)}`} disabled={busy}
+                onClick={() => {
+                  if (busy) return
+                  setBusy(true); setNote('')
+                  const runPrepare = onPrepareStep ?? prepareDesktopPlanStep
+                  void runPrepare(plan.planId, step.stepNo).then((outcome) => {
+                    setBusy(false)
+                    if (outcome.kind === 'prepared') {
+                      setCard({ planId: outcome.planId, stepNo: outcome.stepNo, card: outcome.card })
+                      setNote(`已生成步骤 ${String(outcome.stepNo)} 的确认卡（尚未发生，不自动派发）。`)
+                      onChanged?.()
+                    } else if (outcome.kind === 'unknown') {
+                      setNote('准备步骤确认卡未完成（网络或超时）。')
+                    } else {
+                      setNote(`准备步骤确认卡被拒绝（${outcome.code}）。`)
+                    }
+                  })
+                }}>准备执行确认卡</button>
+            </li>)}</ul>}
+        </div>)}
+      </div>
+      : null}
     {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
     {card !== null
       ? <div className="plan-step-card" aria-label="步骤确认卡">
@@ -1087,6 +1251,57 @@ function PlanWritePanel({ matterRef, onChanged }: {
         <p className="control-note" role="status">此卡只表示「尚未发生」；执行未接线（step-execution-unavailable），不提供执行按钮。</p>
       </div>
       : null}
+  </section>
+}
+
+
+function RunLogPanel({ workspaceRoot }: { readonly workspaceRoot?: string }): ReactNode {
+  const [logPath, setLogPath] = useState('logs/run.log')
+  const [busy, setBusy] = useState(false)
+  const [outcome, setOutcome] = useState<DesktopRunLogOutcome | null>(null)
+  if (workspaceRoot === undefined || workspaceRoot === '') return null
+
+  const loadPage = async (fromLine?: number, expectVersion?: string) => {
+    if (busy || logPath.trim() === '') return
+    setBusy(true)
+    try {
+      const res = await readDesktopRunLog({
+        workspaceRoot,
+        path: logPath.trim(),
+        ...(fromLine === undefined ? {} : { fromLine }),
+        ...(expectVersion === undefined ? {} : { expectVersion }),
+      })
+      setOutcome(res)
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <section className="run-log-panel" aria-label="运行日志读取">
+    <h2>工作区运行日志</h2>
+    <div className="plan-write-actions">
+      <input type="text" aria-label="运行日志相对路径" value={logPath} disabled={busy} onChange={(e) => setLogPath(e.target.value)} />
+      <button type="button" className="text-button" aria-label="读取运行日志" disabled={busy || logPath.trim() === ''} onClick={() => { void loadPage() }}>读取日志</button>
+      {outcome !== null && outcome.kind === 'read' && !outcome.eof
+        ? <button type="button" className="text-button" aria-label="继续读取后续日志" disabled={busy}
+          onClick={() => { void loadPage(outcome.rotated ? 1 : outcome.nextLine, outcome.rotated ? undefined : outcome.version) }}>继续读取</button>
+        : null}
+    </div>
+    {outcome === null
+      ? null
+      : outcome.kind === 'read'
+        ? <div className="run-log-output" aria-label="运行日志内容">
+          <p className="control-note" role="status">
+            路径 {outcome.path} · 第 {String(outcome.fromLine)} 行起（共 {String(outcome.lines.length)} 行）
+            {outcome.rotated ? ' · 文件已轮转，游标已重置' : ''}
+            {outcome.truncatedLines > 0 ? ` · ${String(outcome.truncatedLines)} 行超长已截断` : ''}
+            {outcome.eof ? ' · 已到文件末尾' : ''}
+          </p>
+          <pre>{outcome.lines.map((l) => `${String(l.no)}: ${l.text}`).join('\n')}</pre>
+        </div>
+        : outcome.kind === 'unknown'
+          ? <p className="control-note" role="status">读取运行日志未完成（网络或超时）。</p>
+          : <p className="control-note" role="status">运行日志读取被拒绝（{outcome.code}）。</p>}
   </section>
 }
 
@@ -1119,7 +1334,10 @@ function MonitorPage({ state, session, artifacts, plans, navigate, onPlansChange
       </p>)}
     </div>
     <PlanWritePanel {...(session === undefined ? {} : { matterRef: session.context.matterRef })}
-      {...(onPlansChanged === undefined ? {} : { onChanged: onPlansChanged })} />
+      {...(plans === undefined ? {} : { plans })}
+      {...(onPlansChanged === undefined ? {} : { onChanged: onPlansChanged })}
+      {...(onPrepareStep === undefined ? {} : { onPrepareStep })} />
+    <RunLogPanel {...(session === undefined ? {} : { workspaceRoot: session.context.workspaceRoot })} />
     {plans !== undefined && plans !== null
       ? <section className="plans-roster" aria-label="计划步骤">
         <h2>计划步骤</h2>
@@ -1811,6 +2029,23 @@ function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, naviga
                         disabled={useBusy} onClick={() => { void useReference() }}>
                         {useBusy ? '读取中…' : `读取「${reference.name}」的内容`}
                       </button>
+                      <button type="button" className="text-button" aria-label={`生成修改稿 ${reference.name}`}
+                        disabled={useBusy}
+                        onClick={() => {
+                          if (useBusy) return
+                          setUseBusy(true)
+                          setUseNote(null)
+                          void createDesktopEditDraft(reference.referenceId).then((outcome) => {
+                            setUseBusy(false)
+                            if (outcome.kind === 'created') {
+                              setUseNote(`已生成修改稿 ${outcome.draft.draftId}（可在工作区页查看与比对差异）。`)
+                            } else if (outcome.kind === 'unknown') {
+                              setUseNote('生成修改稿结果未知（网络或超时）。')
+                            } else {
+                              setUseNote(`生成修改稿被拒绝（${outcome.code}）。`)
+                            }
+                          })
+                        }}>生成修改稿</button>
                       {useNote !== null ? <p className="context-files-note" role="status">{useNote}</p> : null}
                     </div>
                     : null}
@@ -2493,6 +2728,8 @@ export function DesktopPage({
               {...(session === undefined ? {} : { session })}
               plans={session?.plans ?? null}
               {...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {})}
+              onPlansChanged={refreshNow}
+              onPrepareStep={prepareDesktopPlanStep}
               navigate={navigate} />
           : page === '工作区'
             ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate}

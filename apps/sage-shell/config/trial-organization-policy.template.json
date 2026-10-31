@@ -375,6 +375,69 @@
       "actionScope": "session.edits",
       "effectClass": "local-write",
       "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.stop",
+      "actionScope": "session.stop",
+      "effectClass": "external-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.resume",
+      "actionScope": "session.resume",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.approval.answer",
+      "actionScope": "session.approval",
+      "effectClass": "external-write",
+      "requiresDecision": true
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.approval.withdraw",
+      "actionScope": "session.approval",
+      "effectClass": "external-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.pending.edit",
+      "actionScope": "session.pending",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.pending.remove",
+      "actionScope": "session.pending",
+      "effectClass": "local-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.queue.edit",
+      "actionScope": "session.queue",
+      "effectClass": "external-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.queue.remove",
+      "actionScope": "session.queue",
+      "effectClass": "external-write",
+      "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "session.correction.submit",
+      "actionScope": "session.correction",
+      "effectClass": "external-write",
+      "requiresDecision": false
     }
   ]
 }

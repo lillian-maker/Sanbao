@@ -26,6 +26,8 @@ import { fileURLToPath } from 'node:url'
 export const TABLE_REL_PATH = 'apps/sage-shell/src/main/action-authority-table.ts'
 export const NOTE_REL_PATH = 'docs/notes/implemented/security/2026-10-15-fresh-root-provisioning-p0-5-t3.md'
 export const READ_OPERATIONS_REL_PATH = 'apps/sage-shell/src/appservice/projection-read-admission.ts'
+export const TRIAL_TEMPLATE_REL_PATH = 'apps/sage-shell/config/trial-organization-policy.template.json'
+export const TRIAL_WITHHELD_OPERATIONS = Object.freeze(['start-attempt'])
 
 const selfPath = fileURLToPath(import.meta.url)
 const repoRoot = resolve(join(selfPath, '..', '..', '..'))
@@ -72,9 +74,26 @@ export function noteGrants(text) {
   return shaped
 }
 
+
+export function trialGrants(text) {
+  if (typeof text !== 'string' || text.trim() === '') return null
+  let parsed
+  try {
+    parsed = JSON.parse(text)
+  } catch {
+    return null
+  }
+  const grants = Array.isArray(parsed?.grants) ? parsed.grants : null
+  if (grants === null) return null
+  const shaped = grants.filter((grant) => grant !== null && typeof grant === 'object'
+    && typeof grant.operation === 'string' && grant.operation !== '')
+  if (shaped.length !== grants.length) return null
+  return shaped
+}
+
 const sorted = (values) => [...values].sort()
 
-export function reconcile({ tableText, noteText, readOperationsText }) {
+export function reconcile({ tableText, noteText, readOperationsText, trialTemplateText }) {
   const violations = []
   const table = tableOperations(tableText)
   if (table.size === 0) violations.push(`no operations parsed from ${TABLE_REL_PATH}`)
@@ -138,6 +157,46 @@ export function reconcile({ tableText, noteText, readOperationsText }) {
     violations.push(`grant total ${grants.length} != in-table ${inTable.size} + out-of-table ${outOfTable.size} + read ${read.size}`)
   }
 
+  if (trialTemplateText !== undefined) {
+    const tGrants = trialGrants(trialTemplateText)
+    if (tGrants === null) {
+      violations.push(`no parsable grants block in ${TRIAL_TEMPLATE_REL_PATH}`)
+    } else {
+      const tOps = tGrants.map((g) => g.operation)
+      const tSeen = new Set()
+      const tDup = new Set()
+      for (const op of tOps) {
+        if (tSeen.has(op)) tDup.add(op)
+        tSeen.add(op)
+      }
+      if (tDup.size > 0) {
+        violations.push(`trial template carries duplicate grant(s): ${sorted(tDup).join(', ')}`)
+      }
+      const tReads = new Set(tGrants.filter((g) => g.effectClass === 'local-read').map((g) => g.operation))
+      const tNonReads = new Set(tGrants.filter((g) => g.effectClass !== 'local-read').map((g) => g.operation))
+      const withheld = new Set(TRIAL_WITHHELD_OPERATIONS)
+      const expectedTrialTable = new Set([...table].filter((op) => !withheld.has(op)))
+      const tMissingTable = [...expectedTrialTable].filter((op) => !tNonReads.has(op))
+      const tExtraNonRead = [...tNonReads].filter((op) => !expectedTrialTable.has(op))
+      if (tMissingTable.length > 0) {
+        violations.push(`trial template is missing ${tMissingTable.length} table operation(s): ${sorted(tMissingTable).join(', ')}`)
+      }
+      if (tExtraNonRead.length > 0) {
+        violations.push(`trial template carries unexpected non-read grant(s): ${sorted(tExtraNonRead).join(', ')}`)
+      }
+      if (expectedReads !== null) {
+        const tMissingReads = [...expectedReads].filter((op) => !tReads.has(op))
+        const tExtraReads = [...tReads].filter((op) => !expectedReads.has(op))
+        if (tMissingReads.length > 0) {
+          violations.push(`trial template is missing ${tMissingReads.length} read grant(s): ${sorted(tMissingReads).join(', ')}`)
+        }
+        if (tExtraReads.length > 0) {
+          violations.push(`trial template carries unexpected read grant(s): ${sorted(tExtraReads).join(', ')}`)
+        }
+      }
+    }
+  }
+
   return {
     passed: violations.length === 0,
     counts: {
@@ -168,6 +227,7 @@ export function checkPolicyGrantReconcile(root = repoRoot) {
     tableText: readFileSync(join(root, TABLE_REL_PATH), 'utf8'),
     noteText: readFileSync(join(root, NOTE_REL_PATH), 'utf8'),
     readOperationsText: readFileSync(join(root, READ_OPERATIONS_REL_PATH), 'utf8'),
+    trialTemplateText: readFileSync(join(root, TRIAL_TEMPLATE_REL_PATH), 'utf8'),
   })
 }
 
@@ -184,10 +244,12 @@ function main() {
   // Every input the gate passes must also be passed here. An earlier version omitted the
   // read-operation list from this path only, so `node <script>` failed while the gate was
   // green — the CLI and the gate disagreed about what "reconcile" means.
+  const trialPath = join(root, TRIAL_TEMPLATE_REL_PATH)
   const result = reconcile({
     tableText: readFileSync(tablePath, 'utf8'),
     noteText: readFileSync(notePath, 'utf8'),
     readOperationsText: readFileSync(readOpsPath, 'utf8'),
+    trialTemplateText: readFileSync(trialPath, 'utf8'),
   })
 
   process.stdout.write(`table operations:    ${result.counts.table}\n`)

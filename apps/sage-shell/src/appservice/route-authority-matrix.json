@@ -1943,7 +1943,7 @@
       "path": "/.sage/matter-admin",
       "method": "POST",
       "classification": "protected-effect",
-      "policyProfile": "mixed-protected-unsupported",
+      "policyProfile": "business-command",
       "operations": [
         "archive",
         "restore",
@@ -1958,15 +1958,13 @@
         "batchMatters",
         "renameMatter"
       ],
-      "persistence": "run-local matter projection; rename unavailable",
-      "runtimeLevel": "L4 local source record with named unsupported operation",
+      "persistence": "run-local matter projection and draft-store title rename",
+      "runtimeLevel": "L4 local source record",
       "runCommand": {
         "required": false,
         "actual": false
       },
-      "unsupportedOperations": [
-        "rename"
-      ],
+      "unsupportedOperations": [],
       "currentAuthority": {
         "status": "compliant",
         "mode": "protected-effect-admission-unavailable-first"

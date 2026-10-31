@@ -1299,6 +1299,36 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
     expect(container.textContent).toContain('执行环境已就绪')
   })
 
+  it('keeps the creation entry once a matter exists — the second matter must stay reachable', async () => {
+    // Measured before this test existed: the entry lived only in the empty-roster branch, so a
+    // user holding one matter could never create another. The backend never restricted creation
+    // to the first matter; only the render branch did.
+    const payload = workspacePayload(['workspace:one'])
+    const withRoster = {
+      ...payload,
+      matterList: {
+        state: 'read' as const,
+        code: null,
+        items: [{
+          itemId: 'matter:one', matterRef: 'matter:one', title: '已有事项',
+          partition: 'in-progress' as const, triggers: [], acceptanceCandidateCount: 0,
+          lifecycle: 'active' as const, updatedAt: '2026-10-05T00:00:00Z',
+        }],
+        counts: { action: 0, inProgress: 1, acceptance: 0 },
+      },
+    }
+    const { container } = mount(async () => classifyDesktopState(withRoster as never))
+    await settle()
+    await act(async () => { button(container, '工作区').click() })
+    await settle()
+    expect(container.textContent).toContain('已有事项')
+    expect(button(container, '新建事项')).not.toBeNull()
+    await act(async () => { button(container, '新建事项').click() })
+    await settle()
+    // The panel opened: its own fields are the proof the entry still works, not just renders.
+    expect(container.textContent).toContain('目标')
+  })
+
   it('does not bind when no workspace exists and says what to do next', async () => {
     const calls = chainFetch('workspace:one')
     const { container } = mount(async () => classifyDesktopState(workspacePayload([])))

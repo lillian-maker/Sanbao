@@ -2,6 +2,8 @@ import { SAGE_BOOTSTRAP_PATH, SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type Sag
 import { parseDesktopSession, type DesktopSession } from './session.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from './edit-drafts.js'
 import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from './attachments.js'
+import { classifyActionItemsSlot, classifyProjectsSlot } from './governance.js'
+import type { DesktopActionItemsSlot, DesktopProjectsSlot } from './matter-governance.js'
 
 export type DesktopRead =
   | { readonly kind: 'blocked'; readonly code: string }
@@ -41,6 +43,8 @@ export type DesktopRead =
       /** Ticket 040 (W5 O02): the site starting-template catalog behind the 站点起步模板 panel. */
       readonly siteTemplates?: DesktopSiteTemplates
       readonly attachments?: DesktopAttachmentStatus
+      readonly actionItems?: DesktopActionItemsSlot
+      readonly projects?: DesktopProjectsSlot
     }
 
 /** Ticket 038: one mounted skill as the desktop renders it — display facts only; selection is a
@@ -521,7 +525,7 @@ export interface DesktopMatterAdmin {
 export interface DesktopMatterGroups {
   readonly state: 'read' | 'unavailable'
   readonly code: string | null
-  readonly groups: readonly { readonly groupId: string, readonly name: string, readonly memberCount: number, readonly createdAt: string, readonly updatedAt: string }[]
+  readonly groups: readonly { readonly groupId: string, readonly name: string, readonly memberCount: number, readonly memberIds?: readonly string[], readonly createdAt: string, readonly updatedAt: string }[]
   readonly trail: readonly { readonly at: string, readonly action: string, readonly groupId: string, readonly name: string, readonly count: number }[]
   readonly rename: { readonly groupId: string, readonly requested: string, readonly effective: string, readonly at: string } | null
   readonly batch: {
@@ -830,6 +834,10 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const sessionPlanMode = parseSessionPlanMode(input.sessionPlanMode)
   const siteTemplates = parseSiteTemplates(input.siteTemplates)
   const attachments = parseDesktopAttachmentStatus(input.attachments)
+  const parsedActionItems = classifyActionItemsSlot(input.actionItems)
+  const actionItems: DesktopActionItemsSlot | null = parsedActionItems.kind === 'read' ? { state: 'read', items: parsedActionItems.items } : null
+  const parsedProjects = classifyProjectsSlot(input.projects)
+  const projects: DesktopProjectsSlot | null = parsedProjects.kind === 'read' ? { state: 'read', projects: parsedProjects.projects, trail: parsedProjects.trail } : null
   const readout = isRecord(input.readout) ? input.readout : null
   const readoutKnowledge = parseReadoutKnowledge(readout === null ? null : readout.knowledge)
   const readoutCollaboration = parseReadoutCollaboration(readout === null ? null : readout.collaboration)
@@ -854,6 +862,8 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(sessionPlanMode === null ? {} : { sessionPlanMode }),
     ...(siteTemplates === null ? {} : { siteTemplates }),
     ...(attachments === null ? {} : { attachments }),
+    ...(actionItems === null ? {} : { actionItems }),
+    ...(projects === null ? {} : { projects }),
   }
 }
 
@@ -958,6 +968,9 @@ function parseArtifacts(input: unknown): DesktopArtifacts | null {
 export interface DesktopDraftView {
   readonly draftId: string
   readonly goal: string
+  readonly deliverable?: string
+  readonly responsibility?: string
+  readonly projectRef?: string
   readonly status: 'editing' | 'converted'
   readonly matterRef: string | null
   /** The open creation attempt; `pending` is the only state an explicit cancel may clear. */
@@ -991,6 +1004,9 @@ function parseDraftView(input: unknown): DesktopDraftView | null {
   return {
     draftId: input.draftId,
     goal: fields.goal,
+    ...(typeof fields.deliverable === 'string' && fields.deliverable !== '' ? { deliverable: fields.deliverable } : {}),
+    ...(typeof fields.responsibility === 'string' && fields.responsibility !== '' ? { responsibility: fields.responsibility } : {}),
+    ...(typeof fields.projectRef === 'string' && fields.projectRef !== '' ? { projectRef: fields.projectRef } : {}),
     status: input.status,
     matterRef: input.matterRef,
     attempt,
@@ -1105,7 +1121,7 @@ function parseMatterGroups(input: unknown): DesktopMatterGroups | null {
       || typeof group.name !== 'string' || !Array.isArray(group.memberIds)
       || !group.memberIds.every((id) => typeof id === 'string')
       || typeof group.createdAt !== 'string' || typeof group.updatedAt !== 'string') return null
-    groups.push({ groupId: group.groupId, name: group.name, memberCount: group.memberIds.length, createdAt: group.createdAt, updatedAt: group.updatedAt })
+    groups.push({ groupId: group.groupId, name: group.name, memberCount: group.memberIds.length, ...(group.memberIds.length > 0 ? { memberIds: group.memberIds as readonly string[] } : {}), createdAt: group.createdAt, updatedAt: group.updatedAt })
   }
   const trail: DesktopMatterGroups['trail'][number][] = []
   for (const record of input.trail) {

@@ -15376,6 +15376,56 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0429",
+      "title": "ADR-0429 · 试用范围改由产物声明授予，以及第二个事项的创建入口",
+      "status": "accepted（2026-10-31）",
+      "date": "2026-10-31",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "打包构建的试用授予权改由产物内的 product.trialBuild 持有；环境变量只能否决。删除 production-build-with-trial-mode 与孤儿常量 TRIAL_BUILD_ENV。",
+          "constraints": [
+            "a packaged artifact whose product.trialBuild is not true must never enter trial mode, whatever the environment says",
+            "a packaged artifact with SAGE_TRIAL_MODE=1 but no trial marker must refuse to start rather than silently fall back to off",
+            "unpackaged builds keep SAGE_TRIAL_MODE=1 as their only activation condition"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "事项名册非空时仍渲染「新建事项」入口，作为名册区域的兄弟节点而非列表项；空态文案与列表渲染条件不变。",
+          "constraints": [
+            "the creation entry must remain reachable when matterList.items.length > 0",
+            "the empty-roster wording must not change"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "trial 模板补齐 9 条会话控制 grant（stop/resume/approval.answer/approval.withdraw/pending.edit/pending.remove/queue.edit/queue.remove/correction.submit），字段逐条对齐 action-authority-table.ts，模板 52→61 条。owner 于 2026-10-31 明确授权，推翻 2026-10-18 的最小集决策。",
+          "constraints": [
+            "each added grant must match action-authority-table.ts on roleRef, actionScope, effectClass and requiresDecision",
+            "start-attempt stays ungranted because its actionScope is a legacy fixture scope",
+            "the shipped template must grant every in-table operation except start-attempt"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "在台账被重新核账前，不得对外宣称 Host 179/179 或零阻塞；hostIntegration 的事实读数是 verified 37 / not-applicable 142，且 0 份证据绑定当前 HEAD。",
+          "constraints": [
+            "any completion claim must name the dimension and its denominator",
+            "packaged evidence that does not bind the current HEAD must not be presented as current-HEAD verification"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "打通桌面端行动项与项目归属、计划接受与步骤确认卡、事项批量归档/恢复与已归档逐行恢复、设备草案续编、文件引用生成修改稿、工作区排序与运行日志分页读取；在 sage-policy-grant-reconcile 门禁增加 trial 模板 61 项对账校验，并将 matter-admin.rename 从 unsupportedOperations 移除。",
+          "constraints": [
+            "resuming an editing device draft must start at draft/update and never call draft/create",
+            "trial-organization-policy.template.json must reconcile at 42 in-table + 19 read = 61 grants with only start-attempt withheld"
+          ]
+        }
+      ]
     }
   ]
 }

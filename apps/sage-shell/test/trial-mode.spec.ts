@@ -134,12 +134,25 @@ describe('trial scope is decided by build identity, not by the environment alone
     })).toEqual({ mode: 'refused', reason: 'artifact-not-a-trial-build' })
   })
 
-  it('refuses a production build — the packaged case without SAGE_TRIAL_BUILD', () => {
+  it('activates from the artifact declaration alone — no environment variable required', () => {
+    // The reason this exists: a Finder double-click passes no SAGE_* variables. When activation
+    // required SAGE_TRIAL_BUILD as well, the seam was unreachable from a real launch and every
+    // protected effect was refused on a fresh install.
+    expect(resolveTrialScope({
+      isPackaged: true,
+      env: {},
+      artifactTrialBuild: true,
+    })).toEqual({ mode: 'active', reason: 'trial-build' })
+  })
+
+  it('refuses, rather than grants, when a trial package is asked for by environment only', () => {
+    // The environment may refuse; it may never grant. A production artifact plus the variable is
+    // a contradiction, not an instruction.
     expect(resolveTrialScope({
       isPackaged: true,
       env: { SAGE_TRIAL_MODE: '1' },
-      artifactTrialBuild: true,
-    })).toEqual({ mode: 'refused', reason: 'production-build-with-trial-mode' })
+      artifactTrialBuild: false,
+    })).toEqual({ mode: 'refused', reason: 'artifact-not-a-trial-build' })
   })
 
   it('does not accept a truthy-but-not-1 value', () => {
@@ -365,22 +378,31 @@ describe('the shipped template grants only what the trial loop needs', () => {
     expect(shipped).not.toHaveProperty('expiresAt')
   })
 
-  it('keeps external-write to the two operations the trial loop cannot avoid', () => {
+  it('grants every session control the action table registers, as external-write where the table says so', () => {
+    // Owner decision 2026-10-31 (ADR-0429 D3, superseding the 2026-10-18 "minimal set"): the trial
+    // loop must reach stop/resume/approval/pending/queue/correction, because those are the controls
+    // a real user presses while a turn is running. Every one of them was already implemented in
+    // action-authority-table.ts; the template was the only thing withholding them, so a packaged
+    // trial build answered protected-effect-denied on buttons the UI already renders.
     const external = shipped.grants.filter((grant) => grant.effectClass === 'external-write')
-    expect(external.map((grant) => grant.operation).sort())
-      .toEqual(['create-matter', 'session.send'])
+    expect(external.map((grant) => grant.operation).sort()).toEqual([
+      'create-matter',
+      'session.approval.answer',
+      'session.approval.withdraw',
+      'session.correction.submit',
+      'session.queue.edit',
+      'session.queue.remove',
+      'session.send',
+      'session.stop',
+    ])
   })
 
-  it('does not grant stop/resume, admin, approvals or queue edits', () => {
+  it('still withholds start-attempt — its scope is a legacy fixture, not a trial capability', () => {
+    // start-attempt is the one in-table operation that stays out. Its actionScope is
+    // `shopify.orders.read` and its effectClass is external-read: a legacy fixture action, not
+    // part of any trial journey. Granting it would widen the trial policy to an unrelated scope.
     const operations = shipped.grants.map((grant) => grant.operation)
-    for (const withheld of [
-      'session.stop', 'session.resume', 'start-attempt',
-      'session.approval.answer', 'session.approval.withdraw',
-      'session.pending.edit', 'session.pending.remove',
-      'session.queue.edit', 'session.queue.remove',
-    ]) {
-      expect(operations, `${withheld} must stay out of the trial policy`).not.toContain(withheld)
-    }
+    expect(operations).not.toContain('start-attempt')
   })
 
   // Owner decision 2026-10-27: the four group commands are granted in trial. They were already

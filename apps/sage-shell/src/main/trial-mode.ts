@@ -5,10 +5,10 @@
  * refusal and the renderer route boundary are untouched, and the real freshness gate still
  * evaluates the synthetic session through `ensureFresh()`.
  *
- * Scope is decided by build identity, never by the environment variable alone:
+ * Scope is decided by build identity, never by the environment variable:
  *   unpackaged                        -> SAGE_TRIAL_MODE=1 is enough
- *   packaged + SAGE_TRIAL_BUILD=1     -> trial allowed (internal trial build)
- *   packaged, no SAGE_TRIAL_BUILD     -> refuse to start when SAGE_TRIAL_MODE is set
+ *   packaged + product.trialBuild     -> trial is active on the artifact's own declaration
+ *   packaged, no trial marker         -> refuse to start when SAGE_TRIAL_MODE is set
  */
 import { closeSync, existsSync, lstatSync, openSync, readFileSync, renameSync, writeFileSync, writeSync, constants } from 'node:fs'
 import { join } from 'node:path'
@@ -19,7 +19,6 @@ const { O_RDONLY, O_WRONLY, O_CREAT, O_TRUNC, O_NOFOLLOW } = constants
 import { readTrialRootMarker, writeTrialRootMarker, type TrialRootMarker } from './trial-root-marker.js'
 
 export const TRIAL_MODE_ENV = 'SAGE_TRIAL_MODE'
-export const TRIAL_BUILD_ENV = 'SAGE_TRIAL_BUILD'
 export const TRIAL_WORKSPACE_ENV = 'SAGE_TRIAL_WORKSPACE'
 export const TRIAL_BANNER_TEXT = '试用模式：本地身份/授权，不是生产安全边界'
 
@@ -143,10 +142,7 @@ export interface TrialScopeInput {
 export type TrialScope =
   | { readonly mode: 'off' }
   | { readonly mode: 'active', readonly reason: 'unpackaged' | 'trial-build' }
-  | {
-    readonly mode: 'refused'
-    readonly reason: 'production-build-with-trial-mode' | 'artifact-not-a-trial-build'
-  }
+  | { readonly mode: 'refused', readonly reason: 'artifact-not-a-trial-build' }
 
 /**
  * Decides the trial scope before any window or disk write exists.
@@ -154,19 +150,20 @@ export type TrialScope =
  * Unpackaged builds are trusted on the environment variable: there is no artifact to read, and a
  * developer running `pnpm run preview` is already the operator.
  *
- * Packaged builds are NOT trusted on the environment alone. Two independent facts must agree:
- * the artifact declares itself a trial build (`artifactTrialBuild`), and the launching
- * environment asks for trial mode. An environment variable is not a property of the binary — a
- * production `.app` started with two extra variables would otherwise become a trial instance,
- * which would make the whole seam removable at launch time. If the metadata is unreadable the
- * answer is `artifact-not-a-trial-build`: fail closed.
+ * A packaged build is decided by the ARTIFACT, never by the environment. ADR-0371 D1 says the
+ * environment may only refuse, never grant: `product.trialBuild` lives inside the signed bundle,
+ * so an internal trial package carries its own declaration and a production package can never be
+ * talked into trial mode by two extra variables. Requiring an environment variable as well made
+ * the seam unreachable from Finder — a double-click launched the app into `off` with no policy
+ * and no session, so every protected effect was refused.
  */
 export function resolveTrialScope(input: TrialScopeInput): TrialScope {
-  if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
-  if (!input.isPackaged) return { mode: 'active', reason: 'unpackaged' }
-  if (input.artifactTrialBuild !== true) return { mode: 'refused', reason: 'artifact-not-a-trial-build' }
-  if (input.env[TRIAL_BUILD_ENV] === '1') return { mode: 'active', reason: 'trial-build' }
-  return { mode: 'refused', reason: 'production-build-with-trial-mode' }
+  if (!input.isPackaged) {
+    return input.env[TRIAL_MODE_ENV] === '1' ? { mode: 'active', reason: 'unpackaged' } : { mode: 'off' }
+  }
+  if (input.artifactTrialBuild === true) return { mode: 'active', reason: 'trial-build' }
+  if (input.env[TRIAL_MODE_ENV] === '1') return { mode: 'refused', reason: 'artifact-not-a-trial-build' }
+  return { mode: 'off' }
 }
 
 /**

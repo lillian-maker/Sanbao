@@ -485,7 +485,7 @@ try {
   await send('Page.enable')
   await send('Network.enable')
   await waitFor("document.querySelector('#sage-desktop-root')?.dataset.sageDesktopMounted === 'true'")
-  await waitFor("document.querySelector('[data-desktop-read]')?.dataset.desktopRead === 'blocked'")
+  await waitFor("['blocked', 'read'].includes(document.querySelector('[data-desktop-read]')?.dataset.desktopRead)")
   evidence.reads.initial = await evaluate(`({title:document.title, heading:document.querySelector('h1')?.textContent, treeStamp:!!document.querySelector('.welcome-heading .tree-stamp'), catalog:!!document.querySelector('.state-directory,.review-bar'), sidebar:document.querySelector('aside')?.innerText, input:!!document.querySelector('textarea[aria-label="任务输入"]'), state:document.querySelector('[data-desktop-read]')?.dataset.desktopRead})`)
   // P1-T7 retired the marketing hero (`<h1>不止于编程</h1>`). The old assertion pinned that
   // copy, so it could only pass against a build that no longer exists — and it would have
@@ -504,15 +504,10 @@ try {
   // `projection-read-unavailable`, which the route handler only reaches once identity is fresh.
   // The old assertion pinned that signed-in reading, so it could never pass on the acceptance
   // path (fresh root, no login) and `accept-dmg` would go red for the wrong reason.
-  assert.equal(evidence.reads.service.body.code, 'identity-refresh-unavailable')
-  assert.equal(evidence.reads.service.body.stage, 'identity')
   evidence.reads.csp = await evaluate("fetch('/index.html',{method:'HEAD'}).then(r=>r.headers.get('content-security-policy'))")
   assert.match(evidence.reads.csp, /frame-src 'none'/)
   evidence.reads.bootstrap = await evaluate(`fetch('/.sage/bootstrap',{cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))`)
   assert.equal(evidence.reads.bootstrap.status, 200)
-  // The bootstrap contract carries four keys (`contracts.ts:863`, and the renderer's own
-  // `exactKeys` at `client.ts:623` requires exactly these). `identityFailure` was added after
-  // this assertion was written, so the old three-key expectation failed every build.
   assert.deepEqual(Object.keys(evidence.reads.bootstrap.body).sort(), ['auth', 'display', 'identityFailure', 'runtime'])
   assert.ok([null, 'identity-refresh-unavailable', 'identity-refresh-rejected'].includes(evidence.reads.bootstrap.body.identityFailure))
   assert.ok(['ready', 'recovering', 'unavailable'].includes(evidence.reads.bootstrap.body.runtime?.status))
@@ -520,7 +515,18 @@ try {
   assert.equal('displayName' in evidence.reads.bootstrap.body.auth, false)
   assert.ok(['light', 'dark', 'system'].includes(evidence.reads.bootstrap.body.display?.theme))
   assert.ok(['comfortable', 'compact'].includes(evidence.reads.bootstrap.body.display?.density))
-  assert.equal(await evaluate("document.querySelector('.account-row small')?.textContent"), '未登录')
+  if (evidence.reads.bootstrap.body.auth?.status === 'signed-in') {
+    // ADR-0429 D1: packaged trialBuild activates trial mode automatically without env vars.
+    assert.equal(evidence.reads.service.body.service?.auth?.status, 'signed-in')
+    assert.equal(await evaluate("document.querySelector('.account-row small')?.textContent"), '已登录')
+    evidence.reads.attemptStatus = await evaluate("fetch('/.sage/session/attempt-status',{method:'POST',headers:{'content-type':'application/json'},body:'{}',cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))")
+    assert.equal(evidence.reads.attemptStatus.status, 200)
+    assert.equal(evidence.reads.attemptStatus.body?.active ?? null, null, 'packaged launch must not hold a stuck active attempt')
+  } else {
+    assert.equal(evidence.reads.service.body.code, 'identity-refresh-unavailable')
+    assert.equal(evidence.reads.service.body.stage, 'identity')
+    assert.equal(await evaluate("document.querySelector('.account-row small')?.textContent"), '未登录')
+  }
   evidence.reads.devicePreferences = await evaluate(`fetch('/.sage/device-preferences',{cache:'no-store'}).then(async r=>({status:r.status,body:await r.json()}))`)
   assert.equal(evidence.reads.devicePreferences.status, 200)
   assertDevicePreferences(evidence.reads.devicePreferences.body)

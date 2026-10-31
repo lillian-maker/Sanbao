@@ -257,8 +257,8 @@ describe('route authority truth matrix', () => {
     })
     expect(byPath.get('/.sage/matter-admin')).toMatchObject({
       classification: 'protected-effect',
-      policyProfile: 'mixed-protected-unsupported',
-      unsupportedOperations: ['rename'],
+      policyProfile: 'business-command',
+      unsupportedOperations: [],
     })
     expect(byPath.get('/.sage/plans')).toMatchObject({
       classification: 'protected-effect',
