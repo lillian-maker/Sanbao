@@ -164,6 +164,7 @@ export function TurnProcessFooter({ lastTurnEnd, turnProcess }: {
     meta.push(`耗时 ${formatDuration(turnProcess.durationMs)}`)
   }
   if (turnProcess.iterations !== null) meta.push(`${turnProcess.iterations} 步`)
+  if (readGeneralToggle('显示工具调用次数', false)) meta.push(`工具调用 ${String(turnProcess.fileWrites.length)} 次`)
   const changed = turnProcess.fileWrites.filter((item) => item.added !== null || item.removed !== null)
   const fileCount = new Set(turnProcess.fileWrites.map((item) => item.file).filter((file): file is string => file !== null)).size
   const addedTotal = changed.reduce((sum, item) => sum + (item.added ?? 0), 0)
@@ -1377,7 +1378,7 @@ export function DesktopSessionView({
   const scroller = useRef<HTMLDivElement | null>(null)
   useEffect(() => {
     const node = scroller.current
-    if (node === null || streaming === null) return
+    if (node === null || streaming === null || readGeneralToggle('新消息保持在阅读起点', false)) return
     node.scrollTop = node.scrollHeight
   }, [streaming])
   const state = paused ? 'paused'

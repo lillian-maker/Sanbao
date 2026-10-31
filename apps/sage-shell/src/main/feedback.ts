@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto"
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { dirname } from "node:path"
 /** Ticket 048 (US-223/224): the feedback entry — user text + structured diagnostics only.
  *
  * The rules the ticket names:
@@ -33,7 +36,8 @@ export interface FeedbackPayload {
 }
 
 export interface FeedbackDeps {
-  /** Production wires none today — no destination exists, so the submit stays honestly unavailable. */
+  readonly filePath?: string
+  /** Production wires a local file sink when filePath is given; absent sink + absent filePath stays unavailable. */
   readonly sink?: FeedbackSink
   readonly now: () => string
   readonly nextId: () => string
@@ -61,6 +65,44 @@ function bounded(value: unknown, max: number): string | null {
 
 export function createFeedback(deps: FeedbackDeps): FeedbackStore {
   const receipts: FeedbackReceiptView[] = []
+  const submissions: FeedbackPayload[] = []
+  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
+    try {
+      const raw = readFileSync(deps.filePath)
+      const text = raw.toString('utf8')
+      if (Buffer.from(text, 'utf8').equals(raw)) {
+        const parsed: unknown = JSON.parse(text)
+        if (isRecord(parsed)) {
+          if (Array.isArray(parsed.receipts)) {
+            for (const r of parsed.receipts as FeedbackReceiptView[]) {
+              if (r && typeof r.state === 'string') receipts.push(r)
+            }
+          }
+          if (Array.isArray(parsed.submissions)) {
+            for (const s of parsed.submissions as FeedbackPayload[]) {
+              if (s && typeof s.requestId === 'string') submissions.push(s)
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+  const persist = (): void => {
+    if (deps.filePath === undefined) return
+    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
+    try {
+      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
+      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, receipts, submissions }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+      renameSync(tmp, deps.filePath)
+    } catch {
+      try { rmSync(tmp, { force: true }) } catch {}
+    }
+  }
+  const effectiveSink: FeedbackSink | undefined = deps.sink ?? (deps.filePath === undefined ? undefined : (payload: FeedbackPayload) => {
+    submissions.push(payload)
+    while (submissions.length > MAX_RECEIPTS) submissions.shift()
+    return { ok: true }
+  })
 
   return {
     async submit(input) {
@@ -74,7 +116,7 @@ export function createFeedback(deps: FeedbackDeps): FeedbackStore {
       if ((input.code !== undefined && code === null) || (input.stage !== undefined && stage === null) || (input.correlation !== undefined && correlation === null)) {
         return { state: 'refused', requestId: null, at: null, code: 'feedback-diagnostics-invalid' }
       }
-      if (deps.sink === undefined) {
+      if (effectiveSink === undefined) {
         // The missing destination is a named 未就绪 — nothing was submitted, nothing is recorded.
         return { state: 'unavailable', requestId: null, at: null, code: 'feedback-sink-unavailable' }
       }
@@ -83,7 +125,7 @@ export function createFeedback(deps: FeedbackDeps): FeedbackStore {
       let state: 'accepted' | 'unknown'
       let failureCode: string | null = null
       try {
-        const outcome = await deps.sink({ requestId, at, text, diagnostics: { code, stage, correlation } })
+        const outcome = await effectiveSink({ requestId, at, text, diagnostics: { code, stage, correlation } })
         if (isRecord(outcome) && outcome.ok === false && typeof outcome.code === 'string') {
           return { state: 'refused', requestId: null, at: null, code: outcome.code }
         }
@@ -97,6 +139,7 @@ export function createFeedback(deps: FeedbackDeps): FeedbackStore {
       const receipt: FeedbackReceiptView = { state, requestId, at, code: failureCode }
       receipts.push(receipt)
       while (receipts.length > MAX_RECEIPTS) receipts.shift()
+      persist()
       return receipt
     },
 

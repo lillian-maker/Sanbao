@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto"
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { dirname } from "node:path"
 /** Ticket 015 (US-031~038/040/042): artifact cards from the session's own observation feed.
  *
  * FW-004's chain, as evidenced by the base:
@@ -40,6 +43,7 @@ export interface ArtifactsStore {
 }
 
 export interface ArtifactsStoreDeps {
+  readonly filePath?: string
   readonly callBridge: BridgeCaller
   /** The stream half of the bridge, for the bounded `workspaceFiles/changes` read. */
   readonly streamCall: (endpoint: string, payload: readonly unknown[], onFrame: (frame: unknown) => boolean) => Promise<unknown>
@@ -119,6 +123,31 @@ function cluesOf(frames: readonly unknown[]): { readonly clues: readonly Clue[],
 
 export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
   const records: ArtifactRecord[] = []
+  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
+    try {
+      const raw = readFileSync(deps.filePath)
+      const text = raw.toString('utf8')
+      if (Buffer.from(text, 'utf8').equals(raw)) {
+        const parsed: unknown = JSON.parse(text)
+        if (isRecord(parsed) && Array.isArray(parsed.records)) {
+          for (const row of parsed.records as ArtifactRecord[]) {
+            if (row && typeof row.artifactId === 'string' && typeof row.matterRef === 'string') records.push(row)
+          }
+        }
+      }
+    } catch {}
+  }
+  const persist = (): void => {
+    if (deps.filePath === undefined) return
+    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
+    try {
+      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
+      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, records }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+      renameSync(tmp, deps.filePath)
+    } catch {
+      try { rmSync(tmp, { force: true }) } catch {}
+    }
+  }
 
   return {
     async observe(input) {
@@ -208,6 +237,7 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
         }
         upsert('ready', statVersion, statBytes)
       }
+      if (observed > 0) persist()
       return { state: 'observed', observed, cards: records.filter((entry) => entry.matterRef === input.matterRef).length }
     },
 

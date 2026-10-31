@@ -1,3 +1,6 @@
+import { randomUUID } from "node:crypto"
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs"
+import { dirname } from "node:path"
 /** Ticket 038 (US-189~191): the input-area skill & plugin selectors.
  *
  * The rules the ticket names:
@@ -29,6 +32,7 @@ const MAX_SELECTED = 4
 const MAX_REF_CHARS = 128
 
 export interface InputSelectionsDeps {
+  readonly filePath?: string
   readonly callBridge: BridgeCaller
   readonly now: () => string
   /** The composed runtime inventory's component rows — the SAME projection the readout prints. */
@@ -64,6 +68,35 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
   let skillsNote: string | null = null
   let skillsCode: string | null = null
   const pending = new Map<string, InputSelectedView[]>()
+  if (deps.filePath !== undefined && existsSync(deps.filePath)) {
+    try {
+      const raw = readFileSync(deps.filePath)
+      const text = raw.toString('utf8')
+      if (Buffer.from(text, 'utf8').equals(raw)) {
+        const parsed: unknown = JSON.parse(text)
+        if (isRecord(parsed) && isRecord(parsed.pending)) {
+          for (const [mRef, list] of Object.entries(parsed.pending)) {
+            if (Array.isArray(list)) {
+              pending.set(mRef, list.filter((x): x is InputSelectedView => isRecord(x) && (x.kind === 'skill' || x.kind === 'plugin') && typeof x.ref === 'string'))
+            }
+          }
+        }
+      }
+    } catch {}
+  }
+  const persist = (): void => {
+    if (deps.filePath === undefined) return
+    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
+    try {
+      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
+      const obj: Record<string, InputSelectedView[]> = {}
+      for (const [k, v] of pending.entries()) obj[k] = v
+      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, pending: obj }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+      renameSync(tmp, deps.filePath)
+    } catch {
+      try { rmSync(tmp, { force: true }) } catch {}
+    }
+  }
 
   const selectedOf = (matterRef: string): readonly InputSelectedView[] => pending.get(matterRef) ?? []
 
@@ -138,6 +171,7 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
       if (list.length >= MAX_SELECTED) return { state: 'refused', code: 'selection-limit-reached' }
       list.push({ kind: input.kind, ref })
       pending.set(input.matterRef, list)
+      persist()
       return { state: 'selected', selected: list }
     },
 
@@ -147,6 +181,7 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
         ? list.filter((entry) => entry.kind !== input.kind)
         : list.filter((entry) => !(entry.kind === input.kind && entry.ref === input.ref))
       pending.set(input.matterRef, next)
+      persist()
       return { state: 'cleared', selected: next }
     },
 
@@ -158,6 +193,7 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
 
     consume(matterRef) {
       pending.delete(matterRef)
+      persist()
     },
 
     selectedOf,

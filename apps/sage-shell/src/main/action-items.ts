@@ -284,3 +284,29 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
     },
   }
 }
+
+export function loadPersistedArray<T>(filePath: string | undefined, key: string): T[] {
+  if (filePath === undefined || !existsSync(filePath)) return []
+  try {
+    const raw = readFileSync(filePath)
+    const text = raw.toString('utf8')
+    if (!Buffer.from(text, 'utf8').equals(raw)) return []
+    const parsed: unknown = JSON.parse(text)
+    if (parsed !== null && typeof parsed === 'object' && Array.isArray((parsed as Record<string, unknown>)[key])) {
+      return (parsed as Record<string, T[]>)[key] ?? []
+    }
+  } catch {}
+  return []
+}
+
+export function savePersistedArray(filePath: string | undefined, key: string, rows: readonly unknown[]): void {
+  if (filePath === undefined) return
+  const tmp = `${filePath}.${randomUUID()}.tmp`
+  try {
+    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
+    writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, [key]: rows }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    renameSync(tmp, filePath)
+  } catch {
+    try { rmSync(tmp, { force: true }) } catch {}
+  }
+}

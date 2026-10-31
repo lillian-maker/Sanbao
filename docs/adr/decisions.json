@@ -15480,6 +15480,14 @@
             "matter-admin and session-edits persist atomically via wx .tmp + renameSync with UTF-8 round-trip verification",
             "reloaded sessionEdits records reset inFlight to false so stale in-flight flags never block verification or resend after restart"
           ]
+        },
+        {
+          "id": "D13",
+          "text": "为 artifacts、edit-drafts、input-selections、feedback 接入跨重启原子落盘（含 feedback 本地受控落盘 sink）；在 HomeContent 新增继续已有事项一键恢复；在 settings-view 与 session-view 补齐常规开关跨刷新保持与完整消费；抽离 workspace-and-matter-pages.tsx 将 page.tsx 压降至 1473 行。",
+          "constraints": [
+            "reloaded editDrafts reset confirmationId to null and prepared writeback state to none so stale confirmation credentials cannot survive restart",
+            "createFeedback without sink and without filePath keeps returning feedback-sink-unavailable"
+          ]
         }
       ]
     }

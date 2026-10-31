@@ -613,6 +613,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
   })
   const inputSelections = createInputSelections({
+    filePath: join(paths.root, 'sessions', 'input-selections.json'),
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     now: () => new Date().toISOString(),
     plugins: () => {
@@ -654,6 +655,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     now: () => new Date().toISOString(),
   })
   const feedback = createFeedback({
+    filePath: join(paths.root, 'feedback', 'feedback.json'),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
   })
@@ -753,6 +755,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
   let sageWindow: BrowserWindow | null = null
   const artifacts = createArtifacts({
+    filePath: join(paths.root, 'matters', 'artifacts.json'),
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
     now: () => new Date().toISOString(),
@@ -1054,6 +1057,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   }
 
   const editDrafts = createEditDrafts((endpoint, payload) => host.bridgeCall(endpoint, payload), {
+    filePath: join(paths.root, 'matters', 'edit-drafts.json'),
     now: () => new Date().toISOString(),
     nextId: () => randomUUID(),
     references: fileReferences.list,

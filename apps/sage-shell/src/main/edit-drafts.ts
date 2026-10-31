@@ -15,6 +15,7 @@
  *   itself never writes the source file.
  */
 import { createHash } from 'node:crypto'
+import { loadPersistedArray, savePersistedArray } from './action-items.js'
 
 import type { ActionConfirmationFacts, ActionConfirmationStore } from '../appservice/action-confirmations.js'
 import type { SageActionIntentV2 } from '../appservice/command-contracts.js'
@@ -58,6 +59,7 @@ export type EditDraftWritebackAnswer =
   | { readonly denied: string }
 
 export interface EditDraftsDeps {
+  readonly filePath?: string
   readonly now: () => string
   readonly nextId: () => string
   readonly references: () => readonly FileReferenceRecord[]
@@ -201,6 +203,18 @@ function diffLines(based: readonly string[], proposed: readonly string[]): reado
 
 export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps): EditDraftsStore {
   const records: EditDraftRecord[] = []
+  for (const row of loadPersistedArray<EditDraftRecord>(deps.filePath, 'records')) {
+    if (row && typeof row.draftId === 'string' && typeof row.matterRef === 'string') {
+      records.push({
+        ...row,
+        confirmationId: null,
+        writeback: row.writeback?.state === 'prepared' ? { state: 'none' } : (row.writeback ?? { state: 'none' }),
+      })
+    }
+  }
+  const persist = (): void => {
+    savePersistedArray(deps.filePath, 'records', records)
+  }
   const indexOf = (draftId: string): number => records.findIndex((entry) => entry.draftId === draftId)
 
   /**
@@ -325,6 +339,7 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
         const outcome: EditDraftCreateOutcome = { state: 'created', draft: view(record) }
         committed = true
         records.push(record)
+        persist()
         return outcome
       },
     }
@@ -371,6 +386,7 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
       record.proposedText = request.proposedText
       record.updatedAt = deps.now()
       record.writeback = { state: 'none' }
+      persist()
       return { state: 'updated', draft: view(record) }
     },
 

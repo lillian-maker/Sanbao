@@ -221,14 +221,37 @@ const GENERAL_ROW_KEY_MAP: Readonly<Record<string, keyof import('../../../appser
   '显示菜单栏图标': 'showMenuBarIcon',
 }
 
+const WINDOW_SETTINGS_PREFIX = "sage-settings-session:"
 let observedSessionToggles: Record<string, boolean> = {}
 let shortcutSessionCustom: Record<string, string> = {}
 
+function syncFromWindowName(): void {
+  try {
+    if (typeof window !== "undefined" && typeof window.name === "string" && window.name.startsWith(WINDOW_SETTINGS_PREFIX)) {
+      const parsed = JSON.parse(window.name.slice(WINDOW_SETTINGS_PREFIX.length)) as { observed?: Record<string, boolean>; shortcuts?: Record<string, string> }
+      if (parsed && typeof parsed === "object") {
+        if (parsed.observed && typeof parsed.observed === "object") observedSessionToggles = { ...parsed.observed, ...observedSessionToggles }
+        if (parsed.shortcuts && typeof parsed.shortcuts === "object") shortcutSessionCustom = { ...parsed.shortcuts, ...shortcutSessionCustom }
+      }
+    }
+  } catch {}
+}
+
+function flushToWindowName(): void {
+  try {
+    if (typeof window !== "undefined") {
+      window.name = WINDOW_SETTINGS_PREFIX + JSON.stringify({ observed: observedSessionToggles, shortcuts: shortcutSessionCustom })
+    }
+  } catch {}
+}
+
 export function readPreferredSendShortcut(): 'Enter' | '⌘ Enter' {
+  syncFromWindowName()
   return shortcutSessionCustom['发送消息'] === '⌘ Enter' ? '⌘ Enter' : 'Enter'
 }
 
 export function readGeneralToggle(label: string, defaultValue = true): boolean {
+  syncFromWindowName()
   for (const [key, val] of Object.entries(observedSessionToggles)) {
     if (key.startsWith('常规:') && key.endsWith(`:${label}`)) return val
   }
@@ -236,6 +259,7 @@ export function readGeneralToggle(label: string, defaultValue = true): boolean {
 }
 
 function readLocalJsonMap<T>(kind: 'observed' | 'shortcuts'): Record<string, T> {
+  syncFromWindowName()
   return (kind === 'observed' ? { ...observedSessionToggles } : { ...shortcutSessionCustom }) as Record<string, T>
 }
 
@@ -245,6 +269,7 @@ function writeLocalJsonMap<T>(kind: 'observed' | 'shortcuts', map: Readonly<Reco
   } else {
     shortcutSessionCustom = { ...(map as Readonly<Record<string, string>>) }
   }
+  flushToWindowName()
 }
 
 /** R17-A (wave 1): one observed page reproduced as structure. Every row carries its observed

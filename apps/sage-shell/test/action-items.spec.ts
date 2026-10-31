@@ -6,6 +6,10 @@ import { createMatterProjects } from '../src/main/matter-projects.js'
 import { createMatterGroups } from '../src/main/matter-groups.js'
 import { createMatterAdmin } from '../src/main/matter-admin.js'
 import { createSessionEdits } from '../src/main/session-edits.js'
+import { createArtifacts } from '../src/main/artifacts.js'
+import { createEditDrafts } from '../src/main/edit-drafts.js'
+import { createInputSelections } from '../src/main/input-selections.js'
+import { createFeedback } from '../src/main/feedback.js'
 import { createActionConfirmationStore } from '../src/appservice/action-confirmations.js'
 import { describe, expect, it } from 'vitest'
 
@@ -248,6 +252,83 @@ describe('durable file persistence across restarts (Batch D)', () => {
       expect(se2.status('matter:1').records).toHaveLength(1)
       expect(se2.status('matter:1').records[0]?.versions[0]?.text).toBe('修改后版本一')
 
+      const artFile = join(dir, 'matters', 'artifacts.json')
+      const art1 = createArtifacts({
+        filePath: artFile,
+        callBridge: async () => ({ ok: true, result: { version: 'v1', bytes: 42 } }),
+        streamCall: async (_ep, _pl, onFrame) => {
+          onFrame({ kind: 'change', change: { absolutePath: '/w/report.md', version: 'v1', absent: false } })
+          onFrame({ kind: 'ready' })
+          return { ok: true, result: {} }
+        },
+        now: () => '2026-10-31T00:00:00Z',
+        nextId: () => 'a1',
+      })
+      expect((await art1.observe({ matterRef: 'matter:1', workspaceRoot: '/w' })).state).toBe('observed')
+      const art2 = createArtifacts({
+        filePath: artFile,
+        callBridge: async () => ({ ok: true, result: {} }),
+        streamCall: async () => ({ ok: true, result: {} }),
+        now: () => '2026-10-31T00:01:00Z',
+        nextId: () => 'a2',
+      })
+      expect(art2.cardsFor('matter:1')).toHaveLength(1)
+      expect(art2.cardsFor('matter:1')[0]?.name).toBe('report.md')
+
+      const confirmations = { store: createActionConfirmationStore({ now: () => '2026-10-31T00:00:00Z' }), facts: () => ({ environmentRef: null }) }
+      const edFile = join(dir, 'matters', 'edit-drafts.json')
+      const edBridge = async (ep: string) => ep === 'workspaceFiles/stat'
+        ? { ok: true, result: { version: 'v1' } }
+        : { ok: true, result: { text: 'hello', version: 'v1', eof: true } }
+      const ed1 = createEditDrafts(edBridge, {
+        filePath: edFile,
+        now: () => '2026-10-31T00:00:00Z',
+        nextId: () => 'ed-1',
+        references: () => [{ referenceId: 'ref-1', matterRef: 'matter:1', workspaceRoot: '/w', path: 'src/a.ts', absolutePath: '/w/src/a.ts', version: 'v1', createdAt: '2026-10-31T00:00:00Z' }],
+        confirmations,
+      })
+      expect((await ed1.create({ referenceId: 'ref-1', matterRef: 'matter:1' })).state).toBe('created')
+      expect(ed1.update({ draftId: 'ed-1', proposedText: 'hello world' }).state).toBe('updated')
+      const ed2 = createEditDrafts(edBridge, {
+        filePath: edFile,
+        now: () => '2026-10-31T00:01:00Z',
+        nextId: () => 'ed-2',
+        references: () => [],
+        confirmations,
+      })
+      expect(ed2.list().drafts).toHaveLength(1)
+      expect(ed2.list().drafts[0]?.proposedText).toBe('hello world')
+
+      const iselFile = join(dir, 'sessions', 'input-selections.json')
+      const isel1 = createInputSelections({
+        filePath: iselFile,
+        callBridge: async () => ({ ok: true, result: { complete: true, skills: [{ name: 's1', userInvocable: true, modelInvocable: true }] } }),
+        now: () => '2026-10-31T00:00:00Z',
+        plugins: () => ({ state: 'read', rows: [{ identity: 'p1', version: '1.0.0', digestShort: null }] }),
+      })
+      expect(isel1.select({ matterRef: 'matter:1', kind: 'plugin', ref: 'p1' }).state).toBe('selected')
+      const isel2 = createInputSelections({
+        filePath: iselFile,
+        callBridge: async () => ({ ok: true, result: { complete: true, skills: [] } }),
+        now: () => '2026-10-31T00:01:00Z',
+        plugins: () => ({ state: 'read', rows: [{ identity: 'p1', version: '1.0.0', digestShort: null }] }),
+      })
+      expect(isel2.selectedOf('matter:1')).toEqual([{ kind: 'plugin', ref: 'p1' }])
+
+      const fbFile = join(dir, 'feedback', 'feedback.json')
+      const fb1 = createFeedback({
+        filePath: fbFile,
+        now: () => '2026-10-31T00:00:00Z',
+        nextId: () => 'fb-persist-1',
+      })
+      expect((await fb1.submit({ text: '真机反馈落盘验证' })).state).toBe('accepted')
+      const fb2 = createFeedback({
+        filePath: fbFile,
+        now: () => '2026-10-31T00:01:00Z',
+        nextId: () => 'fb-persist-2',
+      })
+      expect(await fb2.verify({ requestId: 'fb-persist-1' })).toMatchObject({ state: 'accepted', requestId: 'fb-persist-1' })
+
       const mp1 = createMatterProjects({ filePath: mpFile, now: () => '2026-10-31T00:00:00Z', nextId: () => 'proj-persist-1' })
       expect(mp1.create({ name: '持久化项目' }).state).toBe('ok')
       expect(mp1.assign({ matterRef: 'matter:1', projectRef: 'proj-persist-1' }).state).toBe('ok')
@@ -255,7 +336,6 @@ describe('durable file persistence across restarts (Batch D)', () => {
       const mp2 = createMatterProjects({ filePath: mpFile, now: () => '2026-10-31T00:01:00Z', nextId: () => 'proj-persist-2' })
       expect(mp2.list().projects).toEqual([{ projectRef: 'proj-persist-1', name: '持久化项目', createdAt: '2026-10-31T00:00:00Z', matterRefs: ['matter:1'] }])
 
-      const confirmations = { store: createActionConfirmationStore({ now: () => '2026-10-31T00:00:00Z' }), facts: () => ({ environmentRef: null }) }
       const pl1 = createPlans({
         filePath: plFile,
         now: () => '2026-10-31T00:00:00Z',
