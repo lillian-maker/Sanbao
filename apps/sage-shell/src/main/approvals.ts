@@ -213,6 +213,7 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
     return chain.ok ? evidenceOf(chain.events) : null
   }
 
+  const inFlight = new Set<string>()
   return {
     async read(input) {
       const state = stateOf(input.matterRef)
@@ -323,6 +324,8 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
 
       const card = state.lastPending.find((entry) => entry.requestId === input.requestId)
       if (card === undefined) return { state: 'refused', code: 'approval-not-pending' }
+      if (inFlight.has(key)) return { state: 'refused', code: 'approval-inflight' }
+      inFlight.add(key)
 
       let accepted = false
       let code: string | null = null
@@ -332,6 +335,8 @@ export function createApprovals(deps: ApprovalsDeps): ApprovalsStore {
         else code = isRecord(outcome) && outcome.ok === false && typeof outcome.code === 'string' ? outcome.code : 'bridge-answer-unrecognised'
       } catch (error) {
         code = isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready'
+      } finally {
+        inFlight.delete(key)
       }
 
       // An unconfirmed submit is `unknown` — verify only, and it can never read as approved.

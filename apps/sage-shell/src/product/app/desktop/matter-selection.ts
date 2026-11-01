@@ -23,7 +23,7 @@ export async function selectDesktopMatter(matterId: string, expectedContextGener
       && typeof result.context.contextGeneration === 'number'
       && Number.isSafeInteger(result.context.contextGeneration)
       && result.context.contextGeneration > expectedContextGeneration) return { state: 'selected' }
-    return { state: 'refused', code: isRecord(result) && typeof result.code === 'string' && REFUSAL_CODES.has(result.code)
+    return { state: 'refused', code: isRecord(result) && typeof result.code === 'string' && result.code.trim() !== ''
       ? result.code : 'active-context-unavailable' }
   } catch {
     return { state: 'refused', code: 'active-context-unavailable' }

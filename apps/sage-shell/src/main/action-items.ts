@@ -290,12 +290,17 @@ export function loadPersistedArray<T>(filePath: string | undefined, key: string)
   try {
     const raw = readFileSync(filePath)
     const text = raw.toString('utf8')
-    if (!Buffer.from(text, 'utf8').equals(raw)) return []
+    if (!Buffer.from(text, 'utf8').equals(raw)) {
+      try { renameSync(filePath, `${filePath}.corrupt-${randomUUID().slice(0, 8)}`) } catch {}
+      return []
+    }
     const parsed: unknown = JSON.parse(text)
     if (parsed !== null && typeof parsed === 'object' && Array.isArray((parsed as Record<string, unknown>)[key])) {
       return (parsed as Record<string, T[]>)[key] ?? []
     }
-  } catch {}
+  } catch {
+    try { renameSync(filePath, `${filePath}.corrupt-${randomUUID().slice(0, 8)}`) } catch {}
+  }
   return []
 }
 

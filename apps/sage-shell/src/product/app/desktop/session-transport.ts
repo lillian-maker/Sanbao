@@ -52,6 +52,9 @@ export async function submitDesktopSession(session: DesktopSession | null, actio
     if (!response.ok) return { kind: 'unknown' }
     const result: unknown = await response.json()
     if (!isRecord(result)) return { kind: 'unknown' }
+    if (result.stage === 'identity') {
+      return { kind: 'refused', code: typeof result.code === 'string' && result.code !== '' ? result.code : 'identity-refresh-unavailable' }
+    }
     if (result.state === 'refused') {
       if (result.code === OUTCOME_UNKNOWN_REFUSAL) return { kind: 'unknown' }
       return typeof result.code === 'string'

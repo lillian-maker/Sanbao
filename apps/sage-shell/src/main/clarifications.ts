@@ -298,6 +298,7 @@ export function createClarifications(deps: ClarificationsDeps): ClarificationsSt
     return pageFactsOf(chain.events.map((event) => ({ type: 'event', event })))
   }
 
+  const inFlight = new Set<string>()
   return {
     async read(input) {
       const state = stateOf(input.matterRef)
@@ -413,6 +414,8 @@ export function createClarifications(deps: ClarificationsDeps): ClarificationsSt
       if (card === undefined) return { state: 'refused', code: 'clarification-not-pending' }
       const normalized = normalizeAnswers(card, input.answers)
       if (!normalized.ok) return { state: 'refused', code: normalized.code }
+      if (inFlight.has(key)) return { state: 'refused', code: 'clarification-inflight' }
+      inFlight.add(key)
 
       let accepted = false
       let code: string | null = null
@@ -422,6 +425,8 @@ export function createClarifications(deps: ClarificationsDeps): ClarificationsSt
         else code = isRecord(outcome) && outcome.ok === false && typeof outcome.code === 'string' ? outcome.code : 'bridge-answer-unrecognised'
       } catch (error) {
         code = isRecord(error) && typeof error.code === 'string' ? error.code : 'bridge-host-not-ready'
+      } finally {
+        inFlight.delete(key)
       }
 
       const receiptState: ClarificationReceiptState = accepted ? 'accepted' : code === 'question-not-found' ? 'aborted' : 'unknown'

@@ -69,7 +69,7 @@ export interface SideChatsDeps {
   readonly ensureMainSession: (matterRef: string) => Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }>
   /** Sends carried-back text through the ONE main send path (echoes and pause semantics follow it). */
   /** `unknown` = the main session MAY hold this text; never report it as a definite refusal. */
-  readonly sendToMain: (matterRef: string, text: string) => Promise<{ readonly state: 'accepted' | 'deferred' | 'unknown' | 'refused', readonly code?: string }>
+  readonly sendToMain: (matterRef: string, text: string) => Promise<{ readonly state: 'accepted' | 'deferred' | 'unknown' | 'refused', readonly requestId?: string, readonly code?: string }>
   readonly isPaused: (matterRef: string) => boolean
   readonly now: () => string
   readonly nextId: () => string
@@ -378,7 +378,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       // sends the same text twice.
       if (sent.state === 'unknown') return { state: 'unknown', code: sent.code ?? 'side-return-unconfirmed' }
       if (sent.state !== 'accepted' && sent.state !== 'deferred') return { state: 'refused', code: sent.code ?? 'side-return-failed' }
-      return { state: 'accepted', mainRequestId: `side-${record.sideChatId}` }
+      return { state: 'accepted', mainRequestId: sent.requestId ?? `side-${record.sideChatId}` }
     },
 
     list(matterRef) {

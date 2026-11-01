@@ -668,7 +668,7 @@ export async function postDesktopMatterLink(action: 'link' | 'unlink' | 'set-def
   try {
     const response = await fetch('/.sage/matter/link', {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ action, matterRef, workspaceRef }),
+      body: JSON.stringify(workspaceRef === null ? { action, matterRef } : { action, matterRef, workspaceRef }),
       cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
     })
     const result: unknown = await response.json()

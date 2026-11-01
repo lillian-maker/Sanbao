@@ -19,7 +19,7 @@ async function post(path: string, body: Record<string, unknown>): Promise<boolea
     })
     if (!response.ok) return false
     const result: unknown = await response.json()
-    return typeof result === 'object' && result !== null
+    return typeof result === 'object' && result !== null && (result as Record<string, unknown>).state !== 'refused' && (result as Record<string, unknown>).stage !== 'identity'
   } catch {
     return false
   }

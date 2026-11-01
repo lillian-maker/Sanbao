@@ -288,6 +288,7 @@ export function classifyAttachmentUploadOutcome(input: unknown): DesktopAttachme
   const projection = projectionRefusal(input)
   if (projection !== null) return { kind: 'refused', code: projection }
   if (input.state === 'refused') {
+    if (input.code === 'protected-effect-outcome-unknown') return { kind: 'unknown' }
     return { kind: 'refused', code: nonEmpty(input.code) ? input.code : 'attachment-upload-result-unrecognised' }
   }
   if (input.state !== 'stored') return { kind: 'unknown' }

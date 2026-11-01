@@ -110,4 +110,35 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const read = readKnowledgeBases(root)
     expect(read.state).toBe('read')
   })
+
+  it('verifies cross-layer seam contracts: createSessionEdits -> parseSessionEditRecord round-trip, pure status() read without eviction, and all 52 expert presetIds', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-seam-'))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    const store = createSessionEdits({
+      filePath: join(root, 'edits.json'),
+      now: () => '2026-11-01T08:00:00.000Z',
+      nextId: () => `seam-${Math.random().toString(36).slice(2, 8)}`,
+      transcriptOf: () => [{ role: 'user', text: '原始消息', source: 'echo', messageRef: 'msg-1' }],
+      send: async () => ({ state: 'accepted' }),
+      callBridge: async () => ({ ok: true, result: { records: [], hasMore: false } }),
+      bindingsFile: join(root, 'bindings.json'),
+    })
+    for (let i = 1; i <= 8; i++) {
+      store.save({ matterRef: `matter:${String(i)}`, messageRef: 'msg-1', text: `v-${String(i)}` })
+    }
+    // Pure read on matter:9 must NOT evict matter:1
+    expect(store.status('matter:9').records).toEqual([])
+    expect(store.status('matter:1').records).toHaveLength(1)
+    const parsed = parseSessionEditRecord(store.status('matter:1').records[0])
+    expect(parsed).not.toBeNull()
+    expect(typeof parsed?.versions[0]?.requestId).toBe('string')
+
+    const entries = Object.entries(EXPERT_PRESET_BUNDLES)
+    expect(entries).toHaveLength(52)
+    for (const [, bundle] of entries) {
+      const sampleDraft = `请按 ${bundle.presetId} 规范执行`
+      const matched = entries.find(([id, b]) => sampleDraft.toLowerCase().includes(id.toLowerCase()) || sampleDraft.toLowerCase().includes(b.presetId.toLowerCase()))
+      expect(matched?.[1].presetId).toBe(bundle.presetId)
+    }
+  })
 })

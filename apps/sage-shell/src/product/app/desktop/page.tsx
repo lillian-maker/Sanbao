@@ -1466,7 +1466,7 @@ export function DesktopPage({
           : page === '专家'
             ? <ExpertsPage onStartChat={(expert, promptText) => {
               setActiveExpert(expert)
-              changeDraft(promptText)
+              changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`)
               const explicitSkill = /^\[\/skill:([^\]]+)\]/u.exec(promptText)?.[1]
               const bundle = EXPERT_PRESET_BUNDLES[expert.id]
               const targetSkill = explicitSkill ?? bundle?.coreSkills[0]
@@ -1499,14 +1499,14 @@ export function DesktopPage({
             ? <SitesPage
               {...(state.kind === 'read' && state.siteTemplates !== undefined ? { siteTemplates: state.siteTemplates } : {})}
               onUseTemplate={(tplPrompt) => {
-                changeDraft(tplPrompt)
+                changeDraft(draft.trim() === '' ? tplPrompt : `${draft}\n${tplPrompt}`)
                 setNotice('已将站点起步模板填入会话草稿，确认后可发送。')
                 setPage('新任务')
               }}
               onRefresh={async () => { refreshNow(); await new Promise((resolve) => setTimeout(resolve, 180)) }} />
           : page === '自动化'
             ? <AutomationPage onBack={() => navigate('新任务')}
-              onRunAutomation={(promptText) => { changeDraft(promptText); setNotice('已将自动化任务填入会话草稿，确认后可发送。'); setPage('新任务') }}
+              onRunAutomation={(promptText) => { changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`); setNotice('已将自动化任务填入会话草稿，确认后可发送。'); setPage('新任务') }}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
                 : {})} />

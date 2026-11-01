@@ -642,6 +642,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
   })
   const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
+    if (request.mode === undefined) return sessionChannel.send(request)
     const prefix = inputSelections.carryPrefix(request.matterRef)
     const combined = prefix + request.text
     const skillMatches = [...combined.matchAll(/\[\/skill:([^\]]+)\]/gu)].map((m) => m[1]!)
@@ -727,8 +728,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const workspaceRoot = trustedDefaultWorkspaceRoot(matterRef)
       if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
       const outcome = await sessionChannel.send({ matterRef, workspaceRoot, text })
-      if (outcome.state === 'accepted') return { state: 'accepted' as const }
-      if (outcome.state === 'deferred') return { state: 'deferred' as const }
+      if (outcome.state === 'accepted') return { state: 'accepted' as const, requestId: outcome.requestId }
+      if (outcome.state === 'deferred') return { state: 'deferred' as const, requestId: outcome.itemId }
       if (outcome.state === 'unknown') return { state: 'unknown' as const, code: outcome.code }
       return { state: 'refused' as const, code: outcome.code }
     },
@@ -1154,14 +1155,18 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const workspaceRoot = trustedDefaultWorkspaceRoot(intent.matterId)
       if (workspaceRoot === undefined) return { denied: 'session-workspace-unavailable' }
       const title = typeof intent.payload?.title === 'string' ? intent.payload.title : `步骤 ${String(intent.payload?.stepNo ?? 1)}`
-      const outcome = await sendWithSelections({ matterRef: intent.matterId, workspaceRoot, text: `请执行已确认计划步骤：${title}` })
+      const outcome = await sessionChannel.send({ matterRef: intent.matterId, workspaceRoot, text: `请执行已确认计划步骤：${title}` })
       if (outcome.state === 'accepted') return { receiptRef: outcome.requestId }
       if (outcome.state === 'deferred') return { receiptRef: outcome.itemId }
       return { denied: outcome.code }
     },
   })
   const planWiring = {
-    plans: plans.list,
+    plans: () => {
+      const full = plans.list()
+      const active = selectedMatterRef()
+      return active === undefined ? full : { ...full, plans: full.plans.filter((p) => p.matterRef === active) }
+    },
     planCreate: plans.create,
     planAccept: plans.accept,
     planPrepareStep: plans.prepareStep,
@@ -1195,7 +1200,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     matterGroupsAssign: matterGroups.assign,
   }
   const actionItemWiring = {
-    actionItems: actionItems.list,
+    actionItems: () => {
+      const full = actionItems.list()
+      const active = selectedMatterRef()
+      return active === undefined ? full : { ...full, items: full.items.filter((i) => i.matterRef === active), corrections: full.corrections.filter((c) => c.matterRef === active) }
+    },
     actionItemCreate: actionItems.createItem,
     actionItemUpdate: actionItems.updateItem,
     actionItemStart: actionItems.start,

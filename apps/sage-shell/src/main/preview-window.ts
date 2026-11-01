@@ -96,6 +96,13 @@ export function createPreviewWindowContainer(options: { readonly window: () => B
   })
   let token: string | null = null
   let destroyed = false
+  window.on('closed', () => {
+    destroyed = true
+    if (token !== null) {
+      served.delete(token)
+      token = null
+    }
+  })
   return {
     async load(input: PreviewLoad): Promise<void> {
       if (destroyed) throw Object.assign(new Error('预览窗口已关闭'), { code: 'artifact-window-closed' })

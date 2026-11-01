@@ -304,7 +304,7 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
     },
 
     status(matterRef) {
-      return { state: 'read', records: recordsOf(matterRef).map(recordViewOf), code: null, at: deps.now() }
+      return { state: 'read', records: (matters.get(matterRef) ?? []).map(recordViewOf), code: null, at: deps.now() }
     },
   }
 }
