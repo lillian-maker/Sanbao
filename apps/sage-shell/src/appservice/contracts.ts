@@ -1495,6 +1495,7 @@ export interface SessionEditVersionView {
   readonly version: number
   readonly text: string
   readonly savedAt: string
+  readonly requestId?: string
   readonly submission: SessionEditSubmission
   readonly submittedAt: string | null
   readonly code: string | null

@@ -153,6 +153,7 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
     version: version.version,
     text: version.text,
     savedAt: version.savedAt,
+    requestId: version.requestId,
     submission: version.submission,
     submittedAt: version.submittedAt,
     code: version.code,
@@ -241,6 +242,7 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
         version.submission = 'unsent'
         version.submittedAt = null
         version.code = 'edit-paused'
+        persist()
         return { state: 'refused', code: 'edit-paused' }
       } else {
         const code = outcome.code ?? 'bridge-answer-unrecognised'
@@ -248,11 +250,13 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
           version.submission = 'unsent'
           version.submittedAt = null
           version.code = code
+          persist()
           return { state: 'refused', code }
         }
         version.submission = 'unknown'
         version.code = code
       }
+      persist()
       return { state: 'recorded', version: versionViewOf(version) }
     },
 

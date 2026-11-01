@@ -32,7 +32,7 @@ async function post(body: Record<string, unknown>): Promise<MatterAdminActionRes
     const result: unknown = await response.json()
     if (!isRecord(result)) return { ok: false, code: 'matter-admin-failed' }
     const code = typeof result.code === 'string' && result.code !== '' ? result.code : null
-    return { ok: result.state === 'ok' || result.state === 'renamed' || result.state === 'settled', code }
+    return { ok: result.state === 'ok' || result.state === 'renamed' || result.state === 'settled' || result.state === 'batch', code }
   } catch {
     return { ok: false, code: 'matter-admin-failed' }
   }

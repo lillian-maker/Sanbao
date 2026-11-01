@@ -655,7 +655,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       return [`【已启用扩展技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：请严格按照该技能的跨境电商标准作业程序执行】`]
     })
     const pluginLines = [...new Set(pluginMatches)].map((pl) => `【已挂载扩展插件/连接器：${pl}】`)
-    const expertMatch = Object.entries(EXPERT_PRESET_BUNDLES).find(([id]) => combined.includes(id))
+    const lowerCombined = combined.toLowerCase()
+    const expertMatch = Object.entries(EXPERT_PRESET_BUNDLES).find(([id, b]) => lowerCombined.includes(id.toLowerCase()) || lowerCombined.includes(b.presetId.toLowerCase()))
     const expertLine = expertMatch !== undefined
       ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')}】`]
       : []

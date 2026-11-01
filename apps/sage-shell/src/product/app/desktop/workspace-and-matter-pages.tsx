@@ -311,7 +311,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
   // P1-T3: one action binds the matter to a workspace, marks that link default and selects the
   // matter as the active context. Automatic handoff after creation reuses exactly this path.
   const linkAndSelect = async (matterRef: string, workspaceRef: string): Promise<boolean> => {
-    if (linkBusy || activeContext?.state !== 'inactive') return false
+    if (linkBusy || (activeContext?.state !== 'inactive' && activeContext?.state !== 'active')) return false
     const expectedContextGeneration = activeContext.contextGeneration
     setLinkBusy(true)
     setLinkNote('')
@@ -370,8 +370,8 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
                 aria-label={`${activeContext?.state === 'active' && activeContext.matterId === item.matterRef ? '当前事项' : '选择事项'} ${item.title}`}
                 disabled={activeContext === undefined || activeContext.state === 'unavailable'
                   || (activeContext.state === 'active' && activeContext.matterId === item.matterRef)
-                  || (activeContext.state === 'inactive' && (matterLinks?.state !== 'read'
-                    || !matterLinks.links.some((link) => link.matterRef === item.matterRef && link.isDefault)))
+                  || (matterLinks?.state !== 'read'
+                    || !matterLinks.links.some((link) => link.matterRef === item.matterRef && link.isDefault))
                   || selectingMatter !== null || linkBusy}
                 onClick={() => {
                   const generation = activeContext?.contextGeneration
@@ -380,7 +380,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
               : null}
           </li>)}</ul>}
         {selectionNote !== '' ? <p className="workspace-note" role="status">{selectionNote}</p> : null}
-        {activeContext?.state === 'inactive' ? <div className="matter-admin-actions" aria-label="事项关联与选择">
+        {(activeContext?.state === 'inactive' || (activeContext?.state === 'active' && linkCandidates.length > 0)) ? <div className="matter-admin-actions" aria-label="事项关联与选择">
           <label className="workspace-create-field">事项
             <select aria-label="关联事项" value={linkMatterRef} disabled={linkBusy || selectingMatter !== null}
               onChange={event => setLinkMatterRef(event.currentTarget.value)}>
@@ -596,7 +596,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
           <p className="control-note" role="status">{GROUPS_UNWIRED_NOTE}</p>
         </div>
       </details>)}
-    <MatterGovernancePanel
+    <MatterGovernancePanel key={currentMatterRef ?? 'none'}
       {...(currentMatterRef === undefined ? {} : { matterRef: currentMatterRef })}
       {...(actionItems === undefined ? {} : { actionItems })}
       {...(projects === undefined ? {} : { projects })}
@@ -833,7 +833,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
     <DraftSection
       {...(state.kind === 'read' && state.drafts !== undefined ? { drafts: state.drafts } : {})}
       {...(refreshNow === undefined ? {} : { onChanged: refreshNow })} />
-    <EditDraftsSection
+    <EditDraftsSection key={state.kind === 'read' && state.session !== undefined ? state.session.context.matterRef : 'none'}
       {...(state.kind === 'read' && state.editDrafts !== undefined ? { slot: state.editDrafts } : {})}
       {...(refreshNow === undefined ? {} : { onChanged: refreshNow })} />
     {adoptNotice !== '' && <p className="workspace-note workspace-adopt-note" role="status">{adoptNotice}</p>}

@@ -871,6 +871,25 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   const [templatesOpen, setTemplatesOpen] = useState(false)
   const [skill, setSkill] = useState<DesktopInputSkill | null>(null)
   const [plugin, setPlugin] = useState<DesktopInputPlugin | null>(null)
+  const prevSelectedCount = useRef<number>(inputSelections?.state === 'read' ? inputSelections.selected.length : 0)
+  useEffect(() => {
+    if (inputSelections?.state !== 'read') return
+    const selSkill = inputSelections.selected.find((s) => s.kind === 'skill')
+    const selPlugin = inputSelections.selected.find((s) => s.kind === 'plugin')
+    if (selSkill !== undefined && skill === null) {
+      const matched = inputSelections.skills.find((k) => k.name === selSkill.ref)
+      setSkill(matched ?? { name: selSkill.ref, description: null, source: 'user', provider: 'local', userInvocable: true, modelInvocable: true })
+    } else if (selSkill === undefined && prevSelectedCount.current > 0 && inputSelections.selected.length === 0) {
+      setSkill(null)
+    }
+    if (selPlugin !== undefined && plugin === null) {
+      const matched = inputSelections.plugins.find((p) => p.identity === selPlugin.ref)
+      setPlugin(matched ?? { identity: selPlugin.ref, version: null, digestShort: null })
+    } else if (selPlugin === undefined && prevSelectedCount.current > 0 && inputSelections.selected.length === 0) {
+      setPlugin(null)
+    }
+    prevSelectedCount.current = inputSelections.selected.length
+  }, [inputSelections])
   const pickMode = (picked: 'goal' | 'plan') => {
     setMode(picked)
     focusInput()
@@ -1135,6 +1154,17 @@ export function DesktopPage({
   // projection is re-read — the rail never invents a card the service did not confirm.
   const [observeBusy, setObserveBusy] = useState(false)
   const [observeNote, setObserveNote] = useState<string | null>(null)
+  const activeMatterId = session?.context.matterRef ?? (state.kind === 'read' && state.activeContext?.state === 'active' ? state.activeContext.matterId : null)
+  const prevMatterId = useRef<string | null>(activeMatterId)
+  useEffect(() => {
+    if (prevMatterId.current !== null && activeMatterId !== prevMatterId.current) {
+      setActiveExpert(null)
+      setRuns(null)
+      setAnchors(null)
+      setObserveNote(null)
+    }
+    prevMatterId.current = activeMatterId
+  }, [activeMatterId])
   const runObserve = async (matterRef: string, workspaceRoot: string): Promise<DesktopObserveOutcome> => {
     if (observeBusy) return { kind: 'refused', code: 'observe-already-running' }
     setObserveBusy(true)
@@ -1437,9 +1467,11 @@ export function DesktopPage({
             ? <ExpertsPage onStartChat={(expert, promptText) => {
               setActiveExpert(expert)
               changeDraft(promptText)
+              const explicitSkill = /^\[\/skill:([^\]]+)\]/u.exec(promptText)?.[1]
               const bundle = EXPERT_PRESET_BUNDLES[expert.id]
-              if (session !== undefined && bundle !== undefined && bundle.coreSkills.length > 0) {
-                void selectDesktopInput({ kind: 'skill', ref: bundle.coreSkills[0]! }).then(() => refreshNow())
+              const targetSkill = explicitSkill ?? bundle?.coreSkills[0]
+              if (session !== undefined && targetSkill !== undefined) {
+                void selectDesktopInput({ kind: 'skill', ref: targetSkill }).then(() => refreshNow())
               }
               setNotice(`已选择专家「${expert.alias}（${expert.title}）」，交办目标已填入草稿，确认后可发送。`)
               setPage('新任务')

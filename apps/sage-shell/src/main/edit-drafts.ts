@@ -521,17 +521,21 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
       }
       if ('receiptRef' in answer) {
         record.writeback = { state: 'written', receiptRef: answer.receiptRef }
+        persist()
         return { state: 'written', draftId: record.draftId, receiptRef: answer.receiptRef }
       }
       if ('outcome' in answer) {
         record.writeback = { state: 'unknown', code: answer.code }
+        persist()
         return { state: 'unknown', draftId: record.draftId, code: answer.code }
       }
       if ('denied' in answer) {
         record.writeback = { state: 'refused', code: answer.denied }
+        persist()
         return { state: 'refused', draftId: record.draftId, code: answer.denied }
       }
       record.writeback = { state: 'unknown', code: 'writeback-executor-failed' }
+      persist()
       return { state: 'unknown', draftId: record.draftId, code: 'writeback-executor-failed' }
     },
   }

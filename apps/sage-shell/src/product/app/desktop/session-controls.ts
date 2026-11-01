@@ -48,7 +48,7 @@ async function post(path: string, body: Record<string, unknown>): Promise<Sessio
     // The approval routes answer {state:'recorded'|'refused', receipt}; the queue/pending routes
     // answer their own outcome shapes ({state:'ok'|'refused'} etc.) — both carry a state field.
     const receiptState = isRecord(result.receipt) && typeof result.receipt.state === 'string' ? result.receipt.state : null
-    return { ok: result.state === 'recorded' || result.state === 'ok', code, receiptState }
+    return { ok: result.state === 'recorded' || result.state === 'ok' || result.ok === true, code, receiptState }
   } catch {
     return { ok: false, code: 'session-control-failed', receiptState: null }
   }

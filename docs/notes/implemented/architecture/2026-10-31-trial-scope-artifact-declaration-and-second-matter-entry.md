@@ -150,3 +150,7 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 ### D22 (2026-11-01 Wave 7)
 - Removed `sage-persist:` overloading on `/.sage/feedback`, fixed inline `#` stripping and empty-id validation in `extensions.ts`, ordered `mkdirSync` before index write in `knowledge-store.ts`, and fixed the slice end anchor in `test/settings-leaves.spec.ts`.
 - Wired `unlink` and `clear-default` in `postDesktopMatterLink` and `workspace-and-matter-pages.tsx`, added `unset` to `/.sage/credentials` in `route-authority-matrix.json`, removed dead read exports from `governance.ts`, wired tool-result external links + locked draft status + `projects.trail`, and expanded `test/paper-tiger-census.spec.ts`.
+
+### D23 (2026-11-01 Wave 8)
+- Fixed 4 compiled seam breaks: added `requestId` to `SessionEditVersionView` / `versionViewOf`, accepted `result.ok === true` in `session-controls.ts`, accepted `result.state === "batch"` in `matter-admin-actions.ts`, and matched expert `presetId` case-insensitively in `main/index.ts`.
+- Unblocked multi-matter workspace linking and matter switching while a matter is active, keyed governance/edit-draft panels by `matterRef`, hydrated/cleared Composer chips from `inputSelections.selected`, let server attachment state override local optimistic rows, and added terminal `persist()` calls in `edit-drafts.ts` and `session-edits.ts`.

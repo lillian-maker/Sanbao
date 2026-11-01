@@ -377,7 +377,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       // "Not confirmed" is its own answer. Reporting it as `refused` would invite a retry that
       // sends the same text twice.
       if (sent.state === 'unknown') return { state: 'unknown', code: sent.code ?? 'side-return-unconfirmed' }
-      if (sent.state !== 'accepted') return { state: 'refused', code: sent.code ?? 'side-return-failed' }
+      if (sent.state !== 'accepted' && sent.state !== 'deferred') return { state: 'refused', code: sent.code ?? 'side-return-failed' }
       return { state: 'accepted', mainRequestId: `side-${record.sideChatId}` }
     },
 

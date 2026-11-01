@@ -8,6 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions.js'
 import { createKnowledgeBase, readKnowledgeBases } from '../src/main/knowledge-store.js'
+import { createSessionEdits } from '../src/main/session-edits.js'
+import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
+import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 
 const desktopDir = fileURLToPath(new URL('../src/product/app/desktop', import.meta.url))
 

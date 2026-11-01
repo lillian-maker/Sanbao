@@ -15560,6 +15560,14 @@
             "writeExtensionsCategoryLayer preserves entries containing # in their names and rejects empty or whitespace-only ids",
             "postDesktopMatterLink supports link, unlink, and set-default (including null workspaceRef to clear default)"
           ]
+        },
+        {
+          "id": "D23",
+          "text": "完成第三代状态机生命周期与跨层接缝加固：在 SessionEditVersionView 与 main/session-edits.ts 补齐 requestId 输出使渲染端 parseSessionEditRecord 100% 解析成功；在 session-controls.ts 兼容 pending 输入 {ok:true} 成功形状、在 matter-admin-actions.ts 兼容批量操作 {state:batch} 成功形状；在 main/index.ts 支持大小写无关匹配 52 个专家 presetId 与单技能点击提取；解除活跃事项下第二事项关联与切换死锁并按 matterRef 隔离组件状态；修复 Composer 已发送附件覆盖与技能/插件芯片投影水合及发送后自动清理；为 edit-drafts.writeback 与 session-edits.resend 补齐终态 persist() 并升级 test/paper-tiger-census.spec.ts 跨层接缝探针。",
+          "constraints": [
+            "main/session-edits.ts versionViewOf includes requestId so renderer parseSessionEditRecord parses real save/status records",
+            "visibleAttachments lets server projection items override local optimistic items so sent/cancelled attachments retire cleanly"
+          ]
         }
       ]
     }
