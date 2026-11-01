@@ -8,7 +8,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions.js'
 import { createKnowledgeBase, readKnowledgeBases } from '../src/main/knowledge-store.js'
+import { createAttachmentUploads } from '../src/host/attachment-uploads.js'
 import { createSessionEdits } from '../src/main/session-edits.js'
+import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 
@@ -140,5 +142,25 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
       const matched = entries.find(([id, b]) => sampleDraft.toLowerCase().includes(id.toLowerCase()) || sampleDraft.toLowerCase().includes(b.presetId.toLowerCase()))
       expect(matched?.[1].presetId).toBe(bundle.presetId)
     }
+  })
+
+  it('verifies Gen-5 functional foundation closure: 0-byte attachment upload settles without hanging and workspace-mutations preserves BridgeCallError codes', async () => {
+    const uploads = createAttachmentUploads(() => 'up-0')
+    const begun = uploads.begin({ sessionId: 's-1', bytes: 0, name: 'empty.txt' })
+    expect(begun.ok).toBe(true)
+    if (begun.ok) {
+      const committed = await uploads.commit(begun.uploadId, async ({ data }) => {
+        const chunks: Uint8Array[] = []
+        for await (const c of data) chunks.push(c)
+        return { receiptId: 'r-0', file: { attachmentId: 'sha256:e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855', bytes: 0, name: 'empty.txt' } }
+      })
+      expect(committed).toMatchObject({ ok: true })
+    }
+
+    const mutate = createWorkspaceMutations(async () => {
+      throw Object.assign(new Error('conflict'), { code: 'bridge-workspace-name-conflict' })
+    })
+    const renameOutcome = await mutate({ kind: 'rename', workspaceId: 'ws-1', title: 'Dup' })
+    expect(renameOutcome).toEqual({ state: 'refused', kind: 'rename', code: 'bridge-workspace-name-conflict' })
   })
 })

@@ -821,10 +821,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       }
     }
     if (artifactEdgeSeen.get(matterRef) === edge) return
-    artifactEdgeSeen.set(matterRef, edge)
     const defaultLink = matterLinks.snapshot().links.find((link) => link.matterRef === matterRef && link.isDefault)
     if (defaultLink === undefined) return
-    void artifacts.observe({ matterRef, workspaceRoot: defaultLink.workspacePath }).catch(() => undefined)
+    void artifacts.observe({ matterRef, workspaceRoot: defaultLink.workspacePath }).then((res) => {
+      if (res.state === 'observed') artifactEdgeSeen.set(matterRef, edge)
+    }).catch(() => undefined)
   }
   const artifactWiring = {
     artifacts: () => ({ state: 'read' as const, cards: artifacts.cardsFor(scopedMatterRef()), preview: artifactPreview.state() }),

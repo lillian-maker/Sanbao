@@ -123,7 +123,12 @@ export function createWorkspaceAdoption(
       if (fresh.state !== 'allowed' || fresh.binding !== checked.binding) {
         return { state: 'refused', code: fresh.state === 'refused' ? fresh.code : 'workspace-authority-stale' }
       }
-      const created = asAnswer(await callBridge('workspace/create', [{ path: canonical }]))
+      const created = await callBridge('workspace/create', [{ path: canonical }]).then(asAnswer, (error: unknown) => ({
+        ok: false as const,
+        code: error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string' && (error as { code: string }).code !== ''
+          ? (error as { code: string }).code
+          : 'bridge-host-not-ready',
+      }))
       if (!created.ok) return { state: 'refused', code: created.code }
       const workspace = (created.result as { workspace?: unknown } | null | undefined)?.workspace
       const workspaceId = readString(workspace, 'workspaceId')

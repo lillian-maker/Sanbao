@@ -41,7 +41,7 @@ export function createRunLogs(callBridge: BridgeCaller): RunLogReader {
     // with a marked restart instruction instead of a guess.
     if (request.expectVersion !== undefined && request.expectVersion !== version
       && request.expectBytes !== undefined && statBytes !== undefined && statBytes < request.expectBytes) {
-      return { state: 'read', path: request.path, version, fromLine, nextLine: fromLine, lines: [], eof: false, truncatedLines: 0, rotation: 'file-rotated' }
+      return { state: 'read', path: request.path, version, ...(statBytes === undefined ? {} : { bytes: statBytes }), fromLine, nextLine: fromLine, lines: [], eof: false, truncatedLines: 0, rotation: 'file-rotated' }
     }
     const answer = await callBridgeAnswer(callBridge, 'workspaceFiles/read', [{
       workspaceRoot: request.workspaceRoot,
@@ -67,6 +67,7 @@ export function createRunLogs(callBridge: BridgeCaller): RunLogReader {
       state: 'read',
       path: request.path,
       version,
+      ...(statBytes === undefined ? {} : { bytes: statBytes }),
       fromLine,
       nextLine: fromLine + page.length,
       lines: page,

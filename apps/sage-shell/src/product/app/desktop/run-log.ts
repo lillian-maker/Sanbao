@@ -37,6 +37,7 @@ export type DesktopRunLogOutcome =
     readonly kind: 'read'
     readonly path: string
     readonly version: string
+    readonly bytes?: number
     readonly fromLine: number
     readonly nextLine: number
     readonly lines: readonly DesktopRunLogLine[]
@@ -138,10 +139,12 @@ export async function readDesktopRunLog(
       if (no === null || typeof entry.text !== 'string') return { kind: 'refused', code: 'run-log-unavailable' }
       lines.push({ no, text: entry.text })
     }
+    const parsedBytes = count(result.bytes)
     return {
       kind: 'read',
       path: result.path,
       version: result.version,
+      ...(parsedBytes === null ? {} : { bytes: parsedBytes }),
       fromLine,
       nextLine,
       lines,

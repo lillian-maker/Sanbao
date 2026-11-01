@@ -1164,7 +1164,8 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
 
   if (endpoint === 'session/terminal-read') {
     const keys = ['sessionId', 'terminalId']
-    if (Object.hasOwn(payload[0] ?? {}, 'offset') && Object.hasOwn(payload[0] ?? {}, 'count')) keys.push('offset', 'count')
+    if (Object.hasOwn(payload[0] ?? {}, 'offset')) keys.push('offset')
+    if (Object.hasOwn(payload[0] ?? {}, 'count')) keys.push('count')
     const record = readWorkspaceRequest(payload, keys)
     if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
     if (!isWorkspaceRef(record.sessionId) || !isWorkspaceRef(record.terminalId)) return { ok: false, code: 'bridge-workspace-ref-invalid' }

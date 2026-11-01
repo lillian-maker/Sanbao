@@ -285,6 +285,7 @@ export function createAttachments(deps: AttachmentStoreDeps): AttachmentsStore {
 
       const receipt = await commitAnswer
       if (!receipt.ok) {
+        await abortOpen(record)
         if (stageNow() === 'cancelled') return { state: 'refused', code: 'attachment-upload-cancelled' }
         return failRecord('failed', receipt.code)
       }
@@ -298,7 +299,8 @@ export function createAttachments(deps: AttachmentStoreDeps): AttachmentsStore {
       if (receiptId === undefined || attachmentId === undefined || typeof storedBytes !== 'number') {
         return failRecord('failed', 'bridge-answer-unrecognised')
       }
-      if (attachmentId !== record.sha256 || storedBytes !== record.bytes) {
+      const normalizedAttachmentHash = attachmentId.startsWith('sha256:') ? attachmentId.slice('sha256:'.length) : attachmentId
+      if (normalizedAttachmentHash !== record.sha256 || storedBytes !== record.bytes) {
         return failRecord('source-changed', 'attachment-source-changed')
       }
       record.stage = 'stored'

@@ -412,7 +412,7 @@ function RunLogPanel({ workspaceRoot }: { readonly workspaceRoot?: string }): Re
   const [outcome, setOutcome] = useState<DesktopRunLogOutcome | null>(null)
   if (workspaceRoot === undefined || workspaceRoot === '') return null
 
-  const loadPage = async (fromLine?: number, expectVersion?: string) => {
+  const loadPage = async (fromLine?: number, expectVersion?: string, expectBytes?: number) => {
     if (busy || logPath.trim() === '') return
     setBusy(true)
     try {
@@ -421,6 +421,7 @@ function RunLogPanel({ workspaceRoot }: { readonly workspaceRoot?: string }): Re
         path: logPath.trim(),
         ...(fromLine === undefined ? {} : { fromLine }),
         ...(expectVersion === undefined ? {} : { expectVersion }),
+        ...(expectBytes === undefined ? {} : { expectBytes }),
       })
       setOutcome(res)
     } finally {
@@ -435,7 +436,7 @@ function RunLogPanel({ workspaceRoot }: { readonly workspaceRoot?: string }): Re
       <button type="button" className="text-button" aria-label="读取运行日志" disabled={busy || logPath.trim() === ''} onClick={() => { void loadPage() }}>读取日志</button>
       {outcome !== null && outcome.kind === 'read' && !outcome.eof
         ? <button type="button" className="text-button" aria-label="继续读取后续日志" disabled={busy}
-          onClick={() => { void loadPage(outcome.rotated ? 1 : outcome.nextLine, outcome.rotated ? undefined : outcome.version) }}>继续读取</button>
+          onClick={() => { void loadPage(outcome.rotated ? 1 : outcome.nextLine, outcome.rotated ? undefined : outcome.version, outcome.rotated ? undefined : outcome.bytes) }}>继续读取</button>
         : null}
     </div>
     {outcome === null

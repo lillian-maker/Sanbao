@@ -14,6 +14,17 @@
 import type { WorkspaceMutationOutcome, WorkspaceMutationRequest } from '../appservice/contracts.js'
 import type { BridgeCaller } from './workspace-adoption.js'
 
+async function safeCallBridge(callBridge: BridgeCaller, endpoint: string, payload: readonly unknown[]): Promise<{ readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }> {
+  try {
+    return asAnswer(await callBridge(endpoint, payload))
+  } catch (error) {
+    if (error !== null && typeof error === 'object' && typeof (error as { code?: unknown }).code === 'string' && (error as { code: string }).code !== '') {
+      return { ok: false, code: (error as { code: string }).code }
+    }
+    throw error
+  }
+}
+
 function asAnswer(value: unknown): { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string } {
   if (value !== null && typeof value === 'object' && (value as { ok?: unknown }).ok === true) {
     return { ok: true, result: (value as { result?: unknown }).result }
@@ -34,7 +45,7 @@ function readString(value: unknown, key: string): string | undefined {
 export function createWorkspaceMutations(callBridge: BridgeCaller): (request: WorkspaceMutationRequest) => Promise<WorkspaceMutationOutcome> {
   return async (request) => {
     if (request.kind === 'rename') {
-      const answer = asAnswer(await callBridge('workspace/rename', [{ workspaceId: request.workspaceId, title: request.title }]))
+      const answer = await safeCallBridge(callBridge, 'workspace/rename', [{ workspaceId: request.workspaceId, title: request.title }])
       if (!answer.ok) return { state: 'refused', kind: 'rename', code: answer.code }
       const workspace = (answer.result as { workspace?: unknown } | null | undefined)?.workspace
       // The answer must name the same workspace back: another id would be an answer about a
@@ -46,7 +57,7 @@ export function createWorkspaceMutations(callBridge: BridgeCaller): (request: Wo
     }
 
     if (request.kind === 'delete') {
-      const answer = asAnswer(await callBridge('workspace/delete', [{ workspaceId: request.workspaceId }]))
+      const answer = await safeCallBridge(callBridge, 'workspace/delete', [{ workspaceId: request.workspaceId }])
       if (!answer.ok) return { state: 'refused', kind: 'delete', code: answer.code }
       // The base's receipt is `{ deleted: true }`; anything else did not report a deletion.
       if ((answer.result as { deleted?: unknown } | null | undefined)?.deleted !== true) {
@@ -55,9 +66,9 @@ export function createWorkspaceMutations(callBridge: BridgeCaller): (request: Wo
       return { state: 'settled', kind: 'delete', workspaceId: request.workspaceId }
     }
 
-    const answer = asAnswer(await callBridge('workspace/insert-before', [request.beforeWorkspaceId === null
+    const answer = await safeCallBridge(callBridge, 'workspace/insert-before', [request.beforeWorkspaceId === null
       ? { workspaceId: request.workspaceId }
-      : { workspaceId: request.workspaceId, beforeWorkspaceId: request.beforeWorkspaceId }]))
+      : { workspaceId: request.workspaceId, beforeWorkspaceId: request.beforeWorkspaceId }])
     if (!answer.ok) return { state: 'refused', kind: 'reorder', code: answer.code }
     const order = (answer.result as { workspaceIds?: unknown } | null | undefined)?.workspaceIds
     if (!Array.isArray(order) || !order.every((id): id is string => typeof id === 'string' && id !== '')) {

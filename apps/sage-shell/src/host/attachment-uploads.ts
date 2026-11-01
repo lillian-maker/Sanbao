@@ -106,7 +106,7 @@ export function createAttachmentUploads(randomId: () => string): AttachmentUploa
         queue: [],
         nextSeq: 0,
         receivedBytes: 0,
-        ended: false,
+        ended: input.bytes === 0,
         failure: null,
         wake: null,
         cancellation: new AbortController(),

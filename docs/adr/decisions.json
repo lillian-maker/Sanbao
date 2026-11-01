@@ -15576,6 +15576,14 @@
             "session-edits.ts status(matterRef) must not insert into or evict from the in-memory matters Map",
             "postDesktopMatterLink omits workspaceRef when null so route-skeleton parseMatterLinkRequest accepts clear-default"
           ]
+        },
+        {
+          "id": "D25",
+          "text": "完成第五代功能链路底座闭环加固：在 session-channel.ts 的 followLive 兼容基座 chunk.text-delta 流式帧并在 start 帧重置序号；在 attachments.ts 兼容基座 sha256: 摘要前缀并在 commit 失败时调 abortOpen、在 host/attachment-uploads.ts 支持 0 字节附件直接置 ended:true；在 workspace-mutations.ts 与 workspace-adoption.ts 捕获 BridgeCallError 保留具名错误码；在 host/bridge-endpoints.ts 支持 session/terminal-read 单侧可选 offset/count；在 main/index.ts 仅当 artifacts.observe 成功时推进游标、在 run-logs 链路携带并回传 bytes 支持日志轮转检测，并在 test/paper-tiger-census.spec.ts 新增第 7 项底座闭环测试。",
+          "constraints": [
+            "session-channel.ts followLive accepts both frame.frame.chunk (text-delta) and frame.frame.data.text and resets lastChunkIndex on start frames",
+            "attachments.ts normalizes sha256: prefixes when comparing attachmentId with record.sha256 and attachment-uploads.ts sets ended=true when declaredBytes===0"
+          ]
         }
       ]
     }

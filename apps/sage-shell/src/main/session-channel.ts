@@ -1175,12 +1175,21 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
             if (input.signal.aborted) return false
             if (isRecord(frame) && frame.type === 'assistant-stream' && isRecord(frame.frame)) {
               const chunk = frame.frame
-              const index = typeof chunk.index === 'number' && Number.isSafeInteger(chunk.index) ? chunk.index : undefined
-              const data = isRecord(chunk.data) ? chunk.data : undefined
-              const text = data !== undefined && typeof data.text === 'string' ? data.text : undefined
-              if (index !== undefined && text !== undefined && index > lastChunkIndex) {
-                lastChunkIndex = index
-                input.onDelta(text)
+              if (chunk.type === 'start') {
+                lastChunkIndex = -1
+              } else {
+                const index = typeof chunk.index === 'number' && Number.isSafeInteger(chunk.index) ? chunk.index : undefined
+                const data = isRecord(chunk.data) ? chunk.data : undefined
+                const innerChunk = isRecord(chunk.chunk) ? chunk.chunk : undefined
+                const text = data !== undefined && typeof data.text === 'string'
+                  ? data.text
+                  : innerChunk !== undefined && (innerChunk.type === undefined || innerChunk.type === 'text-delta') && typeof innerChunk.text === 'string'
+                    ? innerChunk.text
+                    : undefined
+                if (index !== undefined && text !== undefined && index > lastChunkIndex) {
+                  lastChunkIndex = index
+                  input.onDelta(text)
+                }
               }
             } else if (isRecord(frame) && frame.type === 'snapshot' && Array.isArray(frame.records)) {
               // A late subscriber's snapshot may already carry the finished turn: exit at once

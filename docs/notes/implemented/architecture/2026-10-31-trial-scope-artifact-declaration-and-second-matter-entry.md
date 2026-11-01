@@ -158,3 +158,7 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 ### D24 (2026-11-01 Wave 9)
 - Fixed `postDesktopMatterLink` clear-default body (`workspaceRef === null` omitted), forwarded real `requestId` in `sideChats.sendToMain`, and tightened `session-transport`, `attachments`, `matter-selection`, and `artifacts` classifiers.
 - Made `session-edits.status()` a pure read (no LRU eviction on read), backed up corrupt JSON in `loadPersistedArray`, added `inFlight` locks to `approvals`/`clarifications`, decoupled `submitCorrection`/`executeStep` from `sendWithSelections`, scoped `plans`/`actionItems` readout by active matter, and added the 6th real seam test in `test/paper-tiger-census.spec.ts`.
+
+### D25 (2026-11-01 Wave 10)
+- Fixed Gen-5 functional foundation breaks: `followLive` in `session-channel.ts` now reads `frame.frame.chunk` (`text-delta`) and resets `lastChunkIndex` on `start` frames; `attachments.ts` normalizes `sha256:` digest prefixes and aborts on commit failure while `host/attachment-uploads.ts` marks 0-byte uploads `ended: true`.
+- Preserved `BridgeCallError` codes in `workspace-mutations.ts` and `workspace-adoption.ts`, allowed independent optional `offset`/`count` in `session/terminal-read`, advanced `artifactEdgeSeen` only on successful `observe`, carried `bytes` across `run-logs` for rotation detection, and added the 7th foundation seam test in `test/paper-tiger-census.spec.ts`.

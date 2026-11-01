@@ -501,6 +501,7 @@ export type RunLogOutcome =
     readonly path: string
     /** The file's version at this read; the caller passes it back to continue or to detect rotation. */
     readonly version: string
+    readonly bytes?: number
     readonly fromLine: number
     readonly nextLine: number
     readonly lines: readonly RunLogLine[]
