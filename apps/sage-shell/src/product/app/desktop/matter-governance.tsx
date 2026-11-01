@@ -293,7 +293,7 @@ export function MatterGovernancePanel({
       ? <details className="matter-drawer matter-projects-drawer" open={projects.projects.length > 0}>
         <summary>事项项目归属（{projects.projects.length}）</summary>
         <div className="matter-admin-card" aria-label="事项项目归属面板">
-          <p className="control-note">项目归属仅在本次运行内有效。</p>
+          <p className="control-note">项目归属已持久化至本机事项存储（重启后保留）。</p>
           {currentProject !== null
             ? <p className="control-note" role="status">当前事项已归入项目：{currentProject.name}（{currentProject.projectRef}）
               <button type="button" className="text-button" aria-label="从项目移出当前事项" disabled={projectBusy} onClick={() => { void unassignProject() }}>移出项目</button>

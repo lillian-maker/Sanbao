@@ -244,9 +244,9 @@ export function evaluateCommercePromptTools(text: string): {
   const blocks: string[] = []
   const now = new Date().toISOString()
 
-  if (/毛利|roas|acos|定价|利润|核价|cost|margin/iu.test(text)) {
-    const priceMatch = /(?:\$|售价|price\s*[:=]?\s*)(\d+(?:\.\d+)?)/iu.exec(text)
-    const costMatch = /(?:采购|成本|拿货|cost\s*[:=]?\s*)¥?(\d+(?:\.\d+)?)/iu.exec(text)
+  const priceMatch = /(?:\$|售价\s*[:=]?\s*\$?|price\s*[:=]?\s*\$?)(\d+(?:\.\d+)?)/iu.exec(text)
+  const costMatch = /(?:采购(?:价|成本)?\s*[:=]?\s*¥?|成本\s*[:=]?\s*¥?|拿货\s*[:=]?\s*¥?|¥)(\d+(?:\.\d+)?)/iu.exec(text)
+  if (/毛利|roas|acos|定价|利润|核价|cost|margin/iu.test(text) && (priceMatch !== null || costMatch !== null)) {
     const priceUsd = priceMatch !== null ? Number(priceMatch[1]) : 29.99
     const sourcingCny = costMatch !== null ? Number(costMatch[1]) : 45
     const margin = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: 18 })
@@ -262,11 +262,11 @@ export function evaluateCommercePromptTools(text: string): {
     })
   }
 
-  if (/材积|抛货|头程|运费|体积重|volumetric|fba/iu.test(text)) {
-    const dimMatch = /(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/u.exec(text)
-    const l = dimMatch !== null ? Number(dimMatch[1]) : 35
-    const w = dimMatch !== null ? Number(dimMatch[2]) : 25
-    const h = dimMatch !== null ? Number(dimMatch[3]) : 15
+  const dimMatch = /(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/u.exec(text)
+  if (/材积|抛货|头程|运费|体积重|volumetric|fba/iu.test(text) && dimMatch !== null) {
+    const l = Number(dimMatch[1])
+    const w = Number(dimMatch[2])
+    const h = Number(dimMatch[3])
     const ship = computeVolumetricShipping({ lengthCm: l, widthCm: w, heightCm: h, actualWeightKg: 1.2 })
     blocks.push(`【Sage 跨境头程材积核算引擎结果】包装 ${String(l)}×${String(w)}×${String(h)}cm：材积重 ${String(ship.volumetricWeightKg)}kg，计费重 ${String(ship.chargeableWeightKg)}kg，单件头程运费 ¥${String(ship.shippingCostCny)}。${ship.recommendation}`)
     declarations.push({
@@ -282,8 +282,9 @@ export function evaluateCommercePromptTools(text: string): {
 
   if (/合规|违禁词|侵权|fda|listing|五点/iu.test(text)) {
     const scan = scanListingCompliance(text)
-    blocks.push(`【Sage 欧美站点 Listing 合规扫描结果】${scan.summary}`)
-    declarations.push({
+    if (scan.hits.length > 0 || text.includes('【欧美站点 Listing 合规扫描】')) {
+      blocks.push(`【Sage 欧美站点 Listing 合规扫描结果】${scan.summary}`)
+      declarations.push({
       resultId: `commerce-compliance-${String(Date.now())}`,
       tool: 'sage.commerce.listing_compliance',
       title: `欧美站点 Listing 合规扫描（${scan.riskLevel.toUpperCase()}）`,
@@ -291,7 +292,8 @@ export function evaluateCommercePromptTools(text: string): {
       type: 'table',
       columns: scan.tableColumns,
       rows: scan.tableRows,
-    })
+      })
+    }
   }
 
   return {

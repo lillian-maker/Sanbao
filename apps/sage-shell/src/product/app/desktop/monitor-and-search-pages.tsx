@@ -168,6 +168,13 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
     })
     void controller?.refresh()
   }
+  const removeLocalItem = (targetKind: ExtensionKind, id: string) => {
+    setLocalItems((prev) => {
+      const next = { ...prev, [targetKind]: prev[targetKind].filter((x) => x.id !== id) }
+      writeSessionWindowBag({ sageLocalExtensions: next })
+      return next
+    })
+  }
   const [snapshot, setSnapshot] = useState<ExtensionsControllerSnapshot | null>(controller?.snapshot() ?? null)
   useEffect(() => {
     if (controller === undefined) return
@@ -268,6 +275,9 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
                   ? <small className="control-item-badge" title={mcpTools.map((t) => `${t.name}: ${t.description}`).join(' | ')}>
                     MCP 工具：{mcpTools.map((t) => t.name).join(', ')}
                   </small>
+                  : null}
+                {locals.some((l) => l.id === entry.id)
+                  ? <button type="button" className="text-button" aria-label={`移除扩展 ${entry.displayName}`} onClick={() => removeLocalItem(kind, entry.id)}>移除</button>
                   : null}
               </li>
             })}

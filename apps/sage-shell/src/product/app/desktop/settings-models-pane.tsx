@@ -331,7 +331,7 @@ export function ModelsPane({ credential, modelRoutes }: {
       leaveForm()
       setEditRoute(null)
       await refresh()
-      setNotice(keyDraft === '' ? '配置已保存；凭据未改动。' : '配置与凭据已保存。')
+      setNotice(keyDraft === '' || editRoute.apiKeyEnv === undefined ? '配置已保存；凭据未改动。' : '配置与凭据已保存。')
       return
     }
     if (derived === undefined || modelIds.length === 0) return

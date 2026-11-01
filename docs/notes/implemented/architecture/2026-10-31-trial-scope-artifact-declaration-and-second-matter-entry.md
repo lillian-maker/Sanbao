@@ -170,3 +170,7 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 ### D27 (2026-11-01 Milestone 3)
 - Added `deriveExpertDeliverableWorkflow` in `overseas-commerce-engine.ts` covering all 53 experts across 8 cross-border domain groups with 3-step executable plans and `.md`/`.csv` deliverable templates.
 - Wired one-click plan creation (`createDesktopPlan`) and deliverable template prefill in `experts.tsx`, `composer-context-extras.tsx` (`ComposerExpertChip`), and `page.tsx`, and added the 9th test in `test/paper-tiger-census.spec.ts`.
+
+### D28 (2026-11-02 Wave 11)
+- Upgraded `evaluateCommercePromptTools` to require real numeric inputs or explicit compliance hits (53/53 expert default prompts produce 0 false-positive tables) and bound `commerceToolResultsByMatter` updates to `accepted`/`deferred` sends.
+- Enforced active-matter ownership on `actionItemUpdate`/`Start`/`Complete` and `plans.lastStepRun`, auto-refreshed viewed side-chat messages on send, added session carry-in on `CollaborationPage`, added local extension removal in `ExtensionsPage`, and fixed credential notice honesty in `settings-models-pane.tsx`.

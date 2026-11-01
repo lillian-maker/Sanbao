@@ -428,10 +428,11 @@ function runDetailBody(read: RunDetailRead | null, runSeq: number, onBack: () =>
   </section>
 }
 
-export function CollaborationPage({ readoutCollaboration, onChanged }: {
+export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSession }: {
   readonly readoutCollaboration?: DesktopReadoutCollaboration
   /** 写成功后重读 `/.sage/state`。receipt 不是投影。 */
   readonly onChanged?: () => void
+  readonly onCarryToSession?: (promptText: string) => void
 }): ReactNode {
   const [section, setSection] = useState<Section>('projects')
   const [view, setView] = useState<View>('list')
@@ -612,6 +613,20 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
             onClick={() => { const activeProjId = selected?.kind === 'project' ? selected.id : (projects[0]?.projectId ?? null); setDraftProject(activeProjId); setDraftTitle(''); setDraftSummary(''); setView('draft'); setSubmit({ kind: 'idle' }) }}>
             新建 Issue
           </button>
+          : null}
+        {view === 'detail' && selected !== null && onCarryToSession !== undefined
+          ? <button type="button" className="text-button" aria-label="将当前协作项带入会话"
+            onClick={() => {
+              const collab = readoutCollaboration?.state === 'read' ? readoutCollaboration : null
+              const title = selected.kind === 'project'
+                ? projects.find((p) => p.projectId === selected.id)?.title
+                : selected.kind === 'issue'
+                ? collab?.issues.find((i) => i.issueId === selected.id)?.title
+                : selected.kind === 'discussion'
+                ? collab?.discussions.find((d) => d.discussionId === selected.id)?.title
+                : collab?.workItems.find((w) => w.workItemId === selected.id)?.title
+              onCarryToSession(`【协同跟进 · ${selected.kind.toUpperCase()} ${selected.id}】${title ?? ''}：请帮我推进该协同项并输出可落地的行动方案。`)
+            }}>带入会话</button>
           : null}
         {view !== 'list'
           ? <button type="button" className="text-button" aria-label="返回列表" onClick={() => { setView('list'); setSelected(null); setSubmit({ kind: 'idle' }) }}>返回列表</button>

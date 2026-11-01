@@ -1526,6 +1526,11 @@ export function DesktopPage({
           : page === '协作'
             ? <CollaborationPage
               onChanged={refreshNow}
+              onCarryToSession={(collabText) => {
+                changeDraft(draft.trim() === '' ? collabText : `${draft}\n${collabText}`)
+                setNotice('已将协作项填入会话草稿，确认后可发送。')
+                setPage('新任务')
+              }}
               {...(state.kind === 'read' && state.readoutCollaboration !== undefined ? { readoutCollaboration: state.readoutCollaboration } : {})} />
           : page === '站点'
             ? <SitesPage

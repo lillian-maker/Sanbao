@@ -670,14 +670,18 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')}】`]
       : []
     const commerceEval = evaluateCommercePromptTools(combined)
-    if (commerceEval.declarations.length > 0) {
-      commerceToolResultsByMatter.set(request.matterRef, commerceEval.declarations)
-    }
     const commerceLines = commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : []
     const allMetaLines = [...expertLine, ...sopLines, ...pluginLines, ...commerceLines]
     const sopPrefix = allMetaLines.length > 0 ? allMetaLines.join('\n') + '\n' : ''
     const outcome = await sessionChannel.send({ ...request, text: sopPrefix + combined })
-    if (outcome.state === 'accepted' || outcome.state === 'deferred') inputSelections.consume(request.matterRef)
+    if (outcome.state === 'accepted' || outcome.state === 'deferred') {
+      inputSelections.consume(request.matterRef)
+      if (commerceEval.declarations.length > 0) {
+        commerceToolResultsByMatter.set(request.matterRef, commerceEval.declarations)
+      } else {
+        commerceToolResultsByMatter.delete(request.matterRef)
+      }
+    }
     return outcome
   }
   const planMode = createPlanMode({
@@ -1184,7 +1188,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     plans: () => {
       const full = plans.list()
       const active = selectedMatterRef()
-      return active === undefined ? full : { ...full, plans: full.plans.filter((p) => p.matterRef === active) }
+      if (active === undefined) return full
+      const filteredPlans = full.plans.filter((p) => p.matterRef === active)
+      const planIds = new Set(filteredPlans.map((p) => p.planId))
+      const scopedLastRun = full.lastStepRun !== null && planIds.has(full.lastStepRun.planId) ? full.lastStepRun : null
+      return { ...full, plans: filteredPlans, lastStepRun: scopedLastRun }
     },
     planCreate: plans.create,
     planAccept: plans.accept,
@@ -1225,9 +1233,27 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       return active === undefined ? full : { ...full, items: full.items.filter((i) => i.matterRef === active), corrections: full.corrections.filter((c) => c.matterRef === active) }
     },
     actionItemCreate: actionItems.createItem,
-    actionItemUpdate: actionItems.updateItem,
-    actionItemStart: actionItems.start,
-    actionItemComplete: actionItems.complete,
+    actionItemUpdate: (request: { readonly actionId: string, readonly title?: string, readonly note?: string }) => {
+      const active = selectedMatterRef()
+      if (active !== undefined && !actionItems.list().items.some((i) => i.actionId === request.actionId && i.matterRef === active)) {
+        return { state: 'refused' as const, code: 'action-not-found' }
+      }
+      return actionItems.updateItem(request)
+    },
+    actionItemStart: (request: { readonly actionId: string }) => {
+      const active = selectedMatterRef()
+      if (active !== undefined && !actionItems.list().items.some((i) => i.actionId === request.actionId && i.matterRef === active)) {
+        return { state: 'refused' as const, code: 'action-not-found' }
+      }
+      return actionItems.start(request)
+    },
+    actionItemComplete: (request: { readonly actionId: string }) => {
+      const active = selectedMatterRef()
+      if (active !== undefined && !actionItems.list().items.some((i) => i.actionId === request.actionId && i.matterRef === active)) {
+        return { state: 'refused' as const, code: 'action-not-found' }
+      }
+      return actionItems.complete(request)
+    },
     correctionCreate: async (request: { readonly matterRef: string, readonly originalText: string, readonly originalAt?: string, readonly text: string }) => {
       const workspaceRoot = trustedDefaultWorkspaceRoot(request.matterRef)
       if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }

@@ -13,6 +13,7 @@ import { createSessionEdits } from '../src/main/session-edits.js'
 import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
 import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
+import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateCommercePromptTools, generateTieredQuotationCsv, scanListingCompliance } from '../src/product/app/desktop/overseas-commerce-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
@@ -213,6 +214,14 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
       expect(wf.planSteps).toHaveLength(3)
       expect(wf.deliverableName).toMatch(/\.(md|csv)$/u)
       expect(wf.deliverableTemplate.length).toBeGreaterThan(20)
+    }
+  })
+
+  it('ensures all 53 expert default assignment prompts produce zero false-positive commerce tables without numeric parameters', () => {
+    for (const expert of EXPERT_REGISTRY.experts) {
+      const prompt = buildExpertAssignmentPrompt(expert)
+      const evaluated = evaluateCommercePromptTools(prompt)
+      expect(evaluated.declarations, `expert ${expert.id}`).toEqual([])
     }
   })
 })

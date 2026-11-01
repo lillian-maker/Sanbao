@@ -149,6 +149,11 @@ export function SideChatsSection({
       if (outcome.kind === 'accepted') {
         setDrafts((prev) => ({ ...prev, [sideChatId]: '' }))
         setNote(`已发送到侧聊 ${sideChatId}（回执 ${outcome.requestId}）。`)
+        if (viewed?.sideChatId === sideChatId) {
+          void readDesktopSideChat(sideChatId).then((r) => {
+            if (r.kind === 'read') setViewed({ sideChatId, execution: r.execution, messages: r.messages })
+          })
+        }
         onChanged?.()
       } else if (outcome.kind === 'unknown') {
         setNote(`发送到侧聊 ${sideChatId} 结果未知（网络或超时）——请先单独回看核对，勿直接重发。`)
