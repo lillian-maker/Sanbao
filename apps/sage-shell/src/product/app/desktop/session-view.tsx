@@ -619,9 +619,10 @@ function ControlItemList({ label, items, onEdit, onRemove }: {
 /** ADR-0314 (M05): the typed tool results (Ticket 033 kernel) — text / key-values / table / link /
  *  image fields render through owned shapes only; an unsupported declared type and a refused field
  *  are named, never approximated. Images open through the existing artifact action. */
-function ToolResultFieldView({ field, onArtifactOpen }: {
+function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal }: {
   readonly field: DesktopToolResultField
   readonly onArtifactOpen?: (artifactId: string) => void
+  readonly onOpenExternal?: (url: string) => void
 }): ReactNode {
   if (field.kind === 'text') return <pre className="tool-result-text">{field.text}</pre>
   if (field.kind === 'key-values') return <div className="tool-result-kvs">
@@ -631,7 +632,11 @@ function ToolResultFieldView({ field, onArtifactOpen }: {
     <thead><tr>{field.columns.map((column, index) => <th key={index}>{column}</th>)}</tr></thead>
     <tbody>{field.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody>
   </table>
-  if (field.kind === 'link') return <span className="tool-result-link">{field.label}（{field.host}）</span>
+  if (field.kind === 'link') {
+    return onOpenExternal !== undefined
+      ? <button type="button" className="text-button tool-result-link" aria-label={`打开链接 ${field.label}`} onClick={() => onOpenExternal(field.url)}>{field.label}（{field.host}）</button>
+      : <span className="tool-result-link">{field.label}（{field.host}）</span>
+  }
   if (field.kind === 'image') {
     return onArtifactOpen !== undefined
       ? <button type="button" className="text-button" aria-label={`打开图片产物 ${field.name}`} onClick={() => onArtifactOpen(field.artifactId)}>{field.name}</button>
@@ -640,9 +645,10 @@ function ToolResultFieldView({ field, onArtifactOpen }: {
   return <span className="tool-result-note">未受理（{field.code}）。</span>
 }
 
-function ToolResultsSection({ toolResults, onArtifactOpen }: {
+function ToolResultsSection({ toolResults, onArtifactOpen, onOpenExternal }: {
   readonly toolResults: DesktopToolResults
   readonly onArtifactOpen?: (artifactId: string) => void
+  readonly onOpenExternal?: (url: string) => void
 }): ReactNode {
   if (toolResults.state !== 'read') {
     // An unavailable read is named with its reason — never rendered as "no results".
@@ -661,7 +667,7 @@ function ToolResultsSection({ toolResults, onArtifactOpen }: {
         <div className="tool-result-head">{result.title === result.tool ? result.title : `${result.title} · ${result.tool}`}</div>
         {result.state === 'unsupported'
           ? <p className="tool-result-note">不支持的结果类型（{result.declaredType}）。</p>
-          : result.fields.map((field, index) => <ToolResultFieldView field={field} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} key={index} />)}
+          : result.fields.map((field, index) => <ToolResultFieldView field={field} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} key={index} />)}
       </li>
     })}</ul>
   </section>

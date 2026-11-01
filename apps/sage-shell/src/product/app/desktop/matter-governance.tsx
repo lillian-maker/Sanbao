@@ -312,6 +312,9 @@ export function MatterGovernancePanel({
             <input type="text" aria-label="新项目名称" placeholder="新项目名称" value={newProjectName} disabled={projectBusy} onChange={(e) => setNewProjectName(e.target.value)} />
             <button type="button" className="text-button" aria-label="创建事项项目" disabled={projectBusy || newProjectName.trim() === ''} onClick={() => { void createProject() }}>创建项目</button>
           </div>
+          {projects.trail.length > 0
+            ? <p className="control-note">最近归属变更：{projects.trail.slice(-1).map((t) => `${t.action} (${t.toProjectRef ?? '无'})`).join('')}</p>
+            : null}
           {projectStatus !== '' ? <p className="workspace-note" role="status">{projectStatus}</p> : null}
         </div>
       </details>

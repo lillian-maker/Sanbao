@@ -459,7 +459,7 @@ type FilesMenuState =
   | { readonly kind: 'read'; readonly entries: readonly DesktopFileCandidate[]; readonly truncated: boolean }
   | { readonly kind: 'refused'; readonly code: string }
 
-function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, navigate, onPickMode, onPickSite, onPickSkill, onPickPlugin, onInsertFileText }: {
+function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, navigate, onPickMode, onPickSite, onPickSkill, onPickPlugin, onInsertFileText, onRefreshState }: {
   readonly notice: (message: string) => void
   readonly workspaceRoot?: string
   /** The active matter, needed by the file-reference half: a workspace path alone cannot
@@ -478,6 +478,7 @@ function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, naviga
   readonly onPickSkill: (skill: DesktopInputSkill) => void
   readonly onPickPlugin?: (plugin: DesktopInputPlugin) => void
   readonly onInsertFileText?: (name: string, text: string) => void
+  readonly onRefreshState?: () => void
 }): ReactNode {
   const [open, setOpen] = useState(false)
   // ADR-0311: the 工作区文件 submenu — real candidates from the T03 route. The local substring
@@ -708,6 +709,7 @@ function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, naviga
                             setUseBusy(false)
                             if (outcome.kind === 'created') {
                               setUseNote(`已生成修改稿 ${outcome.draft.draftId}（可在工作区页查看与比对差异）。`)
+                              onRefreshState?.()
                             } else if (outcome.kind === 'unknown') {
                               setUseNote('生成修改稿结果未知（网络或超时）。')
                             } else {
@@ -1047,7 +1049,7 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
           }
         }} />
       <div className="composer-toolbar"><div className="composer-tools">
-        <ContextMenu notice={setNotice} navigate={navigate} {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
+        <ContextMenu notice={setNotice} navigate={navigate} {...(onRefreshState === undefined ? {} : { onRefreshState })} {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
           {...(matterRef === undefined ? {} : { matterRef })}
           {...(inputSelections === undefined ? {} : { inputSelections })}
           onPickMode={pickMode}

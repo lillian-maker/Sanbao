@@ -664,7 +664,7 @@ export async function createDesktopKnowledgeBase(
   }
 }
 
-export async function postDesktopMatterLink(action: 'link' | 'set-default', matterRef: string, workspaceRef: string): Promise<{ readonly ok: boolean; readonly code: string | null }> {
+export async function postDesktopMatterLink(action: 'link' | 'unlink' | 'set-default', matterRef: string, workspaceRef: string | null): Promise<{ readonly ok: boolean; readonly code: string | null }> {
   try {
     const response = await fetch('/.sage/matter/link', {
       method: 'POST', headers: { 'content-type': 'application/json' },
@@ -673,10 +673,13 @@ export async function postDesktopMatterLink(action: 'link' | 'set-default', matt
     })
     const result: unknown = await response.json()
     const links = parseMatterLinks(result)
-    const linked = links?.links.some((entry) => entry.matterRef === matterRef && entry.workspaceRef === workspaceRef)
+    const linked = workspaceRef !== null && links?.links.some((entry) => entry.matterRef === matterRef && entry.workspaceRef === workspaceRef)
     const defaults = links?.links.filter((entry) => entry.matterRef === matterRef && entry.isDefault)
-    if (response.ok && links?.state === 'read' && linked
-      && (action === 'link' || (defaults?.length === 1 && defaults[0]?.workspaceRef === workspaceRef))) {
+    if (response.ok && links?.state === 'read' && (
+      (action === 'link' && linked)
+      || (action === 'unlink' && !linked)
+      || (action === 'set-default' && (workspaceRef === null ? (defaults?.length ?? 0) === 0 : (defaults?.length === 1 && defaults[0]?.workspaceRef === workspaceRef)))
+    )) {
       return { ok: true, code: null }
     }
     return { ok: false, code: isRecord(result) && typeof result.code === 'string' && result.code !== ''

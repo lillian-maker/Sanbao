@@ -110,7 +110,11 @@ describe('the workspace-index page reads an observation, never a scan (US-219)',
     const { readFile } = await import('node:fs/promises')
     const source = await readFile(new URL('../src/main/settings-leaves.ts', import.meta.url), 'utf8')
     const wiring = await readFile(new URL('../src/main/index.ts', import.meta.url), 'utf8')
-    const slice = wiring.slice(wiring.indexOf('settingsLeaves: () =>'), wiring.indexOf('// Ticket 020: the display preferences'))
+    const start = wiring.indexOf('settingsLeaves: () =>')
+    const end = wiring.indexOf('...preferenceWiring,', start)
+    expect(start).toBeGreaterThan(0)
+    expect(end).toBeGreaterThan(start)
+    const slice = wiring.slice(start, end)
     expect(slice).toContain('lastWorkspaceFold')
     for (const banned of ['workspaceFiles', 'readdir', 'scandir', 'readdirSync']) {
       expect(source.includes(banned), `source: ${banned}`).toBe(false)

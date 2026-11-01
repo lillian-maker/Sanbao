@@ -203,10 +203,12 @@ export function createKnowledgeBase(root: string, input: {
     documentCount: 0,
     updatedAt: savedAt,
   }
+  const baseDir = join(root, 'knowledge', 'bases', record.baseId)
   try {
+    mkdirSync(baseDir, { recursive: true, mode: 0o700 })
     writeKnowledgeBases(root, [...existing, record])
-    mkdirSync(join(root, 'knowledge', 'bases', record.baseId), { recursive: true, mode: 0o700 })
   } catch {
+    try { rmSync(baseDir, { recursive: true, force: true }) } catch {}
     // `writeKnowledgeBases` validates the whole batch before touching the disk, so a throw leaves
     // the previous index intact. The record built here is well-formed, so a throw means an existing
     // entry failed validation — either way this write did not happen.

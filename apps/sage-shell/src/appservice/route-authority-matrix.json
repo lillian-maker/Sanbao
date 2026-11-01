@@ -1330,7 +1330,8 @@
       "policyProfile": "business-command",
       "operations": [
         "describe",
-        "set"
+        "set",
+        "unset"
       ],
       "callerBinding": "CB1",
       "activeContext": "device-local instance credential (DEEPSEEK_API_KEY); no matter scope",

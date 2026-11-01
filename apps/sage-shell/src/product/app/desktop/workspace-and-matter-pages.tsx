@@ -134,7 +134,9 @@ function DraftSection({ drafts, onChanged }: {
   }
   return <section className="draft-section" aria-label="设备草案">
     <h2>设备草案</h2>
-    {drafts.drafts.length === 0
+    {drafts.state === 'locked'
+      ? <p className="workspace-note" role="status">设备草案已锁定（请先登录以读取这台设备的草案）。</p>
+      : drafts.drafts.length === 0
       ? <p className="workspace-note" role="status">这台设备还没有草案。</p>
       : <ul className="draft-list" aria-label="草案列表">
         {drafts.drafts.map((draft) => <li key={draft.draftId} className="draft-row" data-draft-attempt={draft.attempt?.state ?? 'none'}>
@@ -395,6 +397,28 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
           </label>
           <button type="button" className="text-button" aria-label="关联并选择事项"
             disabled={!canLink || linkBusy || selectingMatter !== null} onClick={linkAndSelectMatter}>关联、设为默认并选择</button>
+          <button type="button" className="text-button" aria-label="解除事项工作区关联"
+            disabled={!canLink || linkBusy || selectingMatter !== null}
+            onClick={() => {
+              if (!canLink || linkBusy) return
+              setLinkBusy(true); setLinkNote('')
+              void postDesktopMatterLink('unlink', linkMatterRef, linkWorkspaceRef).then((res) => {
+                setLinkBusy(false)
+                if (res.ok) { setLinkNote('已解除该事项与工作区的关联。'); refresh?.() }
+                else setLinkNote(`解除关联未完成（${res.code}）。`)
+              })
+            }}>解除关联</button>
+          <button type="button" className="text-button" aria-label="清除事项默认工作区"
+            disabled={linkMatterRef === '' || linkBusy || selectingMatter !== null}
+            onClick={() => {
+              if (linkMatterRef === '' || linkBusy) return
+              setLinkBusy(true); setLinkNote('')
+              void postDesktopMatterLink('set-default', linkMatterRef, null).then((res) => {
+                setLinkBusy(false)
+                if (res.ok) { setLinkNote('已清除该事项的默认工作区。'); refresh?.() }
+                else setLinkNote(`清除默认工作区未完成（${res.code}）。`)
+              })
+            }}>清除默认</button>
           {workspaces?.state !== 'read' || matterLinks?.state !== 'read'
             ? <p className="workspace-note" role="status">工作区或事项关联读取不可用；不能建立默认工作区。</p>
             : null}

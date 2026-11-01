@@ -64,8 +64,8 @@ function readPluginsLayer(root: string): ExtensionsCategoryState {
   }
   const stripped = content
     .split('\n')
-    .map((line) => line.replace(/#.*$/u, '').trim())
-    .filter((line) => line !== '')
+    .map((line) => line.trim())
+    .filter((line) => line !== '' && !line.startsWith('#'))
     .join('')
   if (stripped === '' || stripped === '[]') return PLUGINS_EMPTY
   let parsed: unknown
@@ -126,6 +126,9 @@ export function writeExtensionsCategoryLayer(
   category: 'plugins' | 'skills' | 'connectors' | 'agents',
   items: readonly { readonly id: string; readonly name?: string; readonly version?: string }[],
 ): boolean {
+  if (items.length === 0 || items.some((item) => typeof item.id !== 'string' || item.id.trim() === '' || item.id.trim().length > 128)) {
+    return false
+  }
   const target = category === 'plugins'
     ? join(paths.root, LOCAL_PATCH_FILE)
     : join(paths.root, 'extensions', `${category}.json`)
@@ -135,20 +138,19 @@ export function writeExtensionsCategoryLayer(
     const incomingIds = new Set(items.map((item) => item.id.trim()))
     let preserved: unknown[] = []
     if (existsSync(target)) {
-      try {
-        const raw = readFileSync(target, 'utf8')
-          .split('\n')
-          .map((line) => line.replace(/#.*$/u, '').trim())
-          .filter((line) => line !== '')
-          .join('')
-        const parsed: unknown = raw === '' ? [] : JSON.parse(raw)
-        if (Array.isArray(parsed)) {
-          preserved = parsed.filter((el) => {
-            const dec = declaredEntries(el)
-            return dec === undefined || !dec.some((d) => incomingIds.has(d.id))
-          })
-        }
-      } catch {}
+      const raw = readFileSync(target, 'utf8')
+        .split('\n')
+        .map((line) => line.trim())
+        .filter((line) => line !== '' && !line.startsWith('#'))
+        .join('')
+      if (raw !== '' && raw !== '[]') {
+        const parsed: unknown = JSON.parse(raw)
+        if (!Array.isArray(parsed)) return false
+        preserved = parsed.filter((el) => {
+          const dec = declaredEntries(el)
+          return dec === undefined || !dec.some((d) => incomingIds.has(d.id))
+        })
+      }
     }
     const payload = [
       ...preserved,

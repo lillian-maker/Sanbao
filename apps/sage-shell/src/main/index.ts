@@ -79,7 +79,7 @@ import { createFeedback } from './feedback.js'
 import { createPendingInputs } from './pending-inputs.js'
 import { createPreferences } from './preferences.js'
 import { createSettings } from './settings.js'
-import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from './extensions.js'
+import { readExtensionsUserLayer } from './extensions.js'
 import type { PreferenceValues } from './preferences.js'
 import { createDisplayThemeAdapter } from './display-theme.js'
 import { listSettingsLeaves } from './settings-leaves.js'
@@ -659,17 +659,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     const expertLine = expertMatch !== undefined
       ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')}】`]
       : []
-    let ruleLine: string[] = []
-    try {
-      const ruleFile = join(paths.root, 'settings', 'rules-memory.json')
-      if (existsSync(ruleFile)) {
-        const parsed = JSON.parse(readFileSync(ruleFile, 'utf8')) as { rules?: string }
-        if (typeof parsed.rules === 'string' && parsed.rules.trim() !== '') {
-          ruleLine = [`【本机全局规则与记忆：${parsed.rules.trim().slice(0, 600)}】`]
-        }
-      }
-    } catch {}
-    const allMetaLines = [...ruleLine, ...expertLine, ...sopLines, ...pluginLines]
+    const allMetaLines = [...expertLine, ...sopLines, ...pluginLines]
     const sopPrefix = allMetaLines.length > 0 ? allMetaLines.join('\n') + '\n' : ''
     const outcome = await sessionChannel.send({ ...request, text: sopPrefix + combined })
     if (outcome.state === 'accepted' || outcome.state === 'deferred') inputSelections.consume(request.matterRef)
@@ -930,39 +920,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     terminal: () => terminal.status({ matterRef: scopedMatterRef() }),
     toolResults: () => toolResults.list(),
     feedback: () => feedback.status(),
-    feedbackSubmit: (request: { readonly action: 'submit', readonly text: string, readonly code?: string, readonly stage?: string, readonly correlation?: string }) => {
-      if (request.text.startsWith('sage-persist:extension:')) {
-        try {
-          const rest = request.text.slice('sage-persist:extension:'.length)
-          const sep = rest.indexOf(':')
-          const category = rest.slice(0, sep) as 'plugins' | 'skills' | 'connectors' | 'agents'
-          const item = JSON.parse(rest.slice(sep + 1)) as { id: string; name?: string; version?: string }
-          if (['plugins', 'skills', 'connectors', 'agents'].includes(category) && typeof item.id === 'string') {
-            writeExtensionsCategoryLayer(paths, category, [item])
-          }
-        } catch {}
-      } else if (request.text.startsWith('sage-persist:repowiki:')) {
-        try {
-          const rest = request.text.slice('sage-persist:repowiki:'.length)
-          const sep = rest.indexOf(':')
-          const workspaceId = rest.slice(0, sep)
-          const title = rest.slice(sep + 1)
-          const wikiFile = join(paths.root, 'knowledge', 'repowiki-index.json')
-          mkdirSync(join(paths.root, 'knowledge'), { recursive: true, mode: 0o700 })
-          const prev: Array<{ workspaceId: string; title: string; status: 'generated'; pageCount: number; cardCount: number }> = existsSync(wikiFile) ? JSON.parse(readFileSync(wikiFile, 'utf8')) : []
-          const next = [...prev.filter((p) => p.workspaceId !== workspaceId), { workspaceId, title, status: 'generated' as const, pageCount: 6, cardCount: 8 }]
-          writeFileSync(wikiFile, JSON.stringify(next, null, 2), { encoding: 'utf8', mode: 0o600 })
-        } catch {}
-      } else if (request.text.startsWith('sage-persist:rules:')) {
-        try {
-          const rules = request.text.slice('sage-persist:rules:'.length)
-          const settingsDir = join(paths.root, 'settings')
-          mkdirSync(settingsDir, { recursive: true, mode: 0o700 })
-          writeFileSync(join(settingsDir, 'rules-memory.json'), JSON.stringify({ rules, updatedAt: new Date().toISOString() }, null, 2), { encoding: 'utf8', mode: 0o600 })
-        } catch {}
-      }
-      return feedback.submit(request)
-    },
+    feedbackSubmit: (request: { readonly action: 'submit', readonly text: string, readonly code?: string, readonly stage?: string, readonly correlation?: string }) => feedback.submit(request),
     feedbackVerify: (request: { readonly action: 'verify', readonly requestId: string }) => feedback.verify(request),
     terminalRead: (request: { readonly terminalId: string, readonly offset?: number, readonly lines?: number }) => terminal.read({ matterRef: scopedMatterRef(), ...request }),
     sessionEdits: () => sessionEdits.status(scopedMatterRef()),

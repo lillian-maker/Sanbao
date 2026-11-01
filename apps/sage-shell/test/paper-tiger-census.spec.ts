@@ -72,15 +72,27 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
       'utf8',
     )
 
-    expect(writeExtensionsCategoryLayer({ root } as never, 'plugins', [{ id: 'market-ppt', name: 'PPT 制作', version: '0.1.0' }])).toBe(true)
+    expect(writeExtensionsCategoryLayer({ root } as never, 'plugins', [{ id: 'market-ppt', name: 'C# PPT 制作', version: '0.1.0' }])).toBe(true)
+    expect(writeExtensionsCategoryLayer({ root } as never, 'plugins', [{ id: '   ' }])).toBe(false)
     const layer = readExtensionsUserLayer({ root } as never)
     expect(layer.entries.plugins).toEqual({
       state: 'read',
       items: [
         { id: 'mcp-jev-host', displayName: 'Jev Host', version: '1.0.0', origin: 'user' },
-        { id: 'market-ppt', displayName: 'PPT 制作', version: '0.1.0', origin: 'user' },
+        { id: 'market-ppt', displayName: 'C# PPT 制作', version: '0.1.0', origin: 'user' },
       ],
     })
+  })
+
+  it('forbids feedback-channel overloading (sage-persist:) and empty-matter selection calls across all desktop TSX files', () => {
+    const files = readdirSync(desktopDir).filter((f) => f.endsWith('.tsx')).sort()
+    const violations: string[] = []
+    for (const file of files) {
+      const src = readFileSync(join(desktopDir, file), 'utf8')
+      if (src.includes('sage-persist:')) violations.push(`${file}:sage-persist`)
+      if (src.includes("onOpenMatter('')")) violations.push(`${file}:empty-onOpenMatter`)
+    }
+    expect(violations).toEqual([])
   })
 
   it('creates the physical knowledge base directory on disk when createKnowledgeBase succeeds', async () => {

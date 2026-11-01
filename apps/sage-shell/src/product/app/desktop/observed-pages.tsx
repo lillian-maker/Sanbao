@@ -52,6 +52,7 @@ function knowledgeBasesView(
       <li className="knowledge-base-row" key={base.baseId} data-knowledge-base-id={base.baseId}>
         <strong className="knowledge-base-name">{base.name}</strong>
         <span className="knowledge-base-path">{base.path}</span>
+        <small className="control-item-badge">{String(base.documentCount)} 篇文档</small>
         {options.onUseKnowledgeBase !== undefined
           ? <button type="button" className="text-button" aria-label={`带入知识库 ${base.name}`}
             onClick={() => options.onUseKnowledgeBase!({ name: base.name, path: base.path })}>带入会话</button>
@@ -339,7 +340,9 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, query, selected, onS
           // both shadow it for `querySelector('[role="status"]')` and assert a second fact.
           ? <p className="page-note">
             {selectedProject !== null
-              ? (cards ? '还没有知识卡片' : '还没有生成 Wiki 页面')
+              ? (selectedProject.status === 'generated'
+              ? `已生成 · ${String(selectedProject.pageCount)} 页 · ${String(selectedProject.cardCount)} 张卡片`
+              : (cards ? '还没有知识卡片' : '还没有生成 Wiki 页面'))
               : searchMissed
               // The observed no-match copy, verbatim: the hint belongs to a query that missed,
               // not to a filter that had nothing to show in the first place.
@@ -399,16 +402,9 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, query, selected, onS
             onClick={() => setWide(value => !value)}>宽阅读视图</button>
           : null}
         <button type="button" className="primary-button" aria-label="生成"
-          onClick={() => {
-            if (selectedProject !== null) {
-              void submitDesktopFeedback({
-                text: `sage-persist:repowiki:${selectedProject.workspaceId}:${selectedProject.title}`,
-              }).then(() => { onKnowledgeChanged?.() })
-            }
-            onNote(cards
-              ? '生成知识卡片尚未接通：Repo Wiki provider 未建立；不会生成任何内容。'
-              : '生成 Repo Wiki 尚未接通：Repo Wiki provider 未建立；不会生成任何内容。')
-          }}>生成</button>
+          onClick={() => onNote(cards
+            ? '生成知识卡片尚未接通：Repo Wiki provider 未建立；不会生成任何内容。'
+            : '生成 Repo Wiki 尚未接通：Repo Wiki provider 未建立；不会生成任何内容。')}>生成</button>
       </section>}
     </div>
     {notWiredNote(readoutKnowledge, 'knowledge-store-unavailable')}

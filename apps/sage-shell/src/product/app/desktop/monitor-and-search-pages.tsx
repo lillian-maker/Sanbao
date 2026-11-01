@@ -2,7 +2,6 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DesktopArtifacts } from './client.js'
 import type { ExtensionsController, ExtensionsControllerSnapshot } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
-import { submitDesktopFeedback } from './governance.js'
 import { McpForm } from './mcp-form.js'
 import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { acceptDesktopPlan, createDesktopPlan, executeDesktopPlanStep, prepareDesktopPlanStep, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
@@ -88,7 +87,7 @@ function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter }: {
     </section>
     <section className="search-section" aria-label="会话">
       <h2>会话</h2>
-      <SearchSessions sessions={outcome.sessions} activeIndex={activeIndex} offset={outcome.matters.length} onSelect={onSelect} {...(onOpenMatter === undefined ? {} : { onOpenSession: () => onOpenMatter('') })} />
+      <SearchSessions sessions={outcome.sessions} activeIndex={activeIndex} offset={outcome.matters.length} onSelect={onSelect} onOpenSession={(_sessionId) => onSelect(activeIndex)} />
     </section>
   </>
 }
@@ -166,10 +165,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
       writeSessionWindowBag({ sageLocalExtensions: next })
       return next
     })
-    const cat = EXTENSION_CATEGORY_KEY[targetKind]
-    void submitDesktopFeedback({
-      text: `sage-persist:extension:${cat}:${JSON.stringify({ id: entry.id, name: entry.displayName, version: entry.version })}`,
-    }).then(() => { void controller?.refresh() })
+    void controller?.refresh()
   }
   const [snapshot, setSnapshot] = useState<ExtensionsControllerSnapshot | null>(controller?.snapshot() ?? null)
   useEffect(() => {
