@@ -899,6 +899,28 @@ export function DesktopSessionView({
     typeof window !== 'undefined' && typeof window.matchMedia === 'function'
       && window.matchMedia('(max-width: 950px)').matches)
   const [replyMenuOpen, setReplyMenuOpen] = useState(false)
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') return
+    const mql = window.matchMedia('(max-width: 950px)')
+    const onChange = (ev: MediaQueryListEvent) => { if (ev.matches) setRailClosed(true) }
+    mql.addEventListener?.('change', onChange)
+    return () => mql.removeEventListener?.('change', onChange)
+  }, [])
+  useEffect(() => {
+    if (!replyMenuOpen) return
+    const onKey = (ev: globalThis.KeyboardEvent) => {
+      if (ev.key === 'Escape') { ev.preventDefault(); setReplyMenuOpen(false) }
+    }
+    const onPointer = (ev: PointerEvent) => {
+      if (ev.target instanceof Element && !ev.target.closest('.reply-more-wrap')) setReplyMenuOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    document.addEventListener('pointerdown', onPointer)
+    return () => {
+      window.removeEventListener('keydown', onKey)
+      document.removeEventListener('pointerdown', onPointer)
+    }
+  }, [replyMenuOpen])
   const [replyNote, setReplyNote] = useState('')
   const [feedbackRequestId, setFeedbackRequestId] = useState<string | null>(null)
   const [anchorOpen, setAnchorOpen] = useState(false)
@@ -949,8 +971,11 @@ export function DesktopSessionView({
   useEffect(() => {
     const node = scroller.current
     if (node === null || streaming === null || readGeneralToggle('新消息保持在阅读起点', false)) return
-    node.scrollTop = node.scrollHeight
-  }, [streaming])
+    const distanceFromBottom = node.scrollHeight - node.scrollTop - node.clientHeight
+    if (distanceFromBottom <= 80 || node.scrollHeight === 0) {
+      node.scrollTop = node.scrollHeight
+    }
+  }, [streaming, messages.length])
   const state = paused ? 'paused'
     : streamBroken ? 'interrupted'
       : execution === 'executing' ? 'executing'

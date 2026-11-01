@@ -17,6 +17,7 @@ import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateCommercePromptTools, generateTieredQuotationCsv, scanListingCompliance } from '../src/product/app/desktop/overseas-commerce-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
+import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 
 const desktopDir = fileURLToPath(new URL('../src/product/app/desktop', import.meta.url))
 
@@ -223,5 +224,19 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
       const evaluated = evaluateCommercePromptTools(prompt)
       expect(evaluated.declarations, `expert ${expert.id}`).toEqual([])
     }
+  })
+
+  it('verifies Wave 13 pre-release UI layout, responsive container closure, and compact density CSS rules', () => {
+    for (const requiredRule of [
+      '.sage-desktop .home-page { height: 100%;',
+      '.sage-desktop .tool-result-table-wrap {',
+      '.sage-desktop .run-log-panel {',
+      '.sage-desktop .home-page:has(.session-layout.preview-open) .home-composer {',
+      ':root[data-sage-density="compact"] .sage-desktop .composer {',
+      '.sage-desktop .settings-modal-backdrop { z-index: 60;',
+    ]) {
+      expect(SAGE_DESKTOP_CSS).toContain(requiredRule)
+    }
+    expect(SAGE_DESKTOP_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|--[\w-]+\s*:|var\([^)]*,/i)
   })
 })

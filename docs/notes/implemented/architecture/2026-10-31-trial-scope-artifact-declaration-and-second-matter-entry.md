@@ -177,3 +177,7 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 ### D29 (2026-11-02 Wave 12)
 - Rendered all selected skills and plugins from `inputSelections.selected` in `page.tsx`, parameterized the Composer commerce calculator buttons using `draftText` in `composer-context-extras.tsx`, added one-click CSV copy on tool-result tables in `session-view.tsx`, and parsed/rendered `plans.lastStepRun` in `session.ts` and `monitor-and-search-pages.tsx`.
+
+### D30 (2026-11-02 Wave 13)
+- Fixed pre-release UI layout & responsive adaptation in `styles.ts`: pinned `.home-page` to `height: 100%`, aligned `.home-composer` width under `.session-layout.preview-open`, bounded dialog/menu/template heights with `overflow-y: auto`, added container rules for `.tool-result-table-wrap`, `.run-log-panel`, `.archive-output`, and `:root[data-sage-density="compact"]`.
+- Added Composer `textarea` auto-grow, system dark-mode `matchMedia` listener, narrow-viewport rail auto-collapse, smart bottom-scroll threshold, and reply-menu Escape/outside-click dismissal in `page.tsx` and `session-view.tsx`.

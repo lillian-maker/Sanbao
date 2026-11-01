@@ -15616,6 +15616,14 @@
             "Composer renders all selected skills and plugins from inputSelections.selected with individual removal callbacks",
             "parsePlans preserves lastStepRun when present so MonitorPage displays the latest step execution receipt"
           ]
+        },
+        {
+          "id": "D30",
+          "text": "完成 Wave 13 发版前 UI 布局、动态视口适配与微交互闭环：在 styles.ts 将 .home-page 设为 height:100% 锁定底部 Composer、修复 .session-layout.preview-open 下 Composer 宽度避免与右侧预览重叠、为弹窗/模板面板/下拉菜单补齐 max-height 与 z-index:60、补齐 .tool-result-table-wrap/.run-log-panel/.archive-output/.matter-row 等横向防溢出容器规则与 :root[data-sage-density=compact] 紧凑密度规则；在 page.tsx 与 session-view.tsx 实现 Composer 多行自适应高度、系统明暗实时跟随、≤950px 窄窗自动收起右侧栏、智能流式滚动锚点与回复菜单 Escape/外部点击关闭。",
+          "constraints": [
+            "SAGE_DESKTOP_CSS contains responsive container closures (.tool-result-table-wrap, .run-log-panel, preview-open composer, compact density) with zero raw color literals",
+            "Composer textarea preserves 64px default height when empty and auto-grows up to 240px on multi-line drafts"
+          ]
         }
       ]
     }
