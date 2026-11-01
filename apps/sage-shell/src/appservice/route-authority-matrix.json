@@ -2105,7 +2105,7 @@
       "path": "/.sage/plans",
       "method": "POST",
       "classification": "protected-effect",
-      "policyProfile": "mixed-protected-prepare-unsupported",
+      "policyProfile": "business-command",
       "operations": [
         "create",
         "accept",
@@ -2120,15 +2120,13 @@
         "preparePlanStep",
         "executePlanStep"
       ],
-      "persistence": "run-local plan store; execution provider absent",
-      "runtimeLevel": "L4 local source record plus named unavailable execute",
+      "persistence": "persisted plan store plus session step dispatch",
+      "runtimeLevel": "L4 local source record plus admitted step dispatch",
       "runCommand": {
         "required": false,
         "actual": false
       },
-      "unsupportedOperations": [
-        "execute-step"
-      ],
+      "unsupportedOperations": [],
       "currentAuthority": {
         "status": "compliant",
         "mode": "protected-effect-admission-unavailable-first"

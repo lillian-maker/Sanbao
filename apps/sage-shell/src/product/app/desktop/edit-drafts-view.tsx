@@ -206,7 +206,7 @@ export function EditDraftsSection({ slot, onChanged }: {
         {/* The card's own word: it exists, the write has not happened. And the port is unwired,
             so there is deliberately no confirm button — a button that can only answer
             `writeback-unavailable` would dress a missing action as a present one. */}
-        <p className="workspace-note" role="status">此卡只表示「尚未发生」。回写端口未接线，本版不提供回写动作，不会改动共享文件。</p>
+        <p className="workspace-note" role="status">此卡只表示「尚未发生」。点击下方「确认回写源文件」后才执行原子写回。</p>
         <div className="edit-draft-actions">
           <button type="button" className="text-button" aria-label="确认回写源文件" disabled={busy !== null}
             onClick={() => { void confirmWriteback(card.target.draftId, card.confirmationId) }}>

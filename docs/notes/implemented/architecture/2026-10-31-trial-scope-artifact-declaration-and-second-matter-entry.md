@@ -137,3 +137,8 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 - Generated 202 `SKILL_SOP_BRIEFS` and 5 `BUILTIN_SITE_TEMPLATES` in `expert-skill-bundles.ts` and wired skill SOP injection + template catalog in `main/index.ts`.
 - Wired `writebackDesktopEditDraft` UI button in `edit-drafts-view.tsx` and `executeDesktopPlanStep` UI button in `monitor-and-search-pages.tsx`.
 - Wired template selection in `SiteTemplatesPanel`, workspace file snippet insertion in `ContextMenu`, and `window.name` cross-navigation persistence for market extensions and local automations.
+
+### D20 (2026-11-01 Wave 5)
+- Registered `plan.execute-step` in `ACTION_AUTHORITY_TABLE` (70 in-table ops, 91 Note grants, 88 trial template grants) and cleared `unsupportedOperations` on `/.sage/plans` so `MIXED_POLICY` is empty.
+- Unified `window.name` session state container (`readSessionWindowBag`/`writeSessionWindowBag`), expanded queue preview cap to 16 KiB, cached `draftId` in `new-matter.tsx`, and preserved existing entries in `writeExtensionsCategoryLayer`.
+- Wired expert preset/plugin/custom-skill prompt injection, search hit matter selection, knowledge base directory creation + session carry-in, and SitesPage template cards.

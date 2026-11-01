@@ -609,7 +609,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged }: {
           : null}
         {section === 'projects' && projects.length > 0
           ? <button type="button" className="text-button" aria-label="新建 Issue"
-            onClick={() => { setDraftProject(projects[0]?.projectId ?? null); setDraftTitle(''); setDraftSummary(''); setView('draft'); setSubmit({ kind: 'idle' }) }}>
+            onClick={() => { const activeProjId = selected?.kind === 'project' ? selected.id : (projects[0]?.projectId ?? null); setDraftProject(activeProjId); setDraftTitle(''); setDraftSummary(''); setView('draft'); setSubmit({ kind: 'idle' }) }}>
             新建 Issue
           </button>
           : null}

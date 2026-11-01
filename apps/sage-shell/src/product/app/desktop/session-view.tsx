@@ -299,7 +299,12 @@ function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtifactOpen
                 className="text-button"
                 aria-label={`独立窗口 ${card.name}`}
                 disabled={preview.state !== 'ready'}
-                onClick={() => onArtifactWindow?.('open')}
+                onClick={() => {
+                  if (preview.state === 'ready' && preview.artifactId !== card.artifactId) {
+                    onArtifactOpen?.(card.artifactId)
+                  }
+                  onArtifactWindow?.('open')
+                }}
               >独立窗口</button>
             </div>
           </details>
@@ -1149,12 +1154,19 @@ export function DesktopSessionView({
           })}
         />
         <ControlItemList label="队列"
-          items={queue.occurrences.map((occurrence) => ({
-            id: occurrence.queueItemId, text: occurrence.preview,
-            badge: { queued: '排队', steering: '插队', context: '上下文' }[occurrence.position],
-            editable: occurrence.position === 'queued',
-            ...(occurrence.position === 'queued' ? {} : { lockNote: '已进入处理，不可修改——以服务快照为准。' }),
-          }))}
+          items={queue.occurrences.map((occurrence) => {
+            const truncated = occurrence.preview.length >= 140
+            return {
+              id: occurrence.queueItemId, text: occurrence.preview,
+              badge: { queued: '排队', steering: '插队', context: '上下文' }[occurrence.position],
+              editable: occurrence.position === 'queued' && !truncated,
+              ...(occurrence.position !== 'queued'
+                ? { lockNote: '已进入处理，不可修改——以服务快照为准。' }
+                : truncated
+                  ? { lockNote: '消息超过 140 字预览上限，为防截断已锁定编辑，请删除后重发。' }
+                  : {}),
+            }
+          })}
           {...(onQueueChange === undefined ? {} : {
             onEdit: (itemId: string, text: string) => onQueueChange({ kind: 'edit', itemId, text }),
             onRemove: (itemId: string) => onQueueChange({ kind: 'remove', itemId }),

@@ -132,13 +132,34 @@ export function writeExtensionsCategoryLayer(
   const tmp = `${target}.${randomUUID()}.tmp`
   try {
     mkdirSync(dirname(target), { recursive: true, mode: 0o700 })
-    const payload = items.map((item) => ({
-      insert: [{
-        id: item.id.trim(),
-        ...(item.name !== undefined && item.name.trim() !== '' ? { name: item.name.trim() } : {}),
-        ...(item.version !== undefined ? { version: item.version } : {}),
-      }],
-    }))
+    const incomingIds = new Set(items.map((item) => item.id.trim()))
+    let preserved: unknown[] = []
+    if (existsSync(target)) {
+      try {
+        const raw = readFileSync(target, 'utf8')
+          .split('\n')
+          .map((line) => line.replace(/#.*$/u, '').trim())
+          .filter((line) => line !== '')
+          .join('')
+        const parsed: unknown = raw === '' ? [] : JSON.parse(raw)
+        if (Array.isArray(parsed)) {
+          preserved = parsed.filter((el) => {
+            const dec = declaredEntries(el)
+            return dec === undefined || !dec.some((d) => incomingIds.has(d.id))
+          })
+        }
+      } catch {}
+    }
+    const payload = [
+      ...preserved,
+      ...items.map((item) => ({
+        insert: [{
+          id: item.id.trim(),
+          ...(item.name !== undefined && item.name.trim() !== '' ? { name: item.name.trim() } : {}),
+          ...(item.version !== undefined ? { version: item.version } : {}),
+        }],
+      })),
+    ]
     writeFileSync(tmp, JSON.stringify(payload, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
     renameSync(tmp, target)
     return true

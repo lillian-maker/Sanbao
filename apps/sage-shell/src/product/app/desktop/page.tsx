@@ -17,7 +17,7 @@ import { archiveDesktopMatter, batchDesktopMatters, renameDesktopMatter, restore
 import { MatterGovernancePanel } from './matter-governance.js'
 import { assignDesktopMatterGroup, createDesktopMatterGroup, removeDesktopMatterGroup, renameDesktopMatterGroup, type MatterGroupsActionResult } from './matter-groups-actions.js'
 import { describeControlRefusal } from './session-controls.js'
-import { DesktopSettingsView, readPreferredSendShortcut } from './settings-view.js'
+import { DesktopSettingsView, readPreferredSendShortcut, readSessionWindowBag } from './settings-view.js'
 import { useDesktopSession, type DesktopReadState } from './session-controller.js'
 import { NewMatterPanel } from './new-matter.js'
 import { SUBMIT_GATE_LABEL, type DesktopClarificationAnswer, type DesktopPlans, type DesktopSession, type DesktopSubmitGate } from './session.js'
@@ -749,8 +749,13 @@ function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, naviga
                 ? <p className="context-files-note" role="status">技能清单未接通（{inputSelections?.code ?? 'skills-unavailable'}）</p>
                 : null}
               {inputSelections !== undefined && inputSelections.state === 'read' ? (() => {
+                const bag = readSessionWindowBag() as { sageLocalExtensions?: { 技能?: readonly { readonly id: string; readonly displayName: string }[] } }
+                const extraSkills: readonly DesktopInputSkill[] = (bag.sageLocalExtensions?.技能 ?? [])
+                  .filter((s) => !inputSelections.skills.some((b) => b.name === s.id))
+                  .map((s): DesktopInputSkill => ({ name: s.id, description: s.displayName, source: 'user', provider: 'local', userInvocable: true, modelInvocable: true }))
+                const allSkills = [...extraSkills, ...inputSelections.skills]
                 const query = skillsQuery.trim().toLowerCase()
-                const rows = query === '' ? inputSelections.skills : inputSelections.skills.filter((entry) => entry.name.toLowerCase().includes(query))
+                const rows = query === '' ? allSkills : allSkills.filter((entry) => entry.name.toLowerCase().includes(query))
                 return rows.length === 0
                   ? <p className="context-files-note" role="status">没有匹配的技能</p>
                   : rows.map((entry) => <button type="button" role="menuitem" key={entry.name} aria-label={`选择技能 ${entry.name}`}
@@ -788,8 +793,13 @@ function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, naviga
               </>
               : null}
             {inputSelections !== undefined && inputSelections.state === 'read' ? (() => {
+              const bag = readSessionWindowBag() as { sageLocalExtensions?: { 插件?: readonly { readonly id: string; readonly version: string }[]; 连接器?: readonly { readonly id: string; readonly version: string }[] } }
+              const localPlugs = [...(bag.sageLocalExtensions?.插件 ?? []), ...(bag.sageLocalExtensions?.连接器 ?? [])]
+                .filter((p) => !inputSelections.plugins.some((b) => b.identity === p.id))
+                .map((p): DesktopInputPlugin => ({ identity: p.id, version: p.version || null, digestShort: null }))
+              const allPlugins = [...localPlugs, ...inputSelections.plugins]
               const query = pluginsQuery.trim().toLowerCase()
-              const rows = query === '' ? inputSelections.plugins : inputSelections.plugins.filter((entry) => entry.identity.toLowerCase().includes(query))
+              const rows = query === '' ? allPlugins : allPlugins.filter((entry) => entry.identity.toLowerCase().includes(query))
               return rows.length === 0
                 ? <button type="button" role="menuitem" disabled>未找到匹配的插件</button>
                 : rows.map((entry) => <div key={entry.identity} className="context-plugin-row">
@@ -1422,6 +1432,12 @@ export function DesktopPage({
           : page === '知识中心'
             ? <KnowledgePage
               onKnowledgeChanged={refreshNow}
+              onUseKnowledgeBase={(base) => {
+                const tag = `【关联知识库：${base.name}（路径：${base.path}）】`
+                changeDraft(draft.trim() === '' ? tag : `${tag}\n${draft}`)
+                setNotice(`已将知识库「${base.name}」带入会话草稿。`)
+                setPage('新任务')
+              }}
               {...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {})}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
@@ -1433,6 +1449,11 @@ export function DesktopPage({
           : page === '站点'
             ? <SitesPage
               {...(state.kind === 'read' && state.siteTemplates !== undefined ? { siteTemplates: state.siteTemplates } : {})}
+              onUseTemplate={(tplPrompt) => {
+                changeDraft(tplPrompt)
+                setNotice('已将站点起步模板填入会话草稿，确认后可发送。')
+                setPage('新任务')
+              }}
               onRefresh={async () => { refreshNow(); await new Promise((resolve) => setTimeout(resolve, 180)) }} />
           : page === '自动化'
             ? <AutomationPage onBack={() => navigate('新任务')}
@@ -1454,7 +1475,18 @@ export function DesktopPage({
             ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate}
               {...(homePrefillWorkspaceId === undefined ? {} : { initialPrefillWorkspaceId: homePrefillWorkspaceId })} />
             : page === '搜索'
-              ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={() => navigate('工作区')} />
+              ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => {
+                const cas = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
+                if (cas !== null) {
+                  void selectDesktopMatter(targetMatterRef, cas).then((res) => {
+                    refreshNow()
+                    if (res.state === 'selected') {
+                      setNotice(`已切换到事项 ${targetMatterRef}。`)
+                    }
+                  })
+                }
+                navigate('工作区')
+              }} />
               : page === '账号与设置'
                 ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController} settings={settingsController}
                   initialPane={settingsInitialPane}

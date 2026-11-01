@@ -5,7 +5,7 @@
  * chain, in order, with the user's own three required fields. Every refusal is named and carries
  * the next step; nothing is optimistically shown as created.
  */
-import { useState, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import type { ActionConfirmationCard } from '../../../appservice/action-confirmations.js'
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 
@@ -115,6 +115,7 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
   })
   const [step, setStep] = useState<Step>({ kind: 'form' })
   const [busy, setBusy] = useState(false)
+  const mintedDraftIdRef = useRef<string | null>(initialDraft?.draftId ?? null)
   const [note, setNote] = useState('')
 
   const patch = (key: keyof Fields, value: string): void => {
@@ -131,7 +132,7 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
     setBusy(true)
     setNote('')
     try {
-      let draftId = initialDraft?.draftId ?? null
+      let draftId = initialDraft?.draftId ?? mintedDraftIdRef.current
       if (draftId === null) {
         const created = await post(PATHS.create, { rawInput: fields.goal })
         if (isRecord(created) && created.state === 'locked') {
@@ -139,6 +140,7 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
           return
         }
         draftId = draftIdOf(created)
+        if (draftId !== null) mintedDraftIdRef.current = draftId
         if (draftId === null) {
           const failure = failureOf(created, 'draft-create-unavailable')
           fail(failure.code, failure.stage)

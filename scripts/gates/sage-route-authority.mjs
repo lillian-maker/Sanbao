@@ -223,9 +223,7 @@ const AUTH_LIFECYCLE_PATHS = new Set([
   '/.sage/logout',
 ])
 
-const MIXED_POLICY = new Map([
-  ['/.sage/plans', { policyProfile: 'mixed-protected-prepare-unsupported', unsupportedOperations: ['execute-step'] }],
-])
+const MIXED_POLICY = new Map([])
 
 const CB1_CHECKS = Object.freeze([
   'exact-sage-app-url',

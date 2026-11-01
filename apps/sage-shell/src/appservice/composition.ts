@@ -434,6 +434,7 @@ type SessionCoreProtectedEffectOperation =
   | 'feedback.submit'
   | 'feedback.verify'
   | 'edit-drafts.writeback'
+  | 'plan.execute-step'
 
 async function admitSessionCoreProtectedEffect(
   options: ServiceOptions,
@@ -2664,10 +2665,27 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
     },
     async executePlanStep(request: { readonly planId: string, readonly stepNo: number, readonly confirmationId?: string }): Promise<Response> {
       const run = options.planExecuteStep
-      const outcome: PlanStepExecuteOutcome = run === undefined
-        ? { state: 'not-ready', plans: { state: 'unavailable', plans: [], lastStepRun: null }, code: 'plans-unavailable' }
-        : await run(request).catch((): PlanStepExecuteOutcome => ({ state: 'unknown', plans: { state: 'unavailable', plans: [], lastStepRun: null }, code: 'plan-execute-failed' }))
-      return serviceJson(outcome, 200)
+      if (run !== undefined) {
+        if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+          const outcome: PlanStepExecuteOutcome = await run(request).catch((): PlanStepExecuteOutcome => ({ state: 'unknown', plans: { state: 'unavailable', plans: [], lastStepRun: null }, code: 'plan-execute-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        const precheck = await admitSessionCorePrecheck({
+          intent: { family: 'session-core', requestId: randomUUID(), operation: 'plan.execute-step', candidate: { kind: 'active-session' }, payload: { planId: request.planId, stepNo: request.stepNo } },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state === 'allowed') {
+          const outcome: PlanStepExecuteOutcome = await run(request).catch((): PlanStepExecuteOutcome => ({ state: 'unknown', plans: { state: 'unavailable', plans: [], lastStepRun: null }, code: 'plan-execute-failed' }))
+          return serviceJson(outcome, 200)
+        }
+        return serviceJson({ state: 'not-ready', plans: { state: 'unavailable', plans: [], lastStepRun: null }, code: protectedEffectFailureCode(precheck) } satisfies PlanStepExecuteOutcome, 200)
+      }
+      if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
+        return serviceJson({ state: 'not-ready', plans: { state: 'unavailable', plans: [], lastStepRun: null }, code: 'plans-unavailable' } satisfies PlanStepExecuteOutcome, 200)
+      }
+      const admission = await admitSessionCoreProtectedEffect(options, 'plan.execute-step', { kind: 'active-session' }, { planId: request.planId, stepNo: request.stepNo })
+      return serviceJson({ state: 'not-ready', plans: { state: 'unavailable', plans: [], lastStepRun: null }, code: protectedEffectFailureCode(admission) } satisfies PlanStepExecuteOutcome, 200)
     },
     async linkWorkspace(request): Promise<Response> {
       const state = await options.admitMatterLink?.(request)

@@ -1691,7 +1691,7 @@ test('CB1 cannot be promoted beyond its source checks', () => {
 
 test('mixed unsupported operations are immutable policy facts', () => {
   const matrix = JSON.parse(baseline.matrixText)
-  matrix.routes.find((route) => route.path === '/.sage/plans').unsupportedOperations = []
+  matrix.routes.find((route) => route.path === '/.sage/plans').unsupportedOperations = ['execute-step']
   expectNamedFailure(check({ matrixText: JSON.stringify(matrix) }), '/.sage/plans')
 })
 

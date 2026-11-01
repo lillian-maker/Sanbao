@@ -42,7 +42,7 @@ describe('action authority table (WT-02D.2A)', () => {
       'plan.create', 'plan.accept', 'plan.prepare-step', 'external-link.open',
       'workspace.mutate', 'attachment.pick',
       'edit-drafts.prepare-writeback', 'actions.prepare',
-      'session.selections.select', 'session.selections.clear', 'artifact.close', 'artifact.fullscreen', 'artifact.window.open', 'artifact.window.close', 'preferences.save', 'feedback.submit', 'feedback.verify', 'edit-drafts.writeback',
+      'session.selections.select', 'session.selections.clear', 'artifact.close', 'artifact.fullscreen', 'artifact.window.open', 'artifact.window.close', 'preferences.save', 'feedback.submit', 'feedback.verify', 'edit-drafts.writeback', 'plan.execute-step',
     ])
     expect(ACTION_AUTHORITY_TABLE['start-attempt']).toEqual({
       requiredRoleRef: 'role:owner',

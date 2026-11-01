@@ -280,8 +280,8 @@ describe('route authority truth matrix', () => {
     })
     expect(byPath.get('/.sage/plans')).toMatchObject({
       classification: 'protected-effect',
-      policyProfile: 'mixed-protected-prepare-unsupported',
-      unsupportedOperations: ['execute-step'],
+      policyProfile: 'business-command',
+      unsupportedOperations: [],
     })
   })
 })

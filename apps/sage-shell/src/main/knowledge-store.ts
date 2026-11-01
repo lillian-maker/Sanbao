@@ -205,6 +205,7 @@ export function createKnowledgeBase(root: string, input: {
   }
   try {
     writeKnowledgeBases(root, [...existing, record])
+    mkdirSync(join(root, 'knowledge', 'bases', record.baseId), { recursive: true, mode: 0o700 })
   } catch {
     // `writeKnowledgeBases` validates the whole batch before touching the disk, so a throw leaves
     // the previous index intact. The record built here is well-formed, so a throw means an existing

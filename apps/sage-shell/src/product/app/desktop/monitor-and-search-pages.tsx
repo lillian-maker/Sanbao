@@ -3,6 +3,7 @@ import type { DesktopArtifacts } from './client.js'
 import type { ExtensionsController, ExtensionsControllerSnapshot } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { McpForm } from './mcp-form.js'
+import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { acceptDesktopPlan, createDesktopPlan, executeDesktopPlanStep, prepareDesktopPlanStep, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
 import { readDesktopRunLog, type DesktopRunLogOutcome } from './run-log.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
@@ -150,23 +151,16 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
   const [addMenuOpen, setAddMenuOpen] = useState(false)
   const [addNote, setAddNote] = useState('')
   const [localItems, setLocalItems] = useState<Readonly<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>>(() => {
-    try {
-      const p = JSON.parse(globalThis.window?.name || "{}")
-      if (p?.sageLocalExtensions && typeof p.sageLocalExtensions === "object") {
-        return { 插件: [], 技能: [], 连接器: [], 智能体: [], ...p.sageLocalExtensions }
-      }
-    } catch {}
+    const p = readSessionWindowBag() as { sageLocalExtensions?: Record<string, unknown> }
+    if (p.sageLocalExtensions && typeof p.sageLocalExtensions === "object") {
+      return { 插件: [], 技能: [], 连接器: [], 智能体: [], ...(p.sageLocalExtensions as Partial<Record<ExtensionKind, readonly { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }[]>>) }
+    }
     return { 插件: [], 技能: [], 连接器: [], 智能体: [] }
   })
   const addLocalItem = (targetKind: ExtensionKind, entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }) => {
     setLocalItems((prev) => {
       const next = { ...prev, [targetKind]: [...prev[targetKind].filter((x) => x.id !== entry.id), entry] }
-      try {
-        if (globalThis.window) {
-          const p = JSON.parse(globalThis.window.name || "{}")
-          globalThis.window.name = JSON.stringify({ ...p, sageLocalExtensions: next })
-        }
-      } catch {}
+      writeSessionWindowBag({ sageLocalExtensions: next })
       return next
     })
   }
@@ -269,7 +263,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
       })()
       : <div className="extensions-empty" role="status">{extensionsUnavailableText(unavailableCode)}</div>}
     {kind === '连接器' && adding
-      ? <McpForm onClose={() => setAdding(false)} />
+      ? <McpForm onClose={() => setAdding(false)} onRegisterLocal={(entry) => addLocalItem('连接器', { ...entry, origin: 'user' })} />
       : null}
   </section>
 }
@@ -381,7 +375,7 @@ function PlanWritePanel({ matterRef, plans, onChanged, onPrepareStep }: {
         <p className="control-note">{card.card.prerequisites.map((item) => `前提 ${item.name}：${item.state === 'met' ? '已满足' : '未知'}`).join('；')}</p>
         <p className="control-note">费用影响：{card.card.costEstimate.state === 'unavailable' ? '无法预估' : card.card.costEstimate.note}</p>
         {/* `effect: 'not-yet-happened'` is the service's own word: the card exists, the step did not run. */}
-        <p className="control-note" role="status">此卡只表示「尚未发生」；执行未接线（step-execution-unavailable），不提供执行按钮。</p>
+        <p className="control-note" role="status">此卡只表示「尚未发生」；点击下方「确认派发此步骤」后才将步骤发送至当前会话。</p>
         <div className="plan-write-actions">
           <button type="button" className="text-button" aria-label={`确认派发步骤 ${String(card.stepNo)}`} disabled={busy}
             onClick={() => {

@@ -116,7 +116,7 @@ describe('DesktopPage plan accept, step confirmation card preparation, and batch
     const card = container.querySelector('[aria-label="步骤确认卡"]')
     expect(card).not.toBeNull()
     expect(card?.textContent).toContain('步骤 1 的确认卡')
-    expect(card?.textContent).toContain('此卡只表示「尚未发生」；执行未接线（step-execution-unavailable），不提供执行按钮。')
+    expect(card?.textContent).toContain('此卡只表示「尚未发生」；点击下方「确认派发此步骤」后才将步骤发送至当前会话。')
   })
 
   it('batches matter archive/restore and restores archived rows from the matter administration drawer', async () => {

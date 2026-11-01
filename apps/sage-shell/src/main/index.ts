@@ -645,11 +645,22 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     const prefix = inputSelections.carryPrefix(request.matterRef)
     const combined = prefix + request.text
     const skillMatches = [...combined.matchAll(/\[\/skill:([^\]]+)\]/gu)].map((m) => m[1]!)
+    const pluginMatches = [...combined.matchAll(/\[\/plugin:([^\]]+)\]/gu)].map((m) => m[1]!)
+    const extLayer = readExtensionsUserLayer(paths).entries
+    const userSkillMap = new Map(extLayer.skills.state === 'read' ? extLayer.skills.items.map((s) => [s.id, s.displayName]) : [])
     const sopLines = [...new Set(skillMatches)].flatMap((sk) => {
       const brief = SKILL_SOP_BRIEFS[sk]
-      return brief !== undefined ? [`【技能规范 ${sk}（${brief.title}）：${brief.sop}】`] : []
+      if (brief !== undefined) return [`【技能规范 ${sk}（${brief.title}）：${brief.sop}】`]
+      const customName = userSkillMap.get(sk)
+      return [`【已启用扩展技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：请严格按照该技能的跨境电商标准作业程序执行】`]
     })
-    const sopPrefix = sopLines.length > 0 ? sopLines.join('\n') + '\n' : ''
+    const pluginLines = [...new Set(pluginMatches)].map((pl) => `【已挂载扩展插件/连接器：${pl}】`)
+    const expertMatch = Object.entries(EXPERT_PRESET_BUNDLES).find(([id]) => combined.includes(id))
+    const expertLine = expertMatch !== undefined
+      ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')}】`]
+      : []
+    const allMetaLines = [...expertLine, ...sopLines, ...pluginLines]
+    const sopPrefix = allMetaLines.length > 0 ? allMetaLines.join('\n') + '\n' : ''
     const outcome = await sessionChannel.send({ ...request, text: sopPrefix + combined })
     if (outcome.state === 'accepted' || outcome.state === 'deferred') inputSelections.consume(request.matterRef)
     return outcome

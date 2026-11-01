@@ -620,6 +620,13 @@
       "actionScope": "edit-drafts",
       "effectClass": "local-write",
       "requiresDecision": false
+    },
+    {
+      "roleRef": "role:owner",
+      "operation": "plan.execute-step",
+      "actionScope": "plan",
+      "effectClass": "local-write",
+      "requiresDecision": false
     }
   ]
 }

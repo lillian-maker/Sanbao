@@ -9,6 +9,7 @@ import { submitDesktopFeedback } from './governance.js'
 import { useState, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
+import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge, type DesktopSiteTemplates } from './client.js'
 
 function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason: string): ReactNode {
@@ -26,6 +27,7 @@ function knowledgeBasesView(
     readonly filter: string
     readonly workspaces: readonly KnowledgeWorkspaceOption[]
     readonly layout: '卡片' | '列表'
+    readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string }) => void
   },
 ): ReactNode {
   if (slot === undefined || slot.state === 'unavailable') return notWiredNote(slot, 'knowledge-store-unavailable')
@@ -50,6 +52,10 @@ function knowledgeBasesView(
       <li className="knowledge-base-row" key={base.baseId} data-knowledge-base-id={base.baseId}>
         <strong className="knowledge-base-name">{base.name}</strong>
         <span className="knowledge-base-path">{base.path}</span>
+        {options.onUseKnowledgeBase !== undefined
+          ? <button type="button" className="text-button" aria-label={`带入知识库 ${base.name}`}
+            onClick={() => options.onUseKnowledgeBase!({ name: base.name, path: base.path })}>带入会话</button>
+          : null}
       </li>
     ))}
   </ul>
@@ -145,11 +151,12 @@ function CreateKnowledgeDialog({ workspaces, onClose, onCreated }: {
   </div>
 }
 
-export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeChanged }: {
+export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeChanged, onUseKnowledgeBase }: {
   readonly readoutKnowledge?: DesktopReadoutKnowledge
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
   /** Re-read `/.sage/state` after a committed create. The receipt is not a projection. */
   readonly onKnowledgeChanged?: () => void
+  readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string }) => void
 }): ReactNode {
   const [view, setView] = useState<'知识库' | 'Repo Wiki'>('知识库')
   const [layout, setLayout] = useState<'卡片' | '列表'>('卡片')
@@ -226,7 +233,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           {(['卡片', '列表'] as const).map(label => <button key={label} type="button" aria-pressed={layout === label}
             className={layout === label ? 'active' : ''} onClick={() => setLayout(label)}>{label}</button>)}
         </div>
-        {knowledgeBasesView(readoutKnowledge, { query: kbQuery, filter, workspaces, layout })}
+        {knowledgeBasesView(readoutKnowledge, { query: kbQuery, filter, workspaces, layout, ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }) })}
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
         {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)}
           {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /></div> : null}
@@ -400,9 +407,10 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, query, selected, onS
   </>
 }
 
-export function SitesPage({ siteTemplates, onRefresh }: {
+export function SitesPage({ siteTemplates, onRefresh, onUseTemplate }: {
   readonly siteTemplates?: DesktopSiteTemplates
   readonly onRefresh?: () => Promise<void>
+  readonly onUseTemplate?: (prompt: string) => void
 } = {}): ReactNode {
   const [view, setView] = useState<'我的站点' | '共享给我的'>('我的站点')
   const [layout, setLayout] = useState<'卡片' | '列表'>('卡片')
@@ -447,9 +455,23 @@ export function SitesPage({ siteTemplates, onRefresh }: {
       ? <div className="empty-card sites-loading" aria-busy="true"><p className="page-note" role="status">正在加载我的站点…</p></div>
       : <div className="empty-card"><p className="page-note" role="status">站点服务未接通（sites-store-unavailable）</p></div>}
     {matchedTemplates !== null
-      ? <p className="page-note sites-template-status">{siteNeedle === ''
-        ? `起步模板目录已读取（${String(matchedTemplates.length)} 项）`
-        : `起步模板目录已读取（匹配 ${String(matchedTemplates.length)} / ${String(siteTemplates!.entries.length)} 项）`}</p>
+      ? <>
+        <p className="page-note sites-template-status">{siteNeedle === ''
+          ? `起步模板目录已读取（${String(matchedTemplates.length)} 项）`
+          : `起步模板目录已读取（匹配 ${String(matchedTemplates.length)} / ${String(siteTemplates!.entries.length)} 项）`}</p>
+        {matchedTemplates.length > 0
+          ? <ul className="workspace-list" aria-label="站点起步模板列表">
+            {matchedTemplates.map((tpl) => <li key={tpl.templateId} className="matter-row">
+              <strong>{tpl.name}</strong>
+              <span className="control-item-badge">{tpl.source} · {tpl.version}</span>
+              {tpl.prompt !== null && onUseTemplate !== undefined
+                ? <button type="button" className="text-button" aria-label={`用模板建站 ${tpl.name}`}
+                  onClick={() => onUseTemplate(tpl.prompt!)}>使用此模板建站</button>
+                : null}
+            </li>)}
+          </ul>
+          : null}
+      </>
       : null}
     {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
   </section>
@@ -550,10 +572,8 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
   const [note, setNote] = useState('')
   const [creating, setCreating] = useState(false)
   const [localAutomations, setLocalAutomations] = useState<readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]>(() => {
-    try {
-      const p = JSON.parse(globalThis.window?.name || "{}")
-      if (Array.isArray(p?.sageLocalAutomations)) return p.sageLocalAutomations
-    } catch {}
+    const p = readSessionWindowBag() as { sageLocalAutomations?: unknown }
+    if (Array.isArray(p.sageLocalAutomations)) return p.sageLocalAutomations as readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]
     return []
   })
   return <section className="automation-page" aria-label="自动化"
@@ -613,12 +633,7 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
       {...(workspaces === undefined ? {} : { workspaces })}
       onCreated={(item) => setLocalAutomations((prev) => {
         const next = [...prev, item]
-        try {
-          if (globalThis.window) {
-            const p = JSON.parse(globalThis.window.name || "{}")
-            globalThis.window.name = JSON.stringify({ ...p, sageLocalAutomations: next })
-          }
-        } catch {}
+        writeSessionWindowBag({ sageLocalAutomations: next })
         return next
       })} /></div> : null}
   </section>
