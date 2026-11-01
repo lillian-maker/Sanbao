@@ -628,10 +628,17 @@ function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal }: {
   if (field.kind === 'key-values') return <div className="tool-result-kvs">
     {field.entries.map((entry, index) => <span className="tool-result-kv" key={index}>{entry.name}：{entry.value}</span>)}
   </div>
-  if (field.kind === 'table') return <table className="tool-result-table">
-    <thead><tr>{field.columns.map((column, index) => <th key={index}>{column}</th>)}</tr></thead>
-    <tbody>{field.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody>
-  </table>
+  if (field.kind === 'table') return <div className="tool-result-table-wrap">
+    <table className="tool-result-table">
+      <thead><tr>{field.columns.map((column, index) => <th key={index}>{column}</th>)}</tr></thead>
+      <tbody>{field.rows.map((row, rowIndex) => <tr key={rowIndex}>{row.map((cell, cellIndex) => <td key={cellIndex}>{cell}</td>)}</tr>)}</tbody>
+    </table>
+    <button type="button" className="text-button" aria-label="复制表格CSV"
+      onClick={() => {
+        const csv = [field.columns.join(','), ...field.rows.map((r) => r.map((c) => `"${String(c).replaceAll('"', '""')}"`).join(','))].join('\n')
+        try { void globalThis.navigator?.clipboard?.writeText(csv) } catch {}
+      }}>复制 CSV</button>
+  </div>
   if (field.kind === 'link') {
     return onOpenExternal !== undefined
       ? <button type="button" className="text-button tool-result-link" aria-label={`打开链接 ${field.label}`} onClick={() => onOpenExternal(field.url)}>{field.label}（{field.host}）</button>

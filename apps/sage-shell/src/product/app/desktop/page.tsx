@@ -1031,7 +1031,7 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     null
   return <div className="home-composer">
     <div className="composer composer-with-context">
-      {templatesOpen && <SiteTemplatesPanel {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} onPickTemplate={(tplPrompt) => { changeDraft(draft.trim() === '' ? tplPrompt : `${draft}\n${tplPrompt}`); setTemplatesOpen(false); focusInput() }} />}
+      {templatesOpen && <SiteTemplatesPanel draftText={draft} {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} onPickTemplate={(tplPrompt) => { changeDraft(draft.trim() === '' ? tplPrompt : `${draft}\n${tplPrompt}`); setTemplatesOpen(false); focusInput() }} />}
       {(mode !== null || site || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0) && <div className="composer-chips">
         {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} onRemove={() => { onClearExpert?.(); focusInput() }} onCreatePlan={() => {
           const wf = deriveExpertDeliverableWorkflow(activeExpert)
@@ -1053,7 +1053,17 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
         }} />}
         {mode !== null && <ComposerModeChip mode={mode} {...(sessionPlanMode === undefined ? {} : { planMode: sessionPlanMode })} onClose={closeMode} />}
         {skill !== null && <ComposerSkillChip skill={skill} onRemove={() => { const removed = skill.name; setSkill(null); focusInput(); if (hasSession) { void clearDesktopInput('skill', removed).then(() => onRefreshState?.()) } }} />}
+        {inputSelections?.state === 'read'
+          ? inputSelections.selected
+            .filter((s) => s.kind === 'skill' && s.ref !== skill?.name)
+            .map((s) => <ComposerSkillChip key={`sel-sk:${s.ref}`} skill={{ name: s.ref, description: null, source: 'user', provider: 'local', userInvocable: true, modelInvocable: true }} onRemove={() => { focusInput(); void clearDesktopInput('skill', s.ref).then(() => onRefreshState?.()) }} />)
+          : null}
         {plugin !== null && <ComposerPluginChip plugin={plugin} onRemove={() => { const removed = plugin.identity; setPlugin(null); focusInput(); if (hasSession) { void clearDesktopInput('plugin', removed).then(() => onRefreshState?.()) } }} />}
+        {inputSelections?.state === 'read'
+          ? inputSelections.selected
+            .filter((s) => s.kind === 'plugin' && s.ref !== plugin?.identity)
+            .map((s) => <ComposerPluginChip key={`sel-pl:${s.ref}`} plugin={{ identity: s.ref, version: null, digestShort: null }} onRemove={() => { focusInput(); void clearDesktopInput('plugin', s.ref).then(() => onRefreshState?.()) }} />)
+          : null}
         {site && <ComposerSiteChip templatesOpen={templatesOpen} onToggle={() => setTemplatesOpen(value => !value)}
           onRemove={() => { setSite(false); setTemplatesOpen(false); focusInput() }} />}
         {visibleAttachments.map((att) => <span key={att.itemId} className="composer-mode-chip" aria-label={`附件 ${att.name}`} data-attachment-stage={att.stage}>

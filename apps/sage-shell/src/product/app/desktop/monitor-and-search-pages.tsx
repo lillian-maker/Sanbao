@@ -527,6 +527,12 @@ export function MonitorPage({ state, session, artifacts, plans, navigate, onPlan
         {plans.state === 'read' && draftPlans > 0
           ? <p className="monitor-empty">另有 {draftPlans} 个未接受草稿计划（不判读步骤）。</p>
           : null}
+        {plans.lastStepRun !== undefined && plans.lastStepRun !== null
+          ? <p className="control-note" role="status">
+            最近步骤执行：{plans.lastStepRun.planId} 步骤 {String(plans.lastStepRun.stepNo)} · 状态 {plans.lastStepRun.state}
+            {plans.lastStepRun.code !== null ? `（${plans.lastStepRun.code}）` : ''} · {plans.lastStepRun.at}
+          </p>
+          : null}
       </section>
       : null}
     {session === undefined || session.lastTurnEnd === null

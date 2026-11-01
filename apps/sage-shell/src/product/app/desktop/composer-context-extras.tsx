@@ -21,11 +21,12 @@ const LANDING_TEMPLATES: readonly (readonly [name: string, description: string])
 ]
 const TEMPLATE_CATEGORIES = ['落地页', '作品集', '博客与内容', '数据看板', '内部工具', '其他'] as const
 
-export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate }: {
+export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, draftText }: {
   /** The `siteTemplates` slot of `GET /.sage/state`; absent = the projection was not carried. */
   readonly catalog?: DesktopSiteTemplates
   readonly onCollapse: () => void
   readonly onPickTemplate?: (prompt: string) => void
+  readonly draftText?: string
 }): ReactNode {
   const [category, setCategory] = useState<string>('落地页')
   const tabsRef = useRef<HTMLDivElement>(null)

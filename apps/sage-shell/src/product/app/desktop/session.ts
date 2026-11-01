@@ -186,9 +186,17 @@ export interface DesktopPlan {
   readonly state: 'draft' | 'accepted'
   readonly steps: readonly DesktopPlanStep[]
 }
+export interface DesktopPlanLastStepRun {
+  readonly planId: string
+  readonly stepNo: number
+  readonly state: string
+  readonly code: string | null
+  readonly at: string
+}
 export interface DesktopPlans {
   readonly state: 'read' | 'unavailable'
   readonly plans: readonly DesktopPlan[]
+  readonly lastStepRun?: DesktopPlanLastStepRun | null
 }
 export interface DesktopPendingItem {
   readonly itemId: string
@@ -463,7 +471,16 @@ function parsePlans(input: unknown): DesktopPlans | null {
     }
     plans.push({ planId: plan.planId, title: plan.title, state: plan.state, steps })
   }
-  return { state: input.state, plans }
+  const rawRun = input.lastStepRun
+  const lastStepRun: DesktopPlanLastStepRun | null = isRecord(rawRun)
+    && typeof rawRun.planId === 'string'
+    && typeof rawRun.stepNo === 'number'
+    && typeof rawRun.state === 'string'
+    && (rawRun.code === null || typeof rawRun.code === 'string')
+    && typeof rawRun.at === 'string'
+    ? { planId: rawRun.planId, stepNo: rawRun.stepNo, state: rawRun.state, code: rawRun.code, at: rawRun.at }
+    : null
+  return { state: input.state, plans, ...(rawRun === undefined ? {} : { lastStepRun }) }
 }
 
 function parsePending(input: unknown): readonly DesktopPendingItem[] {

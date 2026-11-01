@@ -174,3 +174,6 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 ### D28 (2026-11-02 Wave 11)
 - Upgraded `evaluateCommercePromptTools` to require real numeric inputs or explicit compliance hits (53/53 expert default prompts produce 0 false-positive tables) and bound `commerceToolResultsByMatter` updates to `accepted`/`deferred` sends.
 - Enforced active-matter ownership on `actionItemUpdate`/`Start`/`Complete` and `plans.lastStepRun`, auto-refreshed viewed side-chat messages on send, added session carry-in on `CollaborationPage`, added local extension removal in `ExtensionsPage`, and fixed credential notice honesty in `settings-models-pane.tsx`.
+
+### D29 (2026-11-02 Wave 12)
+- Rendered all selected skills and plugins from `inputSelections.selected` in `page.tsx`, parameterized the Composer commerce calculator buttons using `draftText` in `composer-context-extras.tsx`, added one-click CSV copy on tool-result tables in `session-view.tsx`, and parsed/rendered `plans.lastStepRun` in `session.ts` and `monitor-and-search-pages.tsx`.
