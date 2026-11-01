@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
+import { submitDesktopFeedback } from './governance.js'
 import { Icon } from './icons.js'
 import type { DesktopSettingsLeaf } from './client.js'
 import {
@@ -319,6 +320,7 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavi
     setLocalToggles((prev) => {
       const next = { ...prev, [rowId]: !current }
       writeLocalJsonMap('observed', next)
+      void submitDesktopFeedback({ text: `sage-persist:rules:开关状态 ${ JSON.stringify(next) }` })
       return next
     })
   }

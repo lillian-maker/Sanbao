@@ -142,3 +142,7 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 - Registered `plan.execute-step` in `ACTION_AUTHORITY_TABLE` (70 in-table ops, 91 Note grants, 88 trial template grants) and cleared `unsupportedOperations` on `/.sage/plans` so `MIXED_POLICY` is empty.
 - Unified `window.name` session state container (`readSessionWindowBag`/`writeSessionWindowBag`), expanded queue preview cap to 16 KiB, cached `draftId` in `new-matter.tsx`, and preserved existing entries in `writeExtensionsCategoryLayer`.
 - Wired expert preset/plugin/custom-skill prompt injection, search hit matter selection, knowledge base directory creation + session carry-in, and SitesPage template cards.
+
+### D21 (2026-11-01 Wave 6)
+- Added `test/paper-tiger-census.spec.ts` using TypeScript AST to enforce four-stage closure invariants across all 20 desktop TSX files.
+- Wired `sage-persist:` disk persistence for extensions, Repo Wiki summaries (`$SAGE_ROOT/knowledge/repowiki/`), and global rules/memory (`$SAGE_ROOT/settings/rules-memory.json`) in `main/index.ts`, preserved generated Repo Wiki entries in `composition.ts`, counted real files in `knowledge-store.ts`, and wired session search hit click + global shortcuts (`⌘K` / `⌘,`).

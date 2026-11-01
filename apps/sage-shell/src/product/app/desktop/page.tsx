@@ -1220,6 +1220,21 @@ export function DesktopPage({
     setAccountRead(next)
   }
   useEffect(() => { void refreshAccount() }, [readBootstrap])
+  useEffect(() => {
+    const onGlobalKey = (ev: globalThis.KeyboardEvent) => {
+      if (!(ev.metaKey || ev.ctrlKey)) return
+      if (ev.key.toLowerCase() === 'k') {
+        ev.preventDefault()
+        setPage('搜索')
+      } else if (ev.key === ',') {
+        ev.preventDefault()
+        setSettingsInitialPane('appearance')
+        setPage('账号与设置')
+      }
+    }
+    window.addEventListener('keydown', onGlobalKey)
+    return () => window.removeEventListener('keydown', onGlobalKey)
+  }, [])
   // P7-O1: main's login route blocks on the whole browser consent flow, so the renderer's login
   // fetch is still in flight while the user is in the system browser — the account projection never
   // reaches `pending` in that window. The convergence poll therefore keys on INTENT (a login was

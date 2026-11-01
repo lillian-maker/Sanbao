@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
 import type { DesktopArtifacts } from './client.js'
 import type { ExtensionsController, ExtensionsControllerSnapshot } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
+import { submitDesktopFeedback } from './governance.js'
 import { McpForm } from './mcp-form.js'
 import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { acceptDesktopPlan, createDesktopPlan, executeDesktopPlanStep, prepareDesktopPlanStep, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
@@ -20,11 +21,12 @@ function shortSessionId(value: string): string {
 // T03-D: the sessions section keeps the base's own three states distinct. An unmounted query
 // engine (`unavailable`) or a failed call (`failed`) is never rendered as "no hits"; only an
 // `available` engine that returned zero items may say so.
-function SearchSessions({ sessions, activeIndex, offset, onSelect }: {
+function SearchSessions({ sessions, activeIndex, offset, onSelect, onOpenSession }: {
   readonly sessions: DesktopSearchSessions
   readonly activeIndex: number
   readonly offset: number
   readonly onSelect: (index: number) => void
+  readonly onOpenSession?: (sessionId: string) => void
 }): ReactNode {
   if (sessions.state === 'unavailable') return <p className="search-note" role="status">{`会话搜索不可用（${sessions.code}）`}</p>
   if (sessions.state === 'failed') return <p className="search-note" role="status">{`会话搜索失败（${sessions.code}）`}</p>
@@ -38,7 +40,8 @@ function SearchSessions({ sessions, activeIndex, offset, onSelect }: {
           role="option" aria-selected={selected} data-option-index={optionIndex}
           tabIndex={selected ? 0 : -1}
           className={selected ? 'search-session search-result-active' : 'search-session'}
-          onMouseEnter={() => onSelect(optionIndex)}>
+          onMouseEnter={() => onSelect(optionIndex)}
+          onClick={() => onOpenSession?.(item.sessionId)}>
           <code>{shortSessionId(item.sessionId)}</code><span>{item.snippet}</span>
         </li>
       })}
@@ -85,7 +88,7 @@ function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter }: {
     </section>
     <section className="search-section" aria-label="会话">
       <h2>会话</h2>
-      <SearchSessions sessions={outcome.sessions} activeIndex={activeIndex} offset={outcome.matters.length} onSelect={onSelect} />
+      <SearchSessions sessions={outcome.sessions} activeIndex={activeIndex} offset={outcome.matters.length} onSelect={onSelect} {...(onOpenMatter === undefined ? {} : { onOpenSession: () => onOpenMatter('') })} />
     </section>
   </>
 }
@@ -163,6 +166,10 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
       writeSessionWindowBag({ sageLocalExtensions: next })
       return next
     })
+    const cat = EXTENSION_CATEGORY_KEY[targetKind]
+    void submitDesktopFeedback({
+      text: `sage-persist:extension:${cat}:${JSON.stringify({ id: entry.id, name: entry.displayName, version: entry.version })}`,
+    }).then(() => { void controller?.refresh() })
   }
   const [snapshot, setSnapshot] = useState<ExtensionsControllerSnapshot | null>(controller?.snapshot() ?? null)
   useEffect(() => {

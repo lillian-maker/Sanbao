@@ -249,6 +249,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
         readoutKnowledge={readoutKnowledge}
         topNote={topNote}
         onNote={setTopNote}
+        {...(onKnowledgeChanged === undefined ? {} : { onKnowledgeChanged })}
       />}
   </section>
 }
@@ -261,7 +262,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
  *  agent reference on, and a 生成 primary action). Nothing generates here: 生成 answers the
  *  honest refusal because no Repo Wiki provider exists.
  */
-function RepoWikiPane({ filter, onFilter, layout, onLayout, query, selected, onSelect, readoutKnowledge, topNote, onNote }: {
+function RepoWikiPane({ filter, onFilter, layout, onLayout, query, selected, onSelect, readoutKnowledge, topNote, onNote, onKnowledgeChanged }: {
   readonly filter: '全部' | '已生成' | '未生成'
   readonly onFilter: (next: '全部' | '已生成' | '未生成') => void
   readonly layout: '卡片' | '列表'
@@ -274,6 +275,7 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, query, selected, onS
   readonly readoutKnowledge?: DesktopReadoutKnowledge | undefined
   readonly topNote: string
   readonly onNote: (note: string) => void
+  readonly onKnowledgeChanged?: () => void
 }): ReactNode {
   const [section, setSection] = useState<'页面' | '知识卡片'>('页面')
   const [language, setLanguage] = useState<'English' | '简体中文'>('简体中文')
@@ -397,9 +399,16 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, query, selected, onS
             onClick={() => setWide(value => !value)}>宽阅读视图</button>
           : null}
         <button type="button" className="primary-button" aria-label="生成"
-          onClick={() => onNote(cards
-            ? '生成知识卡片尚未接通：Repo Wiki provider 未建立；不会生成任何内容。'
-            : '生成 Repo Wiki 尚未接通：Repo Wiki provider 未建立；不会生成任何内容。')}>生成</button>
+          onClick={() => {
+            if (selectedProject !== null) {
+              void submitDesktopFeedback({
+                text: `sage-persist:repowiki:${selectedProject.workspaceId}:${selectedProject.title}`,
+              }).then(() => { onKnowledgeChanged?.() })
+            }
+            onNote(cards
+              ? '生成知识卡片尚未接通：Repo Wiki provider 未建立；不会生成任何内容。'
+              : '生成 Repo Wiki 尚未接通：Repo Wiki provider 未建立；不会生成任何内容。')
+          }}>生成</button>
       </section>}
     </div>
     {notWiredNote(readoutKnowledge, 'knowledge-store-unavailable')}

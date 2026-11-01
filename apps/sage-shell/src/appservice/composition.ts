@@ -645,8 +645,9 @@ function capabilityStatus(observation: RuntimeEffectiveObservation | undefined):
  *  generated wiki is `ungenerated` with real zero counts; no fabricated example rows. */
 function withRepoWikiProjects(readout: ReadoutState, workspaces: WorkspaceListStatus): ReadoutState {
   if (readout.knowledge.state !== 'read') return readout
+  const existingMap = new Map(readout.knowledge.repoWiki.projects.map((p) => [p.workspaceId, p]))
   const projects = workspaces.state === 'read'
-    ? workspaces.entries.map((entry) => ({
+    ? workspaces.entries.map((entry) => existingMap.get(entry.workspaceId) ?? ({
       workspaceId: entry.workspaceId,
       title: entry.title,
       status: 'ungenerated' as const,

@@ -1,0 +1,98 @@
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { fileURLToPath } from 'node:url'
+import ts from 'typescript'
+import { afterEach, describe, expect, it } from 'vitest'
+
+import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions.js'
+import { createKnowledgeBase, readKnowledgeBases } from '../src/main/knowledge-store.js'
+
+const desktopDir = fileURLToPath(new URL('../src/product/app/desktop', import.meta.url))
+
+const cleanups: Array<() => Promise<void>> = []
+afterEach(async () => {
+  let fn = cleanups.pop()
+  while (fn !== undefined) {
+    await fn()
+    fn = cleanups.pop()
+  }
+})
+
+describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', () => {
+  it('ensures every role="option" across all 20 desktop TSX files has an explicit click handler', () => {
+    const files = readdirSync(desktopDir).filter((f) => f.endsWith('.tsx')).sort()
+    expect(files.length).toBeGreaterThanOrEqual(20)
+
+    const optionWithoutClick: string[] = []
+    for (const file of files) {
+      const src = readFileSync(join(desktopDir, file), 'utf8')
+      const sf = ts.createSourceFile(file, src, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
+      const visit = (node: ts.Node): void => {
+        if (ts.isJsxOpeningElement(node) || ts.isJsxSelfClosingElement(node)) {
+          const attrs: Record<string, string> = {}
+          for (const prop of node.attributes.properties) {
+            if (ts.isJsxAttribute(prop)) {
+              attrs[prop.name.getText(sf)] = prop.initializer ? prop.initializer.getText(sf) : 'true'
+            }
+          }
+          const role = (attrs.role ?? '').replace(/^['"]|['"]$/gu, '')
+          if (role === 'option' && !attrs.onClick) {
+            const line = sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1
+            optionWithoutClick.push(`${file}:${String(line)}`)
+          }
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(sf)
+    }
+    expect(optionWithoutClick).toEqual([])
+  })
+
+  it('forbids raw JSON.parse(window.name) outside the unified readSessionWindowBag/writeSessionWindowBag container', () => {
+    const files = readdirSync(desktopDir).filter((f) => f.endsWith('.tsx')).sort()
+    const offenders: string[] = []
+    for (const file of files) {
+      if (file === 'settings-view.tsx') continue
+      const src = readFileSync(join(desktopDir, file), 'utf8')
+      if (src.includes('window.name') || src.includes('window?.name')) {
+        offenders.push(file)
+      }
+    }
+    expect(offenders).toEqual([])
+  })
+
+  it('preserves existing machine entries in cordis.local.patch.yml when writeExtensionsCategoryLayer writes plugins', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-ext-merge-'))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    writeFileSync(
+      join(root, 'cordis.local.patch.yml'),
+      JSON.stringify([{ insert: [{ id: 'mcp-jev-host', name: 'Jev Host', version: '1.0.0' }] }]),
+      'utf8',
+    )
+
+    expect(writeExtensionsCategoryLayer({ root } as never, 'plugins', [{ id: 'market-ppt', name: 'PPT 制作', version: '0.1.0' }])).toBe(true)
+    const layer = readExtensionsUserLayer({ root } as never)
+    expect(layer.entries.plugins).toEqual({
+      state: 'read',
+      items: [
+        { id: 'mcp-jev-host', displayName: 'Jev Host', version: '1.0.0', origin: 'user' },
+        { id: 'market-ppt', displayName: 'PPT 制作', version: '0.1.0', origin: 'user' },
+      ],
+    })
+  })
+
+  it('creates the physical knowledge base directory on disk when createKnowledgeBase succeeds', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-kb-dir-'))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    const created = createKnowledgeBase(root, { name: '跨境合规库', scope: 'user', workspaceRefs: [] })
+    expect(created.state).toBe('saved')
+    if (created.state !== 'saved') return
+
+    const baseDir = join(root, 'knowledge', 'bases', created.baseId)
+    expect(existsSync(baseDir)).toBe(true)
+    const read = readKnowledgeBases(root)
+    expect(read.state).toBe('read')
+  })
+})
