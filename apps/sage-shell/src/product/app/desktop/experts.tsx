@@ -1,4 +1,5 @@
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
+import { deriveExpertDeliverableWorkflow, type ExpertDeliverableWorkflow } from './overseas-commerce-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { EXPERT_REGISTRY, type ExpertRecord } from './expert-registry.generated.js'
@@ -11,6 +12,7 @@ export interface ExpertsPageProps {
    *  navigates to 新任务, reusing the real session send flow. When omitted (e.g. isolated unit
    *  mounts), the control stays disabled and references #expert-catalogue-note. */
   readonly onStartChat?: (expert: ExpertRecord, promptText: string) => void
+  readonly onStartDeliverableWorkflow?: (expert: ExpertRecord, workflow: ExpertDeliverableWorkflow) => void
 }
 
 function splitTraits(personality: string): readonly string[] {
@@ -29,7 +31,7 @@ export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
 }
 
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
-export function ExpertsPage({ onStartChat }: ExpertsPageProps = {}): ReactNode {
+export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: ExpertsPageProps = {}): ReactNode {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind']>('all')
   const [selectedExpertId, setSelectedExpertId] = useState<string | null>(null)
@@ -145,6 +147,29 @@ export function ExpertsPage({ onStartChat }: ExpertsPageProps = {}): ReactNode {
               onClick={() => onStartChat?.(selectedExpert, promptText)}>
               <Icon name="chat" size={17} />对话
             </button>
+            {(() => {
+              const wf = deriveExpertDeliverableWorkflow(selectedExpert)
+              return <div className="sg-deliverable-workflow" aria-label="专属交付物工作流">
+                <div className="sg-divider" />
+                <span className="sg-badge">标准交付物：{wf.deliverableName}</span>
+                <h2>{wf.planTitle}</h2>
+                <ul className="sg-profile-list">
+                  {wf.planSteps.map((st, idx) => <li key={idx}><span>{`0${String(idx + 1)}`}</span><div><p>{st}</p></div></li>)}
+                </ul>
+                <button type="button" className="text-button"
+                  aria-label={`一键生成 ${selectedExpert.alias} 三步计划与交付物模板`}
+                  disabled={onStartChat === undefined && onStartDeliverableWorkflow === undefined}
+                  onClick={() => {
+                    if (onStartDeliverableWorkflow !== undefined) {
+                      onStartDeliverableWorkflow(selectedExpert, wf)
+                      return
+                    }
+                    onStartChat?.(selectedExpert, `${promptText}\n\n【标准三步计划：${wf.planTitle}】\n${wf.planSteps.join('\n')}\n\n【交付物模板：${wf.deliverableName}】\n${wf.deliverableTemplate}`)
+                  }}>
+                  📋 一键生成三步计划与交付物模板
+                </button>
+              </div>
+            })()}
             <p id="expert-catalogue-note" className="sg-help">员工形象用于识别身份，实际工作进展以任务和交付物为准。</p>
           </aside>
         </div>

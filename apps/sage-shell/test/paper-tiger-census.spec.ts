@@ -12,8 +12,9 @@ import { createAttachmentUploads } from '../src/host/attachment-uploads.js'
 import { createSessionEdits } from '../src/main/session-edits.js'
 import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
 import { createToolResults } from '../src/main/tool-results.js'
+import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
-import { BUILTIN_MCP_TOOL_SCHEMAS, computeCrossBorderMargin, computeVolumetricShipping, evaluateCommercePromptTools, generateTieredQuotationCsv, scanListingCompliance } from '../src/product/app/desktop/overseas-commerce-engine.js'
+import { BUILTIN_MCP_TOOL_SCHEMAS, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateCommercePromptTools, generateTieredQuotationCsv, scanListingCompliance } from '../src/product/app/desktop/overseas-commerce-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 
 const desktopDir = fileURLToPath(new URL('../src/product/app/desktop', import.meta.url))
@@ -201,5 +202,17 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     }
 
     expect(Object.keys(BUILTIN_MCP_TOOL_SCHEMAS)).toEqual(['mcp:github', 'mcp:shopify_admin', 'mcp:amazon_sp_api', 'mcp:exa_search'])
+  })
+
+  it('verifies Milestone 3 deliverable workflows for all 53 experts', () => {
+    expect(EXPERT_REGISTRY.experts).toHaveLength(53)
+    for (const expert of EXPERT_REGISTRY.experts) {
+      const wf = deriveExpertDeliverableWorkflow(expert)
+      expect(wf.expertId).toBe(expert.id)
+      expect(wf.planTitle).toContain(expert.alias)
+      expect(wf.planSteps).toHaveLength(3)
+      expect(wf.deliverableName).toMatch(/\.(md|csv)$/u)
+      expect(wf.deliverableTemplate.length).toBeGreaterThan(20)
+    }
   })
 })

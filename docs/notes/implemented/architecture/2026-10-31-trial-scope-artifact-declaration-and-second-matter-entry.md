@@ -166,3 +166,7 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 ### D26 (2026-11-01 Milestone 1 + Milestone 2)
 - Added `overseas-commerce-engine.ts` with deterministic calculators (`computeCrossBorderMargin`, `computeVolumetricShipping`, `scanListingCompliance`, `generateTieredQuotationCsv`), `evaluateCommercePromptTools`, and `BUILTIN_MCP_TOOL_SCHEMAS`.
 - Wired automatic deterministic calculation + `toolResults` table projection and MCP tool schema injection in `main/index.ts`, and added the commerce calculator toolbar and MCP tool badges in `composer-context-extras.tsx`, `mcp-form.tsx`, and `monitor-and-search-pages.tsx`.
+
+### D27 (2026-11-01 Milestone 3)
+- Added `deriveExpertDeliverableWorkflow` in `overseas-commerce-engine.ts` covering all 53 experts across 8 cross-border domain groups with 3-step executable plans and `.md`/`.csv` deliverable templates.
+- Wired one-click plan creation (`createDesktopPlan`) and deliverable template prefill in `experts.tsx`, `composer-context-extras.tsx` (`ComposerExpertChip`), and `page.tsx`, and added the 9th test in `test/paper-tiger-census.spec.ts`.

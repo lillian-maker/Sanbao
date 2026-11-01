@@ -299,3 +299,102 @@ export function evaluateCommercePromptTools(text: string): {
     declarations,
   }
 }
+
+import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
+import type { ExpertRecord } from './expert-registry.generated.js'
+
+export interface ExpertDeliverableWorkflow {
+  readonly expertId: string
+  readonly planTitle: string
+  readonly planSteps: readonly [string, string, string]
+  readonly deliverableName: string
+  readonly deliverableTemplate: string
+}
+
+const GROUP_DELIVERABLE_SPEC: Readonly<Record<string, { readonly fileSuffix: string; readonly ext: 'md' | 'csv'; readonly step1: string; readonly step2: string; readonly step3: string; readonly templateHeader: string }>> = {
+  '经营与组织': {
+    fileSuffix: 'operating-roadmap',
+    ext: 'md',
+    step1: '盘点当前跨境业务盘面、核心指标基线与资源约束',
+    step2: '对比备选投入方案的 ROI、边际贡献与风险边界',
+    step3: '输出季度经营优先级路线图与跨部门协同责任表',
+    templateHeader: '# 经营目标与资源配置方案\n\n## 1. 经营基线与核心约束\n- 目标市场/渠道：\n- 预算与人力边界：\n\n## 2. 优先级取舍矩阵\n| 业务事项 | 预期增量贡献 | 资源占用 | 裁决结论 |\n|---|---|---|---|\n\n## 3. 阶段里程碑与验收人',
+  },
+  '产品与创新': {
+    fileSuffix: 'voc-product-spec',
+    ext: 'md',
+    step1: '采集欧美目标站点竞品差评、退货原因与未满足 VOC 痛点',
+    step2: '定义差异化卖点、BOM 目标成本、合规标准与打样验证指标',
+    step3: '输出新品立项 PRD 规格书与阶段验证（EVT/DVT/PVT）核对单',
+    templateHeader: '# 跨境新品 VOC 洞察与立项规格书\n\n## 1. 核心用户痛点与差评归因\n- 竞品高频痛点 Top 3：\n- 使用场景还原：\n\n## 2. 产品差异化定义与目标 BOM\n- 核心改良点：\n- 目标 FOB 成本与终端售价带：\n\n## 3. 样品验证与合规准入要求',
+  },
+  '供应与履约': {
+    fileSuffix: 'supply-rfq-plan',
+    ext: 'csv',
+    step1: '核对 1688/OEM 供应商产能、MOQ 阶梯报价、交期与良率基线',
+    step2: '测算头程海空运材积重、安全库存水位、ROP 补货点与尾程履约成本',
+    step3: '输出供应商核价对比表、补货排程单与断货/滞销应急预案',
+    templateHeader: 'SKU编码,供应商/仓库,MOQ阶梯,含税出厂价(CNY),头程单价(CNY),安全库存天数,建议补货量,交付周期(LeadTime)',
+  },
+  '渠道经营': {
+    fileSuffix: 'channel-listing-pack',
+    ext: 'md',
+    step1: '调研目标站点关键词搜索量、竞品 BuyBox 价格带与转化漏斗基线',
+    step2: '完成 Listing 标题/五点/A+ 埋词优化、违禁词合规扫描与保本 ROAS 测算',
+    step3: '输出高转化 Listing 定稿包、价格促销梯度表与账号健康巡检单',
+    templateHeader: '# 渠道运营与高转化 Listing 交付包\n\n## 1. 核心关键词与搜索意图矩阵\n- 主核心词（高转化）：\n- 长尾场景词：\n\n## 2. Listing 标题与五点描述（已过合规扫描）\n- Title：\n- Bullet 1~5：\n\n## 3. 定价、Coupon 与保本 ROAS 测算',
+  },
+  '品牌与增长': {
+    fileSuffix: 'growth-campaign-brief',
+    ext: 'md',
+    step1: '拆解目标受众分群、渠道归因基线与核心传播痛点钩子（Hook）',
+    step2: '设计多变体广告素材脚本、红人建联 Brief 与 AB 实验对照组',
+    step3: '输出全漏斗投放架构方案、达人履约排期表与增量复盘看板',
+    templateHeader: '# 品牌增长与效果投放执行方案\n\n## 1. 受众洞察与前 3 秒黄金 Hook\n- 核心受众画像：\n- 痛点/视觉钩子：\n\n## 2. 投放架构与达人 Brief\n| 渠道/广告组 | 素材角度 | 预算占比 | 目标 CPA / ROAS |\n|---|---|---|---|\n\n## 3. 增量实验设计与止损线',
+  },
+  '服务与体验': {
+    fileSuffix: 'customer-care-sop',
+    ext: 'md',
+    step1: '分类汇总售前咨询高频卡点、售后退换货原因与负面评价工单',
+    step2: '制定多语种分级响应话术、快速补救授权矩阵与 QA 知识库条目',
+    step3: '输出客服标准 SOP 手册、高危客诉升级路径与产品反哺改进单',
+    templateHeader: '# 客户体验与售后补救 SOP 手册\n\n## 1. 高频咨询与客诉分级标准\n- L1 常规咨询：\n- L2 质量/物流异常：\n- L3 合规/安全升级：\n\n## 2. 标准多语种回复模板与补救权限\n\n## 3. 体验洞察反哺产研改进项',
+  },
+  '财务与合规': {
+    fileSuffix: 'finance-compliance-audit',
+    ext: 'md',
+    step1: '核对各站点订单结算、退货退款、广告扣费与库存资金占用账目',
+    step2: '排查目的国 VAT 税务、知识产权专利/商标、FCC/CE/FDA 产品准入合规缺口',
+    step3: '输出全渠道损益对账单、现金流压力情景表与合规整改闭环清单',
+    templateHeader: '# 跨境财务对账与合规风控报告\n\n## 1. 渠道 GMV 结算与净利核对\n- 结算周期与回款率：\n- 异常差异项说明：\n\n## 2. 税务、知产与产品准入合规核查\n| 检查维度 | 当前状态 | 风险等级 | 整改措施 |\n|---|---|---|---|\n\n## 3. 资金安全边界与审批意见',
+  },
+  '数据与AI运行': {
+    fileSuffix: 'data-agent-playbook',
+    ext: 'md',
+    step1: '统一跨系统业务指标口径、主数据映射关系与数据源时效基线',
+    step2: '编排自动化数据管道、MCP 工具契约、权限最小化边界与异常降级策略',
+    step3: '输出可复用岗位 Playbook 规范、数据质量监控告警表与运行审计回执',
+    templateHeader: '# 数据口径治理与 Agent 运行 Playbook\n\n## 1. 核心业务实体与指标口径定义\n- 指标公式与唯一事实源：\n\n## 2. 工具链/MCP 接口契约与权限边界\n\n## 3. 异常监控、回退机制与验收标准',
+  },
+}
+
+export function deriveExpertDeliverableWorkflow(expert: ExpertRecord): ExpertDeliverableWorkflow {
+  const bundle = EXPERT_PRESET_BUNDLES[expert.id]
+  const spec = (expert.group !== null ? GROUP_DELIVERABLE_SPEC[expert.group] : undefined) ?? GROUP_DELIVERABLE_SPEC['经营与组织']!
+  const primarySkill = bundle?.coreSkills[0] ?? 'general-sop'
+  const secondarySkill = bundle?.coreSkills[1] ?? primarySkill
+  const slug = (bundle?.presetId ?? expert.id).toLowerCase()
+  const deliverableName = `${slug}-${spec.fileSuffix}.${spec.ext}`
+
+  return {
+    expertId: expert.id,
+    planTitle: `「${expert.alias} · ${expert.title}」三步标准交付方案`,
+    planSteps: [
+      `第 1 步（基线核验 · ${primarySkill}）：${spec.step1}`,
+      `第 2 步（核心测算 · ${secondarySkill}）：${spec.step2}`,
+      `第 3 步（产物定稿 · ${deliverableName}）：${spec.step3}`,
+    ],
+    deliverableName,
+    deliverableTemplate: `${spec.templateHeader}\n\n> 负责专家：${expert.title}（${expert.alias} · ${bundle?.presetId ?? expert.id}）\n> 使命目标：${expert.mission}`,
+  }
+}

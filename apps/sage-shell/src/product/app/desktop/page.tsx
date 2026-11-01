@@ -1,3 +1,4 @@
+import { deriveExpertDeliverableWorkflow } from './overseas-commerce-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
@@ -1032,7 +1033,24 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     <div className="composer composer-with-context">
       {templatesOpen && <SiteTemplatesPanel {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} onPickTemplate={(tplPrompt) => { changeDraft(draft.trim() === '' ? tplPrompt : `${draft}\n${tplPrompt}`); setTemplatesOpen(false); focusInput() }} />}
       {(mode !== null || site || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0) && <div className="composer-chips">
-        {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} onRemove={() => { onClearExpert?.(); focusInput() }} />}
+        {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} onRemove={() => { onClearExpert?.(); focusInput() }} onCreatePlan={() => {
+          const wf = deriveExpertDeliverableWorkflow(activeExpert)
+          const tplBlock = `【${wf.planTitle} · 交付物模板 ${wf.deliverableName}】\n${wf.deliverableTemplate}`
+          changeDraft(draft.trim() === '' ? tplBlock : `${draft}\n\n${tplBlock}`)
+          if (matterRef !== undefined) {
+            void createDesktopPlan({ matterRef, title: wf.planTitle, steps: [...wf.planSteps] }).then((res) => {
+              if (res.kind === 'ok') {
+                setNotice(`已为当前事项创建「${wf.planTitle}」（${res.planId}），并填入交付物模板「${wf.deliverableName}」。`)
+                onRefreshState?.()
+              } else {
+                setNotice(`已将「${wf.deliverableName}」模板填入草稿（计划创建状态：${res.kind === 'refused' ? res.code : 'unknown'}）。`)
+              }
+            })
+          } else {
+            setNotice(`已将「${wf.planTitle}」与交付物模板「${wf.deliverableName}」填入草稿。`)
+          }
+          focusInput()
+        }} />}
         {mode !== null && <ComposerModeChip mode={mode} {...(sessionPlanMode === undefined ? {} : { planMode: sessionPlanMode })} onClose={closeMode} />}
         {skill !== null && <ComposerSkillChip skill={skill} onRemove={() => { const removed = skill.name; setSkill(null); focusInput(); if (hasSession) { void clearDesktopInput('skill', removed).then(() => onRefreshState?.()) } }} />}
         {plugin !== null && <ComposerPluginChip plugin={plugin} onRemove={() => { const removed = plugin.identity; setPlugin(null); focusInput(); if (hasSession) { void clearDesktopInput('plugin', removed).then(() => onRefreshState?.()) } }} />}
@@ -1474,6 +1492,20 @@ export function DesktopPage({
                 void selectDesktopInput({ kind: 'skill', ref: targetSkill }).then(() => refreshNow())
               }
               setNotice(`已选择专家「${expert.alias}（${expert.title}）」，交办目标已填入草稿，确认后可发送。`)
+              setPage('新任务')
+            }}
+            onStartDeliverableWorkflow={(expert, wf) => {
+              setActiveExpert(expert)
+              const fullBlock = `${buildExpertAssignmentPrompt(expert)}\n\n【标准三步计划：${wf.planTitle}】\n${wf.planSteps.join('\n')}\n\n【交付物模板：${wf.deliverableName}】\n${wf.deliverableTemplate}`
+              changeDraft(draft.trim() === '' ? fullBlock : `${draft}\n\n${fullBlock}`)
+              const bundle = EXPERT_PRESET_BUNDLES[expert.id]
+              if (session !== undefined && bundle !== undefined && bundle.coreSkills.length > 0) {
+                void selectDesktopInput({ kind: 'skill', ref: bundle.coreSkills[0]! })
+              }
+              if (session !== undefined) {
+                void createDesktopPlan({ matterRef: session.context.matterRef, title: wf.planTitle, steps: [...wf.planSteps] }).then(() => refreshNow())
+              }
+              setNotice(`已加载专家「${expert.alias}」的三步交付计划与标准产物模板「${wf.deliverableName}」。`)
               setPage('新任务')
             }} />
           : page === '扩展'

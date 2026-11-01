@@ -15592,6 +15592,14 @@
             "evaluateCommercePromptTools produces table declarations that parse cleanly into state=read table views in createToolResults",
             "BUILTIN_MCP_TOOL_SCHEMAS injects tool schemas into sendWithSelections when an mcp:* plugin is selected"
           ]
+        },
+        {
+          "id": "D27",
+          "text": "完成 Milestone 3 53 位跨境电商专家专属交付物工作流闭环：在 overseas-commerce-engine.ts 新增 deriveExpertDeliverableWorkflow 为全部 53 位专家按 8 大专业组与专属核心技能派生三步标准交付计划与 .md/.csv 交付物模板；在 experts.tsx 员工资料页展示专属交付物工作流卡片与「一键生成三步计划与交付物模板」按钮；在 ComposerExpertChip 与 page.tsx 接通 createDesktopPlan 真实创建事项三步计划并注入交付物模板。",
+          "constraints": [
+            "deriveExpertDeliverableWorkflow produces a 3-step plan and .md/.csv deliverable template for all 53 experts in EXPERT_REGISTRY",
+            "clicking +三步计划 on ComposerExpertChip or 一键生成三步计划与交付物模板 on ExpertsPage invokes createDesktopPlan when a session/matterRef is active"
+          ]
         }
       ]
     }
