@@ -11,7 +11,9 @@ import { createKnowledgeBase, readKnowledgeBases } from '../src/main/knowledge-s
 import { createAttachmentUploads } from '../src/host/attachment-uploads.js'
 import { createSessionEdits } from '../src/main/session-edits.js'
 import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
+import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
+import { BUILTIN_MCP_TOOL_SCHEMAS, computeCrossBorderMargin, computeVolumetricShipping, evaluateCommercePromptTools, generateTieredQuotationCsv, scanListingCompliance } from '../src/product/app/desktop/overseas-commerce-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 
 const desktopDir = fileURLToPath(new URL('../src/product/app/desktop', import.meta.url))
@@ -162,5 +164,42 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     })
     const renameOutcome = await mutate({ kind: 'rename', workspaceId: 'ws-1', title: 'Dup' })
     expect(renameOutcome).toEqual({ state: 'refused', kind: 'rename', code: 'bridge-workspace-name-conflict' })
+  })
+
+  it('verifies Milestone 1 & 2 overseas commerce deterministic calculators, toolResults table projection, and MCP tool schemas', () => {
+    const margin = computeCrossBorderMargin({ priceUsd: 30, sourcingCostCny: 36, firstLegShippingCny: 18, exchangeRate: 7.2 })
+    expect(margin.grossProfitBeforeAdsUsd).toBeGreaterThan(0)
+    expect(margin.breakEvenRoas).toBeGreaterThan(1)
+
+    const vol = computeVolumetricShipping({ lengthCm: 40, widthCm: 30, heightCm: 20, actualWeightKg: 1.5, divisor: 5000 })
+    expect(vol.volumetricWeightKg).toBe(4.8)
+    expect(vol.chargeableWeightKg).toBe(4.8)
+    expect(vol.isVolumetric).toBe(true)
+
+    const compliance = scanListingCompliance("Best Seller FDA approved cure for baby onesie")
+    expect(compliance.riskLevel).toBe('high')
+    expect(compliance.hits.length).toBeGreaterThanOrEqual(4)
+
+    const quote = generateTieredQuotationCsv("蓝牙降噪耳机", 50)
+    expect(quote.csvText).toContain("蓝牙降噪耳机")
+    expect(quote.tableRows).toHaveLength(3)
+
+    const evaluated = evaluateCommercePromptTools("帮我核算售价 $35 采购 ¥42 的毛利率与 ROAS，外箱 40*30*20cm 的头程运费，以及 FDA approved 合规风险")
+    expect(evaluated.declarations).toHaveLength(3)
+    const trStore = createToolResults({
+      declarations: () => evaluated.declarations,
+      artifactRecord: () => undefined,
+    })
+    const trStatus = trStore.list()
+    expect(trStatus.state).toBe('read')
+    if (trStatus.state === 'read') {
+      expect(trStatus.results).toHaveLength(3)
+      for (const r of trStatus.results) {
+        expect(r.state).toBe('read')
+        if (r.state === 'read') expect(r.fields[0]?.kind).toBe('table')
+      }
+    }
+
+    expect(Object.keys(BUILTIN_MCP_TOOL_SCHEMAS)).toEqual(['mcp:github', 'mcp:shopify_admin', 'mcp:amazon_sp_api', 'mcp:exa_search'])
   })
 })

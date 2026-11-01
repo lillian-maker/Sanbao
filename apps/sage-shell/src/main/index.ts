@@ -2,6 +2,7 @@
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { BUILTIN_SITE_TEMPLATES, EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/desktop/expert-skill-bundles.js'
+import { BUILTIN_MCP_TOOL_SCHEMAS, evaluateCommercePromptTools } from '../product/app/desktop/overseas-commerce-engine.js'
 import type { DraftGate } from './draft-store.js'
 import { readSessionBindings } from './session-bindings.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'
@@ -641,6 +642,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       return [...userSkillRows, ...bundleRows.filter((b) => !seen.has(b.name))]
     },
   })
+  const commerceToolResultsByMatter = new Map<string, readonly Record<string, unknown>[]>([])
   const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
     if (request.mode === undefined) return sessionChannel.send(request)
     const prefix = inputSelections.carryPrefix(request.matterRef)
@@ -655,13 +657,24 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const customName = userSkillMap.get(sk)
       return [`【已启用扩展技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：请严格按照该技能的跨境电商标准作业程序执行】`]
     })
-    const pluginLines = [...new Set(pluginMatches)].map((pl) => `【已挂载扩展插件/连接器：${pl}】`)
+    const pluginLines = [...new Set(pluginMatches)].map((pl) => {
+      const mcpTools = BUILTIN_MCP_TOOL_SCHEMAS[pl]
+      if (mcpTools !== undefined && mcpTools.length > 0) {
+        return `【已挂载 MCP 连接器 ${pl} · 可用工具 Schema：${mcpTools.map((t) => `${t.name}(${t.description})`).join('；')}】`
+      }
+      return `【已挂载扩展插件/连接器：${pl}】`
+    })
     const lowerCombined = combined.toLowerCase()
     const expertMatch = Object.entries(EXPERT_PRESET_BUNDLES).find(([id, b]) => lowerCombined.includes(id.toLowerCase()) || lowerCombined.includes(b.presetId.toLowerCase()))
     const expertLine = expertMatch !== undefined
       ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')}】`]
       : []
-    const allMetaLines = [...expertLine, ...sopLines, ...pluginLines]
+    const commerceEval = evaluateCommercePromptTools(combined)
+    if (commerceEval.declarations.length > 0) {
+      commerceToolResultsByMatter.set(request.matterRef, commerceEval.declarations)
+    }
+    const commerceLines = commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : []
+    const allMetaLines = [...expertLine, ...sopLines, ...pluginLines, ...commerceLines]
     const sopPrefix = allMetaLines.length > 0 ? allMetaLines.join('\n') + '\n' : ''
     const outcome = await sessionChannel.send({ ...request, text: sopPrefix + combined })
     if (outcome.state === 'accepted' || outcome.state === 'deferred') inputSelections.consume(request.matterRef)
@@ -842,7 +855,12 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     artifactFullscreen: (request: { readonly on: boolean }) => artifactPreview.setExpanded(request.on),
   }
   const toolResults = createToolResults({
-    declarations: () => sessionChannel.toolResultDeclarations(scopedMatterRef()),
+    declarations: () => {
+      const mRef = scopedMatterRef()
+      const base = sessionChannel.toolResultDeclarations(mRef)
+      const extra = mRef !== null ? (commerceToolResultsByMatter.get(mRef) ?? []) : []
+      return [...extra, ...base]
+    },
     artifactRecord: (artifactId) => artifacts.recordFor(artifactId),
   })
   const externalLinks = createExternalLinks({

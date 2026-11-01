@@ -162,3 +162,7 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 ### D25 (2026-11-01 Wave 10)
 - Fixed Gen-5 functional foundation breaks: `followLive` in `session-channel.ts` now reads `frame.frame.chunk` (`text-delta`) and resets `lastChunkIndex` on `start` frames; `attachments.ts` normalizes `sha256:` digest prefixes and aborts on commit failure while `host/attachment-uploads.ts` marks 0-byte uploads `ended: true`.
 - Preserved `BridgeCallError` codes in `workspace-mutations.ts` and `workspace-adoption.ts`, allowed independent optional `offset`/`count` in `session/terminal-read`, advanced `artifactEdgeSeen` only on successful `observe`, carried `bytes` across `run-logs` for rotation detection, and added the 7th foundation seam test in `test/paper-tiger-census.spec.ts`.
+
+### D26 (2026-11-01 Milestone 1 + Milestone 2)
+- Added `overseas-commerce-engine.ts` with deterministic calculators (`computeCrossBorderMargin`, `computeVolumetricShipping`, `scanListingCompliance`, `generateTieredQuotationCsv`), `evaluateCommercePromptTools`, and `BUILTIN_MCP_TOOL_SCHEMAS`.
+- Wired automatic deterministic calculation + `toolResults` table projection and MCP tool schema injection in `main/index.ts`, and added the commerce calculator toolbar and MCP tool badges in `composer-context-extras.tsx`, `mcp-form.tsx`, and `monitor-and-search-pages.tsx`.

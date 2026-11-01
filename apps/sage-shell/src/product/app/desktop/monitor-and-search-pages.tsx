@@ -3,6 +3,7 @@ import type { DesktopArtifacts } from './client.js'
 import type { ExtensionsController, ExtensionsControllerSnapshot } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { McpForm } from './mcp-form.js'
+import { BUILTIN_MCP_TOOL_SCHEMAS } from './overseas-commerce-engine.js'
 import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { acceptDesktopPlan, createDesktopPlan, executeDesktopPlanStep, prepareDesktopPlanStep, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
 import { readDesktopRunLog, type DesktopRunLogOutcome } from './run-log.js'
@@ -257,11 +258,19 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
         return visible.length === 0
           ? <div className="extensions-empty" role="status"><strong>暂无已安装扩展</strong><small>从市场安装或本地上传的扩展会显示在这里。</small></div>
           : <ul className="extensions-list" aria-label={`已安装${kind}`}>
-            {visible.map((entry) => <li key={entry.id} className="extensions-row" data-extension-id={entry.id}>
-              <span className="extensions-row-name">{entry.displayName}</span>
-              <span className="extensions-row-version">{entry.version}</span>
-              <span className="extensions-row-origin">{entry.origin === 'user' ? '本机声明' : '本地上传'}</span>
-            </li>)}
+            {visible.map((entry) => {
+              const mcpTools = BUILTIN_MCP_TOOL_SCHEMAS[entry.id]
+              return <li key={entry.id} className="extensions-row" data-extension-id={entry.id}>
+                <span className="extensions-row-name">{entry.displayName}</span>
+                <span className="extensions-row-version">{entry.version}</span>
+                <span className="extensions-row-origin">{entry.origin === 'user' ? '本机声明' : '本地上传'}</span>
+                {mcpTools !== undefined && mcpTools.length > 0
+                  ? <small className="control-item-badge" title={mcpTools.map((t) => `${t.name}: ${t.description}`).join(' | ')}>
+                    MCP 工具：{mcpTools.map((t) => t.name).join(', ')}
+                  </small>
+                  : null}
+              </li>
+            })}
           </ul>
       })()
       : <div className="extensions-empty" role="status">{extensionsUnavailableText(unavailableCode)}</div>}

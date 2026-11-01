@@ -33,7 +33,7 @@ const JSON_EXAMPLE = `{
 export interface McpFormProps {
   /** Called only after the discard confirmation (or when nothing is unsaved). */
   readonly onClose: () => void
-  readonly onRegisterLocal?: (entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user' }) => void
+  readonly onRegisterLocal?: (entry: { readonly id: string; readonly displayName: string; readonly version: string; readonly origin: 'user'; readonly mcpEndpoint?: string }) => void
 }
 
 export function McpForm({ onClose, onRegisterLocal }: McpFormProps): ReactNode {
@@ -66,18 +66,18 @@ export function McpForm({ onClose, onRegisterLocal }: McpFormProps): ReactNode {
   const notWired = (what: string) => {
     if (onRegisterLocal !== undefined && what === '添加 MCP' && name.trim() !== '' && transport !== '') {
       const normalizedId = `mcp:${serverNamePreview(name.trim())}`
-      onRegisterLocal({ id: normalizedId, displayName: `${name.trim()} (${transport.toUpperCase()})`, version: '1.0.0', origin: 'user' })
+      onRegisterLocal({ id: normalizedId, displayName: `${name.trim()} (${transport.toUpperCase()})`, version: '1.0.0', origin: 'user', mcpEndpoint: transport === 'stdio' ? command.trim() : url.trim() })
       setNotice(`${what}尚未接通；已登记本机候选预览「${normalizedId}」，本次修改不会保存或导入。`)
       return
     }
     if (onRegisterLocal !== undefined && what === '预览导入') {
       try {
-        const parsed = JSON.parse(json) as { mcpServers?: Record<string, { type?: string }> }
+        const parsed = JSON.parse(json) as { mcpServers?: Record<string, { type?: string; url?: string; command?: string }> }
         if (parsed && typeof parsed === 'object' && parsed.mcpServers && typeof parsed.mcpServers === 'object') {
           const keys = Object.keys(parsed.mcpServers).filter((k) => k.trim() !== '')
           for (const k of keys) {
             const normalizedId = `mcp:${serverNamePreview(k.trim())}`
-            onRegisterLocal({ id: normalizedId, displayName: `${k.trim()} (JSON)`, version: '1.0.0', origin: 'user' })
+            const cfg = parsed.mcpServers[k]; onRegisterLocal({ id: normalizedId, displayName: `${k.trim()} (JSON)`, version: '1.0.0', origin: 'user', ...(cfg?.url || cfg?.command ? { mcpEndpoint: cfg.url ?? cfg.command } : {}) })
           }
           if (keys.length > 0) {
             setNotice(`${what}尚未接通；已识别 ${String(keys.length)} 个 MCP 候选预览，本次修改不会保存或导入。`)
