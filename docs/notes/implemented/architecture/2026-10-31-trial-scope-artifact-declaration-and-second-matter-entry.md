@@ -134,6 +134,9 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D41（2026-11-02，Wave 28～30 斜杠命令实时补全浮层、回复引用追问/知识卡提炼、RepoWiki 卡片落盘与自动化错峰契约闭环）**：完成 Wave 28～30 全量交互收口。
 
+
+- **D42（2026-11-02，Wave 31～33 根除 `sendWithSelections` 普通发送短路缺陷、计划步骤算子联动与工具结果表一键转持久资产闭环）**：移除 `main/index.ts` 普通发送短路，完成 Wave 31～33 根因收口。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

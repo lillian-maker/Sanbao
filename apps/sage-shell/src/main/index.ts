@@ -655,7 +655,6 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
   const commerceToolResultsByMatter = new Map<string, readonly Record<string, unknown>[]>([])
   const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
-    if (request.mode === undefined) return sessionChannel.send(request)
     const prefix = inputSelections.carryPrefix(request.matterRef)
     const combined = prefix + request.text
     const skillMatches = [...combined.matchAll(/\[\/skill:([^\]]+)\]/gu)].map((m) => m[1]!)
@@ -1189,9 +1188,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const workspaceRoot = trustedDefaultWorkspaceRoot(intent.matterId)
       if (workspaceRoot === undefined) return { denied: 'session-workspace-unavailable' }
       const title = typeof intent.payload?.title === 'string' ? intent.payload.title : `步骤 ${String(intent.payload?.stepNo ?? 1)}`
-      const outcome = await sessionChannel.send({ matterRef: intent.matterId, workspaceRoot, text: `请执行已确认计划步骤：${title}` })
-      if (outcome.state === 'accepted') return { receiptRef: outcome.requestId }
-      if (outcome.state === 'deferred') return { receiptRef: outcome.itemId }
+      const stepEval = evaluateCommercePromptTools(title)
+      const stepPrefix = stepEval.promptBlock !== '' ? `${stepEval.promptBlock}\n` : ''
+      const outcome = await sessionChannel.send({ matterRef: intent.matterId, workspaceRoot, text: `${stepPrefix}请执行已确认计划步骤：${title}` })
+      if (outcome.state === 'accepted' || outcome.state === 'deferred') {
+        if (stepEval.declarations.length > 0) commerceToolResultsByMatter.set(intent.matterId, stepEval.declarations)
+        return { receiptRef: outcome.state === 'accepted' ? outcome.requestId : outcome.itemId }
+      }
       return { denied: outcome.code }
     },
   })

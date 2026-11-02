@@ -478,4 +478,15 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(obsSrc).toContain('aria-label="沉淀项目知识卡片至知识库"')
     expect(obsSrc).toContain('生成 /loop 错峰契约')
   })
+
+  it('Wave 31-33 (Main-Process sendWithSelections Non-Short-Circuit Root-Cause Guard, Plan Step Commerce Evaluation & Tool Table Actions): verifies sendWithSelections runs on normal sends, executeStep evaluates commerce tools, and tool tables expose follow-up actions', () => {
+    const mainIndexPath = fileURLToPath(new URL('../src/main/index.ts', import.meta.url))
+    const mainSrc = readFileSync(mainIndexPath, 'utf8')
+    expect(mainSrc).not.toContain('if (request.mode === undefined) return sessionChannel.send(request)')
+    expect(mainSrc).toContain('const stepEval = evaluateCommercePromptTools(title)')
+
+    const svSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    expect(svSrc).toContain('aria-label="将表格带入输入框"')
+    expect(svSrc).toContain('aria-label="将表格提炼为知识卡"')
+  })
 })
