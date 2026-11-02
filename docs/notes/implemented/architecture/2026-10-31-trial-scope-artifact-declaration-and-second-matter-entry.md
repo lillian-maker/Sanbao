@@ -104,6 +104,9 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - 在 `input-selections.ts` 与 `main/index.ts` 合并本地扩展技能与 53 位专家技能池；为 `createEditDrafts` 与 `createPlans` 注入 `executeWriteback` 与 `executeStep`；注册 `edit-drafts.writeback` 将 `UNSUPPORTED_PATHS` 清零（授权表 69 条、Note 90 条、trial 模板 87 条、全矩阵 `compliant` 65/69）；打通扩展市场获取、专家单技能芯片调用与自动化草稿带入会话。
 
+
+- **D32（2026-11-02，Qoder llms.txt 二阶淘金升级：QoderWake 数字员工工作实录、多专家跨境接力与 Outcome 验收标准库 + Wave 14 代码零漂移对齐）**：基于 QoderWake 25 篇数字员工文档、Cloud Agents Outcome 9 篇验收文档与前三轮会话（D1～D31）深度复盘，升级 `docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md` 第九部与第十部，并补齐 `composer-context-extras.tsx` 第 4 个核算输入框 `aria-label="核算头程运费CNY"` 与 `page.tsx` 的 `/compliance` 斜杠指令展开。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

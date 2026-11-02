@@ -251,6 +251,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const extrasSrc = readFileSync(join(desktopDir, 'composer-context-extras.tsx'), 'utf8')
     expect(extrasSrc).toContain('aria-label="核算售价USD"')
     expect(extrasSrc).toContain('aria-label="核算采购价CNY"')
+    expect(extrasSrc).toContain('aria-label="核算头程运费CNY"')
     expect(extrasSrc).toContain('aria-label="核算箱规CM"')
   })
 })

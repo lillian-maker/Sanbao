@@ -32,6 +32,7 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, draftT
   const [category, setCategory] = useState<string>('落地页')
   const [customPriceUsd, setCustomPriceUsd] = useState('29.99')
   const [customCostCny, setCustomCostCny] = useState('45')
+  const [customShipCny, setCustomShipCny] = useState('18')
   const [customDimCm, setCustomDimCm] = useState('35x25x15')
   const tabsRef = useRef<HTMLDivElement>(null)
   const selectCategory = (value: string) => setCategory(value)
@@ -54,6 +55,7 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, draftT
       ? <div className="composer-chips" aria-label="跨境电商确定性核算工具箱">
         <label className="composer-mode-chip">售价$<input type="text" aria-label="核算售价USD" value={customPriceUsd} onChange={(e) => setCustomPriceUsd(e.target.value)} size={5} /></label>
         <label className="composer-mode-chip">采购¥<input type="text" aria-label="核算采购价CNY" value={customCostCny} onChange={(e) => setCustomCostCny(e.target.value)} size={4} /></label>
+        <label className="composer-mode-chip">头程¥<input type="text" aria-label="核算头程运费CNY" value={customShipCny} onChange={(e) => setCustomShipCny(e.target.value)} size={4} /></label>
         <label className="composer-mode-chip">箱规cm<input type="text" aria-label="核算箱规CM" value={customDimCm} onChange={(e) => setCustomDimCm(e.target.value)} size={8} /></label>
         <button type="button" className="text-button" aria-label="核算跨境毛利与保本ROAS"
           onClick={() => {

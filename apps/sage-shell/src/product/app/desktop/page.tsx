@@ -1027,6 +1027,12 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       changeDraft(`【/shipping 头程材积重测算】35×25×15cm -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。`)
       return true
     }
+    if (trimmed.startsWith('/compliance')) {
+      const sample = trimmed.slice('/compliance'.length).trim() || "Best Seller 100% organic antibacterial baby romper FDA approved"
+      const c = scanListingCompliance(sample)
+      changeDraft(`【欧美站点 Listing 合规扫描】${c.summary}${c.hits.length > 0 ? ` 命中项：${c.hits.map((h) => `${h.term} -> 建议改为 ${h.replacement}`).join('；')}。` : ''}`)
+      return true
+    }
     if (trimmed.startsWith('/quote')) {
       const q = generateTieredQuotationCsv("跨境主推商品", 55)
       changeDraft(`【/quote 1688 阶梯 FOB 报价单 CSV】\n${q.csvText}`)
