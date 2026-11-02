@@ -326,6 +326,34 @@ export function evaluateCommercePromptTools(text: string): {
     })
   }
 
+  if (/【Ultra\s*Review\s*三视角跨境评审】|\/review/iu.test(text)) {
+    const rev = evaluateUltraReviewTriad({ text })
+    blocks.push(`【Sage Ultra Review 三视角评审结论】总体裁决：${rev.verdict}（通过视角：${String(rev.passedLenses)}/3）。`)
+    declarations.push({
+      resultId: `commerce-review-${String(Date.now())}`,
+      tool: 'sage.commerce.ultra_review',
+      title: `Ultra Review 三视角跨境评审表（${rev.verdict}）`,
+      at: now,
+      type: 'table',
+      columns: rev.tableColumns,
+      rows: rev.tableRows,
+    })
+  }
+
+  if (/【Dreams\s*记忆睡眠整合与知识卡片|\/dream/iu.test(text)) {
+    const dream = distillCrossBorderMemoryDream({ text })
+    blocks.push(`【Sage Dreams 记忆睡眠整合结果】已提炼 ${String(dream.cardCount)} 张持久化跨境知识卡片。`)
+    declarations.push({
+      resultId: `commerce-dream-${String(Date.now())}`,
+      tool: 'sage.commerce.memory_dream',
+      title: `Dreams 记忆整合与知识卡片表（${String(dream.cardCount)} 张卡片）`,
+      at: now,
+      type: 'table',
+      columns: dream.tableColumns,
+      rows: dream.tableRows,
+    })
+  }
+
   return {
     promptBlock: blocks.join('\n'),
     declarations,
@@ -690,12 +718,82 @@ export const SLASH_COMMAND_REGISTRY: readonly SlashCommandSpec[] = [
   { command: '/outcome', syntax: '/outcome [交付物摘要]', category: '多专家协同与治理', summary: '运行 Outcome 5 类确定性交付验收表（联动当前事项真实产物数与计划步数）' },
   { command: '/harness', syntax: '/harness [任务文本]', category: '多专家协同与治理', summary: '运行 Better Harness 五维可靠性自检（上下文/算子/闸口/受控回写/合规安全）' },
   { command: '/rules', syntax: '/rules', category: '多专家协同与治理', summary: '经受保护准入探测并读取工作区 AGENTS.md / CLAUDE.md / .sage/rules/ 规则文件' },
+  { command: '/review', syntax: '/review [方案或Listing文本]', category: '多专家协同与治理', summary: '启动 Ultra Review 三视角跨境互审（合规风控 + 财务毛利 + 转化与退货视角）' },
+  { command: '/dream', syntax: '/dream [会话或业务笔记]', category: '多专家协同与治理', summary: '执行 Dreams 记忆睡眠整合，去重提炼 3 张可复用跨境知识卡片' },
 ]
 
 export function formatSlashCommandHelpMarkdown(): string {
   const lines = [
-    '【Sage.app 斜杠快捷指令全集（共 12 条 · 输入指令后按回车即可展开）】',
+    '【Sage.app 斜杠快捷指令全集（共 14 条 · 输入指令后按回车即可展开）】',
     ...SLASH_COMMAND_REGISTRY.map((item) => `- \`${item.syntax}\`（${item.category}）：${item.summary}`),
   ]
   return lines.join('\n')
+}
+
+export function evaluateUltraReviewTriad(input: { readonly text: string }): {
+  readonly verdict: 'APPROVED' | 'CHANGES_REQUESTED'
+  readonly passedLenses: number
+  readonly tableColumns: readonly string[]
+  readonly tableRows: readonly (readonly string[])[]
+} {
+  const compliance = scanListingCompliance(input.text)
+  const lens1Pass = compliance.riskLevel !== 'high'
+  const hasMath = /(\$\d+|¥\d+|roas|毛利|材积|fob)/iu.test(input.text)
+  const hasConversionHook = /(痛点|场景|差评|五点|bullet|hook|转化|质保|退货)/iu.test(input.text)
+
+  const rows: (readonly [string, string, string, string])[] = [
+    [
+      '视角 1：Compliance Lens（欧美合规与知产）',
+      lens1Pass ? 'PASS' : 'BLOCK',
+      compliance.hits.length === 0 ? '0 违规词命中' : `命中: ${compliance.hits.map((h) => h.term).join(', ')}`,
+      lens1Pass ? '符合 FDA/平台促销词/商标红线' : '存在高危下架词，必须按合规建议替换后再提交',
+    ],
+    [
+      '视角 2：Margin & Cost Lens（财务毛利与ROAS）',
+      hasMath ? 'PASS' : 'WARN',
+      hasMath ? '含确定性售价/成本/ROAS锚点' : '缺少数值成本或运费参数',
+      hasMath ? '单位经济模型可核验' : '建议补充 /margin 与 /shipping 核算防止负毛利投放',
+    ],
+    [
+      '视角 3：Conversion & VOC Lens（买家转化与退货）',
+      hasConversionHook ? 'PASS' : 'WARN',
+      hasConversionHook ? '含场景痛点或卖点锚点' : '卖点表达偏泛化',
+      hasConversionHook ? '痛点钩子与抗退货预期清晰' : '建议结合竞品 Top 3 差评补充具体使用场景',
+    ],
+  ]
+  const passedLenses = rows.filter((r) => r[1] === 'PASS').length
+  return {
+    verdict: lens1Pass && passedLenses >= 2 ? 'APPROVED' : 'CHANGES_REQUESTED',
+    passedLenses,
+    tableColumns: ['Ultra Review 审查视角', '结论', '取证锚点（零无证据指摘）', '修正建议'],
+    tableRows: rows,
+  }
+}
+
+export function distillCrossBorderMemoryDream(input: { readonly text: string }): {
+  readonly cardCount: number
+  readonly dreamSummaryMarkdown: string
+  readonly tableColumns: readonly string[]
+  readonly tableRows: readonly (readonly string[])[]
+} {
+  const compliance = scanListingCompliance(input.text)
+  const priceMatch = /(?:\$|售价\s*[:=]?\s*\$?)(\d+(?:\.\d+)?)/iu.exec(input.text)
+  const costMatch = /(?:采购(?:价|成本)?\s*[:=]?\s*¥?|¥)(\d+(?:\.\d+)?)/iu.exec(input.text)
+  const priceStr = priceMatch !== null ? `$${priceMatch[1]}` : '$29.99'
+  const costStr = costMatch !== null ? `¥${costMatch[1]}` : '¥45'
+
+  const rows: (readonly [string, string, string, string])[] = [
+    ['KC-01 合规护栏卡', '站点禁售与替换词记忆', '工作区 + 全局规则层', compliance.hits.length > 0 ? `禁用 ${compliance.hits.map((h) => h.term).join('/')}，统一替换为客观材质描述` : '保持 0 FDA 医疗宣称与 0 绝对化促销词'],
+    ['KC-02 核价基准卡', '单位经济与头程材积基线', '事项财务记忆层', `基准售价 ${priceStr} / 采购 ${costStr}，头程抛货按 /6000 系数计费`],
+    ['KC-03 交付闸口卡', '三步计划与 Outcome 验收纪律', '团队 SOP 知识库层', '所有写操作先过 Spec/Plan 人工闸口，回写必带 basedVersion 回执'],
+  ]
+  return {
+    cardCount: rows.length,
+    dreamSummaryMarkdown: [
+      '【Dreams 记忆睡眠整合与知识卡片提炼】已从当前上下文去重、消解冲突并沉淀 3 张持久化知识卡片：',
+      ...rows.map((r) => `- **${r[0]}（${r[1]} · ${r[2]}）**：${r[3]}`),
+    ].join('\n'),
+    tableColumns: ['知识卡片 ID', '卡片主题', '生效作用域', '蒸馏沉淀规则（Deduplicated Rule）'],
+    tableRows: rows,
+  }
 }

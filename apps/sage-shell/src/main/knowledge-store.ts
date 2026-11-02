@@ -216,3 +216,95 @@ export function createKnowledgeBase(root: string, input: {
   }
   return { state: 'saved', baseId: record.baseId, savedAt }
 }
+
+export const KNOWLEDGE_NOTEBOOK_SCHEMA = 'sage.knowledge.notebook.v1'
+
+export interface KnowledgeNotebookEntry {
+  readonly entryId: string
+  readonly baseId: string
+  readonly title: string
+  readonly content: string
+  readonly createdAt: string
+}
+
+export function knowledgeNotebookPath(root: string, baseId: string): string {
+  return join(root, 'knowledge', 'bases', baseId, 'notebook.json')
+}
+
+export function readKnowledgeEntries(root: string, baseId: string): readonly KnowledgeNotebookEntry[] | null {
+  if (!SAFE_BASE_ID.test(baseId)) return null
+  const file = knowledgeNotebookPath(root, baseId)
+  let entry
+  try {
+    entry = lstatSync(file)
+  } catch (error) {
+    if ((error as NodeJS.ErrnoException).code === 'ENOENT') return []
+    return null
+  }
+  if (entry.isSymbolicLink() || !entry.isFile()) return null
+  try {
+    const handle = openSync(file, O_RDONLY | O_NOFOLLOW)
+    let raw = ''
+    try {
+      const bytes = readFileSync(handle)
+      const decoded = bytes.toString('utf8')
+      if (!Buffer.from(decoded, 'utf8').equals(bytes)) return null
+      raw = decoded
+    } finally {
+      closeSync(handle)
+    }
+    const parsed: unknown = JSON.parse(raw)
+    if (!isRecord(parsed) || parsed.schemaVersion !== KNOWLEDGE_NOTEBOOK_SCHEMA || !Array.isArray(parsed.entries)) return null
+    const out: KnowledgeNotebookEntry[] = []
+    for (const item of parsed.entries) {
+      if (!isRecord(item) || typeof item.entryId !== 'string' || typeof item.baseId !== 'string' || typeof item.title !== 'string' || typeof item.content !== 'string' || typeof item.createdAt !== 'string') return null
+      out.push({ entryId: item.entryId, baseId: item.baseId, title: item.title, content: item.content, createdAt: item.createdAt })
+    }
+    return out
+  } catch {
+    return null
+  }
+}
+
+export function appendKnowledgeEntry(root: string, input: {
+  readonly baseId: string
+  readonly title: string
+  readonly content: string
+}): { readonly state: 'saved'; readonly entry: KnowledgeNotebookEntry; readonly documentCount: number } | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' } {
+  if (!SAFE_BASE_ID.test(input.baseId) || input.title.trim() === '' || input.content.trim() === '') {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+  const bases = readKnowledgeBaseRecords(root)
+  if (bases === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const targetBase = bases.find((b) => b.baseId === input.baseId)
+  if (targetBase === undefined) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const existingEntries = readKnowledgeEntries(root, input.baseId)
+  if (existingEntries === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  const now = new Date().toISOString()
+  const entry: KnowledgeNotebookEntry = {
+    entryId: `ke-${randomUUID()}`,
+    baseId: input.baseId,
+    title: input.title.trim(),
+    content: input.content.trim(),
+    createdAt: now,
+  }
+  const nextEntries = [...existingEntries, entry]
+  const file = knowledgeNotebookPath(root, input.baseId)
+  try {
+    mkdirSync(dirname(file), { recursive: true, mode: 0o700 })
+    const body = `${JSON.stringify({ schemaVersion: KNOWLEDGE_NOTEBOOK_SCHEMA, updatedAt: now, entries: nextEntries }, null, 2)}\n`
+    const temporary = `${file}.${randomUUID()}.tmp`
+    const handle = openSync(temporary, O_WRONLY | O_CREAT | O_EXCL | O_NOFOLLOW, 0o600)
+    try {
+      writeSync(handle, body)
+    } finally {
+      closeSync(handle)
+    }
+    renameSync(temporary, file)
+    const updatedBases = bases.map((b) => b.baseId === input.baseId ? { ...b, documentCount: nextEntries.length, updatedAt: now } : b)
+    writeKnowledgeBases(root, updatedBases)
+    return { state: 'saved', entry, documentCount: nextEntries.length }
+  } catch {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
+}

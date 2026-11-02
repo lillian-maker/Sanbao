@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { buildCrossBorderSpecContract, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, evaluateBetterHarnessAudit, evaluateMatterOutcomeRubric, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type CrossBorderRelayStory } from './overseas-commerce-engine.js'
+import { buildCrossBorderSpecContract, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type CrossBorderRelayStory } from './overseas-commerce-engine.js'
 
 import { Icon } from './icons.js'
 import type { DesktopInputPlugin, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
@@ -127,6 +127,18 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, onCrea
             const h = evaluateBetterHarnessAudit({ text: raw, hasWorkspace: true })
             onPickTemplate(`【Better Harness 五维可靠性自检】当前得分 ${String(h.score)}/100（等级：${h.grade}）。\n${raw}`)
           }}>🔍 Harness 五维自检</button>
+        <button type="button" className="text-button" aria-label="启动Ultra Review三视角跨境评审"
+          onClick={() => {
+            const raw = (draftText ?? '').trim() || '售价 $29.99 / 采购 ¥45，针对买家夜间冲奶痛点设计的恒温便携调奶器五点描述'
+            const rev = evaluateUltraReviewTriad({ text: raw })
+            onPickTemplate(`【Ultra Review 三视角跨境评审】当前裁决：${rev.verdict}（通过 ${String(rev.passedLenses)}/3 视角）。\n${raw}`)
+          }}>⚖️ Ultra Review 评审</button>
+        <button type="button" className="text-button" aria-label="执行Dreams记忆整合与知识卡片提炼"
+          onClick={() => {
+            const raw = (draftText ?? '').trim() || '售价 $29.99 / 采购 ¥45 / 头程 ¥18，严禁使用 FDA approved 与 Best Seller'
+            const dream = distillCrossBorderMemoryDream({ text: raw })
+            onPickTemplate(dream.dreamSummaryMarkdown)
+          }}>💤 Dreams 知识卡提炼</button>
       </div>
       : null}
     <div className="composer-site-category-row">

@@ -1,4 +1,4 @@
-import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderSpecContract, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateBetterHarnessAudit, evaluateMatterOutcomeRubric, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type ExtendedRelayStoryId } from './overseas-commerce-engine.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderSpecContract, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type ExtendedRelayStoryId } from './overseas-commerce-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
@@ -1145,6 +1145,18 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     }
     if (trimmed.startsWith('/rules')) {
       void probeAndInjectWorkspaceRules()
+      return true
+    }
+    if (trimmed.startsWith('/review')) {
+      const payload = trimmed.slice('/review'.length).trim() || '售价 $29.99 / 采购 ¥45，针对买家夜间痛点设计的合规五点描述'
+      const rev = evaluateUltraReviewTriad({ text: payload })
+      changeDraft(`【Ultra Review 三视角跨境评审】当前裁决：${rev.verdict}（通过 ${String(rev.passedLenses)}/3 视角）。\n${payload}`)
+      return true
+    }
+    if (trimmed.startsWith('/dream')) {
+      const payload = trimmed.slice('/dream'.length).trim() || '售价 $29.99 / 采购 ¥45 / 头程 ¥18'
+      const dream = distillCrossBorderMemoryDream({ text: payload })
+      changeDraft(dream.dreamSummaryMarkdown)
       return true
     }
     return false

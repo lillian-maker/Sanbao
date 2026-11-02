@@ -7,7 +7,7 @@ import ts from 'typescript'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions.js'
-import { createKnowledgeBase, readKnowledgeBases } from '../src/main/knowledge-store.js'
+import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases, readKnowledgeEntries } from '../src/main/knowledge-store.js'
 import { createAttachmentUploads } from '../src/host/attachment-uploads.js'
 import { createSessionEdits } from '../src/main/session-edits.js'
 import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
@@ -15,7 +15,7 @@ import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
-import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderSpecContract, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateMatterOutcomeRubric, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY } from '../src/product/app/desktop/overseas-commerce-engine.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderSpecContract, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY } from '../src/product/app/desktop/overseas-commerce-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 
@@ -343,7 +343,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(spec.specMarkdown).toContain('Non-Goals')
     expect(spec.planSteps.length).toBe(3)
 
-    expect(SLASH_COMMAND_REGISTRY.length).toBe(12)
+    expect(SLASH_COMMAND_REGISTRY.length).toBe(14)
     const helpMd = formatSlashCommandHelpMarkdown()
     expect(helpMd).toContain('/help')
     expect(helpMd).toContain('/spec')
@@ -353,5 +353,55 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(pageSrc).toContain("trimmed === '/help'")
     expect(pageSrc).toContain("trimmed.startsWith('/spec')")
     expect(pageSrc).toContain("trimmed.startsWith('/harness')")
+  })
+
+  it('Wave 22 (Knowledge Notebook 0600 Persistence, Ultra Review Triad & Dreams Memory Consolidation): verifies appendKnowledgeEntry -> documentCount increment, evaluateUltraReviewTriad, and distillCrossBorderMemoryDream', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-wave22-kb-'))
+    try {
+      const created = createKnowledgeBase(root, { name: '欧美合规与核价库', scope: 'user', workspaceRefs: [] })
+      expect(created.state).toBe('saved')
+      if (created.state === 'saved') {
+        const appended = appendKnowledgeEntry(root, {
+          baseId: created.baseId,
+          title: 'FDA 合规红线卡片',
+          content: '禁止在五点描述使用 antibacterial 与 FDA approved。',
+        })
+        expect(appended.state).toBe('saved')
+        if (appended.state === 'saved') {
+          expect(appended.documentCount).toBe(1)
+        }
+        const entries = readKnowledgeEntries(root, created.baseId)
+        expect(entries?.length).toBe(1)
+        expect(entries?.[0]?.title).toBe('FDA 合规红线卡片')
+        const readBack = readKnowledgeBases(root)
+        expect(readBack.state).toBe('read')
+        if (readBack.state === 'read') {
+          expect(readBack.bases[0]?.documentCount).toBe(1)
+        }
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+
+    const reviewPass = evaluateUltraReviewTriad({
+      text: '售价 $29.99 / 采购 ¥45，针对夜间冲奶痛点设计的恒温调奶器五点描述',
+    })
+    expect(reviewPass.verdict).toBe('APPROVED')
+    expect(reviewPass.passedLenses).toBe(3)
+
+    const reviewBlock = evaluateUltraReviewTriad({
+      text: '100% organic antibacterial baby romper',
+    })
+    expect(reviewBlock.verdict).toBe('CHANGES_REQUESTED')
+
+    const dream = distillCrossBorderMemoryDream({
+      text: '售价 $39.99 / 采购 ¥52，严禁使用 Best Seller',
+    })
+    expect(dream.cardCount).toBe(3)
+    expect(dream.dreamSummaryMarkdown).toContain('KC-01 合规护栏卡')
+
+    const evalTools = evaluateCommercePromptTools('【Ultra Review 三视角跨境评审】【Dreams 记忆睡眠整合与知识卡片】售价 $29.99 / 采购 ¥45 痛点场景')
+    expect(evalTools.declarations.some((d) => d.tool === 'sage.commerce.ultra_review')).toBe(true)
+    expect(evalTools.declarations.some((d) => d.tool === 'sage.commerce.memory_dream')).toBe(true)
   })
 })
