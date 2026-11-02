@@ -432,9 +432,1216 @@ source: human+ai
 | 波次 | 核心主题 | 交付内容 | 与本次打包的关系 |
 | --- | --- | --- | --- |
 | **Wave 14（已完成）** | **手册与代码 100% 零漂移对齐 + 四参数核算栏 + `/compliance` 指令** | 1. 补齐 `composer-context-extras.tsx` 第 4 个参数输入框 `头程¥`（`aria-label="核算头程运费CNY"`）。<br>2. 补齐 `page.tsx` 的 `/compliance` 斜杠指令展开。<br>3. 升级本手册第九部与第十部（纳入 QoderWake 数字员工 6 步法、三大跨境多专家接力工作实录、Outcome 5 类 Rubric）。 | **本次打包已包含（已完成）** |
-| **Wave 15（已完成）** | **最新全量里程碑 DMG 增量重签打包与 DMG-06 四阶段真机验收** | 将 `D26～D32`（Milestone 1～3、Wave 11～14、Sprint 1～3）全部成果打入 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` 并通过 `accept-dmg.mjs` 真机验收。 | **已完成（DMG SHA-256: `a302affc...`，DMG-06 四阶段真机验收 `passed: true`）** |
+| **Wave 15（已完成）** | **最新全量里程碑 DMG 增量重签打包与 DMG-06 四阶段真机验收** | 将 `D26～D32`（Milestone 1～3、Wave 11～14、Sprint 1～3）全部成果打入 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` 并通过 `accept-dmg.mjs` 真机验收。 | **已完成（DMG SHA-256: `694585bf09e9dfd0001ff3d88501d887668f4f96247f1aec5ce956ce723deb8a`（含 D26～D34；Wave 19 待门 A 重签并入），DMG-06 四阶段真机验收 `passed: true`）** |
 | **Wave 16（已完成）** | **多专家接力编排器（Relay Plan）与交接卡/闸口卡片化** | 扩展 `PlanStepView` 支持为每步指定负责专家 ID（`ownerExpertId`）、阶段交接卡（Handoff Card）与阻塞退回（Rework）。 | 后续版本迭代 |
 | **Wave 17（已完成）** | **Outcome 确定性自动评估器与知识库条目独立文件落盘** | 新增 `$SAGE_ROOT/matters/outcomes.json` 自动核验产物卡与 CSV 阈值；将知识库笔记从窗口容器升级为独立文件落盘。 | 后续版本迭代 |
 | **Wave 18（已完成）** | **Composer 一键优化提示词与 `.sage/rules/*.md` 规则引擎** | 对标 `context/optimize-prompt.md` 与 `rules.md`，提供跨境提示词结构化改写与工作区规则文件自动注入。 | 后续版本迭代 |
 
 | **Wave 19（已完成）** | **工作区规则文件探测与四层跨境红线注入（`/rules`）** | 自动过滤工作区 `AGENTS.md`、`CLAUDE.md`、`.sage/rules/` 规则文件并通过 `createDesktopFileReference -> useDesktopFileReference` 读取带版本回执的规则内容（无自定义文件时自动回退内置《跨境电商四层红线规则》）。 | **已完成** |
+
+---
+
+## 第十一部：五层十四块深挖架构（v3 57 篇文档 → 56 项机制 → 单一 L0 台账）
+
+> 追加位置：第十部之后。第一至第十部不重写。
+> 来源：`https://docs.qoder.cn/llms.txt` 的 v3 五层快照，共 57 篇 `.md`。
+> 计数边界：第七部的 58 页是第一轮桌面文档快照；本部分的 57 篇是第二轮五层快照。两套计数不合并，不互相覆盖。
+> 本部分只做三件事：给每项机制一个状态；给每项机制一个唯一事实家；给每项机制一个目标波次。
+> 与打包的关系：Wave 20 只改文档与门禁，不改产品代码。打包门 A 在 Wave 20 后执行。Wave 21～24 不进入本次 DMG。
+
+### 11.0 定位、来源与零返工规则
+
+#### 11.0.1 三层职责不变
+
+- **L0 状态台账**：§11.1 的 14 张表是唯一状态事实家。任何机制的状态只在这里改。
+- **L1 用户手册**：第一至第六部。只为 `[可用]` 与 `[部分]` 写编号操作步骤；`[结构]` 写“重启是否保留、是否后台执行”；`[未通]` 写替代路径或具名原因码。
+- **L2 研发闭环**：第十二部的 Wave 20～24。波次只引用 §11.1 的 ID，不另立状态。
+
+本部分的块章节（§11.2～§11.15）是**机制合同**，不是用户步骤。用户步骤只在 L1 章节写。
+
+#### 11.0.2 五层来源（57 篇文档）
+
+| 层代码 | 层名 | 文档数 | 机制数 | 代表文档 | 本层回答的问题 |
+| --- | --- | --- | --- | --- | --- |
+| L3E | 执行与编排机制层 | 16 | 18 | `cli__how-it-works.md`、`cli__working-modes.md`、`cli__goal.md`、`cli__loop.md`、`cli__agent-teams.md`、`cli__workflows.md`、`cli__hooks-reference.md` | Agent 主循环、工作方式、Goal/Loop、团队、工作流、记忆、回退、命令、洞察 |
+| L3U | 智能体作业范式与知识引擎 | 12 | 12 | `user-guide__knowledge-engine__better-harness.md`、`user-guide__quest__spec-driven.md`、`user-guide__quest__goal-driven.md`、`user-guide__quest__experts-mode.md`、`user-guide__code-review-agent.md`、`user-guide__knowledge-engine__*.md` | Harness 五维、Agent-first 工作台、Spec/Goal/Experts、规划、评审、知识、命令、深链 |
+| QW | QoderWake 高级数字员工 | 11 | 10 | `qoderwake__wakerflow.md`、`qoderwake__recording-learning.md`、`qoderwake__personal-avatar.md`、`qoderwake__waker-assistant.md`、`qoderwake__at-waker-im-best-practices.md`、`qoderwake__*-story-*.md` | 流程模板、运行记录、录制学习、个人档案、管家、IM 路由、客服、工作实录、待办 |
+| CA | Cloud Agents 企业级运行底座 | 10 | 10 | `cloud-agents__define-agent.md`、`cloud-agents__multi-agents.md`、`cloud-agents__sessions-outcomes.md`、`cloud-agents__memory-stores.md`、`cloud-agents__permission-policies.md`、`cloud-agents__vaults.md` | 模板快照、有效配置、线程、调度、Outcome、记忆、Dream、权限、凭据、渠道 |
+| EN | 企业解决方案与账户治理 | 8 | 6 | `enterprise__solutions__ai-native-product-development-workflow.md`、`ai-employees.md`、`account__enterprise__qmind.md`、`mcp.md`、`audit-log.md`、`account__teams__analysis.md` | 原生产研流程、数字员工、QMind、MCP 治理、审计、团队度量 |
+| **合计** | 5 层 | **57** | **56** | — | QW 的 3 篇工作实录文档合并为 QW-09 一项机制，所以 11 篇文档对应 10 项机制。 |
+
+#### 11.0.3 十四块能力地图
+
+| 块 | 名称 | 机制 ID | 主层 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| B01 | 执行内核与工作方式 | EX-01、EX-02、EX-03、EX-04 | L3E | `sessions/briefs.json`、`sessions/modes.json`、`matters/plans.json` | 21 |
+| B02 | 自主收敛与时间契约 | EX-05、EX-06、EX-07、EX-08 | L3E | `matters/goals.json`、`automations/schedules.json`、`automations/runs.json` | 23 / 延后 |
+| B03 | 多智能体与编排 | EX-09、EX-10、EX-11、EX-12 | L3E | `matters/team-runs.json`、flow registry、`matters/<matterRef>/workflows/<runId>/` | 24 / 冻结 |
+| B04 | 记忆、回退与策略闸口 | EX-14、EX-15、EX-16 | L3E | `memory/*.jsonl`、`sessions/<id>/checkpoints/`、`hooks.json` | 22 / 23 |
+| B05 | 命令面、洞察与协议边界 | EX-17、EX-18、EX-13、UG-11、UG-12 | L3E + L3U | command registry、`analytics/metrics.json`、`sage://` handler | 21 / 24 / 冻结 |
+| B06 | 可靠性审计与 Agent-first 工作台 | UG-01、UG-02 | L3U | `harness-audit.ts`、现有 `matters` 投影 | 21 |
+| B07 | 规格、目标、规划与专家团 | UG-03、UG-04、UG-05、UG-06 | L3U | `matters/specs.json`、`matters/goals.json`、`experts/contracts.json`、`matters/plans.json` | 21 / 23 / 24 |
+| B08 | 评审与知识引擎 | UG-07、UG-08、UG-09、UG-10 | L3U | `matters/reviews.json`、`knowledge/bases/<baseId>/notebook.json`、`knowledge/cards/`、`memory/*.jsonl` | 22 / 24 |
+| B09 | 流程契约、运行记录与工作实录 | QW-01、QW-02、QW-03 | QW | flow registry、`matters/flow-runs.json` | 21 / 24 |
+| B10 | 学习、分身与调度 | QW-04、QW-05、QW-06 | QW | `.sage/skills/<id>/SKILL.md`、`profile/*`、只读注册表 | 延后 / 冻结 |
+| B11 | 通道、客服、工作实录与待办 | QW-07、QW-08、QW-09、QW-10 | QW | `.sage/knowledge/care/`、flow registry、现有 plans/action items 投影 | 21 / 24 / 冻结 |
+| B12 | 云运行时 A：模板、有效配置、线程、调度 | CA-01、CA-02、CA-03、CA-04 | CA | `experts/presets/<presetId>/v<N>.json`、`contextHash`、`matters/relay/<planId>/threads.json`、`automations/schedules.json` | 21 / 23 / 24 |
+| B13 | 云运行时 B：验收、记忆、整理、权限、凭据、渠道 | CA-05、CA-06、CA-07、CA-08、CA-09、CA-10 | CA | `matters/outcomes.json`、`knowledge/bases/<baseId>/entries/`、`knowledge/dreams/`、`policy/tool-policy.json`、`credentials/credentials.v1` | 22 / 23 / 24 / 冻结 |
+| B14 | 企业治理：流程、数字员工、知识、MCP、审计、度量 | EN-01、EN-02、EN-03、EN-04、EN-05、EN-06 | EN | `stage-gates.ts`、`experts/contracts.json`、notebook、`extensions/mcp-policy.json`、`audit/audit-log.jsonl`、`analytics/metrics.json` | 22 / 24 |
+
+#### 11.0.4 五态图例与证据等级
+
+沿用 §0.2 的五态：`[可用]`、`[部分]`、`[结构]`、`[未通]`、`[射程外]`。
+
+本部分把 `[可用]` 收紧为四项同时成立：
+
+1. 端到端用户路径存在，且有 UI 触发入口。
+2. 写操作落在 `$SAGE_ROOT`，目录 0700、文件 0600，跨重启保留。
+3. 至少一条自动化测试覆盖主路径，一条负向测试覆盖失败或越权路径。
+4. 有真实命令输出或真机/浏览器证据。未运行就写“未运行”。
+
+证据等级沿用 §9.4：L1 会话文本、L2 观察到的产物卡、L3 已接受的计划或确认卡、L4 具回执的原子回写。禁止用低层证据声明高层完成。
+
+#### 11.0.5 一条事实一个家：跨层去重矩阵
+
+同一能力在多层出现时，只保留一个实现。下表是零返工的核心约束。
+
+| 能力族 | 跨层来源 | 唯一事实家 | 禁止的第二实现 |
+| --- | --- | --- | --- |
+| Goal 与验收 | EX-05、EX-06、UG-04、CA-05 | `matters/goals.json`、`matters/outcomes.json`、`goal-runner.ts` | 禁止再做 Quest Goal 存储、Cloud Outcome 存储 |
+| Loop 与调度 | EX-07、EX-08、CA-04 | `automations/schedules.json`、`automations/runs.json`、`schedule-runner.ts` | 禁止第二套 cron、第二套 nextRun |
+| 团队与接力 | EX-09、UG-05、QW-09、CA-03 | `matters/team-runs.json`、`matters/relay/<planId>/threads.json`、`PlanStep.ownerExpertId` | 禁止再做 Advisor 存储、IM 团队存储 |
+| 工作流与研究 | EX-11、EX-12、QW-01、QW-02、QW-03、EN-01 | flow registry、`matters/flow-runs.json`、`stage-gates.ts` | 禁止每层一套 workflow engine |
+| 记忆与知识 | EX-14、UG-08、UG-09、UG-10、CA-06、CA-07、EN-03 | `memory/*.jsonl`、`knowledge/bases/<baseId>/notebook.json`、`knowledge/cards/`、`knowledge/dreams/` | 禁止 `window.name` 持久化、禁止第二套 memory store |
+| 策略与钩子 | EX-16、CA-08、EN-04 | `policy/tool-policy.json`、`hooks.json`、`extensions/mcp-policy.json` | 禁止用提示词代替硬拦截 |
+| 审计与度量 | EX-18、EN-05、EN-06 | `audit/audit-log.jsonl`、`analytics/metrics.json` | 禁止各模块自建审计日志、禁止第二套指标口径 |
+| 命令与协议 | EX-17、UG-11、UG-12、EX-13 | command registry、`commands/`、`sage://` handler | 禁止每个页面自建斜杠解析 |
+| 审计面与看板 | UG-01、UG-02、QW-10 | `harness-audit.ts`、现有 `matters` 投影 | 禁止为看板新增持久化 store |
+
+#### 11.0.6 与前十部的接线
+
+1. 第七部的 58 页矩阵保留，作为第一轮快照。§11.0.2 的 57 篇是第二轮快照，不改写第七部的行号。
+2. 第九部的前三轮复盘保留为历史。第十二部把 D33～D35 记为第四轮。
+3. 第十部的 Wave 14～19 保留为历史记录。第十二部 §12.6 给出状态纠偏与替换行。
+4. 本部分不新增平行手册文件。手册继续由 `docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md` 单独持有，避免 P-07“一条事实多个家”。
+
+### 11.1 L0 能力状态台账（56 项，唯一事实家）
+
+> 以下 14 张表共同构成 §11.1 唯一台账。状态只在这里改。块章节中的徽标只是引用。
+
+#### 11.1.1 B01 执行内核与工作方式
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| EX-01 | Agent 主循环 | 能力上限由可持续循环决定，模型只是循环中的一个变量。 | `[可用]` | `sessions/<id>/` + `session-channel.ts` | 21（预算可见性） |
+| EX-02 | 任务简报契约 | 提示词质量由目标、约束、上下文、验收标准四项决定，不由长度决定。 | `[部分]` | `sessions/briefs.json` | 21 |
+| EX-03 | 工作方式选择器 | 工作方式的本质是人工检查点的位置。 | `[部分]` | `sessions/modes.json` | 21 |
+| EX-04 | Plan 模式 | 只读探索是成本最低的风险控制。 | `[可用]` | `matters/plans.json` | 21（步骤 schema） |
+
+#### 11.1.2 B02 自主收敛与时间契约
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| EX-05 | Goal 目标模式 | 没有机器可判定的完成条件，Goal 只是更长的提示词。 | `[结构]` | `matters/goals.json` | 23 |
+| EX-06 | Goal 预算与断电恢复 | 自主性必须被用户可见的预算约束。 | `[未通]` | `matters/goals.json` | 23 |
+| EX-07 | Loop 固定间隔 | 周期任务本质是时间契约。 | `[结构]` | `automations/schedules.json`、`automations/runs.json` | 23 |
+| EX-08 | Loop 动态节奏 | 动态注意力必须有终止条件与最大唤醒次数。 | `[未通]` | 同一调度器 | 延后 |
+
+#### 11.1.3 B03 多智能体与编排
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| EX-09 | Agent Teams | 团队是可寻址成员、共享任务状态与消息通道，不是更多 Agent。 | `[未通]` | `matters/team-runs.json` | 24 |
+| EX-10 | 跨会话消息 | 跨会话首先是信任边界问题。 | `[未通]` | peer registry + Unix socket | 冻结 |
+| EX-11 | 确定性工作流 | 可复用编排必须是代码，但脚本不能直接拥有副作用权限。 | `[部分]` | flow registry + 运行目录 | 24 |
+| EX-12 | Deep Research 五阶段 | 研究质量由验证阶段决定，不由搜索阶段决定。 | `[结构]` | 同一 flow registry | 24 |
+
+#### 11.1.4 B04 记忆、回退与策略闸口
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| EX-14 | 记忆三层 | 记忆按生命周期分层；项目说明只是上下文，不是强制策略。 | `[部分]` | `memory/*.jsonl` | 22 |
+| EX-15 | Rewind 检查点 | 撤销是编辑历史的属性，不是聊天记录的属性。 | `[未通]` | `sessions/<id>/checkpoints/` | 23 |
+| EX-16 | Hooks 生命周期 | 必须永远成立的规则必须变成可执行闸口；知道不等于拦住。 | `[结构]` | `hooks.json`、`<workspace>/.sage/hooks.json` | 22 |
+
+#### 11.1.5 B05 命令面、洞察与协议边界
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| EX-17 | 斜杠命令系统 | 命令面板把高风险操作从自然语言歧义中拿出来。 | `[部分]` | command registry + `commands/` | 21 |
+| EX-18 | Insights 使用洞察 | 会话数量是虚荣指标；要度量被验收的交付物。 | `[未通]` | `analytics/metrics.json` | 24 |
+| EX-13 | ACP | 协议解耦界面与运行时，权限语义必须跨边界保持。 | `[射程外]` | ACP server | 冻结 |
+| UG-11 | 自定义指令 | 重复提示词是流程债；命名命令把步骤变成产品强制。 | `[部分]` | `commands/` | 21 |
+| UG-12 | Deeplinks | 能力分发成本决定采用率；分享的是声明，不是执行权限。 | `[未通]` | `sage://` handler | 延后 |
+
+#### 11.1.6 B06 可靠性审计与 Agent-first 工作台
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| UG-01 | Better Harness 五维审计 | 可靠性等于闭环最弱的一环，不是模型上限。 | `[未通]` | `harness-audit.ts` | 21 |
+| UG-02 | Agent-first 工作台与事项看板 | Agent-first 是把人的角色改为目标设定者与结果审查者。 | `[部分]` | 现有 `matters` 投影 | 21 |
+
+#### 11.1.7 B07 规格、目标、规划与专家团
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| UG-03 | Spec 驱动 | 验收标准不显式时，最便宜的纠错点在规格文本。 | `[结构]` | `matters/specs.json` | 21 |
+| UG-04 | Goal 驱动 | 自主循环的停止条件必须先于循环存在。 | `[结构]` | `matters/goals.json` | 23 |
+| UG-05 | Experts 模式与 Lead Agent | 多智能体收益来自独立并行，成本来自集成冲突；没有单写者约束的并行是数据损坏。 | `[部分]` | `experts/contracts.json`、`matters/team-runs.json` | 24 |
+| UG-06 | Planning Agent | 规划产物必须在无副作用的前提下可审阅。 | `[结构]` | `matters/plans.json`（draft） | 21 |
+
+#### 11.1.8 B08 评审与知识引擎
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| UG-07 | Ultra Review 三视角 | 评审信噪比等于视角隔离乘证据门槛乘定位精度。 | `[未通]` | `matters/reviews.json` | 24 |
+| UG-08 | 知识引擎三类知识与双路径 | 知识价值不在存量，而在下一次同类任务是否自动少走弯路。 | `[未通]` | `knowledge/bases/<baseId>/notebook.json` | 22 |
+| UG-09 | 知识卡片 | 卡片是可被 Agent 消费的决策单元，必须绑定来源版本。 | `[未通]` | `knowledge/cards/<baseId>/` | 22 |
+| UG-10 | 长期记忆 | 记忆必须按复用边界分层，推测不得以事实等级注入。 | `[结构]` | `memory/*.jsonl` | 22 |
+
+#### 11.1.9 B09 流程契约、运行记录与工作实录
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| QW-01 | 四级工作方式 | 编排成本必须由复用次数摊薄。 | `[部分]` | flow registry | 21 |
+| QW-02 | 流程契约七要素 | 确定性来自声明式输入、阶段契约、人工闸口与显式返回值。 | `[结构]` | flow registry | 24 |
+| QW-03 | 运行记录六层事实 | 完成是引擎状态，不是业务验收；日志是局部声明，返回值才是交付契约。 | `[部分]` | `matters/flow-runs.json` | 24 |
+
+#### 11.1.10 B10 学习、分身与调度
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| QW-04 | 录制学习与技能蒸馏 | 人的可复用知识主要在“为什么”的判断里，不在点击坐标里。 | `[未通]` | `.sage/skills/<id>/SKILL.md` | 延后 |
+| QW-05 | 个人业务档案 | 分身是记忆投影、可见性格、发言授权三件套；学习与发言必须分开授权。 | `[未通]` | `profile/*` | 冻结 |
+| QW-06 | 管家式调度 | 管家的价值是降低寻址成本，不是替人执行。 | `[未通]` | 只读注册表 | 延后 |
+
+#### 11.1.11 B11 通道、客服、工作实录与待办
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| QW-07 | IM 单入口多专家路由 | 群聊稀缺的是单一稳定身份与清晰授权边界，不是机器人数量。 | `[射程外]` | IM connector | 冻结 |
+| QW-08 | 客服 L1-L3 升级协议 | 客服质量的上限由升级协议决定，不由答案覆盖率决定。 | `[未通]` | `.sage/knowledge/care/` | 延后 |
+| QW-09 | 工作实录劳动力分工 | 可复用的是劳动分工，不是提示词或名单。 | `[结构]` | flow registry | 24 |
+| QW-10 | 任务看板与审批工作台 | 待办唯一价值是让下一步动作可见。 | `[部分]` | 现有 plans/action items 投影 | 21 |
+
+#### 11.1.12 B12 云运行时 A
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| CA-01 | 模板与不可变会话快照 | 配置与执行必须分离；模板绑定不可变版本才是执行合同。 | `[部分]` | `experts/presets/<presetId>/v<N>.json` | 21 |
+| CA-02 | 复合有效配置 | 有效配置是带来源、优先级和哈希的可回放合成结果。 | `[部分]` | `resolveEffectiveContext` + `contextHash` | 21 |
+| CA-03 | Coordinator / Child Thread / Advisor | 只有上下文隔离的执行单元才算并行。 | `[部分]` | `matters/relay/<planId>/threads.json` | 24 |
+| CA-04 | 自然语言 Schedule | 自然语言只是入口；调度合同必须是显式时间策略。 | `[结构]` | `automations/schedules.json` | 23 |
+
+#### 11.1.13 B13 云运行时 B
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| CA-05 | Outcome 独立验收 | 验收必须独立于执行者。 | `[部分]` | `matters/outcomes.json` | 23 |
+| CA-06 | Memory Store 路径化记忆 | 记忆是可寻址、可版本化、可删除的文件，不是聊天记录。 | `[结构]` | `knowledge/bases/<baseId>/entries/` | 22 |
+| CA-07 | Dream 记忆整理 | 整理必须与源隔离：只读输入、只写克隆、单飞。 | `[未通]` | `knowledge/dreams/<dreamId>.json` | 24 |
+| CA-08 | 工具级三态权限 | 权限不是提示词，是执行前的三态判定。 | `[部分]` | `policy/tool-policy.json`、`sessions/<id>/pending.json` | 22 |
+| CA-09 | Vault 只写凭据 | 凭据只写不读，按作用域注入。 | `[部分]` | `credentials/credentials.v1` | 22 |
+| CA-10 | 消息渠道授权 | 渠道授权与身份解析是两个维度。 | `[射程外]` | ChannelAdapter | 冻结 |
+
+#### 11.1.14 B14 企业治理
+
+| ID | 机制 | 第一性原理（一句） | 状态 | 唯一事实家（目标） | 波次 |
+| --- | --- | --- | --- | --- | --- |
+| EN-01 | AI 原生产研工作流 | 可复现性来自约束的位置，不是约束的数量。 | `[部分]` | `stage-gates.ts` + plan gate | 24 |
+| EN-02 | 数字员工 | 数字员工是可委托的角色：触发器、边界、回写面、幂等。 | `[结构]` | `experts/contracts.json` + 本地事件 | 24 |
+| EN-03 | QMind 知识笔记本 | 知识库可信度由引用链决定，不由覆盖面决定。 | `[部分]` | notebook.json | 22 |
+| EN-04 | MCP 访问控制 | 外部能力必须在入口治理，不能在运行时信任；策略不可用必须 fail closed。 | `[部分]` | `extensions/mcp-policy.json` | 22 |
+| EN-05 | 操作审计 | 审计的最高价值是重建责任链，最低代价是不记录业务内容。 | `[未通]` | `audit/audit-log.jsonl` | 24 |
+| EN-06 | 团队效率度量 | 指标不是数字，是口径契约。 | `[未通]` | `analytics/metrics.json` | 24 |
+
+#### 11.1.15 状态与波次统计
+
+- 状态：`[可用]` 2 项；`[部分]` 20 项；`[结构]` 13 项；`[未通]` 18 项；`[射程外]` 3 项。合计 56 项。
+- 波次：Wave 20 0 项（仅文档）；Wave 21 14 项；Wave 22 10 项；Wave 23 7 项；Wave 24 15 项；延后或冻结 10 项。合计 56 项。
+- 本轮首次升级只允许改 Wave 20 的文档与门禁。Wave 21～24 的状态在各自波次完成并通过验收后才改。
+
+#### 11.1.16 本轮状态纠偏摘要
+
+| 位置 | 历史说法 | 当前代码事实 | 处置 |
+| --- | --- | --- | --- |
+| 第十部 Wave 16 | `PlanStepView` 已支持 `ownerExpertId`、交接卡、阻塞退回 | 全仓 `ownerExpertId` 0 命中；`PlanStepView` 只有 `stepNo/title/readiness/readinessNote` | 改为 `[部分]`：三条接力模板与 `/relay` 计划创建可用；结构化接力并入 Wave 24 |
+| 第十部 Wave 17 | 已新增 `matters/outcomes.json` 自动核验产物卡与 CSV；知识库笔记已独立文件落盘 | `matters/outcomes.json` 0 命中；`evaluateMatterOutcomeRubric` 只读文本，`/outcome` 未传 `artifactCount`；笔记在 `window.name` 的 `sageKnowledgeNotes` | Outcome 改为 `[部分]`，并入 Wave 23；笔记改为 `[结构]`，并入 Wave 22 |
+| 第十部 Wave 18 | `.sage/rules/*.md` 规则引擎 | 规则只做文本注入；`filterWorkspaceRuleCandidates` 过滤文件，`buildWorkspaceRulesGuardrailBlock` 生成提示词块 | 改写为“规则文件文本注入”；可执行 Hook 运行时并入 Wave 22 |
+| 第十部 Wave 19 | 读取带版本回执的规则内容 | 只有第一个候选完整读取并带 `version`；其余最多 3 个候选只列路径 | 保留 `[可用]`；边界写清“首个文件有版本，其余仅列名” |
+
+> 精确替换文本见 §12.6。第九部 §9.2 第 6 步、§9.3、§9.4 的纠偏也在 §12.6。
+
+### 11.2 块 B01：执行内核与工作方式
+
+**回答的问题**：一次交办如何开始、在哪些检查点停下、如何证明它真的跑过。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据（状态以 §11.1 为准） |
+| --- | --- | --- | --- |
+| EX-01 | Agent 主循环 | Agent、工具、权限、上下文四要素；每次工具调用前 allow/ask/deny | `[可用]` `session-channel.ts` 流式发送；`approvals.ts` 审批等待；`page.tsx` 停止/继续/澄清。缺 `maxTurns`、`maxDuration`、统一停止码（全仓 0 命中）。 |
+| EX-02 | 任务简报契约 | 目标、约束、上下文、验收标准四项；没有验收标准就没有自我验证 | `[部分]` `deriveExpertDeliverableWorkflow` 生成三步计划与交付物模板；`/outcome` 做文本预检。无 `sessions/briefs.json`（0 命中），普通 Composer 没有五栏简报。 |
+| EX-03 | 工作方式选择器 | 交互、Plan、Goal、定时、Loop、Workflow、Headless；选方式等于选检查点位置 | `[部分]` `plan-mode.ts` 接通 Plan；`page.tsx` 的「目标」芯片只改本地状态；自动化页明确显示「自动化尚未接通」。 |
+| EX-04 | Plan 模式 | 只读探索，确认后退出执行；写操作不能发生在 Plan 内 | `[可用]` `/.sage/session/plan-mode` + `plans.ts` 的 accept/prepare/execute。`PlanStepView` 只有 `stepNo/title/readiness/readinessNote`。Plan 只读由基座执行；本仓没有写拦截负向测试。 |
+
+**升级合同**
+
+1. 新增 `sessions/briefs.json`（0600，原子写）。字段：目标市场与平台、目标 SKU、售价/采购/头程/箱规、合规边界、交付物、验收标准。缺少验收标准给黄色提示，不阻塞发送。任务结束用同一标准生成结果卡。
+2. 新增 `sessions/modes.json`。v1 只暴露即时、计划、目标。定时置灰并显示 `automation-service-unavailable`。v1 不暴露 Workflow、Teams、Headless 名称。
+3. `PlanStep` 增加可选字段：`ownerExpertId`、`deliverablePath`、`stageId`、`gate`、`failurePolicy`。旧 `plans.json` 缺字段按 `not-required` 读取。`MAX_STEPS=12`、`MAX_TITLE=200` 不变。
+4. 运行预算：基座支持 `maxTurns`/`maxDuration` 时透传并返回 `turn-limit`/`time-limit`；基座不支持时只显示已用轮数与时间，并返回 `budget-unavailable`。不得伪造停止码。
+
+**验收**
+
+- 简报跨重启保留；缺少验收标准显示黄色；结果卡逐项显示通过或失败。
+- 30 轮任务在第 30 轮停止并显示 `turn-limit`；基座不支持时显示 `budget-unavailable`。停止后不再发工具调用。
+- 带 `ownerExpertId` 与 `gate` 的计划跨重启保留；旧计划可读。
+- Plan 内写文件被拒绝并显示 `plan-mode-read-only`；若基座未证明只读，状态保持 `[部分]`，手册不得写“已只读”。
+
+### 11.3 块 B02：自主收敛与时间契约
+
+**回答的问题**：什么时候可以自主推进、什么时候必须停、崩溃后如何恢复。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
+| --- | --- | --- | --- |
+| EX-05 | Goal 目标模式 | `/goal` 拆解、迭代、评估；默认最多 100 轮；暂停/恢复/编辑 | `[结构]` Composer 的「目标」芯片只改本地状态；设置页「目标驱动执行 最大轮次」只是结构文案。 |
+| EX-06 | Goal 预算与断电恢复 | 达到轮数自动暂停；`resume` 增加预算；进程终止后 active 转 paused | `[未通]` 无 `matters/goals.json`、无 `maxTurns`、无跨重启恢复。 |
+| EX-07 | Loop 固定间隔 | `/loop [interval] <prompt>`；最小 1 分钟；创建后立即执行一次；7 天过期 | `[结构]` 自动化页只创建 `sageLocalAutomations` 到 `window.name`；页面明确「自动化尚未接通」。 |
+| EX-08 | Loop 动态节奏 | 不指定间隔时 60 秒到 1 小时自定下次唤醒 | `[未通]` 无动态唤醒、无终止条件、无唤醒日志。 |
+
+**升级合同**
+
+1. 新增 `matters/goals.json`（0600）。字段：`id`、`objective`、`verifier`、`maxRounds`（默认 5，上限 10）、`turnsUsed`、`timeUsedSeconds`、`status`、`createdAt`、`updatedAt`、`planWasActive`。
+2. 验收器使用 `evaluateMatterOutcomeRubric` 加真实证据（产物卡、修改稿 `basedVersion` 与 `receiptRef`、计划步骤、确定性引擎表）。只有验收器 PASS 才标记 complete；连续 3 次失败自动 paused。模型文本不能覆盖验收器。
+3. 进程崩溃时 active 转 paused；重启显示 paused，不自动跑。只有用户点“增加预算”才加 100 轮。恢复时还原 Plan 模式。
+4. 新增 `automations/schedules.json` 与 `automations/runs.json`（0600，原子写）。支持 cron 5 字段、once、interval ≥ 1 分钟，默认 `Asia/Shanghai`；固定间隔 7 天过期；创建后立即执行一次；显示 next 3 次；pause/resume/archive；错误码 `trigger_policy_too_soon`、`trigger_policy_too_frequent`、`invalid_trigger_policy`。
+5. 动态 Loop 延后。入口必须先要求 `terminalCondition` 与 `maxWakes`；缺失返回 `loop-terminal-condition-required`。
+
+**验收**
+
+- 运行中杀进程，重启后 `turnsUsed` 保留且状态为 paused，无用户操作不产生新工具调用。
+- 删除产物后 Goal 不能完成；补回执后证据项翻为 pass；聊天文本不能自证通过。
+- 关闭应用 1 小时后重开，能看到运行记录；到期后不再运行；重复启动不产生重复运行。
+- 无终止条件的动态循环不能创建。
+
+### 11.4 块 B03：多智能体与编排
+
+**回答的问题**：多专家如何分工、如何交接、如何避免并行写坏文件。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
+| --- | --- | --- | --- |
+| EX-09 | Agent Teams | main + teammate + SendMessage + shared Task list；idle 不等于退出 | `[未通]` 无 teammate 运行时、无 SendMessage、无共享任务清单。`/relay` 是静态提示词加计划步骤。 |
+| EX-10 | 跨会话消息 | `/peers`、`@` 寻址、accept/hold/refuse；peer 不能批准权限卡 | `[未通]` 无 peer 注册表、无 Unix socket、无入站策略。 |
+| EX-11 | 确定性工作流 | JavaScript 脚本编排子 Agent；脚本不能直接访问 fs、net、Node、MCP | `[部分]` 有专家三步模板、计划步骤与 `/relay` 线性编排；无脚本引擎、并行分支、阶段面板、跳过与重试。 |
+| EX-12 | Deep Research 五阶段 | Scope、Search、Fetch、Verify、Synthesize；未验证结论单列 | `[结构]` `extensions-market.tsx` 有“深入研究”技能详情，`expert-skill-bundles.ts` 有 SOP；无五阶段引擎、无证据状态字段。 |
+
+**升级合同**
+
+1. 接力线程 v1：新增 `matters/team-runs.json` 与 `matters/relay/<planId>/threads.json`。限制 2～4 名成员。每棒有独立消息历史、专家快照、工具策略与产物目录 `artifacts/<planId>/<stepNo>/`。上一棒交付物是下一棒唯一输入；协调者只读汇总；支持逐线程中断。退出应用时全部标记 closed，resume 不恢复幽灵成员。
+2. 工作流 v1：受限运行时只暴露 `agent`、`parallel`、`pipeline`、`phase`、`log`、`args`、`budget`。脚本禁止 fs、net、Node、MCP；所有副作用经子 Agent。项目级 `.sage/workflows/*.js` 优先于用户级 `$SAGE_ROOT/workflows/*.js`。运行产物写 `matters/<matterId>/workflows/<runId>/` 的 `manifest`、`journal`、`transcript`、`output`。
+3. Deep Research：以内置工作流实现五阶段。结论结构 `{claim, sources, status: verified|unverified|refuted, confidence}`。未验证结论只能进“开放问题”区。报告导出 Markdown 与 CSV，含来源与检索日期。
+4. 跨会话 v1 冻结。入口条件：Identity/Policy Resolver 与 Unix socket 通道稳定。发送方名字不是身份；peer 消息不能批准权限卡。
+
+**验收**
+
+- 3 步接力生成 3 个 thread id、3 份历史、3 份状态；中断第 2 棒不影响第 1 棒；重启后不出现 running 幽灵成员。
+- `require('fs')` 在加载时被拒绝；4 阶段流程后台运行且主会话可用；跳过或重试单个 Agent 可审计。
+- 无法验证的 claim 显示 unverified，不进入主要发现；报告可离线打开。
+- 未注册 peer 被 hold；peer 请求写入工作区时必须出现本地批准。
+
+### 11.5 块 B04：记忆、回退与策略闸口
+
+**回答的问题**：什么该记住、什么能撤销、什么必须永远拦住。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
+| --- | --- | --- | --- |
+| EX-14 | 记忆三层 | 会话 `/clear` 与 `/compact`；项目 `AGENTS.md` 与 `.qoder/rules/`；长期 `/memory` | `[部分]` `/rules` 已探测并注入规则；知识中心可读知识库。无全局/工作区长期记忆写入、查看、删除；无 `/compact` 等价物。 |
+| EX-15 | Rewind 检查点 | 以用户消息为检查点；可恢复对话与文件、仅对话、仅文件；确认前显示影响范围 | `[未通]` 无检查点、无文件影响预览、无部分恢复。修改稿 `basedVersion` 是前向写入保护，不是回退。 |
+| EX-16 | Hooks 生命周期 | 27 个事件；command/http/prompt/agent；matcher 精确/竖线/正则；exit 2 阻塞 | `[结构]` 设置页「钩子」只展示结构，不保存设置；无 Hook 运行时。 |
+
+**升级合同**
+
+1. 记忆：新增 `$SAGE_ROOT/memory/global.jsonl`、`projects/<workspaceId>.jsonl`、`matters/<matterRef>.jsonl`。字段：`id`、`scope`、`text`、`source`、`confidence: fact|inference`、`status: active|archived`、`createdAt`、`lastUsedAt`。提供显式保存、编辑、删除；禁止静默自动保存。注入按 scope 与 token 预算（建议 ≤ 1200 tokens）；`inference` 必须带标记，不得作为事实。密钥与凭据不得入记忆。
+2. Rewind：每条用户消息建检查点，只记录 Sage 文件工具产生的编辑。确认前显示 `N files (+X -Y)`。支持三种范围：对话加文件、仅对话、仅文件。明确排除手工编辑、Excel/ERP 外部修改、Shell 修改。跨会话不在射程。不会自动回退。
+3. Hooks：新增 `$SAGE_ROOT/hooks.json` 与 `<workspace>/.sage/hooks.json`。支持 command、http、prompt、agent 四类；matcher 支持精确、竖线多值、正则；`if` 支持 `Tool(arg_glob)`。command 退出码 2 阻塞并把 stderr 反馈给 Agent；其他非零按失败处理，不静默放行。每次 Hook 决策写审计。
+4. 规则边界：工作区规则是文本上下文，不是可执行策略。`/rules` 只完整读取第一个候选并带 `version`；其余最多 3 个只列路径。硬安全必须放权限或 Hook。
+
+**验收**
+
+- 删除一条记忆后下一会话不再出现；工作区规则不能覆盖 Hook 的硬拦截。
+- 回退到第 1 条消息可同时还原对话与文件；手工编辑不被还原且有标注；不会自动回退。
+- Hook 超时按失败处理；exit 2 阻塞并显示原因；未过合规扫描的写 Listing 被阻塞。
+- 规则文件 2 没有版本时，界面必须标“仅列名，未读取内容”。
+
+### 11.6 块 B05：命令面、洞察与协议边界
+
+**回答的问题**：高风险动作如何从自然语言变成可测试命令；如何度量交付而不是消息数。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
+| --- | --- | --- | --- |
+| EX-17 | 斜杠命令系统 | 命令按会话、模型、工作模式、配置、扩展分组；部分受功能开关门控 | `[部分]` `page.tsx` 的 `expandSlashCommand` 支持 9 个命令的精确前缀；无 `/` 弹层、无补全、无 `/help`、无参数校验、无禁用原因。 |
+| EX-18 | Insights | 分析本地会话历史与 facets，生成 HTML 报告 | `[未通]` 无 Insights 入口、无报告生成、无验收指标聚合。 |
+| EX-13 | ACP | `--acp` server；默认与 bypass 两种模式；权限语义跨边界 | `[射程外]` 无 ACP server 或 client。 |
+| UG-11 | 自定义指令 | 用户级与项目级命令；项目级随 Git 共享；`/` 调用 | `[部分]` 只有 9 个内置命令；无用户级/项目级注册、无 `.sage/commands/`、无参数校验、无导入导出。 |
+| UG-12 | Deeplinks | URL 分享提示词、规则、命令、MCP 配置；写入前确认 | `[未通]` 无 `sage://` 外部深链、无确认卡、无分享入口。 |
+
+**升级合同**
+
+1. 建立单一命令注册表：`name`、`aliases`、`group`、`params`、`preconditions`、`status`、`example`。输入 `/` 弹出分组菜单；`/help` 从同一注册表生成。未知命令按普通文本发送。前置条件不满足时禁用并显示原因码。
+2. 固定样例值必须显式标注“示例值”：`/margin` 固定 29.99/45/18；`/shipping` 固定 35×25×15/1.2kg；`/quote` 固定成本 55。参数化前，用户必须在消息中写真实数字，不得误以为命令读了自己的数字。
+3. 用户命令目录 `$SAGE_ROOT/commands/`；项目命令目录 `<workspace>/.sage/commands/`。优先级 project > user > built-in。命令只能调用白名单确定性引擎，不执行 shell。
+4. Insights：从 `matters`、`outcomes`、`plans`、`sessions` 聚合本地数据，生成 HTML。指标必须含分子、分母、排除项、归因边界、可见范围。小样本只显示计数，不给趋势。默认不上传云端；导出带生成时间与数据范围。
+5. ACP 与 Deeplinks 冻结。ACP 推迟到 v1 之后；Deeplinks 的写操作必须先显示确认卡，MCP 配置禁止携带密钥。
+
+**验收**
+
+- `/` 菜单与 `/help` 一致；未知命令不拦截；禁用命令不能执行并显示原因。
+- `/margin`、`/shipping`、`/quote` 显示“示例值”徽标；真实数字以用户消息为准。
+- 命令不能执行 shell；项目命令不跨工作区泄漏。
+- Insights 报告显示每位专家与每个市场的 Outcome 通过率；样本不足只显示计数；删除本地数据后不残留旧结论。
+- ACP 入口在 v1 不存在；Deeplinks 确认前零写入。
+
+### 11.7 块 B06：可靠性审计与 Agent-first 工作台
+
+**回答的问题**：交办前这件事项是否具备可靠交付条件；人的注意力是否放在目标与审阅上。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
+| --- | --- | --- | --- |
+| UG-01 | Better Harness 五维审计 | 任务理解、可控执行、改动验证、可靠交付、经验沉淀；只读、可复跑、每条结论带证据 | `[未通]` 产品内无 `/better-harness`、无事项健诊入口。研发侧只有 `pnpm run gate` 与 `docs/pitfalls-playbook.md`。 |
+| UG-02 | Agent-first 工作台 | My Quests 看板 Running/Waiting/Completed；Pin/Fork/重命名/删除；Diff 审查 | `[部分]` 工作区有三分区名册、事项分组/归档/行动项/修改稿；无跨工作区全局看板、无 Fork、无平铺多窗格。编辑消息只产生消息版本，不回滚工作区文件。 |
+
+**升级合同**
+
+1. 新增只读 `apps/sage-shell/src/main/harness-audit.ts` 与 `GET /.sage/harness/audit`。不调用模型、不写任何文件。12 项检查：事项三要素、默认工作区、规则注入、专家与技能、已接受计划、确定性参数、Outcome 预检、修改稿 `basedVersion`、回写回执、知识库关联、审批可用性、运行日志可读。输出每项 `PASS/WARN/FAIL` + `evidenceRef` + 下一步。
+2. 事项看板：复用现有 `matters` 投影与分区规则，不新增持久化文件，不新增 route。三列显示事项名、下一动作、负责专家、最近回执。点击只切换当前活跃事项；不得跨事项读取会话内容。
+3. 明确不实现平铺多事项窗格。单活跃事项是跨事项隔离与单写者的前提。
+
+**验收**
+
+- 缺工作区必须 FAIL；无计划只能 WARN；同一输入两次审计结果一致；审计前后工作区哈希不变。
+- 看板点击产生零写操作；现有名册与筛选不回归；不新增 store。
+- `pnpm run gate` 绿；新 route 按五触点清单登记。
+
+### 11.8 块 B07：规格、目标、规划与专家团
+
+**回答的问题**：执行前是否先对齐规格；专家团是否有明确 owner 与交接。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
+| --- | --- | --- | --- |
+| UG-03 | Spec 驱动 | 需求澄清、生成 Spec、批注、接受后执行；Spec 可转定时或 Goal | `[结构]` `/plan` 只切换计划模式；计划由用户手工录入；`accept` 只记录回执；无 Spec 存储、无批注、无接受闸门。 |
+| UG-04 | Goal 驱动 | 目标→拆解→规划→迭代；每轮评估；暂停保留上下文 | `[结构]` 同 EX-05。 |
+| UG-05 | Experts 模式 | Lead Agent 拆解、调度、把关；专家团全景图；单专家配置；自定义子智能体 | `[部分]` 53 位专家、专属技能包、三步模板、`/relay` 可用；`PlanStep` 无 `ownerExpertId`（0 命中）；无并行子智能体、无全景图、无单专家覆盖。 |
+| UG-06 | Planning Agent | 只读生成目标、方案、技术栈、实施计划；人工审阅后执行 | `[结构]` `/plan` 只切换模式；计划手工录入；无只读自动规划、无预测文件清单、无风险分级。 |
+
+**升级合同**
+
+1. 新增 `matters/specs.json`（0600）。字段：`specId`、`matterRef`、`version`、`status: draft|accepted`、`sections{requirement,design,tasks,acceptance}`、`annotations[]`、`acceptedAt`。新增 `/.sage/specs` 的 create/update/annotate/accept/read。只有 accepted 规格才能生成计划；修订产生新 version，旧计划保留引用。
+2. Spec 生成走独立无工具模型调用，输出严格 JSON schema；起草阶段零工作区写入。拒绝与超时不得伪装成已接受。
+3. `PlanStep` 增加 `ownerExpertId` 与 `handoff`；新增 `experts/contracts.json` 存 53 位专家的六段契约（服务对象、职责、输入材料、标准交付物、禁止动作、人工闸口）。Lead 是运行时“事项主理人”，不新增第 54 位专家。单专家覆盖存 `experts/overrides.json`（model、prompt ≤ 10000 字符、skills、mcp）；Lead 不可配置。
+4. 规划草案：在计划编写处增加“生成草案”只读动作，返回 `{goal, constraints, steps[], predictedFiles[], risks[], acceptance}`。草案只进 `plans.json` 的 draft，不派发；执行前必须人工接受；预测文件与实际改动偏差在计划中可见。
+
+**验收**
+
+- 起草前后工作区哈希不变；批注持久化；规格修订产生新 version；未接受规格不能生成确认卡或派发。
+- 53/53 专家契约非空；越权写 verdict 返回具名拒绝码；两个子智能体不能同时写同一文件。
+- 草案只读；未接受计划不能派发；确认卡继续标注“尚未发生”。
+
+### 11.9 块 B08：评审与知识引擎
+
+**回答的问题**：交付物是否被独立评审；知识是否可引用、可失效、可复用。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
+| --- | --- | --- | --- |
+| UG-07 | Ultra Review | Completeness/Correctness/Impact 三视角并行；证据门槛；文件行号；Critical/Warning/Suggestion | `[未通]` 无三视角评审与分级报告；现有修改稿逐行 Diff、`/outcome` 文本预检、仓库门禁。 |
+| UG-08 | 知识引擎 | Repo Wiki、知识卡片、记忆；事件触发沉淀；统一读模型 | `[未通]`（整体）知识库可创建/读取；笔记在 `window.name`；Repo Wiki provider 未建立；卡片无生成/导入/导出；记忆只展示结构。 |
+| UG-09 | 知识卡片 | 可版本追踪的决策单元；来源变化自动 stale；Git 共享 | `[未通]` 无卡片模型、无生成、无 `/knowledge` 编辑、无 `.sage/knowledge/` 导入导出。 |
+| UG-10 | 长期记忆 | 全局偏好、项目约定、事项决策；推测不得作为事实 | `[结构]` 设置页「记忆」只展示结构与说明，明确不保存设置。 |
+
+**升级合同**
+
+1. 新增 `matters/reviews.json` 与 `review-runner.ts`。三个独立 pass 分别读事项目标/规格、确定性引擎结果、修改稿 Diff 与源版本。每条发现必须带 `{severity, fileOrSection, lineOrRow, evidenceRef, introducedByThisChange}`；缺证据直接丢弃。单维度失败返回其余两维并标 `missingDimensions`。评审只读，不自动修复。源文件变化后旧评审标 `stale`。
+2. 知识 notebook：`knowledge/bases/<baseId>/notebook.json`，含 `sources[]`、`notes[]`、`edges[]`。新增 `POST /.sage/knowledge/query`，返回 `{answer, citations[]}`；无 citation 返回 `knowledge-citation-required`。知识页增加“来源/关系图/刷新”三个页签。Source Refresh 先做手动按钮；定时器必须显式开启并落 `nextRunAt`。
+3. 知识卡片：定义 `sage.knowledge.card.v1`，字段 `{cardId, baseId, type, title, body, sourceRefs[], sourceVersion, language, status, generatedAt, reviewedBy}`。存 `knowledge/cards/<baseId>/<cardId>.md` + `card.json`；导出 `<workspace>/.sage/knowledge/<lang>/`；来源版本变化自动 stale。
+4. 长期记忆：同 EX-14 的三层存储；项目记忆按工作区隔离；注入带来源与最后使用时间；删除后不再注入。
+
+**验收**
+
+- 无证据发现为 0；单维度异常仍出部分报告；源文件变化后旧评审标 stale。
+- 重启后 notes 保留；无 citation 查询被拒绝；刷新产生新 `lastRefreshedAt` 与 version；过期知识标 stale。
+- 卡片导入只替换对应语言目录；非法卡片拒绝并给原因；卡片注入带路径引用。
+- 删除一条记忆后下一会话不再出现；跨工作区记忆不串味。
+
+### 11.10 块 B09：流程契约、运行记录与工作实录
+
+**回答的问题**：什么工作值得固化为流程；一次运行到底交付了什么。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
+| --- | --- | --- | --- |
+| QW-01 | 四级工作方式 | 单专家、群组、WakerFlow、自主触发；先验证再编排 | `[部分]` 单专家可用；多专家只有 3 条静态模板；流程模板无；自动触发只有草稿。 |
+| QW-02 | 流程契约七要素 | 输入、阶段、专家、闸口、输出、失败策略、版本 | `[结构]` `CROSS_BORDER_RELAY_STORIES` 只有 title、expertChain、planSteps、handoffPrompt；无输入 schema、输出契约、失败计数、版本历史。 |
+| QW-03 | 运行记录六层事实 | 运行配置、配置摘要、节点状态、业务日志、专家对话、最终返回 | `[部分]` `plans.lastStepRun` 只记最后一次步骤状态；无每次运行聚合、无失败计数、无 `completed-with-failures`。 |
+
+**升级合同**
+
+1. 新增 `cross-border-flow-templates.ts`，定义 `CrossBorderFlowTemplate`：`flowId`、`version`、`title`、`whenToUse`、`whenNotToUse`、`inputSchema`、`stages`、`outputContract`。每条模板必须写全七要素。阶段数不超过 12。并行节点不得写同一文件。输出必须显式 return。
+2. 新增 `/flow <flowId>`：先校验输入，再创建计划。缺必填输入拒绝；未知 flowId 拒绝。计划步骤显示专家、交付物、闸口。
+3. 运行记录：新增 `matters/flow-runs.json`（0700 目录、0600 临时文件、renameSync）。记录 `runId`、`flowId`、`flowVersion`、`runConfig`、`stages`、`finalReturn`、`failureCount`、`startedAt`、`endedAt`。状态增加 `completed-with-failures`。`/flow-runs` 只读。
+4. 每条流程连续两次成功、输入可枚举、交付格式稳定后才登记为模板。单专家单步骤任务不得创建流程。
+
+**验收**
+
+- 缺必填输入时拒绝创建；未知 flowId 拒绝；计划步骤显示专家与交付物。
+- 注入一个阶段失败后，总状态为 `completed-with-failures`，失败计数为 1，验收入口拒绝“通过”；修复后同一输入重跑通过。
+- 同一事件重复投递 3 次只生成 1 条 receipt；跨重启 receipt 仍在。
+
+### 11.11 块 B10：学习、分身与调度
+
+**回答的问题**：如何把人的判断沉淀为技能；如何让管家只路由不执行。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
+| --- | --- | --- | --- |
+| QW-04 | 录制学习与技能蒸馏 | 演示、口述判断、蒸馏 Skill、异数据复测；原料 30 天 TTL | `[未通]` 无 macOS 采集组件、无 Computer Use 桥接、无 Skill 蒸馏管线。现有技能是静态 SOP 包。 |
+| QW-05 | 个人业务档案 | 学习授权与代答授权分离；记忆可见性；重置语义 | `[未通]` 知识中心只有用户级/工作区级范围；无联系人级记忆、无可见性规则、无代答通道、无审计。 |
+| QW-06 | 管家式调度 | 只读路由；选择后提问；不绑定业务执行 | `[未通]` 无管家入口。⌘K 搜索与专家目录可用。 |
+
+**升级合同**
+
+1. 录制学习 v1 只做手动技能编写向导：从口述清单生成 `SKILL.md`，frontmatter 固定 `name`、`trigger`、`nonTrigger`、`preconditions`、`steps`、`completionCriteria`、`riskBoundary`、`provenance`、`testDataExcluded`。macOS 采集必须显式同意、仅本机、原料 30 天 TTL、不可导出、不得自动发布。
+2. 个人档案：新增 `$SAGE_ROOT/profile/identity.md`、`style.md`、`boundaries.md`、`memories.jsonl`。每条记忆带 `id`、`text`、`source`、`visibility: public|contact:<id>`、`createdAt`。会话只读注入；只提供“起草回复”，不新增外发路径。价格、交期、赔偿、独家承诺必须人工确认。
+3. 管家：MVP 用确定性注册表检索，不用 LLM 执行。输出路由卡：推荐专家、推荐流程、打开事项、查看待审批。动作只允许导航；不得绑定自动化、IM、群组；写操作数为 0。
+
+**验收**
+
+- 相似但不同的测试数据能触发技能；演示数据不被记住；高风险步骤前停止。
+- 跨联系人记忆不出现；价格、交期、赔偿草稿被标记；全仓无自动外发调用。
+- 20 条金样例路由正确；steward 路由矩阵写操作数为 0。
+
+### 11.12 块 B11：通道、客服、工作实录与待办
+
+**回答的问题**：外部消息如何进入 Sage；客服如何升级；待办如何聚合。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
+| --- | --- | --- | --- |
+| QW-07 | IM 单入口多专家路由 | 一群一机器人；2～4 位专家；先判继续/查询/修改/取消，再判新任务 | `[射程外]` 无 IM 连接器、无路由、无按专家隔离的工作目录与权限。 |
+| QW-08 | 客服 L1-L3 | L1 知识命中；L2 专家确认；L3 负责人/法务/PR；知识回流 | `[未通]` 知识中心可列知识库并带入会话；无升级标签、无引用回答、无知识回流。 |
+| QW-09 | 工作实录劳动力分工 | 数字员工承担广度扫描、检索、整理、起草；人保留判断与承诺；结构化交接 | `[结构]` 只有 3 条静态模板；测试锁定 `['story-01','story-02','story-03']`；无 04-06、无交接产物、无闸口阻断。 |
+| QW-10 | 任务看板与审批工作台 | 待办聚合；未读不等于完成；已处理不等于任务完成 | `[部分]` 运行模式、待继续队列、计划步骤确认卡已有；无跨来源全局看板、无审批工作台聚合。 |
+
+**升级合同**
+
+1. 工作实录 04-06 注册进 flow registry。每阶段声明 `deliverablePath` 与必填段落。闸口卡在产物未观察或人工未批准时阻断下一棒。交接产物引用写入计划步骤记录。04 数据归因、05 BD 外呼、06 客服升级各自有 3 份交付物与 3 张闸口回执。
+2. 客服知识：新增 `.sage/knowledge/care/<topic>.md`，frontmatter 含 `question`、`scope`、`answer`、`confirmer`、`confirmedAt`、`expiresAt`。回复只生成草稿，必须带引用，不得自动外发。L1/L2/L3 升级路径固定；未知问题不编造并升级；越界拒答并路由；无跨客户知识泄露。
+3. 任务看板：只读合并 `plans.json`、待确认卡、行动项、失败 flow run。不新增写路径。审批动作跳回原计划步骤。“已处理”不把任务标记完成。
+4. IM 冻结。依赖 Identity/Policy Resolver 与 IM 连接器；不提前开发。
+
+**验收**
+
+- 测试工作区跑完 3 条故事，各产出 3 份交付物与 3 张闸口回执；缺产物时下一棒被阻断。
+- 已知问题有引用；未知问题不编造并升级；越界拒答并路由；无跨客户泄露；无自动外发。
+- 看板同屏出现三类来源；从看板批准后原步骤继续；“已处理”不改任务完成状态。
+
+### 11.13 块 B12：云运行时 A
+
+**回答的问题**：配置如何变成可复现的执行合同；线程与时间如何被约束。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
+| --- | --- | --- | --- |
+| CA-01 | 模板与不可变会话快照 | Agent 是模板；Session 创建时绑定版本；更新带 version；冲突 409 | `[部分]` `ExpertRecord` 有 `designStatus: design_only`；无 `presetVersion`、`archivedAt`、会话快照、OCC。 |
+| CA-02 | 复合有效配置 | Template 基线 + Identity 覆盖 + 业务空间隔离 | `[部分]` `input-selections.ts` 按事项/请求选择，最多 4 项；`/rules` 可注入规则。合成逻辑分散，无 resolver、优先级表、来源标注、`contextHash`。 |
+| CA-03 | Coordinator / Child Thread / Advisor | Coordinator 唯一；Child 独立模型/提示词/工具/MCP/Skill；Thread 独立历史；Advisor 只建议 | `[部分]` `/relay` 创建三棒计划；执行单会话串行，共享同一上下文；无子线程、逐线程事件、逐线程中断、Advisor。 |
+| CA-04 | 自然语言 Schedule | cron/once/interval；默认 Asia/Shanghai；interval ≥1 分钟；错误码；独立 Session | `[结构]` 自动化页只创建 `window.name` 草稿；无 `schedules.json`、无 tick、无 `nextTriggerAt`、无运行记录。 |
+
+**升级合同**
+
+1. `ExpertRecord` 增加 `presetVersion`（整数，从 1 开始）与 `archivedAt`。新增 `$SAGE_ROOT/experts/presets/<presetId>/v<N>.json` 只读快照。发送时把 `presetId + presetVersion + skills[]` 写入会话记录。编辑预设必须携带当前 `presetVersion`，不一致返回 `expert_preset_version_conflict`。
+2. 新增纯函数 `resolveEffectiveContext(input)`，输出 `sources[]`、`precedence[]`、`contextHash`。固定优先级：内置跨境红线 > 工作区规则 > 事项 > 专家预设 > Composer 临时选择 > 默认。会话记录写入 `contextHash` 与来源清单。UI 每个 chip 显示来源与版本。
+3. 线程：`matters/relay/<planId>/threads.json`。每棒独立消息历史、专家快照、工具策略、输出目录。上一棒交付物是下一棒唯一输入；协调者只读汇总；支持逐线程中断；重启后线程记录仍在。
+4. 调度：`automations/schedules.json` 与 `runs.json`；30 秒 tick；cron 5 字段、once、interval ≥1 分钟；默认 `Asia/Shanghai`；到点创建独立 run session，结果回写原会话；pause/resume/archive；未知结果不自动重跑。
+
+**验收**
+
+- 改预设后旧会话仍读旧快照；新会话读新版本；并发编辑被拒绝；重启后快照仍在。
+- 同一输入同一 hash；改规则后 hash 变化；回放能还原来源；两个事项的选择不串味。
+- 三棒各有 thread id、历史与状态；中断第 2 棒不影响第 1 棒；重启后线程记录仍在。
+- 重启保留 schedule；到点生成 run 且原会话收到结果；过去时间与低于 1 分钟被拒绝；归档后不再产生新 run。
+
+### 11.14 块 B13：云运行时 B
+
+**回答的问题**：验收如何独立；记忆如何版本化；权限与凭据如何不靠提示词。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
+| --- | --- | --- | --- |
+| CA-05 | Outcome 独立验收 | 评估线程只读 rubric 与证据；状态含 satisfied/max_iterations_reached/failed | `[部分]` `evaluateMatterOutcomeRubric` 只读文本；`/outcome` 未传 `artifactCount`/`planStepCount`；无 `matters/outcomes.json`、无独立评估者、无修订回路。 |
+| CA-06 | Memory Store | Store→Memory(path)→Version；sha256 并发；redact；会话绑定 | `[结构]` `knowledge-store.ts` 只有 bases index；`documentCount` 固定 0；笔记在 `window.name`；无条目文件、版本、sha256、redact。 |
+| CA-07 | Dream | 克隆源库；整理 Session 不列普通列表；工具白名单；单飞 409 | `[未通]` 无整理任务、候选副本、单飞约束。 |
+| CA-08 | 工具级三态权限 | 内置与 MCP 工具 allow/ask/deny；ask 暂停；deny 返回原因；pending 不自动超时 | `[部分]` `approvals.ts` 只支持一次性 `allowed-once`/`rejected`；等待是活 relay，不跨重启；无工具策略表、无 `evaluatedPermission`。 |
+| CA-09 | Vault | 凭据只写不读；绑定 MCP 服务器 URL；OAuth 刷新 | `[部分]` `instance-credential.ts` 只支持 `DEEPSEEK_API_KEY` 的 describe/set/unset；无 Vault、无 MCP OAuth、无作用域。 |
+| CA-10 | 消息渠道 | 渠道授权 + Identity fixed/pairing；停用身份停止新执行 | `[射程外]` 无 IM 渠道；移动端远控未通。 |
+
+**升级合同**
+
+1. `matters/outcomes.json`：记录 `outcomeId`、`matterRef`、`description`、`rubric`、`iteration`、`result`、`explanation`、`evidenceRefs[]`、`completedAt`。评估读取真实产物卡、修改稿 `basedVersion` + `receiptRef`、计划步骤数、确定性引擎表；不读执行者自述与完整对话。默认 `maxIterations=1`，支持一次 `needs_revision`。状态对齐 pending/running/evaluating/satisfied/max_iterations_reached/failed/interrupted。
+2. Memory entries：每个知识库新增 `entries/index.json` 与 `entries/<path>`。条目记录 `path`、`memoryId`、`sha256`、`version`、`updatedAt`、`metadata`。更新必须携带上次读取的 `contentSha256`，不一致返回 `memory_version_conflict`。版本追加到 `versions/<memoryId>/<n>.json`。redact 用墓碑替换内容并保留元数据。拒绝 `..` 与绝对路径。会话带入只注入有界摘要。
+3. Dream：手动触发；克隆源知识库到候选；`knowledge/dreams/<dreamId>.json` 记录状态；整理器工具白名单只允许读会话、读源库、写候选库；同一事项同时只允许一个活跃整理，重复返回 `dream_already_running`；结果以 diff 展示，人工接受后才合并。
+4. 工具策略：`policy/tool-policy.json`。默认读 allow、写/执行 ask、未知 ask、显式危险 deny。工具执行前在主进程评估，事件带 `evaluatedPermission`。待决动作写 `sessions/<id>/pending.json`，重启可恢复。deny 返回带原因的命名工具结果。策略变更只影响新调用。
+5. 凭据：把 credentials port 泛化为命名凭据，增加 `scope: model-route|mcp-server|instance` 与可选 `serverUrl`。存储保持 `credentials/credentials.v1`（0600）加 `.device-key`。API 只允许 describe/set/unset/rotate，永不 read。MCP 调用校验 `serverUrl` 匹配。日志统一脱敏。
+6. 渠道冻结。首个可用场景限定为“结果外发到飞书 webhook”的单向 sink；不接收上行执行；绑定固定到一个事项/工作区。
+
+**验收**
+
+- 删除产物后结果翻为 failed；补回执后 evidence 翻为 pass；聊天文本不能自证通过；评估记录重启后仍在；超过轮次返回 `max_iterations_reached`。
+- 拒绝 `..` 与绝对路径；陈旧 sha 被拒绝；redact 后内容不可读但版本行保留；重启后条目仍在；带出摘要不超过上限。
+- 源库不变；候选库含合并条目；并发整理被拒绝；拒绝后源库不变。
+- 写工具被拦；读工具放行；重启保留待决；拒绝带原因；策略变更不影响已开始 turn。
+- describe 不含值；URL 不匹配被拒；unset 后不可用；重启保留；UI 无明文。
+
+### 11.15 块 B14：企业治理
+
+**回答的问题**：阶段如何阻断；数字员工如何可委托；外部能力如何准入；管理动作如何追责；交付如何度量。
+
+| ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
+| --- | --- | --- | --- |
+| EN-01 | AI 原生产研工作流 | 四阶段、阶段门禁、知识供给带、质量进化带；执行与质检分离 | `[部分]` 四大算子、三步计划、Outcome Rubric、规则注入已有；无阶段门禁、无阻断、无执行/质检分离。 |
+| EN-02 | 数字员工 | 事件触发、一角色一责任、BIBLE、事实回写、技术幂等 + 业务幂等 | `[结构]` relay 是静态模板；无契约、无 wake、无 `ownerExpertId`、无幂等 marker。 |
+| EN-03 | QMind | Notebook、Raw Sources、引用回执、Source Refresh、个人/工作区作用域 | `[部分]` bases index 与 workspace scope 已有；笔记在 `window.name`；无 sources、引用、关系图、刷新。 |
+| EN-04 | MCP 访问控制 | 四入口、三模式、机器可判定规则、策略不可用 fail closed | `[部分]` connectors 读取与写盘、`mcpServers` JSON 导入、工具 Schema 注入已有；无访问模式、白名单、四入口统一校验。 |
+| EN-05 | 操作审计 | 管理事件 taxonomy；不记录内容；密钥只记状态；Admin 可见 | `[未通]` authority table、route matrix、receipts、run logs 分散存在；无 audit store、无 taxonomy、无页面、无导出。 |
+| EN-06 | 团队效率度量 | 口径契约、分母诚实、排除项、归因边界、角色可见范围 | `[未通]` 数据源已有；无 metrics store、无看板、无口径声明。 |
+
+**升级合同**
+
+1. 阶段门禁：新增 `stage-gates.ts`。三条 relay story 各 3 个 stage，共 9 个 gate。每个 stage 有入口条件、产物 schema、出口 gate、owner、人工闸口。新增 `POST /.sage/stage-gates/advance`。`edit-drafts.writeback` 前校验上游 gate；未过返回 `stage-gate-upstream-not-passed`。重试上限两轮，超限转人工；同一 Agent 不得写自己的 gate verdict。
+2. 数字员工：`experts/contracts.json` 存 53 位专家六段契约。只定义四类本地事件：`matter.activated`、`plan.step.failed`、`outcome.review_required`、`edit-draft.prepared`。`relayRunId = sha256(matterRef + stageId + inputVersion)`；计划步骤 receipt 写业务 marker，重复事件核验后 NOOP。角色权限：非 owner 不得写该 step verdict；Reviewer 不得改交付物；Tester 不得伪造 receipt；Release 不得替用户确认回写。未接自动唤醒时显示“手动触发是唯一 wake 源”。
+3. QMind：见 B08 的 notebook、citations、refresh。Repo Wiki 在 provider 未建立前保持 `[未通]`，不得用空列表冒充“无知识”。
+4. MCP 准入：`extensions/mcp-policy.json`，`{mode: allow-all|allowlist|deny-all, rules[]}`。单一判定函数 `admitMcpServer()` 在四个入口调用：配置保存、扩展启用、发送时工具注入、工具调用前。URL 仅接受绝对 https，拒绝 userinfo/query/fragment；通配只允许域名左侧 `*.` 或路径末尾 `*`；command 按 executable + args 精确匹配，仅允许参数末尾 `*`。策略缺失、读取失败或无缓存时，非内置一律 deny；内置豁免。UI 显示四态：组织已禁用、未获批准、配置无效、策略不可用。每次判定写审计事件。
+5. 审计：`audit/audit-log.jsonl`（0700 目录、0600 文件、append-only、单行 JSON）。Schema：`{eventId, actorRef, roleRef, at, objectType, objectRef, action, outcome, reasonCode, redactedFields[]}`。覆盖 `action-authority-table.ts` 的每一条管理 operation。显式不记录：Prompt、模型响应、代码与 Diff、文件内容、终端命令与输出、Agent 执行过程、MCP 工具参数、密钥明文。密钥只记 created/updated/deleted/revoked 与脱敏标识。新增“审计”页与 JSONL/CSV 导出。审计写入失败不阻断业务，但 UI 显示 `audit-write-failed` 并计数。
+6. 度量：`analytics/metrics.json` 只读投影，不复制事实源。六个指标：Outcome 通过率、人工闸口打回率、确定性核算覆盖率、修改稿回写成功率、专家接力交接次数、阶段平均耗时。每个指标定义 `{id, title, numerator, denominator, exclusions[], attribution, visibility}`；缺任一字段不得渲染。默认作用域为本人；工作区汇总需显式切换。样本不足只显示计数；估算值标 `estimated: true`。
+
+**验收**
+
+- 3×3 gate 全部可查询，不可跳过；重复事件 3 次只生成 1 条 receipt；未过 gate 的 writeback 返回 `stage-gate-upstream-not-passed`。
+- 53/53 专家契约非空；四类事件路由固定；跨重启 `relayRunId` 不变；越权写 verdict 返回具名拒绝码。
+- deny-all 阻断全部非内置；invalid config 被阻断；policy unavailable fail-closed；四入口 × 三模式矩阵由门禁覆盖。
+- 每个 authority operation 恰好一个 audit event；无 denylisted 字段；导出可重建一条完整责任链。
+- 每个指标分母非零且口径完整；无口径指标不渲染；样本不足只显示计数。
+
+### 11.16 五条跨境场景剧本（用户视角）
+
+#### 11.16.1 剧本 A：新品上架合规闭环
+
+1. 在事项中填五栏简报：目标站点、SKU、售价、采购、头程、箱规、合规边界、交付物、验收标准（Wave 21）。
+2. 生成 Spec 草案；逐段批注；接受规格（Wave 21）。
+3. 生成或手工编写计划；步骤带 `ownerExpertId`、交付物、人工闸口（Wave 21）。
+4. 派发第 1 步；Listing 文案先过 `/compliance`；`HIGH` 词禁止进入修改稿（当前 `/compliance` 是文本扫描；硬拦截在 Wave 22 的 Hook/策略）。
+5. 修改稿显示 Diff；按 `basedVersion` 回写；保存 `receiptRef`。
+6. 任务结束用 Outcome 5 项生成验收卡；阶段 gate 通过后才归档（Wave 23/24）。
+
+验收：0 高危词；修改稿有 `basedVersion` 与 `receiptRef`；Outcome 逐项通过；未过 gate 不能回写。
+
+#### 11.16.2 剧本 B：广告止损巡检
+
+1. 创建固定间隔 Loop：每日 09:00，`Asia/Shanghai`（Wave 23）。
+2. 读取广告报表，计算 ACOS 与保本 ROAS。
+3. 规则命中时生成止损建议卡，不自动改预算。
+4. 用户批准后才生成修改稿。
+5. 7 天到期自动停止；续跑需用户重建。
+6. 每次运行写 `runs.json`：计划时间、实际时间、结果、证据、错误码。
+
+验收：关闭应用 1 小时后重开能看到运行记录；到期后不再运行；无用户批准不产生预算写入。
+
+#### 11.16.3 剧本 C：供应商三专家接力
+
+1. 输入 `/relay 2`，创建“契约 → 通途 → 合账”三棒计划。
+2. 第 1 棒产出 `agt-015-supply-rfq-plan.csv`；闸口 1 选定 MOQ。
+3. 第 2 棒产出头程材积表；闸口 2 确认包装方案。
+4. 第 3 棒产出 `agt-042-finance-compliance-audit.md`；闸口 3 财务签核。
+5. 第 2 棒不合格可退回第 1 棒；缺产物时下一棒被阻断（Wave 24）。
+
+验收：3 个 thread id；3 张闸口回执；重启后不出现 running 幽灵成员；退回记录可审计。
+
+#### 11.16.4 剧本 D：市场进入调研
+
+1. 调用内置 Deep Research 工作流（Wave 24）。
+2. Scope 拆检索角度；Search 并行检索；Fetch 抓取；Verify 交叉验证；Synthesize 汇总。
+3. 报告分“已验证”“未验证”“开放问题”三区。
+4. 未验证结论不能进入主要发现。
+5. 导出 Markdown 与 CSV，含来源 URL 与检索日期。
+
+验收：无法验证的 claim 显示 unverified；验证失败的 claim 不进入主要发现；报告可离线打开。
+
+#### 11.16.5 剧本 E：多店铺治理与审计
+
+1. 每个店铺一个工作区；事项、计划、修改稿按工作区隔离。
+2. MCP 白名单按店铺与环境配置；生产店铺只允许批准的 endpoint 或 command（Wave 22）。
+3. 每个管理动作写审计事件；不记录 Listing 文案、供应商报价原文、Prompt、终端输出。
+4. 交付洞察显示 Outcome 通过率、闸口打回率、确定性核算覆盖率、回写成功率、接力次数、阶段耗时（Wave 24）。
+5. 导出审计 JSONL/CSV 与指标报告。
+
+验收：deny-all 阻断全部非内置；每个 authority operation 恰好一个 audit event；无 denylisted 字段；指标分母完整；无跨店铺数据泄漏。
+
+### 11.17 手册章节落位表（先定目录，再写代码）
+
+| 手册位置 | 新增或扩展 | 覆盖块 | 处理方式 |
+| --- | --- | --- | --- |
+| 第二部 2.8 | 工作方式与运行预算 | B01 | 新增；只写已接通方式 |
+| 第二部 2.9 | 目标、验收与恢复 | B02、B13 | 新增；先写边界，Wave 23 后写步骤 |
+| 第二部 2.10 | 定时与循环巡检 | B02、B12 | 新增；先写 `automation-service-unavailable` |
+| 第二部 2.11 | 任务简报与命令面板 | B01、B05 | 新增；固定样例值标“示例值” |
+| 第二部 2.12 | 规格驱动与计划草案 | B07 | 新增；只写 accepted 后路径 |
+| 第三部 3.4 | 专家团运行与交接卡 | B07、B12 | 扩展；53 位专家目录不重写 |
+| 第三部 3.5 | 三视角交付评审 | B08 | 新增；只写只读评审 |
+| 第四部 4.3 | 多专家接力 2.0 | B03、B09、B11 | 扩展；保留 01-03，新增 04-06 |
+| 第四部 4.4 | 跨会话交接边界 | B03 | 冻结；只写排除与入口条件 |
+| 第四部 4.5 | 任务看板与审批工作台 | B11 | 新增；只读聚合 |
+| 第五部 5.3 | 可复用工作流与 Deep Research | B03、B09 | 新增；先写模板契约，再写运行 |
+| 第五部 5.4 | ACP 集成 | B05 | 射程外；只写排除 |
+| 第五部 5.5 | 自定义命令与深链 | B05 | 新增；先写内置命令边界 |
+| 第六部 6.4 | 记忆三层 | B04、B08、B13 | 扩展；删除/编辑/注入写清 |
+| 第六部 6.5 | 回退与检查点 | B04 | 新增；排除手工与外部修改 |
+| 第六部 6.6 | 钩子与工具策略 | B04、B13 | 扩展；硬拦截与 exit 2 |
+| 第六部 6.7 | 凭据与 MCP 准入 | B13、B14 | 新增；只写 describe，不写 read |
+| 第六部 6.8 | 操作审计 | B14 | 新增；管理事件与不记录清单 |
+| 第六部 6.9 | 交付洞察与团队度量 | B05、B14 | 新增；口径、分母、样本量 |
+| 第十一部 | 五层十四块架构与 L0 台账 | 全部 | 本部分 |
+| 第十二部 | 四轮复盘与 Wave 20～24 | 全部 | 本部分 |
+
+不重编号。新节只追加到各部末尾。第七部 58 页矩阵与第八部 Sprint 1～4 保留为历史。
+
+### 11.18 不照搬与冻结清单（防止返工）
+
+1. 不照搬 Qoder 的七种工作方式命名。Sage 只暴露已接通或可验收的方式。
+2. 不照搬 Goal 的模型自证完成。Sage 必须接 Outcome 或确定性引擎。
+3. 不照搬无限 teammate。v1 只做 2～4 名成员的事项内接力。
+4. 不照搬 CLI 的 TUI 多面板。Sage 用事项、任务清单与交接卡表达。
+5. 不照搬 ACP bypass 权限。v1 不进入用户手册。
+6. 不把 Cross-session beta 写成可用。它只在 macOS/Linux Unix socket 上成立，且发送方身份未验证。
+7. 不把 Workflow 脚本写成拥有副作用权限。脚本只能编排子 Agent。
+8. 不把项目说明当强制策略。硬约束放权限或 Hooks。
+9. 不重建已下线的 Quest 视窗；不实现平铺多事项窗格与 Fork。
+10. 不做云端多租户、SSO、SAML、席位、订阅与计费。Sage 是本机单用户桌面。
+11. 不做 IM 扫码绑定、pairing code、钉钉/企微/个人微信接入。
+12. 不做内容级审计。只记管理事件。
+13. 不做第三方代码 AI 占比。只度量跨境交付。
+14. 不为了“看起来完成”把 `[结构]` 写成 `[可用]`。
+
+### 11.19 本部分验收清单
+
+- [ ] 57 篇文档全部映射到 56 项机制；14 块无孤儿机制。
+- [ ] 每项机制只有一个状态、一个唯一事实家、一个目标波次。
+- [ ] 状态统计 2 + 20 + 13 + 18 + 3 = 56；波次统计 0 + 14 + 10 + 7 + 15 + 10 = 56。
+- [ ] 每个 `[可用]` 机制有端到端路径、`$SAGE_ROOT` 落盘、自动化测试、真实证据；缺一降级。
+- [ ] 第九部、第十部、第十一部、第十二部无互相矛盾的完成声明。
+- [ ] 58 页与 57 篇两套计数分开；无合并宣称。
+- [ ] 新增 `/.sage/*` route 已按五触点登记：`route-skeleton.ts` 常量、`route-authority-matrix.json`、防火墙枚举、validator、`sage-route-authority` 门禁。
+- [ ] 每个新存储有 0700/0600 原子写、跨重启测试、路径穿越测试、并发测试。
+- [ ] `docs-link-integrity` 绿；所有相对链接可达。
+- [ ] Wave 21～24 没有被写成“已完成”；未运行项写“未运行”。
+
+### 11.20 维护规则
+
+1. 状态只在 §11.1 改。块章节与 L1 章节只引用状态，不另立状态。
+2. 机制细节只写在对应块。其他位置留相对链接。
+3. Qoder 原文更新时，先改 §11.0.2 来源表，再改受影响机制。
+4. 新增机制必须同时给出第一性原理、Sage 映射、当前状态、升级合同、负向验收。
+5. 每个 Wave 同时更新代码、测试、ADR 与 L0。L1 只在状态晋升时更新。
+6. 禁止用文档计数当测试证据。以 `pnpm run gate`、`pnpm run gate:full`、定向 spec、真机输出为准。
+7. 不新增平行手册文件。本部分写进现有总纲。
+8. 同一能力不得出现第二个 store、第二套路由、第二套状态词。
+
+## 第十二部：四轮会话复盘与 Wave 20～24 零返工执行计划
+
+> 本部分把 D1～D35 分成四轮复盘，给出四个可复用模式，并把第十一部的 56 项机制排进 Wave 20～24。
+> 第九部的“前三轮”是 D1～D32 的历史写法。本部分把 D33～D35 记为第四轮，不改写第九部历史。
+> Wave 20 只改文档与门禁。Wave 21～24 是产品代码波次。两段打包门分开：门 A 在 Wave 20 后，门 B 在 Wave 24 后。
+
+### 12.1 四轮会话复盘（D1～D35）
+
+| 轮次 | 决策范围 | 成功公式 | 复发故障 | 本轮继承 |
+| --- | --- | --- | --- | --- |
+| 第一轮：五代纸老虎清零 | D1～D25 | Surface → Persistence → Bridge → Guard → AST Census；每代只关闭更深一层接缝 | 界面可见被当成能力可用；单层 AST 假绿；内存态重启丢失；桥接层流式帧失配 | 四段式证据闭环；`action-authority-table`；`route-authority-matrix`；`paper-tiger-census.spec.ts` |
+| 第二轮：垂类纵深 | D26～D29 | 确定性算子 → 专家交付物 → 模块加固 → 闭环 UI | 静态 persona 没有可执行交付链；正则误触发；参数缺失时无引导 | 四大算子；53 专家三步计划；工具结果表；MCP Schema 注入 |
+| 第三轮：视口与手册驱动 | D30～D32 | CSS token → 容器防溢出 → 视口断点 → 交互闭合；L0 台账 → L1 手册 → L2 Sprint | 样式规则存在不等于视觉验收；手册状态可能领先代码 | `styles.ts`；宽屏/衬线；四参数核算栏；`/compliance`；三层文档模型 |
+| 第四轮：打包与运行时边界 | D33～D35 | 打包五步链 + DMG-06；接力/Outcome/提示词/规则四条运行时链 | 旧 DMG hash 被当当前证据；Outcome 文本预检被当产物验收；知识笔记被当持久化 | `CROSS_BORDER_RELAY_STORIES`；`/relay`；`/outcome`；`/optimize`；`/rules`；53 页 v3 淘金 |
+
+**四轮共同的成功顺序**：
+
+1. 先定机制，再改 UI。
+2. 先接受保护准入，再写业务数据。
+3. 先做 0700/0600 原子落盘，再做投影回读。
+4. 先写测试，再写手册。
+5. 先跑门禁与真机，再打包。
+6. 失败时先按首个异常节点定位。
+
+**四轮共同的教训**：
+
+1. “写了”不等于“跑到了”。知识笔记可添加但重启丢失；自动化草稿可创建但不会定时运行。
+2. “知道”没有变成“拦住”。Outcome 用正则自检，删除产物仍可能 PASS。
+3. 文档会漂移。Wave 16/17 的 `ownerExpertId`、`outcomes.json`、知识笔记落盘在 HEAD 不存在。
+4. 打包证据会过期。旧 SHA 与 `passed: true` 不能当当前证据。
+
+### 12.2 四个可复用模式
+
+| 模式 | 结构公式 | 证据锚点 | 可复用资产 | 边界 |
+| --- | --- | --- | --- | --- |
+| P1 五代纸老虎清零 | Surface → Persistence → Bridge → Guard → AST Census | D1～D25；bypass 8→0；protected 路由 39；persistence 12/12；AST census 7 项探针 | authority table、route matrix、`sage-route-authority`、`paper-tiger-census.spec.ts` | 只能证明已知路径不假；不能证明未知路径不存在。MECE 清单必须随新路由增长。 |
+| P2 垂类纵深 | 确定性算子 → 专家交付物 → 模块加固 → 闭环 UI | D26～D29；4 算子；53 专家三步计划；0 误触发约束 | `overseas-commerce-engine.ts`、`expert-skill-bundles.ts`、`EXPERT_PRESET_BUNDLES` | 算子确定，但触发仍靠正则；参数缺失时不产出表格是正确行为，但没有引导。 |
+| P3 视口与微交互闭环 | CSS token → 容器防溢出 → 视口断点 → 交互闭合 | D30；preview-open composer、tool-result-table-wrap、compact density、wide/serif | `styles.ts`、浏览器验收脚本 | CSS 规则存在不等于视觉验收。必须真实视口截图与零溢出断言。 |
+| P4 手册驱动闭环 | L0 台账 → L1 手册 → L2 Sprint → 代码零漂移 | D31～D35；Sprint 1-3；Wave 14-19；每波附 ADR 与 Note | 三层文档模型、五态图例、58 页矩阵、v3 57 篇层 | 手册状态可能领先代码。每次先跑代码证据，再改状态。 |
+
+### 12.3 四模式 × 十四块矩阵
+
+> 主 = 主交付模式；验 = 验收模式；辅 = 辅助；— = 不适用。
+
+| 块 | P1 五代清零 | P2 垂类纵深 | P3 视口闭环 | P4 手册驱动 |
+| --- | --- | --- | --- | --- |
+| B01 执行内核与工作方式 | 验 | 主 | 辅 | 辅 |
+| B02 自主收敛与时间契约 | 验 | 主 | — | 辅 |
+| B03 多智能体与编排 | 主 | 辅 | — | 验 |
+| B04 记忆、回退与策略闸口 | 主 | 辅 | — | 验 |
+| B05 命令面、洞察与协议边界 | 主 | — | 验 | 辅 |
+| B06 可靠性审计与工作台 | 主 | 辅 | 辅 | 验 |
+| B07 规格、目标、规划与专家团 | 辅 | 主 | — | 验 |
+| B08 评审与知识引擎 | 验 | 主 | 辅 | 辅 |
+| B09 流程契约与运行记录 | 验 | 主 | — | 辅 |
+| B10 学习、分身与调度 | 验 | 主 | — | 辅 |
+| B11 通道、客服与待办 | 验 | 辅 | 辅 | 主 |
+| B12 云运行时 A | 主 | 辅 | — | 验 |
+| B13 云运行时 B | 主 | 验 | — | 辅 |
+| B14 企业治理 | 验 | 辅 | 辅 | 主 |
+
+### 12.4 组合公式
+
+1. 每一波由一个模式主导交付，另一个模式负责验收。
+2. 主交付模式决定代码结构，验收模式决定门禁与证据。
+3. 任何一波不得同时引入两个新模式。新模式必须先在一波内证明可复用。
+4. 每一波结束必须更新 L0 台账，再更新 L1 正文。
+5. 若一个机制无法归入任何模式，停止并重新界定范围；不得用“顺手加功能”推进。
+
+### 12.5 Wave 20～24 执行计划
+
+#### 12.5.1 Wave 20：文档零漂移与 L0 台账冻结（本次打包前唯一交付）
+
+**目标**：先把手册与代码对齐，再开发。本波不改产品代码。
+
+**机制范围**：无。只建立 §11.1 台账，纠正第九部/第十部/第七部的漂移。
+
+**交付**
+
+1. 追加第十一部与第十二部。
+2. 应用 §12.6 的全部替换：引言语、第七部矩阵状态、第九部 §9.2/§9.3/§9.4、第十部 Wave 14～19 行。
+3. 新增 `scripts/gates/sage-manual-storage-claims.mjs` 与测试。规则：同一行同时出现 `[可用]` 与 `$SAGE_ROOT/<path>` 时，该 path 必须在 `apps/sage-shell/src` 有读写证据；否则判红。`[结构]`/`[未通]` 行不参与。
+4. 新增 ADR-0429 D36 与 Note：`docs/notes/implemented/product/2026-11-02-five-layer-fourteen-block-manual-upgrade.md`。Note 必备 `## Problem`、`## Decision`、`## Alternatives considered`、`## Consequences`。
+5. 更新手册 frontmatter 的 `updated`（同日可不变）。不改 `status: stable`。
+
+**目标文件**
+
+- `docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md`
+- `scripts/gates/sage-manual-storage-claims.mjs`
+- `scripts/gates/sage-manual-storage-claims.test.mjs`
+- `scripts/gate.mjs` 或门禁注册文件
+- `docs/adr/ADR-0429.md`
+- `docs/notes/implemented/product/2026-11-02-five-layer-fourteen-block-manual-upgrade.md`
+
+**验证**
+
+1. `pnpm run gate`：51/51 通过。新增门禁后计数变为 52，输出必须显示新计数。
+2. `node --test scripts/gates/sage-manual-storage-claims.test.mjs`：红/绿 fixture 都通过。红例：`[可用] $SAGE_ROOT/matters/goals.json` 在代码无证据；绿例：`[可用] $SAGE_ROOT/knowledge/bases/index.json` 有代码证据；`[未通] $SAGE_ROOT/matters/goals.json` 不判红。
+3. `pnpm run gate:full` 在打包前运行。
+4. `git diff --check`。
+5. `docs-link-integrity` 通过。
+6. `grep` 复核：`ownerExpertId`、`outcomes.json`、`goals.json`、`schedules.json`、`briefs.json`、`maxTurns`、`hooks.json`、`rewind` 在 `apps/sage-shell/src` 的命中数与 §11.1 边界一致。
+
+**状态迁移**：无。本波只把台账写成当前真相。
+
+**回滚**：回退手册、门禁与 Note。无产品数据变更。
+
+**不进入本波**：任何新 store、新 route、新 UI、产品代码。
+
+**打包关系**：门 A。当前 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` 的 manifest SHA-256 为 `694585bf09e9dfd0001ff3d88501d887668f4f96247f1aec5ce956ce723deb8a`，mtime 2026-11-02 16:17，早于 Wave 19 提交（16:47/16:48），不包含 Wave 19。门 A 必须重跑五步链，更新手册中的 SHA 与 `accept-dmg.mjs` 输出。
+
+#### 12.5.2 Wave 21：只读真相面与执行合同
+
+**目标**：先给用户一个可审计的只读面，再把执行前的契约固定下来。
+
+**机制范围**：EX-01、EX-02、EX-03、EX-04、EX-17、UG-01、UG-02、UG-03、UG-06、UG-11、QW-01、QW-10、CA-01、CA-02。共 14 项。
+
+**分两段合并**
+
+- **21A 只读面**：UG-01、UG-02、QW-10。新增 `harness-audit.ts` 与 `GET /.sage/harness/audit`；事项看板复用现有 `matters` 投影，不新增 store；任务看板复用 plans/action items/pending，不新增 route。
+- **21B 执行合同**：EX-01/02/03/04、EX-17、UG-03、UG-06、UG-11、QW-01、CA-01、CA-02。新增简报、工作方式、PlanStep 可选字段、Spec 存储与接受闸门、只读计划草案、专家 preset 快照、有效配置 resolver、命令注册表。
+
+**交付**
+
+1. `harness-audit.ts` 12 项只读检查；输出 `PASS/WARN/FAIL` + `evidenceRef` + 下一步；同一输入两次结果一致。
+2. `sessions/briefs.json`（0600，原子写）；五栏简报卡；缺少验收标准黄色提示。
+3. `sessions/modes.json`；只暴露即时/计划/目标；定时置灰并显示 `automation-service-unavailable`。
+4. `PlanStep` 可选字段 `ownerExpertId/deliverablePath/stageId/gate/failurePolicy`；旧 plans 兼容。
+5. `matters/specs.json` + `/.sage/specs` create/update/annotate/accept/read；只有 accepted 可生成计划。
+6. 只读计划草案 `{goal,constraints,steps,predictedFiles,risks,acceptance}`；草案不派发。
+7. `ExpertRecord.presetVersion/archivedAt` + `experts/presets/<presetId>/v<N>.json`；版本冲突码。
+8. `resolveEffectiveContext` + `contextHash`；固定优先级；chip 显示来源。
+9. 命令注册表 + `/` 菜单 + `/help` + 参数校验；固定样例值标“示例值”。
+10. 新增 route 按五触点登记：route-skeleton 常量、matrix、防火墙枚举、validator、`sage-route-authority`。
+
+**目标文件**
+
+- `apps/sage-shell/src/main/harness-audit.ts`
+- `apps/sage-shell/src/main/plans.ts`
+- `apps/sage-shell/src/main/specs-store.ts`
+- `apps/sage-shell/src/main/commands-store.ts`
+- `apps/sage-shell/src/main/input-selections.ts`
+- `apps/sage-shell/src/product/app/desktop/page.tsx`
+- `apps/sage-shell/src/product/app/desktop/composer-context-extras.tsx`
+- `apps/sage-shell/src/appservice/route-skeleton.ts`
+- `apps/sage-shell/src/appservice/route-authority-matrix.json`
+- `apps/sage-shell/src/main/action-authority-table.ts`
+- `apps/sage-shell/test/harness-audit.spec.ts`、`briefs.spec.ts`、`modes.spec.ts`、`plans.spec.ts`、`specs.spec.ts`、`preset-snapshot.spec.ts`、`effective-context.spec.ts`、`command-registry.spec.ts`
+
+**验证**
+
+- 审计：缺工作区 FAIL；无计划 WARN；同一输入两次一致；审计前后哈希不变。
+- 简报：跨重启保留；缺验收标准黄色；结果卡逐项通过/失败。
+- 工作方式：只显示三种；定时显示原因码；Goal 不出现自主执行。
+- Plan：旧 plans 可读；带 owner/gate 的新 plans 跨重启保留；Plan 写拦截负向测试或状态保持 `[部分]`。
+- Spec：未接受不能派发；批注持久化；修订新 version；起草前后工作区哈希不变。
+- Preset：旧会话旧快照；并发编辑 `expert_preset_version_conflict`；新会话新版本。
+- Context：同一输入同一 hash；改规则 hash 变化；来源可回放。
+- 命令：菜单=help；未知命令按文本发送；禁用显示原因；无 shell。
+- `pnpm run gate` 绿；新路由 `sage-route-authority` 通过。
+
+**状态迁移**：EX-01 保持 `[可用]`；EX-02、EX-03、EX-17、UG-02、UG-11、QW-01、CA-01、CA-02 从 `[部分]` 升 `[可用]`；UG-01 从 `[未通]` 升 `[可用]`；UG-03、UG-06、QW-10 从 `[结构]`/`[部分]` 升 `[可用]`；EX-04 保持 `[可用]`。
+
+**回滚**：PlanStep 新字段可选；preset 快照只读；命令注册表回退内置；Spec 未接受不派发；审计接口只读，删除 route 即回退。
+
+**不进入本波**：Goal 循环、Loop 调度、记忆写入、Hooks、审计、度量。
+
+**打包关系**：门 A 之后，不进入本次 DMG。
+
+#### 12.5.3 Wave 22：信任合同
+
+**目标**：在开放自主执行前，先把记忆、知识、策略、凭据、MCP 的边界装好。
+
+**机制范围**：EX-14、EX-16、UG-08、UG-09、UG-10、CA-06、CA-08、CA-09、EN-03、EN-04。共 10 项。
+
+**交付**
+
+1. `memory/{global.jsonl, projects/<workspaceId>.jsonl, matters/<matterRef>.jsonl}`；字段与注入预算；显式保存/编辑/删除。
+2. `knowledge/bases/<baseId>/notebook.json`：sources/notes/edges；`POST /.sage/knowledge/query` 返回 citations；无 citation 拒绝。
+3. `knowledge/cards/<baseId>/<cardId>.md` + `card.json`；导出 `.sage/knowledge/<lang>/`；来源版本变化 stale。
+4. `knowledge/bases/<baseId>/entries/`：path、sha256、version、redact；更新 CAS。
+5. `policy/tool-policy.json`；默认读 allow、写/执行 ask、未知 ask、危险 deny；`pending.json` 跨重启。
+6. `hooks.json` + `<workspace>/.sage/hooks.json`；command/http/prompt/agent；exit 2 阻塞；超时失败。
+7. 命名凭据 scope + `serverUrl`；describe/set/unset/rotate；永不 read。
+8. `extensions/mcp-policy.json` 三模式；`admitMcpServer()` 四入口；fail closed；四态 UI。
+9. QMind notebook 与引用回执；Repo Wiki 保持 `[未通]`，不得空列表冒充。
+
+**目标文件**
+
+- `apps/sage-shell/src/main/memory-store.ts`
+- `apps/sage-shell/src/main/knowledge-store.ts`
+- `apps/sage-shell/src/main/tool-policy.ts`
+- `apps/sage-shell/src/main/hooks.ts`
+- `apps/sage-shell/src/main/instance-credential.ts`
+- `apps/sage-shell/src/main/extensions.ts`
+- `apps/sage-shell/src/product/app/desktop/observed-pages.tsx`
+- `apps/sage-shell/src/product/app/desktop/mcp-form.tsx`
+- `apps/sage-shell/src/appservice/route-skeleton.ts`
+- `apps/sage-shell/src/appservice/route-authority-matrix.json`
+- `apps/sage-shell/src/main/action-authority-table.ts`
+- 对应 spec 文件
+
+**验证**
+
+- 记忆：删除后不再注入；跨工作区隔离；预算上限；密钥/凭据拒绝；重启保留。
+- 知识：重启 notes 保留；无引用 query 拒绝；刷新产生新 version；过期 stale；卡片导入只替换对应语言目录；非法卡片拒绝。
+- 策略：写工具被拦、读工具放行；重启保留待决；拒绝带原因；Hook exit 2 阻塞；超时失败；策略变更不影响已开始 turn。
+- 凭据：describe 不含值；URL 不匹配拒绝；unset 后不可用；UI 无明文。
+- MCP：deny-all 阻断非内置；invalid config 阻断；policy unavailable fail-closed；四入口 × 三模式矩阵通过。
+- `pnpm run gate` 绿。
+
+**状态迁移**：EX-14、EX-16、UG-10、CA-06、CA-08、CA-09、EN-03、EN-04 从 `[部分]`/`[结构]` 升 `[可用]`；UG-08、UG-09 从 `[未通]` 升 `[可用]`。
+
+**回滚**：memory 文件可删除；notebook 读取失败回退 index 只读并显示 `knowledge-notebook-degraded`；tool policy 缺失时非内置 deny，内置豁免；MCP 策略缺失时显示 `[结构]` 与风险提示；凭据保留旧 `DEEPSEEK_API_KEY` 路径。
+
+**不进入本波**：Goal、Loop、Outcome 证据、审计、度量、Dream。
+
+**打包关系**：门 A 之后，不进入本次 DMG。
+
+#### 12.5.4 Wave 23：验收与自主收敛
+
+**目标**：先有独立验收器，再有自主循环；先有预算与到期，再有定时运行。
+
+**机制范围**：EX-05、EX-06、EX-07、EX-15、UG-04、CA-04、CA-05。共 7 项。
+
+**交付**
+
+1. `matters/outcomes.json` + `outcomes-store.ts`；独立评估器读取产物卡、`basedVersion`、`receiptRef`、计划步骤、确定性引擎表；`maxIterations=1`；一次修订回路；状态对齐。
+2. `matters/goals.json` + `goal-runner.ts`；`maxRounds` 默认 5、上限 10；`verifier`；崩溃转 paused；重启不自动跑；增加预算才加 100 轮。
+3. `automations/schedules.json` + `automations/runs.json` + `schedule-runner.ts`；30 秒 tick；cron/once/interval；7 天过期；立即执行一次；next 3 次；pause/resume/archive；具名错误码。
+4. `sessions/<id>/checkpoints/` + `checkpoints.ts`；每条用户消息检查点；只记录 Sage 文件工具编辑；预览 `N files (+X -Y)`；三种恢复范围；排除手工/Excel/ERP/Shell。
+5. `/outcome` 升级为读取真实证据；文本预检保留为快速提示，不再单独构成 PASS。
+6. `edit-drafts.writeback` 前读取上游 gate；未过返回 `stage-gate-upstream-not-passed`。
+
+**目标文件**
+
+- `apps/sage-shell/src/main/outcomes-store.ts`
+- `apps/sage-shell/src/main/goal-runner.ts`
+- `apps/sage-shell/src/main/schedule-runner.ts`
+- `apps/sage-shell/src/main/checkpoints.ts`
+- `apps/sage-shell/src/main/plans.ts`
+- `apps/sage-shell/src/main/edit-drafts.ts`
+- `apps/sage-shell/src/product/app/desktop/page.tsx`
+- `apps/sage-shell/src/appservice/route-skeleton.ts`
+- `apps/sage-shell/src/appservice/route-authority-matrix.json`
+- `apps/sage-shell/src/main/action-authority-table.ts`
+- 对应 spec 文件
+
+**验证**
+
+- Outcome：删除产物翻 failed；补回执翻 pass；聊天文本不能自证；超过轮次 `max_iterations_reached`；重启记录仍在。
+- Goal：杀进程后 `turnsUsed` 保留且 paused，无用户操作不产生新工具调用；连续 3 次验收失败 paused；模型文本不能覆盖验收器。
+- Loop：关闭应用 1 小时后重开有 run；到期停止；重复启动不重复运行；过去时间与 <1 分钟拒绝；未知结果不自动重跑。
+- Rewind：回退第 1 条消息同时还原对话与文件；手工编辑不被还原且有标注；不自动回退；跨会话不在射程。
+- `pnpm run gate` 绿。
+
+**状态迁移**：EX-05、EX-07、UG-04、CA-04 从 `[结构]` 升 `[可用]`；EX-06、EX-15 从 `[未通]` 升 `[可用]`；CA-05 从 `[部分]` 升 `[可用]`。
+
+**回滚**：goals paused；schedules archive；outcomes append-only，可删记录；checkpoints 可删；Goal runner 关闭后回到人工循环。
+
+**不进入本波**：动态 Loop、跨会话、通用 Teams。
+
+**打包关系**：门 A 之后，不进入本次 DMG。
+
+#### 12.5.5 Wave 24：编排、治理与交付收口
+
+**目标**：把接力、流程、评审、数字员工、审计、度量一次收口；最后才允许宣称“体系化完成”。
+
+**机制范围**：EX-09、EX-11、EX-12、EX-18、UG-05、UG-07、QW-02、QW-03、QW-09、CA-03、CA-07、EN-01、EN-02、EN-05、EN-06。共 15 项。
+
+**分两段合并**
+
+- **24A 编排**：EX-09、EX-11、EX-12、UG-05、UG-07、QW-02、QW-03、QW-09、CA-03。接力线程、阶段门禁、flow registry、flow-runs、故事 04-06、三视角评审、Deep Research 五阶段。
+- **24B 治理**：EX-18、CA-07、EN-01、EN-02、EN-05、EN-06。数字员工契约、Dream、审计、度量、Insights、最终手册收口。
+
+**交付**
+
+1. `matters/team-runs.json` + `matters/relay/<planId>/threads.json`；2～4 成员；逐线程历史/状态/中断；重启无幽灵。
+2. `stage-gates.ts`；3 条 relay story × 3 stage = 9 gate；`POST /.sage/stage-gates/advance`；writeback 前置校验；重试上限 2；同一 Agent 不能写自己的 verdict。
+3. `cross-border-flow-templates.ts`；七要素；`/flow <id>`；输入校验；未知 flow 拒绝。
+4. `matters/flow-runs.json`；六层事实；`completed-with-failures`；`/flow-runs` 只读。
+5. 工作实录 04-06 注册；3 份交付物 + 3 张闸口回执；缺产物阻断。
+6. `matters/reviews.json` + `review-runner.ts`；三视角；证据门槛；`missingDimensions`；只读；stale。
+7. `experts/contracts.json` 53 份六段契约；四类本地事件；`relayRunId`；角色权限；手动触发唯一 wake 源。
+8. `knowledge/dreams/<dreamId>.json`；手动触发；克隆；工具白名单；单飞；diff 后人工合并。
+9. `audit/audit-log.jsonl`；taxonomy；不记录清单；密钥只记状态；审计页/导出；`audit-write-failed`。
+10. `analytics/metrics.json`；六指标；分母/排除项/归因/可见范围；小样本计数；`estimated` 标记。
+11. Insights 报告；HTML 导出；默认不上传。
+12. 手册 L1 章节按 §11.17 落位；L0 状态更新；全量 DMG 门 B。
+
+**目标文件**
+
+- `apps/sage-shell/src/main/relay-threads.ts`
+- `apps/sage-shell/src/main/stage-gates.ts`
+- `apps/sage-shell/src/main/flow-registry.ts`
+- `apps/sage-shell/src/main/flow-runs.ts`
+- `apps/sage-shell/src/main/review-runner.ts`
+- `apps/sage-shell/src/main/expert-wake.ts`
+- `apps/sage-shell/src/main/dream-store.ts`
+- `apps/sage-shell/src/main/audit-log.ts`
+- `apps/sage-shell/src/main/metrics.ts`
+- `apps/sage-shell/src/product/app/desktop/page.tsx`
+- `apps/sage-shell/src/product/app/desktop/experts.tsx`
+- `apps/sage-shell/src/appservice/route-skeleton.ts`
+- `apps/sage-shell/src/appservice/route-authority-matrix.json`
+- `apps/sage-shell/src/main/action-authority-table.ts`
+- 对应 spec 文件
+
+**验证**
+
+- 9 gate 全部可查询，不可跳过；重复事件 3 次只生成 1 条 receipt；未过 gate 的 writeback 拒绝。
+- `require('fs')` 在 workflow 加载时拒绝；4 阶段流程后台运行且主会话可用；跳过/重试可审计。
+- 3 条故事各产出 3 份交付物与 3 张闸口回执；缺产物阻断。
+- 评审零证据发现；单维度异常仍出部分报告；源变化 stale。
+- 53/53 契约非空；越权 verdict 拒绝；重启 `relayRunId` 不变。
+- 审计每个 authority operation 恰好一个 eventId；无 denylisted 字段；导出可重建责任链。
+- 指标分母非零且口径完整；无口径不渲染；样本不足只显示计数。
+- `pnpm run gate` 与 `pnpm run gate:full` 绿。
+- 门 B：五步链 + `accept-dmg.mjs` + DMG-06，`passed: true` 才能更新手册。
+
+**状态迁移**：EX-09 从 `[未通]` 升 `[部分]`（仅 2～4 人顺序接力）；EX-11、QW-03、UG-05、CA-03 从 `[部分]` 升 `[可用]`；EX-12、QW-02、QW-09、EN-02 从 `[结构]` 升 `[可用]`；EX-18、UG-07、CA-07、EN-05、EN-06 从 `[未通]` 升 `[可用]`；EN-01 从 `[部分]` 升 `[可用]`。
+
+**回滚**：flow registry 可停用；team runs 可归档；audit 写入失败不阻断业务；metrics 失败显示 `metrics-unavailable` 不显示 0；Dream 只写候选库，拒绝即源库不变。
+
+**不进入本波**：动态 Loop、跨会话、IM、录制学习、个人分身、管家、客服、ACP、Deeplinks、通用 Agent Teams。
+
+**打包关系**：门 B。全量 DMG 重签与 DMG-06。Developer ID、公证、自动更新不进入本波；需要用户提供凭据后另开任务。
+
+### 12.6 零漂移替换清单（应用顺序）
+
+#### 12.6.1 应用顺序
+
+1. 替换引言语（§12.6.2）。
+2. 替换第七部矩阵的状态单元格（§12.6.3）。
+3. 替换第九部 §9.2 第 6 步、§9.3 标题、§9.4 标题（§12.6.4）。
+4. 替换第十部 Wave 14～19 六行，并合并被空行拆开的表（§12.6.5）。
+5. 追加第十一部与第十二部。
+6. 运行 `pnpm run gate`、`node --test scripts/gates/sage-manual-storage-claims.test.mjs`、`pnpm run gate:full`、`docs-link-integrity`、`git diff --check`。
+
+#### 12.6.2 引言语替换
+
+定位串：`本文档基于对 https://docs.qoder.cn/llms.txt（全站 666 篇文档索引，其中 58 篇 New Qoder 桌面智能工作台原生 .md 文档）的 1:1 逐页淘金挖掘...`
+
+替换为：
+
+> 本文档基于 `https://docs.qoder.cn/llms.txt` 的两轮淘金：第一轮 58 篇 New Qoder 桌面工作台原生 `.md` 文档（第七部矩阵）；第二轮 v3 五层 57 篇文档（第十一部）。两轮计数不合并。结合 `Sage.app` 的 53 位跨境电商专家 Preset、四大确定性核算合规引擎、202 项垂类技能 SOP 与修改稿版本锁回写，建立第 0 部 + 第一至第十部既有体系、第十一至第十二部五层十四块层与 Wave 20～24 零返工执行计划。
+
+#### 12.6.3 第七部矩阵状态替换
+
+| 行 | 现状态 | 替换为 |
+| --- | --- | --- |
+| C17～C20 | `[可用/部分]` | `[部分/结构]`；追加 `（context-compaction 见 EX-14 [未通]；语音设置另计）` |
+| C21～C24 | `[部分/结构]` | 保持 `[部分/结构]`；追加 `（知识笔记在 window.name；卡片/长期记忆 [未通]/[结构]，见 B08）` |
+| C30～C37 | `[可用/部分]` | `[部分/结构]`；追加 `（hooks、custom-agents、teams 未接运行时，见 B04/B03）` |
+| E01～E13 | `[射程外/结构]` | `[射程外]`；追加 `（better-harness 不在本行，单独登记为 UG-01 [未通]，见 B06）` |
+
+#### 12.6.4 第九部三处替换
+
+**§9.2 第 6 步**
+
+定位串：`将确认有效的合规词表、供应商核价基准存入 知识中心，在下次会话中一键带入复用。`
+
+替换为：
+
+> 将确认有效的合规词表、供应商核价基准记录到 `知识中心` 笔记。当前笔记保存在本机窗口容器（`window.name`），关闭应用后不保留；`带入会话` 只插入知识库名称、路径与笔记文本标签，不读取知识库文件。跨重启持久化在 Wave 22 的 notebook 条目落盘后可用。
+
+**§9.3 标题**
+
+定位串：`### 9.3 工作实录（Work Stories）：三大跨境电商多专家接力实战脚本 [可用]`
+
+替换为：
+
+> `### 9.3 工作实录（Work Stories）：三大跨境电商多专家接力实战脚本 [部分]`
+>
+> 三条脚本与 `/relay` 计划创建可用。`PlanStep` 尚无结构化 `ownerExpertId`、交接卡与阻塞退回，执行仍是单会话串行。状态以 §11.1 的 EX-09/EX-11/QW-09 为准。
+
+**§9.4 标题**
+
+定位串：`### 9.4 Outcome 交付验收标准库（5 类确定性 Rubric 与 4 层证据纪律） [可用]`
+
+替换为：
+
+> `### 9.4 Outcome 交付验收标准库（5 类确定性 Rubric 与 4 层证据纪律） [部分]`
+>
+> `evaluateMatterOutcomeRubric` 当前只读取草稿文本；`/outcome` 调用未传 `artifactCount`/`planStepCount`，不读取真实产物卡、修改稿回执或 CSV。不得用 `/outcome` 的文本 PASS 代替产物验收。证据记录 `matters/outcomes.json` 在 Wave 23 落地。
+
+**§9 引言轮次**
+
+定位串：`前三轮会话（ADR-0429 D1～D31）`
+
+替换为：`前三轮会话（ADR-0429 D1～D32；D33～D35 见第十二部第四轮）`
+
+#### 12.6.5 第十部 Wave 14～19 替换块
+
+用下面的六行替换第十部现有 Wave 14～19 行，并删除 Wave 18 与 Wave 19 之间的空行，使表格连续。
+
+```markdown
+| **Wave 14（已完成；表述收紧）** | **手册与代码在 Wave 14 范围内对齐 + 四参数核算栏 + `/compliance` 指令** | 1. `composer-context-extras.tsx` 第 4 个参数输入框 `头程¥`（`aria-label="核算头程运费CNY"`）已存在。<br>2. `page.tsx` 的 `/compliance` 已存在。<br>3. 第九部/第十部已升级。禁止再写“100% 零漂移”；改为“本轮证据范围内无漂移”。 | **本次打包已包含（历史记录）** |
+| **Wave 15（已完成；证据需重取）** | **全量里程碑 DMG 重签打包与 DMG-06 四阶段真机验收** | 历史记录：旧 SHA `a302affc...` 与 `passed: true` 不是当前证据。当前 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` 的 manifest SHA-256 为 `694585bf09e9dfd0001ff3d88501d887668f4f96247f1aec5ce956ce723deb8a`，mtime 2026-11-02 16:17，早于 Wave 19 提交（16:47/16:48），不包含 Wave 19。下一轮打包必须重跑五步链并以 `accept-dmg.mjs` 输出更新。 | **历史记录；下一次打包门重取证据** |
+| **Wave 16（部分完成，已纠偏）** | **多专家接力模板与 `/relay` 计划创建** | 已落地 `CROSS_BORDER_RELAY_STORIES` 三条故事、`/relay` 一键创建三棒计划与人工闸口文本、`handoffPrompt` 草稿。未落地：`PlanStep` 结构化 `ownerExpertId`、交接卡、阻塞退回（全仓 `ownerExpertId` 0 命中；`PlanStepView` 只有 `stepNo/title/readiness/readinessNote`）。结构化接力并入 Wave 24。 | 后续版本迭代 |
+| **Wave 17A（部分完成，已纠偏）** | **Outcome 文本预检** | 已落地 `evaluateMatterOutcomeRubric` 与 `/outcome`，对草稿文本做 5 类正则预检并输出表。未落地：`matters/outcomes.json`、产物卡/CSV/回执读取、独立评估者、修订回路。真实证据验收并入 Wave 23。 | 后续版本迭代 |
+| **Wave 17B（结构态，已纠偏）** | **知识库笔记** | 知识库索引 `knowledge/bases/index.json` 已落盘（0600），但 `createKnowledgeBase` 把 `documentCount` 固定为 0；笔记存在 `window.name` 的 `sageKnowledgeNotes`，重启不保留；`带入会话` 只传名称/路径/笔记文本。独立文件落盘并入 Wave 22。 | 后续版本迭代 |
+| **Wave 18（部分完成，已纠偏）** | **一键提示词结构化改写（`/optimize`）与规则文件文本注入** | `/optimize` 与 `optimizeCrossBorderPrompt` 已可用，状态 `[可用]`。规则文件只做文本注入，不是可执行规则引擎：`filterWorkspaceRuleCandidates` 过滤 `AGENTS.md`、`CLAUDE.md`、`.cursorrules`、`.sage/rules/`；`buildWorkspaceRulesGuardrailBlock` 生成提示词块。可执行 Hook 运行时并入 Wave 22。 | 后续版本迭代 |
+| **Wave 19（已完成，边界收紧）** | **工作区规则文件探测与四层跨境红线注入（`/rules`）** | 已落地：`probeAndInjectWorkspaceRules` 通过 `listDesktopFileCandidates -> createDesktopFileReference -> useDesktopFileReference` 读取**第一个**规则候选并带 `version` 回执；其余最多 3 个候选只列路径，不读内容；无候选时回退内置四层红线。状态 `[可用]`，边界是“文本注入”，不是“策略执行”。 | **已完成；不进入 Wave 21-24 重复实现** |
+```
+
+#### 12.6.6 替换后的自检
+
+1. `grep -n "ownerExpertId" docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md`：只允许出现在“未落地/结构化接力并入 Wave 24”的边界句，不允许出现在“已完成”句。
+2. `grep -n "outcomes.json"`：只允许出现在“未落地/并入 Wave 23”的边界句，不允许出现在“已新增”句。
+3. `grep -n "a302affc"`：应为 0 命中；替换为当前 manifest SHA 或删除。
+4. `grep -n "100% 零漂移"`：应为 0 命中；改为“本轮证据范围内无漂移”。
+5. `grep -n "6 部 60 节"`：只允许保留在 L1 范围说明；引言不得再用它总括全文。
+
+### 12.7 打包边界与产物真相
+
+#### 12.7.1 门 A：Wave 20 后
+
+- 触发条件：Wave 20 文档与门禁合并，`pnpm run gate` 与 `pnpm run gate:full` 绿。
+- 为什么需要重签：当前 DMG 的 manifest mtime 是 2026-11-02 16:17，早于 Wave 19 提交 16:47/16:48。它不包含 Wave 19 的 `/rules` 与规则注入代码。
+- 命令链：`packaging-sage/produce-inputs.sh --replace` → `assemble.sh --replace` → `sign-local.sh` → `dmg.sh --replace` → `node packaging-sage/scripts/accept-dmg.mjs`。
+- 证据：新的 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg.manifest.json` 的 `artifact.sha256` 必须等于实际 `shasum -a 256`；`accept-dmg.mjs` 输出必须记录 `passed: true`；手册 Wave 15 行更新为新 SHA 与时间。
+- 边界：本机自签内测，不是公开发布证据；Developer ID、公证、自动更新不进入门 A。
+
+#### 12.7.2 门 B：Wave 24 后
+
+- 触发条件：Wave 24 全部验收项通过，`pnpm run gate` 与 `pnpm run gate:full` 绿，L0 与 L1 同步。
+- 命令链同门 A，另加 DMG-06 四阶段真机验收。
+- 证据：`passed: true`、新 SHA、安装后首启、核心路径、退出/重启。
+- 边界：门 B 仍只做本机自签内测；公开发布链另开任务。
+
+#### 12.7.3 历史证据规则
+
+1. 旧 SHA `a302affc...` 不得再引用为当前产物。
+2. `passed: true` 必须来自当前 `accept-dmg.mjs` 输出；manifest 本身不记录 accept 结果。
+3. 文档里的 DMG 行必须写 manifest 的实际 SHA 与 mtime；不得写“最新”或“最终”。
+4. 每次打包后更新手册 Wave 15/门 A 行；未跑就写“未运行”。
+
+### 12.8 每波完成定义（Definition of Done）
+
+每一波必须同时满足八条：
+
+1. 代码路径存在，且由受保护准入或明确只读边界覆盖。
+2. 数据落盘到 `$SAGE_ROOT`，目录 0700、文件 0600，跨重启可读。
+3. 至少一个自动化测试覆盖主路径，一个失败或越权路径。
+4. 新增或更新门禁，且门禁在全量 `pnpm run gate` 中运行。
+5. 新增 `/.sage/*` route 已按五触点登记。
+6. 新增 store 有路径穿越、重启、并发、redaction/secret 测试。
+7. L0 台账与 L1 正文同步；状态与证据一致。
+8. 有真实命令输出。未运行写“未运行”，不得口头验收。
+
+### 12.9 风险登记
+
+| 风险 | 触发信号 | 缓解 | 决策 |
+| --- | --- | --- | --- |
+| 基座不支持 `maxTurns`/`maxDuration` | 发送协议无字段；Sage 只能计数 | 只做可见预算与 `budget-unavailable`；状态保持 `[部分]` | 不得伪造停止码 |
+| 基座未执行 Plan 只读 | Plan 内仍能写文件 | 加负向测试；做不到就降级 `[部分]` | 不得写“已只读” |
+| Wave 21 过宽 | 14 项机制同时合并 | 拆 21A 只读 / 21B 合同；每段独立绿后再合并 | 不合并未验收段 |
+| Wave 24 过宽 | 15 项机制同时合并 | 拆 24A 编排 / 24B 治理；审计与度量最后 | 不用“大爆炸”合并 |
+| 手册声明门禁只查存储路径 | 语义错误仍可能绿灯 | 每波另跑定向 spec 与真机；门禁只覆盖一类漂移 | 不把门禁当全覆盖 |
+| 新 route 漏登记 | `sage-route-authority` 红或运行 404 | 五触点清单；每 route 一次自检 | 缺一不合并 |
+| 多会话共用工作树 | main 前进、ADR 编号撞车、文件被收口 | 应用前重读 `git status`/`git log`；停手复核 | 不抢写 |
+| DMG 内存压力 | 16GB 本机重负载被 jetsam | 关闭重负载应用；先看 JetsamEvent 时间戳 | 不把系统杀进程当产品失败 |
+| 58/57 计数混用 | 文档出现“合并 115 篇” | 两套表分开；第十一部明确边界 | 不合并计数 |
+| `window.name` 遗留 | 新代码继续写窗口容器 | 新 store 禁止 `window.name`；替换后才删旧路径 | 不双写 |
+| 密钥进入记忆/知识/审计 | 导出或注入出现明文 | denylist + 测试；审计只记状态 | 发现即阻塞 |
+
+### 12.10 不做清单
+
+1. 不做云端多租户、SSO、SAML、席位、订阅、计费。
+2. 不做 IM 扫码、pairing、钉钉/企微/个人微信。
+3. 不做 ACP v1。
+4. 不做跨会话 peer v1。
+5. 不做动态 Loop v1。
+6. 不做录制学习/Computer Use v1。
+7. 不做个人分身自动回复。
+8. 不做无限 Teams；只做 2～4 人接力。
+9. 不让 workflow 脚本拥有副作用权限。
+10. 不做内容级审计。
+11. 不做代码 AI 占比；只做跨境交付指标。
+12. 不重建 Quest 视窗；不做平铺多事项窗格与 Fork。
+13. 不在没有证据时写 `[可用]`。
+14. 不拆分平行手册文件。
+
+### 12.11 最终验收清单
+
+- [ ] 第十一部与第十二部已追加，第一至第十部未被重写。
+- [ ] §12.6 全部替换已应用；`grep` 自检 5 条通过。
+- [ ] 56 项机制在 §11.1 各出现一次；14 块覆盖全部。
+- [ ] 状态统计与波次统计都为 56。
+- [ ] 第九部 §9.2/§9.3/§9.4 与第十部 Wave 14～19 不再与代码矛盾。
+- [ ] 第七部矩阵 4 处状态已收紧。
+- [ ] `pnpm run gate` 通过；新增门禁计数正确。
+- [ ] `node --test scripts/gates/sage-manual-storage-claims.test.mjs` 红/绿都通过。
+- [ ] `pnpm run gate:full` 通过（打包前）。
+- [ ] `docs-link-integrity` 通过。
+- [ ] 门 A 或门 B 的证据来自当前 `accept-dmg.mjs` 输出，不是旧 SHA。
+- [ ] Wave 21～24 没有被写成“已完成”。
