@@ -1,4 +1,4 @@
-import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type ExtendedRelayStoryId } from './overseas-commerce-engine.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY, type ExtendedRelayStoryId } from './overseas-commerce-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
@@ -1219,8 +1219,16 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     busy ? '正在处理' :
     canSubmit === false ? SUBMIT_GATE_LABEL[submitBlocked ?? 'matter-not-ready'] :
     null
+  const slashPrefix = draft.trimStart().startsWith('/') && !draft.includes('\n') ? draft.trimStart().split(/\s+/u)[0]!.toLowerCase() : null
+  const slashSuggestions = slashPrefix !== null
+    ? SLASH_COMMAND_REGISTRY.filter((item) => item.command.startsWith(slashPrefix))
+    : []
   return <div className="home-composer">
     <div className="composer composer-with-context">
+      {slashSuggestions.length > 0 && <div className="composer-chips" role="listbox" aria-label="斜杠指令候选列表">
+        {slashSuggestions.map((item) => <button key={item.command} type="button" role="option" aria-selected={item.command === slashPrefix} className="text-button" aria-label={`选用斜杠指令 ${item.command}`}
+          onClick={() => { expandSlashCommand(item.command); focusInput() }}>{item.command} · {item.category}</button>)}
+      </div>}
       {templatesOpen && <SiteTemplatesPanel draftText={draft} {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} onCreateRelayPlan={(story) => {
         if (matterRef !== undefined) {
           void createDesktopPlan({ matterRef, title: story.title, steps: [...story.planSteps] }).then((res) => {

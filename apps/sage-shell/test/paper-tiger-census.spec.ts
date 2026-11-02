@@ -464,4 +464,18 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
       expect(manualText, `manual must document ${storyId}`).toContain(`\`${storyId}\``)
     }
   })
+
+  it('Wave 28-30 (Slash Autocomplete Bar, Reply Quote & Dream Distillation, RepoWiki Card Persist & Automation /loop Contract): verifies listbox autocomplete, reply actions, and automation loop contract wiring', () => {
+    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    expect(pageSrc).toContain('aria-label="斜杠指令候选列表"')
+    expect(pageSrc).toContain('SLASH_COMMAND_REGISTRY.filter')
+
+    const svSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    expect(svSrc).toContain('aria-label="引用此回复追问"')
+    expect(svSrc).toContain('aria-label="提炼回复为知识卡片"')
+
+    const obsSrc = readFileSync(join(desktopDir, 'observed-pages.tsx'), 'utf8')
+    expect(obsSrc).toContain('aria-label="沉淀项目知识卡片至知识库"')
+    expect(obsSrc).toContain('生成 /loop 错峰契约')
+  })
 })

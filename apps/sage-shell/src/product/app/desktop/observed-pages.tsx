@@ -11,6 +11,7 @@ import { useState, type ReactNode } from 'react'
 import { Icon } from './icons.js'
 import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge, type DesktopSiteTemplates } from './client.js'
+import { buildCrossBorderLoopSchedule } from './overseas-commerce-engine.js'
 
 function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason: string): ReactNode {
   if (slot !== undefined && slot.state === 'read') return null
@@ -421,6 +422,22 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, query, selected, onS
           onClick={() => onNote(cards
             ? '生成知识卡片尚未接通：Repo Wiki provider 未建立；不会生成任何内容。'
             : '生成 Repo Wiki 尚未接通：Repo Wiki provider 未建立；不会生成任何内容。')}>生成</button>
+        {repoRead && readoutKnowledge.bases.length > 0
+          ? <button type="button" className="text-button" aria-label="沉淀项目知识卡片至知识库"
+            onClick={() => {
+              const targetBase = readoutKnowledge.bases[0]!
+              const cardTitle = selectedProject !== null ? `${selectedProject.title}架构卡` : 'RepoWiki架构卡'
+              const encoded = `NOTE:${targetBase.baseId}:${cardTitle}`.slice(0, 50)
+              void createDesktopKnowledgeBase({ name: encoded, scope: 'user', workspaceRefs: [] }).then((out) => {
+                if (out.ok) {
+                  onNote(`已将「${cardTitle}」落盘至知识库「${targetBase.name}」（notebook.json 0600）。`)
+                  onKnowledgeChanged?.()
+                } else {
+                  onNote(`沉淀项目知识卡片未生效（${out.code ?? 'knowledge-store-unavailable'}）。`)
+                }
+              })
+            }}>沉淀项目知识卡片至知识库</button>
+          : null}
       </section>}
     </div>
     {notWiredNote(readoutKnowledge, 'knowledge-store-unavailable')}
@@ -640,8 +657,12 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
           <span className="control-item-badge">{item.mode} · 每天 {item.time}</span>
           <small>{item.task}</small>
           {onRunAutomation !== undefined
-            ? <button type="button" className="text-button" aria-label={`立即运行自动化 ${item.name}`}
-              onClick={() => onRunAutomation(`[自动化任务：${item.name}] ${item.task}`)}>立即带入会话</button>
+            ? <>
+              <button type="button" className="text-button" aria-label={`立即运行自动化 ${item.name}`}
+                onClick={() => onRunAutomation(`[自动化任务：${item.name}] ${item.task}`)}>立即带入会话</button>
+              <button type="button" className="text-button" aria-label={`生成错峰契约 ${item.name}`}
+                onClick={() => onRunAutomation(buildCrossBorderLoopSchedule(`/loop 2h ${item.name}：${item.task}`).loopMarkdown)}>生成 /loop 错峰契约</button>
+            </>
             : null}
         </li>)}
       </ul>

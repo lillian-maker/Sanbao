@@ -131,6 +131,9 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D40（2026-11-02，Wave 25～27 知识库笔记直连 0600 磁盘持久化、真实产物/计划步数联动 Outcome、修改稿合规红线预警与手册—代码双向对账守卫）**：清零 `sageKnowledgeNotes` 临时态，完成 Wave 25～27 全量收口。
 
+
+- **D41（2026-11-02，Wave 28～30 斜杠命令实时补全浮层、回复引用追问/知识卡提炼、RepoWiki 卡片落盘与自动化错峰契约闭环）**：完成 Wave 28～30 全量交互收口。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

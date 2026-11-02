@@ -1135,6 +1135,18 @@ export function DesktopSessionView({
                                 }
                               })
                             }}>反馈此回复</button>
+                            <button type="button" role="menuitem" aria-label="引用此回复追问" onClick={() => {
+                              setReplyMenuOpen(false)
+                              const quoteText = `> 引用回复：${message.text.slice(0, 120)}\n\n请基于上述结论补充确定性核算与可执行交付物：`
+                              if (onSuggest !== undefined) onSuggest(quoteText)
+                              setReplyNote('已将该条回复作为引用上下文填入输入框。')
+                            }}>引用此回复追问</button>
+                            <button type="button" role="menuitem" aria-label="提炼回复为知识卡片" onClick={() => {
+                              setReplyMenuOpen(false)
+                              const dreamCmd = `/dream ${message.text.slice(0, 120)}`
+                              if (onSuggest !== undefined) onSuggest(dreamCmd)
+                              setReplyNote('已将该条回复带入 /dream 记忆蒸馏草稿。')
+                            }}>提炼为知识卡片</button>
                           </div>
                           : null}
                       </div>
