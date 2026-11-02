@@ -504,3 +504,42 @@ export function optimizeCrossBorderPrompt(rawDraft: string, expertTitle?: string
     '3. 标准交付物与人工闸口（Human Gate）：请按「第 1 步基线核验 -> 第 2 步核心测算 -> 第 3 步标准交付物 (.md/.csv)」输出，并在末尾列出【Outcome 5 类确定性交付验收】核对项。',
   ].join('\n')
 }
+
+export interface WorkspaceRuleFileEntry {
+  readonly name: string
+  readonly path: string
+}
+
+export function filterWorkspaceRuleCandidates(entries: readonly WorkspaceRuleFileEntry[]): readonly WorkspaceRuleFileEntry[] {
+  return entries.filter((entry) => {
+    const lowerPath = entry.path.toLowerCase()
+    const lowerName = entry.name.toLowerCase()
+    return (
+      lowerName === 'agents.md' ||
+      lowerName === 'claude.md' ||
+      lowerName === '.cursorrules' ||
+      lowerPath.startsWith('.sage/rules/') ||
+      (lowerPath.includes('rules') && lowerName.endsWith('.md'))
+    )
+  })
+}
+
+export function buildWorkspaceRulesGuardrailBlock(input?: {
+  readonly workspaceRoot?: string
+  readonly matchedFiles?: readonly { readonly path: string; readonly version?: string; readonly excerpt?: string }[]
+}): string {
+  const rootLabel = input?.workspaceRoot !== undefined && input.workspaceRoot !== '' ? input.workspaceRoot : '当前默认工作区'
+  const matched = input?.matchedFiles ?? []
+  const fileSummary = matched.length > 0
+    ? matched.map((f) => `- 已加载工作区规则文件：\`${f.path}\`${f.version !== undefined ? `（version: ${f.version}）` : ''}${f.excerpt !== undefined && f.excerpt.trim() !== '' ? `\n  摘要：${f.excerpt.trim().slice(0, 160)}` : ''}`).join('\n')
+    : '- 当前工作区尚未创建自定义 .sage/rules/ 规则文件，已自动启用内置《跨境电商四层红线规则（cross-border-guardrails.md）》'
+
+  return [
+    `【工作区规则约束（Workspace Rules · ${rootLabel}）】`,
+    fileSummary,
+    '1. 合规红线（Compliance First）：欧美站点 Listing 严禁出现未经核实的 FDA 医疗宣称、平台绝对化促销词（Best Seller / #1 Rated）及他人注册商标。',
+    '2. 财务与材积确定性（Deterministic Math）：凡涉及终端售价、1688 采购成本、FBA 头程材积重、保本 ROAS / ACOS，一律以 Sage 确定性核算引擎输出为准，禁止口头估算。',
+    '3. 受控回写纪律（Writeback Custody）：对工作区源文件的任何修改必须先生成带 basedVersion 的修改稿确认卡，经人工确认后原子回写。',
+    '4. 交付验收标准（Outcome 5-Rubric）：每个阶段交付物必须通过 Exists / Content / Evidence / Failure Condition / Exclusion 五项核验。',
+  ].join('\n')
+}

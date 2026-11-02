@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, evaluateMatterOutcomeRubric, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type CrossBorderRelayStory } from './overseas-commerce-engine.js'
+import { buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, evaluateMatterOutcomeRubric, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type CrossBorderRelayStory } from './overseas-commerce-engine.js'
 
 import { Icon } from './icons.js'
 import type { DesktopInputPlugin, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
@@ -22,12 +22,13 @@ const LANDING_TEMPLATES: readonly (readonly [name: string, description: string])
 ]
 const TEMPLATE_CATEGORIES = ['落地页', '作品集', '博客与内容', '数据看板', '内部工具', '其他'] as const
 
-export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, onCreateRelayPlan, draftText }: {
+export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, onCreateRelayPlan, onProbeWorkspaceRules, draftText }: {
   /** The `siteTemplates` slot of `GET /.sage/state`; absent = the projection was not carried. */
   readonly catalog?: DesktopSiteTemplates
   readonly onCollapse: () => void
   readonly onPickTemplate?: (prompt: string) => void
   readonly onCreateRelayPlan?: (story: CrossBorderRelayStory) => void
+  readonly onProbeWorkspaceRules?: () => void
   readonly draftText?: string
 }): ReactNode {
   const [category, setCategory] = useState<string>('落地页')
@@ -107,6 +108,14 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, onCrea
           onClick={() => {
             onPickTemplate(optimizeCrossBorderPrompt(draftText ?? ''))
           }}>✨ 一键优化提示词</button>
+        <button type="button" className="text-button" aria-label="探测并注入工作区规则"
+          onClick={() => {
+            if (onProbeWorkspaceRules !== undefined) {
+              onProbeWorkspaceRules()
+            } else {
+              onPickTemplate(buildWorkspaceRulesGuardrailBlock())
+            }
+          }}>📏 工作区规则注入</button>
       </div>
       : null}
     <div className="composer-site-category-row">

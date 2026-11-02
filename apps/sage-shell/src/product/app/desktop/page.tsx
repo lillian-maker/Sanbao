@@ -1,4 +1,4 @@
-import { CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateMatterOutcomeRubric, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance } from './overseas-commerce-engine.js'
+import { buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateMatterOutcomeRubric, filterWorkspaceRuleCandidates, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance } from './overseas-commerce-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
@@ -1010,6 +1010,47 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       setAttBusyId(null)
     }
   }
+  const probeAndInjectWorkspaceRules = async () => {
+    if (workspaceRoot === undefined || workspaceRoot === '') {
+      const fallbackBlock = buildWorkspaceRulesGuardrailBlock()
+      changeDraft(draft.trim() === '' ? fallbackBlock : `${draft}\n\n${fallbackBlock}`)
+      setNotice('已注入内置《跨境电商四层红线规则（cross-border-guardrails.md）》。')
+      return
+    }
+    const listing = await listDesktopFileCandidates(workspaceRoot, '')
+    if (listing.state !== 'read') {
+      const fallbackBlock = buildWorkspaceRulesGuardrailBlock({ workspaceRoot })
+      changeDraft(draft.trim() === '' ? fallbackBlock : `${draft}\n\n${fallbackBlock}`)
+      setNotice(`工作区候选文件未就绪（${listing.code}），已注入内置跨境四层红线规则。`)
+      return
+    }
+    const ruleCandidates = filterWorkspaceRuleCandidates(listing.entries)
+    const matchedFiles: { path: string; version?: string; excerpt?: string }[] = []
+    if (ruleCandidates.length > 0 && matterRef !== undefined) {
+      const primary = ruleCandidates[0]!
+      const refOut = await createDesktopFileReference(workspaceRoot, primary.path)
+      if (refOut.kind === 'created') {
+        const useOut = await useDesktopFileReference(refOut.reference.referenceId)
+        if (useOut.kind === 'live') {
+          matchedFiles.push({
+            path: primary.path,
+            version: useOut.reference.version,
+            ...(useOut.text !== null ? { excerpt: useOut.text } : {}),
+          })
+        } else {
+          matchedFiles.push({ path: primary.path, version: refOut.reference.version })
+        }
+      }
+      for (const extra of ruleCandidates.slice(1, 4)) {
+        matchedFiles.push({ path: extra.path })
+      }
+    }
+    const block = buildWorkspaceRulesGuardrailBlock({ workspaceRoot, matchedFiles })
+    changeDraft(draft.trim() === '' ? block : `${draft}\n\n${block}`)
+    setNotice(matchedFiles.length > 0
+      ? `已探测并注入工作区规则文件（${matchedFiles.map((f) => f.path).join(', ')}）。`
+      : '已扫描工作区并注入内置《跨境电商四层红线规则》。')
+  }
   const expandSlashCommand = (raw: string): boolean => {
     const trimmed = raw.trim()
     if (trimmed === '/plan') {
@@ -1063,6 +1104,10 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       changeDraft(optimizeCrossBorderPrompt(payload, activeExpert?.title))
       return true
     }
+    if (trimmed.startsWith('/rules')) {
+      void probeAndInjectWorkspaceRules()
+      return true
+    }
     return false
   }
   const submit = () => {
@@ -1092,7 +1137,7 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
             }
           })
         }
-      }} onPickTemplate={(tplPrompt) => { changeDraft(draft.trim() === '' ? tplPrompt : `${draft}\n${tplPrompt}`); setTemplatesOpen(false); focusInput() }} />}
+      }} onProbeWorkspaceRules={() => { void probeAndInjectWorkspaceRules(); setTemplatesOpen(false); focusInput() }} onPickTemplate={(tplPrompt) => { changeDraft(draft.trim() === '' ? tplPrompt : `${draft}\n${tplPrompt}`); setTemplatesOpen(false); focusInput() }} />}
       {(mode !== null || site || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0) && <div className="composer-chips">
         {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} onRemove={() => { onClearExpert?.(); focusInput() }} onCreatePlan={() => {
           const wf = deriveExpertDeliverableWorkflow(activeExpert)
