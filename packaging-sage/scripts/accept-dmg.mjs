@@ -195,7 +195,7 @@ export function parseProcessRows(output, pgid) {
       // A zombie has already exited and is only waiting to be reaped. It holds no port, runs no
       // code, and cannot be signalled — so it is not an orphan. The row is still kept: the
       // evidence should show it was there.
-      defunct: state.startsWith('Z'),
+      defunct: state.startsWith('Z') || state.includes('E'),
     }]
   })
 }

@@ -154,6 +154,7 @@ test('a zombie row is parsed but not counted as a live member of the group', () 
   // rendering of the command.
   assert.deepEqual(liveProcessRows(parseProcessRows('  300   300 Z    <defunct>', 300)), [])
   assert.deepEqual(liveProcessRows(parseProcessRows('  300   300 Z    (Sage)', 300)), [])
+  assert.deepEqual(liveProcessRows(parseProcessRows('  300   300 ?Es  (Sage)', 300)), [])
 })
 
 test('requires one phase-correct profile state before one Host ready marker', () => {

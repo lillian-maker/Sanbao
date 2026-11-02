@@ -107,6 +107,9 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D32（2026-11-02，Qoder llms.txt 二阶淘金升级：QoderWake 数字员工工作实录、多专家跨境接力与 Outcome 验收标准库 + Wave 14 代码零漂移对齐）**：基于 QoderWake 25 篇数字员工文档、Cloud Agents Outcome 9 篇验收文档与前三轮会话（D1～D31）深度复盘，升级 `docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md` 第九部与第十部，并补齐 `composer-context-extras.tsx` 第 4 个核算输入框 `aria-label="核算头程运费CNY"` 与 `page.tsx` 的 `/compliance` 斜杠指令展开。
 
+
+- **D33（2026-11-02，Wave 15 全量里程碑 DMG 重签打包、DMG-06 四阶段真机验收与内核退出态进程识别加固）**：完成包含 `D26～D32` 全部里程碑的 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` 重签打包与 DMG-06 四阶段真机验收（`passed: true`），并在 `packaging-sage/scripts/accept-dmg.mjs` 中将 macOS 内核 `E`（`?Es`）退出态归入 `defunct`。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。
