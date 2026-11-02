@@ -15,7 +15,7 @@ import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
-import { BUILTIN_MCP_TOOL_SCHEMAS, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateCommercePromptTools, generateTieredQuotationCsv, scanListingCompliance } from '../src/product/app/desktop/overseas-commerce-engine.js'
+import { BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateCommercePromptTools, evaluateMatterOutcomeRubric, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance } from '../src/product/app/desktop/overseas-commerce-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 
@@ -253,5 +253,40 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(extrasSrc).toContain('aria-label="核算采购价CNY"')
     expect(extrasSrc).toContain('aria-label="核算头程运费CNY"')
     expect(extrasSrc).toContain('aria-label="核算箱规CM"')
+  })
+
+  it('Wave 16-18 (Multi-Expert Relay Stories, Outcome 5-Type Rubric & Prompt Optimizer): verifies 3 cross-border relay chains, 5-dimension outcome verification table, and /relay /outcome /optimize slash commands', () => {
+    expect(Object.keys(CROSS_BORDER_RELAY_STORIES)).toEqual(['story-01', 'story-02', 'story-03'])
+    for (const story of Object.values(CROSS_BORDER_RELAY_STORIES)) {
+      expect(story.expertChain.length).toBe(3)
+      expect(story.planSteps.length).toBe(3)
+      expect(story.planSteps.every((s) => s.includes('人工闸口'))).toBe(true)
+    }
+
+    const passRubric = evaluateMatterOutcomeRubric({
+      text: '【多专家跨境接力 · 工作实录 01】售价 $29.99 / 采购 ¥45 / 头程 ¥18 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）',
+    })
+    expect(passRubric.overallStatus).toBe('PASS')
+    expect(passRubric.passedCount).toBe(5)
+    expect(passRubric.tableRows.length).toBe(5)
+
+    const failRubric = evaluateMatterOutcomeRubric({
+      text: '100% organic antibacterial baby romper',
+    })
+    expect(failRubric.overallStatus).toBe('REVIEW_REQUIRED')
+    expect(failRubric.tableRows[3]?.[1]).toBe('FAIL')
+
+    const evaluated = evaluateCommercePromptTools('【Outcome 5 类确定性交付验收】毛利核算：售价 $29.99 / 采购 ¥45 / 头程 ¥22 -> 第 1 步产出 spec.md（人工闸口 1）')
+    expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.outcome_rubric')).toBe(true)
+    expect(evaluated.promptBlock).toContain('头程 ¥22')
+
+    const optimized = optimizeCrossBorderPrompt('帮我算一下便携咖啡机在亚马逊美国站的定价和五点描述', 'Amazon业务经营专家')
+    expect(optimized).toContain('【结构化跨境任务指令 · 角色：Amazon业务经营专家】')
+    expect(optimized).toContain('【Outcome 5 类确定性交付验收】')
+
+    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    expect(pageSrc).toContain("trimmed.startsWith('/relay')")
+    expect(pageSrc).toContain("trimmed.startsWith('/outcome')")
+    expect(pageSrc).toContain("trimmed.startsWith('/optimize')")
   })
 })

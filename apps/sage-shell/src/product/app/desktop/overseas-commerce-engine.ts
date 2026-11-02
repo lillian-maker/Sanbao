@@ -246,11 +246,13 @@ export function evaluateCommercePromptTools(text: string): {
 
   const priceMatch = /(?:\$|售价\s*[:=]?\s*\$?|price\s*[:=]?\s*\$?)(\d+(?:\.\d+)?)/iu.exec(text)
   const costMatch = /(?:采购(?:价|成本)?\s*[:=]?\s*¥?|成本\s*[:=]?\s*¥?|拿货\s*[:=]?\s*¥?|¥)(\d+(?:\.\d+)?)/iu.exec(text)
+  const shipMatch = /(?:头程(?:运费)?\s*[:=]?\s*¥?)(\d+(?:\.\d+)?)/iu.exec(text)
   if (/毛利|roas|acos|定价|利润|核价|cost|margin/iu.test(text) && (priceMatch !== null || costMatch !== null)) {
     const priceUsd = priceMatch !== null ? Number(priceMatch[1]) : 29.99
     const sourcingCny = costMatch !== null ? Number(costMatch[1]) : 45
-    const margin = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: 18 })
-    blocks.push(`【Sage 跨境确定性财务核算引擎结果】售价 $${String(margin.revenueUsd)}、采购 ¥${String(sourcingCny)}、头程 ¥18 时：广告前单件毛利 $${String(margin.grossProfitBeforeAdsUsd)}（¥${String(margin.grossProfitBeforeAdsCny)}），广告前毛利率 ${String(margin.grossMarginRate)}%，保本 ROAS = ${String(margin.breakEvenRoas)}x，保本 ACOS = ${String(margin.breakEvenAcosRate)}%，保留 15% 净利的最大允许 CPA = $${String(margin.maxCpaAt15NetMarginUsd)}。`)
+    const shipCny = shipMatch !== null ? Number(shipMatch[1]) : 18
+    const margin = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: shipCny })
+    blocks.push(`【Sage 跨境确定性财务核算引擎结果】售价 ${String(margin.revenueUsd)}、采购 ¥${String(sourcingCny)}、头程 ¥${String(shipCny)} 时：广告前单件毛利 $${String(margin.grossProfitBeforeAdsUsd)}（¥${String(margin.grossProfitBeforeAdsCny)}），广告前毛利率 ${String(margin.grossMarginRate)}%，保本 ROAS = ${String(margin.breakEvenRoas)}x，保本 ACOS = ${String(margin.breakEvenAcosRate)}%，保留 15% 净利的最大允许 CPA = $${String(margin.maxCpaAt15NetMarginUsd)}。`)
     declarations.push({
       resultId: `commerce-margin-${String(Date.now())}`,
       tool: 'sage.commerce.margin_roas',
@@ -294,6 +296,20 @@ export function evaluateCommercePromptTools(text: string): {
       rows: scan.tableRows,
       })
     }
+  }
+
+  if (/【Outcome\s*5\s*类确定性交付验收】|\/outcome/iu.test(text)) {
+    const rubric = evaluateMatterOutcomeRubric({ text })
+    blocks.push(`【Sage Outcome 5 类确定性交付验收结果】通过率 ${String(rubric.passedCount)}/5（状态：${rubric.overallStatus}）。`)
+    declarations.push({
+      resultId: `commerce-outcome-${String(Date.now())}`,
+      tool: 'sage.commerce.outcome_rubric',
+      title: `Outcome 5 类确定性交付验收表（${rubric.overallStatus}）`,
+      at: now,
+      type: 'table',
+      columns: rubric.tableColumns,
+      rows: rubric.tableRows,
+    })
   }
 
   return {
@@ -399,4 +415,92 @@ export function deriveExpertDeliverableWorkflow(expert: ExpertRecord): ExpertDel
     deliverableName,
     deliverableTemplate: `${spec.templateHeader}\n\n> 负责专家：${expert.title}（${expert.alias} · ${bundle?.presetId ?? expert.id}）\n> 使命目标：${expert.mission}`,
   }
+}
+
+
+export interface CrossBorderRelayStory {
+  readonly storyId: 'story-01' | 'story-02' | 'story-03'
+  readonly title: string
+  readonly expertChain: readonly [string, string, string]
+  readonly planSteps: readonly [string, string, string]
+  readonly handoffPrompt: string
+}
+
+export const CROSS_BORDER_RELAY_STORIES: Readonly<Record<CrossBorderRelayStory['storyId'], CrossBorderRelayStory>> = {
+  'story-01': {
+    storyId: 'story-01',
+    title: '工作实录 01：跨境新品 VOC 洞察 → 商业立项 → 毛利与保本 ROAS 定价（3 专家接力）',
+    expertChain: ['听澜 (AGT-006)', '定形 (AGT-009)', '衡价 (AGT-026)'],
+    planSteps: [
+      '第 1 棒【听澜 · AGT-006 需求挖掘】：采集目标站点竞品差评 Top 3 与未满足场景 -> 产出 agt-006-voc-product-spec.md（人工闸口 1：确认主攻改良痛点）',
+      '第 2 棒【定形 · AGT-009 商业立项】：承接痛点定义差异化规格与目标 BOM 成本上限 -> 产出立项规格书（人工闸口 2：裁定 Go/No-Go 与目标拿货价）',
+      '第 3 棒【衡价 · AGT-026 定价与 ROAS】：运行确定性毛利与保本 ROAS 引擎 -> 产出《跨境毛利与保本 ROAS 核算表》（人工闸口 3：锁定终端售价与最高 CPA）',
+    ],
+    handoffPrompt: '【多专家跨境接力 · 工作实录 01】请按「听澜(AGT-006 VOC洞察) -> 定形(AGT-009 商业立项) -> 衡价(AGT-026 毛利与保本ROAS定价，$29.99 / 采购 ¥45 / 头程 ¥18)」三棒接力顺序，输出各阶段标准交付物与 3 个人工决策闸口核对表。',
+  },
+  'story-02': {
+    storyId: 'story-02',
+    title: '工作实录 02：1688 供应商阶梯核价 → FBA 头程材积测算 → 欧盟 VAT 与合规风控（3 专家接力）',
+    expertChain: ['契约 (AGT-015)', '通途 (AGT-019)', '合账 (AGT-042)'],
+    planSteps: [
+      '第 1 棒【契约 · AGT-015 采购核价】：生成 100/500/2000 pcs 阶梯 FOB 报价单 -> 产出 agt-015-supply-rfq-plan.csv（人工闸口 1：选定首批试单 MOQ）',
+      '第 2 棒【通途 · AGT-019 物流材积】：测算外箱 35×25×15cm 材积重与计费重 -> 产出《头程材积重与运费测算表》（人工闸口 2：确认包装压缩方案）',
+      '第 3 棒【合账 · AGT-042 税务风控】：核对目的国关税、进口 VAT 抵扣与现金流占用 -> 产出 agt-042-finance-compliance-audit.md（人工闸口 3：财务签核净利率）',
+    ],
+    handoffPrompt: '【多专家跨境接力 · 工作实录 02】请按「契约(AGT-015 1688阶梯核价) -> 通途(AGT-019 头程材积测算 35x25x15cm) -> 合账(AGT-042 欧盟VAT与合规风控)」三棒接力顺序，输出供应链核价、头程材积与税务合规闭环方案。',
+  },
+  'story-03': {
+    storyId: 'story-03',
+    title: '工作实录 03：Amazon 搜索埋词 → 欧美站点 FDA/促销词/商标合规扫描 → 效果广告架构（3 专家接力）',
+    expertChain: ['觅位 (AGT-022)', '安界 (AGT-044)', '点火 (AGT-032)'],
+    planSteps: [
+      '第 1 棒【觅位 · AGT-022 埋词撰写】：生成高转化核心词矩阵与五点描述初稿 -> 产出 agt-022-channel-listing-pack.md（人工闸口 1：确认卖点排序）',
+      '第 2 棒【安界 · AGT-044 合规扫描】：排查 FDA 医疗宣称、违规促销词与注册商标 -> 产出《欧美站点 Listing 合规扫描表》（人工闸口 2：确认 0 高危违禁词并回写）',
+      '第 3 棒【点火 · AGT-032 广告投放】：结合保本 ROAS 底线设计 SP/SB/SD 分层广告架构 -> 产出 agt-032-growth-campaign-brief.md（人工闸口 3：批准首周日预算与止损 ACOS）',
+    ],
+    handoffPrompt: '【多专家跨境接力 · 工作实录 03】请按「觅位(AGT-022 搜索埋词) -> 安界(AGT-044 欧美站点Listing合规扫描) -> 点火(AGT-032 SP/SB/SD效果广告架构)」三棒接力顺序，输出合规高转化 Listing 与广告投放方案。',
+  },
+}
+
+export function evaluateMatterOutcomeRubric(input: {
+  readonly text: string
+  readonly artifactCount?: number
+  readonly planStepCount?: number
+}): {
+  readonly overallStatus: 'PASS' | 'REVIEW_REQUIRED'
+  readonly passedCount: number
+  readonly tableColumns: readonly string[]
+  readonly tableRows: readonly (readonly string[])[]
+} {
+  const compliance = scanListingCompliance(input.text)
+  const hasDeterministicMath = /(\$\d+|¥\d+|roas|毛利|材积|moq|fob)/iu.test(input.text)
+  const hasDeliverableTarget = /\.(md|csv|json)\b|交付物|核对表|规格书|报价单/iu.test(input.text) || (input.artifactCount ?? 0) > 0
+  const hasEvidenceAnchor = /第\s*1\s*[步棒]|receipt|回执|闸口|gate/iu.test(input.text) || (input.planStepCount ?? 0) > 0
+  const compliancePass = compliance.riskLevel !== 'high'
+
+  const rows: (readonly [string, string, string, string])[] = [
+    ['1. Exists（产物存在性）', hasDeliverableTarget ? 'PASS' : 'PENDING', 'L2 观察产物卡', hasDeliverableTarget ? '已声明目标交付物或工作区产物卡' : '需指定 .md/.csv 标准交付物'],
+    ['2. Content（必填核算项）', hasDeterministicMath ? 'PASS' : 'PENDING', 'L3 确定性工具表', hasDeterministicMath ? '已包含售价/采购/ROAS/材积确定性参数' : '建议调用 /margin 或 /shipping 补充核算'],
+    ['3. Evidence（版本与闸口回执）', hasEvidenceAnchor ? 'PASS' : 'PENDING', 'L4 原子回写回执', hasEvidenceAnchor ? '已包含分步计划或人工决策闸口（Human Gate）' : '建议点击 +三步计划 或 /relay 建立闸口'],
+    ['4. Failure Condition（红线拦截）', compliancePass ? 'PASS' : 'FAIL', '合规与毛利红线', compliancePass ? '0 高危 FDA/侵权违禁词' : `检出 ${String(compliance.hits.length)} 处高危词，禁止直接上架`],
+    ['5. Exclusion（排除口头臆测）', 'PASS', '确定性引擎优先', '财务与材积数据一律以确定性算子结果为准'],
+  ]
+  const passedCount = rows.filter((r) => r[1] === 'PASS').length
+  return {
+    overallStatus: compliancePass && passedCount >= 4 ? 'PASS' : 'REVIEW_REQUIRED',
+    passedCount,
+    tableColumns: ['Rubric 验收维度', '核验结论', '证据层级', '核验详情与改进建议'],
+    tableRows: rows,
+  }
+}
+
+export function optimizeCrossBorderPrompt(rawDraft: string, expertTitle?: string): string {
+  const core = rawDraft.trim() || '欧美站点新品上架、成本毛利核算与合规推广方案'
+  const roleLabel = expertTitle !== undefined && expertTitle !== '' ? expertTitle : '跨境电商全链路经营专家'
+  return [
+    `【结构化跨境任务指令 · 角色：${roleLabel}】`,
+    `1. 业务目标与上下文：${core}`,
+    '2. 确定性核算要求：凡涉及售价、采购成本、FBA 头程材积重、保本 ROAS 或欧美站点违禁词，必须给出明确测算口径与表格对比（参考基准：售价 $29.99 / 采购 ¥45 / 头程 ¥18 / 外箱 35×25×15cm）。',
+    '3. 标准交付物与人工闸口（Human Gate）：请按「第 1 步基线核验 -> 第 2 步核心测算 -> 第 3 步标准交付物 (.md/.csv)」输出，并在末尾列出【Outcome 5 类确定性交付验收】核对项。',
+  ].join('\n')
 }

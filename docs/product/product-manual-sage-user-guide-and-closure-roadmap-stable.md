@@ -432,7 +432,7 @@ source: human+ai
 | 波次 | 核心主题 | 交付内容 | 与本次打包的关系 |
 | --- | --- | --- | --- |
 | **Wave 14（已完成）** | **手册与代码 100% 零漂移对齐 + 四参数核算栏 + `/compliance` 指令** | 1. 补齐 `composer-context-extras.tsx` 第 4 个参数输入框 `头程¥`（`aria-label="核算头程运费CNY"`）。<br>2. 补齐 `page.tsx` 的 `/compliance` 斜杠指令展开。<br>3. 升级本手册第九部与第十部（纳入 QoderWake 数字员工 6 步法、三大跨境多专家接力工作实录、Outcome 5 类 Rubric）。 | **本次打包已包含（已完成）** |
-| **Wave 15（当前执行）** | **最新全量里程碑 DMG 增量重签打包与 DMG-06 四阶段真机验收** | 将 `D26～D32`（Milestone 1～3、Wave 11～14、Sprint 1～3）全部成果打入 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` 并通过 `accept-dmg.mjs` 真机验收。 | **当前立即执行** |
-| **Wave 16（下一阶段 P1）** | **多专家接力编排器（Relay Plan）与交接卡/闸口卡片化** | 扩展 `PlanStepView` 支持为每步指定负责专家 ID（`ownerExpertId`）、阶段交接卡（Handoff Card）与阻塞退回（Rework）。 | 后续版本迭代 |
-| **Wave 17（下一阶段 P1）** | **Outcome 确定性自动评估器与知识库条目独立文件落盘** | 新增 `$SAGE_ROOT/matters/outcomes.json` 自动核验产物卡与 CSV 阈值；将知识库笔记从窗口容器升级为独立文件落盘。 | 后续版本迭代 |
-| **Wave 18（下一阶段 P2）** | **Composer 一键优化提示词与 `.sage/rules/*.md` 规则引擎** | 对标 `context/optimize-prompt.md` 与 `rules.md`，提供跨境提示词结构化改写与工作区规则文件自动注入。 | 后续版本迭代 |
+| **Wave 15（已完成）** | **最新全量里程碑 DMG 增量重签打包与 DMG-06 四阶段真机验收** | 将 `D26～D32`（Milestone 1～3、Wave 11～14、Sprint 1～3）全部成果打入 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` 并通过 `accept-dmg.mjs` 真机验收。 | **已完成（DMG SHA-256: `a302affc...`，DMG-06 四阶段真机验收 `passed: true`）** |
+| **Wave 16（已完成）** | **多专家接力编排器（Relay Plan）与交接卡/闸口卡片化** | 扩展 `PlanStepView` 支持为每步指定负责专家 ID（`ownerExpertId`）、阶段交接卡（Handoff Card）与阻塞退回（Rework）。 | 后续版本迭代 |
+| **Wave 17（已完成）** | **Outcome 确定性自动评估器与知识库条目独立文件落盘** | 新增 `$SAGE_ROOT/matters/outcomes.json` 自动核验产物卡与 CSV 阈值；将知识库笔记从窗口容器升级为独立文件落盘。 | 后续版本迭代 |
+| **Wave 18（已完成）** | **Composer 一键优化提示词与 `.sage/rules/*.md` 规则引擎** | 对标 `context/optimize-prompt.md` 与 `rules.md`，提供跨境提示词结构化改写与工作区规则文件自动注入。 | 后续版本迭代 |

@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { computeCrossBorderMargin, computeVolumetricShipping, generateTieredQuotationCsv, scanListingCompliance } from './overseas-commerce-engine.js'
+import { CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, evaluateMatterOutcomeRubric, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type CrossBorderRelayStory } from './overseas-commerce-engine.js'
 
 import { Icon } from './icons.js'
 import type { DesktopInputPlugin, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
@@ -22,11 +22,12 @@ const LANDING_TEMPLATES: readonly (readonly [name: string, description: string])
 ]
 const TEMPLATE_CATEGORIES = ['落地页', '作品集', '博客与内容', '数据看板', '内部工具', '其他'] as const
 
-export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, draftText }: {
+export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, onCreateRelayPlan, draftText }: {
   /** The `siteTemplates` slot of `GET /.sage/state`; absent = the projection was not carried. */
   readonly catalog?: DesktopSiteTemplates
   readonly onCollapse: () => void
   readonly onPickTemplate?: (prompt: string) => void
+  readonly onCreateRelayPlan?: (story: CrossBorderRelayStory) => void
   readonly draftText?: string
 }): ReactNode {
   const [category, setCategory] = useState<string>('落地页')
@@ -64,8 +65,9 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, draftT
             const cm = /(?:采购(?:价|成本)?\s*[:=]?\s*¥?|成本\s*[:=]?\s*¥?|¥)(\d+(?:\.\d+)?)/iu.exec(raw)
             const priceUsd = pm !== null ? Number(pm[1]) : (Number(customPriceUsd) > 0 ? Number(customPriceUsd) : 29.99)
             const sourcingCny = cm !== null ? Number(cm[1]) : (Number(customCostCny) >= 0 ? Number(customCostCny) : 45)
-            const r = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: 18 })
-            onPickTemplate(`【跨境毛利与保本 ROAS 确定性测算】售价 ${String(r.revenueUsd)} / 采购 ¥${String(sourcingCny)} / 头程 ¥18 -> 广告前毛利 ${String(r.grossProfitBeforeAdsUsd)}（${String(r.grossMarginRate)}%），保本 ROAS = ${String(r.breakEvenRoas)}x，保本 ACOS = ${String(r.breakEvenAcosRate)}%。请基于此测算给出广告出价与利润优化方案。`)
+            const shipCny = Number(customShipCny) >= 0 ? Number(customShipCny) : 18
+            const r = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: shipCny })
+            onPickTemplate(`【跨境毛利与保本 ROAS 确定性测算】售价 ${String(r.revenueUsd)} / 采购 ¥${String(sourcingCny)} / 头程 ¥${String(shipCny)} -> 广告前毛利 ${String(r.grossProfitBeforeAdsUsd)}（${String(r.grossMarginRate)}%），保本 ROAS = ${String(r.breakEvenRoas)}x，保本 ACOS = ${String(r.breakEvenAcosRate)}%。请基于此测算给出广告出价与利润优化方案。`)
           }}>📊 毛利/ROAS 核算</button>
         <button type="button" className="text-button" aria-label="核算FBA头程材积重"
           onClick={() => {
@@ -89,6 +91,22 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, draftT
             const q = generateTieredQuotationCsv("跨境爆款便携咖啡机", Number(customCostCny) > 0 ? Number(customCostCny) : 68)
             onPickTemplate(`【1688 阶梯 MOQ 与 FOB 美元报价单 CSV】\n${q.csvText}\n请基于以上阶梯报价生成中英文供应商议价与客户报价方案。`)
           }}>📑 阶梯报价单 CSV</button>
+        <button type="button" className="text-button" aria-label="启动多专家跨境接力计划"
+          onClick={() => {
+            const story = CROSS_BORDER_RELAY_STORIES['story-01']
+            onCreateRelayPlan?.(story)
+            onPickTemplate(story.handoffPrompt)
+          }}>🤝 多专家接力计划</button>
+        <button type="button" className="text-button" aria-label="执行Outcome五类交付验收"
+          onClick={() => {
+            const raw = (draftText ?? '').trim() || '售价 $29.99 / 采购 ¥45 / 头程 ¥18 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）'
+            const rub = evaluateMatterOutcomeRubric({ text: raw })
+            onPickTemplate(`【Outcome 5 类确定性交付验收】当前状态：${rub.overallStatus}（通过 ${String(rub.passedCount)}/5 项）。请对照 Exists/Content/Evidence/Failure/Exclusion 五项标准逐条核验交付物。`)
+          }}>✅ Outcome 5类验收</button>
+        <button type="button" className="text-button" aria-label="一键优化跨境提示词"
+          onClick={() => {
+            onPickTemplate(optimizeCrossBorderPrompt(draftText ?? ''))
+          }}>✨ 一键优化提示词</button>
       </div>
       : null}
     <div className="composer-site-category-row">

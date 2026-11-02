@@ -1,4 +1,4 @@
-import { computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, generateTieredQuotationCsv, scanListingCompliance } from './overseas-commerce-engine.js'
+import { CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateMatterOutcomeRubric, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance } from './overseas-commerce-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
@@ -1038,6 +1038,31 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       changeDraft(`【/quote 1688 阶梯 FOB 报价单 CSV】\n${q.csvText}`)
       return true
     }
+    if (trimmed.startsWith('/relay')) {
+      const storyKey = trimmed.includes('2') ? 'story-02' : trimmed.includes('3') ? 'story-03' : 'story-01'
+      const story = CROSS_BORDER_RELAY_STORIES[storyKey]
+      changeDraft(story.handoffPrompt)
+      if (matterRef !== undefined) {
+        void createDesktopPlan({ matterRef, title: story.title, steps: [...story.planSteps] }).then((res) => {
+          if (res.kind === 'ok') {
+            setNotice(`已启动多专家接力「${story.title}」（${res.planId}，接力链：${story.expertChain.join(' -> ')}）。`)
+            onRefreshState?.()
+          }
+        })
+      }
+      return true
+    }
+    if (trimmed.startsWith('/outcome')) {
+      const payload = trimmed.slice('/outcome'.length).trim() || '售价 $29.99 / 采购 ¥45 / 头程 ¥18 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）'
+      const rub = evaluateMatterOutcomeRubric({ text: payload })
+      changeDraft(`【Outcome 5 类确定性交付验收】通过 ${String(rub.passedCount)}/5 项（状态：${rub.overallStatus}）。\n${payload}`)
+      return true
+    }
+    if (trimmed.startsWith('/optimize')) {
+      const payload = trimmed.slice('/optimize'.length).trim()
+      changeDraft(optimizeCrossBorderPrompt(payload, activeExpert?.title))
+      return true
+    }
     return false
   }
   const submit = () => {
@@ -1058,7 +1083,16 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     null
   return <div className="home-composer">
     <div className="composer composer-with-context">
-      {templatesOpen && <SiteTemplatesPanel draftText={draft} {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} onPickTemplate={(tplPrompt) => { changeDraft(draft.trim() === '' ? tplPrompt : `${draft}\n${tplPrompt}`); setTemplatesOpen(false); focusInput() }} />}
+      {templatesOpen && <SiteTemplatesPanel draftText={draft} {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} onCreateRelayPlan={(story) => {
+        if (matterRef !== undefined) {
+          void createDesktopPlan({ matterRef, title: story.title, steps: [...story.planSteps] }).then((res) => {
+            if (res.kind === 'ok') {
+              setNotice(`已启动多专家接力「${story.title}」（${res.planId}，接力链：${story.expertChain.join(' -> ')}）。`)
+              onRefreshState?.()
+            }
+          })
+        }
+      }} onPickTemplate={(tplPrompt) => { changeDraft(draft.trim() === '' ? tplPrompt : `${draft}\n${tplPrompt}`); setTemplatesOpen(false); focusInput() }} />}
       {(mode !== null || site || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0) && <div className="composer-chips">
         {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} onRemove={() => { onClearExpert?.(); focusInput() }} onCreatePlan={() => {
           const wf = deriveExpertDeliverableWorkflow(activeExpert)
