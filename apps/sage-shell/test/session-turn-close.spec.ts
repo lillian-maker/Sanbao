@@ -723,6 +723,10 @@ describe('a mid-turn followup moves the attempt request outside its turn (ADR-04
       records: [
         // The attempt's own request, far before the turn opens — and outside it.
         { type: 'event', event: { type: 'user/message', seq: 8, data: { source: { kind: 'user', rpcId: 'req-sage.close-1' } } } },
+        // Historical turn-1 start and chunks sitting between the request and the target turn/start (2026-10-28 stuck-attempt root cause):
+        { type: 'event', event: { type: 'turn/start', seq: 10, data: { turn: turn - 1 } } },
+        { type: 'chunks', event: { type: 'chunkrow/text-chunks', seq: 11, data: { turn: turn - 1, texts: ['earlier'], dt: [] } } },
+        { type: 'event', event: { type: 'turn/end', seq: 12, data: { turn: turn - 1, reason: { kind: 'completed' } } } },
         { type: 'event', event: { type: 'turn/start', seq: endSeq - 6, data: { turn } } },
         // The mid-turn followup: a user/message INSIDE the turn that is not the attempt's request.
         { type: 'event', event: { type: 'user/message', seq: endSeq - 4, data: { source: { kind: 'user', rpcId: 'req-0a28b4-followup' } } } },

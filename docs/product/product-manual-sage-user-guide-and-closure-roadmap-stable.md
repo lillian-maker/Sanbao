@@ -1660,7 +1660,8 @@ source: human+ai
 | **终版打包门 B（D39）** | 含 Wave 14-24 全部 18 条斜杠指令与 10 大工具表的终版 DMG 重签与四阶段真机验收 | `SHA-256: 3a11e9fa7e5946b0aa46cfe8bfa3d768dc4f6fdd466158b35ef2795a3d0390fe`（`passed: true`） | **✅ 已完成** |
 | **Wave 25～27（D40）** | 知识库卡片直连 `notebook.json`（清零 `sageKnowledgeNotes`）、`/outcome` 绑定真实产物/计划步数、修改稿合规红线预警、手册—代码 18 指令双向守卫 | `paper-tiger-census` 18/18 passed + `pnpm run gate` 51/51 全绿（`6c57f85f`） | **✅ 已完成** |
 | **Wave 28～30（D41）** | Composer `/` 斜杠命令实时候选补全浮层、助手回复「引用此回复追问 / 提炼为知识卡片」、RepoWiki 项目卡片 `0600` 落盘与自动化任务生成 `/loop` 错峰契约 | `paper-tiger-census` 19/19 passed + `pnpm run gate` 51/51 全绿（`47d2d4d7`） | **✅ 已完成** |
-| **Wave 31～33（D42）** | 根除 `main/index.ts` `sendWithSelections` 普通发送（`mode === undefined`）短路缺陷、打通 `plans.executeStep` 算子评估、新增工具结果表「带入输入框 / 提炼知识卡」动作与防复发守卫 | `paper-tiger-census` 20/20 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
+| **Wave 31～33（D42）** | 根除 `main/index.ts` `sendWithSelections` 普通发送（`mode === undefined`）短路缺陷、打通 `plans.executeStep` 算子评估、新增工具结果表「带入输入框 / 提炼知识卡」动作与防复发守卫 | `paper-tiger-census` 20/20 passed + 终版 DMG `0e90e557...` 验收通过（`1ba6cdd8`） | **✅ 已完成** |
+| **Wave 34～36（D43）** | 根除 `session-turn-close.ts` 跨 `turn/start` 向前搜索时被前序历史回合 `chunkrow / turn/start` 误杀导致 attempt 锁死 matter 的三次复发根因；清零 `observed-pages.tsx` 全部 `window.name` 调用 | `session-turn-close.spec.ts` + `paper-tiger-census` 21/21 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
 
 #### 12.9.1 手册—代码双向锁定的 18 条斜杠快捷指令全集（`SLASH_COMMAND_REGISTRY`）
 

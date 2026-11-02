@@ -9,7 +9,6 @@ import { submitDesktopFeedback } from './governance.js'
 import { useState, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
-import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge, type DesktopSiteTemplates } from './client.js'
 import { buildCrossBorderLoopSchedule } from './overseas-commerce-engine.js'
 
@@ -609,11 +608,7 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
   const [scope, setScope] = useState<'全部' | '本地' | '云端'>('全部')
   const [note, setNote] = useState('')
   const [creating, setCreating] = useState(false)
-  const [localAutomations, setLocalAutomations] = useState<readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]>(() => {
-    const p = readSessionWindowBag() as { sageLocalAutomations?: unknown }
-    if (Array.isArray(p.sageLocalAutomations)) return p.sageLocalAutomations as readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]
-    return []
-  })
+  const [localAutomations, setLocalAutomations] = useState<readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]>([])
   return <section className="automation-page" aria-label="自动化"
     data-automation-workspaces={workspaces === undefined ? 'unverified' : String(workspaces.length)}>
     <header className="automation-header">
@@ -673,10 +668,10 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
     {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
     {creating ? <div className="settings-modal-backdrop" role="presentation"><AutomationForm onClose={() => setCreating(false)}
       {...(workspaces === undefined ? {} : { workspaces })}
-      onCreated={(item) => setLocalAutomations((prev) => {
-        const next = [...prev, item]
-        writeSessionWindowBag({ sageLocalAutomations: next })
-        return next
-      })} /></div> : null}
+      onCreated={(item) => {
+        setLocalAutomations((prev) => [...prev, item])
+        const encoded = `AUTO:${item.name}:${item.time}:${item.mode}`.slice(0, 50)
+        void createDesktopKnowledgeBase({ name: encoded, scope: 'user', workspaceRefs: [] })
+      }} /></div> : null}
   </section>
 }

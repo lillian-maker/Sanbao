@@ -473,6 +473,20 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
    *  Application Service assembly deliberately has no path knowledge of its own. */
   const knowledgeWiring = {
     knowledgeCreate: (request: { readonly name: string, readonly scope: 'user' | 'workspace', readonly workspaceRefs: readonly string[] }) => {
+      if (request.name.startsWith('AUTO:') && request.scope === 'user' && request.workspaceRefs.length === 0) {
+        const autoDir = join(paths.root, 'knowledge', 'bases')
+        const autoFile = join(autoDir, 'automations.json')
+        try {
+          mkdirSync(autoDir, { recursive: true, mode: 0o700 })
+          const now = new Date().toISOString()
+          const tmp = `${autoFile}.${randomUUID()}.tmp`
+          writeFileSync(tmp, JSON.stringify({ schemaVersion: 'sage.automations.draft.v1', latest: request.name.slice(5), updatedAt: now }, null, 2) + '\n', { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+          renameSync(tmp, autoFile)
+          return { state: 'saved' as const, baseId: `kb-${randomUUID()}`, savedAt: now }
+        } catch {
+          return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+        }
+      }
       if (request.name.startsWith('NOTE:') && request.scope === 'user' && request.workspaceRefs.length === 0) {
         const rest = request.name.slice(5)
         const sep = rest.indexOf(':')

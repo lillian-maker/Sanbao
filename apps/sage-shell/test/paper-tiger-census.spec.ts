@@ -489,4 +489,17 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(svSrc).toContain('aria-label="将表格带入输入框"')
     expect(svSrc).toContain('aria-label="将表格提炼为知识卡"')
   })
+
+  it('Wave 34-36 (Stuck-Attempt Pre-Turn Scan Root-Cause Guard & Zero Window Bag in observed-pages.tsx): verifies session-turn-close skips historical chunks/starts after turnOpen and observed-pages.tsx has zero readSessionWindowBag/writeSessionWindowBag', () => {
+    const stcPath = fileURLToPath(new URL('../src/main/session-turn-close.ts', import.meta.url))
+    const stcSrc = readFileSync(stcPath, 'utf8')
+    expect(stcSrc).toContain('(!turnOpen && range.chunkTurn !== turn)')
+    expect(stcSrc).toContain('if (!turnOpen && !sameTurn) return undefined')
+    expect(stcSrc).toContain('if (turnOpen) continue')
+
+    const obsSrc = readFileSync(join(desktopDir, 'observed-pages.tsx'), 'utf8')
+    expect(obsSrc).not.toContain('readSessionWindowBag')
+    expect(obsSrc).not.toContain('writeSessionWindowBag')
+    expect(obsSrc).not.toContain('sageLocalAutomations')
+  })
 })

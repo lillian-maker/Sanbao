@@ -122,8 +122,8 @@ async function hasMatchingTurn(
       upperSeq = range.firstSeq
       const event = range.event
       if (event === undefined) {
-        if (turn === undefined || range.chunkTurn !== turn) return undefined
-        if (assistantSeq === undefined) assistantSeq = range.lastSeq
+        if (turn === undefined || (!turnOpen && range.chunkTurn !== turn)) return undefined
+        if (!turnOpen && assistantSeq === undefined) assistantSeq = range.lastSeq
         continue
       }
       const seq = range.firstSeq
@@ -136,7 +136,8 @@ async function hasMatchingTurn(
       }
       if (event.type === 'turn/start') {
         const sameTurn = data !== undefined && turnOf(data.turn) === turn
-        if (!sameTurn) return undefined
+        if (!turnOpen && !sameTurn) return undefined
+        if (turnOpen) continue
         turnOpen = true
         // ADR-0401 exposed a false premise here: this used to return as soon as the turn opened,
         // which assumed the turn's own user/message was always the one that created the attempt.
