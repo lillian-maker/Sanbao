@@ -1,4 +1,4 @@
-import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderSpecContract, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type ExtendedRelayStoryId } from './overseas-commerce-engine.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type ExtendedRelayStoryId } from './overseas-commerce-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
@@ -1157,6 +1157,44 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       const payload = trimmed.slice('/dream'.length).trim() || '售价 $29.99 / 采购 ¥45 / 头程 ¥18'
       const dream = distillCrossBorderMemoryDream({ text: payload })
       changeDraft(dream.dreamSummaryMarkdown)
+      return true
+    }
+    if (trimmed.startsWith('/goal')) {
+      const payload = trimmed.slice('/goal'.length).trim()
+      const g = buildCrossBorderGoalConvergence(payload)
+      pickMode('goal')
+      changeDraft(g.goalMarkdown)
+      if (matterRef !== undefined) {
+        void createDesktopPlan({ matterRef, title: g.goalTitle, steps: [...g.planSteps] }).then((res) => {
+          if (res.kind === 'ok') {
+            setNotice(`已启动 Goal 目标收敛计划「${g.goalTitle}」（${res.planId}，maxRounds=${String(g.maxRounds)}）。`)
+            onRefreshState?.()
+          }
+        })
+      }
+      return true
+    }
+    if (trimmed.startsWith('/loop')) {
+      const l = buildCrossBorderLoopSchedule(trimmed)
+      changeDraft(l.loopMarkdown)
+      return true
+    }
+    if (trimmed.startsWith('/flow')) {
+      const wf = buildCrossBorderWakerFlow(trimmed)
+      changeDraft(wf.flowMarkdown)
+      if (matterRef !== undefined) {
+        void createDesktopPlan({ matterRef, title: wf.flowTitle, steps: [...wf.planSteps] }).then((res) => {
+          if (res.kind === 'ok') {
+            setNotice(`已创建 WakerFlow 七要素业务流计划「${wf.flowTitle}」（${res.planId}）。`)
+            onRefreshState?.()
+          }
+        })
+      }
+      return true
+    }
+    if (trimmed.startsWith('/insights')) {
+      const ins = evaluateCrossBorderTeamInsights({ text: trimmed.slice('/insights'.length).trim() })
+      changeDraft(ins.insightsMarkdown)
       return true
     }
     return false

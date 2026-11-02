@@ -125,6 +125,9 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D38（2026-11-02，Wave 22 知识库 Notebook 0600 磁盘持久化、Ultra Review 三视角跨境互审与 Dreams 记忆整合知识卡提炼闭环）**：落地 `appendKnowledgeEntry`、`evaluateUltraReviewTriad`（`/review`）与 `distillCrossBorderMemoryDream`（`/dream`）。
 
+
+- **D39（2026-11-02，Wave 23 + Wave 24 收官：Goal 目标驱动收敛、Loop 错峰定时巡检、WakerFlow 七要素业务流编排与 Insights 六维效能审计看板闭环）**：落地 `/goal`、`/loop`、`/flow`、`/insights` 与 18 条统一斜杠命令注册表。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

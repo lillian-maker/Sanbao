@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { buildCrossBorderSpecContract, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type CrossBorderRelayStory } from './overseas-commerce-engine.js'
+import { buildCrossBorderGoalConvergence, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type CrossBorderRelayStory } from './overseas-commerce-engine.js'
 
 import { Icon } from './icons.js'
 import type { DesktopInputPlugin, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
@@ -139,6 +139,21 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, onCrea
             const dream = distillCrossBorderMemoryDream({ text: raw })
             onPickTemplate(dream.dreamSummaryMarkdown)
           }}>💤 Dreams 知识卡提炼</button>
+        <button type="button" className="text-button" aria-label="启动Goal目标收敛模式"
+          onClick={() => {
+            const g = buildCrossBorderGoalConvergence(draftText ?? '')
+            onPickTemplate(g.goalMarkdown)
+          }}>🎯 Goal 目标收敛</button>
+        <button type="button" className="text-button" aria-label="生成WakerFlow七要素业务流"
+          onClick={() => {
+            const wf = buildCrossBorderWakerFlow(draftText ?? '')
+            onPickTemplate(wf.flowMarkdown)
+          }}>🔄 WakerFlow 编排</button>
+        <button type="button" className="text-button" aria-label="查看Insights六维效能与审计看板"
+          onClick={() => {
+            const ins = evaluateCrossBorderTeamInsights({ text: draftText ?? '' })
+            onPickTemplate(ins.insightsMarkdown)
+          }}>📈 Insights 效能看板</button>
       </div>
       : null}
     <div className="composer-site-category-row">

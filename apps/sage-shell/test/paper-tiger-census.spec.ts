@@ -15,7 +15,7 @@ import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
-import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderSpecContract, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY } from '../src/product/app/desktop/overseas-commerce-engine.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY } from '../src/product/app/desktop/overseas-commerce-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 
@@ -343,7 +343,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(spec.specMarkdown).toContain('Non-Goals')
     expect(spec.planSteps.length).toBe(3)
 
-    expect(SLASH_COMMAND_REGISTRY.length).toBe(14)
+    expect(SLASH_COMMAND_REGISTRY.length).toBe(18)
     const helpMd = formatSlashCommandHelpMarkdown()
     expect(helpMd).toContain('/help')
     expect(helpMd).toContain('/spec')
@@ -403,5 +403,38 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const evalTools = evaluateCommercePromptTools('【Ultra Review 三视角跨境评审】【Dreams 记忆睡眠整合与知识卡片】售价 $29.99 / 采购 ¥45 痛点场景')
     expect(evalTools.declarations.some((d) => d.tool === 'sage.commerce.ultra_review')).toBe(true)
     expect(evalTools.declarations.some((d) => d.tool === 'sage.commerce.memory_dream')).toBe(true)
+  })
+
+  it('Wave 23-24 (Goal Convergence, Off-Peak Loop Schedule, WakerFlow 7-Element SOP & Team Insights 6-Metric Audit): verifies /goal, /loop, /flow, /insights and 18-command SLASH_COMMAND_REGISTRY', () => {
+    expect(SLASH_COMMAND_REGISTRY.length).toBe(18)
+    const goal = buildCrossBorderGoalConvergence('美区便携咖啡机毛利 >=28% 且 0 违禁词')
+    expect(goal.maxRounds).toBe(3)
+    expect(goal.restartPolicy).toBe('paused-on-restart')
+    expect(goal.convergenceStatus).toBe('CONVERGED')
+    expect(goal.tableRows.length).toBe(4)
+
+    const loop = buildCrossBorderLoopSchedule('/loop 3h 竞品 BuyBox 巡检')
+    expect(loop.cronExpr).toBe('7 */3 * * *')
+    expect(loop.expiresInDays).toBe(7)
+
+    const wf = buildCrossBorderWakerFlow('/flow 欧美新品合规上架全链路')
+    expect(wf.failurePolicy).toBe('completed-with-failures')
+    expect(wf.tableRows.length).toBe(7)
+
+    const insights = evaluateCrossBorderTeamInsights({ text: 'Q4 备货审计' })
+    expect(insights.healthScore).toBe(100)
+    expect(insights.auditStatus).toBe('COMPLIANT_SEALED')
+    expect(insights.tableRows.length).toBe(6)
+
+    const evaluated = evaluateCommercePromptTools('【Goal 目标驱动收敛契约】【WakerFlow 七要素跨境业务流】【Insights 六维效能与安全审计看板】')
+    expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.goal_convergence')).toBe(true)
+    expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.waker_flow')).toBe(true)
+    expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.team_insights')).toBe(true)
+
+    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    expect(pageSrc).toContain("trimmed.startsWith('/goal')")
+    expect(pageSrc).toContain("trimmed.startsWith('/loop')")
+    expect(pageSrc).toContain("trimmed.startsWith('/flow')")
+    expect(pageSrc).toContain("trimmed.startsWith('/insights')")
   })
 })
