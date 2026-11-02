@@ -396,12 +396,27 @@ export function evaluateCommercePromptTools(text: string): {
     })
   }
 
+  if (/【Magpie\s*本地用量与缓存账单核算|\/usage/iu.test(text)) {
+    const u = estimateSessionUsageLedger({ text })
+    blocks.push(`【Sage 本地用量与缓存账单结果】缓存命中率 ${String(u.cacheHitRatePercent)}%，估算成本 ${String(u.estimatedCostUsd)}（¥${String(u.estimatedCostCny)}）。`)
+    declarations.push({
+      resultId: `commerce-usage-${String(Date.now())}`,
+      tool: 'sage.commerce.usage_ledger',
+      title: `Magpie 本地用量与缓存账单表（命中率 ${String(u.cacheHitRatePercent)}% · ${String(u.estimatedCostUsd)}）`,
+      at: now,
+      type: 'table',
+      columns: u.tableColumns,
+      rows: u.tableRows,
+    })
+  }
+
   return {
     promptBlock: blocks.join('\n'),
     declarations,
   }
 }
 
+import { estimateSessionUsageLedger } from './relay-hub-engine.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import type { ExpertRecord } from './expert-registry.generated.js'
 
@@ -766,11 +781,12 @@ export const SLASH_COMMAND_REGISTRY: readonly SlashCommandSpec[] = [
   { command: '/loop', syntax: '/loop [周期如2h] [巡检任务]', category: '执行模式与规划', summary: '生成错峰 cron 节拍与 7 天自动过期的跨境价格/库存/差评定时巡检契约' },
   { command: '/flow', syntax: '/flow [跨境SOP名称]', category: '多专家协同与治理', summary: '生成 WakerFlow 七要素确定性业务流编排表与 completed-with-failures 容错计划' },
   { command: '/insights', syntax: '/insights', category: '多专家协同与治理', summary: '生成 Insights 六维效能与安全审计度量看板（算子覆盖率/合规率/回执率/零明文审计）' },
+  { command: '/usage', syntax: '/usage', category: '多专家协同与治理', summary: '运行 Magpie 本地用量账本核算器（统计 Input/Output/CacheRead 90%折扣与 USD/CNY 双币种成本）' },
 ]
 
 export function formatSlashCommandHelpMarkdown(): string {
   const lines = [
-    '【Sage.app 斜杠快捷指令全集（共 18 条 · 输入指令后按回车即可展开）】',
+    '【Sage.app 斜杠快捷指令全集（共 19 条 · 输入指令后按回车即可展开）】',
     ...SLASH_COMMAND_REGISTRY.map((item) => `- \`${item.syntax}\`（${item.category}）：${item.summary}`),
   ]
   return lines.join('\n')

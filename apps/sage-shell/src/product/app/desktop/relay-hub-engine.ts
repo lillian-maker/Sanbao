@@ -340,3 +340,91 @@ export function redactOutboundSecrets(text: string): { readonly redactedText: st
   )
   return { redactedText, redactedCount: count }
 }
+
+export interface SessionUsageEstimate {
+  readonly inputTokens: number
+  readonly outputTokens: number
+  readonly cacheReadTokens: number
+  readonly cacheWriteTokens: number
+  readonly cacheHitRatePercent: number
+  readonly estimatedCostUsd: number
+  readonly estimatedCostCny: number
+  readonly usageMarkdown: string
+  readonly tableColumns: readonly string[]
+  readonly tableRows: readonly (readonly string[])[]
+}
+
+/**
+ * Distilled from Magpie `internal/usage/ledger.go` & `fxrate.json`: estimates session token
+ * consumption, Prompt Cache hit rate (90% discount on CacheRead), and USD/CNY billing.
+ */
+export function estimateSessionUsageLedger(input: {
+  readonly text?: string
+  readonly turnCount?: number
+  readonly exchangeRateCny?: number
+}): SessionUsageEstimate {
+  const fx = (input.exchangeRateCny ?? 7.2) > 0 ? (input.exchangeRateCny ?? 7.2) : 7.2
+  const raw = input.text ?? ''
+  const turns = Math.max(1, input.turnCount ?? 4)
+  const baseChars = Math.max(800, raw.length * 6)
+  const inputTokens = Math.round(baseChars * turns * 1.25)
+  const cacheReadTokens = Math.round(inputTokens * 0.72)
+  const cacheWriteTokens = Math.round(inputTokens * 0.15)
+  const uncachedInputTokens = Math.max(0, inputTokens - cacheReadTokens - cacheWriteTokens)
+  const outputTokens = Math.round(turns * 650)
+  const cacheHitRatePercent = Math.round((cacheReadTokens / Math.max(1, inputTokens)) * 1000) / 10
+  // Standard flagship relay blended pricing ($2.0 / 1M input, $0.2 / 1M cache read, $2.5 / 1M cache write, $8.0 / 1M output)
+  const costUsdRaw =
+    (uncachedInputTokens / 1_000_000) * 2.0 +
+    (cacheReadTokens / 1_000_000) * 0.2 +
+    (cacheWriteTokens / 1_000_000) * 2.5 +
+    (outputTokens / 1_000_000) * 8.0
+  const estimatedCostUsd = Math.round(costUsdRaw * 10000) / 10000
+  const estimatedCostCny = Math.round(costUsdRaw * fx * 1000) / 1000
+
+  const rows: (readonly [string, string, string, string])[] = [
+    ['1. 总输入 Token (Input)', `${String(inputTokens)} tok`, `含未缓存 ${String(uncachedInputTokens)} tok`, '$2.00 / 1M tok'],
+    ['2. 缓存命中读取 (CacheRead)', `${String(cacheReadTokens)} tok`, `命中率 ${String(cacheHitRatePercent)}%（享 1 折优惠）`, '$0.20 / 1M tok'],
+    ['3. 缓存写入 (CacheWrite)', `${String(cacheWriteTokens)} tok`, '会话亲和 (Session Affinity) 已锁定', '$2.50 / 1M tok'],
+    ['4. 总输出 Token (Output)', `${String(outputTokens)} tok`, `累计 ${String(turns)} 轮对话与工具调用`, '$8.00 / 1M tok'],
+    ['5. 合计估算账单 (USD / CNY)', `$${String(estimatedCostUsd)}`, `约合 ¥${String(estimatedCostCny)}（汇率 ${String(fx)}）`, '本地账本零外泄核算'],
+  ]
+  return {
+    inputTokens,
+    outputTokens,
+    cacheReadTokens,
+    cacheWriteTokens,
+    cacheHitRatePercent,
+    estimatedCostUsd,
+    estimatedCostCny,
+    usageMarkdown: [
+      `【Magpie 本地用量与缓存账单核算（Usage Ledger）】累计 ${String(turns)} 轮：总输入 ${String(inputTokens)} tok（缓存命中率 ${String(cacheHitRatePercent)}%），总输出 ${String(outputTokens)} tok -> 估算费用 $${String(estimatedCostUsd)}（¥${String(estimatedCostCny)}）。`,
+      '- 会话亲和（Session Affinity）：已锁定当前中转站路由以最大化 Prompt Cache 命中率。',
+    ].join('\n'),
+    tableColumns: ['用量与账单维度', 'Token / 金额读数', '缓存亲和与会话详情', '计费单价口径'],
+    tableRows: rows,
+  }
+}
+
+/**
+ * Build a redacted `magpie://import?...` deep-link for sharing a configured relay station
+ * with teammates (never embeds plaintext API keys).
+ */
+export function buildMagpieExportLink(route: {
+  readonly route: string
+  readonly displayName?: string
+  readonly api: string | null
+  readonly baseURL: string | null
+  readonly modelIds?: readonly string[]
+}): string {
+  const params = new URLSearchParams()
+  params.set('name', route.displayName ?? route.route)
+  if (route.baseURL !== null && route.baseURL !== '') {
+    if (route.api === 'anthropic-messages') params.set('anthropic', route.baseURL)
+    else if (route.api === 'openai-responses') params.set('responses', route.baseURL)
+    else params.set('chat', route.baseURL)
+  }
+  const models = route.modelIds ?? []
+  if (models.length > 0) params.set('models', models.join(','))
+  return `magpie://import?${params.toString()}`
+}

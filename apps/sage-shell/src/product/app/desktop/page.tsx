@@ -1,4 +1,5 @@
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY, type ExtendedRelayStoryId } from './overseas-commerce-engine.js'
+import { estimateSessionUsageLedger } from './relay-hub-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
@@ -1199,6 +1200,11 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     if (trimmed.startsWith('/insights')) {
       const ins = evaluateCrossBorderTeamInsights({ text: trimmed.slice('/insights'.length).trim() })
       changeDraft(ins.insightsMarkdown)
+      return true
+    }
+    if (trimmed.startsWith('/usage')) {
+      const u = estimateSessionUsageLedger({ text: trimmed.slice('/usage'.length).trim() })
+      changeDraft(u.usageMarkdown)
       return true
     }
     return false

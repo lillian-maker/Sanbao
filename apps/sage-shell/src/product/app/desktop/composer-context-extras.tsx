@@ -1,5 +1,6 @@
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
 import { buildCrossBorderGoalConvergence, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type CrossBorderRelayStory } from './overseas-commerce-engine.js'
+import { estimateSessionUsageLedger } from './relay-hub-engine.js'
 
 import { Icon } from './icons.js'
 import type { DesktopInputPlugin, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
@@ -154,6 +155,11 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, onCrea
             const ins = evaluateCrossBorderTeamInsights({ text: draftText ?? '' })
             onPickTemplate(ins.insightsMarkdown)
           }}>📈 Insights 效能看板</button>
+        <button type="button" className="text-button" aria-label="核算Magpie本地用量与缓存账单"
+          onClick={() => {
+            const u = estimateSessionUsageLedger({ text: draftText ?? '' })
+            onPickTemplate(u.usageMarkdown)
+          }}>💰 用量与缓存账单</button>
       </div>
       : null}
     <div className="composer-site-category-row">

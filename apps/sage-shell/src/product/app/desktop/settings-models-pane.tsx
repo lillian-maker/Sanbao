@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset } from './relay-hub-engine.js'
+import { buildMagpieExportLink, parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset } from './relay-hub-engine.js'
 
 import { Icon } from './icons.js'
 import {
@@ -590,6 +590,26 @@ export function ModelsPane({ credential, modelRoutes }: {
                     {row.apiKeyEnv !== undefined && row.credential?.configured === true
                       ? <button type="button" role="menuitem" aria-label={`清除凭据 ${row.route}`}
                         onClick={() => { void unsetCredential(row) }}>清除凭据</button>
+                      : null}
+                    {row.baseURL !== null
+                      ? <button type="button" role="menuitem" aria-label={`导出Magpie链接 ${row.route}`}
+                        onClick={() => {
+                          setRowMenu(null)
+                          const link = buildMagpieExportLink(row)
+                          try { void globalThis.navigator?.clipboard?.writeText(link) } catch {}
+                          setNotice(`已生成并复制脱敏分享链接：${link}`)
+                        }}>复制 Magpie 导入链接</button>
+                      : null}
+                    {(row.modelIds?.length ?? 0) > 0
+                      ? <button type="button" role="menuitem" aria-label={`设首模型为默认 ${row.route}`}
+                        onClick={() => {
+                          setRowMenu(null)
+                          const firstModel = row.modelIds![0]!
+                          void modelRoutes?.setDefault({ provider: row.route, model: firstModel }).then((res) => {
+                            if (res?.kind === 'set') setNotice(`已将中转站「${row.route}」的首选模型 ${firstModel} 设为本机默认模型。`)
+                            else setNotice(`设为默认模型未完成（${res?.kind === 'refused' ? res.code : 'unreachable'}）。`)
+                          })
+                        }}>设首模型为默认</button>
                       : null}
                     <button type="button" role="menuitem" aria-label={`删除 ${row.route}`}
                       onClick={() => { setRowMenu(null); void removeRoute(row.route) }}>删除</button>

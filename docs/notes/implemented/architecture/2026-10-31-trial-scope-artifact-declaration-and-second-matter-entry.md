@@ -143,6 +143,9 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D44（2026-11-02，Wave 37～40 萃取蒸馏 Magpie 核心能力：中转站多模型批量纳入、`magpie://import` 导入、跨中转站智能路由池、三档分流快切与出站密钥脱敏闭环）**：新增 `relay-hub-engine.ts` 并完成设置页、会话选择器与主进程脱敏重构。
 
+
+- **D45（2026-11-03，Wave 41～43 会话故障一键恢复指令、Magpie 本地用量与缓存账本 `/usage` 及中转站 `magpie://import` 导出闭环）**：落地失败回合指令恢复、`estimateSessionUsageLedger`（`/usage`）与 `buildMagpieExportLink`。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

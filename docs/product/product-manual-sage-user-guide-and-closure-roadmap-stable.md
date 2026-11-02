@@ -1662,9 +1662,10 @@ source: human+ai
 | **Wave 28～30（D41）** | Composer `/` 斜杠命令实时候选补全浮层、助手回复「引用此回复追问 / 提炼为知识卡片」、RepoWiki 项目卡片 `0600` 落盘与自动化任务生成 `/loop` 错峰契约 | `paper-tiger-census` 19/19 passed + `pnpm run gate` 51/51 全绿（`47d2d4d7`） | **✅ 已完成** |
 | **Wave 31～33（D42）** | 根除 `main/index.ts` `sendWithSelections` 普通发送（`mode === undefined`）短路缺陷、打通 `plans.executeStep` 算子评估、新增工具结果表「带入输入框 / 提炼知识卡」动作与防复发守卫 | `paper-tiger-census` 20/20 passed + 终版 DMG `0e90e557...` 验收通过（`1ba6cdd8`） | **✅ 已完成** |
 | **Wave 34～36（D43）** | 根除 `session-turn-close.ts` 跨 `turn/start` 向前搜索时被前序历史回合 `chunkrow / turn/start` 误杀导致 attempt 锁死 matter 的三次复发根因；清零 `observed-pages.tsx` 全部 `window.name` 调用 | `session-turn-close.spec.ts` + `paper-tiger-census` 21/21 passed + `pnpm run gate` 51/51 全绿（`56137770`） | **✅ 已完成** |
-| **Wave 37～40（D44）** | 萃取蒸馏 Magpie 中转站多模型批量纳入与路由体系：落盘 `relay-hub-engine.ts`（批量模型解析、`magpie://import` 与中转站 JSON 导入、本机 Magpie 网关 `127.0.0.1:3425` 预设、远端 `/v1/models` 探测结果一键同步、跨中转站 `Auto-Group` 冗余池与主备故障切换、会话层 `Fast/Balanced/Deep` 三档智能快切 + 推理强度切换、出站密钥零知识脱敏） | `paper-tiger-census` 22/22 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
+| **Wave 37～40（D44）** | 萃取蒸馏 Magpie 中转站多模型批量纳入与路由体系：落盘 `relay-hub-engine.ts`（批量模型解析、`magpie://import` 与中转站 JSON 导入、本机 Magpie 网关 `127.0.0.1:3425` 预设、远端 `/v1/models` 探测结果一键同步、跨中转站 `Auto-Group` 冗余池与主备故障切换、会话层 `Fast/Balanced/Deep` 三档智能快切 + 推理强度切换、出站密钥零知识脱敏） | `paper-tiger-census` 22/22 passed + 终版 DMG `69358525...` 验收通过（`baaa2fec`） | **✅ 已完成** |
+| **Wave 41～43（D45）** | 会话 429/402/5xx 故障横幅一键恢复失败指令重发、Magpie 本地用量账本与 Prompt Cache 90% 折扣核算器（`/usage` + `sage.commerce.usage_ledger` 表）、已配置中转站一键导出 `magpie://import` 脱敏分享链接与快速设为默认模型 | `paper-tiger-census` 23/23 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
 
 #### 12.9.1 手册—代码双向锁定的 18 条斜杠快捷指令全集（`SLASH_COMMAND_REGISTRY`）
 
-- `/help`、`/plan`、`/spec`、`/optimize`、`/margin`、`/shipping`、`/compliance`、`/quote`、`/relay`、`/outcome`、`/harness`、`/rules`、`/review`、`/dream`、`/goal`、`/loop`、`/flow`、`/insights`（共 18 条，由 `test/paper-tiger-census.spec.ts` 自动对账守卫）。
+- `/help`、`/plan`、`/spec`、`/optimize`、`/margin`、`/shipping`、`/compliance`、`/quote`、`/relay`、`/outcome`、`/harness`、`/rules`、`/review`、`/dream`、`/goal`、`/loop`、`/flow`、`/insights`、`/usage`（共 19 条，由 `test/paper-tiger-census.spec.ts` 自动对账守卫）。
 - 6 条多专家跨境接力工作实录（`ALL_CROSS_BORDER_RELAY_STORIES`）：`story-01`、`story-02`、`story-03`、`story-04`、`story-05`、`story-06`。

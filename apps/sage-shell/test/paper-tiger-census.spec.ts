@@ -16,7 +16,7 @@ import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.gene
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY } from '../src/product/app/desktop/overseas-commerce-engine.js'
-import { classifyModelTier, deriveCrossRelayModelPool, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/app/desktop/relay-hub-engine.js'
+import { buildMagpieExportLink, classifyModelTier, deriveCrossRelayModelPool, estimateSessionUsageLedger, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/app/desktop/relay-hub-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 
@@ -344,7 +344,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(spec.specMarkdown).toContain('Non-Goals')
     expect(spec.planSteps.length).toBe(3)
 
-    expect(SLASH_COMMAND_REGISTRY.length).toBe(18)
+    expect(SLASH_COMMAND_REGISTRY.length).toBe(19)
     const helpMd = formatSlashCommandHelpMarkdown()
     expect(helpMd).toContain('/help')
     expect(helpMd).toContain('/spec')
@@ -407,7 +407,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 23-24 (Goal Convergence, Off-Peak Loop Schedule, WakerFlow 7-Element SOP & Team Insights 6-Metric Audit): verifies /goal, /loop, /flow, /insights and 18-command SLASH_COMMAND_REGISTRY', () => {
-    expect(SLASH_COMMAND_REGISTRY.length).toBe(18)
+    expect(SLASH_COMMAND_REGISTRY.length).toBe(19)
     const goal = buildCrossBorderGoalConvergence('美区便携咖啡机毛利 >=28% 且 0 违禁词')
     expect(goal.maxRounds).toBe(3)
     expect(goal.restartPolicy).toBe('paused-on-restart')
@@ -559,5 +559,38 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const msSrc = readFileSync(join(desktopDir, 'model-selector.tsx'), 'utf8')
     expect(msSrc).toContain('aria-label="模型档位与跨中转站快切"')
     expect(msSrc).toContain('aria-label="切换备选中转站路由"')
+  })
+
+  it('Wave 41-43 (Turn-Failure 1-Click Prompt Recovery, Magpie Usage Ledger /usage & Relay Station magpie://import Export): verifies turn-failure recovery button, estimateSessionUsageLedger, buildMagpieExportLink, and 19 slash commands', () => {
+    expect(SLASH_COMMAND_REGISTRY.length).toBe(19)
+    const usage = estimateSessionUsageLedger({ text: '跨境毛利与广告ROAS分析', turnCount: 5, exchangeRateCny: 7.2 })
+    expect(usage.inputTokens).toBeGreaterThan(0)
+    expect(usage.cacheReadTokens).toBeGreaterThan(0)
+    expect(usage.cacheHitRatePercent).toBeGreaterThan(50)
+    expect(usage.tableRows.length).toBe(5)
+
+    const evaluated = evaluateCommercePromptTools('【Magpie 本地用量与缓存账单核算】')
+    expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.usage_ledger')).toBe(true)
+
+    const exportedLink = buildMagpieExportLink({
+      route: 'lute-relay',
+      displayName: 'LUTE 中转站',
+      api: 'openai-completions',
+      baseURL: 'https://cliproxy.luteos.site/dc/v1',
+      modelIds: ['gpt-6-sol', 'claude-opus-5-5', 'gemini-4-argon'],
+    })
+    expect(exportedLink.startsWith('magpie://import?')).toBe(true)
+    const roundTrip = parseMagpieImportPayload(exportedLink)
+    expect(roundTrip.ok).toBe(true)
+    if (roundTrip.ok) {
+      expect(roundTrip.endpoint).toBe('https://cliproxy.luteos.site/dc/v1')
+      expect(roundTrip.models).toEqual(['gpt-6-sol', 'claude-opus-5-5', 'gemini-4-argon'])
+    }
+
+    const svSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    expect(svSrc).toContain('aria-label="恢复失败回合指令至输入框"')
+    const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
+    expect(smpSrc).toContain('复制 Magpie 导入链接')
+    expect(smpSrc).toContain('设首模型为默认')
   })
 })
