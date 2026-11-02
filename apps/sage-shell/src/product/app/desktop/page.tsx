@@ -1,4 +1,4 @@
-import { buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateMatterOutcomeRubric, filterWorkspaceRuleCandidates, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance } from './overseas-commerce-engine.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderSpecContract, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateBetterHarnessAudit, evaluateMatterOutcomeRubric, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type ExtendedRelayStoryId } from './overseas-commerce-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
@@ -1053,19 +1053,52 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   }
   const expandSlashCommand = (raw: string): boolean => {
     const trimmed = raw.trim()
+    if (trimmed === '/help') {
+      changeDraft(formatSlashCommandHelpMarkdown())
+      return true
+    }
     if (trimmed === '/plan') {
       pickMode('plan')
       changeDraft('')
       return true
     }
+    if (trimmed.startsWith('/spec')) {
+      const topic = trimmed.slice('/spec'.length).trim()
+      const spec = buildCrossBorderSpecContract(topic, activeExpert?.title)
+      changeDraft(spec.specMarkdown)
+      if (matterRef !== undefined) {
+        void createDesktopPlan({ matterRef, title: spec.specTitle, steps: [...spec.planSteps] }).then((res) => {
+          if (res.kind === 'ok') {
+            setNotice(`已创建 Spec 规格驱动计划「${spec.specTitle}」（${res.planId}）。`)
+            onRefreshState?.()
+          }
+        })
+      }
+      return true
+    }
+    if (trimmed.startsWith('/harness')) {
+      const payload = trimmed.slice('/harness'.length).trim() || '工作区 AGENTS.md 规则下，售价 $29.99 / 采购 ¥45 -> 第 1 步产出 spec.md（人工闸口 1）'
+      const h = evaluateBetterHarnessAudit({ text: payload, hasWorkspace: Boolean(workspaceRoot) })
+      changeDraft(`【Better Harness 五维可靠性自检】总分 ${String(h.score)}/100（等级：${h.grade}）。\n${payload}`)
+      return true
+    }
     if (trimmed.startsWith('/margin')) {
-      const r = computeCrossBorderMargin({ priceUsd: 29.99, sourcingCostCny: 45, firstLegShippingCny: 18 })
-      changeDraft(`【/margin 跨境毛利与保本 ROAS 测算】售价 ${String(r.revenueUsd)} / 采购 ¥45 / 头程 ¥18 -> 毛利率 ${String(r.grossMarginRate)}%，保本 ROAS = ${String(r.breakEvenRoas)}x。`)
+      const nums = trimmed.slice('/margin'.length).match(/\d+(?:\.\d+)?/gu)?.map(Number) ?? []
+      const priceUsd = (nums[0] ?? 0) > 0 ? nums[0]! : 29.99
+      const sourcingCny = (nums[1] ?? -1) >= 0 ? nums[1]! : 45
+      const shipCny = (nums[2] ?? -1) >= 0 ? nums[2]! : 18
+      const r = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: shipCny })
+      changeDraft(`【/margin 跨境毛利与保本 ROAS 测算】售价 ${String(r.revenueUsd)} / 采购 ¥${String(sourcingCny)} / 头程 ¥${String(shipCny)} -> 毛利率 ${String(r.grossMarginRate)}%，保本 ROAS = ${String(r.breakEvenRoas)}x。`)
       return true
     }
     if (trimmed.startsWith('/shipping')) {
-      const s = computeVolumetricShipping({ lengthCm: 35, widthCm: 25, heightCm: 15, actualWeightKg: 1.2 })
-      changeDraft(`【/shipping 头程材积重测算】35×25×15cm -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。`)
+      const tail = trimmed.slice('/shipping'.length).trim()
+      const dm = /(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/u.exec(tail)
+      const l = dm !== null ? Number(dm[1]) : 35
+      const w = dm !== null ? Number(dm[2]) : 25
+      const h = dm !== null ? Number(dm[3]) : 15
+      const s = computeVolumetricShipping({ lengthCm: l, widthCm: w, heightCm: h, actualWeightKg: 1.2 })
+      changeDraft(`【/shipping 头程材积重测算】${String(l)}×${String(w)}×${String(h)}cm -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。`)
       return true
     }
     if (trimmed.startsWith('/compliance')) {
@@ -1075,13 +1108,19 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       return true
     }
     if (trimmed.startsWith('/quote')) {
-      const q = generateTieredQuotationCsv("跨境主推商品", 55)
+      const tail = trimmed.slice('/quote'.length).trim()
+      const costMatch = /(\d+(?:\.\d+)?)\s*$/u.exec(tail)
+      const baseCost = costMatch !== null && Number(costMatch[1]) > 0 ? Number(costMatch[1]) : 55
+      const namePart = costMatch !== null ? tail.slice(0, costMatch.index).trim() : tail
+      const prodName = namePart !== '' ? namePart : '跨境主推商品'
+      const q = generateTieredQuotationCsv(prodName, baseCost)
       changeDraft(`【/quote 1688 阶梯 FOB 报价单 CSV】\n${q.csvText}`)
       return true
     }
     if (trimmed.startsWith('/relay')) {
-      const storyKey = trimmed.includes('2') ? 'story-02' : trimmed.includes('3') ? 'story-03' : 'story-01'
-      const story = CROSS_BORDER_RELAY_STORIES[storyKey]
+      const digit = /[1-6]/u.exec(trimmed.slice('/relay'.length))?.[0] ?? '1'
+      const storyKey = `story-0${digit}` as ExtendedRelayStoryId
+      const story = ALL_CROSS_BORDER_RELAY_STORIES[storyKey] ?? CROSS_BORDER_RELAY_STORIES['story-01']
       changeDraft(story.handoffPrompt)
       if (matterRef !== undefined) {
         void createDesktopPlan({ matterRef, title: story.title, steps: [...story.planSteps] }).then((res) => {

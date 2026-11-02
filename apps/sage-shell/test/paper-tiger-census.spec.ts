@@ -15,7 +15,7 @@ import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
-import { buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateCommercePromptTools, evaluateMatterOutcomeRubric, filterWorkspaceRuleCandidates, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance } from '../src/product/app/desktop/overseas-commerce-engine.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderSpecContract, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateMatterOutcomeRubric, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY } from '../src/product/app/desktop/overseas-commerce-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 
@@ -318,5 +318,40 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(pageSrc).toContain('probeAndInjectWorkspaceRules')
     const extrasSrc = readFileSync(join(desktopDir, 'composer-context-extras.tsx'), 'utf8')
     expect(extrasSrc).toContain('aria-label="探测并注入工作区规则"')
+  })
+
+  it('Wave 21 (Better Harness 5-Dimension Audit, Spec-Driven Contract, Relay Stories 01-06 & 12-Slash Command Registry): verifies evaluateBetterHarnessAudit, buildCrossBorderSpecContract, ALL_CROSS_BORDER_RELAY_STORIES, and /help /spec /harness', () => {
+    expect(Object.keys(ALL_CROSS_BORDER_RELAY_STORIES)).toEqual(['story-01', 'story-02', 'story-03', 'story-04', 'story-05', 'story-06'])
+    for (const story of Object.values(ALL_CROSS_BORDER_RELAY_STORIES)) {
+      expect(story.expertChain.length).toBe(3)
+      expect(story.planSteps.length).toBe(3)
+    }
+
+    const harness = evaluateBetterHarnessAudit({
+      text: '工作区 AGENTS.md 规则下，售价 $29.99 / 采购 ¥45 -> 第 1 步产出 spec.md（人工闸口 1）',
+      hasWorkspace: true,
+    })
+    expect(harness.score).toBe(100)
+    expect(harness.grade).toBe('EXCELLENT')
+    expect(harness.tableRows.length).toBe(5)
+
+    const evalHarness = evaluateCommercePromptTools('【Better Harness 五维可靠性自检】工作区 AGENTS.md 售价 $29.99 -> 第 1 步产出 spec.md')
+    expect(evalHarness.declarations.some((d) => d.tool === 'sage.commerce.better_harness')).toBe(true)
+
+    const spec = buildCrossBorderSpecContract('美区婴儿睡袋 Q4 备货与合规埋词', '北辰 · Amazon业务经营')
+    expect(spec.specMarkdown).toContain('【Spec-Driven 跨境规格驱动契约】')
+    expect(spec.specMarkdown).toContain('Non-Goals')
+    expect(spec.planSteps.length).toBe(3)
+
+    expect(SLASH_COMMAND_REGISTRY.length).toBe(12)
+    const helpMd = formatSlashCommandHelpMarkdown()
+    expect(helpMd).toContain('/help')
+    expect(helpMd).toContain('/spec')
+    expect(helpMd).toContain('/harness')
+
+    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    expect(pageSrc).toContain("trimmed === '/help'")
+    expect(pageSrc).toContain("trimmed.startsWith('/spec')")
+    expect(pageSrc).toContain("trimmed.startsWith('/harness')")
   })
 })

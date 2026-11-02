@@ -119,6 +119,9 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D36（2026-11-02，Qoder llms.txt 三阶分层分块淘金升级：五层十四块 56 项机制 L0 台账、前四轮会话方法论复盘与 Wave 20～24 体系化执行计划）**：完成十二部曲零返工用户手册升级（5 层 14 块 56 项机制台账 + 四轮会话复盘 + Wave 20～24 执行计划）。
 
+
+- **D37（2026-11-02，打包门 A 真机验收与 Wave 21 Better Harness 五维自检、Spec-Driven 规格契约、工作实录 04～06 及 12 条斜杠命令注册表闭环）**：完成打包门 A（`efc4d565...`）与 Wave 21（`/harness`、`/spec`、`/relay 1~6`、`/help` 12 条斜杠命令注册表）。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

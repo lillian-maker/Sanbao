@@ -312,6 +312,20 @@ export function evaluateCommercePromptTools(text: string): {
     })
   }
 
+  if (/【Better\s*Harness\s*五维可靠性自检】|\/harness/iu.test(text)) {
+    const harness = evaluateBetterHarnessAudit({ text })
+    blocks.push(`【Sage Better Harness 五维可靠性自检结果】总分 ${String(harness.score)}/100（等级：${harness.grade}）。`)
+    declarations.push({
+      resultId: `commerce-harness-${String(Date.now())}`,
+      tool: 'sage.commerce.better_harness',
+      title: `Better Harness 五维可靠性自检表（${String(harness.score)}分 · ${harness.grade}）`,
+      at: now,
+      type: 'table',
+      columns: harness.tableColumns,
+      rows: harness.tableRows,
+    })
+  }
+
   return {
     promptBlock: blocks.join('\n'),
     declarations,
@@ -542,4 +556,146 @@ export function buildWorkspaceRulesGuardrailBlock(input?: {
     '3. 受控回写纪律（Writeback Custody）：对工作区源文件的任何修改必须先生成带 basedVersion 的修改稿确认卡，经人工确认后原子回写。',
     '4. 交付验收标准（Outcome 5-Rubric）：每个阶段交付物必须通过 Exists / Content / Evidence / Failure Condition / Exclusion 五项核验。',
   ].join('\n')
+}
+
+export type ExtendedRelayStoryId = 'story-01' | 'story-02' | 'story-03' | 'story-04' | 'story-05' | 'story-06'
+
+export interface ExtendedCrossBorderRelayStory {
+  readonly storyId: ExtendedRelayStoryId
+  readonly title: string
+  readonly expertChain: readonly [string, string, string]
+  readonly planSteps: readonly [string, string, string]
+  readonly handoffPrompt: string
+}
+
+export const ALL_CROSS_BORDER_RELAY_STORIES: Readonly<Record<ExtendedRelayStoryId, ExtendedCrossBorderRelayStory>> = {
+  ...CROSS_BORDER_RELAY_STORIES,
+  'story-04': {
+    storyId: 'story-04',
+    title: '工作实录 04：大促退货归因分析 → 结构质量改良 → 净利率修复（3 专家接力）',
+    expertChain: ['微澜 (AGT-037)', '匠心 (AGT-012)', '算筹 (AGT-040)'],
+    planSteps: [
+      '第 1 棒【微澜 · AGT-037 退货归因】：拆解 Prime Day / 黑五退货原因 Top 5 与批次缺陷分布 -> 产出 agt-037-return-attribution.md（人工闸口 1：锁定主因缺陷）',
+      '第 2 棒【匠心 · AGT-012 质量改良】：制定包材加固与公差改进方案并核算 BOM 增量 -> 产出 agt-012-dvt-improvement.md（人工闸口 2：批准改良打样）',
+      '第 3 棒【算筹 · AGT-040 利润修复】：重算退货率下降 5% 后的单件净利与保本 ROAS -> 产出《退货率敏感度与净利修复表》（人工闸口 3：更新财务预算）',
+    ],
+    handoffPrompt: '【多专家跨境接力 · 工作实录 04】请按「微澜(AGT-037 退货归因) -> 匠心(AGT-012 质量与包装改良) -> 算筹(AGT-040 净利与ROAS修复，售价 $34.99 / 采购 ¥48 / 头程 ¥18)」三棒接力顺序，输出退货治理与利润修复闭环方案。',
+  },
+  'story-05': {
+    storyId: 'story-05',
+    title: '工作实录 05：海外红人 BD 建联 → 阶梯佣金合同风控 → 全漏斗 ROI 归因（3 专家接力）',
+    expertChain: ['破圈 (AGT-030)', '法度 (AGT-043)', '数枢 (AGT-046)'],
+    planSteps: [
+      '第 1 棒【破圈 · AGT-030 红人建联】：筛选 TikTok/YouTube 垂类达人并定制前 3 秒黄金 Hook Brief -> 产出 agt-030-influencer-brief.md（人工闸口 1：确认达人名单与寄样预算）',
+      '第 2 棒【法度 · AGT-043 合同风控】：拟定保底播放量条款、素材授权期与 FTC 披露合规要求 -> 产出 agt-043-kol-contract-checklist.md（人工闸口 2：法务签核合同模板）',
+      '第 3 棒【数枢 · AGT-046 归因复盘】：建立红人专属折扣码与外链 UTM 归因看板 -> 产出 agt-046-attribution-playbook.md（人工闸口 3：裁定复投达人池）',
+    ],
+    handoffPrompt: '【多专家跨境接力 · 工作实录 05】请按「破圈(AGT-030 红人建联Brief) -> 法度(AGT-043 FTC合规与阶梯佣金合同) -> 数枢(AGT-046 全漏斗ROI归因)」三棒接力顺序，输出海外红人营销全流程交付包。',
+  },
+  'story-06': {
+    storyId: 'story-06',
+    title: '工作实录 06：多语种客诉 L1-L3 分级响应 → 售后补救授权 → VOC 反哺产研（3 专家接力）',
+    expertChain: ['暖言 (AGT-036)', '守诺 (AGT-038)', '听澜 (AGT-006)'],
+    planSteps: [
+      '第 1 棒【暖言 · AGT-036 多语种响应】：按 L1 物流查询 / L2 功能异常 / L3 安全合规分级生成英德法日回复模板 -> 产出 agt-036-multilingual-care-sop.md（人工闸口 1：审定高危安抚话术）',
+      '第 2 棒【守诺 · AGT-038 售后补救】：制定免退货补发、部分退款与延保授权矩阵 -> 产出 agt-038-remedy-matrix.md（人工闸口 2：锁定客服单笔赔付上限）',
+      '第 3 棒【听澜 · AGT-006 反哺产研】：将高频客诉转化为下一代产品改进 Spec 条目 -> 产出 agt-006-voc-feedback-loop.md（人工闸口 3：并入下一代立项池）',
+    ],
+    handoffPrompt: '【多专家跨境接力 · 工作实录 06】请按「暖言(AGT-036 多语种L1-L3分级话术) -> 守诺(AGT-038 售后补救授权矩阵) -> 听澜(AGT-006 客诉反哺下一代Spec)」三棒接力顺序，输出跨境客服升级与产研闭环方案。',
+  },
+}
+
+export function evaluateBetterHarnessAudit(input: {
+  readonly text: string
+  readonly hasWorkspace?: boolean
+  readonly artifactCount?: number
+  readonly planStepCount?: number
+}): {
+  readonly score: number
+  readonly grade: 'EXCELLENT' | 'READY' | 'NEEDS_GUARDRAILS'
+  readonly tableColumns: readonly string[]
+  readonly tableRows: readonly (readonly string[])[]
+} {
+  const hasContext = Boolean(input.hasWorkspace) || /工作区|AGENTS\.md|CLAUDE\.md|规则|技能|专家/iu.test(input.text)
+  const hasDeterministicTools = /(\$\d+|¥\d+|roas|毛利|材积|moq|fob|35[x×]25)/iu.test(input.text)
+  const hasPlanGate = (input.planStepCount ?? 0) > 0 || /第\s*1\s*[步棒]|闸口|gate|计划|Spec/iu.test(input.text)
+  const hasWritebackCustody = (input.artifactCount ?? 0) > 0 || /\.(md|csv|json)\b|basedVersion|回写|交付物/iu.test(input.text)
+  const compliance = scanListingCompliance(input.text)
+  const complianceSafe = compliance.riskLevel !== 'high'
+
+  const checks: (readonly [string, boolean, string, string])[] = [
+    ['1. Context Precision（上下文精确度）', hasContext, '工作区/专家/规则绑定', hasContext ? '已具备明确角色、工作区或规则上下文' : '建议执行 /rules 或选择岗位专家'],
+    ['2. Deterministic Tooling（确定性算子）', hasDeterministicTools, '毛利/材积/报价算子', hasDeterministicTools ? '已接入确定性跨境数值参数' : '建议执行 /margin 或 /shipping 注入确定性核算'],
+    ['3. Checkpoint & Gate（分步计划与闸口）', hasPlanGate, 'Plan/Relay 人工闸口', hasPlanGate ? '已建立三步计划或人工决策闸口' : '建议执行 /spec 或 /relay 建立阶段闸口'],
+    ['4. Writeback Custody（受控产物与回写）', hasWritebackCustody, 'L2-L4 产物与回执', hasWritebackCustody ? '已声明标准交付物文件名或产物卡' : '建议指定 .md/.csv 标准交付物名称'],
+    ['5. Outcome Safety（合规与红线护栏）', complianceSafe, 'FDA/商标/促销词扫描', complianceSafe ? '0 高危违禁词，符合欧美站点上架红线' : `检出 ${String(compliance.hits.length)} 处高危违禁词，已触发拦截`],
+  ]
+  const score = checks.reduce((acc, c) => acc + (c[1] ? 20 : 0), 0)
+  const grade = score >= 80 && complianceSafe ? 'EXCELLENT' : score >= 60 && complianceSafe ? 'READY' : 'NEEDS_GUARDRAILS'
+  return {
+    score,
+    grade,
+    tableColumns: ['Better Harness 维度', '状态', '核验锚点', '诊断结论与改进建议'],
+    tableRows: checks.map(([dim, ok, anchor, detail]) => [dim, ok ? 'PASS (20/20)' : 'WARN (0/20)', anchor, detail]),
+  }
+}
+
+export function buildCrossBorderSpecContract(rawTopic: string, expertTitle?: string): {
+  readonly specTitle: string
+  readonly planSteps: readonly [string, string, string]
+  readonly specMarkdown: string
+} {
+  const topic = rawTopic.trim() || '亚马逊/TikTok 美区新品立项、合规埋词与保本 ROAS 投放'
+  const owner = expertTitle !== undefined && expertTitle !== '' ? expertTitle : '跨境产品与渠道经营专家组'
+  const specTitle = `Spec 规格契约：${topic.slice(0, 36)}`
+  return {
+    specTitle,
+    planSteps: [
+      '阶段 1【Spec 边界冻结】：核对目标站点、售价/采购/头程基准参数与非目标（Non-Goals）（人工闸口 1：批准 Spec）',
+      '阶段 2【确定性引擎验算】：运行毛利/ROAS、材积重与欧美站点 Listing 合规扫描（人工闸口 2：确认 0 高危违禁词且毛利达标）',
+      '阶段 3【交付物生成与 Outcome 验收】：产出 .md/.csv 标准交付物并执行 Outcome 5-Rubric 核验（人工闸口 3：签核回写）',
+    ],
+    specMarkdown: [
+      `# 【Spec-Driven 跨境规格驱动契约】${topic}`,
+      `- 负责角色：${owner}`,
+      '## 1. 业务目标与范围（In-Scope）',
+      `- 核心任务：围绕「${topic}」产出可直接执行、带确定性核算支撑的落地方案。`,
+      '## 2. 明确非目标（Non-Goals / 防止范围蔓延）',
+      '- 严禁无成本与运费依据的拍脑袋定价；严禁未经 FDA/商标合规扫描直接输出最终五点描述。',
+      '## 3. 确定性核算与合规前置约束',
+      '- 财务基准：售价 $29.99 / 采购 ¥45 / 头程 ¥18（或按用户指定参数）；Listing 风险等级必须为 PASS。',
+      '## 4. 标准交付物与接受闸门（Acceptance Rubric）',
+      '- 交付物：阶段计划卡 + 确定性核算表 + 标准文档（.md/.csv），通过 Exists / Content / Evidence / Failure / Exclusion 五维核验。',
+    ].join('\n'),
+  }
+}
+
+export interface SlashCommandSpec {
+  readonly command: string
+  readonly syntax: string
+  readonly category: '执行模式与规划' | '跨境确定性算子' | '多专家协同与治理'
+  readonly summary: string
+}
+
+export const SLASH_COMMAND_REGISTRY: readonly SlashCommandSpec[] = [
+  { command: '/help', syntax: '/help', category: '执行模式与规划', summary: '展开 Sage.app 全部 12 条斜杠指令速查表与参数语法' },
+  { command: '/plan', syntax: '/plan', category: '执行模式与规划', summary: '切换会话进入「计划模式（Plan Mode）」，先只读规划再执行' },
+  { command: '/spec', syntax: '/spec [业务主题]', category: '执行模式与规划', summary: '生成四段式 Spec-Driven 跨境规格契约并在事项中创建三阶段 Spec 计划' },
+  { command: '/optimize', syntax: '/optimize [原始需求]', category: '执行模式与规划', summary: '将口语化跨境需求一键改写为角色+目标+核算口径+交付物四段式指令' },
+  { command: '/margin', syntax: '/margin [售价USD] [采购CNY] [头程CNY]', category: '跨境确定性算子', summary: '运行跨境毛利、保本 ROAS、保本 ACOS 与最高 CPA 确定性计算器' },
+  { command: '/shipping', syntax: '/shipping [长x宽x高cm] [实重kg]', category: '跨境确定性算子', summary: '运行 FBA 头程材积重、计费重、抛货溢价与缩减包装省钱测算' },
+  { command: '/compliance', syntax: '/compliance [Listing标题或五点文本]', category: '跨境确定性算子', summary: '扫描欧美站点 FDA 医疗宣称、违规促销词与注册商标侵权词并给出合规替换词' },
+  { command: '/quote', syntax: '/quote [商品名称] [出厂价CNY]', category: '跨境确定性算子', summary: '生成 1688 供应商 100/500/2000 pcs 阶梯 MOQ 与 FOB 美元报价单 CSV' },
+  { command: '/relay', syntax: '/relay [1~6]', category: '多专家协同与治理', summary: '启动工作实录 01～06 的 3-专家跨境接力计划（含 3 个人工决策闸口）' },
+  { command: '/outcome', syntax: '/outcome [交付物摘要]', category: '多专家协同与治理', summary: '运行 Outcome 5 类确定性交付验收表（联动当前事项真实产物数与计划步数）' },
+  { command: '/harness', syntax: '/harness [任务文本]', category: '多专家协同与治理', summary: '运行 Better Harness 五维可靠性自检（上下文/算子/闸口/受控回写/合规安全）' },
+  { command: '/rules', syntax: '/rules', category: '多专家协同与治理', summary: '经受保护准入探测并读取工作区 AGENTS.md / CLAUDE.md / .sage/rules/ 规则文件' },
+]
+
+export function formatSlashCommandHelpMarkdown(): string {
+  const lines = [
+    '【Sage.app 斜杠快捷指令全集（共 12 条 · 输入指令后按回车即可展开）】',
+    ...SLASH_COMMAND_REGISTRY.map((item) => `- \`${item.syntax}\`（${item.category}）：${item.summary}`),
+  ]
+  return lines.join('\n')
 }

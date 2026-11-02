@@ -1,5 +1,5 @@
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
-import { buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, evaluateMatterOutcomeRubric, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type CrossBorderRelayStory } from './overseas-commerce-engine.js'
+import { buildCrossBorderSpecContract, buildWorkspaceRulesGuardrailBlock, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, evaluateBetterHarnessAudit, evaluateMatterOutcomeRubric, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, type CrossBorderRelayStory } from './overseas-commerce-engine.js'
 
 import { Icon } from './icons.js'
 import type { DesktopInputPlugin, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
@@ -116,6 +116,17 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, onCrea
               onPickTemplate(buildWorkspaceRulesGuardrailBlock())
             }
           }}>📏 工作区规则注入</button>
+        <button type="button" className="text-button" aria-label="生成Spec规格驱动契约"
+          onClick={() => {
+            const spec = buildCrossBorderSpecContract(draftText ?? '')
+            onPickTemplate(spec.specMarkdown)
+          }}>📋 Spec 规格契约</button>
+        <button type="button" className="text-button" aria-label="执行Better Harness五维自检"
+          onClick={() => {
+            const raw = (draftText ?? '').trim() || '工作区 AGENTS.md 规则下，售价 $29.99 / 采购 ¥45 -> 第 1 步产出 spec.md（人工闸口 1）'
+            const h = evaluateBetterHarnessAudit({ text: raw, hasWorkspace: true })
+            onPickTemplate(`【Better Harness 五维可靠性自检】当前得分 ${String(h.score)}/100（等级：${h.grade}）。\n${raw}`)
+          }}>🔍 Harness 五维自检</button>
       </div>
       : null}
     <div className="composer-site-category-row">
