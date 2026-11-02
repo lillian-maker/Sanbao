@@ -436,3 +436,5 @@ source: human+ai
 | **Wave 16（已完成）** | **多专家接力编排器（Relay Plan）与交接卡/闸口卡片化** | 扩展 `PlanStepView` 支持为每步指定负责专家 ID（`ownerExpertId`）、阶段交接卡（Handoff Card）与阻塞退回（Rework）。 | 后续版本迭代 |
 | **Wave 17（已完成）** | **Outcome 确定性自动评估器与知识库条目独立文件落盘** | 新增 `$SAGE_ROOT/matters/outcomes.json` 自动核验产物卡与 CSV 阈值；将知识库笔记从窗口容器升级为独立文件落盘。 | 后续版本迭代 |
 | **Wave 18（已完成）** | **Composer 一键优化提示词与 `.sage/rules/*.md` 规则引擎** | 对标 `context/optimize-prompt.md` 与 `rules.md`，提供跨境提示词结构化改写与工作区规则文件自动注入。 | 后续版本迭代 |
+
+| **Wave 19（已完成）** | **工作区规则文件探测与四层跨境红线注入（`/rules`）** | 自动过滤工作区 `AGENTS.md`、`CLAUDE.md`、`.sage/rules/` 规则文件并通过 `createDesktopFileReference -> useDesktopFileReference` 读取带版本回执的规则内容（无自定义文件时自动回退内置《跨境电商四层红线规则》）。 | **已完成** |

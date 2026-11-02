@@ -15,7 +15,7 @@ import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
-import { BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateCommercePromptTools, evaluateMatterOutcomeRubric, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance } from '../src/product/app/desktop/overseas-commerce-engine.js'
+import { buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, evaluateCommercePromptTools, evaluateMatterOutcomeRubric, filterWorkspaceRuleCandidates, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance } from '../src/product/app/desktop/overseas-commerce-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 
@@ -288,5 +288,35 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(pageSrc).toContain("trimmed.startsWith('/relay')")
     expect(pageSrc).toContain("trimmed.startsWith('/outcome')")
     expect(pageSrc).toContain("trimmed.startsWith('/optimize')")
+  })
+
+  it('Wave 19 (Workspace Rules Probing & Guardrails): verifies filterWorkspaceRuleCandidates, buildWorkspaceRulesGuardrailBlock, and /rules slash command', () => {
+    const candidates = [
+      { name: 'README.md', path: 'README.md' },
+      { name: 'AGENTS.md', path: 'AGENTS.md' },
+      { name: 'CLAUDE.md', path: 'CLAUDE.md' },
+      { name: 'pricing-rules.md', path: '.sage/rules/pricing-rules.md' },
+      { name: 'index.ts', path: 'src/index.ts' },
+    ]
+    const matched = filterWorkspaceRuleCandidates(candidates)
+    expect(matched.map((m) => m.path)).toEqual(['AGENTS.md', 'CLAUDE.md', '.sage/rules/pricing-rules.md'])
+
+    const blockWithFiles = buildWorkspaceRulesGuardrailBlock({
+      workspaceRoot: '/workspace/demo',
+      matchedFiles: [{ path: 'AGENTS.md', version: 'v1', excerpt: 'Use ASD-STE100 style.' }],
+    })
+    expect(blockWithFiles).toContain('【工作区规则约束（Workspace Rules · /workspace/demo）】')
+    expect(blockWithFiles).toContain('AGENTS.md')
+    expect(blockWithFiles).toContain('version: v1')
+    expect(blockWithFiles).toContain('Use ASD-STE100 style.')
+
+    const fallbackBlock = buildWorkspaceRulesGuardrailBlock()
+    expect(fallbackBlock).toContain('cross-border-guardrails.md')
+
+    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    expect(pageSrc).toContain("trimmed.startsWith('/rules')")
+    expect(pageSrc).toContain('probeAndInjectWorkspaceRules')
+    const extrasSrc = readFileSync(join(desktopDir, 'composer-context-extras.tsx'), 'utf8')
+    expect(extrasSrc).toContain('aria-label="探测并注入工作区规则"')
   })
 })

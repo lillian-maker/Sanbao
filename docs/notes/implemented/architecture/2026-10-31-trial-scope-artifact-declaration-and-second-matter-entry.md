@@ -113,6 +113,9 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D34（2026-11-02，Wave 16～18 多专家跨境接力编排器、Outcome 5 类确定性交付验收表与一键提示词结构化优化闭环）**：落地 `CROSS_BORDER_RELAY_STORIES`（`/relay`）、`evaluateMatterOutcomeRubric`（`/outcome`）与 `optimizeCrossBorderPrompt`（`/optimize`）。
 
+
+- **D35（2026-11-02，Wave 19 工作区规则文件自动探测与四层跨境红线注入闭环）**：落地 `filterWorkspaceRuleCandidates`、`buildWorkspaceRulesGuardrailBlock` 与 `/rules` 工作区规则探测注入闭环。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。
