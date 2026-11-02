@@ -410,13 +410,27 @@ export function evaluateCommercePromptTools(text: string): {
     })
   }
 
+  if (/【Magpie\s*跨中转站模型路由与三档分流矩阵】|\/model/iu.test(text)) {
+    const mr = evaluateModelRoutingMatrix(text)
+    blocks.push(`【Sage 跨中转站模型路由诊断】推荐档位：${mr.recommendedTier.toUpperCase()}。`)
+    declarations.push({
+      resultId: `commerce-model-routing-${String(Date.now())}`,
+      tool: 'sage.commerce.model_routing',
+      title: `Magpie 跨中转站模型路由与三档分流矩阵（推荐：${mr.recommendedTier.toUpperCase()}）`,
+      at: now,
+      type: 'table',
+      columns: mr.tableColumns,
+      rows: mr.tableRows,
+    })
+  }
+
   return {
     promptBlock: blocks.join('\n'),
     declarations,
   }
 }
 
-import { estimateSessionUsageLedger } from './relay-hub-engine.js'
+import { estimateSessionUsageLedger, evaluateModelRoutingMatrix } from './relay-hub-engine.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import type { ExpertRecord } from './expert-registry.generated.js'
 
@@ -782,11 +796,12 @@ export const SLASH_COMMAND_REGISTRY: readonly SlashCommandSpec[] = [
   { command: '/flow', syntax: '/flow [跨境SOP名称]', category: '多专家协同与治理', summary: '生成 WakerFlow 七要素确定性业务流编排表与 completed-with-failures 容错计划' },
   { command: '/insights', syntax: '/insights', category: '多专家协同与治理', summary: '生成 Insights 六维效能与安全审计度量看板（算子覆盖率/合规率/回执率/零明文审计）' },
   { command: '/usage', syntax: '/usage', category: '多专家协同与治理', summary: '运行 Magpie 本地用量账本核算器（统计 Input/Output/CacheRead 90%折扣与 USD/CNY 双币种成本）' },
+  { command: '/model', syntax: '/model [fast|balanced|deep|模型名]', category: '执行模式与规划', summary: '生成 Magpie 跨中转站模型路由与三档分流推荐矩阵（含 127.0.0.1:3425 网关与主备容灾诊断）' },
 ]
 
 export function formatSlashCommandHelpMarkdown(): string {
   const lines = [
-    '【Sage.app 斜杠快捷指令全集（共 19 条 · 输入指令后按回车即可展开）】',
+    '【Sage.app 斜杠快捷指令全集（共 20 条 · 输入指令后按回车即可展开）】',
     ...SLASH_COMMAND_REGISTRY.map((item) => `- \`${item.syntax}\`（${item.category}）：${item.summary}`),
   ]
   return lines.join('\n')

@@ -16,7 +16,7 @@ import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.gene
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY } from '../src/product/app/desktop/overseas-commerce-engine.js'
-import { buildMagpieExportLink, classifyModelTier, deriveCrossRelayModelPool, estimateSessionUsageLedger, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/app/desktop/relay-hub-engine.js'
+import { buildMagpieExportLink, classifyModelTier, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/app/desktop/relay-hub-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 
@@ -344,7 +344,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(spec.specMarkdown).toContain('Non-Goals')
     expect(spec.planSteps.length).toBe(3)
 
-    expect(SLASH_COMMAND_REGISTRY.length).toBe(19)
+    expect(SLASH_COMMAND_REGISTRY.length).toBe(20)
     const helpMd = formatSlashCommandHelpMarkdown()
     expect(helpMd).toContain('/help')
     expect(helpMd).toContain('/spec')
@@ -407,7 +407,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 23-24 (Goal Convergence, Off-Peak Loop Schedule, WakerFlow 7-Element SOP & Team Insights 6-Metric Audit): verifies /goal, /loop, /flow, /insights and 18-command SLASH_COMMAND_REGISTRY', () => {
-    expect(SLASH_COMMAND_REGISTRY.length).toBe(19)
+    expect(SLASH_COMMAND_REGISTRY.length).toBe(20)
     const goal = buildCrossBorderGoalConvergence('美区便携咖啡机毛利 >=28% 且 0 违禁词')
     expect(goal.maxRounds).toBe(3)
     expect(goal.restartPolicy).toBe('paused-on-restart')
@@ -562,7 +562,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 41-43 (Turn-Failure 1-Click Prompt Recovery, Magpie Usage Ledger /usage & Relay Station magpie://import Export): verifies turn-failure recovery button, estimateSessionUsageLedger, buildMagpieExportLink, and 19 slash commands', () => {
-    expect(SLASH_COMMAND_REGISTRY.length).toBe(19)
+    expect(SLASH_COMMAND_REGISTRY.length).toBe(20)
     const usage = estimateSessionUsageLedger({ text: '跨境毛利与广告ROAS分析', turnCount: 5, exchangeRateCny: 7.2 })
     expect(usage.inputTokens).toBeGreaterThan(0)
     expect(usage.cacheReadTokens).toBeGreaterThan(0)
@@ -592,5 +592,22 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
     expect(smpSrc).toContain('复制 Magpie 导入链接')
     expect(smpSrc).toContain('设首模型为默认')
+  })
+
+  it('Wave 44-46 (First-Screen Domestic & Relay Preset Launcher, Per-Model Set-Default in Route Menu & /model Routing Matrix 20-Command Closure): verifies evaluateModelRoutingMatrix, per-model default buttons, and 20 slash commands', () => {
+    expect(SLASH_COMMAND_REGISTRY.length).toBe(20)
+    expect(RELAY_HUB_PRESETS.length).toBe(7)
+    const deepMatrix = evaluateModelRoutingMatrix('/model opus 架构规划')
+    expect(deepMatrix.recommendedTier).toBe('deep')
+    expect(deepMatrix.tableRows.length).toBe(4)
+
+    const evaluated = evaluateCommercePromptTools('【Magpie 跨中转站模型路由与三档分流矩阵】')
+    expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.model_routing')).toBe(true)
+
+    const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
+    expect(smpSrc).toContain('aria-label="国内外中转站与厂商一键配置"')
+    expect(smpSrc).toContain('设为默认模型 ${row.route}/${mId}')
+    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    expect(pageSrc).toContain("trimmed.startsWith('/model')")
   })
 })

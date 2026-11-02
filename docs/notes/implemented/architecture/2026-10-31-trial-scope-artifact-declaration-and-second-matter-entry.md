@@ -146,6 +146,9 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D45（2026-11-03，Wave 41～43 会话故障一键恢复指令、Magpie 本地用量与缓存账本 `/usage` 及中转站 `magpie://import` 导出闭环）**：落地失败回合指令恢复、`estimateSessionUsageLedger`（`/usage`）与 `buildMagpieExportLink`。
 
+
+- **D46（2026-11-03，Wave 44～46 第一屏国内外中转站 7 大预设直通栏、中转站单模型逐项设为默认与 `/model` 跨站路由矩阵 20 指令收口）**：完成第一屏 7 大预设直通、逐模型设默认与 `/model` 路由诊断矩阵。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

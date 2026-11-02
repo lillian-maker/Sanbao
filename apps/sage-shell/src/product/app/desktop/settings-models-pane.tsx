@@ -601,15 +601,27 @@ export function ModelsPane({ credential, modelRoutes }: {
                         }}>复制 Magpie 导入链接</button>
                       : null}
                     {(row.modelIds?.length ?? 0) > 0
-                      ? <button type="button" role="menuitem" aria-label={`设首模型为默认 ${row.route}`}
-                        onClick={() => {
-                          setRowMenu(null)
-                          const firstModel = row.modelIds![0]!
-                          void modelRoutes?.setDefault({ provider: row.route, model: firstModel }).then((res) => {
-                            if (res?.kind === 'set') setNotice(`已将中转站「${row.route}」的首选模型 ${firstModel} 设为本机默认模型。`)
-                            else setNotice(`设为默认模型未完成（${res?.kind === 'refused' ? res.code : 'unreachable'}）。`)
-                          })
-                        }}>设首模型为默认</button>
+                      ? <>
+                        <button type="button" role="menuitem" aria-label={`设首模型为默认 ${row.route}`}
+                          onClick={() => {
+                            setRowMenu(null)
+                            const firstModel = row.modelIds![0]!
+                            void modelRoutes?.setDefault({ provider: row.route, model: firstModel }).then((res) => {
+                              if (res?.kind === 'set') setNotice(`已将中转站「${row.route}」的首选模型 ${firstModel} 设为本机默认模型。`)
+                              else setNotice(`设为默认模型未完成（${res?.kind === 'refused' ? res.code : 'unreachable'}）。`)
+                            })
+                          }}>设首模型为默认</button>
+                        {(row.modelIds ?? []).slice(0, 8).map((mId) => (
+                          <button key={mId} type="button" role="menuitem" aria-label={`设为默认模型 ${row.route}/${mId}`}
+                            onClick={() => {
+                              setRowMenu(null)
+                              void modelRoutes?.setDefault({ provider: row.route, model: mId }).then((res) => {
+                                if (res?.kind === 'set') setNotice(`已将「${row.route} / ${mId}」设为本机默认模型。`)
+                                else setNotice(`设为默认模型未完成（${res?.kind === 'refused' ? res.code : 'unreachable'}）。`)
+                              })
+                            }}>设为默认：{mId}</button>
+                        ))}
+                      </>
                       : null}
                     <button type="button" role="menuitem" aria-label={`删除 ${row.route}`}
                       onClick={() => { setRowMenu(null); void removeRoute(row.route) }}>删除</button>
@@ -688,6 +700,12 @@ export function ModelsPane({ credential, modelRoutes }: {
                   : null}
               </ModelSelectMenu>
             </div>
+            {!catalogMode && !compatible && panel === null && modelRoutes !== undefined
+              ? <div className="composer-chips" aria-label="国内外中转站与厂商一键配置">
+                {RELAY_HUB_PRESETS.map((preset) => <button key={preset.presetId} type="button" className="text-button"
+                  aria-label={`一键配置 ${preset.presetId}`} onClick={() => applyRelayPreset(preset)}>{preset.label}</button>)}
+              </div>
+              : null}
             {catalogMode
               ? <div className="settings-models-field">
                 <p className="settings-observed-note">这个供应商使用内置目录的端点和模型，只需要 API Key。</p>

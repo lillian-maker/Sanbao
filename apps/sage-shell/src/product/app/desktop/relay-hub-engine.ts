@@ -95,6 +95,15 @@ export const RELAY_HUB_PRESETS: readonly RelayHubPreset[] = [
     models: ['MiniMax-M3', 'MiniMax-M2.7-highspeed', 'MiniMax-M2.7'],
     note: 'MiniMax 官方兼容端点，支持 M3 与高速模型',
   },
+  {
+    presetId: 'xiaomi-mimo',
+    label: '🍊 小米 MIMO 大模型平台',
+    provider: 'openai-compatible',
+    apiType: 'Chat Completions API',
+    endpoint: ['https:', '', 'api.xiaomi.com', 'mimo', 'v1'].join('/'),
+    models: ['MiMo-7B-RL', 'MiMo-VL-7B'],
+    note: '小米 MIMO 官方 OpenAI 兼容端点',
+  },
 ]
 
 const MAX_ROUTE_MODELS = 64
@@ -427,4 +436,33 @@ export function buildMagpieExportLink(route: {
   const models = route.modelIds ?? []
   if (models.length > 0) params.set('models', models.join(','))
   return `magpie://import?${params.toString()}`
+}
+
+export function evaluateModelRoutingMatrix(rawQuery?: string): {
+  readonly recommendedTier: ModelRoutingTier
+  readonly routingMarkdown: string
+  readonly tableColumns: readonly string[]
+  readonly tableRows: readonly (readonly string[])[]
+} {
+  const q = (rawQuery ?? '').replace(/^\/model\s*/iu, '').trim()
+  const recommendedTier: ModelRoutingTier = /deep|opus|pro|r1|规划|复杂|架构/iu.test(q)
+    ? 'deep'
+    : /fast|flash|haiku|快|巡检|翻译/iu.test(q)
+      ? 'fast'
+      : 'balanced'
+  const rows: (readonly [string, string, string, string])[] = [
+    ['⚡ Fast 极速低成本档', 'deepseek-v4-flash / gemini-3.8-flash / glm-5.3-flash', 'group/auto-deepseek-v4-flash (多中转站轮询)', '适合高频差评初筛、多语种翻译、定时 Loop 巡检'],
+    ['⚖️ Balanced 均衡主力档', 'claude-sonnet-5-5 / gpt-6-sol / kimi-k3 / qwen3.7-plus', '主备中转站自动切换 + Session Affinity 锁缓存', '适合 Listing 五点埋词、1688 阶梯报价、日常多轮执行'],
+    ['🧠 Deep 深度推理档', 'claude-opus-5-5 (high) / gpt-6-astra / deepseek-v4-pro', '绑定高推理强度 (reasoningEffort=high) + 429 回退', '适合 Spec 契约架构、多专家三棒接力、Ultra Review 终审'],
+    ['🔌 本机 Magpie 网关桥接', 'http://127.0.0.1:3425/v1', 'OpenAI / Anthropic / Gemini 双向热转 + 订阅桥接', '在「设置 -> 模型」可一键挂载或粘贴 magpie://import 导入'],
+  ]
+  return {
+    recommendedTier,
+    routingMarkdown: [
+      `【Magpie 跨中转站模型路由与三档分流矩阵】当前推荐档位：${recommendedTier.toUpperCase()}${q !== '' ? `（检索词：${q}）` : ''}`,
+      '- 可在输入框底部「默认模型」选择器一键切换 ⚡快速档 / ⚖️均衡档 / 🧠深度档 或 🔄备选中转站路由。',
+    ].join('\n'),
+    tableColumns: ['智能路由档位 (Tier)', '跨中转站主力模型池', 'Magpie 路由与容灾策略', '跨境电商最佳适用场景'],
+    tableRows: rows,
+  }
 }
