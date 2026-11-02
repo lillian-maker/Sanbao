@@ -1,4 +1,4 @@
-import { deriveExpertDeliverableWorkflow } from './overseas-commerce-engine.js'
+import { computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, generateTieredQuotationCsv, scanListingCompliance } from './overseas-commerce-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
@@ -1010,12 +1010,33 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       setAttBusyId(null)
     }
   }
+  const expandSlashCommand = (raw: string): boolean => {
+    const trimmed = raw.trim()
+    if (trimmed === '/plan') {
+      pickMode('plan')
+      changeDraft('')
+      return true
+    }
+    if (trimmed.startsWith('/margin')) {
+      const r = computeCrossBorderMargin({ priceUsd: 29.99, sourcingCostCny: 45, firstLegShippingCny: 18 })
+      changeDraft(`【/margin 跨境毛利与保本 ROAS 测算】售价 ${String(r.revenueUsd)} / 采购 ¥45 / 头程 ¥18 -> 毛利率 ${String(r.grossMarginRate)}%，保本 ROAS = ${String(r.breakEvenRoas)}x。`)
+      return true
+    }
+    if (trimmed.startsWith('/shipping')) {
+      const s = computeVolumetricShipping({ lengthCm: 35, widthCm: 25, heightCm: 15, actualWeightKg: 1.2 })
+      changeDraft(`【/shipping 头程材积重测算】35×25×15cm -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。`)
+      return true
+    }
+    if (trimmed.startsWith('/quote')) {
+      const q = generateTieredQuotationCsv("跨境主推商品", 55)
+      changeDraft(`【/quote 1688 阶梯 FOB 报价单 CSV】\n${q.csvText}`)
+      return true
+    }
+    return false
+  }
   const submit = () => {
-    // P7-O2: `executing` blocks the send on the same terms as `busy`/`uncertain`. The backend
-    // already refuses it (`isIdleFirstSend`, session-prompt-dispatch.ts:46 — a running turn makes
-    // `execution !== 'idle'`, so the send would come back `session-send-not-idle`); blocking it
-    // here keeps the button honest instead of round-tripping to a refusal.
     if (!draft.trim() || busy || uncertain || executing) return
+    if (expandSlashCommand(draft)) return
     void onAction('send')
   }
   // P7-O2: named send readiness — the reason the send button is blocked, for honest UX.
@@ -1118,6 +1139,7 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
         <ModelSelector controller={modelRoutesController} {...(catalogDefault !== undefined ? { initialDefault: catalogDefault } : {})}
           {...(onConfigureModels === undefined ? {} : { onConfigureModels })} />
       </div>
+        {executing && draft.trim() !== '' && <button type="button" className="text-button" aria-label="追加到队列" disabled={busy || uncertain} onClick={() => { void onAction('send') }}>追加到队列</button>}
         {executing && <button className="text-button composer-stop-button" aria-label="停止生成" disabled={busy || uncertain} onClick={() => { void onAction('stop') }}>停止生成</button>}
         {paused && <button className="text-button" aria-label="继续会话" disabled={busy || uncertain} onClick={() => { void onAction('resume') }}>继续会话</button>}
         {/* P7-O2: show named readiness on the send button's data attribute so tests and tools can see the reason without changing the accessible label. `disabled` consumes the same conditions `submit` refuses on, plus the session's submit gate (`canSubmit === false`) — previously it omitted `executing`, so a running turn left the button enabled and the click round-tripped to a backend `session-send-not-idle` refusal. */}
@@ -1154,6 +1176,7 @@ export function DesktopPage({
   const [page, setPage] = useState<Page>('新任务')
   const [activeExpert, setActiveExpert] = useState<ExpertRecord | null>(null)
   const [preferencesController] = useState(() => suppliedPreferencesController ?? createDevicePreferencesController())
+  const [preferencesSnapshot, setPreferencesSnapshot] = useState(() => preferencesController.snapshot())
   // ADR-0334: the settings models pane consumes the credential card's narrow port.
   const [credentialController] = useState(() => createInstanceCredentialController())
   // ADR-0339: and the saved-model-routes controller for the compatible-provider flow.
@@ -1290,6 +1313,9 @@ export function DesktopPage({
         ev.preventDefault()
         setSettingsInitialPane('appearance')
         setPage('账号与设置')
+      } else if (ev.key.toLowerCase() === 'n') {
+        ev.preventDefault()
+        setPage('新任务')
       }
     }
     window.addEventListener('keydown', onGlobalKey)
@@ -1320,7 +1346,11 @@ export function DesktopPage({
   }, [loginConverging, readBootstrap, refreshNow])
   // Display facts apply to the whole desktop, not only the Settings route. Reading at mount keeps
   // root theme/density tokens authoritative even when Settings has not been opened yet.
-  useEffect(() => { void preferencesController.refresh() }, [preferencesController])
+  useEffect(() => {
+    const unsub = preferencesController.subscribe(setPreferencesSnapshot)
+    void preferencesController.refresh()
+    return unsub
+  }, [preferencesController])
   // The two auth acts fire only from an explicit menu click. Login never changes what the
   // desktop already shows until the bootstrap re-read says so; logout withdraws immediately.
   const actOnAccount = async (action: 'login' | 'logout') => {
@@ -1405,7 +1435,8 @@ export function DesktopPage({
     : undefined
   const taskSurface = page === '新任务' || page === '通用'
   const composerSurface = taskSurface || page === '工作区'
-  return <div className="sage-desktop product-window">
+  const prefVals = preferencesSnapshot.read.kind === 'read' ? preferencesSnapshot.read.value.requested : undefined
+  return <div className="sage-desktop product-window" data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'}>
     <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} />
     <main className="product-surface" aria-label="Sage 桌面">
       <div className="home-page">
@@ -1524,7 +1555,8 @@ export function DesktopPage({
             ? <KnowledgePage
               onKnowledgeChanged={refreshNow}
               onUseKnowledgeBase={(base) => {
-                const tag = `【关联知识库：${base.name}（路径：${base.path}）】`
+                const noteSuffix = base.notes !== undefined && base.notes.length > 0 ? `\n知识条目：${base.notes.join('；')}` : ''
+                const tag = `【关联知识库：${base.name}（路径：${base.path}）】${noteSuffix}`
                 changeDraft(draft.trim() === '' ? tag : `${tag}\n${draft}`)
                 setNotice(`已将知识库「${base.name}」带入会话草稿。`)
                 setPage('新任务')

@@ -239,4 +239,18 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     }
     expect(SAGE_DESKTOP_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|--[\w-]+\s*:|var\([^)]*,/i)
   })
+
+  it('verifies Sprint 1-3 documentation-driven closures: wide/serif CSS rules, mid-turn queue button, and slash command expansion', () => {
+    expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop[data-content-width="wide"]')
+    expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop[data-font-style="serif"]')
+    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    expect(pageSrc).toContain('aria-label="追加到队列"')
+    expect(pageSrc).toContain('expandSlashCommand')
+    expect(pageSrc).toContain('data-content-width=')
+    expect(pageSrc).toContain('data-font-style=')
+    const extrasSrc = readFileSync(join(desktopDir, 'composer-context-extras.tsx'), 'utf8')
+    expect(extrasSrc).toContain('aria-label="核算售价USD"')
+    expect(extrasSrc).toContain('aria-label="核算采购价CNY"')
+    expect(extrasSrc).toContain('aria-label="核算箱规CM"')
+  })
 })

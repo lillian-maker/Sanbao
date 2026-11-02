@@ -1,4 +1,5 @@
 import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type ReactNode } from 'react'
+import { computeCrossBorderMargin, computeVolumetricShipping, generateTieredQuotationCsv, scanListingCompliance } from './overseas-commerce-engine.js'
 
 import { Icon } from './icons.js'
 import type { DesktopInputPlugin, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
@@ -29,6 +30,9 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, draftT
   readonly draftText?: string
 }): ReactNode {
   const [category, setCategory] = useState<string>('落地页')
+  const [customPriceUsd, setCustomPriceUsd] = useState('29.99')
+  const [customCostCny, setCustomCostCny] = useState('45')
+  const [customDimCm, setCustomDimCm] = useState('35x25x15')
   const tabsRef = useRef<HTMLDivElement>(null)
   const selectCategory = (value: string) => setCategory(value)
   const tabKeys = (event: ReactKeyboardEvent) => {
@@ -46,6 +50,45 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, draftT
     if (event.key === 'Escape' && !event.nativeEvent.isComposing) { event.preventDefault(); event.stopPropagation(); onCollapse() }
   }}>
     <header><strong>站点起步模板</strong><button type="button" aria-label="收起模板" onClick={onCollapse}>收起模板</button></header>
+    {onPickTemplate !== undefined
+      ? <div className="composer-chips" aria-label="跨境电商确定性核算工具箱">
+        <label className="composer-mode-chip">售价$<input type="text" aria-label="核算售价USD" value={customPriceUsd} onChange={(e) => setCustomPriceUsd(e.target.value)} size={5} /></label>
+        <label className="composer-mode-chip">采购¥<input type="text" aria-label="核算采购价CNY" value={customCostCny} onChange={(e) => setCustomCostCny(e.target.value)} size={4} /></label>
+        <label className="composer-mode-chip">箱规cm<input type="text" aria-label="核算箱规CM" value={customDimCm} onChange={(e) => setCustomDimCm(e.target.value)} size={8} /></label>
+        <button type="button" className="text-button" aria-label="核算跨境毛利与保本ROAS"
+          onClick={() => {
+            const raw = draftText ?? ''
+            const pm = /(?:\$|售价\s*[:=]?\s*\$?)(\d+(?:\.\d+)?)/iu.exec(raw)
+            const cm = /(?:采购(?:价|成本)?\s*[:=]?\s*¥?|成本\s*[:=]?\s*¥?|¥)(\d+(?:\.\d+)?)/iu.exec(raw)
+            const priceUsd = pm !== null ? Number(pm[1]) : (Number(customPriceUsd) > 0 ? Number(customPriceUsd) : 29.99)
+            const sourcingCny = cm !== null ? Number(cm[1]) : (Number(customCostCny) >= 0 ? Number(customCostCny) : 45)
+            const r = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: 18 })
+            onPickTemplate(`【跨境毛利与保本 ROAS 确定性测算】售价 ${String(r.revenueUsd)} / 采购 ¥${String(sourcingCny)} / 头程 ¥18 -> 广告前毛利 ${String(r.grossProfitBeforeAdsUsd)}（${String(r.grossMarginRate)}%），保本 ROAS = ${String(r.breakEvenRoas)}x，保本 ACOS = ${String(r.breakEvenAcosRate)}%。请基于此测算给出广告出价与利润优化方案。`)
+          }}>📊 毛利/ROAS 核算</button>
+        <button type="button" className="text-button" aria-label="核算FBA头程材积重"
+          onClick={() => {
+            const raw = `${draftText ?? ''} ${customDimCm}`
+            const dm = /(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/u.exec(raw)
+            const l = dm !== null ? Number(dm[1]) : 35
+            const w = dm !== null ? Number(dm[2]) : 25
+            const h = dm !== null ? Number(dm[3]) : 15
+            const s = computeVolumetricShipping({ lengthCm: l, widthCm: w, heightCm: h, actualWeightKg: 1.2 })
+            onPickTemplate(`【头程材积重确定性测算】外箱 ${String(l)}×${String(w)}×${String(h)}cm，实重 1.2kg -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。${s.recommendation}`)
+          }}>📦 头程材积重核算</button>
+        <button type="button" className="text-button" aria-label="扫描欧美站点Listing违禁词"
+          onClick={() => {
+            const raw = (draftText ?? '').trim()
+            const targetText = raw !== '' ? raw : "Best Seller 100% organic antibacterial baby romper FDA approved"
+            const c = scanListingCompliance(targetText)
+            onPickTemplate(`【欧美站点 Listing 合规扫描】${c.summary}${c.hits.length > 0 ? ` 命中项：${c.hits.map((h) => `${h.term} -> 建议改为 ${h.replacement}`).join('；')}。` : ''}请帮我优化为合规高转化的亚马逊五点描述。`)
+          }}>🛡️ Listing 合规扫描</button>
+        <button type="button" className="text-button" aria-label="生成1688阶梯FOB报价CSV"
+          onClick={() => {
+            const q = generateTieredQuotationCsv("跨境爆款便携咖啡机", Number(customCostCny) > 0 ? Number(customCostCny) : 68)
+            onPickTemplate(`【1688 阶梯 MOQ 与 FOB 美元报价单 CSV】\n${q.csvText}\n请基于以上阶梯报价生成中英文供应商议价与客户报价方案。`)
+          }}>📑 阶梯报价单 CSV</button>
+      </div>
+      : null}
     <div className="composer-site-category-row">
       <div className="composer-site-tabs" ref={tabsRef} role="tablist" aria-label="站点模板分类" onKeyDown={tabKeys}>
         {TEMPLATE_CATEGORIES.map((item) => <button type="button" key={item} role="tab" aria-selected={category === item}

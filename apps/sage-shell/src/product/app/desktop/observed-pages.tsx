@@ -27,7 +27,9 @@ function knowledgeBasesView(
     readonly filter: string
     readonly workspaces: readonly KnowledgeWorkspaceOption[]
     readonly layout: '卡片' | '列表'
-    readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string }) => void
+    readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string; readonly notes?: readonly string[] }) => void
+    readonly kbNotes?: Readonly<Record<string, readonly string[]>>
+    readonly onAddKbNote?: (baseId: string, noteText: string) => void
   },
 ): ReactNode {
   if (slot === undefined || slot.state === 'unavailable') return notWiredNote(slot, 'knowledge-store-unavailable')
@@ -52,10 +54,10 @@ function knowledgeBasesView(
       <li className="knowledge-base-row" key={base.baseId} data-knowledge-base-id={base.baseId}>
         <strong className="knowledge-base-name">{base.name}</strong>
         <span className="knowledge-base-path">{base.path}</span>
-        <small className="control-item-badge">{String(base.documentCount)} 篇文档</small>
+        <small className="control-item-badge">{String(base.documentCount + (options.kbNotes?.[base.baseId]?.length ?? 0))} 篇文档</small>
         {options.onUseKnowledgeBase !== undefined
           ? <button type="button" className="text-button" aria-label={`带入知识库 ${base.name}`}
-            onClick={() => options.onUseKnowledgeBase!({ name: base.name, path: base.path })}>带入会话</button>
+            onClick={() => options.onUseKnowledgeBase!({ name: base.name, path: base.path, notes: options.kbNotes?.[base.baseId] ?? [] })}>带入会话</button>
           : null}
       </li>
     ))}
@@ -157,8 +159,19 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
   /** Re-read `/.sage/state` after a committed create. The receipt is not a projection. */
   readonly onKnowledgeChanged?: () => void
-  readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string }) => void
+  readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string; readonly notes?: readonly string[] }) => void
 }): ReactNode {
+  const [kbNotes, setKbNotes] = useState<Readonly<Record<string, readonly string[]>>>(() => {
+    const p = readSessionWindowBag() as { sageKnowledgeNotes?: Record<string, readonly string[]> }
+    return p.sageKnowledgeNotes && typeof p.sageKnowledgeNotes === 'object' ? p.sageKnowledgeNotes : {}
+  })
+  const addKbNote = (baseId: string, noteText: string) => {
+    setKbNotes((prev) => {
+      const next = { ...prev, [baseId]: [...(prev[baseId] ?? []), noteText] }
+      writeSessionWindowBag({ sageKnowledgeNotes: next })
+      return next
+    })
+  }
   const [view, setView] = useState<'知识库' | 'Repo Wiki'>('知识库')
   const [layout, setLayout] = useState<'卡片' | '列表'>('卡片')
   const [kbQuery, setKbQuery] = useState('')
@@ -234,7 +247,7 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
           {(['卡片', '列表'] as const).map(label => <button key={label} type="button" aria-pressed={layout === label}
             className={layout === label ? 'active' : ''} onClick={() => setLayout(label)}>{label}</button>)}
         </div>
-        {knowledgeBasesView(readoutKnowledge, { query: kbQuery, filter, workspaces, layout, ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }) })}
+        {knowledgeBasesView(readoutKnowledge, { query: kbQuery, filter, workspaces, layout, kbNotes, onAddKbNote: addKbNote, ...(onUseKnowledgeBase === undefined ? {} : { onUseKnowledgeBase }) })}
         {topNote !== '' ? <p className="page-note" role="status">{topNote}</p> : null}
         {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)}
           {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /></div> : null}

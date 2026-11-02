@@ -181,3 +181,7 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 ### D30 (2026-11-02 Wave 13)
 - Fixed pre-release UI layout & responsive adaptation in `styles.ts`: pinned `.home-page` to `height: 100%`, aligned `.home-composer` width under `.session-layout.preview-open`, bounded dialog/menu/template heights with `overflow-y: auto`, added container rules for `.tool-result-table-wrap`, `.run-log-panel`, `.archive-output`, and `:root[data-sage-density="compact"]`.
 - Added Composer `textarea` auto-grow, system dark-mode `matchMedia` listener, narrow-viewport rail auto-collapse, smart bottom-scroll threshold, and reply-menu Escape/outside-click dismissal in `page.tsx` and `session-view.tsx`.
+
+### D31 (2026-11-02 Sprint 1–3 Documentation-Driven Closure)
+- Added mid-turn `追加到队列` button, `/margin`/`/shipping`/`/quote`/`/plan` slash-command expansion, `⌘N` shortcut, and `data-content-width`/`data-font-style` bindings in `page.tsx` + `styles.ts`.
+- Added inline parameter inputs (`核算售价USD`, `核算采购价CNY`, `核算箱规CM`) in `composer-context-extras.tsx` and knowledge base note carry-in in `observed-pages.tsx`, guarded by the 12th test in `test/paper-tiger-census.spec.ts`.

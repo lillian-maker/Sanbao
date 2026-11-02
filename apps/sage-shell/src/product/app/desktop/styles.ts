@@ -855,6 +855,8 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 :root[data-sage-density="compact"] .sage-desktop .text-button, :root[data-sage-density="compact"] .sage-desktop .sg-button, :root[data-sage-density="compact"] .sage-desktop .primary-button { min-height: var(--sage-density-control-min-height); }
 :root[data-sage-density="compact"] .sage-desktop .message-row { padding: 8px 12px; gap: 6px; }
 :root[data-sage-density="compact"] .sage-desktop .matter-row, :root[data-sage-density="compact"] .sage-desktop .extensions-row { padding: 6px 10px; }
+.sage-desktop[data-content-width="wide"] .welcome-content, .sage-desktop[data-content-width="wide"] .home-composer, .sage-desktop[data-content-width="wide"] .workspace-page, .sage-desktop[data-content-width="wide"] .search-page { width: min(1080px, calc(100% - 64px)); }
+.sage-desktop[data-font-style="serif"] { font-family: Georgia, "Songti SC", "SimSun", "Noto Serif CJK SC", serif; }
 
 @media (min-width: 951px) {
   .sage-desktop .home-page .session-page[data-rail="open"] ~ .home-composer { width: min(820px, calc(100% - 304px)); }
