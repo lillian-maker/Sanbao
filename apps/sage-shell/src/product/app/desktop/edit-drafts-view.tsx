@@ -1,4 +1,5 @@
 import { useState, type ReactNode } from 'react'
+import { scanListingCompliance } from './overseas-commerce-engine.js'
 
 import {
   prepareDesktopWriteback,
@@ -164,6 +165,12 @@ export function EditDraftsSection({ slot, onChanged }: {
             disabled={busy !== null}
             onChange={(event) => setDraftText((previous) => ({ ...previous, [selected.draftId]: event.target.value }))} />
         </label>
+        {(() => {
+          const scan = scanListingCompliance(draftText[selected.draftId] ?? selected.proposedText)
+          return scan.riskLevel === 'high'
+            ? <p className="workspace-note" aria-label="修改稿合规红线预警">⚠️ 合规红线预警：{scan.summary}</p>
+            : null
+        })()}
         <div className="edit-draft-actions">
           <button type="button" className="text-button" aria-label="保存修改稿" disabled={busy !== null}
             onClick={() => { void save(selected) }}>

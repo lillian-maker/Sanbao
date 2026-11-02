@@ -437,4 +437,31 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(pageSrc).toContain("trimmed.startsWith('/flow')")
     expect(pageSrc).toContain("trimmed.startsWith('/insights')")
   })
+
+  it('Wave 25-27 (Zero sageKnowledgeNotes Window Bag, Real Artifact/Plan Outcome Binding, Edit-Draft Compliance Alert & Manual-Code Bidirectional Guard): verifies disk-backed knowledge card wiring, outcome count binding, and 100% manual-code parity', () => {
+    const obsSrc = readFileSync(join(desktopDir, 'observed-pages.tsx'), 'utf8')
+    expect(obsSrc).not.toContain('sageKnowledgeNotes')
+    expect(obsSrc).toContain('沉淀知识卡片')
+
+    const edvSrc = readFileSync(join(desktopDir, 'edit-drafts-view.tsx'), 'utf8')
+    expect(edvSrc).toContain('scanListingCompliance')
+    expect(edvSrc).toContain('修改稿合规红线预警')
+
+    const rubricFromCounts = evaluateMatterOutcomeRubric({
+      text: '常规跨境复盘美元 $29.99',
+      artifactCount: 2,
+      planStepCount: 3,
+    })
+    expect(rubricFromCounts.overallStatus).toBe('PASS')
+    expect(rubricFromCounts.passedCount).toBe(5)
+
+    const manualPath = fileURLToPath(new URL('../../../docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md', import.meta.url))
+    const manualText = readFileSync(manualPath, 'utf8')
+    for (const cmdSpec of SLASH_COMMAND_REGISTRY) {
+      expect(manualText, `manual must document ${cmdSpec.command}`).toContain(`\`${cmdSpec.command}\``)
+    }
+    for (const storyId of Object.keys(ALL_CROSS_BORDER_RELAY_STORIES)) {
+      expect(manualText, `manual must document ${storyId}`).toContain(`\`${storyId}\``)
+    }
+  })
 })

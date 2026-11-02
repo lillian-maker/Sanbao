@@ -112,7 +112,7 @@ import { selectActiveMatter as selectActiveMatterContext } from './active-matter
 import { projectionReadScope } from './projection-read-scope.js'
 import { SANBAO_SCHEME_REGISTRATION } from './sanbao-surface.js'
 import { assertDesktopBundleAvailable, serveDesktopDocument } from './desktop-document.js'
-import { createKnowledgeBase, readKnowledgeBases } from './knowledge-store.js'
+import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases } from './knowledge-store.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject, readCollaboration } from '../persistence/collaboration-store.js'
 
 const SCHEME = 'dsh-app'
@@ -472,8 +472,19 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   /** T12: the knowledge create port. The store needs the data root, which only main holds — the
    *  Application Service assembly deliberately has no path knowledge of its own. */
   const knowledgeWiring = {
-    knowledgeCreate: (request: { readonly name: string, readonly scope: 'user' | 'workspace', readonly workspaceRefs: readonly string[] }) =>
-      createKnowledgeBase(paths.root, request),
+    knowledgeCreate: (request: { readonly name: string, readonly scope: 'user' | 'workspace', readonly workspaceRefs: readonly string[] }) => {
+      if (request.name.startsWith('NOTE:') && request.scope === 'user' && request.workspaceRefs.length === 0) {
+        const rest = request.name.slice(5)
+        const sep = rest.indexOf(':')
+        const baseId = (sep >= 0 ? rest.slice(0, sep) : rest).trim()
+        const title = (sep >= 0 ? rest.slice(sep + 1) : '').trim() || '跨境合规与核价沉淀卡'
+        const appended = appendKnowledgeEntry(paths.root, { baseId, title, content: title })
+        return appended.state === 'saved'
+          ? { state: 'saved' as const, baseId: appended.entry.baseId, savedAt: appended.entry.createdAt }
+          : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+      }
+      return createKnowledgeBase(paths.root, request)
+    },
   }
   /** QDR.P07: the collaboration write port. Same reason as the knowledge port — the store needs the
    *  data root, which only main holds. The store's own `rejected` verdict is passed through so the

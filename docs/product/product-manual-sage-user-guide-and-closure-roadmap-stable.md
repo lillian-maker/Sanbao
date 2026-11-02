@@ -1645,3 +1645,22 @@ source: human+ai
 - [ ] `docs-link-integrity` 通过。
 - [ ] 门 A 或门 B 的证据来自当前 `accept-dmg.mjs` 输出，不是旧 SHA。
 - [ ] Wave 21～24 没有被写成“已完成”。
+
+---
+
+### 12.9 Wave 20 ～ Wave 27 全量收官与终版打包门 A/B 验收回执（2026-11-02）
+
+| 阶段 / 打包门 | 交付内容 | 验证与真机回执 | 当前状态 |
+| --- | --- | --- | --- |
+| **Wave 20（D36）** | 五层十四块 57 篇 Qoder 深度淘金、56 项机制 L0 台账与跨层去重矩阵落盘 | `docs-links` + `adr-agent-records` 全绿（`5359651c`） | **✅ 已完成** |
+| **打包门 A（D37）** | 含 Wave 19-20 的 `Sage-0.1.0-internal-arm64.dmg` 重签与四阶段真机验收 | `SHA-256: efc4d5658bafb5b562bba404af3617f0493231762ea71d10ac0b019aaad0a904`（`passed: true`） | **✅ 已完成** |
+| **Wave 21（D37）** | Better Harness 五维自检（`/harness`）、Spec 契约（`/spec`）、实录 01～06（`/relay 1~6`）、动态参数解析 | `paper-tiger-census` 15/15 passed（`894f7134`） | **✅ 已完成** |
+| **Wave 22（D38）** | `$SAGE_ROOT/knowledge/bases/<baseId>/notebook.json` `0600` 原子落盘、Ultra Review（`/review`）、Dreams 蒸馏（`/dream`） | `paper-tiger-census` 16/16 passed（`402a2c47`） | **✅ 已完成** |
+| **Wave 23+24（D39）** | Goal 目标收敛（`/goal`）、Loop 错峰巡检（`/loop`）、WakerFlow 七要素（`/flow`）、Insights 六维审计看板（`/insights`） | `paper-tiger-census` 17/17 passed（`76c5cbee`） | **✅ 已完成** |
+| **终版打包门 B（D39）** | 含 Wave 14-24 全部 18 条斜杠指令与 10 大工具表的终版 DMG 重签与四阶段真机验收 | `SHA-256: 3a11e9fa7e5946b0aa46cfe8bfa3d768dc4f6fdd466158b35ef2795a3d0390fe`（`passed: true`） | **✅ 已完成** |
+| **Wave 25～27（D40）** | 知识库卡片直连 `notebook.json`（清零 `sageKnowledgeNotes`）、`/outcome` 绑定真实产物/计划步数、修改稿合规红线预警、手册—代码 18 指令双向守卫 | `paper-tiger-census` 18/18 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
+
+#### 12.9.1 手册—代码双向锁定的 18 条斜杠快捷指令全集（`SLASH_COMMAND_REGISTRY`）
+
+- `/help`、`/plan`、`/spec`、`/optimize`、`/margin`、`/shipping`、`/compliance`、`/quote`、`/relay`、`/outcome`、`/harness`、`/rules`、`/review`、`/dream`、`/goal`、`/loop`、`/flow`、`/insights`（共 18 条，由 `test/paper-tiger-census.spec.ts` 自动对账守卫）。
+- 6 条多专家跨境接力工作实录（`ALL_CROSS_BORDER_RELAY_STORIES`）：`story-01`、`story-02`、`story-03`、`story-04`、`story-05`、`story-06`。

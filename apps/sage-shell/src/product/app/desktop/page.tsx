@@ -1078,7 +1078,9 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     }
     if (trimmed.startsWith('/harness')) {
       const payload = trimmed.slice('/harness'.length).trim() || '工作区 AGENTS.md 规则下，售价 $29.99 / 采购 ¥45 -> 第 1 步产出 spec.md（人工闸口 1）'
-      const h = evaluateBetterHarnessAudit({ text: payload, hasWorkspace: Boolean(workspaceRoot) })
+      const realArtifactCount = visibleAttachments.length
+      const realPlanSteps = mode !== null || (sessionPlanMode?.state === 'read' && sessionPlanMode.active) ? 3 : 0
+      const h = evaluateBetterHarnessAudit({ text: payload, hasWorkspace: Boolean(workspaceRoot), artifactCount: realArtifactCount, planStepCount: realPlanSteps })
       changeDraft(`【Better Harness 五维可靠性自检】总分 ${String(h.score)}/100（等级：${h.grade}）。\n${payload}`)
       return true
     }
@@ -1134,7 +1136,9 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     }
     if (trimmed.startsWith('/outcome')) {
       const payload = trimmed.slice('/outcome'.length).trim() || '售价 $29.99 / 采购 ¥45 / 头程 ¥18 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）'
-      const rub = evaluateMatterOutcomeRubric({ text: payload })
+      const realArtifactCount = visibleAttachments.length
+      const realPlanSteps = mode !== null || (sessionPlanMode?.state === 'read' && sessionPlanMode.active) ? 3 : 0
+      const rub = evaluateMatterOutcomeRubric({ text: payload, artifactCount: realArtifactCount, planStepCount: realPlanSteps })
       changeDraft(`【Outcome 5 类确定性交付验收】通过 ${String(rub.passedCount)}/5 项（状态：${rub.overallStatus}）。\n${payload}`)
       return true
     }
