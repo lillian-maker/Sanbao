@@ -825,6 +825,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
       {createNote !== '' && <p className="workspace-create-note" role="status">{createNote}</p>}
     </section>}
     {body}
+    {mutateNote !== '' && <p className="workspace-note" role="status">{mutateNote}</p>}
     <MatterSection state={state}
       {...(state.kind === 'read' && state.session !== undefined ? { currentMatterRef: state.session.context.matterRef } : {})}
       {...(prefillWorkspaceId !== undefined ? { prefillWorkspaceId } : {})}

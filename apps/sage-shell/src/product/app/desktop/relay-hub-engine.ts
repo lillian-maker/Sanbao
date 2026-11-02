@@ -407,7 +407,7 @@ export function estimateSessionUsageLedger(input: {
     estimatedCostUsd,
     estimatedCostCny,
     usageMarkdown: [
-      `【Magpie 本地用量与缓存账单核算（Usage Ledger）】累计 ${String(turns)} 轮：总输入 ${String(inputTokens)} tok（缓存命中率 ${String(cacheHitRatePercent)}%），总输出 ${String(outputTokens)} tok -> 估算费用 $${String(estimatedCostUsd)}（¥${String(estimatedCostCny)}）。`,
+      `【Magpie 本地用量与缓存账单核算（Usage Ledger · 本地预估器 Estimated）】按 ${String(turns)} 轮会话模型测算：预估输入 ${String(inputTokens)} tok（预计缓存命中率 ${String(cacheHitRatePercent)}%），预估输出 ${String(outputTokens)} tok -> 预估费用 ${String(estimatedCostUsd)}（¥${String(estimatedCostCny)}）。`,
       '- 会话亲和（Session Affinity）：已锁定当前中转站路由以最大化 Prompt Cache 命中率。',
     ].join('\n'),
     tableColumns: ['用量与账单维度', 'Token / 金额读数', '缓存亲和与会话详情', '计费单价口径'],

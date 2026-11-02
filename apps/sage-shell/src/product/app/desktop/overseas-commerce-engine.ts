@@ -596,7 +596,7 @@ export function evaluateMatterOutcomeRubric(input: {
     ['2. Content（必填核算项）', hasDeterministicMath ? 'PASS' : 'PENDING', 'L3 确定性工具表', hasDeterministicMath ? '已包含售价/采购/ROAS/材积确定性参数' : '建议调用 /margin 或 /shipping 补充核算'],
     ['3. Evidence（版本与闸口回执）', hasEvidenceAnchor ? 'PASS' : 'PENDING', 'L4 原子回写回执', hasEvidenceAnchor ? '已包含分步计划或人工决策闸口（Human Gate）' : '建议点击 +三步计划 或 /relay 建立闸口'],
     ['4. Failure Condition（红线拦截）', compliancePass ? 'PASS' : 'FAIL', '合规与毛利红线', compliancePass ? '0 高危 FDA/侵权违禁词' : `检出 ${String(compliance.hits.length)} 处高危词，禁止直接上架`],
-    ['5. Exclusion（排除口头臆测）', 'PASS', '确定性引擎优先', '财务与材积数据一律以确定性算子结果为准'],
+    ['5. Exclusion（排除口头臆测）', hasDeterministicMath || (input.artifactCount ?? 0) > 0 ? 'PASS' : 'PENDING', '确定性引擎优先', hasDeterministicMath || (input.artifactCount ?? 0) > 0 ? '已绑定确定性算子或真实产物证据' : '尚未提供确定性核算参数，禁止采信口头估算'],
   ]
   const passedCount = rows.filter((r) => r[1] === 'PASS').length
   return {
@@ -777,7 +777,7 @@ export interface SlashCommandSpec {
 }
 
 export const SLASH_COMMAND_REGISTRY: readonly SlashCommandSpec[] = [
-  { command: '/help', syntax: '/help', category: '执行模式与规划', summary: '展开 Sage.app 全部 12 条斜杠指令速查表与参数语法' },
+  { command: '/help', syntax: '/help', category: '执行模式与规划', summary: '展开 Sage.app 全部 20 条斜杠指令速查表与参数语法' },
   { command: '/plan', syntax: '/plan', category: '执行模式与规划', summary: '切换会话进入「计划模式（Plan Mode）」，先只读规划再执行' },
   { command: '/spec', syntax: '/spec [业务主题]', category: '执行模式与规划', summary: '生成四段式 Spec-Driven 跨境规格契约并在事项中创建三阶段 Spec 计划' },
   { command: '/optimize', syntax: '/optimize [原始需求]', category: '执行模式与规划', summary: '将口语化跨境需求一键改写为角色+目标+核算口径+交付物四段式指令' },
@@ -886,14 +886,21 @@ export function buildCrossBorderGoalConvergence(rawGoal: string): {
   readonly tableRows: readonly (readonly string[])[]
 } {
   const clean = rawGoal.replace(/^\/goal\s*/iu, '').trim() || '将美区便携咖啡机广告前毛利率提升至 >=28% 且 Listing 0 高危违禁词'
-  const margin = computeCrossBorderMargin({ priceUsd: 29.99, sourcingCostCny: 45, firstLegShippingCny: 18 })
+  const pm = /(?:\$|售价\s*[:=]?\s*\$?)(\d+(?:\.\d+)?)/iu.exec(clean)
+  const cm = /(?:采购(?:价|成本)?\s*[:=]?\s*¥?|成本\s*[:=]?\s*¥?|¥)(\d+(?:\.\d+)?)/iu.exec(clean)
+  const sm = /(?:头程(?:运费)?\s*[:=]?\s*¥?)(\d+(?:\.\d+)?)/iu.exec(clean)
+  const priceUsd = pm !== null ? Number(pm[1]) : 29.99
+  const sourcingCostCny = cm !== null ? Number(cm[1]) : 45
+  const firstLegShippingCny = sm !== null ? Number(sm[1]) : 18
+  const isSampleParam = pm === null && cm === null
+  const margin = computeCrossBorderMargin({ priceUsd, sourcingCostCny, firstLegShippingCny })
   const compliance = scanListingCompliance(clean)
   const marginOk = margin.grossMarginRate >= 25
   const complianceOk = compliance.riskLevel !== 'high'
   const converged = marginOk && complianceOk
 
   const rows: (readonly [string, string, string, string])[] = [
-    ['G1. 广告前毛利率红线', '>= 25.0%', `${String(margin.grossMarginRate)}% ($${String(margin.grossProfitBeforeAdsUsd)})`, marginOk ? 'PASS (已收敛)' : 'RETRY (需调价或降本)'],
+    ['G1. 广告前毛利率红线', '>= 25.0%', `${String(margin.grossMarginRate)}% (${String(margin.grossProfitBeforeAdsUsd)}${isSampleParam ? ' · 示例基准' : ''})`, marginOk ? 'PASS (已收敛)' : 'RETRY (需调价或降本)'],
     ['G2. 保本 ROAS 阈值', '<= 2.50x', `${String(margin.breakEvenRoas)}x (ACOS ${String(margin.breakEvenAcosRate)}%)`, margin.breakEvenRoas <= 2.5 ? 'PASS (已收敛)' : 'RETRY (需优化转化)'],
     ['G3. 欧美站点合规红线', '0 高危违禁词 (PASS)', compliance.riskLevel.toUpperCase(), complianceOk ? 'PASS (已收敛)' : 'RETRY (需替换违禁词)'],
     ['G4. 循环预算与重启保护', 'maxRounds = 3 · paused-on-restart', '当前第 1/3 轮', 'PASS (重启后保持暂停，不自发重跑)'],

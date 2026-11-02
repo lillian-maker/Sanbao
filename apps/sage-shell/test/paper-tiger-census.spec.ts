@@ -11,6 +11,7 @@ import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases, readKnow
 import { createAttachmentUploads } from '../src/host/attachment-uploads.js'
 import { createSessionEdits } from '../src/main/session-edits.js'
 import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
+import { createCommerceToolResultsStore } from '../src/main/commerce-session-bridge.js'
 import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
@@ -609,5 +610,43 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(smpSrc).toContain('设为默认模型 ${row.route}/${mId}')
     const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
     expect(pageSrc).toContain("trimmed.startsWith('/model')")
+  })
+
+  it('Wave 47-50 (Pre-Release Self-Revolution: Truth Gate Negative Controls, Commerce Tool Results 0600 Durability, Dynamic Goal Params & High-Cohesion Line Budget): verifies behavioral honesty and persistence across restarts', async () => {
+    // 1. Truth Gate: empty/unsubstantiated input must NEVER get 5/5 PASS or 100/100 EXCELLENT
+    const emptyRubric = evaluateMatterOutcomeRubric({ text: '普通一句话无参数无产物' })
+    expect(emptyRubric.overallStatus).toBe('REVIEW_REQUIRED')
+    expect(emptyRubric.passedCount).toBeLessThan(3)
+
+    const emptyHarness = evaluateBetterHarnessAudit({ text: '普通闲聊', hasWorkspace: false, artifactCount: 0, planStepCount: 0 })
+    expect(emptyHarness.grade).toBe('NEEDS_GUARDRAILS')
+    expect(emptyHarness.score).toBeLessThan(40)
+
+    // 2. Dynamic /goal parameter parsing
+    const customGoal = buildCrossBorderGoalConvergence('/goal 售价 $49.99 / 采购 ¥30 / 头程 ¥15')
+    expect(customGoal.tableRows[0]?.[2]).not.toContain('示例基准')
+
+    // 3. Durable commerceToolResultsStore (0600 persistence + plain turn non-eviction)
+    const root = await mkdtemp(join(tmpdir(), 'sage-wave48-commerce-'))
+    try {
+      const storeFile = join(root, 'matters', 'commerce-tool-results.json')
+      const store1 = createCommerceToolResultsStore(storeFile)
+      store1.set('matter-1', [{ resultId: 'r1', tool: 'sage.commerce.margin_roas', title: 'Margin', type: 'table', columns: ['A'], rows: [['1']] }])
+      // Plain message with empty declarations must NOT wipe existing table
+      store1.set('matter-1', [])
+      expect(store1.get('matter-1').length).toBe(1)
+
+      // Simulate app restart by creating a new store instance over the same file
+      const store2 = createCommerceToolResultsStore(storeFile)
+      expect(store2.get('matter-1').length).toBe(1)
+      expect(store2.get('matter-1')[0]?.tool).toBe('sage.commerce.margin_roas')
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+
+    // 4. High-cohesion line budget on main/index.ts (< 1800 lines)
+    const mainIndexPath = fileURLToPath(new URL('../src/main/index.ts', import.meta.url))
+    const mainLines = readFileSync(mainIndexPath, 'utf8').split('\n').length
+    expect(mainLines).toBeLessThan(1800)
   })
 })

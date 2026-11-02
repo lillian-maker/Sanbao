@@ -892,6 +892,11 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     }
     prevSelectedCount.current = inputSelections.selected.length
   }, [inputSelections])
+  useEffect(() => {
+    if (sessionPlanMode?.state === 'read' && sessionPlanMode.active && mode === null) {
+      setMode('plan')
+    }
+  }, [sessionPlanMode])
   const pickMode = (picked: 'goal' | 'plan') => {
     setMode(picked)
     focusInput()
@@ -931,10 +936,10 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   const [attBusyId, setAttBusyId] = useState<string | null>(null)
   const visibleAttachments: readonly DesktopAttachmentItem[] = (() => {
     const byId = new Map<string, DesktopAttachmentItem>()
+    for (const item of localAttachments) byId.set(item.itemId, item)
     if (attachments?.state === 'read') {
       for (const item of attachments.items) byId.set(item.itemId, item)
     }
-    for (const item of localAttachments) byId.set(item.itemId, item)
     return [...byId.values()].filter((item) => item.stage !== 'cancelled' && item.stage !== 'sent')
   })()
   const pickFiles = async (workspaceRoot: string, matterRef: string) => {
@@ -1100,8 +1105,11 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       const l = dm !== null ? Number(dm[1]) : 35
       const w = dm !== null ? Number(dm[2]) : 25
       const h = dm !== null ? Number(dm[3]) : 15
-      const s = computeVolumetricShipping({ lengthCm: l, widthCm: w, heightCm: h, actualWeightKg: 1.2 })
-      changeDraft(`【/shipping 头程材积重测算】${String(l)}×${String(w)}×${String(h)}cm -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。`)
+      const afterDim = dm !== null ? tail.slice(dm.index + dm[0].length) : tail
+      const wm = /(\d+(?:\.\d+)?)\s*(?:kg)?/iu.exec(afterDim)
+      const actualWeightKg = wm !== null && Number(wm[1]) > 0 ? Number(wm[1]) : 1.2
+      const s = computeVolumetricShipping({ lengthCm: l, widthCm: w, heightCm: h, actualWeightKg })
+      changeDraft(`【/shipping 头程材积重测算】${String(l)}×${String(w)}×${String(h)}cm（实重 ${String(actualWeightKg)}kg${dm === null ? ' · 示例值' : ''}） -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。`)
       return true
     }
     if (trimmed.startsWith('/compliance')) {
@@ -1238,7 +1246,7 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     <div className="composer composer-with-context">
       {slashSuggestions.length > 0 && <div className="composer-chips" role="listbox" aria-label="斜杠指令候选列表">
         {slashSuggestions.map((item) => <button key={item.command} type="button" role="option" aria-selected={item.command === slashPrefix} className="text-button" aria-label={`选用斜杠指令 ${item.command}`}
-          onClick={() => { expandSlashCommand(item.command); focusInput() }}>{item.command} · {item.category}</button>)}
+          onClick={() => { const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput() }}>{item.command} · {item.category}</button>)}
       </div>}
       {templatesOpen && <SiteTemplatesPanel draftText={draft} {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} onCreateRelayPlan={(story) => {
         if (matterRef !== undefined) {

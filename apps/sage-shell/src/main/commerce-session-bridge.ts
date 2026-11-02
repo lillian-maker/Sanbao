@@ -1,0 +1,101 @@
+/**
+ * Wave 48–49 (ADR-0429 D47): High-cohesion Commerce Session Bridge & Durable Tool Results Store.
+ *
+ * 1. Persists `commerceToolResultsByMatter` to `$SAGE_ROOT/matters/commerce-tool-results.json` (0600)
+ *    so generated cross-border deterministic tables survive app restarts and are not wiped by
+ *    subsequent plain-text turns.
+ * 2. Encapsulates outbound secret redaction, skill SOP injection, MCP schema injection,
+ *    expert preset matching, and commerce tool evaluation out of `main/index.ts`.
+ */
+import { randomUUID } from 'node:crypto'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { dirname } from 'node:path'
+
+import { readExtensionsUserLayer } from './extensions.js'
+import type { SagePaths } from '../profile/paths.js'
+import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/desktop/expert-skill-bundles.js'
+import { BUILTIN_MCP_TOOL_SCHEMAS, evaluateCommercePromptTools } from '../product/app/desktop/overseas-commerce-engine.js'
+import { redactOutboundSecrets } from '../product/app/desktop/relay-hub-engine.js'
+
+export interface CommerceToolResultsStore {
+  readonly get: (matterRef: string) => readonly Record<string, unknown>[]
+  readonly set: (matterRef: string, declarations: readonly Record<string, unknown>[]) => void
+}
+
+export function createCommerceToolResultsStore(filePath: string): CommerceToolResultsStore {
+  const map = new Map<string, readonly Record<string, unknown>[]>()
+  try {
+    if (existsSync(filePath)) {
+      const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
+      if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        const entries = (parsed as { entries?: unknown }).entries
+        if (entries !== null && typeof entries === 'object' && !Array.isArray(entries)) {
+          for (const [k, v] of Object.entries(entries as Record<string, unknown>)) {
+            if (Array.isArray(v)) map.set(k, v as readonly Record<string, unknown>[])
+          }
+        }
+      }
+    }
+  } catch {
+    // Corrupted or unreadable cache starts empty without crashing boot
+  }
+
+  const persist = (): void => {
+    const tmp = `${filePath}.${randomUUID()}.tmp`
+    try {
+      mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
+      const entries: Record<string, readonly Record<string, unknown>[]> = {}
+      for (const [k, v] of map.entries()) entries[k] = v
+      writeFileSync(tmp, `${JSON.stringify({ schemaVersion: 'sage.commerce.tool-results.v1', entries }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+      renameSync(tmp, filePath)
+    } catch {
+      try { rmSync(tmp, { force: true }) } catch {}
+    }
+  }
+
+  return {
+    get: (matterRef) => map.get(matterRef) ?? [],
+    set: (matterRef, declarations) => {
+      if (declarations.length === 0) return
+      map.set(matterRef, declarations)
+      persist()
+    },
+  }
+}
+
+export function buildCommercePromptEnrichment(paths: SagePaths, rawCombinedText: string): {
+  readonly enrichedText: string
+  readonly declarations: readonly Record<string, unknown>[]
+} {
+  const combined = redactOutboundSecrets(rawCombinedText).redactedText
+  const skillMatches = [...combined.matchAll(/\[\/skill:([^\]]+)\]/gu)].map((m) => m[1]!)
+  const pluginMatches = [...combined.matchAll(/\[\/plugin:([^\]]+)\]/gu)].map((m) => m[1]!)
+  const extLayer = readExtensionsUserLayer(paths).entries
+  const userSkillMap = new Map(extLayer.skills.state === 'read' ? extLayer.skills.items.map((s) => [s.id, s.displayName]) : [])
+  const sopLines = [...new Set(skillMatches)].flatMap((sk) => {
+    const brief = SKILL_SOP_BRIEFS[sk]
+    if (brief !== undefined) return [`【技能规范 ${sk}（${brief.title}）：${brief.sop}】`]
+    const customName = userSkillMap.get(sk)
+    return [`【已启用扩展技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：请严格按照该技能的跨境电商标准作业程序执行】`]
+  })
+  const pluginLines = [...new Set(pluginMatches)].map((pl) => {
+    const mcpTools = BUILTIN_MCP_TOOL_SCHEMAS[pl]
+    if (mcpTools !== undefined && mcpTools.length > 0) {
+      return `【已挂载 MCP 连接器 ${pl} · 可用工具 Schema：${mcpTools.map((t) => `${t.name}(${t.description})`).join('；')}】`
+    }
+    return `【已挂载扩展插件/连接器：${pl}】`
+  })
+  const lowerCombined = combined.toLowerCase()
+  const expertMatch = Object.entries(EXPERT_PRESET_BUNDLES).find(([id, b]) => lowerCombined.includes(id.toLowerCase()) || lowerCombined.includes(b.presetId.toLowerCase()))
+  const expertLine = expertMatch !== undefined
+    ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')}】`]
+    : []
+  const commerceEval = evaluateCommercePromptTools(combined)
+  const commerceLines = commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : []
+  const allMetaLines = [...expertLine, ...sopLines, ...pluginLines, ...commerceLines]
+  const sopPrefix = allMetaLines.length > 0 ? `${allMetaLines.join('\n')}\n` : ''
+  return {
+    enrichedText: sopPrefix + combined,
+    declarations: commerceEval.declarations,
+  }
+}

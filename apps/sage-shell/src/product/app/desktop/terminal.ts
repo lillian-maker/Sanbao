@@ -24,11 +24,15 @@ function safeCount(value: unknown): number {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : 0
 }
 
-export async function readDesktopTerminal(terminalId: string): Promise<DesktopTerminalRead> {
+export async function readDesktopTerminal(terminalId: string, range?: { readonly offset?: number; readonly lines?: number }): Promise<DesktopTerminalRead> {
   try {
     const response = await fetch(SAGE_SESSION_TERMINAL_READ_PATH, {
       method: 'POST', headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ terminalId }),
+      body: JSON.stringify({
+        terminalId,
+        ...(range?.offset !== undefined ? { offset: range.offset } : {}),
+        ...(range?.lines !== undefined ? { lines: range.lines } : {}),
+      }),
       cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
     })
     if (!response.ok) return { state: 'refused', code: 'terminal-read-unavailable' }

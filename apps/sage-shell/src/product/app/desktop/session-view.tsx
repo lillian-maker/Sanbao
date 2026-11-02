@@ -1074,7 +1074,7 @@ export function DesktopSessionView({
               <span className="turn-failure-raw">{turnFailureRaw(replyError)}</span>
               {lastUserPrompt !== null && onSuggest !== undefined
                 ? <button type="button" className="text-button" aria-label="恢复失败回合指令至输入框"
-                  onClick={() => onSuggest(lastUserPrompt)}>🔄 恢复失败指令并切换备选路由重发</button>
+                  onClick={() => onSuggest(lastUserPrompt)}>🔄 恢复失败指令至输入框</button>
                 : null}
             </p>
             : null}
