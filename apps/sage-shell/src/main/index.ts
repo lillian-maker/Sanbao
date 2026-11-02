@@ -3,6 +3,7 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { BUILTIN_SITE_TEMPLATES, EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/desktop/expert-skill-bundles.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS, evaluateCommercePromptTools } from '../product/app/desktop/overseas-commerce-engine.js'
+import { redactOutboundSecrets } from '../product/app/desktop/relay-hub-engine.js'
 import type { DraftGate } from './draft-store.js'
 import { readSessionBindings } from './session-bindings.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'
@@ -670,7 +671,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const commerceToolResultsByMatter = new Map<string, readonly Record<string, unknown>[]>([])
   const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
     const prefix = inputSelections.carryPrefix(request.matterRef)
-    const combined = prefix + request.text
+    const combined = redactOutboundSecrets(prefix + request.text).redactedText
     const skillMatches = [...combined.matchAll(/\[\/skill:([^\]]+)\]/gu)].map((m) => m[1]!)
     const pluginMatches = [...combined.matchAll(/\[\/plugin:([^\]]+)\]/gu)].map((m) => m[1]!)
     const extLayer = readExtensionsUserLayer(paths).entries

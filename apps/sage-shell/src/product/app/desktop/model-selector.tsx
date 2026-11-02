@@ -6,6 +6,7 @@
  * note about what switching does (and does not) change.
  */
 import { useState, type ReactNode } from 'react'
+import { deriveCrossRelayModelPool, pickSmartTierSelection, type ModelRoutingTier } from './relay-hub-engine.js'
 
 import { Icon } from './icons.js'
 import {
@@ -89,7 +90,38 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels }:
             : <>
               {catalog.groups.length === 0
                 ? <p className="settings-observed-note" role="status">目录中没有可用模型。</p>
-                : catalog.groups.map(group => <div role="group" aria-label={group.name} key={group.id}
+                : <>
+                  <div className="composer-chips" aria-label="模型档位与跨中转站快切">
+                    {([['fast', '⚡ 快速档'], ['balanced', '⚖️ 均衡档'], ['deep', '🧠 深度档']] as const).map(([tier, label]) => (
+                      <button key={tier} type="button" className="text-button" aria-label={`切换${label.slice(2)}模型`} disabled={busy}
+                        onClick={() => {
+                          const picked = pickSmartTierSelection(catalog.groups, tier as ModelRoutingTier, catalog.default?.provider)
+                          if (picked !== null) void choose(picked.provider, picked.model, picked.reasoningEffort)
+                        }}>{label}</button>
+                    ))}
+                    {(() => {
+                      const pool = deriveCrossRelayModelPool(catalog.groups)
+                      const fb = pool.pickFallbackFor(catalog.default)
+                      return fb !== null && (catalog.default === null || fb.provider !== catalog.default.provider || fb.model !== catalog.default.model)
+                        ? <button type="button" className="text-button" aria-label="切换备选中转站路由" disabled={busy}
+                          onClick={() => { void choose(fb.provider, fb.model) }}>🔄 备选路由({fb.provider})</button>
+                        : null
+                    })()}
+                  </div>
+                  {(() => {
+                    const cur = catalog.default
+                    if (cur === null) return null
+                    const curGroup = catalog.groups.find((g) => g.id === cur.provider)
+                    const curModel = curGroup?.models.find((m) => m.id === cur.model)
+                    const efforts = curModel?.reasoningEfforts ?? []
+                    if (efforts.length === 0) return null
+                    return <div className="composer-chips" aria-label="推理强度切换">
+                      {efforts.map((ef) => <button key={ef.id} type="button" className="text-button"
+                        aria-label={`切换推理强度 ${ef.id}`} aria-pressed={cur.reasoningEffort === ef.id} disabled={busy}
+                        onClick={() => { void choose(cur.provider, cur.model, ef.id) }}>推理:{ef.name ?? ef.id}{cur.reasoningEffort === ef.id ? ' ✓' : ''}</button>)}
+                    </div>
+                  })()}
+                  {catalog.groups.map(group => <div role="group" aria-label={group.name} key={group.id}
                   className="model-selector-group">
                   <h3>{group.name}</h3>
                   {group.models.map(model => {
@@ -107,7 +139,7 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels }:
                       <span>{model.name ?? model.id}</span>{selected ? <span aria-hidden="true">✓</span> : null}
                     </button>
                   })}
-                </div>)}
+                </div>)}</>}
               {catalog.failures.length > 0
                 ? <div className="model-selector-failures" role="status" aria-label="不可用供应商">
                   {catalog.failures.map(failure => <p key={failure.id}>{failure.name}：{failure.message}</p>)}

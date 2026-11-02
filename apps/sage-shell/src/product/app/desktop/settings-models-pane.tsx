@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset } from './relay-hub-engine.js'
 
 import { Icon } from './icons.js'
 import {
@@ -211,6 +212,7 @@ export function ModelsPane({ credential, modelRoutes }: {
   const [modelDraft, setModelDraft] = useState('')
   const [modelIds, setModelIds] = useState<readonly string[]>([])
   const [keyDraft, setKeyDraft] = useState('')
+  const [importDraft, setImportDraft] = useState('')
   const [busy, setBusy] = useState(false)
   const [notice, setNotice] = useState<string | null>(null)
   const [listRead, setListRead] = useState<ModelRoutesListRead | null>(null)
@@ -378,10 +380,58 @@ export function ModelsPane({ credential, modelRoutes }: {
     await refresh()
   }
   const addModelId = (): void => {
-    const id = modelDraft.trim()
-    if (id === '' || modelIds.includes(id) || modelIds.length >= 64) return
-    setModelIds([...modelIds, id])
+    const next = parseBatchModelInput(modelDraft, modelIds)
+    if (next.length === modelIds.length) return
+    setModelIds(next)
     setModelDraft('')
+  }
+  const applyRelayPreset = (preset: RelayHubPreset): void => {
+    setCatalogRoute(null)
+    setProvider(preset.provider)
+    setApiType(preset.apiType)
+    if (preset.endpoint !== '') setEndpoint(preset.endpoint)
+    setModelIds((prev) => parseBatchModelInput(preset.models.join(','), prev))
+    setNotice(`已套用「${preset.label}」预设（共纳入 ${String(parseBatchModelInput(preset.models.join(','), modelIds).length)} 个模型）。`)
+  }
+  const applyMagpieImport = (): void => {
+    const parsed = parseMagpieImportPayload(importDraft)
+    if (!parsed.ok) {
+      setNotice(`导入解析未通过：${parsed.reason}`)
+      return
+    }
+    setCatalogRoute(null)
+    setProvider(parsed.provider)
+    setApiType(parsed.apiType)
+    setEndpoint(parsed.endpoint)
+    setModelIds((prev) => parseBatchModelInput(parsed.models.join(','), prev))
+    if (parsed.apiKey !== undefined && parsed.apiKey !== '') setKeyDraft(parsed.apiKey)
+    setImportDraft('')
+    setNotice(`已解析并填入中转站「${parsed.displayName}」（端点 ${parsed.endpoint}，共 ${String(parsed.models.length)} 个模型）。`)
+  }
+  const syncDiscoveredModels = async (row: ModelRouteRead): Promise<void> => {
+    if (busy || modelRoutes === undefined || row.baseURL === null) return
+    const discovered = row.test?.modelIds ?? []
+    if (discovered.length === 0) return
+    const merged = parseBatchModelInput(discovered.join(','), row.modelIds ?? [])
+    setBusy(true)
+    setNotice(null)
+    const saved = await modelRoutes.saveRoute({
+      route: row.route,
+      profile: {
+        api: (row.api === 'anthropic-messages' || row.api === 'openai-responses' ? row.api : 'openai-completions'),
+        baseURL: row.baseURL,
+        ...(row.apiKeyEnv === undefined ? {} : { apiKeyEnv: row.apiKeyEnv }),
+        models: merged.map((id) => ({ id })),
+      },
+      ...(editRevision() === undefined ? {} : { expectedRevision: editRevision() as number }),
+    })
+    setBusy(false)
+    if (saved.kind === 'saved') {
+      await refresh()
+      setNotice(`已将远端探测到的模型批量同步至中转站「${row.route}」（当前共 ${String(merged.length)} 个模型）。`)
+    } else {
+      setNotice(routeSaveNotice('同步探测模型', saved))
+    }
   }
   const submitAdd = async (): Promise<void> => {
     if (busy || modelRoutes === undefined) return
@@ -513,6 +563,12 @@ export function ModelsPane({ credential, modelRoutes }: {
                 ? '内置目录 · 端点与模型来自已安装目录'
                 : `${routeKindLabel(row.api ?? '')} · ${row.baseURL}`}</span>
               <span className="settings-models-row-meta">模型 {row.modelCount} 个{row.apiKeyEnv === undefined ? '' : ` · 凭据 ${row.credential?.configured === true ? '已设置' : '未设置'}（${row.apiKeyEnv}）`}</span>
+              {row.baseURL !== null && (row.test?.modelIds?.length ?? 0) > 0
+                ? <button type="button" className="text-button" aria-label={`同步探测模型 ${row.route}`} disabled={busy}
+                  onClick={() => { void syncDiscoveredModels(row) }}>
+                  📥 一键纳入远端探测的 {String(row.test!.modelIds!.length)} 个模型
+                </button>
+                : null}
             </div>
             <span className={`settings-models-status settings-models-status-${status.tone}`} role="status">{status.label}</span>
             <div className="settings-models-row-actions">
@@ -658,6 +714,21 @@ export function ModelsPane({ credential, modelRoutes }: {
                       <button type="button" className="text-button" aria-label="添加 Model ID"
                         disabled={modelDraft.trim() === '' || modelIds.length >= 64}
                         onClick={addModelId}>添加 Model ID</button>
+                    </div>
+                    <div className="composer-chips" aria-label="中转站与多模型批量预设">
+                      {RELAY_HUB_PRESETS.map((preset) => <button key={preset.presetId} type="button" className="text-button"
+                        aria-label={`套用中转站预设 ${preset.presetId}`} onClick={() => applyRelayPreset(preset)}>{preset.label}</button>)}
+                      {modelIds.length > 0
+                        ? <button type="button" className="text-button" aria-label="清空已录入模型" onClick={() => setModelIds([])}>清空({String(modelIds.length)})</button>
+                        : null}
+                    </div>
+                    <div className="settings-models-modelid">
+                      <input type="text" className="settings-models-text" aria-label="导入Magpie或中转站配置"
+                        placeholder="粘贴 magpie://import?... 链接或中转站 JSON 一键填入端点与多模型"
+                        value={importDraft} autoComplete="off" spellCheck={false}
+                        onChange={(e) => setImportDraft(e.currentTarget.value)} />
+                      <button type="button" className="text-button" aria-label="解析并填入中转站配置"
+                        disabled={importDraft.trim() === ''} onClick={applyMagpieImport}>解析导入</button>
                     </div>
                     {modelIds.length > 0
                       ? <ul className="settings-models-modelids" aria-label="已录入 Model ID">

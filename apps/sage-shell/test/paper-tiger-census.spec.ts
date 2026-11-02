@@ -16,6 +16,7 @@ import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.gene
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY } from '../src/product/app/desktop/overseas-commerce-engine.js'
+import { classifyModelTier, deriveCrossRelayModelPool, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/app/desktop/relay-hub-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 
@@ -501,5 +502,62 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(obsSrc).not.toContain('readSessionWindowBag')
     expect(obsSrc).not.toContain('writeSessionWindowBag')
     expect(obsSrc).not.toContain('sageLocalAutomations')
+  })
+
+  it('Wave 37-40 (Magpie Distillation: Relay Hub Batch Multi-Model Intake, magpie://import & JSON Parser, Cross-Relay Pool Fallback, Smart Tier Routing & Outbound Secret Redaction): verifies relay-hub-engine and UI wiring', () => {
+    // 1. Batch multi-model intake (JSON array, comma, newline, space, deduplication, 64 cap)
+    const batchFromList = parseBatchModelInput('gpt-6-sol, gemini-4-argon; kimi-k3\ndeepseek-v4-pro gpt-6-sol', ['claude-opus-5-5'])
+    expect(batchFromList).toEqual(['claude-opus-5-5', 'gpt-6-sol', 'gemini-4-argon', 'kimi-k3', 'deepseek-v4-pro'])
+    const batchFromJson = parseBatchModelInput('["claude-sonnet-5-5","glm-5.3-flash"]')
+    expect(batchFromJson).toEqual(['claude-sonnet-5-5', 'glm-5.3-flash'])
+
+    // 2. magpie://import URL and Magpie provider JSON import
+    const parsedLink = parseMagpieImportPayload('magpie://import?name=LuteRelay&chat=https%3A%2F%2Fcliproxy.luteos.site%2Fdc%2Fv1&models=gpt-6-sol,claude-opus-5-5,gemini-4-argon&key=sk-test-1234567890')
+    expect(parsedLink.ok).toBe(true)
+    if (parsedLink.ok) {
+      expect(parsedLink.displayName).toBe('LuteRelay')
+      expect(parsedLink.endpoint).toBe('https://cliproxy.luteos.site/dc/v1')
+      expect(parsedLink.models).toEqual(['gpt-6-sol', 'claude-opus-5-5', 'gemini-4-argon'])
+    }
+    const parsedJson = parseMagpieImportPayload(JSON.stringify({
+      id: 'vod',
+      name: 'VOD Relay',
+      chat: 'https://mmu.vod-qcloud.com/v1',
+      models: ['gpt-6-astra', 'gemini-4-argon', 'kimi-k3'],
+    }))
+    expect(parsedJson.ok).toBe(true)
+    if (parsedJson.ok) {
+      expect(parsedJson.models.length).toBe(3)
+    }
+
+    // 3. Cross-relay pool & fallback + Smart Tier selection
+    const groups = [
+      { id: 'relay-vod', name: 'VOD', models: [{ id: 'deepseek-v4-flash' }, { id: 'gpt-6-sol' }] },
+      { id: 'relay-lute', name: 'LUTE', models: [{ id: 'deepseek-v4-flash' }, { id: 'claude-opus-5-5', reasoningEfforts: [{ id: 'low' }, { id: 'high' }] }] },
+    ]
+    expect(classifyModelTier('deepseek-v4-flash')).toBe('fast')
+    expect(classifyModelTier('claude-opus-5-5')).toBe('deep')
+    expect(classifyModelTier('gpt-6-sol')).toBe('balanced')
+    const deepPick = pickSmartTierSelection(groups, 'deep')
+    expect(deepPick).toEqual({ provider: 'relay-lute', model: 'claude-opus-5-5', reasoningEffort: 'high' })
+    const pool = deriveCrossRelayModelPool(groups)
+    expect(pool.providersByModelId['deepseek-v4-flash']).toEqual(['relay-vod', 'relay-lute'])
+    expect(pool.pickFallbackFor({ provider: 'relay-vod', model: 'deepseek-v4-flash' })).toEqual({ provider: 'relay-lute', model: 'deepseek-v4-flash' })
+
+    // 4. Outbound secret redaction
+    const redacted = redactOutboundSecrets('请用密钥 sk-1234567890abcdefghijklmnop 测试接口')
+    expect(redacted.redactedCount).toBe(1)
+    expect(redacted.redactedText).toContain('{{REDACTED_SECRET_1}}')
+    expect(redacted.redactedText).not.toContain('sk-1234567890abcdefghijklmnop')
+
+    // 5. UI & Main wiring checks
+    expect(RELAY_HUB_PRESETS.some((p) => p.presetId === 'magpie-local')).toBe(true)
+    const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
+    expect(smpSrc).toContain('aria-label="中转站与多模型批量预设"')
+    expect(smpSrc).toContain('aria-label="导入Magpie或中转站配置"')
+    expect(smpSrc).toContain('同步探测模型')
+    const msSrc = readFileSync(join(desktopDir, 'model-selector.tsx'), 'utf8')
+    expect(msSrc).toContain('aria-label="模型档位与跨中转站快切"')
+    expect(msSrc).toContain('aria-label="切换备选中转站路由"')
   })
 })
