@@ -7,7 +7,7 @@
  * 2. Encapsulates outbound secret redaction, skill SOP injection, MCP schema injection,
  *    expert preset matching, and commerce tool evaluation out of `main/index.ts`.
  */
-import { randomUUID } from 'node:crypto'
+import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
@@ -70,36 +70,48 @@ export function createCommerceToolResultsStore(filePath: string): CommerceToolRe
   }
 }
 
-export function buildCommercePromptEnrichment(paths: SagePaths, rawCombinedText: string): {
+export interface EffectiveContextResolution {
   readonly enrichedText: string
   readonly declarations: readonly Record<string, unknown>[]
-} {
+  readonly contextHash: string
+  readonly sources: readonly string[]
+}
+
+export function resolveEffectiveContext(paths: SagePaths, rawCombinedText: string): EffectiveContextResolution {
   const combined = redactOutboundSecrets(rawCombinedText).redactedText
-  const skillMatches = [...combined.matchAll(/\[\/skill:([^\]]+)\]/gu)].map((m) => m[1]!)
-  const pluginMatches = [...combined.matchAll(/\[\/plugin:([^\]]+)\]/gu)].map((m) => m[1]!)
+  const sources: string[] = []
+  const skillMatches = [...new Set([...combined.matchAll(/\[\/skill:([^\]]+)\]/gu)].map((m) => m[1]!))]
+  const pluginMatches = [...new Set([...combined.matchAll(/\[\/plugin:([^\]]+)\]/gu)].map((m) => m[1]!))]
   const extLayer = readExtensionsUserLayer(paths).entries
   const userSkillMap = new Map(extLayer.skills.state === 'read' ? extLayer.skills.items.map((s) => [s.id, s.displayName]) : [])
-  const sopLines = [...new Set(skillMatches)].flatMap((sk) => {
+  const lowerCombined = combined.toLowerCase()
+  const expertMatch = Object.entries(EXPERT_PRESET_BUNDLES).find(([id, b]) => lowerCombined.includes(id.toLowerCase()) || lowerCombined.includes(b.presetId.toLowerCase()))
+  const expertLine = expertMatch !== undefined
+    ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')}】`]
+    : []
+  if (expertMatch !== undefined) sources.push(`expert:${expertMatch[1].presetId}`)
+  const sopLines = skillMatches.flatMap((sk) => {
+    sources.push(`skill:${sk}`)
     const brief = SKILL_SOP_BRIEFS[sk]
     if (brief !== undefined) return [`【技能规范 ${sk}（${brief.title}）：${brief.sop}】`]
     const customName = userSkillMap.get(sk)
     return [`【已启用扩展技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：请严格按照该技能的跨境电商标准作业程序执行】`]
   })
-  const pluginLines = [...new Set(pluginMatches)].map((pl) => {
+  const pluginLines = pluginMatches.map((pl) => {
+    sources.push(`plugin:${pl}`)
     const mcpTools = BUILTIN_MCP_TOOL_SCHEMAS[pl]
     if (mcpTools !== undefined && mcpTools.length > 0) {
       return `【已挂载 MCP 连接器 ${pl} · 可用工具 Schema：${mcpTools.map((t) => `${t.name}(${t.description})`).join('；')}】`
     }
     return `【已挂载扩展插件/连接器：${pl}】`
   })
-  const lowerCombined = combined.toLowerCase()
-  const expertMatch = Object.entries(EXPERT_PRESET_BUNDLES).find(([id, b]) => lowerCombined.includes(id.toLowerCase()) || lowerCombined.includes(b.presetId.toLowerCase()))
-  const expertLine = expertMatch !== undefined
-    ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')}】`]
-    : []
   const reworkEntries = readListingReworkLedger(paths)
   const reworkSummary = reworkEntries.length > 0 ? summarizeListingRework(reworkEntries) : undefined
+  if (reworkSummary !== undefined) sources.push(`rework:${String(reworkSummary.total)}`)
   const commerceEval = evaluateCommercePromptTools(combined, reworkSummary)
+  for (const decl of commerceEval.declarations) {
+    if (typeof decl.tool === 'string') sources.push(`tool:${decl.tool}`)
+  }
   const reworkLine = reworkSummary !== undefined
     ? [`【Listing v1.1 返工归因账本实况：累计写回审计 ${String(reworkSummary.total)} 次（拦截高危 ${String(reworkSummary.blocked)} 次 / 合规放行 ${String(reworkSummary.approved)} 次，前置拦截率 ${String(reworkSummary.blockedRatePercent)}%）】`]
     : []
@@ -112,18 +124,28 @@ export function buildCommercePromptEnrichment(paths: SagePaths, rawCombinedText:
         if (combined.includes(b.name)) {
           const entries = readKnowledgeEntries(paths.root, b.baseId) ?? []
           if (entries.length > 0) {
-            kbLines.push(`【知识库「${b.name}」已落盘知识卡片（共 ${String(entries.length)} 张）：${entries.slice(-5).map((e) => `${e.title}: ${e.content}`).join('；')}】`)
+            sources.push(`kb:${b.baseId}(${String(entries.length)})`)
+            kbLines.push(`【知识库「${b.name}」已落盘知识卡片（共 ${String(entries.length)} 张）：${entries.slice(-5).map((e) => `${e.title}: ${e.content}${e.sourceRef !== undefined ? ` [来源:${e.sourceRef}]` : ''}`).join('；')}】`)
           }
         }
       }
     }
   }
   const allMetaLines = [...expertLine, ...sopLines, ...pluginLines, ...kbLines, ...commerceLines]
-  const sopPrefix = allMetaLines.length > 0 ? `${allMetaLines.join('\n')}\n` : ''
+  const contextHash = createHash('sha256').update(JSON.stringify({ sources, meta: allMetaLines })).digest('hex').slice(0, 12)
+  const headerLine = allMetaLines.length > 0 ? [`【EffectiveContext sha256:${contextHash} · sources:${sources.join(',')}】`] : []
+  const fullMeta = [...headerLine, ...allMetaLines]
+  const sopPrefix = fullMeta.length > 0 ? `${fullMeta.join('\n')}\n` : ''
   return {
     enrichedText: sopPrefix + combined,
     declarations: commerceEval.declarations,
+    contextHash,
+    sources,
   }
+}
+
+export function buildCommercePromptEnrichment(paths: SagePaths, rawCombinedText: string): EffectiveContextResolution {
+  return resolveEffectiveContext(paths, rawCombinedText)
 }
 
 export interface ListingReworkLedgerEntry {

@@ -1045,6 +1045,8 @@ export function buildCrossBorderWakerFlow(rawFlow: string): {
   readonly flowId: string
   readonly failurePolicy: 'completed-with-failures'
   readonly flowTitle: string
+  readonly ownerExpertIds: readonly [string, string, string]
+  readonly handoffContract: string
   readonly planSteps: readonly [string, string, string]
   readonly flowMarkdown: string
   readonly tableColumns: readonly string[]
@@ -1061,14 +1063,18 @@ export function buildCrossBorderWakerFlow(rawFlow: string): {
     ['6. Stage Gates（人工闸口）', 'Gate 1 核价签核 / Gate 2 包装确认 / Gate 3 合规放行', '未过人工闸口禁止进入源文件回写'],
     ['7. Failure Policy（容错降级）', 'completed-with-failures', '单步受阻时保留已完成阶段产物并具名标注阻塞原因'],
   ]
+  const ownerExpertIds = ['AGT-015', 'AGT-019', 'AGT-044'] as const
+  const handoffContract = 'AGT-015(1688阶梯报价单.csv) -> AGT-019(头程材积重核算表.md) -> AGT-044(欧美站点合规终审回执.md)'
   return {
     flowId,
     failurePolicy: 'completed-with-failures',
     flowTitle: `WakerFlow 七要素业务流：${topic.slice(0, 28)}`,
+    ownerExpertIds,
+    handoffContract,
     planSteps: [
-      'Flow 阶段 1【契约 · AGT-015】：执行 1688 阶梯 MOQ 与 FOB 美元报价单算子（Stage Gate 1）',
-      'Flow 阶段 2【通途 · AGT-019】：执行外箱材积重与头程运费算子（Stage Gate 2）',
-      'Flow 阶段 3【安界 · AGT-044】：执行欧美站点违禁词扫描与 Outcome 5-Rubric 终验（Stage Gate 3 · completed-with-failures）',
+      'Flow 阶段 1【契约 · ownerExpertId:AGT-015】：执行 1688 阶梯 MOQ 与 FOB 美元报价单算子 -> 产出 1688阶梯报价单.csv（Stage Gate 1）',
+      'Flow 阶段 2【通途 · ownerExpertId:AGT-019】：接收报价单并执行外箱材积重与头程运费算子 -> 产出 头程材积重核算表.md（Stage Gate 2）',
+      'Flow 阶段 3【安界 · ownerExpertId:AGT-044】：接收材积核算表并执行欧美站点违禁词扫描与 Outcome 5-Rubric 终验 -> 产出 欧美站点合规终审回执.md（Stage Gate 3 · completed-with-failures）',
     ],
     flowMarkdown: [
       `【WakerFlow 七要素跨境业务流】${topic}（Flow ID: ${flowId}）`,

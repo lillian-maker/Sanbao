@@ -225,6 +225,7 @@ export interface KnowledgeNotebookEntry {
   readonly title: string
   readonly content: string
   readonly createdAt: string
+  readonly sourceRef?: string
 }
 
 export function knowledgeNotebookPath(root: string, baseId: string): string {
@@ -258,7 +259,15 @@ export function readKnowledgeEntries(root: string, baseId: string): readonly Kno
     const out: KnowledgeNotebookEntry[] = []
     for (const item of parsed.entries) {
       if (!isRecord(item) || typeof item.entryId !== 'string' || typeof item.baseId !== 'string' || typeof item.title !== 'string' || typeof item.content !== 'string' || typeof item.createdAt !== 'string') return null
-      out.push({ entryId: item.entryId, baseId: item.baseId, title: item.title, content: item.content, createdAt: item.createdAt })
+      const sourceRef = typeof item.sourceRef === 'string' && item.sourceRef.trim() !== '' ? item.sourceRef.trim() : undefined
+      out.push({
+        entryId: item.entryId,
+        baseId: item.baseId,
+        title: item.title,
+        content: item.content,
+        createdAt: item.createdAt,
+        ...(sourceRef === undefined ? {} : { sourceRef }),
+      })
     }
     return out
   } catch {
@@ -270,6 +279,7 @@ export function appendKnowledgeEntry(root: string, input: {
   readonly baseId: string
   readonly title: string
   readonly content: string
+  readonly sourceRef?: string
 }): { readonly state: 'saved'; readonly entry: KnowledgeNotebookEntry; readonly documentCount: number } | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' } {
   if (!SAFE_BASE_ID.test(input.baseId) || input.title.trim() === '' || input.content.trim() === '') {
     return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
@@ -281,12 +291,14 @@ export function appendKnowledgeEntry(root: string, input: {
   const existingEntries = readKnowledgeEntries(root, input.baseId)
   if (existingEntries === null) return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
   const now = new Date().toISOString()
+  const trimmedSourceRef = typeof input.sourceRef === 'string' && input.sourceRef.trim() !== '' ? input.sourceRef.trim() : undefined
   const entry: KnowledgeNotebookEntry = {
     entryId: `ke-${randomUUID()}`,
     baseId: input.baseId,
     title: input.title.trim(),
     content: input.content.trim(),
     createdAt: now,
+    ...(trimmedSourceRef === undefined ? {} : { sourceRef: trimmedSourceRef }),
   }
   const nextEntries = [...existingEntries, entry]
   const file = knowledgeNotebookPath(root, input.baseId)

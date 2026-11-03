@@ -493,8 +493,14 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         const parts = rest.split(':')
         const baseId = (parts[0] ?? '').trim()
         const title = (parts[1] ?? '').trim() || '跨境合规与核价沉淀卡'
-        const body = parts.slice(2).join(':').trim() || `${title}（含跨境毛利/ROAS底线、FDA/商标合规红线与标准交付SOP）`
-        const appended = appendKnowledgeEntry(paths.root, { baseId, title, content: body })
+        const rawBody = parts.slice(2).join(':').trim() || `${title}（含跨境毛利/ROAS底线、FDA/商标合规红线与标准交付SOP）`
+        const [bodyPart, refPart] = rawBody.split('|sourceRef=')
+        const appended = appendKnowledgeEntry(paths.root, {
+          baseId,
+          title,
+          content: (bodyPart ?? rawBody).trim(),
+          ...(refPart !== undefined && refPart.trim() !== '' ? { sourceRef: refPart.trim() } : {}),
+        })
         return appended.state === 'saved'
           ? { state: 'saved' as const, baseId: appended.entry.baseId, savedAt: appended.entry.createdAt }
           : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }

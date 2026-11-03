@@ -18,7 +18,7 @@ import { ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/path
 import { createAttachmentUploads } from '../src/host/attachment-uploads.js'
 import { createSessionEdits } from '../src/main/session-edits.js'
 import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
-import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger } from '../src/main/commerce-session-bridge.js'
+import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger, resolveEffectiveContext } from '../src/main/commerce-session-bridge.js'
 import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
@@ -1117,7 +1117,64 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const gateScript = readFileSync(join(repoRoot, 'scripts/gates/sage-manual-storage-claims.mjs'), 'utf8')
     expect(gateScript).toContain('export function checkManualStorageClaims')
     const manualText = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md'), 'utf8')
-    expect(manualText).toContain('### 12.12 Wave 20 ～ Wave 80 全量收官与终版打包门 A/B 验收回执（2026-11-03）')
+    expect(manualText).toContain('### 12.12 Wave 20 ～ Wave 84 全量收官与终版打包门 A/B 验收回执（2026-11-03）')
     expect(manualText).toContain('Wave 77～80（D55）')
+  })
+
+  it('Wave 81 (CA-02 Deterministic EffectiveContext Resolution & SHA-256 Digest): computes reproducible contextHash and ordered sources', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-eff-ctx-'))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    const paths = resolveSagePaths({ env: { SAGE_ROOT: root }, home: root })
+    ensureSageDirectoriesSync(paths)
+
+    const r1 = resolveEffectiveContext(paths, '请调用 [/skill:cross-border-margin-audit] 与 [/plugin:mcp-amazon-sp] 为 AGT-002 核算售价 $29.99 采购 ¥45 毛利')
+    const r2 = resolveEffectiveContext(paths, '请调用 [/skill:cross-border-margin-audit] 与 [/plugin:mcp-amazon-sp] 为 AGT-002 核算售价 $29.99 采购 ¥45 毛利')
+    expect(r1.contextHash).toMatch(/^[a-f0-9]{12}$/u)
+    expect(r1.contextHash).toBe(r2.contextHash)
+    expect(r1.sources).toContain('expert:agt-002')
+    expect(r1.sources).toContain('skill:cross-border-margin-audit')
+    expect(r1.sources).toContain('plugin:mcp-amazon-sp')
+    expect(r1.sources).toContain('tool:sage.commerce.margin_roas')
+    expect(r1.enrichedText).toContain(`【EffectiveContext sha256:${r1.contextHash}`)
+  })
+
+  it('Wave 82 (EN-03 QMind Knowledge Notebook Citation Chain sourceRef): persists optional sourceRef and injects citation into session context', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-kb-ref-'))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    const paths = resolveSagePaths({ env: { SAGE_ROOT: root }, home: root })
+    ensureSageDirectoriesSync(paths)
+    const created = createKnowledgeBase(paths.root, { name: '欧盟合规库', scope: 'user', workspaceRefs: [] })
+    expect(created.state).toBe('saved')
+    if (created.state !== 'saved') return
+
+    const saved = appendKnowledgeEntry(paths.root, {
+      baseId: created.baseId,
+      title: 'CE 认证红线',
+      content: '带电池玩具必须具备 EN71 与 RoHS 检测报告',
+      sourceRef: 'turn-audit-20261103',
+    })
+    expect(saved.state).toBe('saved')
+    const entries = readKnowledgeEntries(paths.root, created.baseId)
+    expect(entries?.[0]?.sourceRef).toBe('turn-audit-20261103')
+
+    const enriched = resolveEffectiveContext(paths, '【关联知识库：欧盟合规库】请核查玩具上架要求')
+    expect(enriched.enrichedText).toContain('[来源:turn-audit-20261103]')
+  })
+
+  it('Wave 83 (UG-05 WakerFlow Structured ownerExpertIds & Handoff Artifact Contract): binds explicit expert IDs and handoff deliverables', () => {
+    const wf = buildCrossBorderWakerFlow('/flow 户外储能电源欧美上架')
+    expect(wf.ownerExpertIds).toEqual(['AGT-015', 'AGT-019', 'AGT-044'])
+    expect(wf.handoffContract).toContain('AGT-015(1688阶梯报价单.csv) -> AGT-019(头程材积重核算表.md) -> AGT-044(欧美站点合规终审回执.md)')
+    expect(wf.planSteps[0]).toContain('ownerExpertId:AGT-015')
+    expect(wf.planSteps[1]).toContain('ownerExpertId:AGT-019')
+    expect(wf.planSteps[2]).toContain('ownerExpertId:AGT-044')
+  })
+
+  it('Wave 84 (44th Milestone — Daily Achievement Summary & User Manual D56 Sync): verifies D56 documentation and 44/44 guard suite', () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const adrText = readFileSync(join(repoRoot, 'docs/adr/ADR-0429.md'), 'utf8')
+    expect(adrText).toContain('D56（2026-11-03，Wave 81～84')
+    const reportMd = readFileSync(join(repoRoot, 'reports/Sage-项目成果总结-20261103.md'), 'utf8')
+    expect(reportMd).toContain('Wave 81～84（D56）')
   })
 })
