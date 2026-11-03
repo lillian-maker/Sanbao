@@ -14,9 +14,13 @@ import { dirname } from 'node:path'
 import { readExtensionsUserLayer } from './extensions.js'
 import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
 import type { SagePaths } from '../profile/paths.js'
-import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/desktop/expert-skill-bundles.js'
-import { BUILTIN_MCP_TOOL_SCHEMAS, evaluateCommercePromptTools } from '../product/app/desktop/overseas-commerce-engine.js'
-import { redactOutboundSecrets } from '../product/app/desktop/relay-hub-engine.js'
+import {
+  BUILTIN_MCP_TOOL_SCHEMAS,
+  EXPERT_PRESET_BUNDLES,
+  SKILL_SOP_BRIEFS,
+  evaluateCommercePromptTools,
+  redactOutboundSecrets,
+} from '../product/app/commerce-runtime-contracts.js'
 
 export interface CommerceToolResultsStore {
   readonly get: (matterRef: string) => readonly Record<string, unknown>[]

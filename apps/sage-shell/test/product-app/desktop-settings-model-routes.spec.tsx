@@ -271,6 +271,16 @@ describe('ADR-0339: the wired models pane', () => {
     await act(async () => { button(container, '删除 r-gone').click() })
     expect(stub.removeRouteMock).toHaveBeenCalledWith({ route: 'r-gone' })
     expect(container.textContent).toContain('暂无自定义模型')
+    await act(async () => { button(container, '撤销删除模型路由').click() })
+    expect(stub.saveRouteMock).toHaveBeenCalledWith({
+      route: 'r-gone',
+      profile: {
+        api: 'openai-completions',
+        baseURL: 'https://api.example.com/v1',
+        models: [{ id: 'z1' }],
+      },
+      expectedRevision: 4,
+    })
   })
 
   it('A1: edits an existing route with prefilled fields and keeps the credential untouched when the key stays empty', async () => {

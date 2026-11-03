@@ -532,11 +532,40 @@ export function ModelsPane({ credential, modelRoutes }: {
     if (outcome.kind === 'tested') await refresh()
     else setNotice(`测试未能发起（${outcome.kind === 'refused' ? outcome.code : 'unreachable'}）。`)
   }
-  const removeRoute = async (route: string): Promise<void> => {
+  const [lastDeletedRoute, setLastDeletedRoute] = useState<ModelRouteRead | null>(null)
+  const removeRoute = async (route: string, snapshotRow?: ModelRouteRead): Promise<void> => {
     if (modelRoutes === undefined) return
     const outcome = await modelRoutes.removeRoute({ route })
-    setNotice(outcome.kind === 'saved' ? `已移除模型路由「${route}」。` : routeSaveNotice('删除', outcome))
+    if (outcome.kind === 'saved') {
+      setLastDeletedRoute(snapshotRow !== undefined && snapshotRow.baseURL !== null ? snapshotRow : null)
+      setNotice(`已移除模型路由「${route}」。`)
+    } else {
+      setNotice(routeSaveNotice('删除', outcome))
+    }
     await refresh()
+  }
+  const restoreDeletedRoute = async (): Promise<void> => {
+    if (modelRoutes === undefined || lastDeletedRoute === null || lastDeletedRoute.baseURL === null) return
+    const target = lastDeletedRoute
+    const api = target.api === 'openai-responses' || target.api === 'anthropic-messages' ? target.api : 'openai-completions'
+    const rev = listRead !== null && listRead.kind === 'read' && typeof listRead.namespaceRevision === 'number' ? listRead.namespaceRevision : undefined
+    const saved = await modelRoutes.saveRoute({
+      route: target.route,
+      profile: {
+        api,
+        baseURL: target.baseURL ?? '',
+        ...(target.apiKeyEnv === undefined ? {} : { apiKeyEnv: target.apiKeyEnv }),
+        models: (target.modelIds.length > 0 ? target.modelIds : ['gpt-5.4']).map(id => ({ id })),
+      },
+      ...(rev === undefined ? {} : { expectedRevision: rev }),
+    })
+    if (saved.kind === 'saved') {
+      setLastDeletedRoute(null)
+      setNotice(`已撤销删除并恢复路由「${target.route}」（配置已恢复，凭据请按需核验）。`)
+      await refresh()
+    } else {
+      setNotice(routeSaveNotice('恢复配置', saved))
+    }
   }
   const routes = listRead !== null && listRead.kind === 'read' ? listRead.routes : null
   return <section className="settings-observed settings-models" aria-label="模型">
@@ -630,7 +659,7 @@ export function ModelsPane({ credential, modelRoutes }: {
                       </>
                       : null}
                     <button type="button" role="menuitem" aria-label={`删除 ${row.route}`}
-                      onClick={() => { setRowMenu(null); void removeRoute(row.route) }}>删除</button>
+                      onClick={() => { setRowMenu(null); void removeRoute(row.route, row) }}>删除</button>
                   </div>
                 </>
                 : null}
@@ -641,7 +670,17 @@ export function ModelsPane({ credential, modelRoutes }: {
       : routes === null && listRead !== null && listRead.kind === 'unavailable'
         ? <p className="settings-observed-note" role="status">模型列表读取失败（{listRead.code}）。</p>
         : <p className="settings-models-empty">暂无自定义模型，点击添加模型开始使用</p>}
-    {notice !== null && !formOpen ? <p className="settings-observed-note" role="status">{notice}</p> : null}
+    {notice !== null && !formOpen
+      ? <div className="settings-observed-note-bar">
+        <p className="settings-observed-note" role="status">{notice}</p>
+        {lastDeletedRoute !== null
+          ? <button type="button" className="text-button" aria-label="撤销删除模型路由"
+            onClick={() => { void restoreDeletedRoute() }}>
+            ↩️ 撤销删除并恢复「{lastDeletedRoute.route}」
+          </button>
+          : null}
+      </div>
+      : null}
     {formOpen && !confirming
       ? <div className="settings-modal-backdrop" role="presentation"
         onKeyDown={event => { if (event.key === 'Escape') closeForm() }}>

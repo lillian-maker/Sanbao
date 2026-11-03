@@ -167,6 +167,8 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D52（2026-11-03，Wave 65～68 斩断前端运行期环依赖、Listing v1.1 修改稿前置合规净化闸门、技能/插件超限回滚与带 `input-build-stamp.json` 的最新 `Sage.app` 装配）**：完成 Wave 65～68 全量收口。
 
+- **D53（2026-11-03，Wave 69～72 飞书收官播报、消除 main->desktop 逆向依赖、抽离 session-window-bag.ts、中转站误删一键撤销恢复与终版 DMG-06 四阶段真机终验）**：完成 Wave 69～72 全部 42 项发布前深度审计问题闭环。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

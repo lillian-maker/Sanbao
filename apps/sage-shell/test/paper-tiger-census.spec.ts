@@ -70,10 +70,10 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('forbids raw JSON.parse(window.name) outside the unified readSessionWindowBag/writeSessionWindowBag container', () => {
-    const files = readdirSync(desktopDir).filter((f) => f.endsWith('.tsx')).sort()
+    const files = readdirSync(desktopDir).filter((f) => f.endsWith('.tsx') || f.endsWith('.ts')).sort()
     const offenders: string[] = []
     for (const file of files) {
-      if (file === 'settings-view.tsx') continue
+      if (file === 'session-window-bag.ts') continue
       const src = readFileSync(join(desktopDir, file), 'utf8')
       if (src.includes('window.name') || src.includes('window?.name')) {
         offenders.push(file)
@@ -947,5 +947,29 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     // 3. Wave 67 (AUD-30): MonitorPage distinguishes artifacts.state === "unavailable" from empty cards
     const mspSrc = readFileSync(join(desktopDir, 'monitor-and-search-pages.tsx'), 'utf8')
     expect(mspSrc).toContain('产出读取不可用。')
+  })
+
+  it('Wave 70 (AUD-16 Zero Reverse main->desktop Imports & AUD-37 Dedicated session-window-bag.ts): verifies architectural layering', () => {
+    const mainDir = join(desktopDir, '../../../main')
+    const mainFiles = readdirSync(mainDir).filter((f) => f.endsWith('.ts')).sort()
+    const reverseOffenders: string[] = []
+    for (const file of mainFiles) {
+      const src = readFileSync(join(mainDir, file), 'utf8')
+      if (src.includes('../product/app/desktop/')) {
+        reverseOffenders.push(file)
+      }
+    }
+    expect(reverseOffenders).toEqual([])
+    const bagSrc = readFileSync(join(desktopDir, 'session-window-bag.ts'), 'utf8')
+    expect(bagSrc).toContain('export function readSessionWindowBag')
+    expect(bagSrc).toContain('export function writeSessionWindowBag')
+  })
+
+  it('Wave 71 (AUD-27 Model Route Delete Undo Recovery & AUD-30 Settings Corrupt Backup Hint): verifies settings safety rails', () => {
+    const svSrc = readFileSync(join(desktopDir, 'settings-view.tsx'), 'utf8')
+    expect(svSrc).toContain('本机显示设置当前未核验（若本地配置损坏已自动备份至 .corrupt-*）。')
+    const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
+    expect(smpSrc).toContain('aria-label="撤销删除模型路由"')
+    expect(smpSrc).toContain('restoreDeletedRoute')
   })
 })

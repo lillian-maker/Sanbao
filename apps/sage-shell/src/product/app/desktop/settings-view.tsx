@@ -113,7 +113,7 @@ function statusText(snapshot: DevicePreferencesControllerSnapshot): string {
       ? '保存未确认；已恢复为本机保存值。'
       : '保存未确认；本机保存值当前未核验。'
   }
-  if (snapshot.read.kind !== 'read') return '本机显示设置当前未核验。'
+  if (snapshot.read.kind !== 'read') return '本机显示设置当前未核验（若本地配置损坏已自动备份至 .corrupt-*）。'
   const saved = snapshot.read.value.savedAt === null
     ? '本设备还没有成功保存过。'
     : `已保存到本设备：${snapshot.read.value.savedAt}`
@@ -221,69 +221,19 @@ const GENERAL_ROW_KEY_MAP: Readonly<Record<string, keyof import('../../../appser
   '显示菜单栏图标': 'showMenuBarIcon',
 }
 
-const WINDOW_SETTINGS_PREFIX = "sage-settings-session:"
-let observedSessionToggles: Record<string, boolean> = {}
-let shortcutSessionCustom: Record<string, string> = {}
-
-export function readSessionWindowBag(): Record<string, unknown> {
-  try {
-    if (typeof window !== "undefined" && typeof window.name === "string" && window.name !== "") {
-      const raw = window.name.startsWith(WINDOW_SETTINGS_PREFIX)
-        ? window.name.slice(WINDOW_SETTINGS_PREFIX.length)
-        : window.name
-      const parsed: unknown = JSON.parse(raw)
-      if (parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)) {
-        return parsed as Record<string, unknown>
-      }
-    }
-  } catch {}
-  return {}
-}
-
-export function writeSessionWindowBag(patch: Record<string, unknown>): void {
-  try {
-    if (typeof window !== "undefined") {
-      const prev = readSessionWindowBag()
-      window.name = WINDOW_SETTINGS_PREFIX + JSON.stringify({ ...prev, ...patch })
-    }
-  } catch {}
-}
-
-function syncFromWindowName(): void {
-  const parsed = readSessionWindowBag() as { observed?: Record<string, boolean>; shortcuts?: Record<string, string> }
-  if (parsed.observed && typeof parsed.observed === "object") observedSessionToggles = { ...parsed.observed, ...observedSessionToggles }
-  if (parsed.shortcuts && typeof parsed.shortcuts === "object") shortcutSessionCustom = { ...parsed.shortcuts, ...shortcutSessionCustom }
-}
-
-function flushToWindowName(): void {
-  writeSessionWindowBag({ observed: observedSessionToggles, shortcuts: shortcutSessionCustom })
-}
-
-export function readPreferredSendShortcut(): 'Enter' | '⌘ Enter' {
-  syncFromWindowName()
-  return shortcutSessionCustom['发送消息'] === '⌘ Enter' ? '⌘ Enter' : 'Enter'
-}
-
-export function readGeneralToggle(label: string, defaultValue = true): boolean {
-  syncFromWindowName()
-  for (const [key, val] of Object.entries(observedSessionToggles)) {
-    if (key.startsWith('常规:') && key.endsWith(`:${label}`)) return val
-  }
-  return defaultValue
-}
-
-function readLocalJsonMap<T>(kind: 'observed' | 'shortcuts'): Record<string, T> {
-  syncFromWindowName()
-  return (kind === 'observed' ? { ...observedSessionToggles } : { ...shortcutSessionCustom }) as Record<string, T>
-}
-
-function writeLocalJsonMap<T>(kind: 'observed' | 'shortcuts', map: Readonly<Record<string, T>>): void {
-  if (kind === 'observed') {
-    observedSessionToggles = { ...(map as Readonly<Record<string, boolean>>) }
-  } else {
-    shortcutSessionCustom = { ...(map as Readonly<Record<string, string>>) }
-  }
-  flushToWindowName()
+import {
+  readGeneralToggle,
+  readLocalJsonMap,
+  readPreferredSendShortcut,
+  readSessionWindowBag,
+  writeLocalJsonMap,
+  writeSessionWindowBag,
+} from './session-window-bag.js'
+export {
+  readGeneralToggle,
+  readPreferredSendShortcut,
+  readSessionWindowBag,
+  writeSessionWindowBag,
 }
 
 /** R17-A (wave 1): one observed page reproduced as structure. Every row carries its observed
@@ -328,7 +278,7 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavi
       ? '设置项与说明来自产品观察记录。正在读取本机设置…'
       : readKind === 'read'
         ? '设置项与说明来自产品观察记录。本机设置已读取，可在下方直接切换本设备开关。'
-        : '设置项与说明来自产品观察记录。本机设置读取不可用。'
+        : '设置项与说明来自产品观察记录。本机设置读取不可用（若本地配置损坏已自动备份至 .corrupt-*）。'
   return <section className="settings-observed" aria-label={heading}>
     <header>
       <h2>{heading}</h2>

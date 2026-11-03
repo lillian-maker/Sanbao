@@ -1,8 +1,7 @@
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { BUILTIN_SITE_TEMPLATES, SKILL_SOP_BRIEFS } from '../product/app/desktop/expert-skill-bundles.js'
-import { evaluateCommercePromptTools } from '../product/app/desktop/overseas-commerce-engine.js'
+import { BUILTIN_SITE_TEMPLATES, SKILL_SOP_BRIEFS, evaluateCommercePromptTools } from '../product/app/commerce-runtime-contracts.js'
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore } from './commerce-session-bridge.js'
 import type { DraftGate } from './draft-store.js'
 import { readSessionBindings } from './session-bindings.js'
