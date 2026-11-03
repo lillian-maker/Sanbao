@@ -1,6 +1,28 @@
 const WINDOW_SETTINGS_PREFIX = 'sage-settings-session:'
 let observedSessionToggles: Record<string, boolean> = {}
+let authoritativeGeneralToggles: Record<string, boolean> = {}
 let shortcutSessionCustom: Record<string, string> = {}
+
+const GENERAL_KEY_TO_LABEL: Readonly<Record<string, string>> = {
+  qaAutoSkip: '问答面板静默跳过',
+  promptSuggestions: '提示建议',
+  keepReadingAnchor: '新消息保持在阅读起点',
+  showToolCallCount: '显示工具调用次数',
+  expandToolCalls: '默认展开工具调用',
+  foldReplyProcess: '折叠回复过程',
+  notifyPermissionRequest: '权限请求通知',
+  notifyWaitingAnswer: '等待回答通知',
+  showMenuBarIcon: '显示菜单栏图标',
+}
+
+export function hydrateSessionWindowBagFromGeneral(general: object): void {
+  for (const [key, val] of Object.entries(general as Record<string, unknown>)) {
+    const label = GENERAL_KEY_TO_LABEL[key]
+    if (label !== undefined && typeof val === 'boolean') {
+      authoritativeGeneralToggles[label] = val
+    }
+  }
+}
 
 export function readSessionWindowBag(): Record<string, unknown> {
   try {
@@ -45,6 +67,9 @@ export function readGeneralToggle(label: string, defaultValue = true): boolean {
   syncFromWindowName()
   for (const [key, val] of Object.entries(observedSessionToggles)) {
     if (key.startsWith('常规:') && key.endsWith(`:${label}`)) return val
+  }
+  if (typeof authoritativeGeneralToggles[label] === 'boolean') {
+    return authoritativeGeneralToggles[label]!
   }
   return defaultValue
 }

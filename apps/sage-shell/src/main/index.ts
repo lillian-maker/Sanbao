@@ -1,8 +1,8 @@
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { BUILTIN_SITE_TEMPLATES, SKILL_SOP_BRIEFS, evaluateCommercePromptTools } from '../product/app/commerce-runtime-contracts.js'
-import { buildCommercePromptEnrichment, createCommerceToolResultsStore } from './commerce-session-bridge.js'
+import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback } from './commerce-session-bridge.js'
 import type { DraftGate } from './draft-store.js'
 import { readSessionBindings } from './session-bindings.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'
@@ -1117,17 +1117,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     nextId: () => randomUUID(),
     references: fileReferences.list,
     confirmations: actionConfirmations,
-    executeWriteback: async (req) => {
-      const tmp = `${req.absolutePath}.${randomUUID()}.tmp`
-      try {
-        writeFileSync(tmp, req.proposedText, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-        renameSync(tmp, req.absolutePath)
-        return { receiptRef: `wb-${randomUUID()}` }
-      } catch {
-        try { rmSync(tmp, { force: true }) } catch {}
-        return { denied: 'writeback-io-failed' }
-      }
-    },
+    executeWriteback: (req) => executeGovernedEditDraftWriteback(paths, req),
   })
   const editDraftWiring = {
     editDrafts: editDrafts.list,

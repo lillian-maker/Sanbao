@@ -168,7 +168,7 @@ export function EditDraftsSection({ slot, onChanged }: {
         {(() => {
           const curText = draftText[selected.draftId] ?? selected.proposedText
           const scan = scanListingCompliance(curText)
-          return scan.riskLevel === 'high'
+          return (scan.riskLevel === 'high' || scan.riskLevel === 'medium')
             ? <div className="workspace-note" aria-label="修改稿合规红线预警">
               <span>⚠️ 合规红线预警：{scan.summary}</span>
               <button type="button" className="text-button" aria-label="一键替换为合规词"

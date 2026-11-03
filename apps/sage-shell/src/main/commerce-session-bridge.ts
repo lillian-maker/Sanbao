@@ -8,8 +8,8 @@
  *    expert preset matching, and commerce tool evaluation out of `main/index.ts`.
  */
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { dirname, join } from 'node:path'
 
 import { readExtensionsUserLayer } from './extensions.js'
 import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
@@ -19,6 +19,7 @@ import {
   EXPERT_PRESET_BUNDLES,
   SKILL_SOP_BRIEFS,
   evaluateCommercePromptTools,
+  evaluateListingWritebackGuard,
   redactOutboundSecrets,
 } from '../product/app/commerce-runtime-contracts.js'
 
@@ -116,5 +117,91 @@ export function buildCommercePromptEnrichment(paths: SagePaths, rawCombinedText:
   return {
     enrichedText: sopPrefix + combined,
     declarations: commerceEval.declarations,
+  }
+}
+
+export interface ListingReworkLedgerEntry {
+  readonly id: string
+  readonly at: string
+  readonly matterRef: string
+  readonly path: string
+  readonly outcome: 'blocked' | 'approved'
+  readonly riskLevel: 'pass' | 'medium' | 'high'
+  readonly ruleIds: readonly string[]
+  readonly summary: string
+}
+
+export function readListingReworkLedger(paths: SagePaths): readonly ListingReworkLedgerEntry[] {
+  const filePath = join(paths.root, 'matters', 'listing-rework.json')
+  if (!existsSync(filePath)) return []
+  try {
+    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
+    return Array.isArray(parsed) ? (parsed as ListingReworkLedgerEntry[]) : []
+  } catch {
+    try { renameSync(filePath, `${filePath}.corrupt-${String(Date.now())}`) } catch {}
+    return []
+  }
+}
+
+function appendListingReworkLedger(paths: SagePaths, entry: ListingReworkLedgerEntry): void {
+  const filePath = join(paths.root, 'matters', 'listing-rework.json')
+  const existing = [...readListingReworkLedger(paths), entry].slice(-500)
+  const tmp = `${filePath}.${randomUUID()}.tmp`
+  try {
+    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
+    writeFileSync(tmp, JSON.stringify(existing, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
+    renameSync(tmp, filePath)
+  } catch {
+    try { rmSync(tmp, { force: true }) } catch {}
+  }
+}
+
+export async function executeGovernedEditDraftWriteback(
+  paths: SagePaths,
+  req: {
+    readonly matterRef: string
+    readonly path: string
+    readonly absolutePath: string
+    readonly targetVersion: string
+    readonly proposedText: string
+  },
+): Promise<{ readonly receiptRef: string } | { readonly denied: string }> {
+  const guard = evaluateListingWritebackGuard(req.proposedText)
+  if (guard.decision === 'forbidden') {
+    appendListingReworkLedger(paths, {
+      id: `rw-${randomUUID()}`,
+      at: new Date().toISOString(),
+      matterRef: req.matterRef,
+      path: req.path,
+      outcome: 'blocked',
+      riskLevel: guard.riskLevel,
+      ruleIds: guard.ruleIds,
+      summary: guard.summary,
+    })
+    return { denied: 'listing-compliance-blocked' }
+  }
+  const tmp = `${req.absolutePath}.${randomUUID()}.tmp`
+  try {
+    let fileMode = 0o600
+    try {
+      const st = statSync(req.absolutePath)
+      if ((st.mode & 0o777) !== 0) fileMode = st.mode & 0o777
+    } catch {}
+    writeFileSync(tmp, req.proposedText, { encoding: 'utf8', mode: fileMode, flag: 'wx' })
+    renameSync(tmp, req.absolutePath)
+    appendListingReworkLedger(paths, {
+      id: `rw-${randomUUID()}`,
+      at: new Date().toISOString(),
+      matterRef: req.matterRef,
+      path: req.path,
+      outcome: 'approved',
+      riskLevel: guard.riskLevel,
+      ruleIds: guard.ruleIds,
+      summary: guard.summary,
+    })
+    return { receiptRef: `wb-${randomUUID()}` }
+  } catch {
+    try { rmSync(tmp, { force: true }) } catch {}
+    return { denied: 'writeback-io-failed' }
   }
 }

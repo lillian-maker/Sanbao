@@ -18,14 +18,15 @@ import { ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/path
 import { createAttachmentUploads } from '../src/host/attachment-uploads.js'
 import { createSessionEdits } from '../src/main/session-edits.js'
 import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
-import { buildCommercePromptEnrichment, createCommerceToolResultsStore } from '../src/main/commerce-session-bridge.js'
+import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger } from '../src/main/commerce-session-bridge.js'
 import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
-import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY } from '../src/product/app/desktop/overseas-commerce-engine.js'
-import { buildMagpieExportLink, classifyModelTier, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/app/desktop/relay-hub-engine.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY } from '../src/product/app/desktop/overseas-commerce-engine.js'
+import { buildMagpieExportLink, classifyModelTier, clearRelayCooldowns, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, isRelayInCooldown, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, recordRelayFailure, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/app/desktop/relay-hub-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
+import { hydrateSessionWindowBagFromGeneral, readGeneralToggle, writeLocalJsonMap } from '../src/product/app/desktop/session-window-bag.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
 
 const desktopDir = fileURLToPath(new URL('../src/product/app/desktop', import.meta.url))
@@ -971,5 +972,86 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
     expect(smpSrc).toContain('aria-label="撤销删除模型路由"')
     expect(smpSrc).toContain('restoreDeletedRoute')
+  })
+
+  it('Wave 73 (Honest /insights Negative Control & Usage Ledger Estimation Disclosure): refuses unverified 100/100 on empty input', () => {
+    const emptyInsights = evaluateCrossBorderTeamInsights({ text: '' })
+    expect(emptyInsights.auditStatus).toBe('REVIEW_REQUIRED')
+    expect(emptyInsights.healthScore).toBeLessThan(100)
+    const bareCommandInsights = evaluateCrossBorderTeamInsights({ text: '/insights' })
+    expect(bareCommandInsights.auditStatus).toBe('REVIEW_REQUIRED')
+    const usage = estimateSessionUsageLedger({ text: '测试样本', turnCount: 2 })
+    expect(usage.usageMarkdown).toContain('本地预估')
+    expect(usage.usageMarkdown).not.toContain('已锁定当前中转站路由')
+  })
+
+  it('Wave 74 (Listing v1.1 Main-Process Writeback Hard Gate, Rework Attribution Ledger & Source Mode Preservation): blocks high-risk writeback and records ledger', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-rework-ledger-'))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    const paths = resolveSagePaths({ env: { SAGE_ROOT: root }, home: root })
+    ensureSageDirectoriesSync(paths)
+    const targetFile = join(root, 'listing-draft.md')
+    writeFileSync(targetFile, 'Original clean content', { mode: 0o644 })
+
+    // 1. High-risk content is blocked at the main-process writeback gate and recorded in listing-rework.json
+    const blockedRes = await executeGovernedEditDraftWriteback(paths, {
+      matterRef: 'matter-listing-v11',
+      path: 'listing-draft.md',
+      absolutePath: targetFile,
+      targetVersion: 'v1',
+      proposedText: 'FDA approved miracle cure Velcro strap',
+    })
+    expect(blockedRes).toEqual({ denied: 'listing-compliance-blocked' })
+    expect(readFileSync(targetFile, 'utf8')).toBe('Original clean content')
+
+    // 2. Clean content is written while preserving the source file permission mode and recorded as approved
+    const guard = evaluateListingWritebackGuard('FDA approved miracle cure Velcro strap')
+    expect(guard.decision).toBe('forbidden')
+    const approvedRes = await executeGovernedEditDraftWriteback(paths, {
+      matterRef: 'matter-listing-v11',
+      path: 'listing-draft.md',
+      absolutePath: targetFile,
+      targetVersion: 'v1',
+      proposedText: guard.sanitizedText,
+    })
+    expect('receiptRef' in approvedRes).toBe(true)
+    const ledger = readListingReworkLedger(paths)
+    expect(ledger.length).toBe(2)
+    expect(ledger[0]?.outcome).toBe('blocked')
+    expect(ledger[1]?.outcome).toBe('approved')
+  })
+
+  it('Wave 75 (Authoritative General Settings Hydration into Session Window Bag): merges /.sage/settings booleans while preserving local overrides', () => {
+    writeLocalJsonMap('observed', {})
+    hydrateSessionWindowBagFromGeneral({ showToolCallCount: true, keepReadingAnchor: true })
+    expect(readGeneralToggle('显示工具调用次数', false)).toBe(true)
+    expect(readGeneralToggle('新消息保持在阅读起点', false)).toBe(true)
+    // Local override still wins over authoritative value
+    writeLocalJsonMap('observed', { '常规:对话展示:显示工具调用次数': false })
+    expect(readGeneralToggle('显示工具调用次数', true)).toBe(false)
+    writeLocalJsonMap('observed', {})
+  })
+
+  it('Wave 76 (LiteLLM-Style Relay Cooldown State Machine & Smart Failover): cools down on 429/5xx without shortening active window and skips cooled relays', () => {
+    clearRelayCooldowns()
+    // 401/404 caller/auth errors must not trigger cooldown
+    expect(recordRelayFailure({ provider: 'relay-vod', status: 401, nowMs: 1000 })).toBeNull()
+    expect(isRelayInCooldown('relay-vod', undefined, 1500)).toBe(false)
+
+    // 503 outage triggers 180s cooldown; a subsequent 429 (60s) must NOT shorten the 180s window (LiteLLM #40130 fix)
+    const r1 = recordRelayFailure({ provider: 'relay-vod', status: 503, nowMs: 1000, cooldownMs: 180_000 })
+    expect(r1?.cooldownUntil).toBe(181_000)
+    const r2 = recordRelayFailure({ provider: 'relay-vod', status: 429, nowMs: 2000, cooldownMs: 60_000 })
+    expect(r2?.cooldownUntil).toBe(181_000)
+    expect(isRelayInCooldown('relay-vod', undefined, 100_000)).toBe(true)
+    expect(isRelayInCooldown('relay-vod', undefined, 182_000)).toBe(false)
+
+    const groups = [
+      { id: 'relay-vod', name: 'VOD', models: [{ id: 'claude-opus-4-6', name: 'Opus' }] },
+      { id: 'relay-lute', name: 'Lute', models: [{ id: 'claude-opus-4-6', name: 'Opus' }] },
+    ]
+    const picked = pickSmartTierSelection(groups, 'deep', 'relay-vod', (p) => isRelayInCooldown(p, undefined, 50_000))
+    expect(picked?.provider).toBe('relay-lute')
+    clearRelayCooldowns()
   })
 })

@@ -256,14 +256,69 @@ export function classifyModelTier(modelId: string): ModelRoutingTier {
  * Pick the best (provider, model, reasoningEffort) for a target tier (`fast` | `balanced` | `deep`)
  * across all available catalog groups/relays.
  */
+export interface RelayHealthRecord {
+  readonly key: string
+  readonly failures: number
+  readonly cooldownUntil: number
+  readonly lastStatus: number | 'timeout'
+}
+
+const relayHealthStore = new Map<string, RelayHealthRecord>()
+
+/**
+ * Record a relay failure (adapted from LiteLLM MIT CooldownCache, fixing #40130 so a subsequent
+ * failure never shortens an active cooldown window). Only 429, >=500, and timeout trigger cooldown;
+ * caller/auth errors (400/401/403/404) do not trip the circuit breaker.
+ */
+export function recordRelayFailure(input: {
+  readonly provider: string
+  readonly model?: string
+  readonly status: number | 'timeout'
+  readonly nowMs?: number
+  readonly cooldownMs?: number
+}): RelayHealthRecord | null {
+  const isRetryableOutage = input.status === 'timeout' || input.status === 429 || (typeof input.status === 'number' && input.status >= 500)
+  if (!isRetryableOutage) return null
+  const key = input.model ? `${input.provider}:${input.model}` : input.provider
+  const now = input.nowMs ?? Date.now()
+  const ttl = input.cooldownMs ?? (input.status === 429 ? 60_000 : 180_000)
+  const prev = relayHealthStore.get(key)
+  const next: RelayHealthRecord = {
+    key,
+    failures: (prev?.failures ?? 0) + 1,
+    cooldownUntil: Math.max(prev?.cooldownUntil ?? 0, now + ttl),
+    lastStatus: input.status,
+  }
+  relayHealthStore.set(key, next)
+  return next
+}
+
+export function isRelayInCooldown(provider: string, model?: string, nowMs?: number): boolean {
+  const now = nowMs ?? Date.now()
+  const providerRec = relayHealthStore.get(provider)
+  if (providerRec !== undefined && providerRec.cooldownUntil > now) return true
+  if (model !== undefined) {
+    const modelRec = relayHealthStore.get(`${provider}:${model}`)
+    if (modelRec !== undefined && modelRec.cooldownUntil > now) return true
+  }
+  return false
+}
+
+export function clearRelayCooldowns(): void {
+  relayHealthStore.clear()
+}
+
 export function pickSmartTierSelection(
   groups: readonly CatalogGroupInput[],
   tier: ModelRoutingTier,
   currentProvider?: string,
+  isUnavailable?: (provider: string, model: string) => boolean,
 ): { readonly provider: string; readonly model: string; readonly reasoningEffort?: string } | null {
+  const checkUnavailable = isUnavailable ?? ((p: string, m: string) => isRelayInCooldown(p, m))
   const candidates: { provider: string; model: string; reasoningEffort?: string; score: number }[] = []
   for (const group of groups) {
     for (const model of group.models) {
+      if (checkUnavailable(group.id, model.id)) continue
       const mTier = classifyModelTier(model.id)
       let score = mTier === tier ? 100 : 20
       if (currentProvider !== undefined && group.id === currentProvider) score += 10
@@ -293,10 +348,14 @@ export function pickSmartTierSelection(
  * Build cross-relay model pool statistics: identifies models served by multiple relay providers
  * (`group/auto-*` equivalent) and selects an alternate fallback provider when the primary fails.
  */
-export function deriveCrossRelayModelPool(groups: readonly CatalogGroupInput[]): {
+export function deriveCrossRelayModelPool(
+  groups: readonly CatalogGroupInput[],
+  isUnavailable?: (provider: string, model: string) => boolean,
+): {
   readonly providersByModelId: Readonly<Record<string, readonly string[]>>
   readonly pickFallbackFor: (current: { readonly provider: string; readonly model: string } | null) => { readonly provider: string; readonly model: string } | null
 } {
+  const checkUnavailable = isUnavailable ?? ((p: string, m: string) => isRelayInCooldown(p, m))
   const map: Record<string, string[]> = {}
   for (const g of groups) {
     for (const m of g.models) {
@@ -310,16 +369,22 @@ export function deriveCrossRelayModelPool(groups: readonly CatalogGroupInput[]):
     pickFallbackFor: (current) => {
       if (groups.length === 0) return null
       if (current !== null) {
-        // 1. Prefer another relay station serving the EXACT same model ID
+        // 1. Prefer another healthy relay station serving the EXACT same model ID (degrade to first alternate if all are in cooldown)
         const sameModelProviders = (map[current.model] ?? []).filter((p) => p !== current.provider)
+        const healthySameModel = sameModelProviders.filter((p) => !checkUnavailable(p, current.model))
+        if (healthySameModel.length > 0) {
+          return { provider: healthySameModel[0]!, model: current.model }
+        }
         if (sameModelProviders.length > 0) {
           return { provider: sameModelProviders[0]!, model: current.model }
         }
-        // 2. Otherwise pick another relay station serving the same tier
+        // 2. Otherwise pick another healthy relay station serving the same tier
         const targetTier = classifyModelTier(current.model)
         for (const g of groups) {
           if (g.id === current.provider) continue
-          const sameTierModel = g.models.find((m) => classifyModelTier(m.id) === targetTier) ?? g.models[0]
+          const sameTierModel = g.models.find((m) => classifyModelTier(m.id) === targetTier && !checkUnavailable(g.id, m.id))
+            ?? g.models.find((m) => classifyModelTier(m.id) === targetTier)
+            ?? g.models[0]
           if (sameTierModel !== undefined) {
             return { provider: g.id, model: sameTierModel.id }
           }
@@ -394,7 +459,7 @@ export function estimateSessionUsageLedger(input: {
   const rows: (readonly [string, string, string, string])[] = [
     ['1. 总输入 Token (Input)', `${String(inputTokens)} tok`, `含未缓存 ${String(uncachedInputTokens)} tok`, '$2.00 / 1M tok'],
     ['2. 缓存命中读取 (CacheRead)', `${String(cacheReadTokens)} tok`, `命中率 ${String(cacheHitRatePercent)}%（享 1 折优惠）`, '$0.20 / 1M tok'],
-    ['3. 缓存写入 (CacheWrite)', `${String(cacheWriteTokens)} tok`, '会话亲和 (Session Affinity) 已锁定', '$2.50 / 1M tok'],
+    ['3. 缓存写入 (CacheWrite)', `${String(cacheWriteTokens)} tok`, '本地预估口径（按轮次与字符数折算，非网关实测账单）', '$2.50 / 1M tok'],
     ['4. 总输出 Token (Output)', `${String(outputTokens)} tok`, `累计 ${String(turns)} 轮对话与工具调用`, '$8.00 / 1M tok'],
     ['5. 合计估算账单 (USD / CNY)', `$${String(estimatedCostUsd)}`, `约合 ¥${String(estimatedCostCny)}（汇率 ${String(fx)}）`, '本地账本零外泄核算'],
   ]
@@ -408,7 +473,7 @@ export function estimateSessionUsageLedger(input: {
     estimatedCostCny,
     usageMarkdown: [
       `【Magpie 本地用量与缓存账单核算（Usage Ledger · 本地预估器 Estimated）】按 ${String(turns)} 轮会话模型测算：预估输入 ${String(inputTokens)} tok（预计缓存命中率 ${String(cacheHitRatePercent)}%），预估输出 ${String(outputTokens)} tok -> 预估费用 ${String(estimatedCostUsd)}（¥${String(estimatedCostCny)}）。`,
-      '- 会话亲和（Session Affinity）：已锁定当前中转站路由以最大化 Prompt Cache 命中率。',
+      '- 计量口径说明：以上数值为基于本地会话轮次与字符数的确定性预估（非远端网关账单实测读数）。',
     ].join('\n'),
     tableColumns: ['用量与账单维度', 'Token / 金额读数', '缓存亲和与会话详情', '计费单价口径'],
     tableRows: rows,

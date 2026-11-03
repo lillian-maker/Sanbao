@@ -5,7 +5,7 @@ module: product
 topic: sage-user-guide-and-closure-roadmap
 status: stable
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-11-03
 owner: self
 source: human+ai
 ---
@@ -269,9 +269,9 @@ source: human+ai
 
 | 设置页签 | 当前持久化级别 | 用户可见效果说明 |
 | --- | --- | --- |
-| **外观与显示** | **本机加密落盘**（`$SAGE_ROOT/preferences.json`） | 主题（浅色/深色/跟随系统，监听 macOS 明暗变化实时切换）与密度（舒适/紧凑）实时生效。 |
+| **外观与显示** | **本机加密落盘**（`$SAGE_ROOT/preferences/display.prefs`） | 主题（浅色/深色/跟随系统，监听 macOS 明暗变化实时切换）与密度（舒适/紧凑）实时生效。 |
 | **模型** | **本机配置与凭据层落盘** | DeepSeek、OpenAI/Anthropic 兼容路由、OpenRouter 目录保存、连通测试与默认模型切换。 |
-| **语音** | **本机密封落盘**（`$SAGE_ROOT/settings.json`） | 语音开关、识别语言与热词草稿可读写保存；麦克风实时录音转写引擎尚未接入。 |
+| **语音** | **本机密封落盘**（`$SAGE_ROOT/preferences/settings.v1`） | 语音开关、识别语言与热词草稿可读写保存；麦克风实时录音转写引擎尚未接入。 |
 | **常规 / 模式配置 / 任务监控** | **当前应用窗口保持**（`window.name` 容器） | 「提示建议」「折叠回复过程」「默认展开工具调用」「显示工具调用次数」「新消息保持在阅读起点」5 项开关实时控制会话视图。 |
 | **快捷键** | **当前应用窗口保持**（`window.name` 容器） | 「发送消息」支持切换 `Enter` / `⌘ Enter`；全局生效 `⌘K`（搜索）、`⌘,`（设置）。 |
 | **其余观察结构页（网络/钩子/记忆/索引等）** | **只读结构展示** | 顶部明确标注“本页只展示结构，不保存任何设置”。 |
@@ -1670,7 +1670,9 @@ source: human+ai
 | **Wave 55～58（D49）** | 发布倒计时深度审计闭环：修复 `session-prompt-prepare.ts` 写入全部 4 个会话控制作用域（`session.prompt / approval / pending / queue`）解除审批与队列死锁、黄金路径 `外箱|箱规` 双表 100% 触发与缺参 `（含示例基准）` 诚实标注、补齐 `AGT-005`（53/53 专家技能包对齐）、`ensureSageDirectoriesSync` 自动修复 `0755 -> 0700` 数据根权限与 `NOTE:` 知识卡片真实正文写入 | `paper-tiger-census` 27/27 passed + `pnpm run gate` 51/51 全绿（`d28a2b4a`） | **✅ 已完成** |
 | **Wave 59～61（D50）** | 孤儿 `dispatchUnknown` Attempt 自愈、预检路由 `matterRef` 强绑定消除跨事项 TOCTOU 竞态、自动化草稿跨切页缓存、产物独立窗口顺序等待、断开 `host.fetch` 旧文档回退与 CI `vendor/` 链接可复现加固 | `paper-tiger-census` 28/28 passed + `pnpm run gate` 51/51 全绿（`f86e2b93`） | **✅ 已完成** |
 | **Wave 62～64（D51）** | 打包输入 `input-build-stamp.json` 防伪校验、全仓 32 处未使用声明清零并启用 `noUnusedLocals: true` 硬门禁、9/9 JSON Store `.corrupt` 损坏备份全覆盖、草稿非空时恢复/引用追加与跨境算子 Golden Eval 基准集 | `paper-tiger-census` 29/29 passed + `pnpm run gate` 51/51 全绿（`568abaef`） | **✅ 已完成** |
-| **Wave 65～68（D52）** | 斩断 `session.ts <-> session-edits.ts` 运行期环依赖、修改稿回写前 Listing v1.1 一键合规词替换净化闸门、Composer 技能/插件超限回执回滚、`MonitorPage` 产出不可用态诚实区分及含 `input-build-stamp.json` 的最新 `Sage.app` 装配 | `paper-tiger-census` 30/30 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
+| **Wave 65～68（D52）** | 斩断 `session.ts <-> session-edits.ts` 运行期环依赖、修改稿回写前 Listing v1.1 一键合规词替换提示与替换、Composer 技能/插件超限回执回滚、`MonitorPage` 产出不可用态诚实区分及含 `input-build-stamp.json` 的最新 `Sage.app` 装配 | `paper-tiger-census` 30/30 passed + `pnpm run gate` 51/51 全绿（`f3f65b08`） | **✅ 已完成** |
+| **Wave 69～72（D53）** | 消除 `src/main/ -> src/product/app/desktop/` 逆向依赖、抽离 `session-window-bag.ts`、设置页 `.corrupt-*` 损坏备份提示与删除模型路由一键撤销恢复、终版 DMG 重签与 DMG-06 四阶段真机终验 | `paper-tiger-census` 32/32 passed + `SHA-256: ba5cf144f65f6c330e1f446907ba404bdd48b5d4b3e9ed41f30c72dd75363474`（`passed: true`，`b5be5812`） | **✅ 已完成** |
+| **Wave 73～76（D54）** | `/insights` 空输入负向控制（`REVIEW_REQUIRED`）与 `/usage` 本地预估口径诚实标注、Listing v1.1 主进程 `executeGovernedEditDraftWriteback` 硬准入闸门与 `$SAGE_ROOT/matters/listing-rework.json`（`0600`）返工归因账本 + 保留源文件原权限、`hydrateSessionWindowBagFromGeneral` 权威设置注入、LiteLLM 风格中转站 `429/5xx` 熔断冷却状态机与避障选路 | `paper-tiger-census` 36/36 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
 
 #### 12.9.1 手册—代码双向锁定的 20 条斜杠快捷指令全集（`SLASH_COMMAND_REGISTRY`）
 

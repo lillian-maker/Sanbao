@@ -222,6 +222,7 @@ const GENERAL_ROW_KEY_MAP: Readonly<Record<string, keyof import('../../../appser
 }
 
 import {
+  hydrateSessionWindowBagFromGeneral,
   readGeneralToggle,
   readLocalJsonMap,
   readPreferredSendShortcut,
@@ -230,6 +231,7 @@ import {
   writeSessionWindowBag,
 } from './session-window-bag.js'
 export {
+  hydrateSessionWindowBagFromGeneral,
   readGeneralToggle,
   readPreferredSendShortcut,
   readSessionWindowBag,
@@ -258,6 +260,7 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavi
       if (snapshot.read.kind === 'read') {
         setReadKind('read')
         setRouteGeneral({ ...snapshot.read.value.general })
+        hydrateSessionWindowBagFromGeneral(snapshot.read.value.general)
       } else {
         setReadKind('unavailable')
       }
