@@ -1117,7 +1117,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const gateScript = readFileSync(join(repoRoot, 'scripts/gates/sage-manual-storage-claims.mjs'), 'utf8')
     expect(gateScript).toContain('export function checkManualStorageClaims')
     const manualText = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md'), 'utf8')
-    expect(manualText).toContain('### 12.12 Wave 20 ～ Wave 100 全量收官与终版打包门 A/B 验收回执（2026-11-03）')
+    expect(manualText).toContain('### 12.12 Wave 20 ～ Wave 106 全量收官与终版打包门 A/B 验收回执（2026-11-03）')
     expect(manualText).toContain('Wave 77～80（D55）')
   })
 
@@ -1281,5 +1281,19 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(SAGE_DESKTOP_CSS).not.toContain('width: min(840px, calc(100% - 64px))')
     expect(SAGE_DESKTOP_CSS).toContain('grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))')
     expect(SAGE_DESKTOP_CSS).toContain('font-variant-numeric: tabular-nums')
+  })
+
+  it('Wave 101-102 (BUG-LIVE-03 Magpie Real Model IDs, BUG-LIVE-04 Auto-Collapse Templates on Submit & BUG-LIVE-13 Auto-Close Context Submenu): verifies live session interaction fixes', () => {
+    const magpiePreset = RELAY_HUB_PRESETS.find((p) => p.presetId === 'magpie-local')
+    expect(magpiePreset?.models[0]).toBe('gemini-3.8-flash')
+    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    expect(pageSrc).toContain('if (expandSlashCommand(draft)) { setTemplatesOpen(false); return }')
+    expect(pageSrc).toContain('setTimeout(() => { setOpen(false); resetSubmenu() }, 500)')
+  })
+
+  it('Wave 103-106 (54th Milestone — BUG-LIVE-08 5-Column Monitor Axes, BUG-LIVE-12 Tool Results Card Grid & BUG-LIVE-14 Full-Span Textarea): verifies visual polish rules', () => {
+    expect(SAGE_DESKTOP_CSS).toContain('grid-template-columns: repeat(5, minmax(0, 1fr))')
+    expect(SAGE_DESKTOP_CSS).toContain('grid-template-columns: repeat(auto-fit, minmax(340px, 1fr))')
+    expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .automation-form-grid .mcp-field:has(textarea) { grid-column: 1 / -1; }')
   })
 })

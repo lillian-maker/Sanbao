@@ -698,6 +698,7 @@ function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, naviga
                             if (outcome.kind === 'created') {
                               setUseNote(`已生成修改稿 ${outcome.draft.draftId}（可在工作区页查看与比对差异）。`)
                               onRefreshState?.()
+                              setTimeout(() => { setOpen(false); resetSubmenu() }, 500)
                             } else if (outcome.kind === 'unknown') {
                               setUseNote('生成修改稿结果未知（网络或超时）。')
                             } else {
@@ -1223,7 +1224,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   }
   const submit = () => {
     if (!draft.trim() || busy || uncertain || executing) return
-    if (expandSlashCommand(draft)) return
+    if (expandSlashCommand(draft)) { setTemplatesOpen(false); return }
+    setTemplatesOpen(false)
     void onAction('send')
   }
   // P7-O2: named send readiness — the reason the send button is blocked, for honest UX.

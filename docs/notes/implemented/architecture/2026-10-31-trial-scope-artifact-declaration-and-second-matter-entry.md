@@ -181,6 +181,8 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D59（2026-11-03，Wave 95～100 Impeccable 五维 UI/UX 全面重构：清零全站 62 处彩色 Emoji、根治卡片容器宽度锁死与跨容器漂移 `BUG-UI-01`、建立 36px 统一工具栏/搜索框/Segmented 筛选槽基线 `BUG-UI-02`、生成 `arch-diagram` 架构全景图与 52/52 守卫收官）**：完成 Wave 95～100 全量收口（`paper-tiger-census` 52/52 passed，架构全景图 spec 见 [sage-ui-ux-overhaul-panorama.spec.json](../../../architecture/sage-ui-ux-overhaul-panorama.spec.json)）。
 
+- **D60（2026-11-03，Wave 101～106 逐张真机截图肉眼审查、原地根治 `BUG-LIVE-03 ~ BUG-LIVE-14`、工具结果双列卡片网格与右侧边栏同屏对齐、全页面真实业务数据填充采证及 54/54 守卫收官）**：完成 Wave 101～106 全量收口（`paper-tiger-census` 54/54 passed）。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。
