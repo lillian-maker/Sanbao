@@ -175,6 +175,8 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D56（2026-11-03，Wave 81～84 复合有效上下文 `resolveEffectiveContext + contextHash`、QMind 知识卡片 `sourceRef` 引用链溯源、WakerFlow `ownerExpertIds` 交接契约与 44/44 守卫收官）**：完成 Wave 81～84 全量收口（`paper-tiger-census` 44/44 passed）。
 
+- **D57（2026-11-03，Wave 85～88 落地 `qoder-domain-stores.ts` 打通 Qoder 说明书 10 大独立 `$SAGE_ROOT` 领域账本、零内容操作审计 `audit-log.jsonl`、口径化度量 `metrics.json` 与 48/48 守卫收官）**：完成 Wave 85～88 全量收口（`paper-tiger-census` 48/48 passed）。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

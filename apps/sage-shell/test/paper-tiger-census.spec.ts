@@ -18,7 +18,7 @@ import { ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/path
 import { createAttachmentUploads } from '../src/host/attachment-uploads.js'
 import { createSessionEdits } from '../src/main/session-edits.js'
 import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
-import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger, resolveEffectiveContext } from '../src/main/commerce-session-bridge.js'
+import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger, readQoderDomainStoreCounts, readZeroContentAuditLog, resolveEffectiveContext } from '../src/main/commerce-session-bridge.js'
 import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
@@ -1117,7 +1117,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const gateScript = readFileSync(join(repoRoot, 'scripts/gates/sage-manual-storage-claims.mjs'), 'utf8')
     expect(gateScript).toContain('export function checkManualStorageClaims')
     const manualText = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md'), 'utf8')
-    expect(manualText).toContain('### 12.12 Wave 20 ～ Wave 84 全量收官与终版打包门 A/B 验收回执（2026-11-03）')
+    expect(manualText).toContain('### 12.12 Wave 20 ～ Wave 88 全量收官与终版打包门 A/B 验收回执（2026-11-03）')
     expect(manualText).toContain('Wave 77～80（D55）')
   })
 
@@ -1176,5 +1176,71 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(adrText).toContain('D56（2026-11-03，Wave 81～84')
     const reportMd = readFileSync(join(repoRoot, 'reports/Sage-项目成果总结-20261103.md'), 'utf8')
     expect(reportMd).toContain('Wave 81～84（D56）')
+  })
+
+  it('Wave 85 (EX-02 Session Briefs & UG-03 Matter Specs Durable Stores): persists briefs.json with acceptance warnings and versioned specs.json', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-qoder-w85-'))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    const paths = resolveSagePaths({ env: { SAGE_ROOT: root }, home: root })
+    ensureSageDirectoriesSync(paths)
+
+    resolveEffectiveContext(paths, '【Spec 跨境立项规格契约】请生成欧洲站蓝牙耳机合规立项规格书')
+    const counts = readQoderDomainStoreCounts(paths)
+    expect(counts.briefs).toBe(1)
+    expect(counts.specs).toBe(1)
+  })
+
+  it('Wave 86 (CA-05 Outcomes, EX-05 Goals & EX-07 Loop Schedules Durable Stores): persists outcomes.json, goals.json, and schedules.json', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-qoder-w86-'))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    const paths = resolveSagePaths({ env: { SAGE_ROOT: root }, home: root })
+    ensureSageDirectoriesSync(paths)
+
+    resolveEffectiveContext(paths, '/outcome 【Goal 目标驱动收敛契约】【Loop 错峰定时巡检契约】/loop 3h 售价 $29.99 采购 ¥45')
+    const counts = readQoderDomainStoreCounts(paths)
+    expect(counts.outcomes).toBe(1)
+    expect(counts.goals).toBe(1)
+    expect(counts.schedules).toBe(1)
+  })
+
+  it('Wave 87 (QW-03 Flow Runs, UG-07 Ultra Reviews & CA-07 Isolated Dream Candidates): persists flow-runs.json, reviews.json, and dreams.json', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-qoder-w87-'))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    const paths = resolveSagePaths({ env: { SAGE_ROOT: root }, home: root })
+    ensureSageDirectoriesSync(paths)
+
+    resolveEffectiveContext(paths, '【WakerFlow 七要素跨境业务流】【Ultra Review 三视角跨境评审】【Dreams 记忆睡眠整合与知识卡片提炼】售价 $29.99 采购 ¥45')
+    const counts = readQoderDomainStoreCounts(paths)
+    expect(counts.flowRuns).toBe(1)
+    expect(counts.reviews).toBe(1)
+    expect(counts.dreams).toBe(1)
+  })
+
+  it('Wave 88 (EN-05 Zero-Content Audit Log & EN-06/EX-18 Scoped Analytics Metrics): records responsibility chain without leaking prompt or secrets', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-qoder-w88-'))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    const paths = resolveSagePaths({ env: { SAGE_ROOT: root }, home: root })
+    ensureSageDirectoriesSync(paths)
+    const targetFile = join(root, 'item.md')
+    writeFileSync(targetFile, 'Clean', { mode: 0o644 })
+
+    resolveEffectiveContext(paths, 'SECRET_PROMPT_BODY sk-1234567890abcdefghijklmnop 售价 $29.99 采购 ¥45 毛利核算')
+    await executeGovernedEditDraftWriteback(paths, {
+      matterRef: 'm-audit',
+      path: 'item.md',
+      absolutePath: targetFile,
+      targetVersion: 'v1',
+      proposedText: 'FDA approved Velcro',
+    })
+
+    const counts = readQoderDomainStoreCounts(paths)
+    expect(counts.auditEvents).toBeGreaterThanOrEqual(2)
+    expect(counts.metricsIndicators).toBe(4)
+
+    const rawAudit = readFileSync(join(paths.root, 'audit', 'audit-log.jsonl'), 'utf8')
+    expect(rawAudit).not.toContain('SECRET_PROMPT_BODY')
+    expect(rawAudit).not.toContain('sk-1234567890abcdefghijklmnop')
+    const auditRows = readZeroContentAuditLog(paths)
+    expect(auditRows.some((r) => r.action === 'edit_draft.writeback.blocked')).toBe(true)
   })
 })

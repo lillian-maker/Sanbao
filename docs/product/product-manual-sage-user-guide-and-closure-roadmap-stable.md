@@ -778,7 +778,7 @@ source: human+ai
 
 | ID | 机制 | Qoder 内核 | Sage 当前边界与代码证据 |
 | --- | --- | --- | --- |
-| EX-17 | 斜杠命令系统 | 命令按会话、模型、工作模式、配置、扩展分组；部分受功能开关门控 | `[部分]` `page.tsx` 的 `expandSlashCommand` 支持 9 个命令的精确前缀；无 `/` 弹层、无补全、无 `/help`、无参数校验、无禁用原因。 |
+| EX-17 | 斜杠命令系统 | 命令按会话、模型、工作模式、配置、扩展分组；部分受功能开关门控 | `[部分]` `page.tsx` 的 `expandSlashCommand` 已支持 20 条内置命令、`/` 实时候选浮层与 `/help` 统一生成；自定义磁盘命令目录待扩展。 |
 | EX-18 | Insights | 分析本地会话历史与 facets，生成 HTML 报告 | `[未通]` 无 Insights 入口、无报告生成、无验收指标聚合。 |
 | EX-13 | ACP | `--acp` server；默认与 bypass 两种模式；权限语义跨边界 | `[射程外]` 无 ACP server 或 client。 |
 | UG-11 | 自定义指令 | 用户级与项目级命令；项目级随 Git 共享；`/` 调用 | `[部分]` 只有 9 个内置命令；无用户级/项目级注册、无 `.sage/commands/`、无参数校验、无导入导出。 |
@@ -1648,7 +1648,7 @@ source: human+ai
 
 ---
 
-### 12.12 Wave 20 ～ Wave 84 全量收官与终版打包门 A/B 验收回执（2026-11-03）
+### 12.12 Wave 20 ～ Wave 88 全量收官与终版打包门 A/B 验收回执（2026-11-03）
 
 | 阶段 / 打包门 | 交付内容 | 验证与真机回执 | 当前状态 |
 | --- | --- | --- | --- |
@@ -1674,7 +1674,8 @@ source: human+ai
 | **Wave 69～72（D53）** | 消除 `src/main/ -> src/product/app/desktop/` 逆向依赖、抽离 `session-window-bag.ts`、设置页 `.corrupt-*` 损坏备份提示与删除模型路由一键撤销恢复、终版 DMG 重签与 DMG-06 四阶段真机终验 | `paper-tiger-census` 32/32 passed + `SHA-256: ba5cf144f65f6c330e1f446907ba404bdd48b5d4b3e9ed41f30c72dd75363474`（`passed: true`，`b5be5812`） | **✅ 已完成** |
 | **Wave 73～76（D54）** | `/insights` 空输入负向控制（`REVIEW_REQUIRED`）与 `/usage` 本地预估口径诚实标注、Listing v1.1 主进程 `executeGovernedEditDraftWriteback` 硬准入闸门与 `$SAGE_ROOT/matters/listing-rework.json`（`0600`）返工归因账本 + 保留源文件原权限、`hydrateSessionWindowBagFromGeneral` 权威设置注入、LiteLLM 风格中转站 `429/5xx` 熔断冷却状态机与避障选路 | `paper-tiger-census` 36/36 passed + `pnpm run gate` 51/51 全绿（`671e2b95`） | **✅ 已完成** |
 | **Wave 77～80（D55）** | 会话错误边沿（`RATE_LIMIT / SERVER / TIMEOUT`）与路由连通性探测失败自动驱动 `recordRelayFailure`、修改稿 `listing-compliance-blocked` 拒绝后清理已消费确认卡与四步整改引导、`summarizeListingRework` 接入主进程会话增强与 `/insights` M5 行、新增 `sage-manual-storage-claims.mjs` 存储声明门禁并完成 40/40 整数里程碑守卫收官 | `paper-tiger-census` 40/40 passed + `node --test scripts/gates/sage-manual-storage-claims.test.mjs` 3/3 passed + `pnpm run gate` 51/51 全绿（`a486e0d6`） | **✅ 已完成** |
-| **Wave 81～84（D56）** | 复合有效上下文 `resolveEffectiveContext + contextHash`（`CA-02` 可回放 SHA-256 指纹与来源列表）、QMind 知识库卡片 `sourceRef` 引用链溯源（`EN-03`）、WakerFlow 多专家接力 `ownerExpertIds` 与 `handoffContract` 上下游交付物契约（`UG-05`）及全天 48 Wave 成果总结同步 | `paper-tiger-census` 44/44 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
+| **Wave 81～84（D56）** | 复合有效上下文 `resolveEffectiveContext + contextHash`（`CA-02` 可回放 SHA-256 指纹与来源列表）、QMind 知识库卡片 `sourceRef` 引用链溯源（`EN-03`）、WakerFlow 多专家接力 `ownerExpertIds` 与 `handoffContract` 上下游交付物契约（`UG-05`）及全天 48 Wave 成果总结同步 | `paper-tiger-census` 44/44 passed + `pnpm run gate` 51/51 全绿（`475d7949`） | **✅ 已完成** |
+| **Wave 85～88（D57）** | 落地 `qoder-domain-stores.ts` 打通 Qoder 说明书 10 大独立 `$SAGE_ROOT` 领域账本（`sessions/briefs.json`、`matters/specs.json`、`matters/outcomes.json`、`matters/goals.json`、`automations/schedules.json`、`matters/flow-runs.json`、`matters/reviews.json`、`knowledge/dreams/dreams.json`、`audit/audit-log.jsonl` 零内容审计与 `analytics/metrics.json` 六维口径度量）并接入会话与回写主链 | `paper-tiger-census` 48/48 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
 
 #### 12.12.1 手册—代码双向锁定的 20 条斜杠快捷指令全集（`SLASH_COMMAND_REGISTRY`）
 

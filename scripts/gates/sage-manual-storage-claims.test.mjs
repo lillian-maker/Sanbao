@@ -8,9 +8,9 @@ import { checkManualStorageClaims } from './sage-manual-storage-claims.mjs'
 const repoRoot = resolve(fileURLToPath(new URL('../..', import.meta.url)))
 const realKnowledgeStore = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/knowledge-store.ts'), 'utf8')
 
-test('sage-manual-storage-claims: red fixture fails when [可用] $SAGE_ROOT/matters/goals.json has no source evidence', () => {
+test('sage-manual-storage-claims: red fixture fails when [可用] $SAGE_ROOT/matters/nonexistent-phantom.json has no source evidence', () => {
   const res = checkManualStorageClaims({
-    manualText: '| M-01 | Goal | `[可用]` | `$SAGE_ROOT/matters/goals.json` |',
+    manualText: '| M-01 | Goal | `[可用]` | `$SAGE_ROOT/matters/nonexistent-phantom.json` |',
     sourceText: realKnowledgeStore,
   })
   assert.equal(res.ok, false)
@@ -29,7 +29,7 @@ test('sage-manual-storage-claims: green fixture passes when [可用] $SAGE_ROOT/
 test('sage-manual-storage-claims: exempt fixture ignores [未通] and [结构] rows', () => {
   const res = checkManualStorageClaims({
     manualText: [
-      '| M-03 | Goal | `[未通]` | `$SAGE_ROOT/matters/goals.json` |',
+      '| M-03 | Goal | `[未通]` | `$SAGE_ROOT/matters/nonexistent-phantom.json` |',
       '| M-04 | Brief | `[结构]` | `$SAGE_ROOT/matters/briefs.json` |',
     ].join('\n'),
     sourceText: realKnowledgeStore,

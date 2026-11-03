@@ -12,6 +12,8 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writ
 import { dirname, join } from 'node:path'
 
 import { readExtensionsUserLayer } from './extensions.js'
+import { appendZeroContentAuditLog, persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog } from './qoder-domain-stores.js'
+export { persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog }
 import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
 import type { SagePaths } from '../profile/paths.js'
 import {
@@ -136,6 +138,13 @@ export function resolveEffectiveContext(paths: SagePaths, rawCombinedText: strin
   const headerLine = allMetaLines.length > 0 ? [`【EffectiveContext sha256:${contextHash} · sources:${sources.join(',')}】`] : []
   const fullMeta = [...headerLine, ...allMetaLines]
   const sopPrefix = fullMeta.length > 0 ? `${fullMeta.join('\n')}\n` : ''
+  persistQoderDomainArtifacts(paths, {
+    combinedText: combined,
+    declarations: commerceEval.declarations,
+    contextHash,
+    sources,
+    ...(reworkSummary === undefined ? {} : { reworkStats: reworkSummary }),
+  })
   return {
     enrichedText: sopPrefix + combined,
     declarations: commerceEval.declarations,
@@ -205,6 +214,12 @@ export async function executeGovernedEditDraftWriteback(
       riskLevel: guard.riskLevel,
       ruleIds: guard.ruleIds,
       summary: guard.summary,
+    })
+    appendZeroContentAuditLog(paths, {
+      action: 'edit_draft.writeback.blocked',
+      outcome: 'listing-compliance-blocked',
+      contextHash: createHash('sha256').update(req.path).digest('hex').slice(0, 12),
+      sources: guard.ruleIds,
     })
     return { denied: 'listing-compliance-blocked' }
   }
