@@ -764,13 +764,44 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       const scopedOr = <T>(read: (() => T) | undefined, fallback: T): T =>
         runMatterScoped && read !== undefined ? read() : fallback
       const modelConfigRead = options.modelConfig?.()
-      const modelConfig = modelConfigRead === undefined
-        ? { source: 'settings-describe' as const, state: 'unavailable' as const, reason: 'not-read' as const, writable: null, hasDocument: null, namespaces: [], connectivityTest: 'untested' as const }
-        : await modelConfigRead
-      const workspaces = await (options.workspaceList?.() ?? Promise.resolve({
-        source: 'workspace-follow' as const, state: 'unavailable' as const, reason: 'not-read' as const,
-        entries: [], order: [], archivedSessions: 0, frames: 0, unapplied: 0,
-      }))
+      const [
+        modelConfig,
+        workspaces,
+        sessionClarifications,
+        inputSelections,
+        sessionPlanMode,
+        siteTemplates,
+        sessionApprovals,
+        modelQueue,
+        terminal,
+        runMonitorRaw,
+        sessionChannel,
+      ] = await Promise.all([
+        modelConfigRead === undefined
+          ? Promise.resolve({ source: 'settings-describe' as const, state: 'unavailable' as const, reason: 'not-read' as const, writable: null, hasDocument: null, namespaces: [], connectivityTest: 'untested' as const })
+          : modelConfigRead,
+        options.workspaceList?.() ?? Promise.resolve({
+          source: 'workspace-follow' as const, state: 'unavailable' as const, reason: 'not-read' as const,
+          entries: [], order: [], archivedSessions: 0, frames: 0, unapplied: 0,
+        }),
+        scopedOr(options.sessionClarifications, Promise.resolve({ state: 'unavailable' as const, pending: [], deferred: [], receipts: [], code: null, at: null })),
+        scopedOr(options.inputSelections, Promise.resolve({ state: 'unavailable' as const, skills: [], skillsNote: null, plugins: [], pluginsNote: null, selected: [], code: 'input-selections-unavailable', at: null })),
+        scopedOr(options.sessionPlanMode, Promise.resolve({ state: 'unavailable' as const, reason: 'plan-mode-provider-unavailable', active: null, pending: false })),
+        options.siteTemplates?.() ?? Promise.resolve({ state: 'unavailable' as const, reason: 'site-templates-provider-unavailable', entries: [] }),
+        scopedOr(options.sessionApprovals, Promise.resolve({ state: 'unavailable' as const, pending: [], lapsed: [], receipts: [], code: 'approval-relay-unavailable', at: null })),
+        scopedOr(options.modelQueue, Promise.resolve({ state: 'unavailable' as const, verdict: 'idle' as const, retries: [], verifyOnly: false, reason: 'model-queue-provider-unavailable', at: null })),
+        scopedOr(options.terminal, Promise.resolve({ state: 'unavailable' as const, reason: 'terminals-provider-unavailable', terminals: [] })),
+        scopedOr<Promise<RunMonitorView | null>>(options.runMonitor, Promise.resolve(null)),
+        scopedOr(options.sessionChannel, Promise.resolve({
+          state: 'unavailable' as const, sessionId: null, execution: 'idle' as const, lastTurnEnd: null, lastTurnEndEdge: null,
+          turnProcess: { durationMs: null, endedAt: null, iterations: null, fileWrites: [] },
+          contextUsage: null,
+          reply: { text: null, endKind: null, failed: false, actions: [] },
+          transcript: [], reconciled: false, streamBroken: false, code: null, records: 0, unapplied: 0,
+          paused: false, pending: [],
+          queue: { state: 'unavailable' as const, occurrences: [] },
+        })),
+      ])
       const rawReadout = options.readout?.({ lastCommand }) ?? fallbackReadout
       const readout = withRepoWikiProjects(rawReadout, workspaces)
       const state: SageServiceState = {
@@ -800,15 +831,15 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         attachments: scopedOr(options.attachments, { state: 'unavailable' as const, items: [] }),
         artifacts: scopedOr(options.artifacts, { state: 'unavailable' as const, cards: [], preview: { state: 'closed' as const } }),
         sessionHistory: scopedOr(options.sessionHistory, { state: 'unavailable' as const, runs: [], hasMore: false, nextBeforeSeq: null, detail: null, at: null }),
-        sessionClarifications: await scopedOr(options.sessionClarifications, Promise.resolve({ state: 'unavailable' as const, pending: [], deferred: [], receipts: [], code: null, at: null })),
+        sessionClarifications,
         sessionAnchors: scopedOr(options.sessionAnchors, { state: 'unavailable' as const, anchors: [], located: null, code: null, at: null }),
         sessionEdits: scopedOr(options.sessionEdits, { state: 'read' as const, records: [], code: null, at: null }),
-        inputSelections: await scopedOr(options.inputSelections, Promise.resolve({ state: 'unavailable' as const, skills: [], skillsNote: null, plugins: [], pluginsNote: null, selected: [], code: 'input-selections-unavailable', at: null })),
-        sessionPlanMode: await scopedOr(options.sessionPlanMode, Promise.resolve({ state: 'unavailable' as const, reason: 'plan-mode-provider-unavailable', active: null, pending: false })),
-        siteTemplates: await (options.siteTemplates?.() ?? Promise.resolve({ state: 'unavailable' as const, reason: 'site-templates-provider-unavailable', entries: [] })),
-        sessionApprovals: await scopedOr(options.sessionApprovals, Promise.resolve({ state: 'unavailable' as const, pending: [], lapsed: [], receipts: [], code: 'approval-relay-unavailable', at: null })),
-        modelQueue: await scopedOr(options.modelQueue, Promise.resolve({ state: 'unavailable' as const, verdict: 'idle' as const, retries: [], verifyOnly: false, reason: 'model-queue-provider-unavailable', at: null })),
-        terminal: await scopedOr(options.terminal, Promise.resolve({ state: 'unavailable' as const, reason: 'terminals-provider-unavailable', terminals: [] })),
+        inputSelections,
+        sessionPlanMode,
+        siteTemplates,
+        sessionApprovals,
+        modelQueue,
+        terminal,
         feedback: options.feedback?.() ?? { state: 'read' as const, receipts: [] },
         matterList: options.matterList?.() ?? { state: 'unavailable' as const, code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
         sideChats: scopedOr(options.sideChats, { state: 'unavailable' as const, code: 'side-chat-unavailable', items: [] }),
@@ -824,17 +855,9 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         projects: options.projects?.() ?? { state: 'unavailable' as const, projects: [], trail: [] },
         matterAdmin: options.matterAdmin?.() ?? { state: 'unavailable' as const, entries: [], trail: [], rename: null, batch: null },
         matterGroups: options.matterGroups?.() ?? { state: 'unavailable' as const, code: 'matter-groups-unavailable', groups: [], trail: [], rename: null, batch: null },
-        runMonitor: (await scopedOr<Promise<RunMonitorView | null>>(options.runMonitor, Promise.resolve(null))) ?? { state: 'unavailable' as const, matterRef: null, steps: { state: 'unavailable' as const, lastTurnEnd: null, observedRecords: 0, reason: 'monitor-not-read' }, budget: { reserved: { state: 'unknown' as const, reason: 'usage-provider-unavailable' as const }, consumed: { state: 'unknown' as const, reason: 'usage-provider-unavailable' as const }, billed: { state: 'unknown' as const, reason: 'usage-provider-unavailable' as const } }, device: { state: 'unknown' as const, reason: 'device-binding-unavailable' as const }, background: { state: 'unknown' as const, reason: 'background-host-unavailable' as const }, context: { state: 'unknown' as const, reason: 'context-usage-unavailable' as const, compaction: 'unknown' as const } },
+        runMonitor: runMonitorRaw ?? { state: 'unavailable' as const, matterRef: null, steps: { state: 'unavailable' as const, lastTurnEnd: null, observedRecords: 0, reason: 'monitor-not-read' }, budget: { reserved: { state: 'unknown' as const, reason: 'usage-provider-unavailable' as const }, consumed: { state: 'unknown' as const, reason: 'usage-provider-unavailable' as const }, billed: { state: 'unknown' as const, reason: 'usage-provider-unavailable' as const } }, device: { state: 'unknown' as const, reason: 'device-binding-unavailable' as const }, background: { state: 'unknown' as const, reason: 'background-host-unavailable' as const }, context: { state: 'unknown' as const, reason: 'context-usage-unavailable' as const, compaction: 'unknown' as const } },
         plans: options.plans?.() ?? { state: 'unavailable' as const, plans: [], lastStepRun: null },
-        sessionChannel: await scopedOr(options.sessionChannel, Promise.resolve({
-          state: 'unavailable' as const, sessionId: null, execution: 'idle' as const, lastTurnEnd: null, lastTurnEndEdge: null,
-          turnProcess: { durationMs: null, endedAt: null, iterations: null, fileWrites: [] },
-          contextUsage: null,
-          reply: { text: null, endKind: null, failed: false, actions: [] },
-          transcript: [], reconciled: false, streamBroken: false, code: null, records: 0, unapplied: 0,
-          paused: false, pending: [],
-          queue: { state: 'unavailable' as const, occurrences: [] },
-        })),
+        sessionChannel,
         // ADR-0314: evaluated AFTER sessionChannel so the tool-result declarations come from the
         // fold THIS request refreshed — never the previous poll's stash (review finding: the
         // order previously sat before sessionChannel and only runMonitor's own read rescued it).

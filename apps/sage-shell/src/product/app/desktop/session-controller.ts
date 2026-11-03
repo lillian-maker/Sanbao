@@ -108,8 +108,8 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
   // The budget keeps a genuinely empty app (no matter, no workspace) from polling forever; it
   // resets the moment a session appears so a later unbind re-arms it.
   useEffect(() => {
-    if (busy || state.kind !== 'read') return
-    const bound = state.session !== undefined
+    if (busy || state.kind === 'loading' || state.kind === 'blocked') return
+    const bound = state.kind === 'read' && state.session !== undefined
     if (bound) {
       unboundReads.current = 0
     } else if (unboundReads.current >= UNBOUND_READ_BUDGET) {

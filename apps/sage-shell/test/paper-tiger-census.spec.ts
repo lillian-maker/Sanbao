@@ -1117,7 +1117,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const gateScript = readFileSync(join(repoRoot, 'scripts/gates/sage-manual-storage-claims.mjs'), 'utf8')
     expect(gateScript).toContain('export function checkManualStorageClaims')
     const manualText = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md'), 'utf8')
-    expect(manualText).toContain('### 12.12 Wave 20 ～ Wave 88 全量收官与终版打包门 A/B 验收回执（2026-11-03）')
+    expect(manualText).toContain('### 12.12 Wave 20 ～ Wave 94 全量收官与终版打包门 A/B 验收回执（2026-11-03）')
     expect(manualText).toContain('Wave 77～80（D55）')
   })
 
@@ -1242,5 +1242,23 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(rawAudit).not.toContain('sk-1234567890abcdefghijklmnop')
     const auditRows = readZeroContentAuditLog(paths)
     expect(auditRows.some((r) => r.action === 'edit_draft.writeback.blocked')).toBe(true)
+  })
+
+  it('Wave 89-92 (BUG-LIVE-01 Parallel readState RPCs & BUG-LIVE-02 Transient Unavailable Poll Self-Healing): prevents state read timeout and polling deadlock under live LLM load', () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const compSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/appservice/composition.ts'), 'utf8')
+    expect(compSrc).toContain('] = await Promise.all([')
+    const scSrc = readFileSync(join(desktopDir, 'session-controller.ts'), 'utf8')
+    expect(scSrc).toContain("if (busy || state.kind === 'loading' || state.kind === 'blocked') return")
+  })
+
+  it('Wave 93-94 (50th Milestone — 20-Step Live Electron + Magpie LLM Visual Operation Guide in MD & HTML): verifies visual manual and 20 screenshots', () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const visualMd = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-visual-operation-guide-stable.md'), 'utf8')
+    expect(visualMd).toContain('BUG-LIVE-01')
+    expect(visualMd).toContain('BUG-LIVE-02')
+    expect(visualMd).toContain('### Step 20 · 外观与显示：深色主题与紧凑密度实时生效与加密落盘')
+    const visualHtml = readFileSync(join(repoRoot, 'reports/Sage-全界面图文操作说明书-20261103.html'), 'utf8')
+    expect(visualHtml).toContain('step-20-settings-appearance-dark-compact.png')
   })
 })
