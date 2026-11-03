@@ -600,6 +600,8 @@ function AutomationForm({ onClose, workspaces, onCreated }: {
   </div>
 }
 
+let cachedLocalAutomations: readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[] = []
+
 export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
   readonly onBack: () => void
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
@@ -609,7 +611,7 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
   const [scope, setScope] = useState<'全部' | '本地' | '云端'>('全部')
   const [note, setNote] = useState('')
   const [creating, setCreating] = useState(false)
-  const [localAutomations, setLocalAutomations] = useState<readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]>([])
+  const [localAutomations, setLocalAutomations] = useState<readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]>(() => cachedLocalAutomations)
   return <section className="automation-page" aria-label="自动化"
     data-automation-workspaces={workspaces === undefined ? 'unverified' : String(workspaces.length)}>
     <header className="automation-header">
@@ -670,7 +672,7 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
     {creating ? <div className="settings-modal-backdrop" role="presentation"><AutomationForm onClose={() => setCreating(false)}
       {...(workspaces === undefined ? {} : { workspaces })}
       onCreated={(item) => {
-        setLocalAutomations((prev) => [...prev, item])
+        setLocalAutomations((prev) => { const next = [...prev, item]; cachedLocalAutomations = next; return next })
         const encoded = `AUTO:${item.name}:${item.time}:${item.mode}`.slice(0, 50)
         void createDesktopKnowledgeBase({ name: encoded, scope: 'user', workspaceRefs: [] })
       }} /></div> : null}

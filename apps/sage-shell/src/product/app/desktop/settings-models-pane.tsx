@@ -536,7 +536,7 @@ export function ModelsPane({ credential, modelRoutes }: {
   const removeRoute = async (route: string): Promise<void> => {
     if (modelRoutes === undefined) return
     const outcome = await modelRoutes.removeRoute({ route })
-    setNotice(outcome.kind === 'saved' ? null : routeSaveNotice('删除', outcome))
+    setNotice(outcome.kind === 'saved' ? `已移除模型路由「${route}」。` : routeSaveNotice('删除', outcome))
     await refresh()
   }
   const routes = listRead !== null && listRead.kind === 'read' ? listRead.routes : null

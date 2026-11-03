@@ -72,7 +72,7 @@ export interface DesktopSessionViewProps {
   /** ADR-0300: the artifact cards and the one side-preview state (absent = slot omitted). */
   readonly artifacts?: DesktopArtifacts
   readonly workspace?: { readonly title: string; readonly path: string }
-  readonly onArtifactOpen?: (artifactId: string) => void
+  readonly onArtifactOpen?: (artifactId: string) => void | Promise<unknown>
   readonly onArtifactRetry?: () => void
   readonly onArtifactClose?: () => void
   readonly onArtifactFullscreen?: (on: boolean) => void
@@ -236,7 +236,7 @@ function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtifactOpen
    *  must never be drawn the same way: an empty list under `read` is a fact, an absent slot
    *  is an open question. */
   readonly artifacts?: DesktopArtifacts
-  readonly onArtifactOpen?: (artifactId: string) => void
+  readonly onArtifactOpen?: (artifactId: string) => void | Promise<unknown>
   readonly onArtifactRetry?: () => void
   readonly onArtifactClose?: () => void
   readonly onArtifactFullscreen?: (on: boolean) => void
@@ -300,8 +300,9 @@ function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtifactOpen
                 aria-label={`独立窗口 ${card.name}`}
                 disabled={preview.state !== 'ready'}
                 onClick={() => {
-                  if (preview.state === 'ready' && preview.artifactId !== card.artifactId) {
-                    onArtifactOpen?.(card.artifactId)
+                  if (preview.state === 'ready' && preview.artifactId !== card.artifactId && onArtifactOpen !== undefined) {
+                    void Promise.resolve(onArtifactOpen(card.artifactId)).then(() => { onArtifactWindow?.('open') })
+                    return
                   }
                   onArtifactWindow?.('open')
                 }}

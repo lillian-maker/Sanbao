@@ -6,7 +6,9 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { createBusinessMatter, projectBusinessMatter, startAttempt } from '../src/domain/business-matter.js'
+import { createBusinessMatter, enterEvidence, markDispatchUnknown, projectBusinessMatter, startAttempt } from '../src/domain/business-matter.js'
+import { admitSessionCorePrecheck } from '../src/appservice/protected-effect-admission.js'
+import { createSessionSendReconcile } from '../src/main/session-send-reconcile.js'
 import { encodeBusinessMatterEvents, rehydrateBusinessMatter } from '../src/domain/business-matter-codec.js'
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions.js'
 import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases, readKnowledgeEntries } from '../src/main/knowledge-store.js'
@@ -792,5 +794,81 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     } finally {
       await rm(tmpContainer, { recursive: true, force: true })
     }
+  })
+
+  it('Wave 59-61 (Orphan dispatchUnknown Self-Heal, Precheck Context Matter Binding, Cross-Navigation Automation Cache, No-Old-Document Fallback & CI Vendor Link Hygiene): verifies production resilience and CI portability', async () => {
+    // 1. AUD-13: Orphan dispatchUnknown attempt self-heals when channel is idle and no new turn-end edge was produced
+    const created = enterEvidence(createBusinessMatter({
+      matterId: 'matter:sage.aud13',
+      eventId: 'matter:sage.aud13:created',
+      occurredAt: '2026-11-03T00:00:00Z',
+      goal: 'Heal orphan dispatchUnknown',
+      responsibleParty: { kind: 'human', roleRef: 'role:owner' },
+    }), {
+      eventId: 'matter:sage.aud13:rev1',
+      occurredAt: '2026-11-03T00:01:00Z',
+      revisionId: 'revision:1',
+      changeReason: 'init', scope: 'init', permissionBoundary: 'init', dataDestination: 'init',
+      evidence: [{ evidenceId: 'e1', source: 'user-input', observedAt: '2026-11-03T00:00:30Z', status: 'supported' }],
+      unknowns: [], options: [], dependencies: [], experienceRefs: [],
+      actionPolicies: [{ actionScope: 'session.prompt', effectClass: 'external-write', requiresDecision: false }],
+    })
+    const started = startAttempt(created, {
+      eventId: 'matter:sage.aud13:att1',
+      occurredAt: '2026-11-03T00:02:00Z',
+      attemptId: 'attempt:orphan-1',
+      revisionId: 'revision:1',
+      actionScopes: ['session.prompt'],
+      decisionIds: [],
+      executionSnapshot: {
+        provider: { identity: 'provider:local', version: '0.2.0-rc.2', digest: 'sha256:x' },
+        model: { identity: 'model:local', version: '0.2.0-rc.2', digest: 'sha256:x' },
+        agent: { identity: 'agent:local', version: '0.2.0-rc.2', digest: 'sha256:x' },
+        preset: { identity: 'preset:local', version: '0.2.0-rc.2', digest: 'sha256:x' },
+        capabilities: [],
+      },
+      compatibility: { outcome: 'equivalent', matrixId: 'urn:sage:compatibility-matrix:sha256:x', reason: 'ok' },
+      observedTurnEndEdge: '5:completed',
+    })
+    const markedUnknown = markDispatchUnknown(started, {
+      eventId: 'matter:sage.aud13:unk1',
+      occurredAt: '2026-11-03T00:03:00Z',
+      attemptId: 'attempt:orphan-1',
+    })
+    const closedOrphans: string[] = []
+    const reconcile = createSessionSendReconcile({
+      attempts: { readMatter: () => ({ matter: markedUnknown, version: 3 }) } as never,
+      readChannel: async () => ({ state: 'read', execution: 'idle', lastTurnEnd: 'completed', lastTurnEndEdge: '5:completed' }),
+      close: async () => false,
+      closeOrphanUnknown: async (req) => { closedOrphans.push(req.matterRef + ':' + req.attemptId + ':' + req.outcome.state) },
+    })
+    await reconcile({ matterRef: 'matter:sage.aud13' })
+    expect(closedOrphans).toEqual(['matter:sage.aud13:attempt:orphan-1:failed'])
+
+    // 2. AUD-21: admitSessionCorePrecheck returns the bound context so precheck routes bind matterRef at admission instant
+    const prechecked = await admitSessionCorePrecheck({
+      intent: { family: 'session-core', requestId: 'req-1', operation: 'session.plan-mode.switch', candidate: { kind: 'active-session' }, payload: { active: true } },
+      correlation: 'corr-1',
+      ports: {
+        verifyCaller: async () => ({ state: 'allowed', value: { bindingRef: 'caller:1' } }),
+        resolveActiveContext: async () => ({
+          state: 'allowed',
+          value: { scope: 'request', callerBindingRef: 'caller:1', sessionRef: 'sess:1', matterRef: 'matter:admitted-A', revisionRef: 'rev:1', generation: '1' },
+        }),
+        matchCandidate: async () => ({ state: 'allowed', value: { candidateRef: 'cand:1' } }),
+        resolveIdentityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'dec:1', actorScopeRef: 'actor:1' } }),
+      },
+    })
+    expect(prechecked.state).toBe('allowed')
+    if (prechecked.state === 'allowed') {
+      expect(prechecked.context?.matterRef).toBe('matter:admitted-A')
+    }
+
+    // 3. AUD-15 & AUD-06: main/index.ts does not fall back to host.fetch for documents, and ui-wiring-matrix.md has 0 gitignored vendor/ markdown links
+    const mainSrc = readFileSync(fileURLToPath(new URL('../src/main/index.ts', import.meta.url)), 'utf8')
+    expect(mainSrc).not.toContain('serveDesktopDocument(request) ?? host.fetch(request)')
+    const matrixDoc = readFileSync(fileURLToPath(new URL('../../../docs/design-loop/ui-wiring-matrix.md', import.meta.url)), 'utf8')
+    expect(matrixDoc).not.toContain('](../../vendor/dsh-desktop/')
+    expect(matrixDoc).not.toContain('](../../vendor/sanbao-prototype/')
   })
 })

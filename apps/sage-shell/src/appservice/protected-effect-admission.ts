@@ -441,7 +441,7 @@ export async function admitSessionCorePrecheck(input: {
   readonly intent: SessionCoreProtectedEffectIntent
   readonly correlation: string
   readonly ports: ProtectedEffectAdmissionPorts
-}): Promise<{ readonly state: 'allowed' } | ProtectedEffectAdmissionFailure> {
+}): Promise<{ readonly state: 'allowed'; readonly context?: RequestScopedActiveContext } | ProtectedEffectAdmissionFailure> {
   const { intent, correlation, ports } = input
   const base: AdmissionRequestBase = { intent, correlation }
 
@@ -490,7 +490,7 @@ export async function admitSessionCorePrecheck(input: {
   )
   if (!identityStep.ok) return failure(identityStep.state, 'identity-policy', correlation, identityStep.code)
 
-  return { state: 'allowed' }
+  return { state: 'allowed', context }
 }
 
 export async function admitProtectedEffect(input: {

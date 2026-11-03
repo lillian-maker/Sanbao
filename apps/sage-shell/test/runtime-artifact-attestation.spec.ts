@@ -193,7 +193,7 @@ describe('runtime artifact attestation canonical contract', () => {
     expect(equivalent).toEqual(first)
   })
 
-  it('canonicalizes Mach-O signature bytes so a re-signed native keeps one content identity', async () => {
+  it.runIf(process.platform === 'darwin' && process.arch === 'arm64')('canonicalizes Mach-O signature bytes so a re-signed native keeps one content identity', async () => {
     const fixture = createProfileFixture('macho')
     const nativePath = 'node_modules/.pnpm/tool@1.0.0/node_modules/tool/tool.node'
     const native = join(fixture.profileDir, nativePath)

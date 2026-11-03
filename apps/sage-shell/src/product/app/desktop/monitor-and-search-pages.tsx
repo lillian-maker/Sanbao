@@ -53,11 +53,12 @@ function SearchSessions({ sessions, activeIndex, offset, onSelect, onOpenSession
 // T03-D: every rendered line comes from one real response. Unknown and refused show no rows at
 // all; the two sections are rendered from the same validated read and never borrow each other's
 // wording.
-function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter }: {
+function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSession }: {
   readonly outcome: DesktopSearchOutcome
   readonly activeIndex: number
   readonly onSelect: (index: number) => void
   readonly onOpenMatter?: (matterRef: string) => void
+  readonly onOpenSession?: (sessionId: string) => void
 }): ReactNode {
   if (outcome.kind === 'unknown') {
     return <p className="search-note" role="status">结果未知：未能确认搜索是否执行，可以重新尝试；没有显示任何结果。</p>
@@ -88,7 +89,7 @@ function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter }: {
     </section>
     <section className="search-section" aria-label="会话">
       <h2>会话</h2>
-      <SearchSessions sessions={outcome.sessions} activeIndex={activeIndex} offset={outcome.matters.length} onSelect={onSelect} onOpenSession={(_sessionId) => onSelect(activeIndex)} />
+      <SearchSessions sessions={outcome.sessions} activeIndex={activeIndex} offset={outcome.matters.length} onSelect={onSelect} onOpenSession={(sessionId) => { onSelect(activeIndex); onOpenSession?.(sessionId) }} />
     </section>
   </>
 }
@@ -639,7 +640,7 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
         moveSelection(event.key, current)
       }
     }}>
-      <SearchResult outcome={outcome} activeIndex={activeIndex} onSelect={setActiveIndex} {...(onOpenMatter === undefined ? {} : { onOpenMatter })} />
+      <SearchResult outcome={outcome} activeIndex={activeIndex} onSelect={setActiveIndex} {...(onOpenMatter === undefined ? {} : { onOpenMatter })} onOpenSession={(sid) => setNotice(`已选中会话命中记录（${shortSessionId(sid)}）。`)} />
     </div>}
     <button className="text-button" onClick={() => { navigate('新任务'); restoreFocus?.() }}>返回任务输入</button>
   </section>

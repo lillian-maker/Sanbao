@@ -28,6 +28,7 @@ import { MATTER_STORE_BUSY_TIMEOUT_MS, MATTER_STORE_MAX_PAYLOAD_BYTES, MATTER_ST
 import { createSessionPromptAttemptStore } from './session-prompt-attempt-store.js'
 import { projectBusinessMatter } from '../domain/business-matter.js'
 import { createSessionTurnClose } from './session-turn-close.js'
+import { createSessionControlCloseRecorder } from './session-control-close.js'
 import { createSessionSendReconcile } from './session-send-reconcile.js'
 import { sessionRequestIdForAttempt, type SessionSendState } from './session-prompt-dispatch.js'
 import type { SessionAttemptStatus } from '../appservice/contracts.js'
@@ -264,6 +265,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     attempts: sessionPromptAttempts,
     readChannel: (matterRef: string) => sessionChannel.read({ matterRef }),
     close: sessionTurnClose,
+    closeOrphanUnknown: createSessionControlCloseRecorder({ attempts: sessionPromptAttempts, now: () => new Date().toISOString() }),
   })
   app.on('will-quit', () => { matterRehydrate.close(); matterCustody.close(); sessionPromptAttempts.close(); revisionDigestStore?.close() })
 
@@ -899,20 +901,20 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     sessionAnchorsRead: () => sessionAnchors.read({ matterRef: scopedMatterRef() }),
     sessionAnchorLocate: (request: { readonly action: 'locate', readonly runSeq: number }) => sessionAnchors.locate({ matterRef: scopedMatterRef(), runSeq: request.runSeq }),
     inputSelections: () => inputSelections.read({ matterRef: scopedMatterRef() }),
-    inputSelectionsSelect: (request: { readonly action: 'select', readonly kind: 'skill' | 'plugin', readonly ref: string }) => {
-      const matterRef = selectedMatterRef()
+    inputSelectionsSelect: (request: { readonly action: 'select', readonly kind: 'skill' | 'plugin', readonly ref: string }, admittedMatterRef?: string) => {
+      const matterRef = admittedMatterRef ?? selectedMatterRef()
       return matterRef === undefined
         ? { state: 'refused' as const, code: 'input-selections-unavailable' }
         : inputSelections.select({ matterRef, kind: request.kind, ref: request.ref })
     },
-    inputSelectionsClear: (request: { readonly action: 'clear', readonly kind: 'skill' | 'plugin', readonly ref?: string }) => {
-      const matterRef = selectedMatterRef()
+    inputSelectionsClear: (request: { readonly action: 'clear', readonly kind: 'skill' | 'plugin', readonly ref?: string }, admittedMatterRef?: string) => {
+      const matterRef = admittedMatterRef ?? selectedMatterRef()
       return matterRef === undefined
         ? { state: 'refused' as const, code: 'input-selections-unavailable' }
         : inputSelections.clear({ matterRef, kind: request.kind, ...(request.ref === undefined ? {} : { ref: request.ref }) })
     },
     sessionPlanMode: () => planMode.read({ matterRef: scopedMatterRef() }),
-    sessionPlanModeSwitch: (req: { readonly active: boolean }) => { const m = selectedMatterRef(); return m === undefined ? Promise.resolve({ state: 'refused' as const, code: 'plan-mode-no-session' }) : planMode.switch({ matterRef: m, active: req.active }) },
+    sessionPlanModeSwitch: (req: { readonly active: boolean }, admittedMatterRef?: string) => { const m = admittedMatterRef ?? selectedMatterRef(); return m === undefined ? Promise.resolve({ state: 'refused' as const, code: 'plan-mode-no-session' }) : planMode.switch({ matterRef: m, active: req.active }) },
     siteTemplates: () => siteTemplates.read(),
     sessionApprovals: () => approvals.read({ matterRef: scopedMatterRef() }),
     sessionApprovalAnswer: (request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected' }) => approvals.answer(request),
@@ -945,20 +947,20 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     feedbackVerify: (request: { readonly action: 'verify', readonly requestId: string }) => feedback.verify(request),
     terminalRead: (request: { readonly terminalId: string, readonly offset?: number, readonly lines?: number }) => terminal.read({ matterRef: scopedMatterRef(), ...request }),
     sessionEdits: () => sessionEdits.status(scopedMatterRef()),
-    sessionEditsSave: (request: { readonly action: 'save', readonly messageRef: string, readonly text: string }) => {
-      const matterRef = selectedMatterRef()
+    sessionEditsSave: (request: { readonly action: 'save', readonly messageRef: string, readonly text: string }, admittedMatterRef?: string) => {
+      const matterRef = admittedMatterRef ?? selectedMatterRef()
       if (matterRef === undefined) return { state: 'refused' as const, code: 'edit-no-active-matter' }
       return sessionEdits.save({ matterRef, messageRef: request.messageRef, text: request.text })
     },
-    sessionEditsResend: async (request: { readonly action: 'resend', readonly editId: string }) => {
-      const matterRef = selectedMatterRef()
+    sessionEditsResend: async (request: { readonly action: 'resend', readonly editId: string }, admittedMatterRef?: string) => {
+      const matterRef = admittedMatterRef ?? selectedMatterRef()
       if (matterRef === undefined) return { state: 'refused' as const, code: 'edit-no-active-matter' }
       const workspaceRoot = trustedDefaultWorkspaceRoot(matterRef)
       if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
       return sessionEdits.resend({ matterRef, editId: request.editId, workspaceRoot })
     },
-    sessionEditsVerify: async (request: { readonly action: 'verify', readonly editId: string }) => {
-      const matterRef = selectedMatterRef()
+    sessionEditsVerify: async (request: { readonly action: 'verify', readonly editId: string }, admittedMatterRef?: string) => {
+      const matterRef = admittedMatterRef ?? selectedMatterRef()
       if (matterRef === undefined) return { state: 'refused' as const, code: 'edit-no-active-matter' }
       return sessionEdits.verify({ matterRef, editId: request.editId })
     },
@@ -1612,7 +1614,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       }
       return handleSageServiceRequest(request, { callerBinding, providers })
     }
-    return serveDesktopDocument(request) ?? host.fetch(request)
+    return serveDesktopDocument(request) ?? new Response(null, { status: 404 })
   })
 
   const window = createSageWindow(framePolicy)

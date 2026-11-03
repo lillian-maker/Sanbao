@@ -21,6 +21,7 @@
  */
 import { projectBusinessMatter } from '../domain/business-matter.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
+import type { SessionControlCloseRecorder } from './session-control-close.js'
 import type { SessionTurnClose } from './session-turn-close.js'
 
 export type SessionSendReconcile = (request: { readonly matterRef: string }) => Promise<void>
@@ -38,6 +39,7 @@ export interface SessionSendReconcileOptions {
   readonly attempts: SessionPromptAttemptStorePort
   readonly readChannel: (matterRef: string) => Promise<SessionSendReconcileFold>
   readonly close: SessionTurnClose
+  readonly closeOrphanUnknown?: SessionControlCloseRecorder
 }
 
 export function createSessionSendReconcile(options: SessionSendReconcileOptions): SessionSendReconcile {
@@ -45,21 +47,33 @@ export function createSessionSendReconcile(options: SessionSendReconcileOptions)
     try {
       const readMatter = options.attempts.readMatter(matterRef)
       if (readMatter === undefined || 'denied' in readMatter) return
-      let attemptActive: boolean
+      let activeAttemptId: string | undefined
+      let dispatchUnknown = false
       try {
-        attemptActive = projectBusinessMatter(readMatter.matter).activeAttemptId !== undefined
+        const proj = projectBusinessMatter(readMatter.matter)
+        activeAttemptId = proj.activeAttemptId
+        const activeAttempt = proj.attempts.find((a) => a.attemptId === activeAttemptId)
+        dispatchUnknown = activeAttempt?.dispatchUnknown === true
       } catch {
         return
       }
-      if (!attemptActive) return
+      if (activeAttemptId === undefined) return
 
       const fold = await options.readChannel(matterRef)
-      if (fold.state !== 'read' || fold.lastTurnEnd === null || fold.lastTurnEndEdge === null) return
       // A still-running turn owns the open attempt; closing it here would be an interruption.
       if (fold.execution === 'executing') return
+      if (fold.state !== 'read' || fold.lastTurnEnd === null || fold.lastTurnEndEdge === null) {
+        if (dispatchUnknown && (fold.state === 'read' || fold.state === 'no-session')) {
+          await options.closeOrphanUnknown?.({ matterRef, attemptId: activeAttemptId, outcome: { state: 'failed', code: 'orphan-dispatch-unknown' } })
+        }
+        return
+      }
       // ADR-0296: the runner itself refuses an edge that is not newer than the attempt's start
       // baseline — the send path never closes an attempt on a turn end it did not cause.
-      await options.close({ matterRef, endKind: fold.lastTurnEnd, edge: fold.lastTurnEndEdge })
+      const closed = await options.close({ matterRef, endKind: fold.lastTurnEnd, edge: fold.lastTurnEndEdge })
+      if (!closed && dispatchUnknown) {
+        await options.closeOrphanUnknown?.({ matterRef, attemptId: activeAttemptId, outcome: { state: 'failed', code: 'orphan-dispatch-unknown' } })
+      }
     } catch {
       // Best-effort pre-send step: never block or fail the send itself.
     }

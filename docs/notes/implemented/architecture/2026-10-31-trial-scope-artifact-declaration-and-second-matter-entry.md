@@ -158,6 +158,9 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D49（2026-11-03，Wave 55～58 发布倒计时深度审计闭环：修复会话控制 6 操作修订策略死锁、黄金路径双表触发、缺参示例基准标注、53/53 专家技能包对齐与数据根 `0700` 启动自愈）**：完成 Wave 55～58 全量发布前闭环。
 
+
+- **D50（2026-11-03，Wave 59～61 孤儿 `dispatchUnknown` Attempt 自愈、预检路由 `matterRef` 强绑定、桌面交互收口与 CI 门禁可复现加固）**：完成 Wave 59～61 全量收口。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

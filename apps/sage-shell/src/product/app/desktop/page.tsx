@@ -1393,7 +1393,7 @@ export function DesktopPage({
   const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, streamingText, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
   // ADR-0300: one action path for the artifact rail — the route answers, then the projection
   // is re-read; a refusal leaves the surface as-is (the card state still tells the truth).
-  const runArtifactAction = (action: () => Promise<boolean>) => { void action().then(() => refreshNow()) }
+  const runArtifactAction = (action: () => Promise<boolean>): Promise<boolean> => action().then((ok) => { refreshNow(); return ok })
   // ADR-0313: one session-control path — the route answers, the panel shows the outcome verbatim,
   // and every answer (recorded or refused) pulls the fresh projection so the lists reflect the
   // authoritative fold (a consumed item vanishes even when its own edit was refused).

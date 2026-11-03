@@ -188,11 +188,11 @@ export interface ServiceOptions {
   readonly sessionClarificationAnswer?: (request: { readonly matterRef: string, readonly requestId: string, readonly answers: readonly unknown[] }) => Promise<ClarificationAnswerOutcome>
   /** Ticket 038: the input-area selectors — read-only lists plus select/clear of carried refs. */
   readonly inputSelections?: () => Promise<InputSelectionsStatus>
-  readonly inputSelectionsSelect?: (request: { readonly action: 'select', readonly kind: 'skill' | 'plugin', readonly ref: string }) => InputSelectionOutcome
-  readonly inputSelectionsClear?: (request: { readonly action: 'clear', readonly kind: 'skill' | 'plugin', readonly ref?: string }) => InputSelectionOutcome
+  readonly inputSelectionsSelect?: (request: { readonly action: 'select', readonly kind: 'skill' | 'plugin', readonly ref: string }, admittedMatterRef?: string) => InputSelectionOutcome
+  readonly inputSelectionsClear?: (request: { readonly action: 'clear', readonly kind: 'skill' | 'plugin', readonly ref?: string }, admittedMatterRef?: string) => InputSelectionOutcome
   /** Ticket 039: the plan/goal mode projection plus the one named switch (no default write). */
   readonly sessionPlanMode?: () => Promise<SessionPlanModeStatus>
-  readonly sessionPlanModeSwitch?: (request: { readonly active: boolean }) => Promise<PlanModeSwitchReceipt>
+  readonly sessionPlanModeSwitch?: (request: { readonly active: boolean }, admittedMatterRef?: string) => Promise<PlanModeSwitchReceipt>
   /** Ticket 040: the read-only site starting-template catalog (no write face exists at all). */
   readonly siteTemplates?: () => Promise<SiteTemplatesStatus>
   /** Ticket 041: the approval waits — the live read plus the answer/withdraw writes. */
@@ -210,9 +210,9 @@ export interface ServiceOptions {
   readonly sessionApprovalWithdraw?: (request: { readonly matterRef: string, readonly requestId: string }) => Promise<ApprovalWithdrawOutcome>
   /** Ticket 036: sent-message edit versions — save / resend through the session entry / verify. */
   readonly sessionEdits?: () => SessionEditsStatus
-  readonly sessionEditsSave?: (request: { readonly action: 'save', readonly messageRef: string, readonly text: string }) => SessionEditSaveOutcome
-  readonly sessionEditsResend?: (request: { readonly action: 'resend', readonly editId: string, readonly workspaceRoot?: string }) => Promise<SessionEditResendOutcome>
-  readonly sessionEditsVerify?: (request: { readonly action: 'verify', readonly editId: string }) => Promise<SessionEditVerifyOutcome>
+  readonly sessionEditsSave?: (request: { readonly action: 'save', readonly messageRef: string, readonly text: string }, admittedMatterRef?: string) => SessionEditSaveOutcome
+  readonly sessionEditsResend?: (request: { readonly action: 'resend', readonly editId: string, readonly workspaceRoot?: string }, admittedMatterRef?: string) => Promise<SessionEditResendOutcome>
+  readonly sessionEditsVerify?: (request: { readonly action: 'verify', readonly editId: string }, admittedMatterRef?: string) => Promise<SessionEditVerifyOutcome>
   /** Ticket 035: message anchors — the rail read plus one run's locate (pure page reads). */
   readonly sessionAnchors?: () => SessionAnchorsStatus
   readonly sessionAnchorsRead?: (request: { readonly action: 'read' }) => Promise<SessionAnchorListOutcome>
@@ -1428,7 +1428,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
           ports: options.protectedEffectPorts,
         })
-        if (precheck.state === 'allowed') return serviceJson(select(request), 200)
+        if (precheck.state === 'allowed') return serviceJson(select(request, precheck.context?.matterRef), 200)
         return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies InputSelectionOutcome, 200)
       }
       if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
@@ -1454,7 +1454,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
           ports: options.protectedEffectPorts,
         })
-        if (precheck.state === 'allowed') return serviceJson(clear(request), 200)
+        if (precheck.state === 'allowed') return serviceJson(clear(request, precheck.context?.matterRef), 200)
         return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies InputSelectionOutcome, 200)
       }
       if (options.protectedEffectPorts?.resolveIdentityPolicy === undefined) {
@@ -1563,7 +1563,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           ports: options.protectedEffectPorts ?? {},
         })
         if (precheck.state === 'allowed') {
-          const settled = await run(request).catch((): PlanModeSwitchReceipt => ({
+          const settled = await run(request, precheck.context?.matterRef).catch((): PlanModeSwitchReceipt => ({
             state: 'refused',
             code: 'protected-effect-outcome-unknown',
           }))
@@ -1600,7 +1600,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         if (precheck.state === 'allowed') {
           let settled: SessionEditSaveOutcome
           try {
-            settled = run(request)
+            settled = run(request, precheck.context?.matterRef)
           } catch {
             settled = { state: 'refused', code: 'protected-effect-outcome-unknown' }
           }
@@ -1635,7 +1635,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           ports: options.protectedEffectPorts ?? {},
         })
         if (precheck.state === 'allowed') {
-          const settled = await run({ action: 'resend', editId: request.editId }).catch((): SessionEditResendOutcome => ({
+          const settled = await run({ action: 'resend', editId: request.editId }, precheck.context?.matterRef).catch((): SessionEditResendOutcome => ({
             state: 'refused',
             code: 'protected-effect-outcome-unknown',
           }))
@@ -1670,7 +1670,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           ports: options.protectedEffectPorts ?? {},
         })
         if (precheck.state === 'allowed') {
-          const settled = await run(request).catch((): SessionEditVerifyOutcome => ({
+          const settled = await run(request, precheck.context?.matterRef).catch((): SessionEditVerifyOutcome => ({
             state: 'refused',
             code: 'protected-effect-outcome-unknown',
           }))
