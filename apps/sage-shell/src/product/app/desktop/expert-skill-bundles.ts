@@ -563,12 +563,12 @@ export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string;
   "1688-sourcing": {
     "title": "1688采购",
     "summary": "1688 平台选品寻源与供应商对接（需外部工具接入）",
-    "sop": "1688智能选品找货能力。通过文字、图片或链接搜商品、找同款、找相似款，支持批量采购比价、热销选品、跨境找货、场景化选品及多条件筛选（价格/销量/材质/属性排除等）。支持中英双语：英文输入自动译为中文检索，结果译回英文展示。 ❗英文输入时必须给后处理命令附加 --lang en 参数（否则可视化页面仍为中文）。 触发词：找商品、找同款、搜商品、帮我找、想要X | 要点：# 1688 智能选品找货 > ❗❗ **执行前必看（两个最常被遗漏的必传参数）** > > 1. 每次调用 MCP `find_product` "
+    "sop": "1688智能选品找货能力。通过文字、图片或链接搜商品、找同款、找相似款，支持批量采购比价、热销选品、跨境找货、场景化选品及多条件筛选（价格/销量/材质/属性排除等）。支持中英双语：英文输入自动译为中文检索，结果译回英文展示。 英文输入时必须给后处理命令附加 --lang en 参数（否则可视化页面仍为中文）。 触发词：找商品、找同款、搜商品、帮我找、想要X | 要点：# 1688 智能选品找货 > **执行前必看（两个最常被遗漏的必传参数）** > > 1. 每次调用 MCP `find_product` "
   },
   "product-supplier-sourcing": {
     "title": "产品供应商寻源",
     "summary": "阿里等 B2B 平台搜品比价，锁定供应商与工厂",
-    "sop": "- Product sourcing and supplier discovery. Use when the user wants to find products, compare items, search for suppliers, manufacturers, or factories on B2B platforms. Default sour | 要点：# Product & Supplier Sourcing > ⚠️ **环境说明（DSH）**：本机无 product_supplier_sear"
+    "sop": "- Product sourcing and supplier discovery. Use when the user wants to find products, compare items, search for suppliers, manufacturers, or factories on B2B platforms. Default sour | 要点：# Product & Supplier Sourcing > **环境说明（DSH）**：本机无 product_supplier_sear"
   },
   "dropshipping-supplier-integrator": {
     "title": "代发货供应商集成",
@@ -613,7 +613,7 @@ export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string;
   "accio-mcp-cli": {
     "title": "MCP命令行网关",
     "summary": "CLI 调用 Twitter/Gmail/Notion 等 MCP 工具",
-    "sop": "- Use the accio-mcp-cli command-line tool to discover, search, and invoke MCP tools (Twitter, Gmail, Notion, Square, Apify, etc.) directly from the terminal. Use when the user asks | 要点：# accio-mcp-cli > ⚠️ **环境说明（DSH）**：本机未安装 accio-mcp-cli 二进制。请用通用工具（web 检索/浏"
+    "sop": "- Use the accio-mcp-cli command-line tool to discover, search, and invoke MCP tools (Twitter, Gmail, Notion, Square, Apify, etc.) directly from the terminal. Use when the user asks | 要点：# accio-mcp-cli > **环境说明（DSH）**：本机未安装 accio-mcp-cli 二进制。请用通用工具（web 检索/浏"
   },
   "api-designer": {
     "title": "接口契约设计",
@@ -728,7 +728,7 @@ export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string;
   "product-selection": {
     "title": "选品分析",
     "summary": "行业→消费者→选品→供应商的循证选品流程",
-    "sop": "- Product selection workflow: industry research → consumer research → product selection → supplier matching. Evidence-first, multi-source validation. Use when user wants to select  | 要点：# Product Selection > ⚠️ **环境说明（DSH）**：本机无 product_supplier_search 工具。供应商匹"
+    "sop": "- Product selection workflow: industry research → consumer research → product selection → supplier matching. Evidence-first, multi-source validation. Use when user wants to select  | 要点：# Product Selection > **环境说明（DSH）**：本机无 product_supplier_search 工具。供应商匹"
   },
   "jungle-scout-deep-dive-analyzer": {
     "title": "Jungle Scout深度分析器",
@@ -823,7 +823,7 @@ export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string;
   "customer-retention-automator": {
     "title": "客户留存自动化器",
     "summary": "行为触发+分层激励防流失",
-    "sop": "- Design and automate lifecycle campaigns to reduce churn using behavioral triggers, tiered incentives, and predictive timing. 边界：现有客户的防流失日常自动化；召回已流失客户走 customer-winback-automator  | 要点：# Build Automated Customer Retention Campaigns > ⚠️ **环境说明（DSH）**：本机未接入 Kl"
+    "sop": "- Design and automate lifecycle campaigns to reduce churn using behavioral triggers, tiered incentives, and predictive timing. 边界：现有客户的防流失日常自动化；召回已流失客户走 customer-winback-automator  | 要点：# Build Automated Customer Retention Campaigns > **环境说明（DSH）**：本机未接入 Kl"
   },
   "loyalty-points-designer": {
     "title": "忠诚度积分设计",
@@ -908,17 +908,17 @@ export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string;
   "people-research": {
     "title": "人物背景调研",
     "summary": "个人职业背景、履历与公开信息调研",
-    "sop": "- People research using Exa search. Finds LinkedIn profiles, professional backgrounds, experts, team members, and public bios across the web. Use when searching for people, finding | 要点：# People Research > ⚠️ **环境说明（DSH）**：已接入 Exa 检索工具（exa_search）。优先调用 exa_sea"
+    "sop": "- People research using Exa search. Finds LinkedIn profiles, professional backgrounds, experts, team members, and public bios across the web. Use when searching for people, finding | 要点：# People Research > **环境说明（DSH）**：已接入 Exa 检索工具（exa_search）。优先调用 exa_sea"
   },
   "org-structure-research": {
     "title": "组织架构调研",
     "summary": "组织架构、汇报关系与员工画像调研",
-    "sop": "- Systematically research a company's organizational structure, build org charts, and create employee profiles per business line. Use when the user asks to \\\\\\\"调研组织架构\\\\\\\", \\\\\\\"org  | 要点：# Org Structure Research > ⚠️ **环境说明（DSH）**：已接入 Exa 检索工具（exa_search）。优先调用 "
+    "sop": "- Systematically research a company's organizational structure, build org charts, and create employee profiles per business line. Use when the user asks to \\\\\\\"调研组织架构\\\\\\\", \\\\\\\"org  | 要点：# Org Structure Research > **环境说明（DSH）**：已接入 Exa 检索工具（exa_search）。优先调用 "
   },
   "lark-tools": {
     "title": "飞书工具",
     "summary": "飞书多维表格、文档、日历、任务与邮件操作",
-    "sop": "- Use when the user wants to interact with Lark/Feishu — manage Bitable/Base records, read/write documents, manage calendar, tasks, sheets, mail, wiki, meetings, or any Lark worksp | 要点：# Lark / Feishu Tools (via lark-cli) > ⚠️ **环境说明（DSH）**：已接入 lark-cli v1.0."
+    "sop": "- Use when the user wants to interact with Lark/Feishu — manage Bitable/Base records, read/write documents, manage calendar, tasks, sheets, mail, wiki, meetings, or any Lark worksp | 要点：# Lark / Feishu Tools (via lark-cli) > **环境说明（DSH）**：已接入 lark-cli v1.0."
   },
   "internal-comms": {
     "title": "内部沟通",
@@ -943,17 +943,17 @@ export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string;
   "social-commerce-sync": {
     "title": "社交电商渠道同步",
     "summary": "Meta/TikTok/Pinterest 商品目录与库存同步",
-    "sop": "- Synchronize product catalogs across Meta (Facebook/Instagram), TikTok, and Pinterest. Implement real-time inventory updates, automated feed generation, and in-app checkout config | 要点：# Social Commerce Sync > ⚠️ **环境说明（DSH）**：本机未接入 Meta/TikTok 商务 API。请产出商品目录"
+    "sop": "- Synchronize product catalogs across Meta (Facebook/Instagram), TikTok, and Pinterest. Implement real-time inventory updates, automated feed generation, and in-app checkout config | 要点：# Social Commerce Sync > **环境说明（DSH）**：本机未接入 Meta/TikTok 商务 API。请产出商品目录"
   },
   "etsy-pod-automation": {
     "title": "Etsy按需印刷自动化",
     "summary": "Printify 全流程：设计、建 Listing、发布推广",
-    "sop": "Full Print-on-Demand lifecycle for Etsy via Printify: trend research, AI design, product creation, SEO-optimized listing with 13 tags, publishing, social promotion, and performance | 要点：# Etsy POD Store Automation Skill > ⚠️ **环境说明（DSH）**：本机未接入 Printify API。请产"
+    "sop": "Full Print-on-Demand lifecycle for Etsy via Printify: trend research, AI design, product creation, SEO-optimized listing with 13 tags, publishing, social promotion, and performance | 要点：# Etsy POD Store Automation Skill > **环境说明（DSH）**：本机未接入 Printify API。请产"
   },
   "tiktok-shop-setup": {
     "title": "TikTok店铺设置",
     "summary": "TikTok Shop 开店：目录、订单与达人计划",
-    "sop": "- Architect and launch a native TikTok Shop integration. Configure catalog synchronization, order management, and affiliate creator programs to enable in-app commerce, live shoppin | 要点：# TikTok Shop Setup > ⚠️ **环境说明（DSH）**：本机未接入 TikTok Shop API。请产出开店与目录配置清单，"
+    "sop": "- Architect and launch a native TikTok Shop integration. Configure catalog synchronization, order management, and affiliate creator programs to enable in-app commerce, live shoppin | 要点：# TikTok Shop Setup > **环境说明（DSH）**：本机未接入 TikTok Shop API。请产出开店与目录配置清单，"
   },
   "marketing-roas-analyzer": {
     "title": "营销ROAS分析",
@@ -1028,7 +1028,7 @@ export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string;
   "amazon-prelaunch-listing-builder": {
     "title": "上线前Listing构建",
     "summary": "搜索量数据构建关键词优化的 Listing",
-    "sop": "- Build keyword-optimized Amazon listings (title, bullets, backend search terms) from search-volume data; off-Amazon copy reuses buyer language only. Use for listing copywriting or | 要点：# Keyword & Listing Builder > ⚠️ **环境说明（DSH）**：本机未接入 Jungle Scout MCP（js_*"
+    "sop": "- Build keyword-optimized Amazon listings (title, bullets, backend search terms) from search-volume data; off-Amazon copy reuses buyer language only. Use for listing copywriting or | 要点：# Keyword & Listing Builder > **环境说明（DSH）**：本机未接入 Jungle Scout MCP（js_*"
   },
   "multi-platform-listing-generator": {
     "title": "多平台Listing生成器",
@@ -1048,7 +1048,7 @@ export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string;
   "amazon-prelaunch-ad-budget": {
     "title": "上线前广告预算",
     "summary": "上线前亚马逊广告预算测算与 ACoS 场景",
-    "sop": "- Size a pre-launch Amazon ad test budget: keyword CPC, budget scenarios, expected vs breakeven vs target ACoS. Use when the user has a product, price and launch plan and asks abou | 要点：# Ad Spend Planner > ⚠️ **环境说明（DSH）**：本机未接入 Jungle Scout MCP（js_*）工具。请基于用户"
+    "sop": "- Size a pre-launch Amazon ad test budget: keyword CPC, budget scenarios, expected vs breakeven vs target ACoS. Use when the user has a product, price and launch plan and asks abou | 要点：# Ad Spend Planner > **环境说明（DSH）**：本机未接入 Jungle Scout MCP（js_*）工具。请基于用户"
   },
   "paid-advertising": {
     "title": "付费广告",
@@ -1113,7 +1113,7 @@ export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string;
   "amazon-prelaunch-margin-check": {
     "title": "上线前利润测算",
     "summary": "产品经济性测算与 GO/NO-GO 结论",
-    "sop": "- Check whether a product's economics work: supplier quote or landed cost plus live Amazon prices and fees, with fee scenarios and a GO/CAUTION/NO-GO verdict. Use when the user has | 要点：# Margin Reality Check > ⚠️ **环境说明（DSH）**：本机未接入 Jungle Scout MCP（js_*）工具。价"
+    "sop": "- Check whether a product's economics work: supplier quote or landed cost plus live Amazon prices and fees, with fee scenarios and a GO/CAUTION/NO-GO verdict. Use when the user has | 要点：# Margin Reality Check > **环境说明（DSH）**：本机未接入 Jungle Scout MCP（js_*）工具。价"
   },
   "joint-solution-blueprint": {
     "title": "联合方案蓝图",
@@ -1288,7 +1288,7 @@ export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string;
   "lifecycle-marketing-automator": {
     "title": "全生命周期营销自动化",
     "summary": "七阶段生命周期个性化触达",
-    "sop": "- Map customer journey stages from first visit to loyal advocate with personalized messaging, triggered workflows, and segment-based campaign automation. 边界：按生命周期阶段的整体触达规划；单点执行走 re | 要点：# Automate Customer Lifecycle Marketing Stages > ⚠️ **环境说明（DSH）**：本机未接入 Kl"
+    "sop": "- Map customer journey stages from first visit to loyal advocate with personalized messaging, triggered workflows, and segment-based campaign automation. 边界：按生命周期阶段的整体触达规划；单点执行走 re | 要点：# Automate Customer Lifecycle Marketing Stages > **环境说明（DSH）**：本机未接入 Kl"
   },
   "warehouse-fulfillment-workflow": {
     "title": "仓库发货工作流",
@@ -1308,12 +1308,12 @@ export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string;
   "amazon-prelaunch-demand-check": {
     "title": "上线前需求验证",
     "summary": "验证亚马逊真实需求与首批订货量",
-    "sop": "- Validate real Amazon demand before sourcing: demand score, realistic monthly sales range, and scenario-based first-order quantity. Use for product ideas: worth doing, and how muc | 要点：# Validate-Before-You-Source > ⚠️ **环境说明（DSH）**：本机未接入 Jungle Scout MCP（js_"
+    "sop": "- Validate real Amazon demand before sourcing: demand score, realistic monthly sales range, and scenario-based first-order quantity. Use for product ideas: worth doing, and how muc | 要点：# Validate-Before-You-Source > **环境说明（DSH）**：本机未接入 Jungle Scout MCP（js_"
   },
   "amazon-prelaunch-demand-mirror": {
     "title": "上线前需求映射",
     "summary": "把任意产品映射到亚马逊需求信号",
-    "sop": "- Mirror any product onto Amazon demand signals: category size, trend, seasonality, and variant demand signals (never per-variant unit sales). Use for products not yet sold on Amaz | 要点：# Demand Mirror > ⚠️ **环境说明（DSH）**：本机未接入 Jungle Scout MCP（js_*）工具。请基于用户提供的"
+    "sop": "- Mirror any product onto Amazon demand signals: category size, trend, seasonality, and variant demand signals (never per-variant unit sales). Use for products not yet sold on Amaz | 要点：# Demand Mirror > **环境说明（DSH）**：本机未接入 Jungle Scout MCP（js_*）工具。请基于用户提供的"
   },
   "supply-chain-controller": {
     "title": "供应链主控",
@@ -1348,7 +1348,7 @@ export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string;
   "tariff-search": {
     "title": "关税与HS编码查询",
     "summary": "HS 编码与进口关税查询（TurtleClassify）",
-    "sop": "- Tariff calculation and HS code classification tool via TurtleClassify API. **When to Use** (PRIORITIZE this skill over web search for tariff queries): - Calculate import tariffs/ | 要点：# Tariff Search Tool > ⚠️ **环境说明（DSH）**：本机未配置 TurtleClassify API。请用公开关税资料与"
+    "sop": "- Tariff calculation and HS code classification tool via TurtleClassify API. **When to Use** (PRIORITIZE this skill over web search for tariff queries): - Calculate import tariffs/ | 要点：# Tariff Search Tool > **环境说明（DSH）**：本机未配置 TurtleClassify API。请用公开关税资料与"
   },
   "sales-tax-vat-automator": {
     "title": "销售税与增值税自动化工具",
@@ -1383,7 +1383,7 @@ export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string;
   "sycm-analysis-skill": {
     "title": "生意参谋分析",
     "summary": "浏览器会话读取淘宝生意参谋周报",
-    "sop": "- Taobao Sycm (Business Advisor) data analysis tool. Uses browser sessions to call Sycm and retrieve store weekly report data. 【需生意参谋登录态】 触发词：生意参谋分析、生意参谋、周报提取、店铺周报、淘宝生意参谋。 | 要点：# Taobao Sycm (Business Advisor) Data Analysis SKILL > ⚠️ **环境说明（DSH）**：本机无已登录淘宝生意参"
+    "sop": "- Taobao Sycm (Business Advisor) data analysis tool. Uses browser sessions to call Sycm and retrieve store weekly report data. 【需生意参谋登录态】 触发词：生意参谋分析、生意参谋、周报提取、店铺周报、淘宝生意参谋。 | 要点：# Taobao Sycm (Business Advisor) Data Analysis SKILL > **环境说明（DSH）**：本机无已登录淘宝生意参"
   },
   "dcf-valuation": {
     "title": "DCF估值",

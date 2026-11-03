@@ -27,6 +27,9 @@ source: human+ai
 
 | 缺陷编号 | 严重度 | 故障现象 | 根因定位 | 原地修复方案与验证状态 |
 | --- | --- | --- | --- | --- |
+| **`BUG-UI-01`** | P0 · 卡片与容器漂移 | 10 个页面混用 820/840/880px 死宽度，设置页右侧锁 740px 居中漂移，会话页消息流与底部输入框不同轴 | `styles.ts` 多套硬编码宽度与居中偏移 | 统一为 `width: min(1360px, calc(100% - 56px))` 流体容器（1440px 下统一为 1157px），锁定会话主栏与输入框同轴边界（**已原地修复并验证通过**） |
+| **`BUG-UI-02`** | P0 · 工具栏与搜索框失衡 | 搜索框高度混用 24/36/38/58px，筛选按钮无分段槽，跨境核算 4 参数框挤成一团 | `styles.ts` 与 `composer-context-extras.tsx` 缺少统一控件基线 | 建立全站 36px/38px 控件基线、Segmented 分段筛选槽与核算栏 4 列等宽 CSS Grid（**已原地修复并验证通过**） |
+| **`BUG-UI-03`** | P1 · 模板感 Emoji 污染 | 8 个桌面组件残留 62 处彩色 Emoji，破坏品牌出海专业感 | 历史迭代遗留装饰性字符 | 全量清零 62 处彩色 Emoji 并新增 `paper-tiger-census` 第 51 条零 Emoji 守卫（**已原地修复并验证通过**） |
 | **`BUG-LIVE-01`** | P0 · 高并发真机阻塞 | 在 Step 08 发起真实 Magpie 大模型流式会话后，立即在 Step 09 创建修改稿并切换至「工作区」页时，页面偶发显示「服务状态不可用（data-desktop-read=unavailable）」，修改稿列表显示「修改稿尚未读取」。 | apps/sage-shell/src/appservice/composition.ts 的 readState() 在组装状态时，对 modelConfig、workspaces、sessionClarifications、inputSelections、sessionPlanMode、siteTemplates、sessionApprovals、modelQueue、terminal、runMonitor、sessionChannel 共 11 个独立异步 provider 采用了顺序 await；当底层 Host 正在处理真实 LLM 流式输出时，11 次串行 IPC 排队耗时突破前端 SAGE_REQUEST_TIMEOUT_MS (5,000ms)。 | 在 apps/sage-shell/src/appservice/composition.ts 中将 11 个独立异步只读 provider 改为 await Promise.all([...]) 并行执行（保持 toolResults 在 sessionChannel 之后同步读取的 ADR-0314 顺序不变量），使 /.sage/state 响应耗时下降约 85%。（**已原地修复并验证通过（20/20 步 0 超时）**） |
 | **`BUG-LIVE-02`** | P0 · 状态机恢复死锁 | 一旦某次后台轮询因瞬时网络抖动或高负载超时返回 { kind: "unavailable" }，useDesktopSession 的轮询定时器即刻停止，除非用户手动点击顶部「重新读取」，否则界面无法自动恢复。 | apps/sage-shell/src/product/app/desktop/session-controller.ts 第 110 行守卫写为 `if (busy || state.kind !== "read") return`，将瞬时 `unavailable` 与 `loading / blocked` 混为一谈，切断了 UNBOUND_READ_BUDGET 自动重连定时器。 | 将 session-controller.ts 第 110 行守卫修正为 `if (busy || state.kind === "loading" || state.kind === "blocked") return`，当处于瞬时 `unavailable` 时继续在 UNBOUND_READ_BUDGET 预算内按 3s 周期自动重试恢复。（**已原地修复并验证通过（desktop-session-polling.spec.tsx & paper-tiger-census 50/50 通过）**） |
 
@@ -70,7 +73,7 @@ source: human+ai
 - **界面入口**：设置 → 模型 → 「＋ 添加模型」弹窗
 - **前置条件**：本机 Magpie 网关运行于 http://127.0.0.1:3425/v1。
 - **操作步骤**：
-  1. 点击「＋ 添加模型」打开配置弹窗，在第一屏「国内外中转站与厂商一键配置」栏点击「⚡ 本机 Magpie 网关 (127.0.0.1:3425)」。
+  1. 点击「＋ 添加模型」打开配置弹窗，在第一屏「国内外中转站与厂商一键配置」栏点击「本机 Magpie 网关 (127.0.0.1:3425)」。
   2. 系统自动切换为 OpenAI Compatible（Chat Completions API），自动填入接口地址 `http://127.0.0.1:3425/v1` 及主力模型列表。
   3. 在「Model ID」输入框输入 `auto/gemini-3.8-flash, auto/kimi-k3` 并点击「添加 Model ID」，支持逗号/空格/换行一次性批量拆分录入。
   4. 在「API Key」输入框填入网关凭据。
@@ -89,8 +92,8 @@ source: human+ai
   1. 点击「校验并添加模型」完成保存（保存本身不触发外网请求）。
   2. 点击该路由右侧「…」更多操作菜单，点击「设为默认：auto/gemini-3.8-flash」将其设为本机默认推理模型。
   3. 再次打开「…」菜单点击「测试连接」，主进程向 `http://127.0.0.1:3425/v1/models` 发起真实探测。
-  4. 核验状态变为「测试通过 · 35ms · 127.0.0.1:3425」，并出现「📥 一键纳入远端探测的 64 个模型」按钮；若 삭제路由可点击顶部「↩️ 撤销删除并恢复」。
-- **落盘与状态回执**：`$SAGE_ROOT/harness/profiles/.../settings.json（namespaceRevision CAS 保护）` · 实测核验：`{"routeCount":1,"statusText":"测试通过 · 35ms · 127.0.0.1:3425","syncBtn":"📥 一键纳入远端探测的 64 个模型"}`
+  4. 核验状态变为「测试通过 · 35ms · 127.0.0.1:3425」，并出现「一键纳入远端探测的 64 个模型」按钮；若 삭제路由可点击顶部「↩️ 撤销删除并恢复」。
+- **落盘与状态回执**：`$SAGE_ROOT/harness/profiles/.../settings.json（namespaceRevision CAS 保护）` · 实测核验：`{"routeCount":1,"statusText":"测试通过 · 35ms · 127.0.0.1:3425","syncBtn":"一键纳入远端探测的 64 个模型"}`
 
 - **实测截图资产**：`assets/images/manual-walkthrough/step-04-settings-models-saved-and-tested.png`（Step 04 保存本机 Magpie 路由、设默认模型并完成真实连通性测试（55ms），已内嵌于 `reports/Sage-全界面图文操作说明书-20261103.html`）
 
@@ -167,7 +170,7 @@ source: human+ai
   1. 在 Composer 点击「＋ 添加上下文 -> 工作区文件」，点击选择 `listing-eu-headphone.md` 建立基于版本哈希的文件引用。
   2. 点击「生成修改稿」按钮（生成只读快照，不改写源文件）。
   3. 切换至左侧「工作区」页，在「事项修改稿」区点击「展开修改稿 listing-eu-headphone.md」。
-  4. 界面立即触发 Listing v1.1 准入检测，显示「⚠️ 合规红线预警：检出 4 处高危合规风险（高危下架风险）」及「🛠️ 一键替换为合规词」按钮。
+  4. 界面立即触发 Listing v1.1 准入检测，显示「合规红线预警：检出 4 处高危合规风险（高危下架风险）」及「一键替换为合规词」按钮。
 - **落盘与状态回执**：`$SAGE_ROOT/matters/edit-drafts.json（0600 原子落盘）` · 实测核验：`{"hasWarning":true,"hasSanitizeBtn":true}`
 
 - **实测截图资产**：`assets/images/manual-walkthrough/step-09-edit-draft-compliance-warning.png`（Step 09 事项修改稿 Listing v1.1 合规红线预警，已内嵌于 `reports/Sage-全界面图文操作说明书-20261103.html`）
@@ -177,10 +180,10 @@ source: human+ai
 ### Step 10 · 一键替换为合规词、逐行 Diff 预览与回写确认卡
 
 - **检验维度与模块**：`高度 · 一键替换为合规词、逐行 Diff 与回写确认卡`
-- **界面入口**：工作区 → 事项修改稿详情 → 「🛠️ 一键替换为合规词」 → 「准备回写」
+- **界面入口**：工作区 → 事项修改稿详情 → 「一键替换为合规词」 → 「准备回写」
 - **前置条件**：已展开含违禁词的修改稿详情。
 - **操作步骤**：
-  1. 点击「🛠️ 一键替换为合规词」，`sanitizeListingCompliance` 自动将 `FDA approved`、`medical`、`Velcro`、`Best Seller` 替换为平台合规表述，风险等级降为 `PASS`。
+  1. 点击「一键替换为合规词」，`sanitizeListingCompliance` 自动将 `FDA approved`、`medical`、`Velcro`、`Best Seller` 替换为平台合规表述，风险等级降为 `PASS`。
   2. 点击「保存修改稿」将净化后的文本更新至主进程草稿库（若不净化直接回写，主进程硬闸门将拒绝并返回 `listing-compliance-blocked` 四步引导）。
   3. 点击「查看 Diff（按所依据版本）」，查看由 Sage 按 `basedVersion` 计算的逐行增删对比。
   4. 点击「准备回写」，生成绑定 `basedVersion` 与内容摘要的一次性「回写确认卡」。

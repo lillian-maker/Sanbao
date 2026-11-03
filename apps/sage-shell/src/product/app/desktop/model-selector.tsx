@@ -92,7 +92,7 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels }:
                 ? <p className="settings-observed-note" role="status">目录中没有可用模型。</p>
                 : <>
                   <div className="composer-chips" aria-label="模型档位与跨中转站快切">
-                    {([['fast', '⚡ 快速档'], ['balanced', '⚖️ 均衡档'], ['deep', '🧠 深度档']] as const).map(([tier, label]) => (
+                    {([['fast', '快速档'], ['balanced', '均衡档'], ['deep', '深度档']] as const).map(([tier, label]) => (
                       <button key={tier} type="button" className="text-button" aria-label={`切换${label.slice(2)}模型`} disabled={busy}
                         onClick={() => {
                           const picked = pickSmartTierSelection(catalog.groups, tier as ModelRoutingTier, catalog.default?.provider)
@@ -104,7 +104,7 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels }:
                       const fb = pool.pickFallbackFor(catalog.default)
                       return fb !== null && (catalog.default === null || fb.provider !== catalog.default.provider || fb.model !== catalog.default.model)
                         ? <button type="button" className="text-button" aria-label="切换备选中转站路由" disabled={busy}
-                          onClick={() => { void choose(fb.provider, fb.model) }}>🔄 备选路由({fb.provider})</button>
+                          onClick={() => { void choose(fb.provider, fb.model) }}>备选路由({fb.provider})</button>
                         : null
                     })()}
                   </div>

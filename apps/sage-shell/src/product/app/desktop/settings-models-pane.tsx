@@ -598,7 +598,7 @@ export function ModelsPane({ credential, modelRoutes }: {
               {row.baseURL !== null && (row.test?.modelIds?.length ?? 0) > 0
                 ? <button type="button" className="text-button" aria-label={`同步探测模型 ${row.route}`} disabled={busy}
                   onClick={() => { void syncDiscoveredModels(row) }}>
-                  📥 一键纳入远端探测的 {String(row.test!.modelIds!.length)} 个模型
+                  一键纳入远端探测的 {String(row.test!.modelIds!.length)} 个模型
                 </button>
                 : null}
             </div>

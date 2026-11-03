@@ -1092,7 +1092,7 @@ export function DesktopSessionView({
               <span className="turn-failure-raw">{turnFailureRaw(replyError)}</span>
               {lastUserPrompt !== null && onSuggest !== undefined
                 ? <button type="button" className="text-button" aria-label="恢复失败回合指令至输入框"
-                  onClick={() => onSuggest(lastUserPrompt, true)}>🔄 恢复失败指令至输入框</button>
+                  onClick={() => onSuggest(lastUserPrompt, true)}>恢复失败指令至输入框</button>
                 : null}
             </p>
             : null}
@@ -1134,7 +1134,7 @@ export function DesktopSessionView({
                               setReplyNote('评价回复尚未接通服务写路径。')
                             }
                           })
-                        }}>♧</button>
+                        }}></button>
                       <button type="button" className="icon-button" aria-label="从回复分支"
                         onClick={() => {
                           if (matterRef === undefined || matterRef.trim() === '') {

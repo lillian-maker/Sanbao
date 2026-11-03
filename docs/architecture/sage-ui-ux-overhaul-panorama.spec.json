@@ -1,0 +1,162 @@
+{
+  "lang": "zh-CN",
+  "pageTitle": "Sage 桌面端全栈与 UI/UX 流体设计系统架构全景图",
+  "title": "Sage · {bl:跨境品牌出海桌面工作台} · UI/UX 流体架构与治理全景图",
+  "subtitle": "Fluid Container Grid · Warm Editorial Nordic-Craft Palette · Zero-Emoji · Main-Owned Authority",
+  "width": 1240,
+  "layers": [
+    { "id": "tokens", "label": "品牌视觉与流体布局层 (Design System)", "color": "amber" },
+    { "id": "surfaces", "label": "十大自适应工作区视图 (Adaptive Surfaces)", "color": "blue" },
+    { "id": "controllers", "label": "前端状态与熔断控制器 (Controllers)", "color": "cyan" },
+    { "id": "appservice", "label": "主进程准入与算子桥 (Main & AppService)", "color": "green" },
+    { "id": "stores", "label": "$SAGE_ROOT 持久化账本 (Durable Stores)", "color": "purple" }
+  ],
+  "flows": [
+    { "id": "layout", "label": "CSS Grid 流体自适应与 Token 注入", "color": "amber", "dash": false },
+    { "id": "event", "label": "DOM 交互与并行状态合流 (Promise.all)", "color": "cyan", "dash": false },
+    { "id": "govern", "label": "受保护准入 / Listing v1.1 硬闸门", "color": "green", "dash": false },
+    { "id": "persist", "label": "0600 原子落盘与回读", "color": "purple", "dash": true }
+  ],
+  "groups": [
+    {
+      "id": "g-renderer",
+      "label": "Electron Renderer · 统一流体容器 (随外框自适应缩放 · 零 Emoji · 36px 统一控件基线)",
+      "x": 16,
+      "y": 190,
+      "w": 1208,
+      "h": 440,
+      "color": "blue"
+    },
+    {
+      "id": "g-main",
+      "labelRight": true,
+      "label": "Electron Main Process · 权威准入、确定性跨境引擎与 10 大 Qoder 领域账本",
+      "x": 16,
+      "y": 690,
+      "w": 1208,
+      "h": 270,
+      "color": "green"
+    }
+  ],
+  "nodes": [
+    {
+      "id": "design-system",
+      "short": "DesignTokens",
+      "layer": "tokens",
+      "x": 36,
+      "y": 224,
+      "w": 350,
+      "title": "theme-tokens.ts + styles.ts",
+      "sub": "温暖克制品牌色 · 流体网格",
+      "rows": [
+        { "id": "r-fluid", "name": "Fluid Grid", "desc": "消除 820/840px 漂移", "tag": "layout", "color": "amber", "bright": true },
+        { "id": "r-toolbar", "name": "Toolbar 36px", "desc": "左筛选·中弹性·右搜索", "tag": "polish", "color": "amber" },
+        { "id": "r-typo", "name": "Type Scale", "desc": "四级字阶 + 等宽数字", "tag": "typeset", "color": "amber" },
+        { "id": "r-distill", "name": "Zero-Emoji", "desc": "清零 62 处 Emoji 噪音", "tag": "distill", "color": "amber" }
+      ],
+      "status": "ok",
+      "statusText": "UI/UX 基线"
+    },
+    {
+      "id": "core-surfaces",
+      "short": "CoreSurfaces",
+      "layer": "surfaces",
+      "x": 456,
+      "y": 224,
+      "w": 350,
+      "title": "核心视图 · page + session",
+      "sub": "消息流与 Composer 同轴对齐",
+      "rows": [
+        { "id": "r-home", "name": "新任务 & 会话", "desc": "共享同一流体主列", "tag": "P0", "color": "blue", "bright": true },
+        { "id": "r-calc", "name": "4 参数核算栏", "desc": "4 列等高 Grid 输入", "tag": "P0", "color": "blue" },
+        { "id": "r-ws", "name": "工作区 & 修改稿", "desc": "左信息右操作横向卡片", "tag": "P0", "color": "blue" },
+        { "id": "r-exp", "name": "53 位专家名录", "desc": "auto-fill 自适应网格", "tag": "P1", "color": "blue" }
+      ],
+      "status": "ok",
+      "statusText": "自适应对齐"
+    },
+    {
+      "id": "hub-surfaces",
+      "short": "HubSurfaces",
+      "layer": "surfaces",
+      "x": 876,
+      "y": 224,
+      "w": 328,
+      "title": "治理视图 · observed / settings",
+      "sub": "三段式 Toolbar · 单层卡片",
+      "rows": [
+        { "id": "r-kb", "name": "知识中心 & QMind", "desc": "统一搜索 + 引用溯源", "tag": "P1", "color": "blue" },
+        { "id": "r-col", "name": "协作与自动化", "desc": "8px 圆角 + 单层容器", "tag": "P1", "color": "blue" },
+        { "id": "r-ext", "name": "扩展 & 任务监控", "desc": "四轴监控 KPI 网格", "tag": "P1", "color": "blue" },
+        { "id": "r-set", "name": "设置中心 & 路由", "desc": "消除 740px 居中漂移", "tag": "P0", "color": "blue", "bright": true }
+      ],
+      "status": "ok",
+      "statusText": "整齐划一"
+    },
+    {
+      "id": "controllers",
+      "short": "Controllers",
+      "layer": "controllers",
+      "x": 36,
+      "y": 496,
+      "w": 1168,
+      "title": "前端控制器层 · session-controller.ts + relay-hub-engine.ts + overseas-commerce-engine.ts",
+      "sub": "BUG-LIVE-02 瞬时 unavailable 自动恢复轮询 · LiteLLM 429/5xx 熔断冷却 · 20 条斜杠命令确定性展开",
+      "pipeline": [
+        "1. DOM 交互事件",
+        "2. 20 斜杠命令解析",
+        "3. LiteLLM 冷却选路",
+        "4. /.sage/* 自愈轮询"
+      ],
+      "status": "ok",
+      "statusText": "50/50 守卫"
+    },
+    {
+      "id": "appservice-bridge",
+      "short": "AppService",
+      "layer": "appservice",
+      "x": 36,
+      "y": 728,
+      "w": 540,
+      "title": "主进程准入与并行合流 · composition.ts",
+      "sub": "BUG-LIVE-01 11 路 RPC Promise.all 并行合流",
+      "rows": [
+        { "id": "r-par", "name": "readState 并行", "desc": "11 路异步并发，延迟降 85%", "tag": "D58", "color": "green", "bright": true },
+        { "id": "r-ctx", "name": "EffectiveContext", "desc": "生成 12 位 sha256 指纹", "tag": "CA-02", "color": "green" },
+        { "id": "r-gate", "name": "Listing v1.1 闸门", "desc": "拦截高危词 + 保留文件权限", "tag": "D54", "color": "green" }
+      ],
+      "status": "ok",
+      "statusText": "51/51 门禁"
+    },
+    {
+      "id": "durable-stores",
+      "short": "SageRootStores",
+      "layer": "stores",
+      "x": 664,
+      "y": 728,
+      "w": 540,
+      "title": "$SAGE_ROOT 持久化账本 · qoder-domain-stores.ts",
+      "sub": "0700 目录 · 0600 原子写 · .corrupt 备份",
+      "rows": [
+        { "id": "r-s1", "name": "matters/ 五大账本", "desc": "specs/outcomes/goals/flows/reviews", "tag": "0600", "color": "purple", "bright": true },
+        { "id": "r-s2", "name": "knowledge/ 双库", "desc": "notebook.json + dreams 克隆候选", "tag": "0600", "color": "purple" },
+        { "id": "r-s3", "name": "audit + analytics", "desc": "零内容审计日志 + 六维口径指标", "tag": "0600", "color": "purple" }
+      ],
+      "status": "ok",
+      "statusText": "10/10 落盘"
+    }
+  ],
+  "edges": [
+    { "from": "design-system.r", "to": "core-surfaces.l", "flow": "layout", "label": "流体网格", "labelSide": "above" },
+    { "from": "core-surfaces.r", "to": "hub-surfaces.l", "flow": "layout", "label": "36px 基线", "labelSide": "above" },
+    { "from": "core-surfaces.b", "to": "controllers.t@0.5", "flow": "event", "label": "DOM 事件", "labelSide": "right" },
+    { "from": "hub-surfaces.b", "to": "controllers.t@0.85", "flow": "event", "label": "筛选/搜索", "labelSide": "right" },
+    { "from": "controllers.b@0.75", "to": "appservice-bridge.t@0.85", "flow": "govern", "label": "/.sage/* 准入", "labelSide": "right" },
+    { "from": "appservice-bridge.r", "to": "durable-stores.l", "flow": "persist", "label": "0600 原子写", "arrow": "both", "labelSide": "above" }
+  ],
+  "footer": {
+    "cwd": "~/project/Sage_hub/Sage",
+    "cmd": "pnpm run gate && node scripts/test.mjs run test/paper-tiger-census.spec.ts",
+    "note": "51/51 gate checks passed · 50/50 paper-tiger-census passed · 20/20 live Electron Retina captures verified"
+  }
+}

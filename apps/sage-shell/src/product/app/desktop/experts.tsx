@@ -166,7 +166,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: Experts
                     }
                     onStartChat?.(selectedExpert, `${promptText}\n\n【标准三步计划：${wf.planTitle}】\n${wf.planSteps.join('\n')}\n\n【交付物模板：${wf.deliverableName}】\n${wf.deliverableTemplate}`)
                   }}>
-                  📋 一键生成三步计划与交付物模板
+                  一键生成三步计划与交付物模板
                 </button>
               </div>
             })()}

@@ -171,13 +171,13 @@ export function EditDraftsSection({ slot, onChanged }: {
           const scan = scanListingCompliance(curText)
           return (scan.riskLevel === 'high' || scan.riskLevel === 'medium')
             ? <div className="workspace-note" aria-label="修改稿合规红线预警">
-              <span>⚠️ 合规红线预警：{scan.summary}</span>
+              <span>合规红线预警：{scan.summary}</span>
               <button type="button" className="text-button" aria-label="一键替换为合规词"
                 onClick={() => {
                   const cleaned = sanitizeListingCompliance(curText)
                   setDraftText((prev) => ({ ...prev, [selected.draftId]: cleaned.sanitizedText }))
                   setNote(`已执行 Listing v1.1 合规准入净化：替换 ${String(cleaned.replacedCount)} 处违规词，当前风险等级为 ${cleaned.afterRiskLevel.toUpperCase()}。`)
-                }}>🛠️ 一键替换为合规词</button>
+                }}>一键替换为合规词</button>
             </div>
             : null
         })()}
@@ -241,7 +241,7 @@ export function EditDraftsSection({ slot, onChanged }: {
 
 export function writebackRefusalNote(code: string): string {
   if (code === 'listing-compliance-blocked') {
-    return '回写已被 Listing v1.1 合规硬闸门拦截（未改动源文件，已记入返工归因账本）：请依次点击 ① 🛠️ 一键替换为合规词 → ② 保存修改稿 → ③ 准备回写 → ④ 确认回写。'
+    return '回写已被 Listing v1.1 合规硬闸门拦截（未改动源文件，已记入返工归因账本）：请依次点击 ① 一键替换为合规词 → ② 保存修改稿 → ③ 准备回写 → ④ 确认回写。'
   }
   return `回写被拒绝（${code}）——未改动共享文件。`
 }

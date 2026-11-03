@@ -70,7 +70,7 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, onCrea
             const shipCny = Number(customShipCny) >= 0 ? Number(customShipCny) : 18
             const r = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: shipCny })
             onPickTemplate(`【跨境毛利与保本 ROAS 确定性测算】售价 ${String(r.revenueUsd)} / 采购 ¥${String(sourcingCny)} / 头程 ¥${String(shipCny)} -> 广告前毛利 ${String(r.grossProfitBeforeAdsUsd)}（${String(r.grossMarginRate)}%），保本 ROAS = ${String(r.breakEvenRoas)}x，保本 ACOS = ${String(r.breakEvenAcosRate)}%。请基于此测算给出广告出价与利润优化方案。`)
-          }}>📊 毛利/ROAS 核算</button>
+          }}>毛利/ROAS 核算</button>
         <button type="button" className="text-button" aria-label="核算FBA头程材积重"
           onClick={() => {
             const raw = `${draftText ?? ''} ${customDimCm}`
@@ -80,35 +80,35 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, onCrea
             const h = dm !== null ? Number(dm[3]) : 15
             const s = computeVolumetricShipping({ lengthCm: l, widthCm: w, heightCm: h, actualWeightKg: 1.2 })
             onPickTemplate(`【头程材积重确定性测算】外箱 ${String(l)}×${String(w)}×${String(h)}cm，实重 1.2kg -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。${s.recommendation}`)
-          }}>📦 头程材积重核算</button>
+          }}>头程材积重核算</button>
         <button type="button" className="text-button" aria-label="扫描欧美站点Listing违禁词"
           onClick={() => {
             const raw = (draftText ?? '').trim()
             const targetText = raw !== '' ? raw : "Best Seller 100% organic antibacterial baby romper FDA approved"
             const c = scanListingCompliance(targetText)
             onPickTemplate(`【欧美站点 Listing 合规扫描】${c.summary}${c.hits.length > 0 ? ` 命中项：${c.hits.map((h) => `${h.term} -> 建议改为 ${h.replacement}`).join('；')}。` : ''}请帮我优化为合规高转化的亚马逊五点描述。`)
-          }}>🛡️ Listing 合规扫描</button>
+          }}>Listing 合规扫描</button>
         <button type="button" className="text-button" aria-label="生成1688阶梯FOB报价CSV"
           onClick={() => {
             const q = generateTieredQuotationCsv("跨境爆款便携咖啡机", Number(customCostCny) > 0 ? Number(customCostCny) : 68)
             onPickTemplate(`【1688 阶梯 MOQ 与 FOB 美元报价单 CSV】\n${q.csvText}\n请基于以上阶梯报价生成中英文供应商议价与客户报价方案。`)
-          }}>📑 阶梯报价单 CSV</button>
+          }}>阶梯报价单 CSV</button>
         <button type="button" className="text-button" aria-label="启动多专家跨境接力计划"
           onClick={() => {
             const story = CROSS_BORDER_RELAY_STORIES['story-01']
             onCreateRelayPlan?.(story)
             onPickTemplate(story.handoffPrompt)
-          }}>🤝 多专家接力计划</button>
+          }}>多专家接力计划</button>
         <button type="button" className="text-button" aria-label="执行Outcome五类交付验收"
           onClick={() => {
             const raw = (draftText ?? '').trim() || '（当前未输入具体交付物与核算参数，请补充后再核验）'
             const rub = evaluateMatterOutcomeRubric({ text: raw })
             onPickTemplate(`【Outcome 5 类确定性交付验收】当前状态：${rub.overallStatus}（通过 ${String(rub.passedCount)}/5 项）。请对照 Exists/Content/Evidence/Failure/Exclusion 五项标准逐条核验交付物。`)
-          }}>✅ Outcome 5类验收</button>
+          }}>Outcome 5类验收</button>
         <button type="button" className="text-button" aria-label="一键优化跨境提示词"
           onClick={() => {
             onPickTemplate(optimizeCrossBorderPrompt(draftText ?? ''))
-          }}>✨ 一键优化提示词</button>
+          }}>一键优化提示词</button>
         <button type="button" className="text-button" aria-label="探测并注入工作区规则"
           onClick={() => {
             if (onProbeWorkspaceRules !== undefined) {
@@ -116,50 +116,50 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, onCrea
             } else {
               onPickTemplate(buildWorkspaceRulesGuardrailBlock())
             }
-          }}>📏 工作区规则注入</button>
+          }}>工作区规则注入</button>
         <button type="button" className="text-button" aria-label="生成Spec规格驱动契约"
           onClick={() => {
             const spec = buildCrossBorderSpecContract(draftText ?? '')
             onPickTemplate(spec.specMarkdown)
-          }}>📋 Spec 规格契约</button>
+          }}>Spec 规格契约</button>
         <button type="button" className="text-button" aria-label="执行Better Harness五维自检"
           onClick={() => {
             const raw = (draftText ?? '').trim() || '（当前未输入具体任务与核算参数，请补充后再自检）'
             const h = evaluateBetterHarnessAudit({ text: raw, hasWorkspace: true })
             onPickTemplate(`【Better Harness 五维可靠性自检】当前得分 ${String(h.score)}/100（等级：${h.grade}）。\n${raw}`)
-          }}>🔍 Harness 五维自检</button>
+          }}>Harness 五维自检</button>
         <button type="button" className="text-button" aria-label="启动Ultra Review三视角跨境评审"
           onClick={() => {
             const raw = (draftText ?? '').trim() || '（当前未输入待评审方案或 Listing 文本，请补充后再评审）'
             const rev = evaluateUltraReviewTriad({ text: raw })
             onPickTemplate(`【Ultra Review 三视角跨境评审】当前裁决：${rev.verdict}（通过 ${String(rev.passedLenses)}/3 视角）。\n${raw}`)
-          }}>⚖️ Ultra Review 评审</button>
+          }}>Ultra Review 评审</button>
         <button type="button" className="text-button" aria-label="执行Dreams记忆整合与知识卡片提炼"
           onClick={() => {
             const raw = (draftText ?? '').trim() || '售价 $29.99 / 采购 ¥45 / 头程 ¥18，严禁使用 FDA approved 与 Best Seller'
             const dream = distillCrossBorderMemoryDream({ text: raw })
             onPickTemplate(dream.dreamSummaryMarkdown)
-          }}>💤 Dreams 知识卡提炼</button>
+          }}>Dreams 知识卡提炼</button>
         <button type="button" className="text-button" aria-label="启动Goal目标收敛模式"
           onClick={() => {
             const g = buildCrossBorderGoalConvergence(draftText ?? '')
             onPickTemplate(g.goalMarkdown)
-          }}>🎯 Goal 目标收敛</button>
+          }}>Goal 目标收敛</button>
         <button type="button" className="text-button" aria-label="生成WakerFlow七要素业务流"
           onClick={() => {
             const wf = buildCrossBorderWakerFlow(draftText ?? '')
             onPickTemplate(wf.flowMarkdown)
-          }}>🔄 WakerFlow 编排</button>
+          }}>WakerFlow 编排</button>
         <button type="button" className="text-button" aria-label="查看Insights六维效能与审计看板"
           onClick={() => {
             const ins = evaluateCrossBorderTeamInsights({ text: draftText ?? '' })
             onPickTemplate(ins.insightsMarkdown)
-          }}>📈 Insights 效能看板</button>
+          }}>Insights 效能看板</button>
         <button type="button" className="text-button" aria-label="核算Magpie本地用量与缓存账单"
           onClick={() => {
             const u = estimateSessionUsageLedger({ text: draftText ?? '' })
             onPickTemplate(u.usageMarkdown)
-          }}>💰 用量与缓存账单</button>
+          }}>用量与缓存账单</button>
       </div>
       : null}
     <div className="composer-site-category-row">

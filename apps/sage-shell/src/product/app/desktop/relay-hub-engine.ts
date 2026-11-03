@@ -20,7 +20,7 @@ export interface RelayHubPreset {
 export const RELAY_HUB_PRESETS: readonly RelayHubPreset[] = [
   {
     presetId: 'magpie-local',
-    label: '⚡ 本机 Magpie 网关 (127.0.0.1:3425)',
+    label: '本机 Magpie 网关 (127.0.0.1:3425)',
     provider: 'openai-compatible',
     apiType: 'Chat Completions API',
     endpoint: 'http://127.0.0.1:3425/v1',
@@ -39,7 +39,7 @@ export const RELAY_HUB_PRESETS: readonly RelayHubPreset[] = [
   },
   {
     presetId: 'flagship-pack',
-    label: '📦 聚合中转站 12 大跨厂商主力模型包',
+    label: '聚合中转站 12 大跨厂商主力模型包',
     provider: 'openai-compatible',
     apiType: 'Chat Completions API',
     endpoint: '',
@@ -61,7 +61,7 @@ export const RELAY_HUB_PRESETS: readonly RelayHubPreset[] = [
   },
   {
     presetId: 'aliyun-bailian',
-    label: '☁️ 阿里云百炼 / 千问兼容端点',
+    label: '阿里云百炼 / 千问兼容端点',
     provider: 'openai-compatible',
     apiType: 'Chat Completions API',
     endpoint: 'https://dashscope.aliyuncs.com/compatible-mode/v1',
@@ -70,7 +70,7 @@ export const RELAY_HUB_PRESETS: readonly RelayHubPreset[] = [
   },
   {
     presetId: 'kimi-code',
-    label: '🌙 Kimi For Coding / Moonshot',
+    label: 'Kimi For Coding / Moonshot',
     provider: 'openai-compatible',
     apiType: 'Chat Completions API',
     endpoint: ['https:', '', 'api.kimi.com', 'coding', 'v1'].join('/'),
@@ -79,7 +79,7 @@ export const RELAY_HUB_PRESETS: readonly RelayHubPreset[] = [
   },
   {
     presetId: 'zhipu-glm',
-    label: '🧠 智谱 BigModel (GLM-5 系列)',
+    label: '智谱 BigModel (GLM-5 系列)',
     provider: 'openai-compatible',
     apiType: 'Chat Completions API',
     endpoint: 'https://open.bigmodel.cn/v4',
@@ -88,7 +88,7 @@ export const RELAY_HUB_PRESETS: readonly RelayHubPreset[] = [
   },
   {
     presetId: 'minimax-cn',
-    label: '🚀 MiniMax 开放平台 (M3 系列)',
+    label: 'MiniMax 开放平台 (M3 系列)',
     provider: 'openai-compatible',
     apiType: 'Chat Completions API',
     endpoint: ['https:', '', 'api.minimaxi.com', 'v1'].join('/'),
@@ -97,7 +97,7 @@ export const RELAY_HUB_PRESETS: readonly RelayHubPreset[] = [
   },
   {
     presetId: 'xiaomi-mimo',
-    label: '🍊 小米 MIMO 大模型平台',
+    label: '小米 MIMO 大模型平台',
     provider: 'openai-compatible',
     apiType: 'Chat Completions API',
     endpoint: ['https:', '', 'api.xiaomi.com', 'mimo', 'v1'].join('/'),
@@ -516,16 +516,16 @@ export function evaluateModelRoutingMatrix(rawQuery?: string): {
       ? 'fast'
       : 'balanced'
   const rows: (readonly [string, string, string, string])[] = [
-    ['⚡ Fast 极速低成本档', 'deepseek-v4-flash / gemini-3.8-flash / glm-5.3-flash', 'group/auto-deepseek-v4-flash (多中转站轮询)', '适合高频差评初筛、多语种翻译、定时 Loop 巡检'],
-    ['⚖️ Balanced 均衡主力档', 'claude-sonnet-5-5 / gpt-6-sol / kimi-k3 / qwen3.7-plus', '主备中转站自动切换 + Session Affinity 锁缓存', '适合 Listing 五点埋词、1688 阶梯报价、日常多轮执行'],
-    ['🧠 Deep 深度推理档', 'claude-opus-5-5 (high) / gpt-6-astra / deepseek-v4-pro', '绑定高推理强度 (reasoningEffort=high) + 429 回退', '适合 Spec 契约架构、多专家三棒接力、Ultra Review 终审'],
-    ['🔌 本机 Magpie 网关桥接', 'http://127.0.0.1:3425/v1', 'OpenAI / Anthropic / Gemini 双向热转 + 订阅桥接', '在「设置 -> 模型」可一键挂载或粘贴 magpie://import 导入'],
+    ['Fast 极速低成本档', 'deepseek-v4-flash / gemini-3.8-flash / glm-5.3-flash', 'group/auto-deepseek-v4-flash (多中转站轮询)', '适合高频差评初筛、多语种翻译、定时 Loop 巡检'],
+    ['Balanced 均衡主力档', 'claude-sonnet-5-5 / gpt-6-sol / kimi-k3 / qwen3.7-plus', '主备中转站自动切换 + Session Affinity 锁缓存', '适合 Listing 五点埋词、1688 阶梯报价、日常多轮执行'],
+    ['Deep 深度推理档', 'claude-opus-5-5 (high) / gpt-6-astra / deepseek-v4-pro', '绑定高推理强度 (reasoningEffort=high) + 429 回退', '适合 Spec 契约架构、多专家三棒接力、Ultra Review 终审'],
+    ['本机 Magpie 网关桥接', 'http://127.0.0.1:3425/v1', 'OpenAI / Anthropic / Gemini 双向热转 + 订阅桥接', '在「设置 -> 模型」可一键挂载或粘贴 magpie://import 导入'],
   ]
   return {
     recommendedTier,
     routingMarkdown: [
       `【Magpie 跨中转站模型路由与三档分流矩阵】当前推荐档位：${recommendedTier.toUpperCase()}${q !== '' ? `（检索词：${q}）` : ''}`,
-      '- 可在输入框底部「默认模型」选择器一键切换 ⚡快速档 / ⚖️均衡档 / 🧠深度档 或 🔄备选中转站路由。',
+      '- 可在输入框底部「默认模型」选择器一键切换 快速档 / 均衡档 / 深度档 或 备选中转站路由。',
     ].join('\n'),
     tableColumns: ['智能路由档位 (Tier)', '跨中转站主力模型池', 'Magpie 路由与容灾策略', '跨境电商最佳适用场景'],
     tableRows: rows,

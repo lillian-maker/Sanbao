@@ -1069,7 +1069,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(edvSrc).toContain('setCard(null)')
     expect(edvSrc).toContain('setNote(writebackRefusalNote(outcome.code))')
     const note = writebackRefusalNote('listing-compliance-blocked')
-    expect(note).toContain('① 🛠️ 一键替换为合规词')
+    expect(note).toContain('① 一键替换为合规词')
     expect(note).toContain('② 保存修改稿')
     expect(note).toContain('③ 准备回写')
     expect(note).toContain('④ 确认回写')
@@ -1117,7 +1117,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const gateScript = readFileSync(join(repoRoot, 'scripts/gates/sage-manual-storage-claims.mjs'), 'utf8')
     expect(gateScript).toContain('export function checkManualStorageClaims')
     const manualText = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md'), 'utf8')
-    expect(manualText).toContain('### 12.12 Wave 20 ～ Wave 94 全量收官与终版打包门 A/B 验收回执（2026-11-03）')
+    expect(manualText).toContain('### 12.12 Wave 20 ～ Wave 100 全量收官与终版打包门 A/B 验收回执（2026-11-03）')
     expect(manualText).toContain('Wave 77～80（D55）')
   })
 
@@ -1260,5 +1260,26 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(visualMd).toContain('### Step 20 · 外观与显示：深色主题与紧凑密度实时生效与加密落盘')
     const visualHtml = readFileSync(join(repoRoot, 'reports/Sage-全界面图文操作说明书-20261103.html'), 'utf8')
     expect(visualHtml).toContain('step-20-settings-appearance-dark-compact.png')
+  })
+
+  it('Wave 95 (BUG-UI-03 Zero Pictorial Emoji Enforcement Across All Desktop Source Files): forbids pictorial emojis in desktop UI', () => {
+    const pictorialEmojiRe = /[\u{1F300}-\u{1FAFF}\u{2600}-\u{26FF}\u{2700}-\u{2712}\u{2716}-\u{27BF}]/u
+    const files = readdirSync(desktopDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx')).sort()
+    const emojiOffenders: string[] = []
+    for (const file of files) {
+      const src = readFileSync(join(desktopDir, file), 'utf8')
+      if (pictorialEmojiRe.test(src)) {
+        emojiOffenders.push(file)
+      }
+    }
+    expect(emojiOffenders).toEqual([])
+  })
+
+  it('Wave 96-98 (BUG-UI-01 Fluid Container Adaptation & BUG-UI-02 Unified 36px Toolbar Baseline): verifies fluid max-width and unified control rules', () => {
+    expect(SAGE_DESKTOP_CSS).toContain('width: min(1360px, calc(100% - 56px))')
+    expect(SAGE_DESKTOP_CSS).not.toContain('width: min(820px, calc(100% - 64px))')
+    expect(SAGE_DESKTOP_CSS).not.toContain('width: min(840px, calc(100% - 64px))')
+    expect(SAGE_DESKTOP_CSS).toContain('grid-template-columns: repeat(auto-fill, minmax(260px, 1fr))')
+    expect(SAGE_DESKTOP_CSS).toContain('font-variant-numeric: tabular-nums')
   })
 })
