@@ -2,7 +2,7 @@
 
 检查日期：2026-09-21（Asia/Shanghai）。用途：给实际界面采集查漏；不是已完成的界面验收清单。
 
-> **证据已过期（2026-10-25 核实）**：本文件记录的 `app.asar` 为 `134693792` 字节、renderer 主 bundle 的 SHA-256 为 `4087a5ea57fd44170ca13cb082f6330ec62dedab463aaf2628d74bf9a9cbfe1f`；本机当前安装已变为 `136531039` 字节（差 `1837247`）。下列锚点与哈希**不再对应当前安装**，重新读取归档后须重取。本文件内容仍可作为「源产品有哪些界面」的线索，但**不得**作为当前版本的静态证据引用；按仓规，静态锚点本来也不证可达性。巡检项 `re-evidence-stale` 守着这件事。
+> **证据已按当前安装重取（2026-11-04）**：本机 `app.asar` 为 `136531039` 字节（mtime 2026-10-09）；renderer 主 bundle 为 `out/renderer/assets/index-nRmb_3VI.js`（`20777438` 字节），SHA-256 为 `6b6f99666e24125b12280b86a649b1d559c1c9c5a2c514985f1620dab326fb38`。本次只读解析归档索引并在内存扫描主 bundle 字符串，未执行归档内 JavaScript。对刷新前记录的全部反引号 token 抽查 255 项：239 项在 B1 命中；16 项未命中中 11 项是归档路径／元信息词，5 项是 P08、P10 的锚点（已在该行标注）。静态命中只证明字符串存在，不证入口可达。
 
 ## 证据边界
 
@@ -14,17 +14,19 @@
 
 ## 可复查来源
 
-归档路径：`/Applications/Qoder.app/Contents/Resources/app.asar`，本次检查大小为 `134693792` 字节。
+归档路径：`/Applications/Qoder.app/Contents/Resources/app.asar`，本次检查大小为 `136531039` 字节（2026-11-04 复核；mtime 2026-10-09）。
 
 | 编号 | 归档内原始路径 | 本次证据 |
 | --- | --- | --- |
-| B1 | `out/renderer/assets/index-DDa3WwIe.js` | 主 bundle；本文件候选的字符串／函数／选择器来源；大小 `19022981` 字节 |
-| B2 | `out/renderer/assets/index-yldrU_jD.css` | 索引确认样式资源存在；未在本次进行完整 token 提取 |
-| B3 | `out/renderer/index.html` | 索引确认 renderer 入口存在 |
+| B1 | `out/renderer/assets/index-nRmb_3VI.js` | 主 bundle；本文件候选的字符串／函数／选择器来源；大小 `20777438` 字节 |
+| B2 | `out/renderer/assets/index-CO9JoLwe.css` | 索引确认样式资源存在；未在本次进行完整 token 提取；大小 `494724` 字节 |
+| B3 | `out/renderer/index.html` | 索引确认 renderer 入口存在；大小 `6399` 字节 |
 | B4 | `out/renderer/assets/presentation-render.worker-BMzy6MuF.js`、`out/renderer/assets/presentation-render.worker-CrC8SYzJ.js` | 索引确认演示文稿相关 worker 存在；不据此认定所有文稿格式可预览 |
 | B5 | `out/renderer/office-render-worker.js`、`out/renderer/office-reader/_framework/dotnet.runtime.js` | 索引确认 Office 渲染相关资源存在；没有执行或测试格式支持 |
 
-B1 的 SHA-256：`4087a5ea57fd44170ca13cb082f6330ec62dedab463aaf2628d74bf9a9cbfe1f`。
+B1 的 SHA-256：`6b6f99666e24125b12280b86a649b1d559c1c9c5a2c514985f1620dab326fb38`。
+
+复核方法（2026-11-04）：只读解析 `app.asar` 索引；按索引偏移读取 B1 字节流并计算 SHA-256；在 B1 文本中检索刷新前记录的全部反引号 token（255 项；239 项命中；16 项未命中中 11 项为归档路径／元信息词，5 项为 P08、P10 锚点）。未执行归档内 JavaScript，未读取用户数据。P08、P10 两行的未命中项已在该行标注。
 
 下表的“定位锚点”均是在 B1 中直接发现的原样字符串或函数名，可重新读取归档后精确搜索。编译 bundle 不使用人工行号；升级版本后须重新核对哈希与锚点。路径中的 `:id` 等为本文对动态参数的概括，不是实际对象 ID。
 
@@ -39,9 +41,9 @@ B1 的 SHA-256：`4087a5ea57fd44170ca13cb082f6330ec62dedab463aaf2628d74bf9a9cbfe
 | P05 | 应用插件页面与插件设置页 | `#/app-plugins/`；`#/settings/app-plugins/`；`AppPluginTextDocumentDialog` | 插件可贡献页面；不能只盘点固定侧栏 |
 | P06 | 设置总入口及子页 | `#/settings?`；`workbenchRouteScope` | 具体分组见下表；路由支持搜索、已安装种类／详情、导入来源、模型编辑器参数 |
 | P07 | 项目、项目详情及 Issue | `#/projects/`；`#/issues/`；`CreateProjectDialog`；`CreateIssueDialog`；`ProjectSettingsDialog` | 可能受账号／产品模式控制；项目视图包含 `active`、`backlog`、`review`、`done` 的解析线索 |
-| P08 | 讨论及参与者、状态 | `#/discussion/`；`DiscussionCreateDialog`；`DiscussionParticipantsDialog`；`DiscussionStatusDialog` | 列表、讨论详情、参与者与状态弹层；尚未观察入口 |
+| P08 | 讨论及参与者、状态 | `#/discussion/`；`DiscussionCreateDialog`；`DiscussionStatusDialog`；`DiscussionParticipantsDialog`（2026-11-04 未命中，仅剩 i18n 键与 `presentDiscussionParticipants` 辅助函数） | 列表、讨论详情、参与者与状态弹层；尚未观察入口 |
 | P09 | 我的工作、待处理、澄清、动态 | `#/my-work?`；`#/needs?`；`#/clarifications/`；`#/updates` | 决策／指派、动态收件箱／归档；`needs` 被解析到 `my-work`，应去重而非多算页面 |
-| P10 | Agent 与 Squad 配置 | `#/agents/new`；`#/agents/import/`；`#/squads/new`；`#/squads/` | 本地／云端执行目标、导入、编辑；存在不等于当前可创建 |
+| P10 | Agent 与 Squad 配置 | `AgentSettings`；`SquadSettings`；`squad-create`（路由在 `#/settings?` 上用 URLSearchParams 组装 `section=squads&squad=new`）；原 `#/agents/*`、`#/squads/*` 路由于 2026-11-04 未命中 | 本地／云端执行目标、导入、编辑；存在不等于当前可创建 |
 | P11 | Runtime 配置与环境创建 | `#/runtimes/profiles`；`#/runtimes/environments/new`；`RuntimeSettings` | Runtime、环境与模型关联；需核实是否为当前开放能力 |
 | P12 | 产物独立预览窗口 | `#/artifact-preview/`；`data-artifact-preview-window` | 主任务内预览与独立窗口分别采集，共用产物组件 |
 | P13 | 工作区管理与远端工作区 | `WorkspaceCreationDialog`；`WorkspaceEditorDialog`；`RemoteWorkspaceEditorDialog`；`WorkspaceArchiveDialog` | 新建／编辑／归档确认、路径失效；本次没有创建或修改工作区 |
