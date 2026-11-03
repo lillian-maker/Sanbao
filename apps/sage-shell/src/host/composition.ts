@@ -16,14 +16,8 @@ import {
 // cordis-plugin-include types entries as the loader's EntryOptions but does not re-export it.
 type EntryOptions = NonNullable<PatchOptions['insert']>[number]
 
-/** Bin name carried into every harness diagnostic this shell emits. */
-export const SHELL_LABEL = 'sage shell'
-
-/** Composition root the seed ships; boot mounts it and nothing else. */
-export const ROOT_CONFIG_FILENAME = 'cordis.yml'
-
-/** Root-config content the host rewrites at every boot; the seed ships the same bytes as the initial copy. */
-export const ROOT_CONFIG_CONTENT = '# sage-shell composition root; the seed ships this file, the host rewrites it at every boot.\n[]\n'
+import { ROOT_CONFIG_CONTENT, ROOT_CONFIG_FILENAME, SHELL_LABEL } from '../protocol.js'
+export { ROOT_CONFIG_CONTENT, ROOT_CONFIG_FILENAME, SHELL_LABEL }
 
 /** Ordered patch layers handed to boot, plus where the bundle layers came from. */
 export interface ShellPatches {

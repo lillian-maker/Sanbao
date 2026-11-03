@@ -1665,7 +1665,8 @@ source: human+ai
 | **Wave 37～40（D44）** | 萃取蒸馏 Magpie 中转站多模型批量纳入与路由体系：落盘 `relay-hub-engine.ts`（批量模型解析、`magpie://import` 与中转站 JSON 导入、本机 Magpie 网关 `127.0.0.1:3425` 预设、远端 `/v1/models` 探测结果一键同步、跨中转站 `Auto-Group` 冗余池与主备故障切换、会话层 `Fast/Balanced/Deep` 三档智能快切 + 推理强度切换、出站密钥零知识脱敏） | `paper-tiger-census` 22/22 passed + 终版 DMG `69358525...` 验收通过（`baaa2fec`） | **✅ 已完成** |
 | **Wave 41～43（D45）** | 会话 429/402/5xx 故障横幅一键恢复失败指令重发、Magpie 本地用量账本与 Prompt Cache 90% 折扣核算器（`/usage` + `sage.commerce.usage_ledger` 表）、已配置中转站一键导出 `magpie://import` 脱敏分享链接与快速设为默认模型 | `paper-tiger-census` 23/23 passed + `pnpm run gate` 51/51 全绿（`66b27ae1`） | **✅ 已完成** |
 | **Wave 44～46（D46）** | 添加模型弹窗第一屏「国内外中转站与厂商一键配置」7 大预设栏、已配置中转站菜单内逐模型（`设为默认：modelId`）直选默认、会话 `/model` 跨中转站路由与三档分流诊断矩阵（`sage.commerce.model_routing`）及 20 条斜杠命令整数收口 | `paper-tiger-census` 24/24 passed + `pnpm run gate` 51/51 全绿（`514972a8`） | **✅ 已完成** |
-| **Wave 47～50（D47）** | 发布前自我革命：Truth Gate 负向控制（空输入禁自证 PASS/EXCELLENT）、`commerce-session-bridge.ts` 高内聚解耦与 `$SAGE_ROOT/matters/commerce-tool-results.json`（`0600`）跨重启持久化、附件芯片 server-first 清理、工作区 `mutateNote` 唤醒、多行消息 `<textarea>` 编辑与终端分页参数打通 | `paper-tiger-census` 25/25 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
+| **Wave 47～50（D47）** | 发布前自我革命：Truth Gate 负向控制（空输入禁自证 PASS/EXCELLENT）、`commerce-session-bridge.ts` 高内聚解耦与 `$SAGE_ROOT/matters/commerce-tool-results.json`（`0600`）跨重启持久化、附件芯片 server-first 清理、工作区 `mutateNote` 唤醒与终端分页参数打通 | `paper-tiger-census` 25/25 passed + `pnpm run gate` 51/51 全绿（`78f73cb8`） | **✅ 已完成** |
+| **Wave 51～54（D48）** | 增量自我革命收口：拔除 `page.tsx / composer-context-extras.tsx` 自评作弊 fallback 文案、唤醒 `readKnowledgeEntries` 将知识库 `notebook.json` 真实卡片正文注入会话、斩断 `runtime-inventory-provider -> host/composition` 跨层耦合、53 张专家头像无损重采样至 `128×128` WebP（`desktop-bundle.js` 从 `3.32 MB` 降至 `1.35 MB`，立减 `1.97 MB`）及终端分页 UI 按钮接线 | `paper-tiger-census` 26/26 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
 
 #### 12.9.1 手册—代码双向锁定的 18 条斜杠快捷指令全集（`SLASH_COMMAND_REGISTRY`）
 

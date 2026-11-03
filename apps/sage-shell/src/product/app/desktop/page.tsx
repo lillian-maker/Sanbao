@@ -897,6 +897,10 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       setMode('plan')
     }
   }, [sessionPlanMode])
+  useEffect(() => {
+    setLocalAttachments([])
+    setPickNote('')
+  }, [matterRef])
   const pickMode = (picked: 'goal' | 'plan') => {
     setMode(picked)
     focusInput()
@@ -1083,7 +1087,7 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       return true
     }
     if (trimmed.startsWith('/harness')) {
-      const payload = trimmed.slice('/harness'.length).trim() || '工作区 AGENTS.md 规则下，售价 $29.99 / 采购 ¥45 -> 第 1 步产出 spec.md（人工闸口 1）'
+      const payload = trimmed.slice('/harness'.length).trim() || '（当前未提供任务与核算参数，请补充后再执行五维自检）'
       const realArtifactCount = visibleAttachments.length
       const realPlanSteps = mode !== null || (sessionPlanMode?.state === 'read' && sessionPlanMode.active) ? 3 : 0
       const h = evaluateBetterHarnessAudit({ text: payload, hasWorkspace: Boolean(workspaceRoot), artifactCount: realArtifactCount, planStepCount: realPlanSteps })
@@ -1144,7 +1148,7 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       return true
     }
     if (trimmed.startsWith('/outcome')) {
-      const payload = trimmed.slice('/outcome'.length).trim() || '售价 $29.99 / 采购 ¥45 / 头程 ¥18 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）'
+      const payload = trimmed.slice('/outcome'.length).trim() || '（当前未提供交付物与核算参数，请补充后再执行五类验收）'
       const realArtifactCount = visibleAttachments.length
       const realPlanSteps = mode !== null || (sessionPlanMode?.state === 'read' && sessionPlanMode.active) ? 3 : 0
       const rub = evaluateMatterOutcomeRubric({ text: payload, artifactCount: realArtifactCount, planStepCount: realPlanSteps })
@@ -1161,7 +1165,7 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       return true
     }
     if (trimmed.startsWith('/review')) {
-      const payload = trimmed.slice('/review'.length).trim() || '售价 $29.99 / 采购 ¥45，针对买家夜间痛点设计的合规五点描述'
+      const payload = trimmed.slice('/review'.length).trim() || '（当前未提供待评审 Listing 或业务方案文本，请补充后再评审）'
       const rev = evaluateUltraReviewTriad({ text: payload })
       changeDraft(`【Ultra Review 三视角跨境评审】当前裁决：${rev.verdict}（通过 ${String(rev.passedLenses)}/3 视角）。\n${payload}`)
       return true

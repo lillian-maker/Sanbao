@@ -12,6 +12,7 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname } from 'node:path'
 
 import { readExtensionsUserLayer } from './extensions.js'
+import { readKnowledgeBases, readKnowledgeEntries } from './knowledge-store.js'
 import type { SagePaths } from '../profile/paths.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/desktop/expert-skill-bundles.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS, evaluateCommercePromptTools } from '../product/app/desktop/overseas-commerce-engine.js'
@@ -37,7 +38,7 @@ export function createCommerceToolResultsStore(filePath: string): CommerceToolRe
       }
     }
   } catch {
-    // Corrupted or unreadable cache starts empty without crashing boot
+    try { renameSync(filePath, `${filePath}.corrupt-${String(Date.now())}`) } catch {}
   }
 
   const persist = (): void => {
@@ -92,7 +93,21 @@ export function buildCommercePromptEnrichment(paths: SagePaths, rawCombinedText:
     : []
   const commerceEval = evaluateCommercePromptTools(combined)
   const commerceLines = commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : []
-  const allMetaLines = [...expertLine, ...sopLines, ...pluginLines, ...commerceLines]
+  const kbLines: string[] = []
+  if (combined.includes('【关联知识库：')) {
+    const kbRead = readKnowledgeBases(paths.root)
+    if (kbRead.state === 'read') {
+      for (const b of kbRead.bases) {
+        if (combined.includes(b.name)) {
+          const entries = readKnowledgeEntries(paths.root, b.baseId) ?? []
+          if (entries.length > 0) {
+            kbLines.push(`【知识库「${b.name}」已落盘知识卡片（共 ${String(entries.length)} 张）：${entries.slice(-5).map((e) => `${e.title}: ${e.content}`).join('；')}】`)
+          }
+        }
+      }
+    }
+  }
+  const allMetaLines = [...expertLine, ...sopLines, ...pluginLines, ...kbLines, ...commerceLines]
   const sopPrefix = allMetaLines.length > 0 ? `${allMetaLines.join('\n')}\n` : ''
   return {
     enrichedText: sopPrefix + combined,

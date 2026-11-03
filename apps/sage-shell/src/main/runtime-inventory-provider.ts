@@ -12,9 +12,10 @@ import {
   type SagePaths,
 } from '../profile/paths.js'
 import { overlayPath } from '../profile/layout.js'
-import { ROOT_CONFIG_CONTENT, SHELL_LABEL } from '../host/composition.js'
 import {
+  ROOT_CONFIG_CONTENT,
   SHELL_HOST_PROTOCOL_VERSION,
+  SHELL_LABEL,
   SHELL_PIPE_CHUNK_BYTES,
   SHELL_REQUEST_FRAME_KINDS,
   SHELL_REQUEST_PIPE_FD,

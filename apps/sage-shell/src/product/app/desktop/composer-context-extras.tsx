@@ -101,7 +101,7 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, onCrea
           }}>🤝 多专家接力计划</button>
         <button type="button" className="text-button" aria-label="执行Outcome五类交付验收"
           onClick={() => {
-            const raw = (draftText ?? '').trim() || '售价 $29.99 / 采购 ¥45 / 头程 ¥18 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）'
+            const raw = (draftText ?? '').trim() || '（当前未输入具体交付物与核算参数，请补充后再核验）'
             const rub = evaluateMatterOutcomeRubric({ text: raw })
             onPickTemplate(`【Outcome 5 类确定性交付验收】当前状态：${rub.overallStatus}（通过 ${String(rub.passedCount)}/5 项）。请对照 Exists/Content/Evidence/Failure/Exclusion 五项标准逐条核验交付物。`)
           }}>✅ Outcome 5类验收</button>
@@ -124,13 +124,13 @@ export function SiteTemplatesPanel({ catalog, onCollapse, onPickTemplate, onCrea
           }}>📋 Spec 规格契约</button>
         <button type="button" className="text-button" aria-label="执行Better Harness五维自检"
           onClick={() => {
-            const raw = (draftText ?? '').trim() || '工作区 AGENTS.md 规则下，售价 $29.99 / 采购 ¥45 -> 第 1 步产出 spec.md（人工闸口 1）'
+            const raw = (draftText ?? '').trim() || '（当前未输入具体任务与核算参数，请补充后再自检）'
             const h = evaluateBetterHarnessAudit({ text: raw, hasWorkspace: true })
             onPickTemplate(`【Better Harness 五维可靠性自检】当前得分 ${String(h.score)}/100（等级：${h.grade}）。\n${raw}`)
           }}>🔍 Harness 五维自检</button>
         <button type="button" className="text-button" aria-label="启动Ultra Review三视角跨境评审"
           onClick={() => {
-            const raw = (draftText ?? '').trim() || '售价 $29.99 / 采购 ¥45，针对买家夜间冲奶痛点设计的恒温便携调奶器五点描述'
+            const raw = (draftText ?? '').trim() || '（当前未输入待评审方案或 Listing 文本，请补充后再评审）'
             const rev = evaluateUltraReviewTriad({ text: raw })
             onPickTemplate(`【Ultra Review 三视角跨境评审】当前裁决：${rev.verdict}（通过 ${String(rev.passedLenses)}/3 视角）。\n${raw}`)
           }}>⚖️ Ultra Review 评审</button>

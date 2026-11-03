@@ -867,7 +867,7 @@ export function distillCrossBorderMemoryDream(input: { readonly text: string }):
   return {
     cardCount: rows.length,
     dreamSummaryMarkdown: [
-      '【Dreams 记忆睡眠整合与知识卡片提炼】已从当前上下文去重、消解冲突并沉淀 3 张持久化知识卡片：',
+      '【Dreams 记忆睡眠整合与知识卡片提炼】已从当前上下文去重、消解冲突并提炼 3 张可复用跨境知识卡片（可在知识中心点击「+沉淀卡片」写入 0600 notebook.json）：',
       ...rows.map((r) => `- **${r[0]}（${r[1]} · ${r[2]}）**：${r[3]}`),
     ].join('\n'),
     tableColumns: ['知识卡片 ID', '卡片主题', '生效作用域', '蒸馏沉淀规则（Deduplicated Rule）'],

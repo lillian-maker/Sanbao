@@ -673,3 +673,10 @@ export function isHostEvent(message: unknown): message is HostEvent {
       return false
   }
 }
+
+/** Bin name carried into every harness diagnostic this shell emits. */
+export const SHELL_LABEL = 'sage shell'
+/** Composition root the seed ships; boot mounts it and nothing else. */
+export const ROOT_CONFIG_FILENAME = 'cordis.yml'
+/** Root-config content the host rewrites at every boot; the seed ships the same bytes as the initial copy. */
+export const ROOT_CONFIG_CONTENT = '# sage-shell composition root; the seed ships this file, the host rewrites it at every boot.\n[]\n'

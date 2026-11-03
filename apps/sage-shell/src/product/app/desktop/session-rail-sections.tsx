@@ -21,7 +21,7 @@ import {
  *  Opening/closing the output never touches the run, and nothing here writes. */
 export function TerminalSection({ terminal, onRead }: {
   readonly terminal: DesktopTerminal
-  readonly onRead?: (terminalId: string) => Promise<DesktopTerminalRead>
+  readonly onRead?: (terminalId: string, range?: { readonly offset?: number; readonly lines?: number }) => Promise<DesktopTerminalRead>
 }): ReactNode {
   const [openedId, setOpenedId] = useState<string | null>(null)
   // Review fix: the page carries the terminal it belongs to — a late response for terminal A can
@@ -74,6 +74,17 @@ export function TerminalSection({ terminal, onRead }: {
             ? <>
               <pre className="terminal-output">{page.read.text}</pre>
               <p className="control-note" role="status">只读运行观察（第 {page.read.lineBegin}–{page.read.lineEnd} 行 / 共 {page.read.totalLines} 行）{page.read.truncated ? '——本页有截断标注' : ''}</p>
+              {page.read.truncated && onRead !== undefined
+                ? <button type="button" className="text-button" aria-label="读取下一段终端输出"
+                  onClick={() => {
+                    const seq = ++requestSeq.current
+                    const tid = page.terminalId
+                    const nextOffset = page.read.state === 'read' ? page.read.lineEnd : 0
+                    void onRead(tid, { offset: nextOffset, lines: 200 }).then((result) => {
+                      if (requestSeq.current === seq) setPage({ terminalId: tid, read: result })
+                    })
+                  }}>读取下一段输出</button>
+                : null}
             </>
             : <p className="control-note" role="status">输出未受理（{page.read.code}）。</p>
           : null}

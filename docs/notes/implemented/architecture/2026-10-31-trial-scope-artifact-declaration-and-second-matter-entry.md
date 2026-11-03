@@ -152,6 +152,9 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D47（2026-11-03，Wave 47～50 发布前自我革命闭环：Truth Gate 负向控制、`commerce-session-bridge.ts` 高内聚解耦与工具表 `0600` 跨重启落盘、状态权威对齐与交互收口）**：完成 Wave 47～50 全量收口与第 25 条行为级守卫。
 
+
+- **D48（2026-11-03，Wave 51～54 增量自我革命闭环：拔除自评作弊 fallback、唤醒知识库 `notebook.json` 卡片正文注入、斩断 `host/composition` 跨进程耦合与 `desktop-bundle.js` 瘦身 60%）**：完成 Wave 51～54 全量增量收口。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

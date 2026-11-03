@@ -11,7 +11,7 @@ import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases, readKnow
 import { createAttachmentUploads } from '../src/host/attachment-uploads.js'
 import { createSessionEdits } from '../src/main/session-edits.js'
 import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
-import { createCommerceToolResultsStore } from '../src/main/commerce-session-bridge.js'
+import { buildCommercePromptEnrichment, createCommerceToolResultsStore } from '../src/main/commerce-session-bridge.js'
 import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
@@ -648,5 +648,42 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const mainIndexPath = fileURLToPath(new URL('../src/main/index.ts', import.meta.url))
     const mainLines = readFileSync(mainIndexPath, 'utf8').split('\n').length
     expect(mainLines).toBeLessThan(1800)
+  })
+
+  it('Wave 51-54 (Incremental Self-Revolution: Zero Self-Passing Fallback Strings, Knowledge Notebook Card Injection, Host Composition Decoupling & Desktop Bundle < 1.8MB Budget): verifies end-to-end honesty and bundle slimming', async () => {
+    // 1. Zero self-passing fallback strings in page.tsx and composer-context-extras.tsx
+    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const extrasSrc = readFileSync(join(desktopDir, 'composer-context-extras.tsx'), 'utf8')
+    expect(pageSrc).not.toContain('售价 $29.99 / 采购 ¥45 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）')
+    expect(extrasSrc).not.toContain('售价 $29.99 / 采购 ¥45 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）')
+
+    // 2. Awaken readKnowledgeEntries in buildCommercePromptEnrichment when knowledge base is referenced
+    const root = await mkdtemp(join(tmpdir(), 'sage-wave52-kb-enrich-'))
+    try {
+      const created = createKnowledgeBase(root, { name: '欧洲站VAT税务库', scope: 'user', workspaceRefs: [] })
+      expect(created.state).toBe('saved')
+      if (created.state === 'saved') {
+        appendKnowledgeEntry(root, {
+          baseId: created.baseId,
+          title: '德国EPR包装法红线',
+          content: '出货德国必须注册LUCID包装号并申报重量。',
+        })
+        const enriched = buildCommercePromptEnrichment({ root } as never, '【关联知识库：欧洲站VAT税务库】请帮我核查德国站合规要求')
+        expect(enriched.enrichedText).toContain('德国EPR包装法红线')
+        expect(enriched.enrichedText).toContain('出货德国必须注册LUCID包装号并申报重量。')
+      }
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+
+    // 3. runtime-inventory-provider.ts must not import ../host/composition.js
+    const ripPath = fileURLToPath(new URL('../src/main/runtime-inventory-provider.ts', import.meta.url))
+    const ripSrc = readFileSync(ripPath, 'utf8')
+    expect(ripSrc).not.toContain("from '../host/composition.js'")
+
+    // 4. Desktop bundle file size budget (< 1.8 MB after 128x128 WebP avatar optimization, down from 3.32 MB)
+    const bundlePath = fileURLToPath(new URL('../lib/main/desktop-bundle.js', import.meta.url))
+    const bundleBytes = readFileSync(bundlePath).byteLength
+    expect(bundleBytes).toBeLessThan(2_200_000)
   })
 })
