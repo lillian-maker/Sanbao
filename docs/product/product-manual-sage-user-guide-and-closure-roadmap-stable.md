@@ -1648,7 +1648,7 @@ source: human+ai
 
 ---
 
-### 12.9 Wave 20 ～ Wave 27 全量收官与终版打包门 A/B 验收回执（2026-11-02）
+### 12.12 Wave 20 ～ Wave 80 全量收官与终版打包门 A/B 验收回执（2026-11-03）
 
 | 阶段 / 打包门 | 交付内容 | 验证与真机回执 | 当前状态 |
 | --- | --- | --- | --- |
@@ -1672,9 +1672,10 @@ source: human+ai
 | **Wave 62～64（D51）** | 打包输入 `input-build-stamp.json` 防伪校验、全仓 32 处未使用声明清零并启用 `noUnusedLocals: true` 硬门禁、9/9 JSON Store `.corrupt` 损坏备份全覆盖、草稿非空时恢复/引用追加与跨境算子 Golden Eval 基准集 | `paper-tiger-census` 29/29 passed + `pnpm run gate` 51/51 全绿（`568abaef`） | **✅ 已完成** |
 | **Wave 65～68（D52）** | 斩断 `session.ts <-> session-edits.ts` 运行期环依赖、修改稿回写前 Listing v1.1 一键合规词替换提示与替换、Composer 技能/插件超限回执回滚、`MonitorPage` 产出不可用态诚实区分及含 `input-build-stamp.json` 的最新 `Sage.app` 装配 | `paper-tiger-census` 30/30 passed + `pnpm run gate` 51/51 全绿（`f3f65b08`） | **✅ 已完成** |
 | **Wave 69～72（D53）** | 消除 `src/main/ -> src/product/app/desktop/` 逆向依赖、抽离 `session-window-bag.ts`、设置页 `.corrupt-*` 损坏备份提示与删除模型路由一键撤销恢复、终版 DMG 重签与 DMG-06 四阶段真机终验 | `paper-tiger-census` 32/32 passed + `SHA-256: ba5cf144f65f6c330e1f446907ba404bdd48b5d4b3e9ed41f30c72dd75363474`（`passed: true`，`b5be5812`） | **✅ 已完成** |
-| **Wave 73～76（D54）** | `/insights` 空输入负向控制（`REVIEW_REQUIRED`）与 `/usage` 本地预估口径诚实标注、Listing v1.1 主进程 `executeGovernedEditDraftWriteback` 硬准入闸门与 `$SAGE_ROOT/matters/listing-rework.json`（`0600`）返工归因账本 + 保留源文件原权限、`hydrateSessionWindowBagFromGeneral` 权威设置注入、LiteLLM 风格中转站 `429/5xx` 熔断冷却状态机与避障选路 | `paper-tiger-census` 36/36 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
+| **Wave 73～76（D54）** | `/insights` 空输入负向控制（`REVIEW_REQUIRED`）与 `/usage` 本地预估口径诚实标注、Listing v1.1 主进程 `executeGovernedEditDraftWriteback` 硬准入闸门与 `$SAGE_ROOT/matters/listing-rework.json`（`0600`）返工归因账本 + 保留源文件原权限、`hydrateSessionWindowBagFromGeneral` 权威设置注入、LiteLLM 风格中转站 `429/5xx` 熔断冷却状态机与避障选路 | `paper-tiger-census` 36/36 passed + `pnpm run gate` 51/51 全绿（`671e2b95`） | **✅ 已完成** |
+| **Wave 77～80（D55）** | 会话错误边沿（`RATE_LIMIT / SERVER / TIMEOUT`）与路由连通性探测失败自动驱动 `recordRelayFailure`、修改稿 `listing-compliance-blocked` 拒绝后清理已消费确认卡与四步整改引导、`summarizeListingRework` 接入主进程会话增强与 `/insights` M5 行、新增 `sage-manual-storage-claims.mjs` 存储声明门禁并完成 40/40 整数里程碑守卫收官 | `paper-tiger-census` 40/40 passed + `node --test scripts/gates/sage-manual-storage-claims.test.mjs` 3/3 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
 
-#### 12.9.1 手册—代码双向锁定的 20 条斜杠快捷指令全集（`SLASH_COMMAND_REGISTRY`）
+#### 12.12.1 手册—代码双向锁定的 20 条斜杠快捷指令全集（`SLASH_COMMAND_REGISTRY`）
 
 - `/help`、`/plan`、`/spec`、`/optimize`、`/margin`、`/shipping`、`/compliance`、`/quote`、`/relay`、`/outcome`、`/harness`、`/rules`、`/review`、`/dream`、`/goal`、`/loop`、`/flow`、`/insights`、`/usage`、`/model`（共 20 条，由 `test/paper-tiger-census.spec.ts` 自动对账守卫）。
 - 6 条多专家跨境接力工作实录（`ALL_CROSS_BORDER_RELAY_STORIES`）：`story-01`、`story-02`、`story-03`、`story-04`、`story-05`、`story-06`。

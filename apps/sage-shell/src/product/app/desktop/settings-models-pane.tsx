@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { buildMagpieExportLink, parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset } from './relay-hub-engine.js'
+import { buildMagpieExportLink, parseBatchModelInput, parseMagpieImportPayload, RELAY_HUB_PRESETS, type RelayHubPreset , recordRelayFailure } from './relay-hub-engine.js'
 
 import { Icon } from './icons.js'
 import {
@@ -529,8 +529,12 @@ export function ModelsPane({ credential, modelRoutes }: {
     setNotice(null)
     const outcome = await modelRoutes.testConnection(route)
     setTestingRoute(null)
-    if (outcome.kind === 'tested') await refresh()
-    else setNotice(`测试未能发起（${outcome.kind === 'refused' ? outcome.code : 'unreachable'}）。`)
+    if (outcome.kind === 'tested') {
+      if (outcome.test.state === 'failed') recordRelayFailure({ provider: route, status: 503 })
+      await refresh()
+    } else {
+      setNotice(`测试未能发起（${outcome.kind === 'refused' ? outcome.code : 'unreachable'}）。`)
+    }
   }
   const [lastDeletedRoute, setLastDeletedRoute] = useState<ModelRouteRead | null>(null)
   const removeRoute = async (route: string, snapshotRow?: ModelRouteRead): Promise<void> => {

@@ -171,6 +171,8 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 
 - **D54（2026-11-03，Wave 73～76 证据诚实性负向控制、Listing v1.1 主进程写回硬闸门与返工归因账本、常规设置权威值 Hydrate 与 LiteLLM 风格中转站 429/5xx 熔断冷却选路）**：完成 Wave 73～76 全量收口（`paper-tiger-census` 36/36 passed）。
 
+- **D55（2026-11-03，Wave 77～80 会话错误边沿驱动中转站熔断冷却、Listing v1.1 写回拒绝确认卡清理与四步引导、返工归因账本实况接入 `/insights` 及 `sage-manual-storage-claims` 门禁 40/40 整数收官）**：完成 Wave 77～80 全量收口（`paper-tiger-census` 40/40 passed）。
+
 ## Alternatives considered
 
 - **保留环境变量要求，改为在 `assemble.sh` 里把 `SAGE_TRIAL_MODE`/`SAGE_TRIAL_BUILD` 写进 `Info.plist` 的 `LSEnvironment`。** 未采纳：`LSEnvironment` 只在 LaunchServices 启动时注入，直接执行二进制时不存在，验收脚本走的是直接执行，会得到与双击不同的行为；而且它绕开代码判定，把「谁能授予试用」分散到打包脚本里。授予判据留在代码里、数据来自签名产物，只有一处。

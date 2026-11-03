@@ -23,8 +23,9 @@ import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
-import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY } from '../src/product/app/desktop/overseas-commerce-engine.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../src/product/app/desktop/overseas-commerce-engine.js'
 import { buildMagpieExportLink, classifyModelTier, clearRelayCooldowns, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, isRelayInCooldown, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, recordRelayFailure, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/app/desktop/relay-hub-engine.js'
+import { writebackRefusalNote } from '../src/product/app/desktop/edit-drafts-view.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 import { hydrateSessionWindowBagFromGeneral, readGeneralToggle, writeLocalJsonMap } from '../src/product/app/desktop/session-window-bag.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
@@ -1053,5 +1054,70 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const picked = pickSmartTierSelection(groups, 'deep', 'relay-vod', (p) => isRelayInCooldown(p, undefined, 50_000))
     expect(picked?.provider).toBe('relay-lute')
     clearRelayCooldowns()
+  })
+
+  it('Wave 77 (Live Session Turn Error Edge & Route Connectivity Test Failure Feed into Relay Cooldown): verifies production callers of recordRelayFailure', () => {
+    const svSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    expect(svSrc).toContain('recordRelayFailure({ provider: r.provider, status })')
+    expect(svSrc).toContain("replyError.code === 'RATE_LIMIT'")
+    const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
+    expect(smpSrc).toContain("if (outcome.test.state === 'failed') recordRelayFailure({ provider: route, status: 503 })")
+  })
+
+  it('Wave 78 (Listing v1.1 Writeback Refusal Card Cleanup & 4-Step Remediation Guidance): clears consumed card and explains remediation order', () => {
+    const edvSrc = readFileSync(join(desktopDir, 'edit-drafts-view.tsx'), 'utf8')
+    expect(edvSrc).toContain('setCard(null)')
+    expect(edvSrc).toContain('setNote(writebackRefusalNote(outcome.code))')
+    const note = writebackRefusalNote('listing-compliance-blocked')
+    expect(note).toContain('① 🛠️ 一键替换为合规词')
+    expect(note).toContain('② 保存修改稿')
+    expect(note).toContain('③ 准备回写')
+    expect(note).toContain('④ 确认回写')
+    expect(writebackRefusalNote('source-unreadable')).toContain('回写被拒绝（source-unreadable）')
+  })
+
+  it('Wave 79 (Live Rework Attribution Summary Wired into Session Enrichment & /insights M5 Row): aggregates blocked/approved counts without leaking file paths', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-rework-enrich-'))
+    cleanups.push(() => rm(root, { recursive: true, force: true }))
+    const paths = resolveSagePaths({ env: { SAGE_ROOT: root }, home: root })
+    ensureSageDirectoriesSync(paths)
+    const targetFile = join(root, 'draft.md')
+    writeFileSync(targetFile, 'Clean', { mode: 0o644 })
+
+    await executeGovernedEditDraftWriteback(paths, {
+      matterRef: 'm-1',
+      path: 'secret/draft.md',
+      absolutePath: targetFile,
+      targetVersion: 'v1',
+      proposedText: 'FDA approved Velcro',
+    })
+    await executeGovernedEditDraftWriteback(paths, {
+      matterRef: 'm-1',
+      path: 'secret/draft.md',
+      absolutePath: targetFile,
+      targetVersion: 'v1',
+      proposedText: '304 Stainless steel mug',
+    })
+
+    const summary = summarizeListingRework(readListingReworkLedger(paths))
+    expect(summary.total).toBe(2)
+    expect(summary.blocked).toBe(1)
+    expect(summary.approved).toBe(1)
+    expect(summary.blockedRatePercent).toBe(50)
+
+    const enriched = buildCommercePromptEnrichment(paths, '【Insights 六维效能与安全审计看板】Q4 审计')
+    expect(enriched.enrichedText).toContain('累计写回审计 2 次（拦截高危 1 次 / 合规放行 1 次，前置拦截率 50%）')
+    expect(enriched.enrichedText).not.toContain('secret/draft.md')
+    const insightsDecl = enriched.declarations.find((d) => d.tool === 'sage.commerce.team_insights') as { readonly rows: readonly (readonly string[])[] } | undefined
+    expect(JSON.stringify(insightsDecl?.rows)).toContain('拦截 1 / 放行 1 · 拦截率 50%')
+  })
+
+  it('Wave 80 (40th Milestone Guard — Manual Storage Claims Gate & Closure Receipt Sync): verifies sage-manual-storage-claims gate and 40/40 closure', () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const gateScript = readFileSync(join(repoRoot, 'scripts/gates/sage-manual-storage-claims.mjs'), 'utf8')
+    expect(gateScript).toContain('export function checkManualStorageClaims')
+    const manualText = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md'), 'utf8')
+    expect(manualText).toContain('### 12.12 Wave 20 ～ Wave 80 全量收官与终版打包门 A/B 验收回执（2026-11-03）')
+    expect(manualText).toContain('Wave 77～80（D55）')
   })
 })

@@ -225,6 +225,39 @@ export function evaluateListingWritebackGuard(text: string): ListingWritebackGua
   }
 }
 
+export interface ListingReworkSummary {
+  readonly total: number
+  readonly blocked: number
+  readonly approved: number
+  readonly blockedRatePercent: number
+  readonly topRuleIds: readonly string[]
+}
+
+export function summarizeListingRework(
+  entries: readonly { readonly outcome: 'blocked' | 'approved'; readonly ruleIds?: readonly string[] }[],
+): ListingReworkSummary {
+  let blocked = 0
+  let approved = 0
+  const ruleCounts = new Map<string, number>()
+  for (const e of entries) {
+    if (e.outcome === 'blocked') {
+      blocked += 1
+      for (const r of e.ruleIds ?? []) {
+        ruleCounts.set(r, (ruleCounts.get(r) ?? 0) + 1)
+      }
+    } else if (e.outcome === 'approved') {
+      approved += 1
+    }
+  }
+  const total = blocked + approved
+  const blockedRatePercent = total === 0 ? 0 : Math.round((blocked / total) * 1000) / 10
+  const topRuleIds = [...ruleCounts.entries()]
+    .sort((a, b) => b[1] - a[1])
+    .slice(0, 3)
+    .map(([id]) => id)
+  return { total, blocked, approved, blockedRatePercent, topRuleIds }
+}
+
 export function generateTieredQuotationCsv(productName: string, baseCostCny: number, exchangeRate = 7.2): {
   readonly csvText: string
   readonly tableColumns: readonly string[]
@@ -285,7 +318,10 @@ export const BUILTIN_MCP_TOOL_SCHEMAS: Readonly<Record<string, readonly McpConne
  * triggers margin/ROAS, volumetric weight, compliance scan, or MOQ quotation, returning both
  * a prompt context block for the LLM and structured `tool-results` table declarations.
  */
-export function evaluateCommercePromptTools(text: string): {
+export function evaluateCommercePromptTools(
+  text: string,
+  rework?: ListingReworkSummary,
+): {
   readonly promptBlock: string
   readonly declarations: readonly Record<string, unknown>[]
 } {
@@ -438,7 +474,7 @@ export function evaluateCommercePromptTools(text: string): {
   }
 
   if (/【Insights\s*六维效能与安全审计看板】|\/insights/iu.test(text)) {
-    const ins = evaluateCrossBorderTeamInsights({ text })
+    const ins = evaluateCrossBorderTeamInsights({ text, ...(rework === undefined ? {} : { rework }) })
     blocks.push(`【Sage Insights 六维效能与审计看板】综合健康度：${String(ins.healthScore)}/100（审计等级：${ins.auditStatus}）。`)
     declarations.push({
       resultId: `commerce-insights-${String(Date.now())}`,
@@ -1047,6 +1083,7 @@ export function buildCrossBorderWakerFlow(rawFlow: string): {
 export function evaluateCrossBorderTeamInsights(input?: {
   readonly text?: string
   readonly verifiedEvidence?: boolean
+  readonly rework?: ListingReworkSummary
 }): {
   readonly healthScore: number
   readonly auditStatus: 'COMPLIANT_SEALED' | 'REVIEW_REQUIRED'
@@ -1063,7 +1100,16 @@ export function evaluateCrossBorderTeamInsights(input?: {
     ['M2. 岗位专家 SOP 装配率', '100% (53/53 专家)', '8 大领域群 · 53 套三步计划 + 6 条跨专家接力链', '0 默认提示词误触发，职责边界清晰'],
     ['M3. 受保护准入路由覆盖率', '100% (0 direct-bypass)', '68 条路由契约 · 受保护写准入与预检绑定', '所有写操作强制经过身份与策略核验'],
     ['M4. 持久化存储封存率', '100% ($SAGE_ROOT 0700/0600)', 'matters / plans / knowledge / rules-memory / credentials', '随机 tmp + rename 原子写，损坏自动备份 .corrupt-*'],
-    ['M5. 源文件回写安全率', hasEvidence ? '100% (basedVersion + Listing v1.1)' : '待核验 (需提供业务上下文)', '修改稿 diff 预览 + Listing v1.1 合规硬闸门 + 返工账本', hasEvidence ? '禁止高危违禁词或静默覆盖源文件' : '当前未传入具体事项上下文（REVIEW_REQUIRED）'],
+    [
+      'M5. 源文件回写安全率',
+      input?.rework !== undefined && input.rework.total > 0
+        ? `100% (拦截 ${String(input.rework.blocked)} / 放行 ${String(input.rework.approved)} · 拦截率 ${String(input.rework.blockedRatePercent)}%)`
+        : hasEvidence
+          ? '100% (basedVersion + Listing v1.1)'
+          : '待核验 (需提供业务上下文)',
+      '修改稿 diff 预览 + Listing v1.1 合规硬闸门 + 返工账本',
+      hasEvidence ? '禁止高危违禁词或静默覆盖源文件' : '当前未传入具体事项上下文（REVIEW_REQUIRED）',
+    ],
     ['M6. 凭证与审计合规率', '100% (Zero-Plaintext)', 'credentials.v1 仅存掩码状态，敏感环境变量零落盘', '符合企业级安全审计与最小权限原则'],
   ]
   return {

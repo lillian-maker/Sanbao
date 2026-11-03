@@ -111,7 +111,8 @@ export function EditDraftsSection({ slot, onChanged }: {
       } else if (outcome.kind === 'unknown') {
         setNote('回写结果未知（网络或超时）——请先重新读取核对源文件。')
       } else {
-        setNote(`回写被拒绝（${outcome.code}）——未改动共享文件。`)
+        setCard(null)
+        setNote(writebackRefusalNote(outcome.code))
       }
     } finally { setBusy(null) }
   }
@@ -236,4 +237,11 @@ export function EditDraftsSection({ slot, onChanged }: {
 
     {note !== '' ? <p className="workspace-note" role="status">{note}</p> : null}
   </section>
+}
+
+export function writebackRefusalNote(code: string): string {
+  if (code === 'listing-compliance-blocked') {
+    return '回写已被 Listing v1.1 合规硬闸门拦截（未改动源文件，已记入返工归因账本）：请依次点击 ① 🛠️ 一键替换为合规词 → ② 保存修改稿 → ③ 准备回写 → ④ 确认回写。'
+  }
+  return `回写被拒绝（${code}）——未改动共享文件。`
 }

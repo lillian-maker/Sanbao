@@ -7,5 +7,6 @@ export {
   BUILTIN_MCP_TOOL_SCHEMAS,
   evaluateCommercePromptTools,
   evaluateListingWritebackGuard,
+  summarizeListingRework,
 } from './desktop/overseas-commerce-engine.js'
 export { redactOutboundSecrets } from './desktop/relay-hub-engine.js'

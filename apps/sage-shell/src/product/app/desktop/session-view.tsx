@@ -26,6 +26,7 @@ import {
 import { createDesktopSideChat } from './side-chats.js'
 import { explainTurnFailure, rawTurnFailureLine } from '../turn-failure.js'
 import { submitDesktopFeedback, verifyDesktopFeedback } from './governance.js'
+import { recordRelayFailure } from './relay-hub-engine.js'
 import { readGeneralToggle } from './settings-view.js'
 
 export interface DesktopSessionViewProps {
@@ -938,6 +939,28 @@ export function DesktopSessionView({
   const [feedbackRequestId, setFeedbackRequestId] = useState<string | null>(null)
   const [anchorOpen, setAnchorOpen] = useState(false)
   const [anchorPreviewOutcome, setAnchorPreviewOutcome] = useState<DesktopAnchorOutcome | null>(anchors)
+  const previousTurnEnd = useRef(lastTurnEnd)
+  useEffect(() => {
+    const prev = previousTurnEnd.current
+    previousTurnEnd.current = lastTurnEnd
+    if (prev === 'error' || lastTurnEnd !== 'error' || replyError === undefined) return
+    const status = replyError.code === 'RATE_LIMIT'
+      ? 429
+      : replyError.code === 'SERVER'
+        ? 503
+        : replyError.code === 'TIMEOUT' || replyError.code === 'TRANSPORT'
+          ? 'timeout'
+          : null
+    if (status === null) return
+    const retries = modelQueue?.retries ?? []
+    for (let i = retries.length - 1; i >= 0; i -= 1) {
+      const r = retries[i]
+      if (r !== undefined && r.failureCode === replyError.code && r.provider.trim() !== '') {
+        recordRelayFailure({ provider: r.provider, status })
+        break
+      }
+    }
+  }, [lastTurnEnd, replyError, modelQueue])
   const [anchorLocated, setAnchorLocated] = useState<DesktopAnchorLocateOutcome | null>(null)
   useEffect(() => {
     if (anchors !== null) setAnchorPreviewOutcome(anchors)

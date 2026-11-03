@@ -20,6 +20,7 @@ import {
   SKILL_SOP_BRIEFS,
   evaluateCommercePromptTools,
   evaluateListingWritebackGuard,
+  summarizeListingRework,
   redactOutboundSecrets,
 } from '../product/app/commerce-runtime-contracts.js'
 
@@ -96,8 +97,13 @@ export function buildCommercePromptEnrichment(paths: SagePaths, rawCombinedText:
   const expertLine = expertMatch !== undefined
     ? [`【岗位专家 Preset：${expertMatch[1].presetId} · 核心技能组：${expertMatch[1].coreSkills.slice(0, 4).join('、')}】`]
     : []
-  const commerceEval = evaluateCommercePromptTools(combined)
-  const commerceLines = commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : []
+  const reworkEntries = readListingReworkLedger(paths)
+  const reworkSummary = reworkEntries.length > 0 ? summarizeListingRework(reworkEntries) : undefined
+  const commerceEval = evaluateCommercePromptTools(combined, reworkSummary)
+  const reworkLine = reworkSummary !== undefined
+    ? [`【Listing v1.1 返工归因账本实况：累计写回审计 ${String(reworkSummary.total)} 次（拦截高危 ${String(reworkSummary.blocked)} 次 / 合规放行 ${String(reworkSummary.approved)} 次，前置拦截率 ${String(reworkSummary.blockedRatePercent)}%）】`]
+    : []
+  const commerceLines = [...reworkLine, ...(commerceEval.promptBlock !== '' ? [commerceEval.promptBlock] : [])]
   const kbLines: string[] = []
   if (combined.includes('【关联知识库：')) {
     const kbRead = readKnowledgeBases(paths.root)
