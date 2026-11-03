@@ -1,5 +1,4 @@
 import { parseSessionEditRecord, type DesktopSessionEditRecord } from './session-edits.js'
-import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 import type { DesktopMatterList } from './client.js'
 
 export interface DesktopSessionContext {

@@ -13,7 +13,14 @@
     "sourceMap": true,
     "skipLibCheck": true,
     "jsx": "react-jsx",
-    "types": ["node"]
+    "types": [
+      "node"
+    ],
+    "noUnusedLocals": true
   },
-  "include": ["src/**/*.ts", "src/**/*.tsx", "src/**/*.cts"]
+  "include": [
+    "src/**/*.ts",
+    "src/**/*.tsx",
+    "src/**/*.cts"
+  ]
 }

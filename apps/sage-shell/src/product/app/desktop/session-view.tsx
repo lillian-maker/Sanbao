@@ -23,13 +23,7 @@ import {
   type DesktopSessionEditRecord,
   type DesktopSessionEditVersion,
 } from './session-edits.js'
-import {
-  createDesktopSideChat,
-  readDesktopSideChat,
-  returnDesktopSideChat,
-  sendDesktopSideChat,
-  type DesktopSideChatMessage,
-} from './side-chats.js'
+import { createDesktopSideChat } from './side-chats.js'
 import { explainTurnFailure, rawTurnFailureLine } from '../turn-failure.js'
 import { submitDesktopFeedback, verifyDesktopFeedback } from './governance.js'
 import { readGeneralToggle } from './settings-view.js'
@@ -95,7 +89,7 @@ export interface DesktopSessionViewProps {
   /** Main owns the one external-link path and its scheme allowlist; links are buttons. */
   readonly onOpenExternal?: (url: string) => void
   /** QDR.M01.reply.actions: suggestion chips fill the composer draft without overwriting existing text. */
-  readonly onSuggest?: (text: string) => void
+  readonly onSuggest?: (text: string, forceAppend?: boolean) => void
 }
 
 function formatDuration(ms: number): string {
@@ -624,7 +618,7 @@ function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal, onSuggest 
   readonly field: DesktopToolResultField
   readonly onArtifactOpen?: (artifactId: string) => void
   readonly onOpenExternal?: (url: string) => void
-  readonly onSuggest?: (text: string) => void
+  readonly onSuggest?: (text: string, forceAppend?: boolean) => void
 }): ReactNode {
   if (field.kind === 'text') return <pre className="tool-result-text">{field.text}</pre>
   if (field.kind === 'key-values') return <div className="tool-result-kvs">
@@ -646,12 +640,12 @@ function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal, onSuggest 
           <button type="button" className="text-button" aria-label="将表格带入输入框"
             onClick={() => {
               const csv = [field.columns.join(','), ...field.rows.map((r) => r.join(','))].join('\n')
-              onSuggest(`请基于以下工具核算结果表给出可执行优化方案：\n${csv}`)
+              onSuggest(`请基于以下工具核算结果表给出可执行优化方案：\n${csv}`, true)
             }}>带入输入框</button>
           <button type="button" className="text-button" aria-label="将表格提炼为知识卡"
             onClick={() => {
               const summary = field.rows.map((r) => r.join(':')).join('；').slice(0, 120)
-              onSuggest(`/dream ${summary}`)
+              onSuggest(`/dream ${summary}`, true)
             }}>提炼知识卡</button>
         </>
         : null}
@@ -674,7 +668,7 @@ function ToolResultsSection({ toolResults, onArtifactOpen, onOpenExternal, onSug
   readonly toolResults: DesktopToolResults
   readonly onArtifactOpen?: (artifactId: string) => void
   readonly onOpenExternal?: (url: string) => void
-  readonly onSuggest?: (text: string) => void
+  readonly onSuggest?: (text: string, forceAppend?: boolean) => void
 }): ReactNode {
   if (toolResults.state !== 'read') {
     // An unavailable read is named with its reason — never rendered as "no results".
@@ -1075,7 +1069,7 @@ export function DesktopSessionView({
               <span className="turn-failure-raw">{turnFailureRaw(replyError)}</span>
               {lastUserPrompt !== null && onSuggest !== undefined
                 ? <button type="button" className="text-button" aria-label="恢复失败回合指令至输入框"
-                  onClick={() => onSuggest(lastUserPrompt)}>🔄 恢复失败指令至输入框</button>
+                  onClick={() => onSuggest(lastUserPrompt, true)}>🔄 恢复失败指令至输入框</button>
                 : null}
             </p>
             : null}
@@ -1161,13 +1155,13 @@ export function DesktopSessionView({
                             <button type="button" role="menuitem" aria-label="引用此回复追问" onClick={() => {
                               setReplyMenuOpen(false)
                               const quoteText = `> 引用回复：${message.text.slice(0, 120)}\n\n请基于上述结论补充确定性核算与可执行交付物：`
-                              if (onSuggest !== undefined) onSuggest(quoteText)
+                              if (onSuggest !== undefined) onSuggest(quoteText, true)
                               setReplyNote('已将该条回复作为引用上下文填入输入框。')
                             }}>引用此回复追问</button>
                             <button type="button" role="menuitem" aria-label="提炼回复为知识卡片" onClick={() => {
                               setReplyMenuOpen(false)
                               const dreamCmd = `/dream ${message.text.slice(0, 120)}`
-                              if (onSuggest !== undefined) onSuggest(dreamCmd)
+                              if (onSuggest !== undefined) onSuggest(dreamCmd, true)
                               setReplyNote('已将该条回复带入 /dream 记忆蒸馏草稿。')
                             }}>提炼为知识卡片</button>
                           </div>

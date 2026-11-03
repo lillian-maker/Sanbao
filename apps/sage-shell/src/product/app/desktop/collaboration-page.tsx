@@ -479,8 +479,6 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
   }
 
   const projects = readoutCollaboration?.state === 'read' ? readoutCollaboration.projects : []
-  const discussions = readoutCollaboration?.state === 'read' ? readoutCollaboration.discussions : []
-  const workItems = readoutCollaboration?.state === 'read' ? readoutCollaboration.workItems : []
   const issueCountOf = (projectId: string): number =>
     readoutCollaboration?.state === 'read'
       ? readoutCollaboration.issues.filter((row) => row.projectId === projectId).length

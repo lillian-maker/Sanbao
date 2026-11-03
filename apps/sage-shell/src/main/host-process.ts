@@ -7,7 +7,6 @@ import { Readable, Writable } from 'node:stream'
 import {
   HostResponseDecoder,
   BRIDGE_ENDPOINTS,
-  SHELL_HOST_PROTOCOL_VERSION,
   SHELL_PIPE_CHUNK_BYTES,
   SHELL_REQUEST_PIPE_FD,
   SHELL_RESPONSE_PIPE_FD,

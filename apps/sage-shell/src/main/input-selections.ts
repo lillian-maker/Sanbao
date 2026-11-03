@@ -83,7 +83,9 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
           }
         }
       }
-    } catch {}
+    } catch {
+      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${String(Date.now())}`) } catch {}
+    }
   }
   const persist = (): void => {
     if (deps.filePath === undefined) return

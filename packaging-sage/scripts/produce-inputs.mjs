@@ -23,6 +23,7 @@ import {
   packagingRoot,
   ownedPackagingRoots,
   safeOutputPath,
+  sha256File,
 } from './lib.mjs'
 import { removeMacosMetadata } from './macos-metadata.mjs'
 import { writeRuntimePackage } from './write-runtime-package.mjs'
@@ -687,6 +688,13 @@ async function produce() {
       '--forbid', work,
     ], { timeout: PROFILE_TREE_PHASE_TIMEOUT_MS })
     assertNotInterrupted()
+    const headCommit = execFileSync('git', ['-C', repoRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+    writeJsonAtomic(join(candidateRoot, 'input-build-stamp.json'), {
+      schemaVersion: 'sage.input-build-stamp.v1',
+      headCommit,
+      desktopBundleSha256: sha256File(join(appRuntime, 'lib', 'main', 'desktop-bundle.js')),
+      producedAt: new Date().toISOString(),
+    })
     replaceOutputBestEffort({
       work,
       candidateRoot,

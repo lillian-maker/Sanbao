@@ -609,7 +609,7 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
 }): ReactNode {
   const [tab, setTab] = useState<'自动化' | '模板' | '执行记录'>('自动化')
   const [scope, setScope] = useState<'全部' | '本地' | '云端'>('全部')
-  const [note, setNote] = useState('')
+  const [note] = useState('')
   const [creating, setCreating] = useState(false)
   const [localAutomations, setLocalAutomations] = useState<readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]>(() => cachedLocalAutomations)
   return <section className="automation-page" aria-label="自动化"

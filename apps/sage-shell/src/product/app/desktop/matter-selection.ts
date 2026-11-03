@@ -2,10 +2,6 @@ import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
 
 type SelectionOutcome = { readonly state: 'selected' } | { readonly state: 'refused'; readonly code: string }
 
-const REFUSAL_CODES = new Set([
-  'active-context-stale', 'active-context-denied', 'active-context-unavailable', 'invalid-context-selection',
-])
-
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
 }

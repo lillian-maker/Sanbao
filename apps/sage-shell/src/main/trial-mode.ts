@@ -10,7 +10,7 @@
  *   packaged + product.trialBuild     -> trial is active on the artifact's own declaration
  *   packaged, no trial marker         -> refuse to start when SAGE_TRIAL_MODE is set
  */
-import { closeSync, existsSync, lstatSync, openSync, readFileSync, renameSync, writeFileSync, writeSync, constants } from 'node:fs'
+import { closeSync, existsSync, lstatSync, openSync, readFileSync, renameSync, writeSync, constants } from 'node:fs'
 import { join } from 'node:path'
 
 import type { SagePaths } from '../profile/paths.js'

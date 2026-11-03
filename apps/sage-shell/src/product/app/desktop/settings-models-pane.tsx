@@ -25,7 +25,6 @@ import {
   OPENAI_COMPATIBLE_API_TYPES,
   PROVIDER_GROUPS,
   PROVIDER_NAMES,
-  providerForVariant,
   type ModelProviderId,
 } from './settings-models.js'
 

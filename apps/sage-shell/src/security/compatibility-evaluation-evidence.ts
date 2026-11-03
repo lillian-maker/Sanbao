@@ -163,7 +163,6 @@ const IDENTIFIER = /^[a-zA-Z0-9][a-zA-Z0-9._:-]{0,255}$/u
 const ISO_UTC_TIMESTAMP = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/u
 const MAX_REASON_LENGTH = 1_024
 const MAX_MATRIX_BYTES = 4_000_000
-const MAX_REVOCATIONS = 1_024
 const LIFECYCLE_STATES: readonly CompatibilityEvaluationEvidenceLifecycleStateV1[] = [
   'active',
   'retention-expired',
@@ -284,10 +283,6 @@ function exactRecord(
     snapshot.keys.some((key) => !allowed.has(key))
   ) return undefined
   return snapshot.values
-}
-
-function exactArray(value: unknown, maxLength: number): readonly unknown[] | undefined {
-  return Array.isArray(value) && value.length <= maxLength ? value : undefined
 }
 
 function exactString(value: unknown, pattern?: RegExp, maxLength = 256): string | undefined {

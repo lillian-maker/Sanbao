@@ -33,10 +33,6 @@ export interface SessionAnchorsDeps {
   readonly now: () => string
 }
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-}
-
 function previewOf(text: string | null, max: number): string | null {
   if (text === null) return null
   const trimmed = text.trim()

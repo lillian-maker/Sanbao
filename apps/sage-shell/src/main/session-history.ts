@@ -22,7 +22,6 @@ import { readRunList, readTargetRun } from './session-run-window.js'
 import { readSessionBindings } from './session-bindings.js'
 
 const PAGE_MESSAGES = 400
-const MAX_RUNS = 50
 const MAX_OUTPUT_CHARS = 2000
 const MAX_USER_CHARS = 300
 const MAX_USER_LINES = 4

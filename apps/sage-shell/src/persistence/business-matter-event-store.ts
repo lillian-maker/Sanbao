@@ -56,7 +56,6 @@ export const BUSINESS_MATTER_STORE_FILENAME = 'business-matter-v1.sqlite3'
 export const BUSINESS_MATTER_STORE_RELATIVE_DIRECTORY =
   join('data', 'business-matter')
 
-const MAX_SAFE_INTEGER = Number.MAX_SAFE_INTEGER
 const MAX_SQLITE_TIMEOUT_MS = 0x7fffffff
 const DIGEST_BYTES = 32
 const REQUEST_FINGERPRINT_DOMAIN =

@@ -15,7 +15,6 @@
  *   the rollback branch deliberately does NOT roll forward — the restored tree differs from the
  *   current signed template, so the normal upgrade path re-runs the identical transaction.
  */
-import { randomUUID } from 'node:crypto'
 import { createHash } from 'node:crypto'
 import { readdirSync, lstatSync } from 'node:fs'
 import { lstat, readFile, rename, rm } from 'node:fs/promises'

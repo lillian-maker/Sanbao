@@ -1472,7 +1472,6 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
   // (a whole-section merge would wipe sibling routes), and a connectivity test over the SAVED
   // route only — the renderer never supplies an endpoint here.
   if (endpoint === 'modelConfig/save' || endpoint === 'modelConfig/remove') {
-    const keys = endpoint === 'modelConfig/save' ? ['route', 'profile', 'expectedRevision'] : ['route', 'expectedRevision']
     const record = readRequestWithOptional(payload, endpoint === 'modelConfig/save' ? ['route', 'profile'] : ['route'], ['expectedRevision'])
     const route = record?.route
     const revision = record?.expectedRevision

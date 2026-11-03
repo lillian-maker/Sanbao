@@ -15,7 +15,7 @@ import { ModelSelector, selectionLabel } from './model-selector.js'
 import { DesktopSettingsView, readPreferredSendShortcut, readSessionWindowBag } from './settings-view.js'
 import { useDesktopSession, type DesktopReadState } from './session-controller.js'
 import { SUBMIT_GATE_LABEL, type DesktopClarificationAnswer, type DesktopSubmitGate } from './session.js'
-import type { DesktopArtifacts, DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
+import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
 import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSiteChip, ComposerSkillChip, SiteTemplatesPanel } from './composer-context-extras.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference, type DesktopFileCandidate } from './files.js'
@@ -1620,8 +1620,13 @@ export function DesktopPage({
     // measurement. Only the pages whose whole content is a device-local read pay for it.
     if (next === '协作' || next === '知识中心' || next === '站点') refreshNow()
   }
-  const suggest = (text: string) => {
-    if (draft.length > 0) { setNotice('草稿已保留；建议不会覆盖已有内容。'); return }
+  const suggest = (text: string, forceAppend = false) => {
+    if (draft.length > 0) {
+      if (!forceAppend) { setNotice('草稿已保留；建议不会覆盖已有内容。'); return }
+      changeDraft(text.startsWith('/') ? text : `${draft}\n\n${text}`)
+      setNotice('已将所选内容追加至当前草稿，尚未发送。')
+      return
+    }
     changeDraft(text)
     setNotice('建议已填入草稿，尚未发送。')
   }

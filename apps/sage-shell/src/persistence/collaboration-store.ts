@@ -61,8 +61,6 @@ export function collaborationIndexPath(root: string): string {
   return join(root, 'collaboration', 'index.json')
 }
 
-const emptyIndex = (): CollaborationIndex => ({ schema: COLLABORATION_SCHEMA, projects: [], issues: [], discussions: [], workItems: [] })
-
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === 'object' && value !== null && !Array.isArray(value)
 

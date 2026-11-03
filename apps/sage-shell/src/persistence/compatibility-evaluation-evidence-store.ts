@@ -13,7 +13,6 @@ import {
 import {
   canonicalizeCompatibilityMatrixRevocationSourceV2,
   parseCompatibilityMatrixRevocationSourceV2,
-  type CompatibilityMatrixRevocationSourceV2,
 } from '../security/compatibility-matrix-provider.js'
 
 export type CompatibilityEvaluationEvidencePersistenceFailureCodeV1 =

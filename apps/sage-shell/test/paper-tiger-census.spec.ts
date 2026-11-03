@@ -657,7 +657,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(mainLines).toBeLessThan(1800)
   })
 
-  it('Wave 51-54 (Incremental Self-Revolution: Zero Self-Passing Fallback Strings, Knowledge Notebook Card Injection, Host Composition Decoupling & Desktop Bundle < 1.8MB Budget): verifies end-to-end honesty and bundle slimming', async () => {
+  it('Wave 51-54 (Incremental Self-Revolution: Zero Self-Passing Fallback Strings, Knowledge Notebook Card Injection, Host Composition Decoupling & Desktop Bundle < 2.2MB Budget): verifies end-to-end honesty and bundle slimming', async () => {
     // 1. Zero self-passing fallback strings in page.tsx and composer-context-extras.tsx
     const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
     const extrasSrc = readFileSync(join(desktopDir, 'composer-context-extras.tsx'), 'utf8')
@@ -870,5 +870,59 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const matrixDoc = readFileSync(fileURLToPath(new URL('../../../docs/design-loop/ui-wiring-matrix.md', import.meta.url)), 'utf8')
     expect(matrixDoc).not.toContain('](../../vendor/dsh-desktop/')
     expect(matrixDoc).not.toContain('](../../vendor/sanbao-prototype/')
+  })
+
+  it('Wave 62-64 (Packaging Input Build Stamp, Zero Unused Locals Hard Gate, All-Store Corrupt Backup & Cross-Border Golden Eval Benchmark): verifies golden eval matrix and compiler/store invariants', () => {
+    // 1. Wave 62 (AUD-03): produce-inputs.mjs and validate-inputs.mjs enforce sage.input-build-stamp.v1
+    const produceSrc = readFileSync(fileURLToPath(new URL('../../../packaging-sage/scripts/produce-inputs.mjs', import.meta.url)), 'utf8')
+    const validateSrc = readFileSync(fileURLToPath(new URL('../../../packaging-sage/scripts/validate-inputs.mjs', import.meta.url)), 'utf8')
+    expect(produceSrc).toContain('sage.input-build-stamp.v1')
+    expect(validateSrc).toContain('input build stamp does not match app-runtime desktop-bundle.js')
+
+    // 2. Wave 63 (AUD-36 & AUD-12): tsconfig.json enforces noUnusedLocals: true, and all 8 JSON stores backup .corrupt files
+    const tsconfig = JSON.parse(readFileSync(fileURLToPath(new URL('../tsconfig.json', import.meta.url)), 'utf8'))
+    expect(tsconfig.compilerOptions.noUnusedLocals).toBe(true)
+    for (const storeFile of [
+      'plans.ts',
+      'action-items.ts',
+      'matter-groups.ts',
+      'matter-admin.ts',
+      'artifacts.ts',
+      'feedback.ts',
+      'session-edits.ts',
+      'input-selections.ts',
+      'commerce-session-bridge.ts',
+    ]) {
+      const src = readFileSync(fileURLToPath(new URL('../src/main/' + storeFile, import.meta.url)), 'utf8')
+      expect(src, storeFile + ' must backup corrupt JSON').toContain('.corrupt-')
+    }
+
+    // 3. Wave 64 (AUD-35 / REL-11): Golden Eval Benchmark across deterministic operators (boundary & negative cases)
+    // Case A: Negative margin (high sourcing cost) must yield negative grossMarginRate
+    const lossMargin = computeCrossBorderMargin({ priceUsd: 19.99, sourcingCostCny: 120, firstLegShippingCny: 35 })
+    expect(lossMargin.grossMarginRate).toBeLessThan(0)
+    expect(lossMargin.grossProfitBeforeAdsUsd).toBeLessThan(0)
+
+    // Case B: Volumetric vs Actual weight boundary
+    const bulky = computeVolumetricShipping({ lengthCm: 60, widthCm: 40, heightCm: 40, actualWeightKg: 2.0 })
+    expect(bulky.volumetricWeightKg).toBe(19.2)
+    expect(bulky.chargeableWeightKg).toBe(19.2)
+    expect(bulky.recommendation).toContain('泡重比达 9.6x')
+
+    const dense = computeVolumetricShipping({ lengthCm: 20, widthCm: 15, heightCm: 10, actualWeightKg: 5.0 })
+    expect(dense.volumetricWeightKg).toBe(0.6)
+    expect(dense.chargeableWeightKg).toBe(5.0)
+
+    // Case C: Compliance triad (HIGH FDA/Trademark vs MEDIUM promo vs PASS clean)
+    expect(scanListingCompliance('FDA approved Velcro strap').riskLevel).toBe('high')
+    expect(scanListingCompliance('Best Seller #1 Rated gift').riskLevel).toBe('medium')
+    expect(scanListingCompliance('304 Stainless steel insulated travel mug 500ml').riskLevel).toBe('pass')
+
+    // Case D: All 20 slash commands are handled in page.tsx expandSlashCommand
+    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    expect(SLASH_COMMAND_REGISTRY.length).toBe(20)
+    for (const spec of SLASH_COMMAND_REGISTRY) {
+      expect(pageSrc, 'Missing handler for ' + spec.command).toContain("'" + spec.command + "'")
+    }
   })
 })

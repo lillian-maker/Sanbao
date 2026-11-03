@@ -25,7 +25,7 @@
 import { existsSync, readFileSync, realpathSync, statSync } from 'node:fs'
 import { extname, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { BrowserWindow, ipcMain, protocol, session } from 'electron'
+import { BrowserWindow, ipcMain, session } from 'electron'
 
 export const SANBAO_SCHEME = 'sage-sanbao'
 /** 承载面只认这一个 host：sage-sanbao://app/…（与 dsh-app://app 同一形状）。 */

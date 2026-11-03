@@ -1,7 +1,7 @@
 /** Where the profile seed and the built host runtime land inside a materialized profile. */
 
 import { join, resolve } from 'node:path'
-import { HOST_DIR_NAME, PROFILE_LABEL, resolveSagePaths } from './paths.js'
+import { HOST_DIR_NAME, resolveSagePaths } from './paths.js'
 
 export { HOST_DIR_NAME, PROFILE_LABEL } from './paths.js'
 
