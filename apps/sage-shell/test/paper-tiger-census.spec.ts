@@ -23,7 +23,7 @@ import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
-import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, scanListingCompliance, SLASH_COMMAND_REGISTRY } from '../src/product/app/desktop/overseas-commerce-engine.js'
+import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY } from '../src/product/app/desktop/overseas-commerce-engine.js'
 import { buildMagpieExportLink, classifyModelTier, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/app/desktop/relay-hub-engine.js'
 import { parseSessionEditRecord } from '../src/product/app/desktop/session-edits.js'
 import { SAGE_DESKTOP_CSS } from '../src/product/app/desktop/styles.js'
@@ -924,5 +924,28 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     for (const spec of SLASH_COMMAND_REGISTRY) {
       expect(pageSrc, 'Missing handler for ' + spec.command).toContain("'" + spec.command + "'")
     }
+  })
+
+  it('Wave 65-68 (Zero Runtime Import Cycles in Desktop Layer, Listing v1.1 Pre-Writeback Sanitizer, Input-Selection Refusal Rollback & Honest Monitor Unavailable State): verifies 30th milestone invariants', () => {
+    // 1. Wave 65 (AUD-37): session-edits.ts no longer imports from ./session.js (zero runtime cycle between session.ts and session-edits.ts)
+    const seSrc = readFileSync(join(desktopDir, 'session-edits.ts'), 'utf8')
+    expect(seSrc).not.toContain("from './session.js'")
+
+    // 2. Wave 66 (Listing v1.1 Pre-Writeback Sanitizer & AUD-26 Refusal Rollback): sanitizeListingCompliance replaces high/medium risk terms into PASS
+    const dirtyListing = 'FDA approved antibacterial baby romper with Velcro strap and Best Seller badge'
+    expect(scanListingCompliance(dirtyListing).riskLevel).toBe('high')
+    const sanitized = sanitizeListingCompliance(dirtyListing)
+    expect(sanitized.replacedCount).toBeGreaterThanOrEqual(4)
+    expect(sanitized.afterRiskLevel).toBe('pass')
+
+    const edvSrc = readFileSync(join(desktopDir, 'edit-drafts-view.tsx'), 'utf8')
+    expect(edvSrc).toContain('aria-label="一键替换为合规词"')
+    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    expect(pageSrc).toContain('技能挂载未生效')
+    expect(pageSrc).toContain('插件挂载未生效')
+
+    // 3. Wave 67 (AUD-30): MonitorPage distinguishes artifacts.state === "unavailable" from empty cards
+    const mspSrc = readFileSync(join(desktopDir, 'monitor-and-search-pages.tsx'), 'utf8')
+    expect(mspSrc).toContain('产出读取不可用。')
   })
 })

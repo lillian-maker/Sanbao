@@ -1,5 +1,11 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import { isRecord, reference } from './session.js'
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+function reference(value: unknown): value is string {
+  return typeof value === 'string' && value.trim().length > 0 && value.length <= 256
+}
 
 const SESSION_EDITS_PATH = '/.sage/session/edits'
 const UNRECOGNISED = 'session-edits-result-unrecognised'

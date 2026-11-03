@@ -176,6 +176,29 @@ export function scanListingCompliance(text: string): ListingComplianceResult {
   }
 }
 
+export function sanitizeListingCompliance(text: string): {
+  readonly sanitizedText: string
+  readonly replacedCount: number
+  readonly afterRiskLevel: 'pass' | 'medium' | 'high'
+} {
+  let out = text
+  let count = 0
+  for (const rule of COMPLIANCE_RULES) {
+    const globalRe = new RegExp(rule.pattern.source, 'giu')
+    const next = out.replace(globalRe, () => {
+      count += 1
+      return rule.replacement
+    })
+    out = next
+  }
+  const after = scanListingCompliance(out)
+  return {
+    sanitizedText: out,
+    replacedCount: count,
+    afterRiskLevel: after.riskLevel,
+  }
+}
+
 export function generateTieredQuotationCsv(productName: string, baseCostCny: number, exchangeRate = 7.2): {
   readonly csvText: string
   readonly tableColumns: readonly string[]

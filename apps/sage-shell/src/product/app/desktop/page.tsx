@@ -1326,8 +1326,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
           {...(inputSelections === undefined ? {} : { inputSelections })}
           onPickMode={pickMode}
           onPickSite={() => { setSite(true); setTemplatesOpen(true); focusInput() }}
-          onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then(() => onRefreshState?.()) } }}
-          onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then(() => onRefreshState?.()) } }}
+          onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setSkill(null); setNotice(`技能挂载未生效（${res.code}）。`) } onRefreshState?.() }) } }}
+          onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setPlugin(null); setNotice(`插件挂载未生效（${res.code}）。`) } onRefreshState?.() }) } }}
           onInsertFileText={(fileName, fileText) => {
             const snippet = fileText.slice(0, 1200)
             const block = `【引用工作区文件 ${fileName}】\n${snippet}`

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import { scanListingCompliance } from './overseas-commerce-engine.js'
+import { sanitizeListingCompliance, scanListingCompliance } from './overseas-commerce-engine.js'
 
 import {
   prepareDesktopWriteback,
@@ -166,9 +166,18 @@ export function EditDraftsSection({ slot, onChanged }: {
             onChange={(event) => setDraftText((previous) => ({ ...previous, [selected.draftId]: event.target.value }))} />
         </label>
         {(() => {
-          const scan = scanListingCompliance(draftText[selected.draftId] ?? selected.proposedText)
+          const curText = draftText[selected.draftId] ?? selected.proposedText
+          const scan = scanListingCompliance(curText)
           return scan.riskLevel === 'high'
-            ? <p className="workspace-note" aria-label="修改稿合规红线预警">⚠️ 合规红线预警：{scan.summary}</p>
+            ? <div className="workspace-note" aria-label="修改稿合规红线预警">
+              <span>⚠️ 合规红线预警：{scan.summary}</span>
+              <button type="button" className="text-button" aria-label="一键替换为合规词"
+                onClick={() => {
+                  const cleaned = sanitizeListingCompliance(curText)
+                  setDraftText((prev) => ({ ...prev, [selected.draftId]: cleaned.sanitizedText }))
+                  setNote(`已执行 Listing v1.1 合规准入净化：替换 ${String(cleaned.replacedCount)} 处违规词，当前风险等级为 ${cleaned.afterRiskLevel.toUpperCase()}。`)
+                }}>🛠️ 一键替换为合规词</button>
+            </div>
             : null
         })()}
         <div className="edit-draft-actions">

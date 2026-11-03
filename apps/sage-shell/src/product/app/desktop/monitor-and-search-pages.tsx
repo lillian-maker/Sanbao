@@ -546,9 +546,11 @@ export function MonitorPage({ state, session, artifacts, plans, navigate, onPlan
         <TurnProcessFooter lastTurnEnd={session.lastTurnEnd} turnProcess={turnProcess ?? { durationMs: null, endedAt: null, iterations: null, fileWrites: [] }} />
         <div className="review-outputs">
           <strong>产出</strong>
-          {artifacts !== undefined && artifacts.cards.length > 0
-            ? <ul>{artifacts.cards.map((card) => <li key={card.artifactId}>{card.name}</li>)}</ul>
-            : <span>暂无观察到产出。</span>}
+          {artifacts !== undefined && artifacts.state === 'unavailable'
+            ? <span>产出读取不可用。</span>
+            : artifacts !== undefined && artifacts.cards.length > 0
+              ? <ul>{artifacts.cards.map((card) => <li key={card.artifactId}>{card.name}</li>)}</ul>
+              : <span>暂无观察到产出。</span>}
         </div>
         <div className="review-sources">
           <strong>来源</strong>

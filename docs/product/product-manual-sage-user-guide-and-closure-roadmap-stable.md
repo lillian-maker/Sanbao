@@ -1669,7 +1669,8 @@ source: human+ai
 | **Wave 51～54（D48）** | 增量自我革命收口：拔除 `page.tsx / composer-context-extras.tsx` 自评作弊 fallback 文案、唤醒 `readKnowledgeEntries` 将知识库 `notebook.json` 真实卡片正文注入会话、斩断 `runtime-inventory-provider -> host/composition` 跨层耦合、53 张专家头像无损重采样至 `128×128` WebP（`desktop-bundle.js` 从 `3.31 MB` 降至 `1.96 MB`，立减 `1.35 MB`）及终端分页 UI 按钮接线 | `paper-tiger-census` 26/26 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
 | **Wave 55～58（D49）** | 发布倒计时深度审计闭环：修复 `session-prompt-prepare.ts` 写入全部 4 个会话控制作用域（`session.prompt / approval / pending / queue`）解除审批与队列死锁、黄金路径 `外箱|箱规` 双表 100% 触发与缺参 `（含示例基准）` 诚实标注、补齐 `AGT-005`（53/53 专家技能包对齐）、`ensureSageDirectoriesSync` 自动修复 `0755 -> 0700` 数据根权限与 `NOTE:` 知识卡片真实正文写入 | `paper-tiger-census` 27/27 passed + `pnpm run gate` 51/51 全绿（`d28a2b4a`） | **✅ 已完成** |
 | **Wave 59～61（D50）** | 孤儿 `dispatchUnknown` Attempt 自愈、预检路由 `matterRef` 强绑定消除跨事项 TOCTOU 竞态、自动化草稿跨切页缓存、产物独立窗口顺序等待、断开 `host.fetch` 旧文档回退与 CI `vendor/` 链接可复现加固 | `paper-tiger-census` 28/28 passed + `pnpm run gate` 51/51 全绿（`f86e2b93`） | **✅ 已完成** |
-| **Wave 62～64（D51）** | 打包输入 `input-build-stamp.json` 防伪校验、全仓 32 处未使用声明清零并启用 `noUnusedLocals: true` 硬门禁、9/9 JSON Store `.corrupt` 损坏备份全覆盖、草稿非空时恢复/引用追加与跨境算子 Golden Eval 基准集 | `paper-tiger-census` 29/29 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
+| **Wave 62～64（D51）** | 打包输入 `input-build-stamp.json` 防伪校验、全仓 32 处未使用声明清零并启用 `noUnusedLocals: true` 硬门禁、9/9 JSON Store `.corrupt` 损坏备份全覆盖、草稿非空时恢复/引用追加与跨境算子 Golden Eval 基准集 | `paper-tiger-census` 29/29 passed + `pnpm run gate` 51/51 全绿（`568abaef`） | **✅ 已完成** |
+| **Wave 65～68（D52）** | 斩断 `session.ts <-> session-edits.ts` 运行期环依赖、修改稿回写前 Listing v1.1 一键合规词替换净化闸门、Composer 技能/插件超限回执回滚、`MonitorPage` 产出不可用态诚实区分及含 `input-build-stamp.json` 的最新 `Sage.app` 装配 | `paper-tiger-census` 30/30 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
 
 #### 12.9.1 手册—代码双向锁定的 20 条斜杠快捷指令全集（`SLASH_COMMAND_REGISTRY`）
 
