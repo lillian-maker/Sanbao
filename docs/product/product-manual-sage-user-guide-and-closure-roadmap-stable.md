@@ -83,13 +83,13 @@ source: human+ai
 | **站点** | 左栏第 7 项 | 读取 5 项内置高转化建站起步模板并一键带入会话；新建/托管在线站点服务未接通。 | `[部分]` |
 | **自动化** | 左栏第 8 项 | 新建自动化草稿（当前窗口保留）并一键带入会话立即执行；后台定时唤醒调度器未接通。 | `[结构]` |
 | **扩展** | 左栏第 9 项 | 读取本机四分类扩展声明（`cordis.local.patch.yml` 与 `extensions/*.json`）、浏览内置市场获取/移除候选、登记自定义 MCP 并注入工具描述。 | `[部分]` |
-| **运行模式（任务监控）** | 左栏底部 | 四轴运行监控、编写/接受计划、准备步骤确认卡并派发步骤执行、`lastStepRun` 追踪、工作区运行日志分页读取、本轮回顾。 | `[可用]` |
+| **运行模式（任务监控）** | Composer 底部状态芯片 | 四轴运行监控、编写/接受计划、准备步骤确认卡并派发步骤执行、`lastStepRun` 追踪、工作区运行日志分页读取、本轮回顾。 | `[可用]` |
 | **账号与设置** | 左栏底部 / `⌘,` | 外观与显示（浅色/深色/跟随系统、舒适/紧凑密度）、模型路由与 API Key 凭据、语音设置（均落盘）；常规开关与发送快捷键（当前会话窗口生效）。 | `[部分]` |
-| **移动端** | 左栏底部 | 展示移动端远控与防休眠开关结构；远控配对服务未接通。 | `[未通]` |
+| **移动端** | 首页右上角 / 设置页 | 展示移动端远控与防休眠开关结构；远控配对服务未接通。 | `[未通]` |
 
 ### 1.4 macOS 安装、首次启动与数据根规范 `[可用]`
 - **入口**：安装包 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg`。
-- **前置条件**：macOS Apple Silicon（M1/M2/M3/M4 `arm64`）；预留至少 500 MB 磁盘空间。
+- **前置条件**：macOS Apple Silicon（M1/M2/M3/M4 `arm64`）；预留至少 1.5 GB 磁盘空间（含 `.app` 本体约 789 MB 与首次物化数据根约 483 MB）。
 - **操作步骤**：
   1. 双击挂载 `.dmg`，将 `Sage.app` 拖入 `/Applications`，推出磁盘映像。
   2. 对内部自签内测包，首次启动前在终端执行：`xattr -cr /Applications/Sage.app`。
@@ -102,8 +102,8 @@ source: human+ai
 - **操作步骤**：
   1. 点击右上角 `添加模型`。
   2. 选择供应商：
-     - **DeepSeek（官方）**：点击 `选择模型` 勾选模型（如 `DeepSeek-V41-Flash`），在 `API Key` 填入密钥（至少 8 位），点击 `校验并添加模型`。
-     - **OpenAI 兼容接口**：选择 API 类型（`openai-completions` 或 `openai-responses`），填写 `接口地址（Base URL）`（如 `https://api.example.com/v1`），输入 `Model ID` 并点击 `添加 Model ID`，填入 `API Key`，点击 `校验并添加模型`。
+     - **DeepSeek（官方）**：点击 `选择模型` 勾选模型（如 `DeepSeek-V4-Pro` 或 `DeepSeek-Flash`），在 `API Key` 填入密钥（至少 8 位），点击 `校验并添加模型`。
+     - **OpenAI 兼容接口**：选择 API 类型（`Chat Completions API` 或 `Responses API`），填写 `接口地址（Base URL）`（如 `https://api.example.com/v1`），输入 `Model ID` 并点击 `添加 Model ID`（或直接点击顶部 7 大国内外中转站预设），填入 `API Key`，点击 `校验并添加模型`。
      - **本机内置目录（如 OpenRouter）**：选择对应内置供应商，填入 `API Key`，点击 `保存`。
   3. 在已保存的模型路由行，点击 `测试连接` 验证连通性，或通过右侧菜单设为默认模型、修改配置、清除凭据。
 - **验收标准**：模型列表显示 `已保存`，点击 `测试连接` 后状态更新为连通结果；API Key 写入本机凭据层且界面绝不回显明文。
@@ -202,7 +202,7 @@ source: human+ai
 - **入口**：左栏 `专家` → 点击任意专家头像进入「员工资料」页。
 - **三种调用方式**：
   1. **直接交办对话**：点击专家卡片或资料页的 `对话`，自动挂载专家身份芯片、选中核心技能并填入岗位交办提示词。
-  2. **单点调用专属技能**：在资料页「岗位 Preset 与专属垂类技能包」区域，直接点击任意单个技能标签（如 `1688-sourcing`、`amazon-ppc-audit`），单独携带该技能进入会话。
+  2. **单点调用专属技能**：在资料页「岗位 Preset 与专属垂类技能包」区域，直接点击任意单个技能标签（如 `1688-sourcing`、`amazon-ppc-campaign-manager`），单独携带该技能进入会话。
   3. **一键生成三步计划与标准交付物模板**：点击资料页右下角 `📋 一键生成三步计划与交付物模板`（或在 Composer 专家芯片上点击 `+三步计划`），系统自动为当前事项创建 3 步标准计划（第 1 步基线核验 → 第 2 步核心测算 → 第 3 步产物定稿），并将对应业务组的 `.md` 或 `.csv` 交付物模板填入草稿。
 
 ### 3.3 四大跨境电商确定性计算与合规引擎 `[可用]`
@@ -1666,9 +1666,10 @@ source: human+ai
 | **Wave 41～43（D45）** | 会话 429/402/5xx 故障横幅一键恢复失败指令重发、Magpie 本地用量账本与 Prompt Cache 90% 折扣核算器（`/usage` + `sage.commerce.usage_ledger` 表）、已配置中转站一键导出 `magpie://import` 脱敏分享链接与快速设为默认模型 | `paper-tiger-census` 23/23 passed + `pnpm run gate` 51/51 全绿（`66b27ae1`） | **✅ 已完成** |
 | **Wave 44～46（D46）** | 添加模型弹窗第一屏「国内外中转站与厂商一键配置」7 大预设栏、已配置中转站菜单内逐模型（`设为默认：modelId`）直选默认、会话 `/model` 跨中转站路由与三档分流诊断矩阵（`sage.commerce.model_routing`）及 20 条斜杠命令整数收口 | `paper-tiger-census` 24/24 passed + `pnpm run gate` 51/51 全绿（`514972a8`） | **✅ 已完成** |
 | **Wave 47～50（D47）** | 发布前自我革命：Truth Gate 负向控制（空输入禁自证 PASS/EXCELLENT）、`commerce-session-bridge.ts` 高内聚解耦与 `$SAGE_ROOT/matters/commerce-tool-results.json`（`0600`）跨重启持久化、附件芯片 server-first 清理、工作区 `mutateNote` 唤醒与终端分页参数打通 | `paper-tiger-census` 25/25 passed + `pnpm run gate` 51/51 全绿（`78f73cb8`） | **✅ 已完成** |
-| **Wave 51～54（D48）** | 增量自我革命收口：拔除 `page.tsx / composer-context-extras.tsx` 自评作弊 fallback 文案、唤醒 `readKnowledgeEntries` 将知识库 `notebook.json` 真实卡片正文注入会话、斩断 `runtime-inventory-provider -> host/composition` 跨层耦合、53 张专家头像无损重采样至 `128×128` WebP（`desktop-bundle.js` 从 `3.32 MB` 降至 `1.35 MB`，立减 `1.97 MB`）及终端分页 UI 按钮接线 | `paper-tiger-census` 26/26 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
+| **Wave 51～54（D48）** | 增量自我革命收口：拔除 `page.tsx / composer-context-extras.tsx` 自评作弊 fallback 文案、唤醒 `readKnowledgeEntries` 将知识库 `notebook.json` 真实卡片正文注入会话、斩断 `runtime-inventory-provider -> host/composition` 跨层耦合、53 张专家头像无损重采样至 `128×128` WebP（`desktop-bundle.js` 从 `3.31 MB` 降至 `1.96 MB`，立减 `1.35 MB`）及终端分页 UI 按钮接线 | `paper-tiger-census` 26/26 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
+| **Wave 55～58（D49）** | 发布倒计时深度审计闭环：修复 `session-prompt-prepare.ts` 写入全部 4 个会话控制作用域（`session.prompt / approval / pending / queue`）解除审批与队列死锁、黄金路径 `外箱|箱规` 双表 100% 触发与缺参 `（含示例基准）` 诚实标注、补齐 `AGT-005`（53/53 专家技能包对齐）、`ensureSageDirectoriesSync` 自动修复 `0755 -> 0700` 数据根权限、`NOTE:` 知识卡片真实正文写入与添加模型供应商一键映射预设 | `paper-tiger-census` 27/27 passed + `pnpm run gate` 51/51 全绿 | **✅ 已完成** |
 
-#### 12.9.1 手册—代码双向锁定的 18 条斜杠快捷指令全集（`SLASH_COMMAND_REGISTRY`）
+#### 12.9.1 手册—代码双向锁定的 20 条斜杠快捷指令全集（`SLASH_COMMAND_REGISTRY`）
 
 - `/help`、`/plan`、`/spec`、`/optimize`、`/margin`、`/shipping`、`/compliance`、`/quote`、`/relay`、`/outcome`、`/harness`、`/rules`、`/review`、`/dream`、`/goal`、`/loop`、`/flow`、`/insights`、`/usage`、`/model`（共 20 条，由 `test/paper-tiger-census.spec.ts` 自动对账守卫）。
 - 6 条多专家跨境接力工作实录（`ALL_CROSS_BORDER_RELAY_STORIES`）：`story-01`、`story-02`、`story-03`、`story-04`、`story-05`、`story-06`。

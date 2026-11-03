@@ -165,7 +165,8 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string; readonly notes?: readonly string[] }) => void
 }): ReactNode {
   const appendDiskCard = (baseId: string, baseName: string) => {
-    const encodedName = `NOTE:${baseId}:知识卡`.slice(0, 50)
+    const customNote = kbQuery.trim() !== '' ? kbQuery.trim().replaceAll(':', '：') : '跨境毛利ROAS与欧美合规红线规则'
+    const encodedName = `NOTE:${baseId}:知识卡:${customNote}`.slice(0, 50)
     void createDesktopKnowledgeBase({ name: encodedName, scope: 'user', workspaceRefs: [] }).then((outcome) => {
       if (outcome.ok) {
         setTopNote(`已向知识库「${baseName}」落盘 1 张知识卡片（notebook.json 0600）。`)

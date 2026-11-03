@@ -84,7 +84,7 @@ export function createMatterGroups(deps: MatterGroupsDeps): MatterGroupsStore {
         }
       }
     } catch {
-      // Ignore corrupt/unreadable file on load; keep empty in-memory fallback.
+      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${String(Date.now())}`) } catch {}
     }
   }
   const persist = (): void => {

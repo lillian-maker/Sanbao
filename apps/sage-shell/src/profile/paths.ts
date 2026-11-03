@@ -1,7 +1,7 @@
 /** Sage-owned filesystem layout and active-profile pointer validation. */
 
 import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, realpathSync } from 'node:fs'
 import { lstat, readFile } from 'node:fs/promises'
 import { dirname, isAbsolute, join, parse, relative, resolve, sep } from 'node:path'
 
@@ -274,8 +274,12 @@ export function ensureSageDirectoriesSync(paths: SagePaths): void {
   assertSafeRoot(canonicalPathBeforeCreation(paths.root), legacyDshRootOf(paths))
   assertSageRootIsolatedFromLegacyDsh(paths)
   for (const directory of directories) {
-    if (existsSync(directory)) assertDirectorySync(directory)
-    else {
+    if (existsSync(directory)) {
+      assertDirectorySync(directory)
+      if (process.platform !== 'win32' && (lstatSync(directory).mode & 0o077) !== 0) {
+        try { chmodSync(directory, 0o700) } catch {}
+      }
+    } else {
       mkdirSync(directory, { recursive: true, mode: 0o700 })
       assertDirectorySync(directory)
     }

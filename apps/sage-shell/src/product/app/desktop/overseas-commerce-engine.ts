@@ -244,19 +244,25 @@ export function evaluateCommercePromptTools(text: string): {
   const blocks: string[] = []
   const now = new Date().toISOString()
 
-  const priceMatch = /(?:\$|售价\s*[:=]?\s*\$?|price\s*[:=]?\s*\$?)(\d+(?:\.\d+)?)/iu.exec(text)
-  const costMatch = /(?:采购(?:价|成本)?\s*[:=]?\s*¥?|成本\s*[:=]?\s*¥?|拿货\s*[:=]?\s*¥?|¥)(\d+(?:\.\d+)?)/iu.exec(text)
-  const shipMatch = /(?:头程(?:运费)?\s*[:=]?\s*¥?)(\d+(?:\.\d+)?)/iu.exec(text)
+  const priceMatch = text.match(/(?:\$|售价\s*[:=]?\s*\$?|price\s*[:=]?\s*\$?)(\d+(?:\.\d+)?)/iu)
+  const costMatch = text.match(/(?:采购(?:价|成本)?\s*[:=]?\s*¥?|成本\s*[:=]?\s*¥?|拿货\s*[:=]?\s*¥?|¥)(\d+(?:\.\d+)?)/iu)
+  const shipMatch = text.match(/(?:头程(?:运费)?\s*[:=]?\s*¥?)(\d+(?:\.\d+)?)/iu)
   if (/毛利|roas|acos|定价|利润|核价|cost|margin/iu.test(text) && (priceMatch !== null || costMatch !== null)) {
     const priceUsd = priceMatch !== null ? Number(priceMatch[1]) : 29.99
     const sourcingCny = costMatch !== null ? Number(costMatch[1]) : 45
     const shipCny = shipMatch !== null ? Number(shipMatch[1]) : 18
+    const sampleNotes = [
+      ...(priceMatch === null ? ['售价$29.99'] : []),
+      ...(costMatch === null ? ['采购¥45'] : []),
+      ...(shipMatch === null ? ['头程¥18'] : []),
+    ]
+    const sampleTag = sampleNotes.length > 0 ? `（含示例基准：${sampleNotes.join('/')}）` : ''
     const margin = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: shipCny })
-    blocks.push(`【Sage 跨境确定性财务核算引擎结果】售价 ${String(margin.revenueUsd)}、采购 ¥${String(sourcingCny)}、头程 ¥${String(shipCny)} 时：广告前单件毛利 $${String(margin.grossProfitBeforeAdsUsd)}（¥${String(margin.grossProfitBeforeAdsCny)}），广告前毛利率 ${String(margin.grossMarginRate)}%，保本 ROAS = ${String(margin.breakEvenRoas)}x，保本 ACOS = ${String(margin.breakEvenAcosRate)}%，保留 15% 净利的最大允许 CPA = $${String(margin.maxCpaAt15NetMarginUsd)}。`)
+    blocks.push(`【Sage 跨境确定性财务核算引擎结果】售价 ${String(margin.revenueUsd)}、采购 ¥${String(sourcingCny)}、头程 ¥${String(shipCny)}${sampleTag} 时：广告前单件毛利 $${String(margin.grossProfitBeforeAdsUsd)}（¥${String(margin.grossProfitBeforeAdsCny)}），广告前毛利率 ${String(margin.grossMarginRate)}%，保本 ROAS = ${String(margin.breakEvenRoas)}x，保本 ACOS = ${String(margin.breakEvenAcosRate)}%，保留 15% 净利的最大允许 CPA = $${String(margin.maxCpaAt15NetMarginUsd)}。`)
     declarations.push({
       resultId: `commerce-margin-${String(Date.now())}`,
       tool: 'sage.commerce.margin_roas',
-      title: `跨境毛利与保本 ROAS 核算（$${String(margin.revenueUsd)}）`,
+      title: `跨境毛利与保本 ROAS 核算（$${String(margin.revenueUsd)}${sampleTag}）`,
       at: now,
       type: 'table',
       columns: margin.tableColumns,
@@ -264,8 +270,8 @@ export function evaluateCommercePromptTools(text: string): {
     })
   }
 
-  const dimMatch = /(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/u.exec(text)
-  if (/材积|抛货|头程|运费|体积重|volumetric|fba/iu.test(text) && dimMatch !== null) {
+  const dimMatch = text.match(/(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/u)
+  if (/材积|抛货|头程|运费|体积重|volumetric|fba|外箱|箱规/iu.test(text) && dimMatch !== null) {
     const l = Number(dimMatch[1])
     const w = Number(dimMatch[2])
     const h = Number(dimMatch[3])
@@ -342,7 +348,7 @@ export function evaluateCommercePromptTools(text: string): {
 
   if (/【Dreams\s*记忆睡眠整合与知识卡片|\/dream/iu.test(text)) {
     const dream = distillCrossBorderMemoryDream({ text })
-    blocks.push(`【Sage Dreams 记忆睡眠整合结果】已提炼 ${String(dream.cardCount)} 张持久化跨境知识卡片。`)
+    blocks.push(`【Sage Dreams 记忆睡眠整合结果】已提炼 ${String(dream.cardCount)} 张候选跨境知识卡片（可在知识中心落盘）。`)
     declarations.push({
       resultId: `commerce-dream-${String(Date.now())}`,
       tool: 'sage.commerce.memory_dream',

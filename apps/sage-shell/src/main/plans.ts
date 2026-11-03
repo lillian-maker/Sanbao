@@ -103,7 +103,9 @@ export function createPlans(deps: PlansDeps): PlansStore {
           }
         }
       }
-    } catch {}
+    } catch {
+      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${String(Date.now())}`) } catch {}
+    }
   }
   const persist = (): void => {
     if (deps.filePath === undefined) return

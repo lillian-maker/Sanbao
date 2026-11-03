@@ -490,10 +490,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       }
       if (request.name.startsWith('NOTE:') && request.scope === 'user' && request.workspaceRefs.length === 0) {
         const rest = request.name.slice(5)
-        const sep = rest.indexOf(':')
-        const baseId = (sep >= 0 ? rest.slice(0, sep) : rest).trim()
-        const title = (sep >= 0 ? rest.slice(sep + 1) : '').trim() || '跨境合规与核价沉淀卡'
-        const appended = appendKnowledgeEntry(paths.root, { baseId, title, content: title })
+        const parts = rest.split(':')
+        const baseId = (parts[0] ?? '').trim()
+        const title = (parts[1] ?? '').trim() || '跨境合规与核价沉淀卡'
+        const body = parts.slice(2).join(':').trim() || `${title}（含跨境毛利/ROAS底线、FDA/商标合规红线与标准交付SOP）`
+        const appended = appendKnowledgeEntry(paths.root, { baseId, title, content: body })
         return appended.state === 'saved'
           ? { state: 'saved' as const, baseId: appended.entry.baseId, savedAt: appended.entry.createdAt }
           : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }

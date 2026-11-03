@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { chmodSync, existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
@@ -6,8 +6,13 @@ import { fileURLToPath } from 'node:url'
 import ts from 'typescript'
 import { afterEach, describe, expect, it } from 'vitest'
 
+import { createBusinessMatter, projectBusinessMatter, startAttempt } from '../src/domain/business-matter.js'
+import { encodeBusinessMatterEvents, rehydrateBusinessMatter } from '../src/domain/business-matter-codec.js'
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from '../src/main/extensions.js'
 import { appendKnowledgeEntry, createKnowledgeBase, readKnowledgeBases, readKnowledgeEntries } from '../src/main/knowledge-store.js'
+import { loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
+import { createSessionPromptPrepareEnsure } from '../src/main/session-prompt-prepare.js'
+import { ensureSageDirectoriesSync, resolveSagePaths } from '../src/profile/paths.js'
 import { createAttachmentUploads } from '../src/host/attachment-uploads.js'
 import { createSessionEdits } from '../src/main/session-edits.js'
 import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
@@ -143,7 +148,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(typeof parsed?.versions[0]?.requestId).toBe('string')
 
     const entries = Object.entries(EXPERT_PRESET_BUNDLES)
-    expect(entries).toHaveLength(52)
+    expect(entries).toHaveLength(53)
     for (const [, bundle] of entries) {
       const sampleDraft = `请按 ${bundle.presetId} 规范执行`
       const matched = entries.find(([id, b]) => sampleDraft.toLowerCase().includes(id.toLowerCase()) || sampleDraft.toLowerCase().includes(b.presetId.toLowerCase()))
@@ -685,5 +690,107 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const bundlePath = fileURLToPath(new URL('../lib/main/desktop-bundle.js', import.meta.url))
     const bundleBytes = readFileSync(bundlePath).byteLength
     expect(bundleBytes).toBeLessThan(2_200_000)
+  })
+
+  it('Wave 55-58 (Countdown Pre-Launch Closure: 4-Scope Working Revision for Approvals/Queue, Golden-Path Dual Tables, Sample-Value Honesty, 53/53 Expert Bundles & 0700 Root Auto-Heal): verifies end-to-end production invariants', async () => {
+    // 1. AUD-01: Production prepare writes all 4 session scopes (prompt, approval, pending, queue) with executable approval policy
+    const bundle = loadSessionPromptRequirementBundle()
+    expect(bundle.ok).toBe(true)
+    if (bundle.ok) {
+      const m0 = createBusinessMatter({
+        matterId: 'matter:sage.aud01',
+        eventId: 'matter:sage.aud01:created',
+        occurredAt: '2026-11-03T00:00:00Z',
+        goal: 'Verify approval & queue scopes in prepared revision',
+        responsibleParty: { kind: 'human', roleRef: 'role:owner' },
+      })
+      let appendedEvents: readonly { eventId: string; eventType: string; eventSchemaVersion: number; occurredAt: string; payloadBytes: Uint8Array }[] = []
+      const ensure = createSessionPromptPrepareEnsure({
+        identityPolicy: async () => ({ state: 'allowed', value: { decisionRef: 'dec:1', actorScopeRef: 'actor:local' } }),
+        attempts: {
+          readMatter: () => ({ matter: m0, version: 1 }),
+          appendRevision: (req) => {
+            appendedEvents = req.events
+            return { kind: 'appended', version: 2 }
+          },
+        } as never,
+        requirementBundle: bundle,
+        correlation: 'caller:session-core',
+        now: () => '2026-11-03T00:01:00Z',
+      })
+      const prepared = await ensure({ matterRef: 'matter:sage.aud01', sessionRef: 'sess:1' })
+      expect(prepared.state).toBe('ready')
+      const allEncoded = [
+        ...encodeBusinessMatterEvents(m0),
+        ...appendedEvents.map((e, idx) => ({
+          matterId: 'matter:sage.aud01',
+          streamVersion: idx + 2,
+          eventId: e.eventId,
+          eventType: e.eventType,
+          eventSchemaVersion: e.eventSchemaVersion,
+          occurredAt: e.occurredAt,
+          payloadBytes: e.payloadBytes,
+        })),
+      ]
+      const m1 = rehydrateBusinessMatter(allEncoded)
+      const proj = projectBusinessMatter(m1)
+      const rev = proj.revisions[0]!
+      const scopes = rev.actionPolicies.map((p) => p.actionScope)
+      expect(scopes).toContain('session.prompt')
+      expect(scopes).toContain('session.approval')
+      expect(scopes).toContain('session.pending')
+      expect(scopes).toContain('session.queue')
+      // Starting an approval attempt on the prepared revision must succeed without reference-mismatch or decision-required
+      const afterApprovalAttempt = startAttempt(m1, {
+        eventId: 'attempt:approval:1',
+        occurredAt: '2026-11-03T00:02:00Z',
+        attemptId: 'attempt:approval-1',
+        revisionId: rev.revisionId,
+        actionScopes: ['session.approval'],
+        decisionIds: [],
+        executionSnapshot: {
+          provider: { identity: 'provider:deepseek-official', version: '0.2.0-rc.2', digest: 'sha256:x' },
+          model: { identity: 'model:deepseek-official/deepseek-flash', version: '0.2.0-rc.2', digest: 'sha256:x' },
+          agent: { identity: 'agent:@deepseek-ai/dsh-agent', version: '0.2.0-rc.2', digest: 'sha256:x' },
+          preset: { identity: 'preset:set', version: '0.2.0-rc.2', digest: 'sha256:x' },
+          capabilities: [],
+        },
+        compatibility: { outcome: 'equivalent', matrixId: 'urn:sage:compatibility-matrix:sha256:x', reason: 'ok' },
+      })
+      expect(projectBusinessMatter(afterApprovalAttempt).activeAttemptId).toBe('attempt:approval-1')
+    }
+
+    // 2. AUD-08 & AUD-04: Golden path step 5 triggers BOTH margin_roas and volumetric_shipping tables; missing params are honestly labeled
+    const beichen = EXPERT_REGISTRY.experts.find((e) => e.id === 'AGT-021')!
+    const wf = deriveExpertDeliverableWorkflow(beichen)
+    const goldenDraft = `${buildExpertAssignmentPrompt(beichen)}\n${wf.deliverableTemplate}\n售价 $39.99，采购成本 ¥55，外箱 36*24*16cm`
+    const goldenEval = evaluateCommercePromptTools(goldenDraft)
+    expect(goldenEval.declarations.some((d) => d.tool === 'sage.commerce.margin_roas')).toBe(true)
+    expect(goldenEval.declarations.some((d) => d.tool === 'sage.commerce.volumetric_shipping')).toBe(true)
+    // Partial input (price only, no sourcing cost) must label sample baseline
+    const partialEval = evaluateCommercePromptTools('帮我测算毛利，售价 $39.99')
+    expect(partialEval.promptBlock).toContain('含示例基准：采购¥45/头程¥18')
+
+    // 3. AUD-40: 53/53 experts in EXPERT_REGISTRY have matching EXPERT_PRESET_BUNDLES entries (including AGT-005)
+    expect(EXPERT_REGISTRY.experts.length).toBe(53)
+    for (const ex of EXPERT_REGISTRY.experts) {
+      expect(EXPERT_PRESET_BUNDLES[ex.id], `Missing bundle for ${ex.id}`).toBeDefined()
+    }
+
+    // 4. AUD-31: ensureSageDirectoriesSync auto-heals 0755 root directory to 0700
+    const tmpContainer = await mkdtemp(join(tmpdir(), 'sage-wave55-root-mode-'))
+    try {
+      const home = join(tmpContainer, 'home')
+      const root = join(tmpContainer, 'SageRoot')
+      mkdirSync(home, { mode: 0o700 })
+      mkdirSync(root, { mode: 0o755 })
+      chmodSync(root, 0o755)
+      expect(lstatSync(root).mode & 0o777).toBe(0o755)
+      const paths = resolveSagePaths({ home, root, platform: process.platform })
+      ensureSageDirectoriesSync(paths)
+      expect(lstatSync(root).mode & 0o777).toBe(0o700)
+    } finally {
+      await rm(tmpContainer, { recursive: true, force: true })
+    }
   })
 })

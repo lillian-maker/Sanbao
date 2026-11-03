@@ -596,8 +596,15 @@ export function ModelsPane({ credential, modelRoutes }: {
                         onClick={() => {
                           setRowMenu(null)
                           const link = buildMagpieExportLink(row)
-                          try { void globalThis.navigator?.clipboard?.writeText(link) } catch {}
-                          setNotice(`已生成并复制脱敏分享链接：${link}`)
+                          const writeText = typeof globalThis.navigator !== 'undefined' ? globalThis.navigator.clipboard?.writeText : undefined
+                          if (typeof writeText === 'function') {
+                            void writeText.call(globalThis.navigator.clipboard, link).then(
+                              () => setNotice(`已生成并复制脱敏分享链接：${link}`),
+                              () => setNotice(`已生成脱敏分享链接（剪贴板未授权，请手动复制）：${link}`),
+                            )
+                          } else {
+                            setNotice(`已生成并复制脱敏分享链接：${link}`)
+                          }
                         }}>复制 Magpie 导入链接</button>
                       : null}
                     {(row.modelIds?.length ?? 0) > 0

@@ -122,12 +122,29 @@ function decideRunRevision(
   }
 
   // The revision's run policies come from the shipped requirement declaration (the send
-  // scope's action requirements); the prepare grant only authorized this write.
+  // scope's action requirements plus any active session-control scopes in the same bundle);
+  // the prepare grant only authorized this write.
   const declaring = bundle.snapshot.entries.filter((entry) => entry.actionRequirements
     .some((action) => action.actionScope === sendTable?.actionScope))
   const requirement = declaring.length === 1 ? declaring[0] : undefined
   if (requirement === undefined) return { state: 'refused', code: FAILURE_CODES.unavailable }
-  return { state: 'needed', readMatter, requirement }
+  const seenScopes = new Set<string>()
+  const mergedActionRequirements: RequirementEntry['actionRequirements'][number][] = []
+  for (const entry of [requirement, ...bundle.snapshot.entries.filter((e) => e.state === 'active' && e !== requirement)]) {
+    for (const action of entry.actionRequirements) {
+      if (seenScopes.has(action.actionScope)) continue
+      seenScopes.add(action.actionScope)
+      // An approval answer IS the live decision (gated by the identity grant's requiresDecision);
+      // declaring the revision policy executable (requiresDecision: false) prevents the domain's
+      // pre-attempt recorded-decision check from deadlocking session-control operations.
+      mergedActionRequirements.push({
+        actionScope: action.actionScope,
+        effectClass: action.effectClass,
+        requiresDecision: action.actionScope === 'session.approval' ? false : action.requiresDecision,
+      })
+    }
+  }
+  return { state: 'needed', readMatter, requirement: { ...requirement, actionRequirements: mergedActionRequirements } }
 }
 
 /** The shared write half: domain-authored revision-entered -> plain idempotent append. */

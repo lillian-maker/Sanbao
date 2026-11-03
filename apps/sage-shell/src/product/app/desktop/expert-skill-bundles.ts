@@ -1,5 +1,14 @@
 // Derived from packages/capabilities/dsh-overseas-skills/manifest/role-assignments.json & skill-evidence-corpus.json
 export const EXPERT_PRESET_BUNDLES: Readonly<Record<string, { readonly presetId: string; readonly coreSkills: readonly string[] }>> = {
+  "AGT-005": {
+    "presetId": "agt-005",
+    "coreSkills": [
+      "compliance-checker",
+      "incident-retrospective",
+      "risk-assessment",
+      "audit-log-analyzer"
+    ]
+  },
   "AGT-015": {
     "presetId": "agt-015",
     "coreSkills": [

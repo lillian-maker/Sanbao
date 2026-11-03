@@ -3,50 +3,36 @@ import { estimateSessionUsageLedger, evaluateModelRoutingMatrix } from './relay-
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import { cancelDesktopDraft, createDesktopKnowledgeBase, readDesktopBootstrapState, readDesktopState, postDesktopMatterLink, type DesktopBootstrapRead, type DesktopDrafts, type DesktopRead, type DesktopReadoutKnowledge } from './client.js'
-import { adoptDesktopWorkspace } from './adopt.js'
+import { readDesktopBootstrapState, readDesktopState, type DesktopBootstrapRead, type DesktopRead } from './client.js'
 import { selectDesktopMatter } from './matter-selection.js'
 import { Icon, SageBrandLogo, SageBrandMark, TreeStamp, type DesktopIconName } from './icons.js'
-import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
 import { createDevicePreferencesController, type DevicePreferencesController } from './device-preferences.js'
 import { createInstanceCredentialController } from './instance-credential.js'
-import { createModelRoutesController } from './model-routes.js'
+import { createModelRoutesController, type ModelRoutesController } from './model-routes.js'
 import { createSettingsController } from './settings-controller.js'
-import { createExtensionsController, type ExtensionsController, type ExtensionsControllerSnapshot } from './extensions-controller.js'
+import { createExtensionsController } from './extensions-controller.js'
 import { ModelSelector, selectionLabel } from './model-selector.js'
-import type { ModelRoutesController } from './model-routes.js'
-import { archiveDesktopMatter, batchDesktopMatters, renameDesktopMatter, restoreDesktopMatter, type MatterAdminActionResult } from './matter-admin-actions.js'
-import { MatterGovernancePanel } from './matter-governance.js'
-import { assignDesktopMatterGroup, createDesktopMatterGroup, removeDesktopMatterGroup, renameDesktopMatterGroup, type MatterGroupsActionResult } from './matter-groups-actions.js'
-import { describeControlRefusal } from './session-controls.js'
 import { DesktopSettingsView, readPreferredSendShortcut, readSessionWindowBag } from './settings-view.js'
 import { useDesktopSession, type DesktopReadState } from './session-controller.js'
-import { NewMatterPanel } from './new-matter.js'
-import { SUBMIT_GATE_LABEL, type DesktopClarificationAnswer, type DesktopPlans, type DesktopSession, type DesktopSubmitGate } from './session.js'
+import { SUBMIT_GATE_LABEL, type DesktopClarificationAnswer, type DesktopSubmitGate } from './session.js'
 import type { DesktopArtifacts, DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, DesktopSessionPlanMode, DesktopSiteTemplates } from './client.js'
 import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSiteChip, ComposerSkillChip, SiteTemplatesPanel } from './composer-context-extras.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference, type DesktopFileCandidate } from './files.js'
-import { McpForm } from './mcp-form.js'
-import { ExtensionsMarketView } from './extensions-market.js'
-import { ExpertsPage } from './experts.js'
+import { ExpertsPage, buildExpertAssignmentPrompt } from './experts.js'
 import { EXPERT_REGISTRY, type ExpertRecord } from './expert-registry.generated.js'
-import { buildExpertAssignmentPrompt } from './experts.js'
 import { MobilePage } from './mobile-page.js'
 import { AutomationPage, KnowledgePage, SitesPage } from './observed-pages.js'
 import { CollaborationPage } from './collaboration-page.js'
 import { DEVICE_PREFERENCE_OPTIONS, type DevicePreferencePatch } from './device-preferences.js'
-import { DesktopSessionView, TurnProcessFooter } from './session-view.js'
+import { DesktopSessionView } from './session-view.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
 import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
 import { readDesktopTerminal } from './terminal.js'
-import { observeDesktopArtifacts, readDesktopRunLog, type DesktopObserveOutcome, type DesktopRunLogOutcome } from './run-log.js'
+import { observeDesktopArtifacts, type DesktopObserveOutcome } from './run-log.js'
 import { openDesktopExternalLink } from './governance.js'
-import { acceptDesktopPlan, createDesktopPlan, prepareDesktopPlanStep, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
-import { mutateDesktopWorkspace } from './workspace-mutations.js'
-import { EditDraftsSection } from './edit-drafts-view.js'
+import { createDesktopPlan, prepareDesktopPlanStep } from './plans.js'
 import { createDesktopEditDraft } from './edit-drafts.js'
-import type { NewMatterInitialDraft } from './new-matter.js'
 import {
   cancelDesktopAttachment,
   pickDesktopAttachments,
@@ -829,7 +815,7 @@ function ContextMenu({ notice, workspaceRoot, matterRef, inputSelections, naviga
   </div>
 }
 
-function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, siteTemplates, sessionPlanMode, attachments, activeExpert, onClearExpert, onRefreshState }: {
+function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, siteTemplates, sessionPlanMode, attachments, activeExpert, onClearExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0 }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -861,6 +847,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   readonly activeExpert?: ExpertRecord | null
   readonly onClearExpert?: () => void
   readonly onRefreshState?: () => void
+  readonly observedArtifactCount?: number
+  readonly acceptedPlanStepCount?: number
 }): ReactNode {
   const composing = useRef(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -1081,6 +1069,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
           if (res.kind === 'ok') {
             setNotice(`已创建 Spec 规格驱动计划「${spec.specTitle}」（${res.planId}）。`)
             onRefreshState?.()
+          } else {
+            setNotice(`已生成 Spec 规格契约草稿（计划写入状态：${res.kind === 'refused' ? res.code : 'unknown'}）。`)
           }
         })
       }
@@ -1088,29 +1078,31 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     }
     if (trimmed.startsWith('/harness')) {
       const payload = trimmed.slice('/harness'.length).trim() || '（当前未提供任务与核算参数，请补充后再执行五维自检）'
-      const realArtifactCount = visibleAttachments.length
-      const realPlanSteps = mode !== null || (sessionPlanMode?.state === 'read' && sessionPlanMode.active) ? 3 : 0
+      const realArtifactCount = observedArtifactCount > 0 ? observedArtifactCount : visibleAttachments.length
+      const realPlanSteps = acceptedPlanStepCount > 0 ? acceptedPlanStepCount : (mode !== null || (sessionPlanMode?.state === 'read' && sessionPlanMode.active) ? 3 : 0)
       const h = evaluateBetterHarnessAudit({ text: payload, hasWorkspace: Boolean(workspaceRoot), artifactCount: realArtifactCount, planStepCount: realPlanSteps })
       changeDraft(`【Better Harness 五维可靠性自检】总分 ${String(h.score)}/100（等级：${h.grade}）。\n${payload}`)
       return true
     }
     if (trimmed.startsWith('/margin')) {
       const nums = trimmed.slice('/margin'.length).match(/\d+(?:\.\d+)?/gu)?.map(Number) ?? []
-      const priceUsd = (nums[0] ?? 0) > 0 ? nums[0]! : 29.99
+      const hasCustom = (nums[0] ?? 0) > 0
+      const priceUsd = hasCustom ? nums[0]! : 29.99
       const sourcingCny = (nums[1] ?? -1) >= 0 ? nums[1]! : 45
       const shipCny = (nums[2] ?? -1) >= 0 ? nums[2]! : 18
+      const sampleMark = hasCustom ? '' : '（示例基准）'
       const r = computeCrossBorderMargin({ priceUsd, sourcingCostCny: sourcingCny, firstLegShippingCny: shipCny })
-      changeDraft(`【/margin 跨境毛利与保本 ROAS 测算】售价 ${String(r.revenueUsd)} / 采购 ¥${String(sourcingCny)} / 头程 ¥${String(shipCny)} -> 毛利率 ${String(r.grossMarginRate)}%，保本 ROAS = ${String(r.breakEvenRoas)}x。`)
+      changeDraft(`【/margin 跨境毛利与保本 ROAS 测算${sampleMark}】售价 ${String(r.revenueUsd)} / 采购 ¥${String(sourcingCny)} / 头程 ¥${String(shipCny)} -> 毛利率 ${String(r.grossMarginRate)}%，保本 ROAS = ${String(r.breakEvenRoas)}x。`)
       return true
     }
     if (trimmed.startsWith('/shipping')) {
       const tail = trimmed.slice('/shipping'.length).trim()
-      const dm = /(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/u.exec(tail)
+      const dm = tail.match(/(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)\s*[*x×]\s*(\d+(?:\.\d+)?)/u)
       const l = dm !== null ? Number(dm[1]) : 35
       const w = dm !== null ? Number(dm[2]) : 25
       const h = dm !== null ? Number(dm[3]) : 15
-      const afterDim = dm !== null ? tail.slice(dm.index + dm[0].length) : tail
-      const wm = /(\d+(?:\.\d+)?)\s*(?:kg)?/iu.exec(afterDim)
+      const afterDim = dm !== null && dm.index !== undefined ? tail.slice(dm.index + dm[0].length) : tail
+      const wm = afterDim.match(/(\d+(?:\.\d+)?)\s*(?:kg)?/iu)
       const actualWeightKg = wm !== null && Number(wm[1]) > 0 ? Number(wm[1]) : 1.2
       const s = computeVolumetricShipping({ lengthCm: l, widthCm: w, heightCm: h, actualWeightKg })
       changeDraft(`【/shipping 头程材积重测算】${String(l)}×${String(w)}×${String(h)}cm（实重 ${String(actualWeightKg)}kg${dm === null ? ' · 示例值' : ''}） -> 材积重 ${String(s.volumetricWeightKg)}kg，计费重 ${String(s.chargeableWeightKg)}kg，运费 ¥${String(s.shippingCostCny)}。`)
@@ -1124,16 +1116,17 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     }
     if (trimmed.startsWith('/quote')) {
       const tail = trimmed.slice('/quote'.length).trim()
-      const costMatch = /(\d+(?:\.\d+)?)\s*$/u.exec(tail)
-      const baseCost = costMatch !== null && Number(costMatch[1]) > 0 ? Number(costMatch[1]) : 55
-      const namePart = costMatch !== null ? tail.slice(0, costMatch.index).trim() : tail
+      const costMatch = tail.match(/(\d+(?:\.\d+)?)\s*$/u)
+      const hasCustomCost = costMatch !== null && Number(costMatch[1]) > 0
+      const baseCost = hasCustomCost ? Number(costMatch[1]) : 55
+      const namePart = costMatch !== null && costMatch.index !== undefined ? tail.slice(0, costMatch.index).trim() : tail
       const prodName = namePart !== '' ? namePart : '跨境主推商品'
       const q = generateTieredQuotationCsv(prodName, baseCost)
-      changeDraft(`【/quote 1688 阶梯 FOB 报价单 CSV】\n${q.csvText}`)
+      changeDraft(`【/quote 1688 阶梯 FOB 报价单 CSV${hasCustomCost ? '' : '（示例基准）'}】\n${q.csvText}`)
       return true
     }
     if (trimmed.startsWith('/relay')) {
-      const digit = /[1-6]/u.exec(trimmed.slice('/relay'.length))?.[0] ?? '1'
+      const digit = trimmed.slice('/relay'.length).match(/[1-6]/u)?.[0] ?? '1'
       const storyKey = `story-0${digit}` as ExtendedRelayStoryId
       const story = ALL_CROSS_BORDER_RELAY_STORIES[storyKey] ?? CROSS_BORDER_RELAY_STORIES['story-01']
       changeDraft(story.handoffPrompt)
@@ -1142,6 +1135,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
           if (res.kind === 'ok') {
             setNotice(`已启动多专家接力「${story.title}」（${res.planId}，接力链：${story.expertChain.join(' -> ')}）。`)
             onRefreshState?.()
+          } else {
+            setNotice(`已加载接力模板「${story.title}」（计划写入状态：${res.kind === 'refused' ? res.code : 'unknown'}）。`)
           }
         })
       }
@@ -1149,8 +1144,8 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
     }
     if (trimmed.startsWith('/outcome')) {
       const payload = trimmed.slice('/outcome'.length).trim() || '（当前未提供交付物与核算参数，请补充后再执行五类验收）'
-      const realArtifactCount = visibleAttachments.length
-      const realPlanSteps = mode !== null || (sessionPlanMode?.state === 'read' && sessionPlanMode.active) ? 3 : 0
+      const realArtifactCount = observedArtifactCount > 0 ? observedArtifactCount : visibleAttachments.length
+      const realPlanSteps = acceptedPlanStepCount > 0 ? acceptedPlanStepCount : (mode !== null || (sessionPlanMode?.state === 'read' && sessionPlanMode.active) ? 3 : 0)
       const rub = evaluateMatterOutcomeRubric({ text: payload, artifactCount: realArtifactCount, planStepCount: realPlanSteps })
       changeDraft(`【Outcome 5 类确定性交付验收】通过 ${String(rub.passedCount)}/5 项（状态：${rub.overallStatus}）。\n${payload}`)
       return true
@@ -1357,6 +1352,7 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
       {draftBytes > DRAFT_BYTE_NOTICE_AT && <p className="composer-byte-note" role="note" title="发送请求总上限含事项与工作区字段">
         草稿当前 {draftBytes} 字节；单次发送上限 4096 字节，超出会被本地拒绝，草稿保留。
       </p>}
+      {pickNote !== '' && pickNote !== 'picking' && !notice && <p className="composer-local-note" role="status">{pickNote}</p>}
       {notice && <p className="composer-local-note" role="status">{notice}</p>}
     </div>
     {/* P7-O3: workspace and run-mode chips bound to real state */}
@@ -1856,6 +1852,8 @@ export function DesktopPage({
           {...(state.kind === 'read' && state.siteTemplates !== undefined ? { siteTemplates: state.siteTemplates } : {})}
           {...(state.kind === 'read' && state.sessionPlanMode !== undefined ? { sessionPlanMode: state.sessionPlanMode } : {})}
           {...(state.kind === 'read' && state.attachments !== undefined ? { attachments: state.attachments } : {})}
+          {...(state.kind === 'read' && state.artifacts !== undefined ? { observedArtifactCount: state.artifacts.cards.length } : {})}
+          {...(session?.plans?.state === 'read' ? { acceptedPlanStepCount: session.plans.plans.filter((p) => p.state === 'accepted').reduce((acc, p) => acc + p.steps.length, 0) } : {})}
           {...(session === undefined ? {} : { matterRef: session.context.matterRef })}
           activeExpert={activeExpert}
           onClearExpert={() => setActiveExpert(null)}
