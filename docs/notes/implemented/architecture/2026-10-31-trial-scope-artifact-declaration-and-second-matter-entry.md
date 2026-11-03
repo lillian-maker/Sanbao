@@ -264,3 +264,5 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 ### D31 (2026-11-02 Sprint 1–3 Documentation-Driven Closure)
 - Added mid-turn `追加到队列` button, `/margin`/`/shipping`/`/quote`/`/plan` slash-command expansion, `⌘N` shortcut, and `data-content-width`/`data-font-style` bindings in `page.tsx` + `styles.ts`.
 - Added inline parameter inputs (`核算售价USD`, `核算采购价CNY`, `核算箱规CM`) in `composer-context-extras.tsx` and knowledge base note carry-in in `observed-pages.tsx`, guarded by the 12th test in `test/paper-tiger-census.spec.ts`.
+
+- **Wave 107 ～ Wave 112（ADR-0429 D61）**：完成升级版 25 步 MECE 真机走查、PNG 像素非黑守卫（`probePngContent`）、`EffectiveContext` 用户气泡溯源芯片、设置中心第 25 页签「审计与账本」（10 大 Qoder 领域账本实时读回）与 `paper-tiger-census.spec.ts` 58/58 守卫收官。

@@ -2100,6 +2100,19 @@ export type DraftReconcileOutcome =
   | { readonly state: 'unknown', readonly draftId: string, readonly code: string }
   | { readonly state: 'failed', readonly draftId: string, readonly code: string }
 
+export interface ReadoutDomainStores {
+  readonly briefs: number
+  readonly specs: number
+  readonly outcomes: number
+  readonly goals: number
+  readonly schedules: number
+  readonly flowRuns: number
+  readonly reviews: number
+  readonly dreams: number
+  readonly auditEvents: number
+  readonly metricsIndicators: number
+}
+
 export interface ReadoutState {
   readonly visibility: ReadoutVisibility
   readonly plugins: ReadoutPlugins
@@ -2107,6 +2120,7 @@ export interface ReadoutState {
   /** QDR.P07: the collaboration list; `unavailable` names the store, never an empty list. */
   readonly collaboration: ReadoutCollaboration
   readonly diagnostics: ReadoutDiagnostics
+  readonly domainStores?: ReadoutDomainStores
 }
 
 /** One main-owned read of the readout; the service's own last command rides along so the

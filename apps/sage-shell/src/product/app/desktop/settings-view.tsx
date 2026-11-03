@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
-import type { DesktopSettingsLeaf } from './client.js'
+import type { DesktopReadoutDomainStores, DesktopSettingsLeaf } from './client.js'
+import { LedgerPane } from './ledger-pane.js'
 import {
   DEVICE_PREFERENCE_KEYS,
   DEVICE_PREFERENCE_OPTIONS,
@@ -60,6 +61,7 @@ export interface DesktopSettingsViewProps {
   /** Deep-link pane: the ModelSelector's 前往模型设置 entry opens Settings directly on 模型;
    *  absent keeps the observed default landing pane (外观与显示). */
   readonly initialPane?: SettingsPane
+  readonly domainStores?: DesktopReadoutDomainStores
 }
 
 const FIELD_LABELS: Readonly<Record<DevicePreferenceKey, string>> = {
@@ -924,7 +926,7 @@ type SettingsPane =
   | 'extensions' | 'hooks' | 'computer-control' | 'mobile'
   | 'git' | 'worktrees' | 'workspace-index' | 'connections' | 'security'
   | 'archived-tasks'
-  | 'experiments' | 'network' | 'playground'
+  | 'experiments' | 'network' | 'playground' | 'audit-ledger'
 
 export type { SettingsPane }
 
@@ -962,7 +964,7 @@ const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '
 /** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
  *  24 个分组导航项) over the reproduced pages. The default pane stays 外观与显示 so every existing
  *  appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, settings, onBack, onNavigatePage, initialPane }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, settings, onBack, onNavigatePage, initialPane, domainStores }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
   // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
   // navigation keeps landing on 外观与显示 because it never passes the prop.
@@ -996,6 +998,9 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
             </ul>
           </div>
         })}
+      <div className="settings-nav-group" aria-label="本机领域账本">
+        <button type="button" className="text-button" aria-current={pane === 'audit-ledger' ? 'page' : undefined} aria-label="设置项 审计与账本" onClick={() => setPane('audit-ledger')}>审计与账本</button>
+      </div>
     </nav>
     <div className="settings-pane">
       {pane === 'appearance'
@@ -1028,6 +1033,8 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
                       ? <VoicePane {...(settings === undefined ? {} : { settings })} />
                       : pane === 'mobile'
                         ? <MobilePage onBack={() => setPane('appearance')} {...(settings === undefined ? {} : { settings })} />
+                      : pane === 'audit-ledger'
+                        ? <LedgerPane {...(domainStores === undefined ? {} : { domainStores })} />
                         : extraPage !== undefined
                           ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
                             {...(settings === undefined ? {} : { settings })}

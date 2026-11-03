@@ -1,0 +1,544 @@
+{
+  "runId": "run-2026-11-03T22:30:31.169Z",
+  "stepCount": 25,
+  "allPassed": true,
+  "steps": [
+    {
+      "step": 1,
+      "slug": "home-initial",
+      "title": "首次启动与新任务工作台首页",
+      "screenshot": "assets/images/manual-walkthrough/step-01-home-initial.png",
+      "pngSha256": "8b591541edbec089fc683c8963d51fcf8cfcec27b58fa2b7049dc34d1ea6e334",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.5821,
+        "maxChannel": 255,
+        "colorBuckets": 250
+      },
+      "domAssertions": {
+        "welcomeWidth": 1080,
+        "navCount": 15,
+        "hasComposer": true
+      },
+      "capturedAt": "2026-11-03T22:29:30.750Z",
+      "status": "pass"
+    },
+    {
+      "step": 2,
+      "slug": "settings-models-pane",
+      "title": "进入设置中心与模型路由管理页",
+      "screenshot": "assets/images/manual-walkthrough/step-02-settings-models-pane.png",
+      "pngSha256": "0060adcabcef0f629c58dd7e85b440ed7bb792d7afbe620f1bcdcfa34ed04260",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.4659,
+        "maxChannel": 250,
+        "colorBuckets": 84
+      },
+      "domAssertions": {
+        "heading": "模型",
+        "paneWidth": 883,
+        "hasAddBtn": true
+      },
+      "capturedAt": "2026-11-03T22:29:31.575Z",
+      "status": "pass"
+    },
+    {
+      "step": 3,
+      "slug": "settings-models-magpie-preset",
+      "title": "添加模型弹窗一键套用本机 Magpie 网关预设与批量模型",
+      "screenshot": "assets/images/manual-walkthrough/step-03-settings-models-magpie-preset.png",
+      "pngSha256": "cede4185da83614faacbad31f8d8ab4975a828968d3c01be2239cc26f48cd7de",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 1,
+        "maxChannel": 250,
+        "colorBuckets": 78
+      },
+      "domAssertions": {
+        "endpoint": "http://127.0.0.1:3425/v1",
+        "modelCount": 8,
+        "firstModel": "gemini-3.8-flash",
+        "hasCloseBtn": true
+      },
+      "capturedAt": "2026-11-03T22:29:32.442Z",
+      "status": "pass"
+    },
+    {
+      "step": 4,
+      "slug": "settings-models-saved-and-tested",
+      "title": "保存本机 Magpie 路由、设默认模型并完成真实连通性测试",
+      "screenshot": "assets/images/manual-walkthrough/step-04-settings-models-saved-and-tested.png",
+      "pngSha256": "a9c2c8ac1a2ff031b0711f06b78ad30f52a10124ed5bc4ffccafc2003be75def",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.5162,
+        "maxChannel": 250,
+        "colorBuckets": 104
+      },
+      "domAssertions": {
+        "dialogClosed": true,
+        "routeCount": 1,
+        "statusText": "测试通过 · 152ms · 127.0.0.1:3425",
+        "syncBtn": "一键纳入远端探测的 64 个模型"
+      },
+      "capturedAt": "2026-11-03T22:29:34.868Z",
+      "status": "pass"
+    },
+    {
+      "step": 5,
+      "slug": "workspace-adopted-and-matter-activated",
+      "title": "工作区目录接入、新建事项三要素确认与自动绑定激活",
+      "screenshot": "assets/images/manual-walkthrough/step-05-workspace-adopted-and-matter-activated.png",
+      "pngSha256": "d094c93fab0f7f7c22d579b6a74ea1dcabfe8b315c3504e8a5c9e693942bb48e",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.7335,
+        "maxChannel": 250,
+        "colorBuckets": 83
+      },
+      "domAssertions": {
+        "hasActiveMatter": true,
+        "workspaceListCount": 0
+      },
+      "capturedAt": "2026-11-03T22:29:38.473Z",
+      "status": "pass"
+    },
+    {
+      "step": 6,
+      "slug": "composer-slash-command-menu",
+      "title": "Composer 斜杠指令浮层唤醒与键盘高亮选择（20 条全集）",
+      "screenshot": "assets/images/manual-walkthrough/step-06-composer-slash-command-menu.png",
+      "pngSha256": "7403cccd87578529f890c418e9b543d9122cc0050cf89ac391abd2531ac0c65d",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.4368,
+        "maxChannel": 250,
+        "colorBuckets": 73
+      },
+      "domAssertions": {
+        "optionCount": 20,
+        "activeOption": "/help · 执行模式与规划",
+        "positionStyle": "absolute"
+      },
+      "capturedAt": "2026-11-03T22:29:39.925Z",
+      "status": "pass"
+    },
+    {
+      "step": 7,
+      "slug": "composer-commerce-calculator-bar",
+      "title": "跨境确定性核算工具箱（4 参数等宽网格 + 16 算子浮层）",
+      "screenshot": "assets/images/manual-walkthrough/step-07-composer-commerce-calculator-bar.png",
+      "pngSha256": "794ea18505464ed168cb4fb06cccfa80334025dbba1ebb1d44421332b8c55703",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.5635,
+        "maxChannel": 250,
+        "colorBuckets": 73
+      },
+      "domAssertions": {
+        "slashHiddenWhenTemplatesOpen": true,
+        "gridDisplay": "grid"
+      },
+      "capturedAt": "2026-11-03T22:29:40.837Z",
+      "status": "pass"
+    },
+    {
+      "step": 8,
+      "slug": "session-live-turn-and-tool-tables",
+      "title": "真实 Magpie 大模型会话、EffectiveContext 溯源芯片、双列工具表与右侧边栏同屏",
+      "screenshot": "assets/images/manual-walkthrough/step-08-session-live-turn-and-tool-tables.png",
+      "pngSha256": "2171a903b93bc256a2eba80ac2a3fd30d865d435a8b6d86a00c1757b2a474d91",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.5682,
+        "maxChannel": 250,
+        "colorBuckets": 84
+      },
+      "domAssertions": {
+        "templatesCollapsed": true,
+        "hasUserBubble": true,
+        "hasEffectiveChip": true,
+        "contextHash": "cae4c20fea01",
+        "hasReplyOrStream": true,
+        "toolResultCards": 12,
+        "railSections": 4
+      },
+      "capturedAt": "2026-11-03T22:30:03.874Z",
+      "status": "pass"
+    },
+    {
+      "step": 9,
+      "slug": "edit-draft-compliance-warning",
+      "title": "工作区文件修改稿展开与 Listing v1.1 高危违禁词红线预警",
+      "screenshot": "assets/images/manual-walkthrough/step-09-edit-draft-compliance-warning.png",
+      "pngSha256": "465169017f590c01a6f3e1e3ce5c946a1e7ef05511134bc3442e21a45525f2c2",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.7387,
+        "maxChannel": 250,
+        "colorBuckets": 71
+      },
+      "domAssertions": {
+        "hasWarning": true,
+        "riskAttr": "high",
+        "menuClosed": true
+      },
+      "capturedAt": "2026-11-03T22:30:06.463Z",
+      "status": "pass"
+    },
+    {
+      "step": 10,
+      "slug": "edit-draft-sanitized-diff-and-writeback-card",
+      "title": "一键合规词净化、逐行 Diff 审阅与回写确认卡",
+      "screenshot": "assets/images/manual-walkthrough/step-10-edit-draft-sanitized-diff-and-writeback-card.png",
+      "pngSha256": "c98062dc562adeb6d2b94e4cc3e8209a678e65ec2a665dd491af09711121373d",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.8631,
+        "maxChannel": 250,
+        "colorBuckets": 43
+      },
+      "domAssertions": {
+        "diffVisible": true,
+        "cardVisible": true
+      },
+      "capturedAt": "2026-11-03T22:30:08.635Z",
+      "status": "pass"
+    },
+    {
+      "step": 11,
+      "slug": "edit-draft-writeback-completed",
+      "title": "主进程 Listing v1.1 准入放行、源文件原子覆写与回执核验",
+      "screenshot": "assets/images/manual-walkthrough/step-11-edit-draft-writeback-completed.png",
+      "pngSha256": "d41f05d326a40e6406b6a139a2caae8ae6d862f7ad08d627123c89dc145ed945",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.7562,
+        "maxChannel": 250,
+        "colorBuckets": 43
+      },
+      "domAssertions": {
+        "statusNote": "已回写源文件（回执 wb-9e1b87dc-7597-4038-a681-273a5773b68e）。"
+      },
+      "capturedAt": "2026-11-03T22:30:09.461Z",
+      "status": "pass"
+    },
+    {
+      "step": 12,
+      "slug": "experts-53-directory",
+      "title": "53 位跨境数字员工专家目录与分类筛选",
+      "screenshot": "assets/images/manual-walkthrough/step-12-experts-53-directory.png",
+      "pngSha256": "0605bf52f23ac7936c9fce388b329ac72d2432ae050a4227b795a492860c9c8b",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.6466,
+        "maxChannel": 255,
+        "colorBuckets": 393
+      },
+      "domAssertions": {
+        "expertCount": 53,
+        "resultText": "显示 53 位专家"
+      },
+      "capturedAt": "2026-11-03T22:30:10.193Z",
+      "status": "pass"
+    },
+    {
+      "step": 13,
+      "slug": "knowledge-center-and-notebook",
+      "title": "知识中心新建知识库、沉淀带引用溯源的知识卡片与列表展示",
+      "screenshot": "assets/images/manual-walkthrough/step-13-knowledge-center-and-notebook.png",
+      "pngSha256": "94569aca3ff62e9428049f3dbbe46c661937160f9c5b35b043bd59080e3c7520",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.152,
+        "maxChannel": 250,
+        "colorBuckets": 81
+      },
+      "domAssertions": {
+        "dialogClosed": true,
+        "kbCards": 2,
+        "firstKbName": "acceptance-knowledge",
+        "topNote": "已向知识库「acceptance-knowledge」落盘 1 张知识卡片（notebook.json 0600）。"
+      },
+      "capturedAt": "2026-11-03T22:30:11.707Z",
+      "status": "pass"
+    },
+    {
+      "step": 14,
+      "slug": "collaboration-hub",
+      "title": "协作中心新建项目与四维协作视图（项目 / 讨论 / 我的工作 / 执行记录）",
+      "screenshot": "assets/images/manual-walkthrough/step-14-collaboration-hub.png",
+      "pngSha256": "6034e040c1eb8bbfe01af0a256026f20b4e843903f4ae1362a1af4a365c40265",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.1416,
+        "maxChannel": 250,
+        "colorBuckets": 97
+      },
+      "domAssertions": {
+        "rowsCount": 1,
+        "firstProject": "2026 Q4 欧洲站无线降噪耳机合规首发项目"
+      },
+      "capturedAt": "2026-11-03T22:30:13.401Z",
+      "status": "pass"
+    },
+    {
+      "step": 15,
+      "slug": "extensions-and-mcp-registry",
+      "title": "扩展中心已安装四分类与向下弹出添加菜单",
+      "screenshot": "assets/images/manual-walkthrough/step-15-extensions-and-mcp-registry.png",
+      "pngSha256": "3d2227276b0d1c3fa93564404edea47bc33c9817e56be6dda0239dcb914edb1e",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.1929,
+        "maxChannel": 250,
+        "colorBuckets": 83
+      },
+      "domAssertions": {
+        "hasAddMenu": true,
+        "tabCount": 4
+      },
+      "capturedAt": "2026-11-03T22:30:14.004Z",
+      "status": "pass"
+    },
+    {
+      "step": 16,
+      "slug": "task-monitor-and-plans",
+      "title": "任务监控单行 5 轴对齐、三阶段计划签署与工作区运行日志读取",
+      "screenshot": "assets/images/manual-walkthrough/step-16-task-monitor-and-plans.png",
+      "pngSha256": "1515e497fb90ecd9ebf6dfcd7e6fdca4e54a8362a92417a0834e55a31fe9397b",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.802,
+        "maxChannel": 250,
+        "colorBuckets": 76
+      },
+      "domAssertions": {
+        "monitorAxesCols": "223.398px 223.398px 223.398px 223.398px 223.398px",
+        "hasAcceptedPlan": true
+      },
+      "capturedAt": "2026-11-03T22:30:16.921Z",
+      "status": "pass"
+    },
+    {
+      "step": 17,
+      "slug": "sites-templates-hub",
+      "title": "站点中心与 5 大内置起步模板卡片网格",
+      "screenshot": "assets/images/manual-walkthrough/step-17-sites-templates-hub.png",
+      "pngSha256": "75837a292afa238d44dc77ffbc73ba2e4b4df997da8f79dd49670aef6942fd36",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.3038,
+        "maxChannel": 250,
+        "colorBuckets": 83
+      },
+      "domAssertions": {
+        "siteCards": 5
+      },
+      "capturedAt": "2026-11-03T22:30:17.520Z",
+      "status": "pass"
+    },
+    {
+      "step": 18,
+      "slug": "automations-and-loop-contract",
+      "title": "自动化中心新建定时巡检规则、本机草稿列表与 /loop 错峰契约生成",
+      "screenshot": "assets/images/manual-walkthrough/step-18-automations-and-loop-contract.png",
+      "pngSha256": "2511055552f96ef94acd0600cf67e459e540a0577beebbf20d2325688265e013",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.3141,
+        "maxChannel": 250,
+        "colorBuckets": 81
+      },
+      "domAssertions": {
+        "dialogClosed": true,
+        "draftRows": 1,
+        "firstDraft": "欧洲站竞品价格与违禁词早间巡检"
+      },
+      "capturedAt": "2026-11-03T22:30:18.653Z",
+      "status": "pass"
+    },
+    {
+      "step": 19,
+      "slug": "global-search-matters-and-sessions",
+      "title": "全局搜索（⌘K）事项命中卡片与会话状态诚实回显",
+      "screenshot": "assets/images/manual-walkthrough/step-19-global-search-matters-and-sessions.png",
+      "pngSha256": "d4253370ad61d4534cefa375fbca786a09a35e1a9c41c0f67bdd5f367475e8ca",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.1507,
+        "maxChannel": 250,
+        "colorBuckets": 82
+      },
+      "domAssertions": {
+        "hitsCount": 1,
+        "firstHitTitle": "欧美站无线降噪耳机新品核价、材积测算与 Listing v1.1 合规上架"
+      },
+      "capturedAt": "2026-11-03T22:30:19.659Z",
+      "status": "pass"
+    },
+    {
+      "step": 20,
+      "slug": "settings-appearance-dark-compact",
+      "title": "设置中心外观与显示（深色主题 + 紧凑密度）保存与本机回读",
+      "screenshot": "assets/images/manual-walkthrough/step-20-settings-appearance-dark-compact.png",
+      "pngSha256": "ec2b8f313faa389e29e615797c8f9932125b8734eda523322236c89bf769ad35",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.691,
+        "maxChannel": 250,
+        "colorBuckets": 84
+      },
+      "domAssertions": {
+        "themeAttr": "dark",
+        "densityAttr": "compact"
+      },
+      "capturedAt": "2026-11-03T22:30:20.886Z",
+      "status": "pass"
+    },
+    {
+      "step": 21,
+      "slug": "extensions-mcp-connector-form",
+      "title": "扩展中心连接器页签与添加 MCP 服务表单（表单/JSON 双视图）",
+      "screenshot": "assets/images/manual-walkthrough/step-21-extensions-mcp-connector-form.png",
+      "pngSha256": "86a63617653dc308a7f069876e461f110f26b2a550800cbf176e69bd10558131",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.4644,
+        "maxChannel": 250,
+        "colorBuckets": 83
+      },
+      "domAssertions": {
+        "hasMcpForm": true,
+        "activeTab": "连接器—"
+      },
+      "capturedAt": "2026-11-03T22:30:22.053Z",
+      "status": "pass"
+    },
+    {
+      "step": 22,
+      "slug": "expert-profile-and-three-step-workflow",
+      "title": "专家个人资料页、专属技能包与一键生成三步计划及交付物模板",
+      "screenshot": "assets/images/manual-walkthrough/step-22-expert-profile-and-three-step-workflow.png",
+      "pngSha256": "fcb762cec4ab927c466f32097645e6788181a0b90f99f119e3bee27d6f6d4448",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.6457,
+        "maxChannel": 255,
+        "colorBuckets": 308
+      },
+      "domAssertions": {
+        "hasProfileHero": true,
+        "hasWorkflowCard": true,
+        "workflowBtnLabel": "一键生成 天时 三步计划与交付物模板"
+      },
+      "capturedAt": "2026-11-03T22:30:22.724Z",
+      "status": "pass"
+    },
+    {
+      "step": 23,
+      "slug": "session-governance-tools-matrix",
+      "title": "专家三步计划带入会话与跨境全链算子矩阵核验",
+      "screenshot": "assets/images/manual-walkthrough/step-23-session-governance-tools-matrix.png",
+      "pngSha256": "7119f437bb6f705f13b94a8b490c7001783d5106c9cb7368c59f30fb33984df7",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.6143,
+        "maxChannel": 250,
+        "colorBuckets": 80
+      },
+      "domAssertions": {
+        "hasExpertChip": true,
+        "toolResultCards": 8,
+        "toolHeads": [
+          "跨境毛利与保本 ROAS 核算（$39.99） · sage.commerce.margin_roas",
+          "头程材积重与运费测算（40×30×20cm） · sage.commerce.volumetric_shipping",
+          "Outcome 5 类确定性交付验收表（REVIEW_REQUIRED） · sage.commerce.outcome_rubric",
+          "Ultra Review 三视角跨境评审表（APPROVED） · sage.commerce.ultra_review",
+          "glob",
+          "read"
+        ]
+      },
+      "capturedAt": "2026-11-03T22:30:28.945Z",
+      "status": "pass"
+    },
+    {
+      "step": 24,
+      "slug": "right-rail-and-anchor-preview",
+      "title": "右侧边栏四分区（任务脉络/环境信息/产出物/来源）、产物卡片实时打开预览与最后一轮消息锚点预览",
+      "screenshot": "assets/images/manual-walkthrough/step-24-right-rail-and-anchor-preview.png",
+      "pngSha256": "38bb85e969f9499b2e35b95345ca0b8bf5c1ff66a879265d0c1830bcf8769ac3",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.6429,
+        "maxChannel": 250,
+        "colorBuckets": 102
+      },
+      "domAssertions": {
+        "railSections": 4,
+        "artifactCards": 3,
+        "previewReady": false,
+        "observeNote": "已观察 3 条文件变化线索，核验后现有 3 张产物卡。",
+        "anchorOpen": true
+      },
+      "capturedAt": "2026-11-03T22:30:30.501Z",
+      "status": "pass"
+    },
+    {
+      "step": 25,
+      "slug": "settings-qoder-10-domain-ledgers",
+      "title": "设置中心「审计与账本」面板实时核验 $SAGE_ROOT 下 10 大 Qoder 领域账本生成计数",
+      "screenshot": "assets/images/manual-walkthrough/step-25-settings-qoder-10-domain-ledgers.png",
+      "pngSha256": "72a6a0c5d140467d06391b836d6c937b98459472a4ed058656f1899aa2b9cc0c",
+      "pixelStats": {
+        "width": 2880,
+        "height": 1800,
+        "nonBlackRatio": 0.7701,
+        "maxChannel": 250,
+        "colorBuckets": 67
+      },
+      "domAssertions": {
+        "ledgerRows": 10,
+        "counts": {
+          "briefs": 2,
+          "specs": 2,
+          "outcomes": 2,
+          "goals": 1,
+          "schedules": 2,
+          "flowRuns": 1,
+          "reviews": 2,
+          "dreams": 1,
+          "auditEvents": 2,
+          "metricsIndicators": 4
+        }
+      },
+      "capturedAt": "2026-11-03T22:30:31.168Z",
+      "status": "pass"
+    }
+  ]
+}

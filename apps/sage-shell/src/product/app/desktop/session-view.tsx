@@ -867,8 +867,22 @@ function UserMessageItem({
     }
   }
 
+  const ecMatch = /^【EffectiveContext sha256:([a-f0-9]{12}) · sources:([^】]*)】\n?/u.exec(text)
+  const afterEc = ecMatch !== null ? text.slice(ecMatch[0].length) : text
+  const strippedLines = ecMatch !== null
+    ? afterEc.split('\n').filter((line) => !/^【(?:EffectiveContext|已启用扩展技能|岗位专家 Preset|已挂载|Listing v1\.1 返工归因账本实况|Sage 跨境|Sage 头程|Sage 欧美站点|Sage 1688|Sage Outcome|Sage Better Harness|Sage Ultra Review|Sage Dreams|Sage Goal|Sage WakerFlow|Sage Insights|Sage Magpie|Sage 跨中转站|知识库「)/u.test(line.trim()))
+    : []
+  const displayUserText = ecMatch === null ? text : (strippedLines.join('\n').trim() !== '' ? strippedLines.join('\n').trim() : afterEc.trim())
+  const ecHash = ecMatch !== null ? ecMatch[1]! : null
+  const ecSources = ecMatch !== null && ecMatch[2]!.trim() !== '' ? ecMatch[2]!.split(',') : []
+
   return <div className="user-message">
-    <span>{text}</span>
+    <span>{displayUserText}</span>
+    {ecHash !== null
+      ? <div className="effective-context-chip" aria-label={`有效上下文指纹 ${ecHash}`} data-context-hash={ecHash}>
+        <strong>EffectiveContext</strong> · <code>sha256:{ecHash}</code> · {String(ecSources.length)} 项来源（{ecSources.slice(0, 3).join(', ')}{ecSources.length > 3 ? '…' : ''}）
+      </div>
+      : null}
     {messageRef !== null && !editing
       ? <button type="button" className="text-button" aria-label={`编辑消息 ${messageRef}`} disabled={busy} onClick={() => { setDraft(latestVersion?.text ?? text); setEditing(true) }}>编辑</button>
       : null}
@@ -1046,11 +1060,12 @@ export function DesktopSessionView({
       {messages.length > 0
         ? <div className="message-anchor-wrap">
           <button type="button" className="text-button message-anchor" aria-label="预览最后一轮消息"
+            title="预览最后一轮消息"
             aria-expanded={anchorOpen} aria-controls={anchorOpen ? 'message-anchor-preview' : undefined}
-            onClick={toggleAnchorPreview}>━</button>
+            onClick={toggleAnchorPreview}><Icon name="chat" size={14} /></button>
           {anchorOpen
             ? <div id="message-anchor-preview" className="anchor-popover" role="dialog" aria-label="会话锚点内容预览">
-              <strong>{latestAnchor?.promptPreview ?? lastUserPrompt ?? title}</strong>
+              <strong>{(() => { const raw = latestAnchor?.promptPreview ?? lastUserPrompt ?? title; const lines = raw.split('\n').filter(l => !l.trim().startsWith('【EffectiveContext') && !l.trim().startsWith('【已启用扩展技能') && !l.trim().startsWith('【Listing v1.1') && !l.trim().startsWith('【Sage ')); const clean = (lines.join(' ').trim() || raw).slice(0, 96); return clean.length < (lines.join(' ').trim() || raw).length ? `${clean}…` : clean })()}</strong>
               <p>{lastAssistantText ?? '当前回合尚无助手回复摘要。'}</p>
               {latestAnchor !== null && onLocateAnchor !== undefined
                 ? <button type="button" className="text-button" aria-label="定位到最后一轮消息"
@@ -1123,7 +1138,7 @@ export function DesktopSessionView({
                           } else {
                             setReplyNote('回复复制入口已记录；本环境未提供系统剪贴板写入接口。')
                           }
-                        }}><Icon name="file" size={14} /></button>
+                        }}><Icon name="copy" size={14} /></button>
                       <button type="button" className="icon-button" aria-label="评价回复"
                         onClick={() => {
                           void submitDesktopFeedback({ text: `评价回复：${message.text.slice(0, 120) || '空回复'}` }).then((outcome) => {
@@ -1134,7 +1149,7 @@ export function DesktopSessionView({
                               setReplyNote('评价回复尚未接通服务写路径。')
                             }
                           })
-                        }}></button>
+                        }}><Icon name="chat" size={14} /></button>
                       <button type="button" className="icon-button" aria-label="从回复分支"
                         onClick={() => {
                           if (matterRef === undefined || matterRef.trim() === '') {

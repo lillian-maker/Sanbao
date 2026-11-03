@@ -388,9 +388,10 @@ export function ModelsPane({ credential, modelRoutes }: {
     setCatalogRoute(null)
     setProvider(preset.provider)
     setApiType(preset.apiType)
-    if (preset.endpoint !== '') setEndpoint(preset.endpoint)
-    setModelIds((prev) => parseBatchModelInput(preset.models.join(','), prev))
-    setNotice(`已套用「${preset.label}」预设（共纳入 ${String(parseBatchModelInput(preset.models.join(','), modelIds).length)} 个模型）。`)
+    setEndpoint(preset.endpoint)
+    const nextModels = parseBatchModelInput(preset.models.join(','))
+    setModelIds(nextModels)
+    setNotice(`已套用「${preset.label}」预设（共纳入 ${String(nextModels.length)} 个模型）。`)
   }
   const applyMagpieImport = (): void => {
     const parsed = parseMagpieImportPayload(importDraft)
@@ -402,10 +403,11 @@ export function ModelsPane({ credential, modelRoutes }: {
     setProvider(parsed.provider)
     setApiType(parsed.apiType)
     setEndpoint(parsed.endpoint)
-    setModelIds((prev) => parseBatchModelInput(parsed.models.join(','), prev))
+    const nextModels = parseBatchModelInput(parsed.models.join(','))
+    setModelIds(nextModels)
     if (parsed.apiKey !== undefined && parsed.apiKey !== '') setKeyDraft(parsed.apiKey)
     setImportDraft('')
-    setNotice(`已解析并填入中转站「${parsed.displayName}」（端点 ${parsed.endpoint}，共 ${String(parsed.models.length)} 个模型）。`)
+    setNotice(`已解析并填入中转站「${parsed.displayName}」（端点 ${parsed.endpoint}，共 ${String(nextModels.length)} 个模型）。`)
   }
   const syncDiscoveredModels = async (row: ModelRouteRead): Promise<void> => {
     if (busy || modelRoutes === undefined || row.baseURL === null) return
@@ -680,7 +682,7 @@ export function ModelsPane({ credential, modelRoutes }: {
         {lastDeletedRoute !== null
           ? <button type="button" className="text-button" aria-label="撤销删除模型路由"
             onClick={() => { void restoreDeletedRoute() }}>
-            ↩️ 撤销删除并恢复「{lastDeletedRoute.route}」
+            撤销删除并恢复「{lastDeletedRoute.route}」
           </button>
           : null}
       </div>
@@ -689,7 +691,7 @@ export function ModelsPane({ credential, modelRoutes }: {
       ? <div className="settings-modal-backdrop" role="presentation"
         onKeyDown={event => { if (event.key === 'Escape') closeForm() }}>
         <div className="settings-modal" role="dialog" aria-modal="true" aria-label={editRoute === null ? '添加模型' : '编辑模型'}>
-          <h3>{editRoute === null ? '添加模型' : `编辑模型 · ${editRoute.route}`}</h3>
+          <div className="settings-modal-header"><h3>{editRoute === null ? '添加模型' : `编辑模型 · ${editRoute.route}`}</h3><button type="button" className="icon-button" aria-label={editRoute === null ? '关闭添加模型' : '关闭编辑模型'} onClick={closeForm}>×</button></div>
           <form onSubmit={event => { event.preventDefault(); if (editRoute !== null) { void submitEdit() } else if (wired) { void submitAdd() } }}>
             <div className="settings-models-field">
               <label>供应商</label>

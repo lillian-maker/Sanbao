@@ -25,6 +25,8 @@ export type DesktopRead =
       readonly readoutKnowledge?: DesktopReadoutKnowledge
       /** QDR.P07: the collaboration readout slot — real projects/issues, or the named unavailable. */
       readonly readoutCollaboration?: DesktopReadoutCollaboration
+      /** Wave 109 (ADR-0429 D61): Qoder 10 domain stores readout. */
+      readonly readoutDomainStores?: DesktopReadoutDomainStores
       /** ADR-0312: the eleven settings leaves (Ticket 046 machine, read-only rows). */
       readonly settingsLeaves?: readonly DesktopSettingsLeaf[]
       /** ADR-0316 (R16 shell batch): the matter roster and the O04 administration reads. */
@@ -135,6 +137,31 @@ export interface DesktopRepoWikiProject {
   readonly status: 'ungenerated' | 'generated' | 'failed'
   readonly pageCount: number
   readonly cardCount: number
+}
+
+export interface DesktopReadoutDomainStores {
+  readonly briefs: number
+  readonly specs: number
+  readonly outcomes: number
+  readonly goals: number
+  readonly schedules: number
+  readonly flowRuns: number
+  readonly reviews: number
+  readonly dreams: number
+  readonly auditEvents: number
+  readonly metricsIndicators: number
+}
+
+function parseReadoutDomainStores(value: unknown): DesktopReadoutDomainStores | null {
+  if (!isRecord(value)) return null
+  const keys = ['briefs', 'specs', 'outcomes', 'goals', 'schedules', 'flowRuns', 'reviews', 'dreams', 'auditEvents', 'metricsIndicators'] as const
+  const out: Record<string, number> = {}
+  for (const k of keys) {
+    const v = value[k]
+    if (typeof v !== 'number' || !Number.isInteger(v) || v < 0) return null
+    out[k] = v
+  }
+  return out as unknown as DesktopReadoutDomainStores
 }
 
 export type DesktopReadoutKnowledge =
@@ -844,6 +871,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const readout = isRecord(input.readout) ? input.readout : null
   const readoutKnowledge = parseReadoutKnowledge(readout === null ? null : readout.knowledge)
   const readoutCollaboration = parseReadoutCollaboration(readout === null ? null : readout.collaboration)
+  const readoutDomainStores = parseReadoutDomainStores(readout === null ? null : readout.domainStores)
   return {
     kind: 'read',
     runtime: { status: runtime.status, message: RUNTIME_MESSAGES[runtime.status], retryable: runtime.retryable },
@@ -855,6 +883,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(monitor === null ? {} : { monitor }),
     ...(readoutKnowledge === null ? {} : { readoutKnowledge }),
     ...(readoutCollaboration === null ? {} : { readoutCollaboration }),
+    ...(readoutDomainStores === null ? {} : { readoutDomainStores }),
     ...(settingsLeaves === null ? {} : { settingsLeaves }),
     ...(matterList === null ? {} : { matterList }),
     ...(matterAdmin === null ? {} : { matterAdmin }),

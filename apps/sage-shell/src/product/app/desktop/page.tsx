@@ -860,6 +860,7 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   const [mode, setMode] = useState<'goal' | 'plan' | null>(null)
   const [site, setSite] = useState(false)
   const [templatesOpen, setTemplatesOpen] = useState(false)
+  const [slashActive, setSlashActive] = useState(0)
   const [skill, setSkill] = useState<DesktopInputSkill | null>(null)
   const [plugin, setPlugin] = useState<DesktopInputPlugin | null>(null)
   const prevSelectedCount = useRef<number>(inputSelections?.state === 'read' ? inputSelections.selected.length : 0)
@@ -1224,6 +1225,14 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   }
   const submit = () => {
     if (!draft.trim() || busy || uncertain || executing) return
+    if (draft.trim() === '/') {
+      const firstCmd = SLASH_COMMAND_REGISTRY[0]?.command
+      if (firstCmd !== undefined && expandSlashCommand(firstCmd)) {
+        setTemplatesOpen(false)
+        focusInput()
+      }
+      return
+    }
     if (expandSlashCommand(draft)) { setTemplatesOpen(false); return }
     setTemplatesOpen(false)
     void onAction('send')
@@ -1243,10 +1252,14 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
   const slashSuggestions = slashPrefix !== null
     ? SLASH_COMMAND_REGISTRY.filter((item) => item.command.startsWith(slashPrefix))
     : []
+  const activeSlashIndex = slashSuggestions.length > 0
+    ? Math.min(slashActive, slashSuggestions.length - 1)
+    : 0
+  const activeSlash = slashSuggestions[activeSlashIndex]
   return <div className="home-composer">
     <div className="composer composer-with-context">
-      {slashSuggestions.length > 0 && <div className="composer-chips" role="listbox" aria-label="斜杠指令候选列表">
-        {slashSuggestions.map((item) => <button key={item.command} type="button" role="option" aria-selected={item.command === slashPrefix} className="text-button" aria-label={`选用斜杠指令 ${item.command}`}
+      {!templatesOpen && slashSuggestions.length > 0 && <div className="composer-chips composer-slash-menu" role="listbox" aria-label="斜杠指令候选列表">
+        {slashSuggestions.map((item, idx) => <button key={item.command} id={`slash-opt-${item.command.slice(1)}`} type="button" role="option" aria-selected={idx === activeSlashIndex} className="text-button" aria-label={`选用斜杠指令 ${item.command}`}
           onClick={() => { const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput() }}>{item.command} · {item.category}</button>)}
       </div>}
       {templatesOpen && <SiteTemplatesPanel draftText={draft} {...(siteTemplates === undefined ? {} : { catalog: siteTemplates })} onCollapse={() => { setTemplatesOpen(false); focusInput() }} onCreateRelayPlan={(story) => {
@@ -1309,9 +1322,33 @@ function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncer
         </span>)}
       </div>}
       <textarea ref={inputRef} aria-label="任务输入" placeholder="描述你想完成的任务…" value={draft}
-        onChange={event => changeDraft(event.target.value)}
+        aria-activedescendant={!templatesOpen && activeSlash !== undefined ? `slash-opt-${activeSlash.command.slice(1)}` : undefined}
+        onChange={event => { setSlashActive(0); changeDraft(event.target.value) }}
         onCompositionStart={() => { composing.current = true }} onCompositionEnd={() => { composing.current = false }}
         onKeyDown={event => {
+          if (!templatesOpen && slashSuggestions.length > 0 && !event.nativeEvent.isComposing && !composing.current) {
+            if (event.key === 'ArrowDown') {
+              event.preventDefault()
+              setSlashActive((prev) => (prev + 1) % slashSuggestions.length)
+              return
+            }
+            if (event.key === 'ArrowUp') {
+              event.preventDefault()
+              setSlashActive((prev) => (prev - 1 + slashSuggestions.length) % slashSuggestions.length)
+              return
+            }
+            if (event.key === 'Enter' && !event.metaKey && !event.ctrlKey && !event.shiftKey && activeSlash !== undefined) {
+              const cur = draft.trimStart()
+              if (!cur.includes(' ')) {
+                event.preventDefault()
+                if (expandSlashCommand(activeSlash.command)) {
+                  setTemplatesOpen(false)
+                  focusInput()
+                }
+                return
+              }
+            }
+          }
           if (event.key === 'Enter' && !event.nativeEvent.isComposing && !composing.current && event.keyCode !== 229) {
             const sendShortcut = readPreferredSendShortcut()
             const shouldSubmit = sendShortcut === '⌘ Enter'
@@ -1610,6 +1647,10 @@ export function DesktopPage({
     if (next === '新任务' && draft.length > 0) setNotice('草稿已保留；返回输入不会创建任务，也不会清空已有内容。')
     setSettingsInitialPane(settingsPane)
     setPage(next)
+    if (typeof document !== 'undefined') {
+      const surface = document.querySelector<HTMLElement>('.product-surface')
+      if (surface !== null) surface.scrollTop = 0
+    }
     // A page that renders device-local data must not paint the PREVIOUS read forever: background
     // polling deliberately keeps the last projection so the session view is not unmounted every
     // couple of seconds (session-controller comment), which also means a switch into such a page
@@ -1831,6 +1872,7 @@ export function DesktopPage({
                 ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController} settings={settingsController}
                   initialPane={settingsInitialPane}
                   {...(state.kind === 'read' && state.settingsLeaves !== undefined ? { leaves: state.settingsLeaves } : {})}
+                  {...(state.kind === 'read' && state.readoutDomainStores !== undefined ? { domainStores: state.readoutDomainStores } : {})}
                   onBack={() => navigate('新任务')}
                   onNavigatePage={(target) => navigate(target)}
                   {...(accountRead.kind === 'read'

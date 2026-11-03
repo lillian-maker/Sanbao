@@ -1296,4 +1296,68 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(SAGE_DESKTOP_CSS).toContain('grid-template-columns: repeat(auto-fit, minmax(340px, 1fr))')
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .automation-form-grid .mcp-field:has(textarea) { grid-column: 1 / -1; }')
   })
+
+  it('Wave 107-108 (BUG-LIVE-15 SubmitAdd ExpectedRevision & Slash Popover Keyboard Navigation, BUG-LIVE-16 ScrollTop Reset & BUG-LIVE-17 ToolResults Flex-Shrink Guard): verifies interaction and layout fixes', () => {
+    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    expect(pageSrc).toContain('!templatesOpen && slashSuggestions.length > 0')
+    expect(pageSrc).toContain("if (event.key === 'ArrowDown')")
+    expect(pageSrc).toContain('if (surface !== null) surface.scrollTop = 0')
+
+    const modelsPaneSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
+    expect(modelsPaneSrc).toContain('setEndpoint(preset.endpoint)')
+    expect(modelsPaneSrc).not.toContain('parseBatchModelInput(preset.models.join(\x27,\x27), prev)')
+    expect(modelsPaneSrc).not.toContain('↩️')
+
+    expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .composer-slash-menu {')
+    expect(SAGE_DESKTOP_CSS).toContain('flex-shrink: 0;')
+    expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .automation-page .matter-row {')
+  })
+
+  it('Wave 109 (BUG-LIVE-18 EffectiveContext Bubble Chip & BUG-LIVE-20 Qoder 10-Domain-Store Settings LedgerPane): verifies 10-store readout and effectiveContext chip', () => {
+    const ledgerSrc = readFileSync(join(desktopDir, 'ledger-pane.tsx'), 'utf8')
+    expect(ledgerSrc).toContain('aria-label="审计与账本"')
+    expect(ledgerSrc).toContain("key: 'briefs'")
+    expect(ledgerSrc).toContain("key: 'metricsIndicators'")
+
+    const settingsSrc = readFileSync(join(desktopDir, 'settings-view.tsx'), 'utf8')
+    expect(settingsSrc).toContain('aria-label="设置项 审计与账本"')
+
+    const sessionViewSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    expect(sessionViewSrc).toContain('className="effective-context-chip"')
+    expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .effective-context-chip {')
+  })
+
+  it('Wave 110 (BUG-LIVE-16 PNG Pixel Non-Black Guard via node:zlib): verifies all 25 manual walkthrough Retina screenshots are 2880x1800 and non-black', async () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const shotDir = join(repoRoot, 'assets/images/manual-walkthrough')
+    const { probePngContent } = await import('./support/png-content-probe.mjs')
+    const pngs = readdirSync(shotDir).filter((f) => f.endsWith('.png')).sort()
+    expect(pngs.length).toBe(25)
+    for (const file of pngs) {
+      const stats = probePngContent(join(shotDir, file))
+      expect(stats.width, file).toBe(2880)
+      expect(stats.height, file).toBe(1800)
+      expect(stats.maxChannel, file).toBeGreaterThan(40)
+      expect(stats.nonBlackRatio, file).toBeGreaterThanOrEqual(0.02)
+      expect(stats.colorBuckets, file).toBeGreaterThanOrEqual(12)
+    }
+  })
+
+  it('Wave 111-112 (58th Milestone — 25-Step MECE Visual Manual 1:1 Closure & Evidence JSON): verifies MD, HTML, Evidence JSON, and 25 screenshots match 1:1', () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const visualMd = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-visual-operation-guide-stable.md'), 'utf8')
+    const reportMd = readFileSync(join(repoRoot, 'reports/Sage-全界面图文操作说明书-20261103.md'), 'utf8')
+    const reportHtml = readFileSync(join(repoRoot, 'reports/Sage-全界面图文操作说明书-20261103.html'), 'utf8')
+    const evidence = JSON.parse(readFileSync(join(repoRoot, 'docs/notes/implemented/surface/evidence/2026-11-04-manual-walkthrough-25-steps.json'), 'utf8'))
+
+    expect(evidence.stepCount).toBe(25)
+    expect(evidence.allPassed).toBe(true)
+    expect(visualMd).not.toContain('55ms')
+    expect(visualMd).not.toContain('삭제')
+    expect(visualMd).toContain('BUG-LIVE-15')
+    expect(visualMd).toContain('BUG-LIVE-20')
+    expect(visualMd).toContain('### Step 25 · 设置中心「审计与账本」面板')
+    expect(reportMd).toContain('### Step 25 · 设置中心「审计与账本」面板')
+    expect(reportHtml).toContain('step-25-settings-qoder-10-domain-ledgers.png')
+  })
 })

@@ -2,7 +2,7 @@
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
 import { BUILTIN_SITE_TEMPLATES, SKILL_SOP_BRIEFS, evaluateCommercePromptTools } from '../product/app/commerce-runtime-contracts.js'
-import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback } from './commerce-session-bridge.js'
+import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts } from './commerce-session-bridge.js'
 import type { DraftGate } from './draft-store.js'
 import { readSessionBindings } from './session-bindings.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'
@@ -1550,7 +1550,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           const policy = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) })
           const knowledge = readKnowledgeBases(paths.root)
           const collaboration = readCollaboration(paths.root)
+          const ds = readQoderDomainStoreCounts(paths)
           return {
+            domainStores: { briefs: ds.briefs ?? 0, specs: ds.specs ?? 0, outcomes: ds.outcomes ?? 0, goals: ds.goals ?? 0, schedules: ds.schedules ?? 0, flowRuns: ds.flowRuns ?? 0, reviews: ds.reviews ?? 0, dreams: ds.dreams ?? 0, auditEvents: ds.auditEvents ?? 0, metricsIndicators: ds.metricsIndicators ?? 0 },
             visibility: classifyVisibility({
               policy: policy.kind === 'loaded'
                 ? { kind: 'loaded', organizationId: policy.policy.organizationId }

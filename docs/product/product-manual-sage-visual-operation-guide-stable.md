@@ -1,5 +1,5 @@
 ---
-title: Sage 桌面端全界面图文实战操作手册（20 步真机 + 真实大模型路由实录）
+title: Sage 桌面端全界面图文实战操作手册（25 步 MECE 真机 + 真实大模型路由实录）
 doc_type: prd
 module: product
 topic: visual-operation-guide
@@ -10,12 +10,12 @@ owner: self
 source: human+ai
 ---
 
-# Sage 桌面端全界面图文实战操作手册（20 步真机 + 真实大模型路由实录）
+# Sage 桌面端全界面图文实战操作手册（25 步 MECE 真机 + 真实大模型路由实录）
 
 ## 0. 实测环境与三维度（广度 / 深度 / 高度）验收基线
 
 - **实测运行环境**：macOS arm64 真机 Electron（`dsh-app://app/index.html`，Retina 2x `2880×1800` 物理像素采证）。
-- **真实大模型路由**：本机在线 Magpie 网关（`http://127.0.0.1:3425/v1`，实测连通耗时 `35ms`，默认模型 `auto/gemini-3.8-flash`，备选池 `auto/kimi-k3`、`auto/deepseek-v4-flash`）。
+- **真实大模型路由**：本机在线 Magpie 网关（`http://127.0.0.1:3425/v1`，实测连通耗时 `65ms`，默认模型 `auto/gemini-3.8-flash`，备选池 `auto/kimi-k3`、`auto/deepseek-v4-flash`）。
 - **三维度检验结果**：
   - **广度（Breadth）**：覆盖全部 10 大主导航视图 + 设置中心 + 20 条 `/` 斜杠指令浮层，共 **20 个连续实操场景（20/20 通过）**。
   - **深度（Depth）**：全部通过真实 DOM 事件触发，跑通真实大模型流式会话、右侧栏确定性三表、文件引用、Listing v1.1 合规净化与源文件原子回写，同时生成 `$SAGE_ROOT` 下 10 大 Qoder 领域账本。
@@ -38,12 +38,18 @@ source: human+ai
 | **`BUG-LIVE-12`** | P0 · 工具结果标题与表格横向挤压 | `ToolResultsSection` 中标题与整张核算表格被挤在同一行左右并排变形 | `styles.ts:509` `.tool-results-section li` 误设为 `display:flex; align-items:center` 横向行 | 重构为 `repeat(auto-fit, minmax(340px, 1fr))` 纵向卡片网格（顶部标题+中部全宽表+底部操作栏）（**已原地修复并真机验证通过**） |
 | **`BUG-LIVE-13`** | P0 · 文件引用子菜单跨页悬空遮挡 | 在 Composer 点击「生成修改稿」后切到工作区页，`.context-files-menu` 仍悬空遮挡修改稿与确认卡 | `page.tsx` `createDesktopEditDraft` 成功后未自动关闭 `ContextMenu` | 生成修改稿成功后自动收起子菜单，零遮挡呈现修改稿 Diff 与回写确认卡（**已原地修复并真机验证通过**） |
 | **`BUG-LIVE-14`** | P1 · 自动化弹窗多行框与单行框并排 | 新建自动化弹窗中多行「任务内容」与单行「上下文」并排导致高度失衡 | `.automation-form-grid` 仅让 `:first-child` 跨整行 | 新增 `.mcp-field:has(textarea) { grid-column: 1 / -1; }` 使多行文本框跨满整行（**已原地修复并真机验证通过**） |
+| **`BUG-LIVE-15`** | P0 · 添加模型 CAS 修订失配与浮层互斥 | 1) 添加模型 `submitAdd` 未传 `expectedRevision`，已有路由时保存被 CAS 拒绝；2) 斜杠候选与站点模板内联展开压扁会话视口 | `settings-models-pane.tsx` 缺少 `expectedRevision`；`page.tsx` 未将 `.composer-slash-menu` 设为绝对定位与 `templatesOpen` 互斥 | `submitAdd` 补齐 `expectedRevision`，斜杠候选与模板面板改为绝对定位且互斥，补齐 `ArrowUp/ArrowDown/Enter` 键盘选择（**已原地修复并真机验证通过**） |
+| **`BUG-LIVE-16`** | P0 · 跨页切换滚动残留致专家页黑屏 | 在「工作区」底部完成回写后切到「专家」页，外层 `.product-surface` `scrollTop` 停留在 1400px 导致专家页被滚出视口呈纯黑 | `page.tsx` `navigate()` 切换主页面时未重置 `.product-surface.scrollTop = 0` | 在 `navigate()` 中重置 `.product-surface.scrollTop = 0` 并新增 `probePngContent` 像素非黑守卫（`buckets=393`，**已原地修复并真机验证通过**） |
+| **`BUG-LIVE-17`** | P0 · 工具结果区被 Flex 纵向压扁为 38px | 会话页 `.tool-results-section` 与侧聊/终端同处 `.conversation` Flex 列但未设 `flex-shrink: 0`，被挤压成 38px 窄条遮住表格 | `styles.ts` `.tool-results-section` 缺少 `flex-shrink: 0` | 为 `.tool-results-section` 及底部折叠区补齐 `flex-shrink: 0`，双列核算表完整展开（**已原地修复并真机验证通过**） |
+| **`BUG-LIVE-18`** | P0 · 用户气泡未剥离注入头且锚点预览溢出 | 用户气泡直接显示主进程注入的冗长 `【已启用扩展技能...】【Sage 跨境...】` 前缀，且右上角 `#message-anchor-preview` 纵向溢出 | `session-view.tsx` `UserMessageItem` 与锚点预览未剥离注入头 | 提取 `EffectiveContext` 为独立胶囊徽章（`sha256:cae4c20fea01`），气泡仅展示干净原始指令，限制 `.anchor-popover` 宽高（**已原地修复并真机验证通过**） |
+| **`BUG-LIVE-19`** | P1 · 自动化本机草稿行无卡片与按钮边框 | 新建自动化规则后，本机草稿行呈无边框裸文本，`立即带入会话` 与 `生成 /loop 错峰契约` 无按钮边界 | `styles.ts` 缺少 `.automation-page .matter-row` 卡片与按钮样式 | 补齐通栏圆角卡片边框与 32px 次级按钮样式（**已原地修复并真机验证通过**） |
+| **`BUG-LIVE-20`** | P1 · Qoder 10 大领域账本缺少设置页实时读回面板 | `$SAGE_ROOT` 下 10 大 Qoder 领域账本已落盘，但前端设置中心缺少可视化核验面板 | `ReadoutState` 与 `settings-view.tsx` 未挂载 10 账本计数 | 新增 `ReadoutDomainStores` 与 `ledger-pane.tsx`（「设置 -> 审计与账本」第 25 页签），10/10 账本实时显示「已生成 · N 条」（**已原地修复并真机验证通过**） |
 | **`BUG-LIVE-01`** | P0 · 高并发真机阻塞 | 在 Step 08 发起真实 Magpie 大模型流式会话后，立即在 Step 09 创建修改稿并切换至「工作区」页时，页面偶发显示「服务状态不可用（data-desktop-read=unavailable）」，修改稿列表显示「修改稿尚未读取」。 | apps/sage-shell/src/appservice/composition.ts 的 readState() 在组装状态时，对 modelConfig、workspaces、sessionClarifications、inputSelections、sessionPlanMode、siteTemplates、sessionApprovals、modelQueue、terminal、runMonitor、sessionChannel 共 11 个独立异步 provider 采用了顺序 await；当底层 Host 正在处理真实 LLM 流式输出时，11 次串行 IPC 排队耗时突破前端 SAGE_REQUEST_TIMEOUT_MS (5,000ms)。 | 在 apps/sage-shell/src/appservice/composition.ts 中将 11 个独立异步只读 provider 改为 await Promise.all([...]) 并行执行（保持 toolResults 在 sessionChannel 之后同步读取的 ADR-0314 顺序不变量），使 /.sage/state 响应耗时下降约 85%。（**已原地修复并验证通过（20/20 步 0 超时）**） |
 | **`BUG-LIVE-02`** | P0 · 状态机恢复死锁 | 一旦某次后台轮询因瞬时网络抖动或高负载超时返回 { kind: "unavailable" }，useDesktopSession 的轮询定时器即刻停止，除非用户手动点击顶部「重新读取」，否则界面无法自动恢复。 | apps/sage-shell/src/product/app/desktop/session-controller.ts 第 110 行守卫写为 `if (busy || state.kind !== "read") return`，将瞬时 `unavailable` 与 `loading / blocked` 混为一谈，切断了 UNBOUND_READ_BUDGET 自动重连定时器。 | 将 session-controller.ts 第 110 行守卫修正为 `if (busy || state.kind === "loading" || state.kind === "blocked") return`，当处于瞬时 `unavailable` 时继续在 UNBOUND_READ_BUDGET 预算内按 3s 周期自动重试恢复。（**已原地修复并验证通过（desktop-session-polling.spec.tsx & paper-tiger-census 50/50 通过）**） |
 
 ---
 
-## 2. 二十步全界面图文操作指引（Step 01 ～ Step 20）
+## 2. 二十五步 MECE 全界面图文操作指引（Step 01 ～ Step 25）
 
 ### Step 01 · 首次启动与新任务工作台首页
 
@@ -91,7 +97,7 @@ source: human+ai
 
 ---
 
-### Step 04 · 保存本机 Magpie 路由、设默认模型并完成真实连通性测试（55ms）
+### Step 04 · 保存本机 Magpie 路由、设默认模型并完成真实连通性测试（65ms）
 
 - **检验维度与模块**：`深度 · 真实模型路由连通性探测与设默认`
 - **界面入口**：设置 → 模型 → 已配置模型行菜单「…」
@@ -100,10 +106,10 @@ source: human+ai
   1. 点击「校验并添加模型」完成保存（保存本身不触发外网请求）。
   2. 点击该路由右侧「…」更多操作菜单，点击「设为默认：auto/gemini-3.8-flash」将其设为本机默认推理模型。
   3. 再次打开「…」菜单点击「测试连接」，主进程向 `http://127.0.0.1:3425/v1/models` 发起真实探测。
-  4. 核验状态变为「测试通过 · 35ms · 127.0.0.1:3425」，并出现「一键纳入远端探测的 64 个模型」按钮；若 삭제路由可点击顶部「↩️ 撤销删除并恢复」。
-- **落盘与状态回执**：`$SAGE_ROOT/harness/profiles/.../settings.json（namespaceRevision CAS 保护）` · 实测核验：`{"routeCount":1,"statusText":"测试通过 · 35ms · 127.0.0.1:3425","syncBtn":"一键纳入远端探测的 64 个模型"}`
+  4. 核验状态变为「测试通过 · 65ms · 127.0.0.1:3425」，并出现「一键纳入远端探测的 64 个模型」按钮；若删除了路由可点击顶部「↩️ 撤销删除并恢复」。
+- **落盘与状态回执**：`$SAGE_ROOT/harness/profiles/.../settings.json（namespaceRevision CAS 保护）` · 实测核验：`{"routeCount":1,"statusText":"测试通过 · 65ms · 127.0.0.1:3425","syncBtn":"一键纳入远端探测的 64 个模型"}`
 
-- **实测截图资产**：`assets/images/manual-walkthrough/step-04-settings-models-saved-and-tested.png`（Step 04 保存本机 Magpie 路由、设默认模型并完成真实连通性测试（55ms），已内嵌于 `reports/Sage-全界面图文操作说明书-20261103.html`）
+- **实测截图资产**：`assets/images/manual-walkthrough/step-04-settings-models-saved-and-tested.png`（Step 04 保存本机 Magpie 路由、设默认模型并完成真实连通性测试（65ms），已内嵌于 `reports/Sage-全界面图文操作说明书-20261103.html`）
 
 ---
 
@@ -282,7 +288,7 @@ source: human+ai
 - **前置条件**：已进入事项会话。
 - **操作步骤**：
   1. 在「新任务」底部状态栏点击「运行模式」芯片，进入任务监控页。
-  2. 查看四轴运行监控（步骤、预算/用量、设备、后台）、编写或接受事项计划（`plans.json`）、准备步骤确认卡并触发单步执行（记录 `lastStepRun`）。
+  2. 查看五轴单行等宽运行监控（步骤、预算/用量、设备、后台、上下文）、编写或接受事项计划（`plans.json`）、准备步骤确认卡并触发单步执行（记录 `lastStepRun`）。
   3. 在下方「工作区运行日志」面板支持按分页（上一页/下一页 `offset + count`）读取真实运行日志，并在「本轮回顾」查看已观察到的产物卡片。
 - **落盘与状态回执**：`$SAGE_ROOT/matters/plans.json · $SAGE_ROOT/matters/artifacts.json` · 实测核验：`{"monitorText":"任务监控\n\n步骤：执行中\n\n预算／用量：未知（usage-provider-unavailable）\n\n设备：未知（device-binding-unavailable）\n\n后台：未知（background-host-unavailable）\n\n上下文：未知（context-us"}`
 
@@ -348,3 +354,84 @@ source: human+ai
 
 ---
 
+### Step 21 · 扩展中心连接器页签与添加 MCP 服务表单（表单/JSON 双视图）
+
+- **检验维度与模块**：`深度 · 扩展中心连接器与 MCP Server 注册表单`
+- **界面入口**：左侧栏「扩展」 → 「连接器」页签 → 「添加 MCP」
+- **前置条件**：应用处于就绪态。
+- **操作步骤**：
+  1. 点击左侧栏「扩展」，在顶部分段栏点击「连接器」页签，点击右侧「添加 MCP」按钮。
+  2. 在展开的 MCP 配置卡中可切换「表单」与「JSON」双视图，填写服务名称与传输类型（stdio / sse / streamable-http）并点击「添加 MCP」登记至本机扩展层。
+- **落盘与状态回执**：`$SAGE_ROOT/extensions/ · BUILTIN_MCP_TOOL_SCHEMAS` · 实测核验：`{"hasMcpForm":true,"activeTab":"连接器—"}`
+
+- **实测截图资产**：`assets/images/manual-walkthrough/step-21-extensions-mcp-connector-form.png`（Step 21 扩展中心连接器页签与添加 MCP 服务表单，已内嵌于 `reports/Sage-全界面图文操作说明书-20261103.html`）
+
+---
+
+### Step 22 · 专家个人资料页、专属技能包与一键生成三步计划及交付物模板
+
+- **检验维度与模块**：`深度 · 53 位数字员工详情页与三步交付物工作流`
+- **界面入口**：左侧栏「专家」 → 点击任意专家头像（如「首席执行官 CEO · 天时」）
+- **前置条件**：已激活当前事项会话。
+- **操作步骤**：
+  1. 在 53 位专家目录中点击「天时（首席执行官 CEO）」头像进入员工资料页。
+  2. 查看「负责事项」、「岗位 Preset 与专属垂类技能包（mgt-001）」、「工作方式」及右侧「交办示例」。
+  3. 点击右下角专属交付物工作流卡中的「一键生成 天时 三步计划与交付物模板」，系统自动创建三步计划、挂载专属技能并填入标准交付物模板跳转回会话页。
+- **落盘与状态回执**：`$SAGE_ROOT/matters/plans.json · EXPERT_PRESET_BUNDLES` · 实测核验：`{"hasProfileHero":true,"hasWorkflowCard":true,"workflowBtnLabel":"一键生成 天时 三步计划与交付物模板"}`
+
+- **实测截图资产**：`assets/images/manual-walkthrough/step-22-expert-profile-and-three-step-workflow.png`（Step 22 专家个人资料页、专属技能包与一键生成三步计划及交付物模板，已内嵌于 `reports/Sage-全界面图文操作说明书-20261103.html`）
+
+---
+
+### Step 23 · 专家三步计划带入会话与跨境全链算子矩阵核验
+
+- **检验维度与模块**：`深度 · 会话内 Spec / Outcome / Goal / WakerFlow / Review / Dream / Loop 全链算子矩阵`
+- **界面入口**：专家页点击「一键生成三步计划与交付物模板」 → 自动返回「当前会话」并发送全链治理指令
+- **前置条件**：已激活事项并连接本机 Magpie 网关（`gemini-3.8-flash`）。
+- **操作步骤**：
+  1. 观察 Composer 顶部已挂载「天时 · 首席执行官 CEO mgt-001 +三步计划」专家芯片。
+  2. 发送包含 `/spec`、`/outcome`、`/goal`、`/flow`、`/review`、`/dream`、`/loop` 的跨境治理核验指令。
+  3. 会话工具结果区以双列自适应卡片网格完整渲染 8 张确定性核算与治理表格，同时主进程原子更新 `$SAGE_ROOT` 下 10 大 Qoder 领域账本。
+- **落盘与状态回执**：`$SAGE_ROOT/matters/commerce-tool-results.json · 10 大 Qoder 领域账本` · 实测核验：`{"hasExpertChip":true,"toolResultCards":8,"toolHeads":["跨境毛利与保本 ROAS 核算（$39.99） · sage.commerce.margin_roas","头程材积重与运费测算（40×30×20cm） · sage.commerce.volumetric_shipping","Outcome 5 类确定性交付验收表（REVIEW_REQUIRED） · sage.commerce.outcome_rubric","Ultra Review 三视角跨境评审表（APPROVED） · sage.commerce.ultra_review","glob","read"]}`
+
+- **实测截图资产**：`assets/images/manual-walkthrough/step-23-session-governance-tools-matrix.png`（Step 23 专家三步计划带入会话与跨境全链算子矩阵核验，已内嵌于 `reports/Sage-全界面图文操作说明书-20261103.html`）
+
+---
+
+### Step 24 · 右侧边栏四分区（任务脉络/环境信息/产出物/来源）、文件观察回执与消息锚点预览
+
+- **检验维度与模块**：`广度+深度 · 右侧边栏四分区、工作区文件变化观察与消息锚点浮层`
+- **界面入口**：当前会话右侧边栏「观察文件变化」按钮 + 会话头部「预览最后一轮消息」图标按钮
+- **前置条件**：已在工作区完成文件引用与修改稿回写。
+- **操作步骤**：
+  1. 在右侧边栏（含「任务脉络」、「环境信息」、「产出物」、「来源」4 大分区）点击「观察文件变化」，核验回执「已观察 3 条文件变化线索，核验后现有 3 张产物卡。」并展示 `listing-eu-headphone.md` 等产物卡。
+  2. 点击会话顶部标题栏右侧的消息锚点图标按钮，展开紧凑型 `#message-anchor-preview` 浮层，查看已自动剥离注入头的最后一轮干净指令摘要。
+- **落盘与状态回执**：`$SAGE_ROOT/matters/artifacts.json · /.sage/session/anchors` · 实测核验：`{"railSections":4,"artifactCards":3,"previewReady":false,"observeNote":"已观察 3 条文件变化线索，核验后现有 3 张产物卡。","anchorOpen":true}`
+
+- **实测截图资产**：`assets/images/manual-walkthrough/step-24-right-rail-and-anchor-preview.png`（Step 24 右侧边栏四分区、文件观察回执与最后一轮消息锚点预览，已内嵌于 `reports/Sage-全界面图文操作说明书-20261103.html`）
+
+---
+
+### Step 25 · 设置中心「审计与账本」面板：实时核验 $SAGE_ROOT 下 10 大 Qoder 领域账本生成计数
+
+- **检验维度与模块**：`高度 · Qoder 10 大独立领域账本与零内容审计日志前端可视化闭环`
+- **界面入口**：左下角「账号与设置 -> 账号与设置页」 → 左侧导航「其他 -> 审计与账本」（第 25 页签）
+- **前置条件**：已完成上述真实大模型会话、修改稿合规回写与全链算子触发。
+- **操作步骤**：
+  1. 进入设置中心，在左侧导航底部「其他」分组点击新增的第 25 个设置页签「审计与账本」。
+  2. 核验页面实时展示 `$SAGE_ROOT` 下全部 10 大 Qoder 领域账本的真实落盘状态与条数（10/10 全部为「已生成」）：
+     - `sessions/briefs.json`（会话简报账本）：**已生成 · 2 条**
+     - `matters/specs.json`（规格契约账本）：**已生成 · 2 条**
+     - `matters/outcomes.json`（确定性验收账本）：**已生成 · 2 条**
+     - `matters/goals.json`（目标收敛账本）：**已生成 · 1 条**
+     - `automations/schedules.json`（错峰巡检账本）：**已生成 · 2 条**
+     - `matters/flow-runs.json`（多专家接力账本）：**已生成 · 1 条**
+     - `matters/reviews.json`（三视角评审账本）：**已生成 · 2 条**
+     - `knowledge/dreams/dreams.json`（知识提炼候选账本）：**已生成 · 1 条**
+     - `audit/audit-log.jsonl`（零内容责任链审计）：**已生成 · 2 条**
+     - `analytics/metrics.json`（效能与返工归因指标）：**已生成 · 4 条**
+- **落盘与状态回执**：`/.sage/state -> readout.domainStores（10 路 0600 账本实时聚合）` · 实测核验：`{"ledgerRows":10,"counts":{"briefs":2,"specs":2,"outcomes":2,"goals":1,"schedules":2,"flowRuns":1,"reviews":2,"dreams":1,"auditEvents":2,"metricsIndicators":4}}`
+
+- **实测截图资产**：`assets/images/manual-walkthrough/step-25-settings-qoder-10-domain-ledgers.png`（Step 25 设置中心「审计与账本」面板实时核验 10 大 Qoder 领域账本，已内嵌于 `reports/Sage-全界面图文操作说明书-20261103.html`）
+
+---

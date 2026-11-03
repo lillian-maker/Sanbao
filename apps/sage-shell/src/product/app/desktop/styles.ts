@@ -134,7 +134,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .composer-mode-chip, .sage-desktop .composer-context-chip.site { display: inline-flex; align-items: center; gap: 5px; font-size: 12px; color: var(--sage-ink); background: var(--sage-raised); border: 1px solid var(--sage-divider); border-radius: 999px; padding: 4px 6px 4px 10px; }
 .sage-desktop .composer-mode-chip button, .sage-desktop .composer-context-chip button { display: inline-flex; align-items: center; justify-content: center; min-width: 18px; min-height: 18px; font-size: 11px; color: var(--sage-muted); border-radius: 999px; }
 .sage-desktop .composer-mode-chip button:hover, .sage-desktop .composer-context-chip button:hover { color: var(--sage-ink); background: var(--sage-overlay); }
-.sage-desktop .composer-site-templates { border: 1px solid var(--sage-divider); border-radius: var(--sage-radius); background: var(--sage-raised); padding: 12px 14px; margin-bottom: 8px; max-height: min(320px, 42dvh); overflow-y: auto; }
+.sage-desktop .composer-site-templates { position: absolute; bottom: calc(100% + 8px); left: 0; right: 0; z-index: 40; border: 1px solid var(--sage-divider); border-radius: var(--sage-radius); background: var(--sage-raised); box-shadow: var(--sage-shadow); padding: 12px 14px; max-height: min(340px, 46dvh); overflow-y: auto; }
 .sage-desktop .composer-site-templates header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .sage-desktop .composer-site-templates header strong { font-size: 13px; color: var(--sage-ink); }
 .sage-desktop .composer-site-templates header button { font-size: 12px; color: var(--sage-muted); display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border-radius: var(--sage-radius); }
@@ -788,7 +788,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .home-top-actions { display: inline-flex; align-items: center; gap: 10px; }
 .sage-desktop .reply-actions { display: inline-flex; align-items: center; gap: 8px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .reply-more-wrap { position: relative; display: inline-flex; }
-.sage-desktop .small-menu.reply-more-menu { position: absolute; left: 0; top: calc(100% + 4px); min-width: 148px; z-index: 26; }
+.sage-desktop .small-menu.reply-more-menu { position: absolute; left: 0; bottom: calc(100% + 8px); min-width: 148px; z-index: 26; }
 .sage-desktop .suggestion-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .sage-desktop .suggestion-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; }
 .sage-desktop .message-anchor-wrap { position: relative; display: inline-flex; align-items: center; }
@@ -1120,5 +1120,132 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
   border: 1px solid var(--sage-border);
   border-radius: 10px;
   background: var(--sage-surface);
+}
+/* Wave 107-109 (ADR-0429 D61): Slash Popover, Tool Results Scroll Cap, Modal Sticky Footer & EffectiveContext Chip */
+.sage-desktop .composer-slash-menu {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 0;
+  width: 100%;
+  max-height: min(320px, 55dvh);
+  overflow-y: auto;
+  z-index: 40;
+  padding: 8px 10px;
+  border: 1px solid var(--sage-border-tertiary);
+  border-radius: 12px;
+  background: var(--sage-surface);
+  box-shadow: var(--sage-shadow);
+}
+.sage-desktop .composer-chips [role="option"][aria-selected="true"] {
+  color: var(--sage-ink);
+  background: var(--sage-overlay);
+  border-color: var(--sage-brand-border);
+  font-weight: 600;
+}
+.sage-desktop .tool-results-section,
+.sage-desktop .side-chats-section,
+.sage-desktop .terminal-section,
+.sage-desktop .session-archive-section,
+.sage-desktop .control-list {
+  flex-shrink: 0;
+}
+.sage-desktop .tool-results-section {
+  max-height: none;
+  overflow-y: visible;
+}
+.sage-desktop .anchor-popover {
+  max-width: 340px;
+  max-height: 220px;
+  overflow-y: auto;
+}
+.sage-desktop .automation-page .workspace-list {
+  list-style: none;
+  margin: 12px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+}
+.sage-desktop .automation-page .matter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px 14px;
+  padding: 14px 16px;
+  border: 1px solid var(--sage-border);
+  border-radius: 10px;
+  background: var(--sage-surface);
+  box-shadow: var(--sage-shadow);
+}
+.sage-desktop .automation-page .matter-row small {
+  flex: 1 1 240px;
+  color: var(--sage-muted);
+}
+.sage-desktop .automation-page .matter-row button.text-button {
+  min-height: 32px;
+  padding: 4px 12px;
+  border: 1px solid var(--sage-border-tertiary);
+  border-radius: 8px;
+  background: var(--sage-raised);
+  color: var(--sage-ink);
+  font-size: 12.5px;
+}
+.sage-desktop .settings-modal-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.sage-desktop .settings-modal form > .settings-modal-actions {
+  position: sticky;
+  bottom: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--sage-divider-hairline);
+  background: var(--sage-surface);
+}
+.sage-desktop .settings-models-modelid > .text-button {
+  flex: none;
+  white-space: nowrap;
+}
+.sage-desktop .settings-models .composer-chips > .text-button {
+  min-height: 30px;
+  padding: 4px 10px;
+  border: 1px solid var(--sage-border-tertiary);
+  border-radius: 999px;
+  background: var(--sage-raised);
+  color: var(--sage-ink);
+  font-size: 12px;
+}
+.sage-desktop .extensions-add-menu {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  left: auto;
+  bottom: auto;
+}
+.sage-desktop .workspace-note.compliance-warning {
+  padding: 10px 14px;
+  border: 1px solid var(--sage-brand-border);
+  border-radius: 8px;
+  background: var(--sage-raised);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 600;
+}
+.sage-desktop .workspace-note.compliance-warning[data-risk="high"] {
+  border-color: var(--sage-focus);
+}
+.sage-desktop .effective-context-chip {
+  margin-top: 6px;
+  padding: 4px 10px;
+  border: 1px solid var(--sage-border-tertiary);
+  border-radius: 999px;
+  background: var(--sage-raised);
+  color: var(--sage-muted);
+  font-size: 11.5px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 `
