@@ -292,3 +292,89 @@ export function formatSlashCommandHelpMarkdown(): string {
   ]
   return lines.join('\n')
 }
+
+export function optimizeCrossBorderPrompt(rawDraft: string, expertTitle?: string): string {
+  const core = rawDraft.trim() || '欧美站点新品上架、成本毛利核算与合规推广方案'
+  const roleLabel = expertTitle !== undefined && expertTitle !== '' ? expertTitle : '跨境电商全链路经营专家'
+  return [
+    `【结构化跨境任务指令 · 角色：${roleLabel}】`,
+    `1. 业务目标与上下文：${core}`,
+    '2. 确定性核算要求：凡涉及售价、采购成本、FBA 头程材积重、保本 ROAS 或欧美站点违禁词，必须给出明确测算口径与表格对比（参考基准：售价 $29.99 / 采购 ¥45 / 头程 ¥18 / 外箱 35×25×15cm）。',
+    '3. 标准交付物与人工闸口（Human Gate）：请按「第 1 步基线核验 -> 第 2 步核心测算 -> 第 3 步标准交付物 (.md/.csv)」输出，并在末尾列出【Outcome 5 类确定性交付验收】核对项。',
+  ].join('\n')
+}
+
+export function buildCrossBorderSpecContract(rawTopic: string, expertTitle?: string): {
+  readonly specTitle: string
+  readonly planSteps: readonly [string, string, string]
+  readonly specMarkdown: string
+} {
+  const topic = rawTopic.trim() || '亚马逊/TikTok 美区新品立项、合规埋词与保本 ROAS 投放'
+  const owner = expertTitle !== undefined && expertTitle !== '' ? expertTitle : '跨境产品与渠道经营专家组'
+  const specTitle = `Spec 规格契约：${topic.slice(0, 36)}`
+  return {
+    specTitle,
+    planSteps: [
+      '阶段 1【Spec 边界冻结】：核对目标站点、售价/采购/头程基准参数与非目标（Non-Goals）（人工闸口 1：批准 Spec）',
+      '阶段 2【确定性引擎验算】：运行毛利/ROAS、材积重与欧美站点 Listing 合规扫描（人工闸口 2：确认 0 高危违禁词且毛利达标）',
+      '阶段 3【交付物生成与 Outcome 验收】：产出 .md/.csv 标准交付物并执行 Outcome 5-Rubric 核验（人工闸口 3：签核回写）',
+    ],
+    specMarkdown: [
+      `# 【Spec-Driven 跨境规格驱动契约】${topic}`,
+      `- 负责角色：${owner}`,
+      '## 1. 业务目标与范围（In-Scope）',
+      `- 核心任务：围绕「${topic}」产出可直接执行、带确定性核算支撑的落地方案。`,
+      '## 2. 明确非目标（Non-Goals / 防止范围蔓延）',
+      '- 严禁无成本与运费依据的拍脑袋定价；严禁未经 FDA/商标合规扫描直接输出最终五点描述。',
+      '## 3. 确定性核算与合规前置约束',
+      '- 财务基准：售价 $29.99 / 采购 ¥45 / 头程 ¥18（或按用户指定参数）；Listing 风险等级必须为 PASS。',
+      '## 4. 标准交付物与接受闸门（Acceptance Rubric）',
+      '- 交付物：阶段计划卡 + 确定性核算表 + 标准文档（.md/.csv），通过 Exists / Content / Evidence / Failure / Exclusion 五维核验。',
+    ].join('\n'),
+  }
+}
+
+export function buildCrossBorderWakerFlow(rawFlow: string): {
+  readonly flowId: string
+  readonly failurePolicy: 'completed-with-failures'
+  readonly flowTitle: string
+  readonly ownerExpertIds: readonly [string, string, string]
+  readonly handoffContract: string
+  readonly planSteps: readonly [string, string, string]
+  readonly flowMarkdown: string
+  readonly tableColumns: readonly string[]
+  readonly tableRows: readonly (readonly string[])[]
+} {
+  const topic = rawFlow.replace(/^\/flow\s*/iu, '').trim() || '欧美新品从 1688 核价、头程材积测算到合规上架全链路 WakerFlow'
+  const flowId = 'wf-cross-border-launch-v1'
+  const rows: (readonly [string, string, string])[] = [
+    ['1. Flow ID & Version', flowId, '唯一固化流程标识，支持跨事项重放'],
+    ['2. Trigger（触发契约）', '手动 /flow 或立项事项激活', '显式触发，禁止后台静默自启动'],
+    ['3. Input Schema（输入契约）', 'SKU 名称 + 售价$ + 采购¥ + 头程¥ + 外箱cm', '缺失参数时使用确定性基准值并明示'],
+    ['4. Expert Chain（专家编排）', '契约(AGT-015) -> 通途(AGT-019) -> 安界(AGT-044)', '三棒岗位专家责任与边界隔离'],
+    ['5. Deterministic Tools（确定性算子）', 'quote_csv + volumetric_shipping + listing_compliance', '100% 走本地确定性引擎核算'],
+    ['6. Stage Gates（人工闸口）', 'Gate 1 核价签核 / Gate 2 包装确认 / Gate 3 合规放行', '未过人工闸口禁止进入源文件回写'],
+    ['7. Failure Policy（容错降级）', 'completed-with-failures', '单步受阻时保留已完成阶段产物并具名标注阻塞原因'],
+  ]
+  const ownerExpertIds = ['AGT-015', 'AGT-019', 'AGT-044'] as const
+  const handoffContract = 'AGT-015(1688阶梯报价单.csv) -> AGT-019(头程材积重核算表.md) -> AGT-044(欧美站点合规终审回执.md)'
+  return {
+    flowId,
+    failurePolicy: 'completed-with-failures',
+    flowTitle: `WakerFlow 七要素业务流：${topic.slice(0, 28)}`,
+    ownerExpertIds,
+    handoffContract,
+    planSteps: [
+      'Flow 阶段 1【契约 · ownerExpertId:AGT-015】：执行 1688 阶梯 MOQ 与 FOB 美元报价单算子 -> 产出 1688阶梯报价单.csv（Stage Gate 1）',
+      'Flow 阶段 2【通途 · ownerExpertId:AGT-019】：接收报价单并执行外箱材积重与头程运费算子 -> 产出 头程材积重核算表.md（Stage Gate 2）',
+      'Flow 阶段 3【安界 · ownerExpertId:AGT-044】：接收材积核算表并执行欧美站点违禁词扫描与 Outcome 5-Rubric 终验 -> 产出 欧美站点合规终审回执.md（Stage Gate 3 · completed-with-failures）',
+    ],
+    flowMarkdown: [
+      `【WakerFlow 七要素跨境业务流】${topic}（Flow ID: ${flowId}）`,
+      '- 编排链路：契约(AGT-015 采购核价) -> 通途(AGT-019 头程材积) -> 安界(AGT-044 合规终审)',
+      '- 容错契约：completed-with-failures（任一子阶段被拒或超限不丢失前序已落盘产物）。',
+    ].join('\n'),
+    tableColumns: ['WakerFlow 七要素维度', '契约配置值', '治理与执行保障说明'],
+    tableRows: rows,
+  }
+}
