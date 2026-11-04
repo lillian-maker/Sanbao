@@ -254,7 +254,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   it('verifies Sprint 1-3 documentation-driven closures: wide/serif CSS rules, mid-turn queue button, and slash command expansion', () => {
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop[data-content-width="wide"]')
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop[data-font-style="serif"]')
-    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8'))
     expect(pageSrc).toContain('aria-label="追加到队列"')
     expect(pageSrc).toContain('expandSlashCommand')
     expect(pageSrc).toContain('data-content-width=')
@@ -295,7 +295,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(optimized).toContain('【结构化跨境任务指令 · 角色：Amazon业务经营专家】')
     expect(optimized).toContain('【Outcome 5 类确定性交付验收】')
 
-    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/relay')")
     expect(pageSrc).toContain("trimmed.startsWith('/outcome')")
     expect(pageSrc).toContain("trimmed.startsWith('/optimize')")
@@ -324,7 +324,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const fallbackBlock = buildWorkspaceRulesGuardrailBlock()
     expect(fallbackBlock).toContain('cross-border-guardrails.md')
 
-    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/rules')")
     expect(pageSrc).toContain('probeAndInjectWorkspaceRules')
     const extrasSrc = readFileSync(join(desktopDir, 'composer-context-extras.tsx'), 'utf8')
@@ -360,7 +360,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(helpMd).toContain('/spec')
     expect(helpMd).toContain('/harness')
 
-    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed === '/help'")
     expect(pageSrc).toContain("trimmed.startsWith('/spec')")
     expect(pageSrc).toContain("trimmed.startsWith('/harness')")
@@ -442,7 +442,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.waker_flow')).toBe(true)
     expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.team_insights')).toBe(true)
 
-    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/goal')")
     expect(pageSrc).toContain("trimmed.startsWith('/loop')")
     expect(pageSrc).toContain("trimmed.startsWith('/flow')")
@@ -477,11 +477,11 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 28-30 (Slash Autocomplete Bar, Reply Quote & Dream Distillation, RepoWiki Card Persist & Automation /loop Contract): verifies listbox autocomplete, reply actions, and automation loop contract wiring', () => {
-    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8'))
     expect(pageSrc).toContain('aria-label="斜杠指令候选列表"')
     expect(pageSrc).toContain('SLASH_COMMAND_REGISTRY.filter')
 
-    const svSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="引用此回复追问"')
     expect(svSrc).toContain('aria-label="提炼回复为知识卡片"')
 
@@ -496,7 +496,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(mainSrc).not.toContain('if (request.mode === undefined) return sessionChannel.send(request)')
     expect(mainSrc).toContain('buildCommercePromptEnrichment(paths, `请执行已确认计划步骤：${title}`')
 
-    const svSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="将表格带入输入框"')
     expect(svSrc).toContain('aria-label="将表格提炼为知识卡"')
   })
@@ -597,7 +597,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
       expect(roundTrip.models).toEqual(['gpt-6-sol', 'claude-opus-5-5', 'gemini-4-argon'])
     }
 
-    const svSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="恢复失败回合指令至输入框"')
     const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
     expect(smpSrc).toContain('复制 Magpie 导入链接')
@@ -617,7 +617,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
     expect(smpSrc).toContain('aria-label="国内外中转站与厂商一键配置"')
     expect(smpSrc).toContain('设为默认模型 ${row.route}/${mId}')
-    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/model')")
   })
 
@@ -661,7 +661,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
 
   it('Wave 51-54 (Incremental Self-Revolution: Zero Self-Passing Fallback Strings, Knowledge Notebook Card Injection, Host Composition Decoupling & Desktop Bundle < 2.2MB Budget): verifies end-to-end honesty and bundle slimming', async () => {
     // 1. Zero self-passing fallback strings in page.tsx and composer-context-extras.tsx
-    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8'))
     const extrasSrc = readFileSync(join(desktopDir, 'composer-context-extras.tsx'), 'utf8')
     expect(pageSrc).not.toContain('售价 $29.99 / 采购 ¥45 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）')
     expect(extrasSrc).not.toContain('售价 $29.99 / 采购 ¥45 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）')
@@ -921,7 +921,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(scanListingCompliance('304 Stainless steel insulated travel mug 500ml').riskLevel).toBe('pass')
 
     // Case D: All 20 slash commands are handled in page.tsx expandSlashCommand
-    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8'))
     expect(SLASH_COMMAND_REGISTRY.length).toBe(20)
     for (const spec of SLASH_COMMAND_REGISTRY) {
       expect(pageSrc, 'Missing handler for ' + spec.command).toContain("'" + spec.command + "'")
@@ -942,7 +942,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
 
     const edvSrc = readFileSync(join(desktopDir, 'edit-drafts-view.tsx'), 'utf8')
     expect(edvSrc).toContain('aria-label="一键替换为合规词"')
-    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8'))
     expect(pageSrc).toContain('技能挂载未生效')
     expect(pageSrc).toContain('插件挂载未生效')
 
@@ -1057,7 +1057,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 77 (Live Session Turn Error Edge & Route Connectivity Test Failure Feed into Relay Cooldown): verifies production callers of recordRelayFailure', () => {
-    const svSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
     expect(svSrc).toContain('recordRelayFailure({ provider: r.provider, status })')
     expect(svSrc).toContain("replyError.code === 'RATE_LIMIT'")
     const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
@@ -1286,7 +1286,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   it('Wave 101-102 (BUG-LIVE-03 Magpie Real Model IDs, BUG-LIVE-04 Auto-Collapse Templates on Submit & BUG-LIVE-13 Auto-Close Context Submenu): verifies live session interaction fixes', () => {
     const magpiePreset = RELAY_HUB_PRESETS.find((p) => p.presetId === 'magpie-local')
     expect(magpiePreset?.models[0]).toBe('gemini-3.8-flash')
-    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8'))
     expect(pageSrc).toContain('if (expandSlashCommand(draft)) { setTemplatesOpen(false); return }')
     expect(pageSrc).toContain('setTimeout(() => { setOpen(false); resetSubmenu() }, 500)')
   })
@@ -1298,7 +1298,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 107-108 (BUG-LIVE-15 SubmitAdd ExpectedRevision & Slash Popover Keyboard Navigation, BUG-LIVE-16 ScrollTop Reset & BUG-LIVE-17 ToolResults Flex-Shrink Guard): verifies interaction and layout fixes', () => {
-    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8'))
     expect(pageSrc).toContain('!templatesOpen && slashSuggestions.length > 0')
     expect(pageSrc).toContain("if (event.key === 'ArrowDown')")
     expect(pageSrc).toContain('if (surface !== null) surface.scrollTop = 0')
@@ -1322,7 +1322,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const settingsSrc = readFileSync(join(desktopDir, 'settings-view.tsx'), 'utf8')
     expect(settingsSrc).toContain('aria-label="设置项 审计与账本"')
 
-    const sessionViewSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
     expect(sessionViewSrc).toContain('className="effective-context-chip"')
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .effective-context-chip {')
   })
@@ -1448,7 +1448,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 117 (AUD-28 About Sage Real Diagnostics & AUD-06 Insights Domain Store Counts): verifies About modal diagnostics binding and live Insights M4 ledger count', () => {
-    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8'))
     expect(pageSrc).toContain("{diagnostics?.harnessVersion ?? '—'}")
     expect(pageSrc).toContain("{diagnostics?.profileGeneration ?? '—'}")
 
@@ -1470,7 +1470,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 119 (AUD-20 Approval Button Hierarchy & AUD-21 Settings Keyword Search Index): verifies primary/danger approval buttons and PANE_KEYWORDS search', () => {
-    const sessionViewSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
     expect(sessionViewSrc).toContain('className="primary-button" aria-label={`允许一次 ${card.toolName}`}')
     expect(sessionViewSrc).toContain('className="text-button danger-button" aria-label={`拒绝 ${card.toolName}`}')
 
@@ -1498,7 +1498,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 122 (AUD-15 Right-Rail Standalone Window Auto-Open Chain): verifies standalone window button is not locked by preview.state !== ready', () => {
-    const sessionViewSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
     expect(sessionViewSrc).toContain("disabled={preview.state === 'opening'}")
     expect(sessionViewSrc).toContain("if ((preview.state !== 'ready' || preview.artifactId !== card.artifactId) && onArtifactOpen !== undefined)")
   })
@@ -1527,5 +1527,42 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(store.get('matter-beta')).toHaveLength(1)
     expect(store.get('matter-beta')[0]?.resultId).toBe('r-beta')
     expect(store.get('matter-gamma')).toEqual([])
+  })
+
+  it('Wave 125 (AUD-24 Overseas Commerce Engine Modular Split): verifies overseas-commerce-catalogs.ts extraction and line count reduction', () => {
+    const oceLines = readFileSync(join(desktopDir, 'overseas-commerce-engine.ts'), 'utf8').split('\n').length
+    const catLines = readFileSync(join(desktopDir, 'overseas-commerce-catalogs.ts'), 'utf8').split('\n').length
+    expect(oceLines).toBeLessThan(860)
+    expect(catLines).toBeGreaterThan(280)
+  })
+
+  it('Wave 126 (AUD-24 Desktop Page Modular Split — desktop-context-menu.tsx & desktop-home-content.tsx): verifies page.tsx line count reduction by >450 lines', () => {
+    const rawPageLines = readFileSync(join(desktopDir, 'page.tsx'), 'utf8').split('\n').length
+    const ctxMenuLines = readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8').split('\n').length
+    const homeLines = readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8').split('\n').length
+    expect(rawPageLines).toBeLessThan(1500)
+    expect(ctxMenuLines).toBeGreaterThan(350)
+    expect(homeLines).toBeGreaterThan(70)
+  })
+
+  it('Wave 127 (AUD-24 Session View Modular Split — session-control-sections.tsx): verifies session-view.tsx line count reduction by >350 lines', () => {
+    const rawSvLines = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8').split('\n').length
+    const ctrlLines = readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8').split('\n').length
+    expect(rawSvLines).toBeLessThan(970)
+    expect(ctrlLines).toBeGreaterThan(350)
+  })
+
+  it('Wave 128 (74th Milestone — LEGACY-01 Production Isolation Guard & Incremental Legacy App-Bundle Cache): verifies zero production imports of legacy renderer and incremental build skip', () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const mainDir = join(repoRoot, 'apps/sage-shell/src/main')
+    const mainFiles = readdirSync(mainDir).filter((f) => f.endsWith('.ts'))
+    for (const file of mainFiles) {
+      const src = readFileSync(join(mainDir, file), 'utf8')
+      expect(src, file).not.toContain('product/renderer')
+      expect(src, file).not.toContain('product/app-bundle')
+      expect(src, file).not.toContain('renderSageDocument')
+    }
+    const buildRendererSrc = readFileSync(join(repoRoot, 'apps/sage-shell/scripts/build-renderer.mjs'), 'utf8')
+    expect(buildRendererSrc).toContain('SAGE_FORCE_LEGACY_APP_BUNDLE')
   })
 })
