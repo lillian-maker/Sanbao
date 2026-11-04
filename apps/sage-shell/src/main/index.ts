@@ -1,8 +1,8 @@
-import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'
+import { buildLocalSkillsRoster, createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, readFileSync } from 'node:fs'
-import { BUILTIN_SITE_TEMPLATES, SKILL_SOP_BRIEFS } from '../product/app/commerce-runtime-contracts.js'
+import { BUILTIN_SITE_TEMPLATES } from '../product/app/commerce-runtime-contracts.js'
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts } from './commerce-session-bridge.js'
 import type { DraftGate } from './draft-store.js'
 import { readSessionBindings } from './session-bindings.js'
@@ -557,16 +557,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const seen = new Set(baseRows.map((r) => r.identity))
       return { state: 'read', rows: [...baseRows, ...userPluginRows.filter((u) => !seen.has(u.identity))] }
     },
-    localSkills: () => {
-      const extSkills = readExtensionsUserLayer(paths).entries.skills
-      const userSkillRows = extSkills.state === 'read'
-        ? extSkills.items.map((s) => ({ name: s.id, description: s.displayName, source: 'user', provider: 'local', userInvocable: true, modelInvocable: true }))
-        : []
-      const bundleSkillNames = Object.keys(SKILL_SOP_BRIEFS)
-      const bundleRows = bundleSkillNames.map((name) => ({ name, description: SKILL_SOP_BRIEFS[name]?.summary ?? '垂类跨境电商专家核心技能', source: 'preset', provider: 'sage-overseas', userInvocable: true, modelInvocable: true }))
-      const seen = new Set(userSkillRows.map((r) => r.name))
-      return [...userSkillRows, ...bundleRows.filter((b) => !seen.has(b.name))]
-    },
+    localSkills: () => buildLocalSkillsRoster(paths),
   })
   const commerceToolResultsByMatter = createCommerceToolResultsStore(join(paths.root, 'matters', 'commerce-tool-results.json'))
   const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
