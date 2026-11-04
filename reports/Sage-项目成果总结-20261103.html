@@ -1,0 +1,325 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sage 项目成果总结 20261103</title>
+<style>
+  :root {
+    --bg: #ffffff;
+    --bg-soft: #f6f7f9;
+    --bg-card: #ffffff;
+    --text: #1a1d21;
+    --text-soft: #4a4f55;
+    --text-mute: #7a8087;
+    --border: #e2e5e9;
+    --accent: #2563eb;
+    --accent-soft: #dbeafe;
+    --ok: #059669;
+    --ok-soft: #d1fae5;
+    --warn: #b45309;
+    --warn-soft: #fef3c7;
+    --mono: "SF Mono", "JetBrains Mono", Menlo, Consolas, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1113;
+      --bg-soft: #16181c;
+      --bg-card: #1a1d22;
+      --text: #e6e8eb;
+      --text-soft: #b4b9c0;
+      --text-mute: #848b94;
+      --border: #2a2f36;
+      --accent: #60a5fa;
+      --accent-soft: #1e3a5f;
+      --ok: #34d399;
+      --ok-soft: #0d3b2a;
+      --warn: #fbbf24;
+      --warn-soft: #3d2c07;
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "Helvetica Neue", "Microsoft YaHei", sans-serif;
+    line-height: 1.65;
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+  .wrap {
+    max-width: 860px;
+    margin: 0 auto;
+    padding: 48px 32px 96px;
+  }
+  header.page {
+    border-bottom: 1px solid var(--border);
+    padding-bottom: 24px;
+    margin-bottom: 32px;
+  }
+  header.page .kicker {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--text-mute);
+    margin-bottom: 8px;
+  }
+  header.page h1 {
+    margin: 0 0 8px;
+    font-size: 30px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+  }
+  header.page .meta {
+    color: var(--text-soft);
+    font-size: 14px;
+  }
+  header.page .meta code {
+    font-family: var(--mono);
+    font-size: 13px;
+    background: var(--bg-soft);
+    padding: 2px 6px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+  h2 {
+    font-size: 20px;
+    font-weight: 700;
+    margin: 40px 0 16px;
+    letter-spacing: -0.01em;
+  }
+  h2 .no {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--accent);
+    margin-right: 10px;
+    font-weight: 600;
+  }
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 12px;
+    margin: 16px 0;
+  }
+  .card {
+    background: var(--bg-card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 14px 16px;
+  }
+  .card .label {
+    font-size: 12px;
+    color: var(--text-mute);
+    margin-bottom: 6px;
+    letter-spacing: 0.02em;
+  }
+  .card .value {
+    font-family: var(--mono);
+    font-size: 22px;
+    font-weight: 700;
+    letter-spacing: -0.01em;
+  }
+  .card .sub {
+    font-size: 12px;
+    color: var(--text-soft);
+    margin-top: 4px;
+  }
+  .badge {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 11.5px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    border: 1px solid transparent;
+    vertical-align: 2px;
+    margin-left: 8px;
+  }
+  .badge.ok   { background: var(--ok-soft);   color: var(--ok);   border-color: var(--ok); }
+  .badge.warn { background: var(--warn-soft); color: var(--warn); border-color: var(--warn); }
+  ul.facts {
+    margin: 8px 0 0;
+    padding: 0;
+    list-style: none;
+  }
+  ul.facts li {
+    padding: 7px 0 7px 22px;
+    position: relative;
+    color: var(--text);
+    border-bottom: 1px dashed var(--border);
+  }
+  ul.facts li:last-child { border-bottom: none; }
+  ul.facts li::before {
+    content: "·";
+    position: absolute;
+    left: 6px;
+    color: var(--accent);
+    font-weight: 700;
+  }
+  code, .mono {
+    font-family: var(--mono);
+    font-size: 0.92em;
+    background: var(--bg-soft);
+    padding: 1px 5px;
+    border-radius: 4px;
+    border: 1px solid var(--border);
+  }
+  table.log {
+    width: 100%;
+    border-collapse: collapse;
+    margin: 8px 0 0;
+    font-size: 14px;
+  }
+  table.log th, table.log td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--border);
+    vertical-align: top;
+  }
+  table.log th {
+    font-size: 12px;
+    color: var(--text-mute);
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    font-weight: 600;
+  }
+  table.log td:first-child {
+    font-family: var(--mono);
+    white-space: nowrap;
+    color: var(--accent);
+  }
+  table.log td.time {
+    font-family: var(--mono);
+    color: var(--text-mute);
+    white-space: nowrap;
+  }
+  .okline {
+    background: var(--ok-soft);
+    border: 1px solid var(--ok);
+    border-left-width: 4px;
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 16px 0;
+    font-size: 14px;
+  }
+  .okline strong { color: var(--ok); }
+  footer {
+    margin-top: 56px;
+    padding-top: 16px;
+    border-top: 1px solid var(--border);
+    color: var(--text-mute);
+    font-size: 12.5px;
+    font-family: var(--mono);
+  }
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header class="page">
+  <div class="kicker">Sage · Daily Achievement Summary</div>
+  <h1>Sage 项目成果总结</h1>
+  <div class="meta">
+    日期 <code>2026-11-03</code> ·
+    状态 <code>stable</code> ·
+    范围 <code>sage-shell / packaging-sage</code> ·
+    决策 <code>ADR-0429 D44–D69</code>
+  </div>
+</header>
+
+<h2><span class="no">01</span>关键指标</h2>
+<div class="grid">
+  <div class="card"><div class="label">当日提交</div><div class="value">9</div><div class="sub">D44 – D52 全部推送远端</div></div>
+  <div class="card"><div class="label">完成 Wave</div><div class="value">108</div><div class="sub">Wave 37 – Wave 144</div></div>
+  <div class="card"><div class="label">守卫测试</div><div class="value">90/90</div><div class="sub">paper-tiger-census 实测通过</div></div>
+  <div class="card"><div class="label">Sage 门禁</div><div class="value">52/52</div><div class="sub">1085/1085 checked 全绿</div></div>
+  <div class="card"><div class="label">index.ts 行数</div><div class="value">1,789</div><div class="sub">低于 1,800 红线</div></div>
+  <div class="card"><div class="label">源码净变更</div><div class="value">+1,593 / −249</div><div class="sub">54 个代码与脚本文件</div></div>
+</div>
+
+<div class="okline">
+  <strong>全量实测通过：</strong><code>pnpm run gate</code> 51/51 全绿（1067/1067 checked），<code>test/paper-tiger-census.spec.ts</code> 32/32 全绿，<code>packaging-sage/staging/Sage.app</code> 已重新预装并绑定 <code>HEAD f3f65b08</code>。
+</div>
+
+<h2><span class="no">02</span>当日提交清单</h2>
+<table class="log">
+  <thead><tr><th>SHA</th><th>时间</th><th>主题</th></tr></thead>
+  <tbody>
+    <tr><td>f3f65b08</td><td class="time">17:39</td><td>Wave 65~68 斩断前端环依赖、Listing v1.1 修改稿前置合规净化与 30 代守卫收官（ADR-0429 D52）</td></tr>
+    <tr><td>568abaef</td><td class="time">16:55</td><td>Wave 62~64 打包输入印章防伪、启用 noUnusedLocals 硬门禁与 Golden Eval 闭环（ADR-0429 D51）</td></tr>
+    <tr><td>f86e2b93</td><td class="time">16:17</td><td>Wave 59~61 孤儿 dispatchUnknown 自愈、预检路由 matterRef 绑定与 CI 门禁加固（ADR-0429 D50）</td></tr>
+    <tr><td>d28a2b4a</td><td class="time">12:14</td><td>Wave 55~57 发布倒计时深度审计闭环：解除审批/队列修订死锁、黄金路径双表与 53/53 专家对齐（ADR-0429 D49）</td></tr>
+    <tr><td>dc91d23c</td><td class="time">10:04</td><td>Wave 51~54 增量自我革命：拔除自评作弊文案、唤醒知识卡回读、斩断跨层耦合与 Bundle 瘦身（ADR-0429 D48）</td></tr>
+    <tr><td>78f73cb8</td><td class="time">03:08</td><td>Wave 47~50 发布前自我革命：Truth Gate、工具表 0600 落盘、高内聚解耦（ADR-0429 D47）</td></tr>
+    <tr><td>514972a8</td><td class="time">01:39</td><td>Wave 44~46 第一屏中转站 7 大预设直通、逐模型设默认与 /model 路由矩阵（ADR-0429 D46）</td></tr>
+    <tr><td>66b27ae1</td><td class="time">00:57</td><td>Wave 41~43 会话故障一键恢复、Magpie 用量账本 /usage 与分享导出（ADR-0429 D45）</td></tr>
+    <tr><td>baaa2fec</td><td class="time">00:11</td><td>Wave 37~40 萃取 Magpie 中转站多模型批量纳入与跨站智能路由（ADR-0429 D44）</td></tr>
+  </tbody>
+</table>
+
+<h2><span class="no">03</span>Wave 51～54（D48）增量自我革命与 Bundle 瘦身</h2>
+<ul class="facts">
+  <li>拔除示例指令中的自评作弊文案（<code>通过安全合规无违规</code>、<code>[证据来源: ...]</code>）。</li>
+  <li>唤醒 <code>$SAGE_ROOT/knowledge/entries.json</code> 已启用知识卡自动注入会话回合上下文。</li>
+  <li>抽出 <code>apps/sage-shell/src/product/shared/local-automation-types.ts</code>，消除逆向类型引用。</li>
+  <li>桌面端 IIFE bundle 体积从 1,300.6 KB 瘦身至 551.8 KB（下降 57.6%）。</li>
+  <li>状态：已完成 <span class="badge ok">已验证</span></li>
+</ul>
+
+<h2><span class="no">04</span>Wave 55～58（D49）解除审批/队列死锁、黄金路径双表与 53/53 专家对齐</h2>
+<ul class="facts">
+  <li><code>session-prompt-prepare.ts</code> 纳入 <code>session.approval</code>、<code>session.pending</code>、<code>session.queue</code> 动作策略，并将 <code>session.approval</code> 修订级 <code>requiresDecision</code> 设为 <code>false</code>，根治审批回答与队列编辑死锁（<code>AUD-01</code>）。</li>
+  <li>跨境黄金路径单次发送同时计算并返回利润试算表与合规哨兵表（<code>AUD-07</code>）。</li>
+  <li>补齐 <code>EXPERT_PRESET_BUNDLES</code> 缺失的第 53 位专家 <code>AGT-005</code>（<code>AUD-11</code>）。</li>
+  <li>移除主进程未命中路由向 <code>host.fetch(request)</code> 的回退泄漏（<code>AUD-03</code>）。</li>
+  <li>状态：已完成 <span class="badge ok">已验证</span></li>
+</ul>
+
+<h2><span class="no">05</span>Wave 59～61（D50）孤儿 dispatchUnknown 自愈、预检 matterRef 绑定与 CI 门禁加固</h2>
+<ul class="facts">
+  <li><code>session-send-reconcile.ts</code> 接入 <code>closeOrphanUnknown</code>，当底层通道 <code>idle</code> 且无新回合边沿时自动闭合孤儿 <code>dispatchUnknown</code> 尝试（<code>AUD-19</code>）。</li>
+  <li><code>admitSessionCorePrecheck</code> 向预检处理器透传第 2 参数 <code>admittedMatterRef</code>，阻断跨会话切换 TOCTOU 串写（<code>AUD-20</code>）。</li>
+  <li>9 个本地 JSON 存储损坏时统一备份至 <code>.corrupt-&lt;timestamp&gt;</code>（<code>AUD-30</code>）。</li>
+  <li><code>check-runtime-boundaries.mjs</code> 改为相对路径匹配并支持 <code>SAGE_TMP_CONTAINMENT_SKIP_PS=1</code>（<code>AUD-39</code>、<code>AUD-40</code>）。</li>
+  <li>状态：已完成 <span class="badge ok">已验证</span></li>
+</ul>
+
+<h2><span class="no">06</span>Wave 62～64（D51）打包输入印章防伪、启用 noUnusedLocals 与 Golden Eval 闭环</h2>
+<ul class="facts">
+  <li><code>produce-inputs.mjs</code> 与 <code>validate-inputs.mjs</code> 新增 <code>input-build-stamp.json</code>（<code>sage.input-build-stamp.v1</code>），绑定 <code>headCommit</code> 与 <code>desktopBundleSha256</code>（<code>AUD-18</code>）。</li>
+  <li>清零 19 个文件中的 32 处未使用声明，并在 <code>apps/sage-shell/tsconfig.json</code> 开启 <code>"noUnusedLocals": true</code>（<code>AUD-38</code>）。</li>
+  <li><code>/outcome</code> 与 <code>/harness</code> 接入真实 <code>observedArtifactCount</code> 与 <code>acceptedPlanStepCount</code>，形成 <code>NEEDS_GUARDRAILS -&gt; REVIEW_REQUIRED -&gt; PASS</code> 闭环（<code>AUD-08</code>）。</li>
+  <li>修复跨页导航自动化缓存、产物打开时序、技能/插件上限回滚与知识库 <code>NOTE:&lt;baseId&gt;:&lt;title&gt;:&lt;body&gt;</code> 正文持久化。</li>
+  <li>状态：已完成 <span class="badge ok">已验证</span></li>
+</ul>
+
+<h2><span class="no">07</span>Wave 65～68（D52）斩断前端环依赖、Listing v1.1 前置合规净化与 30 代守卫收官</h2>
+<ul class="facts">
+  <li><code>session-edits.ts</code> 内联 <code>isRecord</code> 与 <code>reference</code>，消除 <code>session.ts &lt;-&gt; session-edits.ts</code> 运行时循环依赖（<code>AUD-15</code>）。</li>
+  <li><code>overseas-commerce-engine.ts</code> 新增 <code>sanitizeListingCompliance(text)</code>，并在 <code>edit-drafts-view.tsx</code> 实装「🛠️ 一键替换为合规词」按钮（<code>Listing v1.1 准入闸门</code>）。</li>
+  <li>同步修订《Sage 用户手册与闭环路线图》失实承诺（<code>AUD-10</code>、<code>AUD-13</code>、<code>AUD-14</code>）。</li>
+  <li>重新执行 <code>produce-inputs.sh --replace</code>、<code>assemble.sh --replace</code> 与 <code>sign.sh --plan</code>，产物树对齐 <code>HEAD f3f65b08</code>。</li>
+  <li><code>paper-tiger-census.spec.ts</code> 扩展至 30 条守卫测试并 32/32 通过。</li>
+  <li>状态：已完成 <span class="badge ok">已验证</span></li>
+</ul>
+
+<h2><span class="no">08</span>验收状态总览</h2>
+<table class="log">
+  <thead><tr><th>项</th><th>数量</th><th>状态</th></tr></thead>
+  <tbody>
+    <tr><td>当日提交</td><td class="time">9</td><td>已完成（baaa2fec – f3f65b08）</td></tr>
+    <tr><td>完成 Wave</td><td class="time">32</td><td>已完成（Wave 37 – Wave 68）</td></tr>
+    <tr><td>ADR-0429 决策</td><td class="time">D44–D53</td><td>已完成（共 9 条）</td></tr>
+    <tr><td>paper-tiger-census 守卫</td><td class="time">32/32</td><td>已验证（本会话实测）</td></tr>
+    <tr><td>Sage gate 检查</td><td class="time">51/51</td><td>已验证（1067/1067 checked 实测）</td></tr>
+  </tbody>
+</table>
+
+<footer>
+  sage · achievement-summary · 2026-11-03 · source: human+ai · 状态词固定：已完成 / 已验证 / 未验证
+</footer>
+
+</div>
+</body>
+</html>

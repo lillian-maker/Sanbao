@@ -16,7 +16,7 @@ import { test } from 'node:test'
 import { fileURLToPath } from 'node:url'
 
 const repoRoot = resolve(fileURLToPath(import.meta.url), '..', '..', '..')
-const mainIndex = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8')
+const mainIndex = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts'), 'utf8')
 const appService = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/app-service.ts'), 'utf8')
 
 test('main defines the collaboration wiring and spreads it into the provider assembly', () => {

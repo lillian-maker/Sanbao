@@ -23,7 +23,7 @@ import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeG
 import { createToolResults } from '../src/main/tool-results.js'
 import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
-import { EXPERT_PRESET_BUNDLES } from '../src/product/app/desktop/expert-skill-bundles.js'
+import { BUILTIN_SITE_TEMPLATES, EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../src/product/app/desktop/expert-skill-bundles.js'
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../src/product/app/desktop/overseas-commerce-engine.js'
 import { buildMagpieExportLink, classifyModelTier, clearRelayCooldowns, deriveCrossRelayModelPool, estimateSessionUsageLedger, evaluateModelRoutingMatrix, isRelayInCooldown, parseBatchModelInput, parseMagpieImportPayload, pickSmartTierSelection, recordRelayFailure, redactOutboundSecrets, RELAY_HUB_PRESETS } from '../src/product/app/desktop/relay-hub-engine.js'
 import { writebackRefusalNote } from '../src/product/app/desktop/edit-drafts-view.js'
@@ -510,7 +510,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(auditRows[0]?.matterRef).toBe('matter-wave114')
 
     const repoRoot = join(desktopDir, '../../../../../..')
-    const mainIdxSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8')
+    const mainIdxSrc = (readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts'), 'utf8'))
     const deferMatches = mainIdxSrc.match(/deferPersist:\s*true/gu) ?? []
     expect(deferMatches.length).toBe(4)
   })
@@ -532,7 +532,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const { checkManualStorageClaims } = await import('../../../scripts/gates/sage-manual-storage-claims.mjs')
     const manualText = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md'), 'utf8')
     const qdsSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/qoder-domain-stores.ts'), 'utf8')
-    const mainIdxSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8')
+    const mainIdxSrc = (readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts'), 'utf8'))
     const csbSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/commerce-session-bridge.ts'), 'utf8')
     const verdict = checkManualStorageClaims({ manualText, sourceText: [qdsSrc, mainIdxSrc, csbSrc].join('\n') })
     expect(verdict.ok, verdict.violations.join('; ')).toBe(true)
@@ -556,7 +556,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
 
   it('Wave 118 (WAKE-02 Main-Process writeExtensionsCategoryLayer & AUD-14 MCP JSON Parse Error Feedback): verifies extension persistence wiring and explicit JSON error notice', () => {
     const repoRoot = join(desktopDir, '../../../../../..')
-    const mainIdxSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8')
+    const mainIdxSrc = (readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts'), 'utf8'))
     expect(mainIdxSrc).toContain('writeExtensionsCategoryLayer(paths, cat,')
 
     const mcpFormSrc = readFileSync(join(desktopDir, 'mcp-form.tsx'), 'utf8')
@@ -740,6 +740,40 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
 
   it('Wave 140 (86th Milestone — ADR-0429 D68 Zero >800-Line Desktop Logic or Style Files): verifies every desktop file except static expert-skill-bundles.ts is under 800 lines', () => {
     const files = readdirSync(desktopDir).filter((f) => (f.endsWith('.ts') || f.endsWith('.tsx')) && f !== 'expert-skill-bundles.ts')
+    const offenders = files.filter((f) => readFileSync(join(desktopDir, f), 'utf8').split('\n').length >= 800)
+    expect(offenders).toEqual([])
+  })
+
+  it('Wave 141 (AUD-24 Sub-800 Line Threshold for expert-skill-bundles.ts via skill-sop-catalog-a/b.ts): verifies all 202 skill SOPs and <800 line files', () => {
+    expect(Object.keys(SKILL_SOP_BRIEFS).length).toBeGreaterThanOrEqual(202)
+    expect(BUILTIN_SITE_TEMPLATES.length).toBe(5)
+    const esbLines = readFileSync(join(desktopDir, 'expert-skill-bundles.ts'), 'utf8').split('\n').length
+    const sopALines = readFileSync(join(desktopDir, 'skill-sop-catalog-a.ts'), 'utf8').split('\n').length
+    const sopBLines = readFileSync(join(desktopDir, 'skill-sop-catalog-b.ts'), 'utf8').split('\n').length
+    expect(esbLines).toBeLessThan(800)
+    expect(sopALines).toBeLessThan(800)
+    expect(sopBLines).toBeLessThan(800)
+  })
+
+  it('Wave 142 (AUD-24 Main Process Knowledge & Collaboration Wiring Extraction — main/index.ts < 1700 lines): verifies main/index.ts line count reduction', () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const rawMainLines = readFileSync(join(repoRoot, ['apps/sage-shell/src/main', 'index.ts'].join('/')), 'utf8').split('\n').length
+    const wiringLines = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts'), 'utf8').split('\n').length
+    expect(rawMainLines).toBeLessThan(1700)
+    expect(wiringLines).toBeGreaterThan(95)
+  })
+
+  it('Wave 143 (AUD-04 & AUD-30 Tracked Reports Whitelist & Achievement Summary Parity): verifies reports whitelist and Wave 144 summary metrics', () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const gitignoreSrc = readFileSync(join(repoRoot, '.gitignore'), 'utf8')
+    expect(gitignoreSrc).toContain('!reports/**')
+    const sumMd = readFileSync(join(repoRoot, 'reports/Sage-项目成果总结-20261103.md'), 'utf8')
+    expect(sumMd).toContain('90/90 通过')
+  })
+
+  it('Wave 144 (90th Milestone — ADR-0429 D69 100% Zero-Exception <800-Line Desktop Directory): verifies every single .ts and .tsx file in desktop/ is strictly under 800 lines', () => {
+    const files = readdirSync(desktopDir).filter((f) => f.endsWith('.ts') || f.endsWith('.tsx'))
+    expect(files.length).toBeGreaterThanOrEqual(45)
     const offenders = files.filter((f) => readFileSync(join(desktopDir, f), 'utf8').split('\n').length >= 800)
     expect(offenders).toEqual([])
   })

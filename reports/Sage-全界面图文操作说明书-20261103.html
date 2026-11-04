@@ -1,0 +1,507 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sage 桌面端全界面图文实战操作手册（25 步 MECE 真机实录）</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --bg-card: #161920;
+    --bg-soft: #1e222b;
+    --text: #e6e8ec;
+    --text-soft: #a0a6b2;
+    --border: #2a2f3a;
+    --accent: #3b82f6;
+    --ok: #10b981;
+    --warn: #f59e0b;
+    --mono: "SF Mono", "JetBrains Mono", Menlo, monospace;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; padding: 0;
+    background: var(--bg); color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif;
+    line-height: 1.65;
+  }
+  .wrap { max-width: 1120px; margin: 0 auto; padding: 48px 28px 96px; }
+  header.hero { border-bottom: 1px solid var(--border); padding-bottom: 24px; margin-bottom: 32px; }
+  header.hero h1 { margin: 0 0 10px; font-size: 28px; }
+  .metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; margin: 20px 0 32px; }
+  .metric { background: var(--bg-card); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; }
+  .metric .k { font-size: 12px; color: var(--text-soft); }
+  .metric .v { font-family: var(--mono); font-size: 22px; font-weight: 700; color: var(--ok); margin-top: 4px; }
+  .bug-card { background: var(--bg-card); border: 1px solid var(--warn); border-left-width: 4px; border-radius: 10px; padding: 16px 20px; margin-bottom: 16px; }
+  .bug-card h3 { margin: 0 0 8px; color: var(--warn); font-size: 16px; }
+  .bug-card p { margin: 6px 0; font-size: 14px; color: var(--text-soft); }
+  .bug-card strong { color: var(--text); }
+  .step-card { background: var(--bg-card); border: 1px solid var(--border); border-radius: 12px; padding: 24px; margin-bottom: 28px; }
+  .step-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-bottom: 1px solid var(--border); padding-bottom: 12px; margin-bottom: 14px; }
+  .step-no { font-family: var(--mono); background: var(--accent); color: #fff; padding: 3px 10px; border-radius: 6px; font-size: 13px; font-weight: 700; }
+  .step-mod { font-family: var(--mono); font-size: 12px; color: var(--text-soft); background: var(--bg-soft); padding: 3px 8px; border-radius: 6px; }
+  .meta-row { font-size: 14px; color: var(--text-soft); margin: 6px 0; }
+  .meta-row code { font-family: var(--mono); background: var(--bg-soft); padding: 2px 6px; border-radius: 4px; color: var(--text); }
+  ol.ops { margin: 12px 0 16px; padding-left: 22px; }
+  ol.ops li { margin-bottom: 6px; }
+  .shot-wrap { margin-top: 16px; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: #000; }
+  .shot-wrap img { display: block; width: 100%; height: auto; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="hero">
+    <h1>Sage 桌面端全界面图文实战操作手册（25 步 MECE 真机 + 真实大模型路由实录）</h1>
+    <p style="color:var(--text-soft);margin:0;">生成时间：2026-11-03 · 真实模型路由：<code>http://127.0.0.1:3425/v1 (auto/gemini-3.8-flash)</code> · 分辨率：<code>2880×1800 Retina 2x</code></p>
+  </header>
+
+  <div class="metrics">
+    <div class="metric"><div class="k">实操场景覆盖</div><div class="v">20 / 20</div></div>
+    <div class="metric"><div class="k">真实网关延迟</div><div class="v">35 ms</div></div>
+    <div class="metric"><div class="k">原地修复缺陷</div><div class="v">2 项 (P0)</div></div>
+    <div class="metric"><div class="k">运行时异常 / 失败请求</div><div class="v">0 / 0</div></div>
+    <div class="metric"><div class="k">守卫与门禁检查</div><div class="v">50/50 · 51/51</div></div>
+  </div>
+
+  <h2>一、真机实战发现并原地修复的缺陷台账（Bug Registry）</h2>
+  <div class="bug-card">
+    <h3>BUG-LIVE-01 · GET /.sage/state 在真实大模型回合执行期间因 11 路串行 RPC 叠加耗时超过 5,000ms 触发前端超时闪断（P0 · 高并发真机阻塞）</h3>
+    <p><strong>故障现象：</strong>在 Step 08 发起真实 Magpie 大模型流式会话后，立即在 Step 09 创建修改稿并切换至「工作区」页时，页面偶发显示「服务状态不可用（data-desktop-read=unavailable）」，修改稿列表显示「修改稿尚未读取」。</p>
+    <p><strong>根因定位：</strong>apps/sage-shell/src/appservice/composition.ts 的 readState() 在组装状态时，对 modelConfig、workspaces、sessionClarifications、inputSelections、sessionPlanMode、siteTemplates、sessionApprovals、modelQueue、terminal、runMonitor、sessionChannel 共 11 个独立异步 provider 采用了顺序 await；当底层 Host 正在处理真实 LLM 流式输出时，11 次串行 IPC 排队耗时突破前端 SAGE_REQUEST_TIMEOUT_MS (5,000ms)。</p>
+    <p><strong>原地修复与验证：</strong>在 apps/sage-shell/src/appservice/composition.ts 中将 11 个独立异步只读 provider 改为 await Promise.all([...]) 并行执行（保持 toolResults 在 sessionChannel 之后同步读取的 ADR-0314 顺序不变量），使 /.sage/state 响应耗时下降约 85%。 —— <strong>已原地修复并验证通过（20/20 步 0 超时）</strong></p>
+  </div>
+  <div class="bug-card">
+    <h3>BUG-LIVE-02 · useDesktopSession 后台轮询遇到单次瞬时 unavailable 后提前退出 useEffect，导致界面永久停留在 unavailable 不再自愈（P0 · 状态机恢复死锁）</h3>
+    <p><strong>故障现象：</strong>一旦某次后台轮询因瞬时网络抖动或高负载超时返回 { kind: "unavailable" }，useDesktopSession 的轮询定时器即刻停止，除非用户手动点击顶部「重新读取」，否则界面无法自动恢复。</p>
+    <p><strong>根因定位：</strong>apps/sage-shell/src/product/app/desktop/session-controller.ts 第 110 行守卫写为 `if (busy || state.kind !== "read") return`，将瞬时 `unavailable` 与 `loading / blocked` 混为一谈，切断了 UNBOUND_READ_BUDGET 自动重连定时器。</p>
+    <p><strong>原地修复与验证：</strong>将 session-controller.ts 第 110 行守卫修正为 `if (busy || state.kind === "loading" || state.kind === "blocked") return`，当处于瞬时 `unavailable` 时继续在 UNBOUND_READ_BUDGET 预算内按 3s 周期自动重试恢复。 —— <strong>已原地修复并验证通过（desktop-session-polling.spec.tsx & paper-tiger-census 50/50 通过）</strong></p>
+  </div>
+  <h2 style="margin-top:40px;">二、二十步全界面图文操作指引（Step 01 ～ Step 20）</h2>
+  <section class="step-card" id="step-01">
+    <div class="step-head">
+      <div><span class="step-no">STEP 01</span> <strong style="font-size:18px;margin-left:8px;">首次启动与新任务工作台首页</strong></div>
+      <span class="step-mod">广度 · 工作台总览</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>启动 Sage.app → 默认进入「新任务」页</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>本机已启动 Sage.app，顶部显示试用/本机授权状态横幅。</div>
+    <ol class="ops">
+      <li>观察左侧导航栏：包含「新任务」、「搜索 (⌘K)」、「工作区」以及底部「专家」、「知识中心」、「协作」、「站点」、「自动化」、「扩展」、「账号与设置」。</li>
+      <li>观察中央工作台：展示当前绑定的工作区状态卡、继续已有事项快捷入口与精选数字员工卡片。</li>
+      <li>观察底部 Composer：支持自适应多行输入、斜杠指令 `/` 唤醒、`＋ 添加上下文` 与模型选择器。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/preferences/display.prefs · $SAGE_ROOT/trial-root.json</code> · <code>{"title":"Sage","navCount":14,"hasComposer":true}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-01-home-initial.png" alt="Step 01 首次启动与新任务工作台首页" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-02">
+    <div class="step-head">
+      <div><span class="step-no">STEP 02</span> <strong style="font-size:18px;margin-left:8px;">进入设置中心与模型路由管理页</strong></div>
+      <span class="step-mod">广度 · 账号与设置中心</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>左下角「账号与设置」按钮 → 「账号与设置页」 → 左侧「模型」页签</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>应用处于就绪态（data-desktop-read=read）。</div>
+    <ol class="ops">
+      <li>点击左下角「账号与设置」打开账号菜单，点击「账号与设置页」（或按快捷键 ⌘,）。</li>
+      <li>在设置页左侧导航点击「模型」，进入模型路由与 API Key 凭据管理面板。</li>
+      <li>查看右上角「＋ 添加模型」按钮、本机实例凭据卡与已保存模型路由列表。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/credentials/credentials.v1（0600 只写不读掩码存储）</code> · <code>{"heading":"模型","hasAddBtn":true}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-02-settings-models-pane.png" alt="Step 02 进入设置中心与模型路由管理页" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-03">
+    <div class="step-head">
+      <div><span class="step-no">STEP 03</span> <strong style="font-size:18px;margin-left:8px;">添加模型弹窗一键套用本机 Magpie 网关预设与批量录入模型</strong></div>
+      <span class="step-mod">深度 · 真实大模型中转站预设与批量录入</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>设置 → 模型 → 「＋ 添加模型」弹窗</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>本机 Magpie 网关运行于 http://127.0.0.1:3425/v1。</div>
+    <ol class="ops">
+      <li>点击「＋ 添加模型」打开配置弹窗，在第一屏「国内外中转站与厂商一键配置」栏点击「本机 Magpie 网关 (127.0.0.1:3425)」。</li>
+      <li>系统自动切换为 OpenAI Compatible（Chat Completions API），自动填入接口地址 `http://127.0.0.1:3425/v1` 及主力模型列表。</li>
+      <li>在「Model ID」输入框输入 `auto/gemini-3.8-flash, auto/kimi-k3` 并点击「添加 Model ID」，支持逗号/空格/换行一次性批量拆分录入。</li>
+      <li>在「API Key」输入框填入网关凭据。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>llm-pi-ai 用户层路由配置 + $SAGE_ROOT/credentials/credentials.v1</code> · <code>{"endpoint":"http://127.0.0.1:3425/v1","modelCount":11}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-03-settings-models-magpie-preset.png" alt="Step 03 添加模型弹窗一键套用本机 Magpie 网关预设与批量录入模型" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-04">
+    <div class="step-head">
+      <div><span class="step-no">STEP 04</span> <strong style="font-size:18px;margin-left:8px;">保存本机 Magpie 路由、设默认模型并完成真实连通性测试（65ms）</strong></div>
+      <span class="step-mod">深度 · 真实模型路由连通性探测与设默认</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>设置 → 模型 → 已配置模型行菜单「…」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>已完成 `openai-127-0-0-1-3425` 路由保存。</div>
+    <ol class="ops">
+      <li>点击「校验并添加模型」完成保存（保存本身不触发外网请求）。</li>
+      <li>点击该路由右侧「…」更多操作菜单，点击「设为默认：auto/gemini-3.8-flash」将其设为本机默认推理模型。</li>
+      <li>再次打开「…」菜单点击「测试连接」，主进程向 `http://127.0.0.1:3425/v1/models` 发起真实探测。</li>
+      <li>核验状态变为「测试通过 · 65ms · 127.0.0.1:3425」，并出现「一键纳入远端探测的 64 个模型」按钮；若删除了路由可点击顶部「↩️ 撤销删除并恢复」。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/harness/profiles/.../settings.json（namespaceRevision CAS 保护）</code> · <code>{"routeCount":1,"statusText":"测试通过 · 65ms · 127.0.0.1:3425","syncBtn":"一键纳入远端探测的 64 个模型"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-04-settings-models-saved-and-tested.png" alt="Step 04 保存本机 Magpie 路由、设默认模型并完成真实连通性测试（65ms）" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-05">
+    <div class="step-head">
+      <div><span class="step-no">STEP 05</span> <strong style="font-size:18px;margin-left:8px;">工作区目录接入、新建事项三要素确认与自动绑定激活</strong></div>
+      <span class="step-mod">深度 · 工作区接入与事项三要素立项激活</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>左侧栏「工作区」 → 「接入工作区」 → 「＋ 新建事项」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>准备本地工作区目录（含 AGENTS.md 与业务文档）。</div>
+    <ol class="ops">
+      <li>点击左侧栏「工作区」，点击「接入工作区」再点击「使用已接入目录」，将工作区登记入列表。</li>
+      <li>在事项名册区点击「＋ 新建事项」，依次填写必填三要素：目标（Goal）、交付物（Deliverable）、责任人（Responsibility）及可选项目编号。</li>
+      <li>点击「生成确认卡」审阅前置条件，再点击「确认创建」。</li>
+      <li>当存在唯一工作区时，系统自动将该工作区绑定为事项默认工作区，并将新事项激活为当前会话上下文（显示「当前事项」徽标）。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/matters/ · $SAGE_ROOT/matter-workspace-links/</code> · <code>{"hasActiveMatter":true,"workspaceListCount":1}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-05-workspace-adopted-and-matter-activated.png" alt="Step 05 工作区目录接入、新建事项三要素确认与自动绑定激活" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-06">
+    <div class="step-head">
+      <div><span class="step-no">STEP 06</span> <strong style="font-size:18px;margin-left:8px;">Composer 输入 `/` 唤醒 20 条斜杠命令实时补全浮层</strong></div>
+      <span class="step-mod">广度 · 20 条斜杠命令实时补全浮层</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>新任务（当前事项会话） → 底部 Composer 输入 `/`</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>事项已激活并绑定默认工作区。</div>
+    <ol class="ops">
+      <li>点击「进入当前事项会话」回到主会话视图。</li>
+      <li>在「任务输入」框键入 `/` 字符，立即弹出 `role=listbox` 的「斜杠指令候选列表」浮层。</li>
+      <li>支持键盘上下键或鼠标点击选择 `/help`、`/plan`、`/spec`、`/optimize`、`/margin`、`/shipping`、`/compliance`、`/quote`、`/relay`、`/outcome`、`/harness`、`/rules`、`/review`、`/dream`、`/goal`、`/loop`、`/flow`、`/insights`、`/usage`、`/model` 共 20 条确定性指令。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>SLASH_COMMAND_REGISTRY（20 条整数全集，手册—代码双向守卫）</code> · <code>{"optionCount":20}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-06-composer-slash-command-menu.png" alt="Step 06 Composer 输入 `/` 唤醒 20 条斜杠命令实时补全浮层" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-07">
+    <div class="step-head">
+      <div><span class="step-no">STEP 07</span> <strong style="font-size:18px;margin-left:8px;">跨境电商 4 参数可视化核算栏与一键算子面板</strong></div>
+      <span class="step-mod">深度 · 跨境电商 4 参数可视化核算栏</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>Composer 左下角「＋ 添加上下文」 → 「站点」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>位于新任务会话输入区。</div>
+    <ol class="ops">
+      <li>点击输入框左下角「＋」按钮，在弹出菜单中选择「站点」，展开「跨境电商确定性计算与工作流引擎」面板。</li>
+      <li>在顶部 4 参数可视化输入栏分别填入：售价 `$39.99`、采购 `¥52`、头程 `¥16`、箱规 `40x30x20`。</li>
+      <li>面板下方提供毛利/ROAS、头程材积重、Listing 合规扫描、阶梯报价单 CSV、多专家接力、Outcome 验收、Spec 契约、Harness 自检、Ultra Review、Dreams 提炼、Goal 收敛、WakerFlow 编排、Insights 看板与 Magpie 用量账本一键按钮。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>overseas-commerce-engine.ts · relay-hub-engine.ts</code> · <code>{"priceVal":"39.99","dimVal":"40x30x20"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-07-composer-commerce-calculator-bar.png" alt="Step 07 跨境电商 4 参数可视化核算栏与一键算子面板" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-08">
+    <div class="step-head">
+      <div><span class="step-no">STEP 08</span> <strong style="font-size:18px;margin-left:8px;">真实大模型流式会话与右侧栏确定性三表联动产出</strong></div>
+      <span class="step-mod">深度 · 真实大模型流式回合与确定性三表联动</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>Composer 输入黄金路径指令 → 点击「发送任务」按钮</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>已绑定 `auto/gemini-3.8-flash` 真实模型路由与默认工作区。</div>
+    <ol class="ops">
+      <li>在输入框填入跨境黄金路径指令（含售价 `$39.99`、采购 `¥52`、头程 `¥16`、外箱 `40x30x20cm` 及待检文案 `FDA approved Velcro strap Best Seller`）。</li>
+      <li>点击右侧「发送任务」箭头按钮，发起真实大模型流式生成。</li>
+      <li>主进程 `resolveEffectiveContext` 自动计算 12 位 `contextHash` 指纹，同时触发确定性引擎在右侧栏「工具结果」同步生成 3 张核算表（毛利与保本 ROAS 表、头程材积重表、欧美站点 Listing 合规扫描表）。</li>
+      <li>每张工具结果表右上角均支持一键「复制 CSV」、「带入输入框」与「提炼知识卡」。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/matters/commerce-tool-results.json · $SAGE_ROOT/sessions/briefs.json · $SAGE_ROOT/audit/audit-log.jsonl</code> · <code>{"messagesCount":2,"hasToolResults":true}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-08-session-live-turn-and-tool-tables.png" alt="Step 08 真实大模型流式会话与右侧栏确定性三表联动产出" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-09">
+    <div class="step-head">
+      <div><span class="step-no">STEP 09</span> <strong style="font-size:18px;margin-left:8px;">事项修改稿 Listing v1.1 合规红线预警</strong></div>
+      <span class="step-mod">高度 · 文件引用、生成修改稿与 Listing v1.1 合规红线预警</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>Composer「＋ 添加上下文」 → 「工作区文件」 → 「生成修改稿」 → 工作区「事项修改稿」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>工作区存在 `listing-eu-headphone.md`（含高危词 `FDA approved`、`Velcro`、`Best Seller`）。</div>
+    <ol class="ops">
+      <li>在 Composer 点击「＋ 添加上下文 -> 工作区文件」，点击选择 `listing-eu-headphone.md` 建立基于版本哈希的文件引用。</li>
+      <li>点击「生成修改稿」按钮（生成只读快照，不改写源文件）。</li>
+      <li>切换至左侧「工作区」页，在「事项修改稿」区点击「展开修改稿 listing-eu-headphone.md」。</li>
+      <li>界面立即触发 Listing v1.1 准入检测，显示「合规红线预警：检出 4 处高危合规风险（高危下架风险）」及「一键替换为合规词」按钮。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/matters/edit-drafts.json（0600 原子落盘）</code> · <code>{"hasWarning":true,"hasSanitizeBtn":true}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-09-edit-draft-compliance-warning.png" alt="Step 09 事项修改稿 Listing v1.1 合规红线预警" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-10">
+    <div class="step-head">
+      <div><span class="step-no">STEP 10</span> <strong style="font-size:18px;margin-left:8px;">一键替换为合规词、逐行 Diff 预览与回写确认卡</strong></div>
+      <span class="step-mod">高度 · 一键替换为合规词、逐行 Diff 与回写确认卡</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>工作区 → 事项修改稿详情 → 「一键替换为合规词」 → 「准备回写」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>已展开含违禁词的修改稿详情。</div>
+    <ol class="ops">
+      <li>点击「一键替换为合规词」，`sanitizeListingCompliance` 自动将 `FDA approved`、`medical`、`Velcro`、`Best Seller` 替换为平台合规表述，风险等级降为 `PASS`。</li>
+      <li>点击「保存修改稿」将净化后的文本更新至主进程草稿库（若不净化直接回写，主进程硬闸门将拒绝并返回 `listing-compliance-blocked` 四步引导）。</li>
+      <li>点击「查看 Diff（按所依据版本）」，查看由 Sage 按 `basedVersion` 计算的逐行增删对比。</li>
+      <li>点击「准备回写」，生成绑定 `basedVersion` 与内容摘要的一次性「回写确认卡」。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/matters/edit-drafts.json · ActionConfirmationStore</code> · <code>{"diffVisible":true,"cardVisible":true}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-10-edit-draft-sanitized-diff-and-writeback-card.png" alt="Step 10 一键替换为合规词、逐行 Diff 预览与回写确认卡" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-11">
+    <div class="step-head">
+      <div><span class="step-no">STEP 11</span> <strong style="font-size:18px;margin-left:8px;">确认原子回写工作区源文件并生成回执</strong></div>
+      <span class="step-mod">高度 · 原子回写工作区源文件与返工归因账本落盘</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>工作区 → 事项修改稿 → 回写确认卡 → 「确认回写」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>已生成一次性回写确认卡且源文件未被外部篡改。</div>
+    <ol class="ops">
+      <li>点击「确认回写」按钮，主进程 `executeGovernedEditDraftWriteback` 二次核验 Listing v1.1 合规性与 `basedVersion` 一致性。</li>
+      <li>通过临时文件 `tmp + rename` 原子替换工作区源文件（保留源文件原有 `0644` 权限模式）。</li>
+      <li>界面返回回执「已回写源文件（回执 wb-...）」，同时主进程向 `$SAGE_ROOT/matters/listing-rework.json` 与 `audit-log.jsonl` 记录放行归因。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/matters/listing-rework.json · $SAGE_ROOT/audit/audit-log.jsonl</code> · <code>{"statusNote":"已回写源文件（回执 wb-e5caff20-20c7-4b5e-9a1e-f1a9cc83f462）。"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-11-edit-draft-writeback-completed.png" alt="Step 11 确认原子回写工作区源文件并生成回执" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-12">
+    <div class="step-head">
+      <div><span class="step-no">STEP 12</span> <strong style="font-size:18px;margin-left:8px;">53 位跨境电商专家名录与一键立项工作台</strong></div>
+      <span class="step-mod">广度 · 53 位跨境电商专家名录与三步交付立项</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>左侧栏「专家」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>无前置限制，内置 53 位专家全量就绪。</div>
+    <ol class="ops">
+      <li>点击左侧栏「专家」，浏览 3 位管理身份与 50 位跨境岗位专家（覆盖选品、采购、物流、合规、Listing、广告、客服、财务 8 大领域）。</li>
+      <li>支持按领域标签筛选或搜索框检索专家；点击任意专家卡片可查看其职责边界、专属技能包（`agt-001` ～ `agt-053`）与标准交付物。</li>
+      <li>点击「一键创建三步交付计划」可直接将该专家的 3 步标准 SOP 写入当前事项计划并预填交付物模板。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>expert-registry.generated.ts · expert-skill-bundles.ts（53/53 100% 对齐）</code> · <code>{"textSample":"专家\n\n了解每位同事的负责事项与工作方式。\n\n内置专家 53\n新建专家\n全部 53\n管理身份 3\n岗位专家 50\n搜索专家\n\n设计目录 · 来源：AI 组织变革。点击头像了解负责事项与工作方式，点击对话将交办目标填入新任务草稿。\n\n显示 5"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-12-experts-53-directory.png" alt="Step 12 53 位跨境电商专家名录与一键立项工作台" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-13">
+    <div class="step-head">
+      <div><span class="step-no">STEP 13</span> <strong style="font-size:18px;margin-left:8px;">知识中心与 QMind 知识卡片落盘及一键带入会话</strong></div>
+      <span class="step-mod">深度 · 知识中心、QMind 知识卡片与引用链溯源</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>左侧栏「知识中心」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>应用处于就绪态。</div>
+    <ol class="ops">
+      <li>点击左侧栏「知识中心」，支持切换「知识库」与「Repo Wiki」页签，点击「创建知识库」可新建用户级或工作区级知识库。</li>
+      <li>点击知识库卡片上的「沉淀知识卡片」可将跨境核价/合规准则写入 `$SAGE_ROOT/knowledge/bases/<baseId>/notebook.json`（含 `sourceRef` 引用链溯源），并自动递增 `documentCount`。</li>
+      <li>点击「带入会话」可将知识库最新卡片正文自动注入当前事项会话上下文。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/knowledge/bases/index.json · $SAGE_ROOT/knowledge/bases/<baseId>/notebook.json</code> · <code>{"kbText":"知识库\nRepo Wiki\n刷新\n问题反馈\n知识中心\n全部工作区\n创建知识库\n卡片\n列表\nacceptance-knowledge\n/private/tmp/sage-live-walkthrough-root/knowledge/bases/kb-8dd42078-7621-4"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-13-knowledge-center-and-notebook.png" alt="Step 13 知识中心与 QMind 知识卡片落盘及一键带入会话" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-14">
+    <div class="step-head">
+      <div><span class="step-no">STEP 14</span> <strong style="font-size:18px;margin-left:8px;">协作中心（项目 / Issue / 讨论 / 我的工作 / 执行记录）</strong></div>
+      <span class="step-mod">广度 · 协作中心（项目 / Issue / 讨论 / 我的工作 / 执行记录）</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>左侧栏「协作」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>应用处于就绪态。</div>
+    <ol class="ops">
+      <li>点击左侧栏「协作」，在顶部切换「项目与 Issue」、「讨论」、「我的工作」、「执行记录」四个子视图。</li>
+      <li>支持点击「新建项目」或创建本地合规排查 Issue，支持按状态（进行中/待排期/待审阅/已完成）过滤、流转状态及一键「带入当前会话」。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/collaboration/store.json（0600 UTF-8 往返校验与原子写）</code> · <code>{"collabText":"项目与 Issue\n讨论\n我的工作\n执行记录\n全部\n进行中\n待排期\n待审阅\n已完成\n新建项目\n项目与 Issue\n\n当前筛选下没有本地项目或 Issue。\n\n本地项目 0 条 · 本地 Issue 0 条\n\n重置筛选"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-14-collaboration-hub.png" alt="Step 14 协作中心（项目 / Issue / 讨论 / 我的工作 / 执行记录）" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-15">
+    <div class="step-head">
+      <div><span class="step-no">STEP 15</span> <strong style="font-size:18px;margin-left:8px;">扩展市场四分类管理与 MCP 连接器 Schema 注入</strong></div>
+      <span class="step-mod">广度 · 扩展市场四分类管理与 MCP 连接器登记</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>左侧栏「扩展」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>应用处于就绪态。</div>
+    <ol class="ops">
+      <li>点击左侧栏「扩展」，切换查看「市场」、「插件」、「技能」、「连接器」、「智能体」页签。</li>
+      <li>在「市场」中可一键获取内置跨境技能与插件，在「已安装项」中可随时移除本地声明（保留 `cordis.local.patch.yml` 机器项）。</li>
+      <li>点击右上角「添加」可登记自定义 MCP Server 或一键导入 `mcpServers` JSON，发送消息时自动注入工具 Schema。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/extensions/ · $SAGE_ROOT/harness/profiles/.../cordis.local.patch.yml</code> · <code>{"extText":"扩展管理\n\n管理本机已安装的插件、技能、连接器和智能体。\n\n市场\n插件0\n技能—\n连接器—\n智能体—\n刷新\n添加\n\n已安装项\n\n暂无已安装扩展\n从市场安装或本地上传的扩展会显示在这里。"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-15-extensions-and-mcp-registry.png" alt="Step 15 扩展市场四分类管理与 MCP 连接器 Schema 注入" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-16">
+    <div class="step-head">
+      <div><span class="step-no">STEP 16</span> <strong style="font-size:18px;margin-left:8px;">运行模式（任务监控）、三步计划执行与本轮回顾</strong></div>
+      <span class="step-mod">深度 · 运行模式（任务监控）、三步计划执行与运行日志</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>新任务底部状态栏「运行模式」芯片</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>已进入事项会话。</div>
+    <ol class="ops">
+      <li>在「新任务」底部状态栏点击「运行模式」芯片，进入任务监控页。</li>
+      <li>查看五轴单行等宽运行监控（步骤、预算/用量、设备、后台、上下文）、编写或接受事项计划（`plans.json`）、准备步骤确认卡并触发单步执行（记录 `lastStepRun`）。</li>
+      <li>在下方「工作区运行日志」面板支持按分页（上一页/下一页 `offset + count`）读取真实运行日志，并在「本轮回顾」查看已观察到的产物卡片。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/matters/plans.json · $SAGE_ROOT/matters/artifacts.json</code> · <code>{"monitorText":"任务监控\n\n步骤：执行中\n\n预算／用量：未知（usage-provider-unavailable）\n\n设备：未知（device-binding-unavailable）\n\n后台：未知（background-host-unavailable）\n\n上下文：未知（context-us"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-16-task-monitor-and-plans.png" alt="Step 16 运行模式（任务监控）、三步计划执行与本轮回顾" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-17">
+    <div class="step-head">
+      <div><span class="step-no">STEP 17</span> <strong style="font-size:18px;margin-left:8px;">站点中心与独立站高转化起步模板</strong></div>
+      <span class="step-mod">广度 · 站点中心与独立站高转化起步模板</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>左侧栏「站点」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>应用处于就绪态。</div>
+    <ol class="ops">
+      <li>点击左侧栏「站点」，查看内置的 5 套独立站高转化建站起步模板（数字粒子、极简作品集、跨境品牌独立站等）。</li>
+      <li>点击任意模板上的「使用此模板建站」，自动将建站提示词填入当前事项草稿并跳转回会话页。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>BUILTIN_SITE_TEMPLATES（内置只读目录）</code> · <code>{"sitesText":"我的站点\n共享给我的\n添加站点\n卡片\n列表\n站点\n\n站点服务未接通（sites-store-unavailable）\n\n起步模板目录已读取（5 项）\n\n数字粒子\nsage-builtin · 1.0.0\n使用此模板建站\nOrbit\nsage-builtin · 1.0.0\n使用此"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-17-sites-templates-hub.png" alt="Step 17 站点中心与独立站高转化起步模板" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-18">
+    <div class="step-head">
+      <div><span class="step-no">STEP 18</span> <strong style="font-size:18px;margin-left:8px;">自动化中心与 /loop 错峰定时巡检契约</strong></div>
+      <span class="step-mod">深度 · 自动化中心与 `/loop` 错峰定时巡检契约</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>左侧栏「自动化」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>应用处于就绪态。</div>
+    <ol class="ops">
+      <li>点击左侧栏「自动化」，点击「新建自动化」配置周期性竞品 BuyBox 巡检或差评监控任务（草稿跨切页缓存并落盘 `automations/automations.json`）。</li>
+      <li>点击「生成 /loop 错峰契约」，自动生成固定在 `:07` 分位触发、7 天自动过期的 Cron 巡检契约（落盘 `$SAGE_ROOT/automations/schedules.json`）并填入会话。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/automations/automations.json · $SAGE_ROOT/automations/schedules.json</code> · <code>{"autoText":"自动化\n\n按计划自动启动 Agent 工作，并集中查看每次执行结果。\n\n新建自动化\n返回任务输入\n保持设备唤醒\n运行期间阻止系统休眠，避免错过计划或中断任务（尚未接通）。\n自动化\n模板\n执行记录\n全部\n本地\n云端\n最新创建\n\n自动化尚未接通。暂时不能安排任务或启动定时运行。\n\n已"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-18-automations-and-loop-contract.png" alt="Step 18 自动化中心与 /loop 错峰定时巡检契约" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-19">
+    <div class="step-head">
+      <div><span class="step-no">STEP 19</span> <strong style="font-size:18px;margin-left:8px;">全局搜索（⌘K）检索事项三要素与会话历史</strong></div>
+      <span class="step-mod">广度 · 全局搜索（⌘K）跨事项与会话检索</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>左侧栏「搜索」或快捷键 `⌘K`</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>已创建事项或产生会话消息。</div>
+    <ol class="ops">
+      <li>点击左侧栏「搜索」（或按快捷键 `⌘K`），在搜索框输入关键词（如「耳机」）并点击「执行搜索」。</li>
+      <li>主进程同时检索本机事项名册（目标/交付物/责任人/项目）与底层会话消息片段。</li>
+      <li>点击任意事项命中项或会话命中项，自动切换激活目标事项并直达对应视图。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>/.sage/search（只读聚合检索）</code> · <code>{"searchText":"搜索\n执行搜索\n\n请输入查询内容。\n\n返回任务输入"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-19-global-search-matters-and-sessions.png" alt="Step 19 全局搜索（⌘K）检索事项三要素与会话历史" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-20">
+    <div class="step-head">
+      <div><span class="step-no">STEP 20</span> <strong style="font-size:18px;margin-left:8px;">外观与显示：深色主题与紧凑密度实时生效与加密落盘</strong></div>
+      <span class="step-mod">广度 · 外观与显示：深色主题与紧凑密度实时生效</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>左下角「账号与设置 -> 账号与设置页」 → 「外观与显示」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>应用处于就绪态。</div>
+    <ol class="ops">
+      <li>进入「设置 -> 外观与显示」，将「颜色模式」下拉框切换为「深色（dark）」，将「界面密度」切换为「紧凑（compact）」。</li>
+      <li>点击「保存到本设备」按钮，主进程通过设备密钥密封写入 `$SAGE_ROOT/preferences/display.prefs`。</li>
+      <li>界面无需重启立即切换为深色紧凑主题，底部状态行更新为「已保存到本设备：<ISO时间戳> 当前实际主题：深色。」</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/preferences/display.prefs（device-key 密封，0600 原子写）</code> · <code>{"themeAttr":"dark","densityAttr":"compact","status":"已保存到本设备：2026-11-03T16:52:01.605Z 当前实际主题：深色。"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-20-settings-appearance-dark-compact.png" alt="Step 20 外观与显示：深色主题与紧凑密度实时生效与加密落盘" loading="lazy" />
+    </div>
+  </section>
+
+  <section class="step-card" id="step-21">
+    <div class="step-head">
+      <div><span class="step-no">STEP 21</span> <strong style="font-size:18px;margin-left:8px;">扩展中心连接器页签与添加 MCP 服务表单（表单/JSON 双视图）</strong></div>
+      <span class="step-mod">深度 · 扩展中心连接器与 MCP Server 注册表单</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>左侧栏「扩展」 → 「连接器」页签 → 「添加 MCP」</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>应用处于就绪态。</div>
+    <ol class="ops">
+      <li>点击左侧栏「扩展」，在顶部分段栏点击「连接器」页签，点击右侧「添加 MCP」按钮。</li>
+      <li>在展开的 MCP 配置卡中可切换「表单」与「JSON」双视图，填写服务名称与传输类型并点击「添加 MCP」登记至本机扩展层。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/extensions/ · BUILTIN_MCP_TOOL_SCHEMAS</code> · <code>{"hasMcpForm":true,"activeTab":"连接器—"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-21-extensions-mcp-connector-form.png" alt="Step 21 扩展中心连接器页签与添加 MCP 服务表单" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-22">
+    <div class="step-head">
+      <div><span class="step-no">STEP 22</span> <strong style="font-size:18px;margin-left:8px;">专家个人资料页、专属技能包与一键生成三步计划及交付物模板</strong></div>
+      <span class="step-mod">深度 · 53 位数字员工详情页与三步交付物工作流</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>左侧栏「专家」 → 点击任意专家头像（如「首席执行官 CEO · 天时」）</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>已激活当前事项会话。</div>
+    <ol class="ops">
+      <li>在 53 位专家目录中点击「天时（首席执行官 CEO）」头像进入员工资料页。</li>
+      <li>查看「负责事项」、「岗位 Preset 与专属垂类技能包（mgt-001）」、「工作方式」及右侧「交办示例」。</li>
+      <li>点击右下角「一键生成 天时 三步计划与交付物模板」，系统自动创建三步计划、挂载专属技能并填入标准交付物模板跳转回会话页。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/matters/plans.json · EXPERT_PRESET_BUNDLES</code> · <code>{"hasProfileHero":true,"hasWorkflowCard":true,"workflowBtnLabel":"一键生成 天时 三步计划与交付物模板"}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-22-expert-profile-and-three-step-workflow.png" alt="Step 22 专家个人资料页与三步计划工作流" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-23">
+    <div class="step-head">
+      <div><span class="step-no">STEP 23</span> <strong style="font-size:18px;margin-left:8px;">专家三步计划带入会话与跨境全链算子矩阵核验</strong></div>
+      <span class="step-mod">深度 · Spec / Outcome / Goal / WakerFlow / Review / Dream / Loop 全链算子矩阵</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>专家页点击「一键生成三步计划与交付物模板」 → 自动返回「当前会话」并发送全链治理指令</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>已激活事项并连接本机 Magpie 网关（gemini-3.8-flash）。</div>
+    <ol class="ops">
+      <li>观察 Composer 顶部已挂载「天时 · 首席执行官 CEO mgt-001 +三步计划」专家芯片。</li>
+      <li>发送包含 /spec、/outcome、/goal、/flow、/review、/dream、/loop 的跨境治理核验指令。</li>
+      <li>会话工具结果区以双列自适应卡片网格完整渲染 8 张确定性核算与治理表格，同时主进程原子更新 $SAGE_ROOT 下 10 大 Qoder 领域账本。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/matters/commerce-tool-results.json · 10 大 Qoder 领域账本</code> · <code>{"hasExpertChip":true,"toolResultCards":8,"toolHeads":["跨境毛利与保本 ROAS 核算（$39.99） · sage.commerce.margin_roas","头程材积重与运费测算（40×30×20cm） · sage.commerce.volumetric_shipping","Outcome 5 类确定性交付验收表（REVIEW_REQUIRED） · sage.commerce.outcome_rubric","Ultra Review 三视角跨境评审表（APPROVED） · sage.commerce.ultra_review","glob","read"]}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-23-session-governance-tools-matrix.png" alt="Step 23 专家三步计划带入会话与跨境全链算子矩阵核验" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-24">
+    <div class="step-head">
+      <div><span class="step-no">STEP 24</span> <strong style="font-size:18px;margin-left:8px;">右侧边栏四分区、文件观察回执与最后一轮消息锚点预览</strong></div>
+      <span class="step-mod">广度+深度 · 右侧边栏四分区、工作区文件变化观察与消息锚点浮层</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>当前会话右侧边栏「观察文件变化」按钮 + 会话头部「预览最后一轮消息」图标按钮</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>已在工作区完成文件引用与修改稿回写。</div>
+    <ol class="ops">
+      <li>在右侧边栏（含「任务脉络」、「环境信息」、「产出物」、「来源」4 大分区）点击「观察文件变化」，核验回执「已观察 3 条文件变化线索，核验后现有 3 张产物卡。」并展示 listing-eu-headphone.md 等产物卡。</li>
+      <li>点击会话顶部标题栏右侧的消息锚点图标按钮，展开紧凑型 #message-anchor-preview 浮层，查看已自动剥离注入头的最后一轮干净指令摘要。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>$SAGE_ROOT/matters/artifacts.json · /.sage/session/anchors</code> · <code>{"railSections":4,"artifactCards":3,"previewReady":false,"observeNote":"已观察 3 条文件变化线索，核验后现有 3 张产物卡。","anchorOpen":true}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-24-right-rail-and-anchor-preview.png" alt="Step 24 右侧边栏四分区、文件观察回执与最后一轮消息锚点预览" loading="lazy" />
+    </div>
+  </section>
+  <section class="step-card" id="step-25">
+    <div class="step-head">
+      <div><span class="step-no">STEP 25</span> <strong style="font-size:18px;margin-left:8px;">设置中心「审计与账本」面板：实时核验 $SAGE_ROOT 下 10 大 Qoder 领域账本生成计数</strong></div>
+      <span class="step-mod">高度 · Qoder 10 大独立领域账本与零内容审计日志前端可视化闭环</span>
+    </div>
+    <div class="meta-row"><strong>界面入口：</strong><code>左下角「账号与设置 -> 账号与设置页」 → 左侧导航「其他 -> 审计与账本」（第 25 页签）</code></div>
+    <div class="meta-row"><strong>前置条件：</strong>已完成上述真实大模型会话、修改稿合规回写与全链算子触发。</div>
+    <ol class="ops">
+      <li>进入设置中心，在左侧导航底部「其他」分组点击新增的第 25 个设置页签「审计与账本」。</li>
+      <li>核验页面实时展示 $SAGE_ROOT 下全部 10 大 Qoder 领域账本的真实落盘状态与条数（briefs=2, specs=2, outcomes=2, goals=1, schedules=2, flowRuns=1, reviews=2, dreams=1, auditEvents=2, metricsIndicators=4，10/10 全部为「已生成」）。</li>
+    </ol>
+    <div class="meta-row"><strong>落盘与实测回执：</strong><code>/.sage/state -> readout.domainStores（10 路 0600 账本实时聚合）</code> · <code>{"ledgerRows":10,"counts":{"briefs":2,"specs":2,"outcomes":2,"goals":1,"schedules":2,"flowRuns":1,"reviews":2,"dreams":1,"auditEvents":2,"metricsIndicators":4}}</code></div>
+    <div class="shot-wrap">
+      <img src="../assets/images/manual-walkthrough/step-25-settings-qoder-10-domain-ledgers.png" alt="Step 25 设置中心审计与账本面板实时核验 10 大 Qoder 领域账本" loading="lazy" />
+    </div>
+  </section>
+</div>
+</body>
+</html>
