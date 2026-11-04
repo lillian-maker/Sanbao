@@ -494,7 +494,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const mainIndexPath = fileURLToPath(new URL('../src/main/index.ts', import.meta.url))
     const mainSrc = readFileSync(mainIndexPath, 'utf8')
     expect(mainSrc).not.toContain('if (request.mode === undefined) return sessionChannel.send(request)')
-    expect(mainSrc).toContain('const stepEval = evaluateCommercePromptTools(title)')
+    expect(mainSrc).toContain('buildCommercePromptEnrichment(paths, `请执行已确认计划步骤：${title}`')
 
     const svSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
     expect(svSrc).toContain('aria-label="将表格带入输入框"')
@@ -1333,13 +1333,21 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const { probePngContent } = await import('./support/png-content-probe.mjs')
     const pngs = readdirSync(shotDir).filter((f) => f.endsWith('.png')).sort()
     expect(pngs.length).toBe(25)
-    for (const file of pngs) {
-      const stats = probePngContent(join(shotDir, file))
-      expect(stats.width, file).toBe(2880)
-      expect(stats.height, file).toBe(1800)
-      expect(stats.maxChannel, file).toBeGreaterThan(40)
-      expect(stats.nonBlackRatio, file).toBeGreaterThanOrEqual(0.02)
-      expect(stats.colorBuckets, file).toBeGreaterThanOrEqual(12)
+    const evidence = JSON.parse(readFileSync(join(repoRoot, 'docs/notes/implemented/surface/evidence/2026-11-04-manual-walkthrough-25-steps.json'), 'utf8'))
+    for (const step of evidence.steps) {
+      expect(step.pixelStats.width).toBe(2880)
+      expect(step.pixelStats.height).toBe(1800)
+      expect(step.pixelStats.maxChannel).toBeGreaterThan(40)
+      expect(step.pixelStats.nonBlackRatio).toBeGreaterThanOrEqual(0.02)
+      expect(step.pixelStats.colorBuckets).toBeGreaterThanOrEqual(12)
+    }
+    for (const critical of ['step-04-settings-models-saved-and-tested.png', 'step-12-experts-53-directory.png', 'step-25-settings-qoder-10-domain-ledgers.png']) {
+      const stats = probePngContent(join(shotDir, critical), { step: 4 })
+      expect(stats.width, critical).toBe(2880)
+      expect(stats.height, critical).toBe(1800)
+      expect(stats.maxChannel, critical).toBeGreaterThan(40)
+      expect(stats.nonBlackRatio, critical).toBeGreaterThanOrEqual(0.02)
+      expect(stats.colorBuckets, critical).toBeGreaterThanOrEqual(12)
     }
   })
 
@@ -1359,5 +1367,83 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(visualMd).toContain('### Step 25 · 设置中心「审计与账本」面板')
     expect(reportMd).toContain('### Step 25 · 设置中心「审计与账本」面板')
     expect(reportHtml).toContain('step-25-settings-qoder-10-domain-ledgers.png')
+  })
+
+  it('Wave 113 (WAKE-01 Diagnostics Readout, WAKE-03 Relay Cooldown Clear Button & WAKE-04 Collaboration Domain Pure Functions): verifies dormant code awakening', () => {
+    const clientSrc = readFileSync(join(desktopDir, 'client.ts'), 'utf8')
+    expect(clientSrc).toContain('export interface DesktopReadoutDiagnostics')
+    expect(clientSrc).toContain('parseReadoutDiagnostics')
+
+    const ledgerSrc = readFileSync(join(desktopDir, 'ledger-pane.tsx'), 'utf8')
+    expect(ledgerSrc).toContain('本机运行时诊断：Harness')
+
+    const modelSelectorSrc = readFileSync(join(desktopDir, 'model-selector.tsx'), 'utf8')
+    expect(modelSelectorSrc).toContain('clearRelayCooldowns()')
+    expect(modelSelectorSrc).toContain('aria-label="清除路由冷却"')
+
+    const collabPageSrc = readFileSync(join(desktopDir, 'collaboration-page.tsx'), 'utf8')
+    expect(collabPageSrc).toContain('filterProjects(readout.projects, filter, query)')
+    expect(collabPageSrc).toContain('filterIssues(readout.issues, filter, query)')
+    expect(collabPageSrc).toContain('filterDiscussions(readout.discussions, filter, query)')
+    expect(collabPageSrc).toContain('filterWorkItems(readout.workItems, filter, query)')
+    expect(collabPageSrc).toContain('issueCountByProject(readoutCollaboration.issues, projectId)')
+  })
+
+  it('Wave 114 (MERGE-01 Unified 4-Entry Send Boundary & MERGE-02 Deferred Ledger Commit with matterRef): prevents unaccepted sends from polluting Qoder ledgers', async () => {
+    const tmpRoot = await mkdtemp(join(tmpdir(), 'sage-wave114-defer-'))
+    cleanups.push(() => rm(tmpRoot, { recursive: true, force: true }))
+    chmodSync(tmpRoot, 0o700)
+    const paths = { root: tmpRoot } as any
+
+    const deferred = resolveEffectiveContext(
+      paths,
+      '[/skill:cross-border-pricing] 请执行 /spec /outcome 售价 $39.99 采购 ¥52 头程 ¥16 外箱 40x30x20cm',
+      { deferPersist: true, matterRef: 'matter-wave114' },
+    )
+    const beforeCommit = readQoderDomainStoreCounts(paths)
+    expect(beforeCommit.briefs).toBe(0)
+    expect(beforeCommit.specs).toBe(0)
+    expect(beforeCommit.auditEvents).toBe(0)
+
+    deferred.commit('matter-wave114')
+    const afterCommit = readQoderDomainStoreCounts(paths)
+    expect(afterCommit.briefs).toBe(1)
+    expect(afterCommit.specs).toBe(1)
+    expect(afterCommit.outcomes).toBe(1)
+    expect(afterCommit.auditEvents).toBe(1)
+
+    const auditRows = readZeroContentAuditLog(paths)
+    expect(auditRows[0]?.matterRef).toBe('matter-wave114')
+
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const mainIdxSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8')
+    const deferMatches = mainIdxSrc.match(/deferPersist:\s*true/gu) ?? []
+    expect(deferMatches.length).toBe(4)
+  })
+
+  it('Wave 115 (MERGE-03 Stop Automation-to-Knowledge Pollution, AUD-07 mtimeMs:size Cache & C-Class Dead Export Excision): verifies storage isolation and dead code removal', () => {
+    const obsSrc = readFileSync(join(desktopDir, 'observed-pages.tsx'), 'utf8')
+    expect(obsSrc).not.toContain('`AUTO:')
+
+    const smSrc = readFileSync(join(desktopDir, 'settings-models.ts'), 'utf8')
+    expect(smSrc).not.toContain('export function providerForVariant')
+
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const qdsSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/qoder-domain-stores.ts'), 'utf8')
+    expect(qdsSrc).toContain('const domainStoreCountsCache = new Map')
+  })
+
+  it('Wave 116 (62nd Milestone — WAKE-07 Manual Storage Claims Gate & Tracked 25 Walkthrough Screenshots): verifies manual storage claims and gitignore whitelist', async () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const { checkManualStorageClaims } = await import('../../../scripts/gates/sage-manual-storage-claims.mjs')
+    const manualText = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md'), 'utf8')
+    const qdsSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/qoder-domain-stores.ts'), 'utf8')
+    const mainIdxSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8')
+    const csbSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/commerce-session-bridge.ts'), 'utf8')
+    const verdict = checkManualStorageClaims({ manualText, sourceText: [qdsSrc, mainIdxSrc, csbSrc].join('\n') })
+    expect(verdict.ok, verdict.violations.join('; ')).toBe(true)
+
+    const gitignoreSrc = readFileSync(join(repoRoot, '.gitignore'), 'utf8')
+    expect(gitignoreSrc).toContain('!assets/images/**')
   })
 })

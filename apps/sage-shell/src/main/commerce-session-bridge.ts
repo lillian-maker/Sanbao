@@ -77,9 +77,14 @@ export interface EffectiveContextResolution {
   readonly declarations: readonly Record<string, unknown>[]
   readonly contextHash: string
   readonly sources: readonly string[]
+  readonly commit: (matterRef?: string | null) => void
 }
 
-export function resolveEffectiveContext(paths: SagePaths, rawCombinedText: string): EffectiveContextResolution {
+export function resolveEffectiveContext(
+  paths: SagePaths,
+  rawCombinedText: string,
+  options?: { readonly deferPersist?: boolean; readonly matterRef?: string | null },
+): EffectiveContextResolution {
   const combined = redactOutboundSecrets(rawCombinedText).redactedText
   const sources: string[] = []
   const skillMatches = [...new Set([...combined.matchAll(/\[\/skill:([^\]]+)\]/gu)].map((m) => m[1]!))]
@@ -138,23 +143,38 @@ export function resolveEffectiveContext(paths: SagePaths, rawCombinedText: strin
   const headerLine = allMetaLines.length > 0 ? [`【EffectiveContext sha256:${contextHash} · sources:${sources.join(',')}】`] : []
   const fullMeta = [...headerLine, ...allMetaLines]
   const sopPrefix = fullMeta.length > 0 ? `${fullMeta.join('\n')}\n` : ''
-  persistQoderDomainArtifacts(paths, {
-    combinedText: combined,
-    declarations: commerceEval.declarations,
-    contextHash,
-    sources,
-    ...(reworkSummary === undefined ? {} : { reworkStats: reworkSummary }),
-  })
+  let committed = false
+  const commit = (overrideMatterRef?: string | null): void => {
+    if (committed) return
+    committed = true
+    const mRef = overrideMatterRef !== undefined ? overrideMatterRef : options?.matterRef
+    persistQoderDomainArtifacts(paths, {
+      combinedText: combined,
+      declarations: commerceEval.declarations,
+      contextHash,
+      sources,
+      ...(reworkSummary === undefined ? {} : { reworkStats: reworkSummary }),
+      ...(mRef !== undefined ? { matterRef: mRef } : {}),
+    })
+  }
+  if (options?.deferPersist !== true) {
+    commit(options?.matterRef)
+  }
   return {
     enrichedText: sopPrefix + combined,
     declarations: commerceEval.declarations,
     contextHash,
     sources,
+    commit,
   }
 }
 
-export function buildCommercePromptEnrichment(paths: SagePaths, rawCombinedText: string): EffectiveContextResolution {
-  return resolveEffectiveContext(paths, rawCombinedText)
+export function buildCommercePromptEnrichment(
+  paths: SagePaths,
+  rawCombinedText: string,
+  options?: { readonly deferPersist?: boolean; readonly matterRef?: string | null },
+): EffectiveContextResolution {
+  return resolveEffectiveContext(paths, rawCombinedText, options)
 }
 
 export interface ListingReworkLedgerEntry {

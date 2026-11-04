@@ -16,6 +16,7 @@
  */
 import { useState, type ReactNode } from 'react'
 
+import { filterDiscussions, filterIssues, filterProjects, filterWorkItems, issueCountByProject } from '../../../domain/collaboration.js'
 import { Icon } from './icons.js'
 import {
   readRunHistory,
@@ -152,13 +153,8 @@ function collaborationBody(
     return <div className="empty-card"><p className="page-note" role="status">选中的条目已不在当前协作数据中。</p></div>
   }
 
-  const needle = query.trim().toLocaleLowerCase('zh-CN')
-  const matches = (title: string, summary: string): boolean =>
-    needle === '' || `${title} ${summary}`.toLocaleLowerCase('zh-CN').includes(needle)
-  const byFilter = (status: string): boolean => filter === 'all' || status === filter
-
-  const projects = readout.projects.filter((row) => byFilter(row.status) && matches(row.title, row.summary))
-  const issues = readout.issues.filter((row) => byFilter(row.status) && matches(row.title, row.summary))
+  const projects = filterProjects(readout.projects, filter, query)
+  const issues = filterIssues(readout.issues, filter, query)
 
   if (projects.length === 0 && issues.length === 0) {
     // 真实空态：store 可用，只是没有匹配的行。
@@ -290,11 +286,7 @@ function discussionBody(
     if (found !== undefined) return discussionDetail(found, onMoveDiscussion, moveNote)
     return <div className="empty-card"><p className="page-note" role="status">选中的条目已不在当前协作数据中。</p></div>
   }
-  const needle = query.trim().toLocaleLowerCase('zh-CN')
-  const rows = readout.discussions.filter((row) => (
-    (filter === 'all' || row.status === filter)
-    && (needle === '' || `${row.title} ${row.summary}`.toLocaleLowerCase('zh-CN').includes(needle))
-  ))
+  const rows = filterDiscussions(readout.discussions, filter, query)
   if (rows.length === 0) {
     return <div className="empty-card"><p className="page-note" role="status">当前筛选下没有本地讨论。</p></div>
   }
@@ -344,12 +336,7 @@ function workItemBody(
     if (found !== undefined) return workItemDetail(found)
     return <div className="empty-card"><p className="page-note" role="status">选中的条目已不在当前协作数据中。</p></div>
   }
-  const needle = query.trim().toLocaleLowerCase('zh-CN')
-  const rows = readout.workItems.filter((row) => (
-    (filter === 'all' || row.kind === filter)
-    // 搜索达到 meta：源工作台把「今天 · 设计评审」这类上下文放在那一行。
-    && (needle === '' || `${row.title} ${row.summary} ${row.meta}`.toLocaleLowerCase('zh-CN').includes(needle))
-  ))
+  const rows = filterWorkItems(readout.workItems, filter, query)
   if (rows.length === 0) {
     return <div className="empty-card"><p className="page-note" role="status">当前筛选下没有本地工作项。</p></div>
   }
@@ -481,7 +468,7 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
   const projects = readoutCollaboration?.state === 'read' ? readoutCollaboration.projects : []
   const issueCountOf = (projectId: string): number =>
     readoutCollaboration?.state === 'read'
-      ? readoutCollaboration.issues.filter((row) => row.projectId === projectId).length
+      ? issueCountByProject(readoutCollaboration.issues, projectId)
       : 0
 
   const reset = (): void => {

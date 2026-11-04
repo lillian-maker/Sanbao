@@ -1662,6 +1662,11 @@ export function DesktopPage({
     // sequence; widening the seam to satisfy them would be changing the instrument to fit the
     // measurement. Only the pages whose whole content is a device-local read pay for it.
     if (next === '协作' || next === '知识中心' || next === '站点') refreshNow()
+    if (next === '新任务' && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in') {
+      void modelRoutesController.catalog().then((outcome) => {
+        if (outcome.kind === 'read' && outcome.catalog.default !== null) setCatalogDefault(selectionLabel(outcome.catalog))
+      })
+    }
   }
   const suggest = (text: string, forceAppend = false) => {
     if (draft.length > 0) {
@@ -1873,6 +1878,7 @@ export function DesktopPage({
                   initialPane={settingsInitialPane}
                   {...(state.kind === 'read' && state.settingsLeaves !== undefined ? { leaves: state.settingsLeaves } : {})}
                   {...(state.kind === 'read' && state.readoutDomainStores !== undefined ? { domainStores: state.readoutDomainStores } : {})}
+                  {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})}
                   onBack={() => navigate('新任务')}
                   onNavigatePage={(target) => navigate(target)}
                   {...(accountRead.kind === 'read'

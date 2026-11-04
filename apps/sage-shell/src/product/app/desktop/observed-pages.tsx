@@ -673,8 +673,6 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
       {...(workspaces === undefined ? {} : { workspaces })}
       onCreated={(item) => {
         setLocalAutomations((prev) => { const next = [...prev, item]; cachedLocalAutomations = next; return next })
-        const encoded = `AUTO:${item.name}:${item.time}:${item.mode}`.slice(0, 50)
-        void createDesktopKnowledgeBase({ name: encoded, scope: 'user', workspaceRefs: [] })
       }} /></div> : null}
   </section>
 }

@@ -266,3 +266,4 @@ if (input.env[TRIAL_MODE_ENV] !== '1') return { mode: 'off' }
 - Added inline parameter inputs (`核算售价USD`, `核算采购价CNY`, `核算箱规CM`) in `composer-context-extras.tsx` and knowledge base note carry-in in `observed-pages.tsx`, guarded by the 12th test in `test/paper-tiger-census.spec.ts`.
 
 - **Wave 107 ～ Wave 112（ADR-0429 D61）**：完成升级版 25 步 MECE 真机走查、PNG 像素非黑守卫（`probePngContent`）、`EffectiveContext` 用户气泡溯源芯片、设置中心第 25 页签「审计与账本」（10 大 Qoder 领域账本实时读回）与 `paper-tiger-census.spec.ts` 58/58 守卫收官。
+- **Wave 113 ～ Wave 116（ADR-0429 D62）**：完成 6 大沉睡宝藏唤醒（`readoutDiagnostics`、`clearRelayCooldowns`、`domain/collaboration.ts` 5 函数）、4 处会话发送入口延迟 `commit(matterRef)` 统一收口、`readQoderDomainStoreCounts` `mtimeMs:size` 缓存、切除 `governance.ts` 死导出、25 张真机截图入库与 `paper-tiger-census.spec.ts` 62/62 守卫收官。

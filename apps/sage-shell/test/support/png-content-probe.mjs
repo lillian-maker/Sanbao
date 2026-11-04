@@ -75,15 +75,16 @@ export function probePngContent(filePath, region = {}) {
   const y0 = Math.max(0, region.y0 ?? 68)
   const x1 = Math.min(width, region.x1 ?? width)
   const y1 = Math.min(height, region.y1 ?? height)
+  const step = Math.max(1, region.step ?? 1)
 
   let totalPixels = 0
   let nonBlackPixels = 0
   let maxChannel = 0
   const buckets = new Set()
 
-  for (let y = y0; y < y1; y++) {
+  for (let y = y0; y < y1; y += step) {
     const rowOut = y * stride
-    for (let x = x0; x < x1; x++) {
+    for (let x = x0; x < x1; x += step) {
       const idx = rowOut + x * bpp
       const r = pixels[idx]
       const g = pixels[idx + 1]

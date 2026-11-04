@@ -27,6 +27,8 @@ export type DesktopRead =
       readonly readoutCollaboration?: DesktopReadoutCollaboration
       /** Wave 109 (ADR-0429 D61): Qoder 10 domain stores readout. */
       readonly readoutDomainStores?: DesktopReadoutDomainStores
+      /** Wave 113 (ADR-0429 D62): Runtime diagnostics readout. */
+      readonly readoutDiagnostics?: DesktopReadoutDiagnostics
       /** ADR-0312: the eleven settings leaves (Ticket 046 machine, read-only rows). */
       readonly settingsLeaves?: readonly DesktopSettingsLeaf[]
       /** ADR-0316 (R16 shell batch): the matter roster and the O04 administration reads. */
@@ -137,6 +139,27 @@ export interface DesktopRepoWikiProject {
   readonly status: 'ungenerated' | 'generated' | 'failed'
   readonly pageCount: number
   readonly cardCount: number
+}
+
+export interface DesktopReadoutDiagnostics {
+  readonly harnessVersion: string | null
+  readonly protocolVersion: string | null
+  readonly profileGeneration: string | null
+  readonly manifestSha256Short: string | null
+  readonly manifestVerified: boolean
+}
+
+function parseReadoutDiagnostics(value: unknown): DesktopReadoutDiagnostics | null {
+  if (!isRecord(value)) return null
+  const harnessVersion = typeof value.harnessVersion === 'string' && value.harnessVersion !== '' ? value.harnessVersion : null
+  const protocolVersion = typeof value.protocolVersion === 'string' && value.protocolVersion !== '' ? value.protocolVersion : null
+  const profileGeneration = typeof value.profileGeneration === 'string' && value.profileGeneration !== '' ? value.profileGeneration : null
+  const manifestSha256Short = typeof value.manifestSha256Short === 'string' && value.manifestSha256Short !== '' ? value.manifestSha256Short : null
+  const manifestVerified = value.manifestVerified === true
+  if (harnessVersion === null && protocolVersion === null && profileGeneration === null && manifestSha256Short === null && !manifestVerified) {
+    return null
+  }
+  return { harnessVersion, protocolVersion, profileGeneration, manifestSha256Short, manifestVerified }
 }
 
 export interface DesktopReadoutDomainStores {
@@ -872,6 +895,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const readoutKnowledge = parseReadoutKnowledge(readout === null ? null : readout.knowledge)
   const readoutCollaboration = parseReadoutCollaboration(readout === null ? null : readout.collaboration)
   const readoutDomainStores = parseReadoutDomainStores(readout === null ? null : readout.domainStores)
+  const readoutDiagnostics = parseReadoutDiagnostics(readout === null ? null : readout.diagnostics)
   return {
     kind: 'read',
     runtime: { status: runtime.status, message: RUNTIME_MESSAGES[runtime.status], retryable: runtime.retryable },
@@ -884,6 +908,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(readoutKnowledge === null ? {} : { readoutKnowledge }),
     ...(readoutCollaboration === null ? {} : { readoutCollaboration }),
     ...(readoutDomainStores === null ? {} : { readoutDomainStores }),
+    ...(readoutDiagnostics === null ? {} : { readoutDiagnostics }),
     ...(settingsLeaves === null ? {} : { settingsLeaves }),
     ...(matterList === null ? {} : { matterList }),
     ...(matterAdmin === null ? {} : { matterAdmin }),

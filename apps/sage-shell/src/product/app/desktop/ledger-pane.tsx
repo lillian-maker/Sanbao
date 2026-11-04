@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import type { DesktopReadoutDomainStores } from './client.js'
+import type { DesktopReadoutDiagnostics, DesktopReadoutDomainStores } from './client.js'
 
 const LEDGER_ROWS: readonly {
   readonly key: keyof DesktopReadoutDomainStores
@@ -19,8 +19,9 @@ const LEDGER_ROWS: readonly {
   { key: 'metricsIndicators', label: '效能与返工归因指标 (Analytics Metrics)', path: 'analytics/metrics.json', mechanism: 'EN-06 / EX-18 · 个人效能与合规拦截指标' },
 ]
 
-export function LedgerPane({ domainStores }: {
+export function LedgerPane({ domainStores, diagnostics }: {
   readonly domainStores?: DesktopReadoutDomainStores
+  readonly diagnostics?: DesktopReadoutDiagnostics
 }): ReactNode {
   return <section className="settings-observed" aria-label="审计与账本">
     <header>
@@ -31,6 +32,11 @@ export function LedgerPane({ domainStores }: {
           : '直接读取本机 $SAGE_ROOT 下 10 大 Qoder 领域账本与零内容审计日志的实时记录条数（0600 原子落盘）。'}
       </p>
     </header>
+    {diagnostics !== undefined
+      ? <p className="page-note" role="status" data-diagnostics-verified={String(diagnostics.manifestVerified)}>
+        本机运行时诊断：Harness <code>{diagnostics.harnessVersion ?? '未核验'}</code> · Profile <code>{diagnostics.profileGeneration ?? '未核验'}</code> · Manifest <code>{diagnostics.manifestSha256Short ?? '未核验'}</code>（{diagnostics.manifestVerified ? '已核验' : '未核验'}）
+      </p>
+      : null}
     <section className="settings-observed-group" aria-label="Qoder 10 大领域账本">
       <h3>Qoder 10 大领域账本实时读数</h3>
       <ul>

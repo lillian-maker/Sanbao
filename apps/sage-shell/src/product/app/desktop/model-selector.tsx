@@ -6,7 +6,7 @@
  * note about what switching does (and does not) change.
  */
 import { useState, type ReactNode } from 'react'
-import { deriveCrossRelayModelPool, pickSmartTierSelection, type ModelRoutingTier } from './relay-hub-engine.js'
+import { clearRelayCooldowns, deriveCrossRelayModelPool, isRelayInCooldown, pickSmartTierSelection, type ModelRoutingTier } from './relay-hub-engine.js'
 
 import { Icon } from './icons.js'
 import {
@@ -97,15 +97,23 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels }:
                         onClick={() => {
                           const picked = pickSmartTierSelection(catalog.groups, tier as ModelRoutingTier, catalog.default?.provider)
                           if (picked !== null) void choose(picked.provider, picked.model, picked.reasoningEffort)
+                          else setNotice(`当前目录没有可用于${label}的模型，未切换。`)
                         }}>{label}</button>
                     ))}
                     {(() => {
                       const pool = deriveCrossRelayModelPool(catalog.groups)
                       const fb = pool.pickFallbackFor(catalog.default)
-                      return fb !== null && (catalog.default === null || fb.provider !== catalog.default.provider || fb.model !== catalog.default.model)
-                        ? <button type="button" className="text-button" aria-label="切换备选中转站路由" disabled={busy}
-                          onClick={() => { void choose(fb.provider, fb.model) }}>备选路由({fb.provider})</button>
-                        : null
+                      const anyCooling = catalog.groups.some((g) => isRelayInCooldown(g.id))
+                      return <>
+                        {fb !== null && (catalog.default === null || fb.provider !== catalog.default.provider || fb.model !== catalog.default.model)
+                          ? <button type="button" className="text-button" aria-label="切换备选中转站路由" disabled={busy}
+                            onClick={() => { void choose(fb.provider, fb.model) }}>备选路由({fb.provider})</button>
+                          : null}
+                        {anyCooling
+                          ? <button type="button" className="text-button" aria-label="清除路由冷却" disabled={busy}
+                            onClick={() => { clearRelayCooldowns(); setNotice('已清除全部中转站熔断冷却状态。') }}>清除路由冷却</button>
+                          : null}
+                      </>
                     })()}
                   </div>
                   {(() => {

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
-import type { DesktopReadoutDomainStores, DesktopSettingsLeaf } from './client.js'
+import type { DesktopReadoutDiagnostics, DesktopReadoutDomainStores, DesktopSettingsLeaf } from './client.js'
 import { LedgerPane } from './ledger-pane.js'
 import {
   DEVICE_PREFERENCE_KEYS,
@@ -62,6 +62,7 @@ export interface DesktopSettingsViewProps {
    *  absent keeps the observed default landing pane (外观与显示). */
   readonly initialPane?: SettingsPane
   readonly domainStores?: DesktopReadoutDomainStores
+  readonly diagnostics?: DesktopReadoutDiagnostics
 }
 
 const FIELD_LABELS: Readonly<Record<DevicePreferenceKey, string>> = {
@@ -964,7 +965,7 @@ const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '
 /** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
  *  24 个分组导航项) over the reproduced pages. The default pane stays 外观与显示 so every existing
  *  appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
-export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, settings, onBack, onNavigatePage, initialPane, domainStores }: DesktopSettingsViewProps): ReactNode {
+export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, settings, onBack, onNavigatePage, initialPane, domainStores, diagnostics }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
   // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
   // navigation keeps landing on 外观与显示 because it never passes the prop.
@@ -1034,7 +1035,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
                       : pane === 'mobile'
                         ? <MobilePage onBack={() => setPane('appearance')} {...(settings === undefined ? {} : { settings })} />
                       : pane === 'audit-ledger'
-                        ? <LedgerPane {...(domainStores === undefined ? {} : { domainStores })} />
+                        ? <LedgerPane {...(domainStores === undefined ? {} : { domainStores })} {...(diagnostics === undefined ? {} : { diagnostics })} />
                         : extraPage !== undefined
                           ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
                             {...(settings === undefined ? {} : { settings })}

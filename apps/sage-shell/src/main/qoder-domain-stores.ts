@@ -9,7 +9,7 @@
  *   - Wave 88: audit/audit-log.jsonl (EN-05 zero-content responsibility log) & analytics/metrics.json (EN-06/EX-18)
  */
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import type { SagePaths } from '../profile/paths.js'
@@ -116,6 +116,7 @@ export interface AuditLogEventRecord {
   readonly outcome: string
   readonly contextHash: string
   readonly sources: readonly string[]
+  readonly matterRef?: string | null
   readonly redactedFields: readonly string[]
 }
 
@@ -140,6 +141,7 @@ export function appendZeroContentAuditLog(paths: SagePaths, input: {
   readonly outcome: string
   readonly contextHash: string
   readonly sources: readonly string[]
+  readonly matterRef?: string | null
 }): AuditLogEventRecord {
   const filePath = join(paths.root, 'audit', 'audit-log.jsonl')
   const record: AuditLogEventRecord = {
@@ -149,6 +151,7 @@ export function appendZeroContentAuditLog(paths: SagePaths, input: {
     outcome: input.outcome,
     contextHash: input.contextHash,
     sources: input.sources,
+    ...(input.matterRef !== undefined ? { matterRef: input.matterRef } : {}),
     redactedFields: ['prompt', 'response', 'diff', 'apiKey'],
   }
   try {
@@ -179,6 +182,7 @@ export function persistQoderDomainArtifacts(
     readonly contextHash: string
     readonly sources: readonly string[]
     readonly reworkStats?: { readonly total: number; readonly blocked: number; readonly approved: number }
+    readonly matterRef?: string | null
   },
 ): void {
   const now = new Date().toISOString()
@@ -302,6 +306,7 @@ export function persistQoderDomainArtifacts(
       outcome: `declarations:${String(input.declarations.length)}`,
       contextHash: input.contextHash,
       sources: input.sources,
+      ...(input.matterRef !== undefined ? { matterRef: input.matterRef } : {}),
     })
     const outcomes = readJsonArrayWithCorruptBackup<MatterOutcomeRecord>(join(paths.root, 'matters', 'outcomes.json'))
     const flows = readJsonArrayWithCorruptBackup<MatterFlowRunRecord>(join(paths.root, 'matters', 'flow-runs.json'))
@@ -356,7 +361,33 @@ export function persistQoderDomainArtifacts(
   }
 }
 
+const domainStoreCountsCache = new Map<string, { readonly sig: string; readonly counts: Readonly<Record<string, number>> }>()
+
+function fileSig(filePath: string): string {
+  try {
+    const st = statSync(filePath)
+    return `${String(st.mtimeMs)}:${String(st.size)}`
+  } catch {
+    return '0:0'
+  }
+}
+
 export function readQoderDomainStoreCounts(paths: SagePaths): Readonly<Record<string, number>> {
+  const trackedFiles = [
+    join(paths.root, 'sessions', 'briefs.json'),
+    join(paths.root, 'matters', 'specs.json'),
+    join(paths.root, 'matters', 'outcomes.json'),
+    join(paths.root, 'matters', 'goals.json'),
+    join(paths.root, 'automations', 'schedules.json'),
+    join(paths.root, 'matters', 'flow-runs.json'),
+    join(paths.root, 'matters', 'reviews.json'),
+    join(paths.root, 'knowledge', 'dreams', 'dreams.json'),
+    join(paths.root, 'audit', 'audit-log.jsonl'),
+    join(paths.root, 'analytics', 'metrics.json'),
+  ]
+  const sig = trackedFiles.map(fileSig).join('|')
+  const cached = domainStoreCountsCache.get(paths.root)
+  if (cached !== undefined && cached.sig === sig) return cached.counts
   const metricsPath = join(paths.root, 'analytics', 'metrics.json')
   let metricsIndicators = 0
   if (existsSync(metricsPath)) {
@@ -365,7 +396,7 @@ export function readQoderDomainStoreCounts(paths: SagePaths): Readonly<Record<st
       metricsIndicators = Array.isArray(m.indicators) ? m.indicators.length : 0
     } catch {}
   }
-  return {
+  const result: Readonly<Record<string, number>> = {
     briefs: readJsonArrayWithCorruptBackup(join(paths.root, 'sessions', 'briefs.json')).length,
     specs: readJsonArrayWithCorruptBackup(join(paths.root, 'matters', 'specs.json')).length,
     outcomes: readJsonArrayWithCorruptBackup(join(paths.root, 'matters', 'outcomes.json')).length,
@@ -377,4 +408,6 @@ export function readQoderDomainStoreCounts(paths: SagePaths): Readonly<Record<st
     auditEvents: readZeroContentAuditLog(paths).length,
     metricsIndicators,
   }
+  domainStoreCountsCache.set(paths.root, { sig, counts: result })
+  return result
 }

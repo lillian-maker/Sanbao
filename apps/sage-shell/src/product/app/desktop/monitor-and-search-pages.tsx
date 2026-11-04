@@ -242,7 +242,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
             {addMenuOpen
               ? <div className="small-menu extensions-add-menu" role="menu" aria-label={`${kind}添加菜单`}>
                 {EXTENSION_ADD_MENUS[kind]!.items.map(([label, hint]) => <button key={label} type="button"
-                  role="menuitem" aria-label={`${kind}添加 ${label}`} onClick={() => setAddNote(EXTENSION_ADD_NOTE)}>
+                  role="menuitem" aria-label={`${kind}添加 ${label}`} onClick={() => { setAddNote(EXTENSION_ADD_NOTE); setAddMenuOpen(false) }}>
                   <strong>{label}</strong><small>{hint}</small>
                 </button>)}
               </div>
@@ -297,9 +297,8 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
  *   accept  — records a receipt; `accepted` is NOT execution, and the copy says so
  *   prepare — mints one confirmation card for a ready step; a card is not a run either
  *
- * `execute-step` is deliberately absent: main injects `planExecuteStep` but `createPlans` never
- * receives an executor, so every call answers `step-execution-unavailable`. Rendering a button
- * that can only fail would be a dead control wearing an action's clothes.
+ * `execute-step` dispatches the prepared confirmation card through `POST /.sage/plans`
+ * (`executeDesktopPlanStep`) and records `lastStepRun` on completion.
  */
 function PlanWritePanel({ matterRef, plans, onChanged, onPrepareStep }: {
   readonly matterRef?: string

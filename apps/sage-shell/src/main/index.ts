@@ -1,7 +1,7 @@
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs'
-import { BUILTIN_SITE_TEMPLATES, SKILL_SOP_BRIEFS, evaluateCommercePromptTools } from '../product/app/commerce-runtime-contracts.js'
+import { BUILTIN_SITE_TEMPLATES, SKILL_SOP_BRIEFS } from '../product/app/commerce-runtime-contracts.js'
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts } from './commerce-session-bridge.js'
 import type { DraftGate } from './draft-store.js'
 import { readSessionBindings } from './session-bindings.js'
@@ -642,7 +642,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     send: async (input) => {
       const workspaceRoot = trustedDefaultWorkspaceRoot(input.matterRef)
       if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
-      return sessionChannel.send({ ...input, workspaceRoot })
+      const enriched = buildCommercePromptEnrichment(paths, input.text, { deferPersist: true, matterRef: input.matterRef })
+      const outcome = await sessionChannel.send({ ...input, workspaceRoot, text: enriched.enrichedText })
+      if (outcome.state === 'accepted' || outcome.state === 'deferred') { enriched.commit(input.matterRef); commerceToolResultsByMatter.set(input.matterRef, enriched.declarations) }
+      return outcome
     },
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
@@ -678,9 +681,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const commerceToolResultsByMatter = createCommerceToolResultsStore(join(paths.root, 'matters', 'commerce-tool-results.json'))
   const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
     const prefix = inputSelections.carryPrefix(request.matterRef)
-    const enriched = buildCommercePromptEnrichment(paths, prefix + request.text)
+    const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, { deferPersist: true, matterRef: request.matterRef })
     const outcome = await sessionChannel.send({ ...request, text: enriched.enrichedText })
     if (outcome.state === 'accepted' || outcome.state === 'deferred') {
+      enriched.commit(request.matterRef)
       inputSelections.consume(request.matterRef)
       commerceToolResultsByMatter.set(request.matterRef, enriched.declarations)
     }
@@ -746,7 +750,9 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     sendToMain: async (matterRef, text) => {
       const workspaceRoot = trustedDefaultWorkspaceRoot(matterRef)
       if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
-      const outcome = await sessionChannel.send({ matterRef, workspaceRoot, text })
+      const enriched = buildCommercePromptEnrichment(paths, text, { deferPersist: true, matterRef })
+      const outcome = await sessionChannel.send({ matterRef, workspaceRoot, text: enriched.enrichedText })
+      if (outcome.state === 'accepted' || outcome.state === 'deferred') { enriched.commit(matterRef); commerceToolResultsByMatter.set(matterRef, enriched.declarations) }
       if (outcome.state === 'accepted') return { state: 'accepted' as const, requestId: outcome.requestId }
       if (outcome.state === 'deferred') return { state: 'deferred' as const, requestId: outcome.itemId }
       if (outcome.state === 'unknown') return { state: 'unknown' as const, code: outcome.code }
@@ -1170,11 +1176,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       const workspaceRoot = trustedDefaultWorkspaceRoot(intent.matterId)
       if (workspaceRoot === undefined) return { denied: 'session-workspace-unavailable' }
       const title = typeof intent.payload?.title === 'string' ? intent.payload.title : `步骤 ${String(intent.payload?.stepNo ?? 1)}`
-      const stepEval = evaluateCommercePromptTools(title)
-      const stepPrefix = stepEval.promptBlock !== '' ? `${stepEval.promptBlock}\n` : ''
-      const outcome = await sessionChannel.send({ matterRef: intent.matterId, workspaceRoot, text: `${stepPrefix}请执行已确认计划步骤：${title}` })
+      const enriched = buildCommercePromptEnrichment(paths, `请执行已确认计划步骤：${title}`, { deferPersist: true, matterRef: intent.matterId })
+      const outcome = await sessionChannel.send({ matterRef: intent.matterId, workspaceRoot, text: enriched.enrichedText })
       if (outcome.state === 'accepted' || outcome.state === 'deferred') {
-        if (stepEval.declarations.length > 0) commerceToolResultsByMatter.set(intent.matterId, stepEval.declarations)
+        enriched.commit(intent.matterId)
+        if (enriched.declarations.length > 0) commerceToolResultsByMatter.set(intent.matterId, enriched.declarations)
         return { receiptRef: outcome.state === 'accepted' ? outcome.requestId : outcome.itemId }
       }
       return { denied: outcome.code }

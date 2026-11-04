@@ -38,6 +38,7 @@
 !assets/qoder-reference/**
 !assets/experts/**
 !assets/sage-reference/**
+!assets/images/**
 
 # —— vendor 嵌套仓库：源码不入库，仅 pin 文件入库 ——
 !vendor/

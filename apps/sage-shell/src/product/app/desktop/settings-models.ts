@@ -46,9 +46,3 @@ export const DEEPSEEK_MODEL_OPTIONS: readonly string[] = ['全选', 'DeepSeek-V4
 /** QB20 openai-compatible: the observed api-type options. */
 export const OPENAI_COMPATIBLE_API_TYPES: readonly string[] = ['Chat Completions API', 'Responses API']
 
-export function providerForVariant(variant: string): ModelProviderId {
-  if (variant.includes('openai-compatible')) return 'openai-compatible'
-  if (variant.includes('anthropic-compatible')) return 'anthropic-compatible'
-  if (variant.includes('.deepseek') || variant === 'models.discard.open') return 'deepseek'
-  return 'aliyun'
-}

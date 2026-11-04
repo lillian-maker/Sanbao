@@ -19,16 +19,6 @@ const UNKNOWN_DEVICE: RunMonitorView['device'] = { state: 'unknown', reason: 'de
 const UNKNOWN_BACKGROUND: RunMonitorView['background'] = { state: 'unknown', reason: 'background-host-unavailable' }
 const UNKNOWN_CONTEXT: RunMonitorView['context'] = { state: 'unknown', reason: 'context-usage-unavailable', compaction: 'unknown' }
 
-/** Unwired composition reads exactly this — the axes keep their honest reasons. */
-export const UNAVAILABLE_RUN_MONITOR: RunMonitorView = {
-  state: 'unavailable',
-  matterRef: null,
-  steps: { state: 'unavailable', lastTurnEnd: null, observedRecords: 0, reason: 'monitor-not-read' },
-  budget: UNKNOWN_BUDGET,
-  device: UNKNOWN_DEVICE,
-  background: UNKNOWN_BACKGROUND,
-  context: UNKNOWN_CONTEXT,
-}
 
 export function shapeRunMonitor(matterRef: string | null, channel: SessionChannelStatus | null): RunMonitorView {
   const steps: RunMonitorView['steps'] = channel === null || channel.state !== 'read'
