@@ -244,7 +244,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
   it('verifies Sprint 1-3 documentation-driven closures: wide/serif CSS rules, mid-turn queue button, and slash command expansion', () => {
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop[data-content-width="wide"]')
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop[data-font-style="serif"]')
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('aria-label="追加到队列"')
     expect(pageSrc).toContain('expandSlashCommand')
     expect(pageSrc).toContain('data-content-width=')
@@ -285,7 +285,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(optimized).toContain('【结构化跨境任务指令 · 角色：Amazon业务经营专家】')
     expect(optimized).toContain('【Outcome 5 类确定性交付验收】')
 
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/relay')")
     expect(pageSrc).toContain("trimmed.startsWith('/outcome')")
     expect(pageSrc).toContain("trimmed.startsWith('/optimize')")
@@ -314,7 +314,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     const fallbackBlock = buildWorkspaceRulesGuardrailBlock()
     expect(fallbackBlock).toContain('cross-border-guardrails.md')
 
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/rules')")
     expect(pageSrc).toContain('probeAndInjectWorkspaceRules')
     const extrasSrc = readFileSync(join(desktopDir, 'composer-context-extras.tsx'), 'utf8')
@@ -350,7 +350,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(helpMd).toContain('/spec')
     expect(helpMd).toContain('/harness')
 
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed === '/help'")
     expect(pageSrc).toContain("trimmed.startsWith('/spec')")
     expect(pageSrc).toContain("trimmed.startsWith('/harness')")
@@ -432,7 +432,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.waker_flow')).toBe(true)
     expect(evaluated.declarations.some((d) => d.tool === 'sage.commerce.team_insights')).toBe(true)
 
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/goal')")
     expect(pageSrc).toContain("trimmed.startsWith('/loop')")
     expect(pageSrc).toContain("trimmed.startsWith('/flow')")
@@ -467,7 +467,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
   })
 
   it('Wave 28-30 (Slash Autocomplete Bar, Reply Quote & Dream Distillation, RepoWiki Card Persist & Automation /loop Contract): verifies listbox autocomplete, reply actions, and automation loop contract wiring', () => {
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('aria-label="斜杠指令候选列表"')
     expect(pageSrc).toContain('SLASH_COMMAND_REGISTRY.filter')
 
@@ -607,7 +607,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
     expect(smpSrc).toContain('aria-label="国内外中转站与厂商一键配置"')
     expect(smpSrc).toContain('设为默认模型 ${row.route}/${mId}')
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("trimmed.startsWith('/model')")
   })
 
@@ -651,7 +651,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
 
   it('Wave 51-54 (Incremental Self-Revolution: Zero Self-Passing Fallback Strings, Knowledge Notebook Card Injection, Host Composition Decoupling & Desktop Bundle < 2.2MB Budget): verifies end-to-end honesty and bundle slimming', async () => {
     // 1. Zero self-passing fallback strings in page.tsx and composer-context-extras.tsx
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     const extrasSrc = readFileSync(join(desktopDir, 'composer-context-extras.tsx'), 'utf8')
     expect(pageSrc).not.toContain('售价 $29.99 / 采购 ¥45 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）')
     expect(extrasSrc).not.toContain('售价 $29.99 / 采购 ¥45 -> 第 1 步产出 agt-006-voc-product-spec.md（人工闸口 1）')
@@ -911,7 +911,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(scanListingCompliance('304 Stainless steel insulated travel mug 500ml').riskLevel).toBe('pass')
 
     // Case D: All 20 slash commands are handled in page.tsx expandSlashCommand
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(SLASH_COMMAND_REGISTRY.length).toBe(20)
     for (const spec of SLASH_COMMAND_REGISTRY) {
       expect(pageSrc, 'Missing handler for ' + spec.command).toContain("'" + spec.command + "'")
@@ -932,7 +932,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
 
     const edvSrc = readFileSync(join(desktopDir, 'edit-drafts-view.tsx'), 'utf8')
     expect(edvSrc).toContain('aria-label="一键替换为合规词"')
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('技能挂载未生效')
     expect(pageSrc).toContain('插件挂载未生效')
 

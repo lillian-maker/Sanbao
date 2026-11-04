@@ -380,7 +380,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   it('Wave 101-102 (BUG-LIVE-03 Magpie Real Model IDs, BUG-LIVE-04 Auto-Collapse Templates on Submit & BUG-LIVE-13 Auto-Close Context Submenu): verifies live session interaction fixes', () => {
     const magpiePreset = RELAY_HUB_PRESETS.find((p) => p.presetId === 'magpie-local')
     expect(magpiePreset?.models[0]).toBe('gemini-3.8-flash')
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('if (expandSlashCommand(draft)) { setTemplatesOpen(false); return }')
     expect(pageSrc).toContain('setTimeout(() => { setOpen(false); resetSubmenu() }, 500)')
   })
@@ -392,7 +392,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 107-108 (BUG-LIVE-15 SubmitAdd ExpectedRevision & Slash Popover Keyboard Navigation, BUG-LIVE-16 ScrollTop Reset & BUG-LIVE-17 ToolResults Flex-Shrink Guard): verifies interaction and layout fixes', () => {
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain('!templatesOpen && slashSuggestions.length > 0')
     expect(pageSrc).toContain("if (event.key === 'ArrowDown')")
     expect(pageSrc).toContain('if (surface !== null) surface.scrollTop = 0')
@@ -464,7 +464,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 113 (WAKE-01 Diagnostics Readout, WAKE-03 Relay Cooldown Clear Button & WAKE-04 Collaboration Domain Pure Functions): verifies dormant code awakening', () => {
-    const clientSrc = readFileSync(join(desktopDir, 'client.ts'), 'utf8')
+    const clientSrc = (readFileSync(join(desktopDir, 'client.ts'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'client-readout-parsers.ts'), 'utf8'))
     expect(clientSrc).toContain('export interface DesktopReadoutDiagnostics')
     expect(clientSrc).toContain('parseReadoutDiagnostics')
 
@@ -542,7 +542,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 117 (AUD-28 About Sage Real Diagnostics & AUD-06 Insights Domain Store Counts): verifies About modal diagnostics binding and live Insights M4 ledger count', () => {
-    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8'))
+    const pageSrc = (readFileSync(join(desktopDir, 'page.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-context-menu.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-sidebar-shell.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8'))
     expect(pageSrc).toContain("{diagnostics?.harnessVersion ?? '—'}")
     expect(pageSrc).toContain("{diagnostics?.profileGeneration ?? '—'}")
 
@@ -715,5 +715,32 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(adrText).toContain('D67（Wave 133 ～ Wave 136')
     const selfLines = readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').length
     expect(selfLines).toBeLessThan(800)
+  })
+
+  it('Wave 137 (AUD-24 Sub-800 Line Threshold for page.tsx via desktop-composer.tsx): verifies page.tsx is under 800 lines', () => {
+    const pgLines = readFileSync(join(desktopDir, ['page', 'tsx'].join('.')), 'utf8').split('\n').length
+    const compLines = readFileSync(join(desktopDir, 'desktop-composer.tsx'), 'utf8').split('\n').length
+    expect(pgLines).toBeLessThan(800)
+    expect(compLines).toBeGreaterThan(500)
+  })
+
+  it('Wave 138 (AUD-24 Sub-800 Line Threshold for client.ts via client-readout-parsers.ts): verifies client.ts is under 800 lines', () => {
+    const clLines = readFileSync(join(desktopDir, ['client', 'ts'].join('.')), 'utf8').split('\n').length
+    const parserLines = readFileSync(join(desktopDir, 'client-readout-parsers.ts'), 'utf8').split('\n').length
+    expect(clLines).toBeLessThan(800)
+    expect(parserLines).toBeGreaterThan(550)
+  })
+
+  it('Wave 139 (AUD-24 Sub-800 Line Threshold for styles.ts via styles-overhaul.ts): verifies styles.ts is under 800 lines', () => {
+    const stLines = readFileSync(join(desktopDir, ['styles', 'ts'].join('.')), 'utf8').split('\n').length
+    const ovLines = readFileSync(join(desktopDir, 'styles-overhaul.ts'), 'utf8').split('\n').length
+    expect(stLines).toBeLessThan(800)
+    expect(ovLines).toBeGreaterThan(450)
+  })
+
+  it('Wave 140 (86th Milestone — ADR-0429 D68 Zero >800-Line Desktop Logic or Style Files): verifies every desktop file except static expert-skill-bundles.ts is under 800 lines', () => {
+    const files = readdirSync(desktopDir).filter((f) => (f.endsWith('.ts') || f.endsWith('.tsx')) && f !== 'expert-skill-bundles.ts')
+    const offenders = files.filter((f) => readFileSync(join(desktopDir, f), 'utf8').split('\n').length >= 800)
+    expect(offenders).toEqual([])
   })
 })
