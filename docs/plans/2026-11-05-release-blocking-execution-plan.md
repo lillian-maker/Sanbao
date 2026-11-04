@@ -110,10 +110,14 @@ B0 冻结发布基线（今日）
 
 | 项 | 值 |
 | --- | --- |
-| 冻结 commit | 待填 |
-| 冻结时间 | 待填 |
-| `git status -- apps/sage-shell` 输出 | 待填 |
-| `pnpm run build` 退出码 | 待填 |
+| 冻结 commit | `8012cccd348e792f09730c1155e77fa651aabc20` |
+| 冻结时间 | 2026-11-05T01:34:36+08:00 |
+| `git status -- apps/sage-shell` 输出 | 空；实际带 `--porcelain=v1 --untracked-files=all`，exit 0 |
+| `pnpm run build` 退出码 | 0；独立 clone、`pnpm install --frozen-lockfile` exit 0 后执行；构建后状态干净 |
+
+- 干净 checkout：`tmp/scratch/tmp-release-b0-checkout-20261105-ag9DO4/repo`，独立 local clone，HEAD 等于冻结 commit。
+- clone 前无 `node_modules` 与 `lib`；`CLONE_EXIT=0`、`CHECKOUT_EXIT=0`、`CLEAN_CLONE_EXIT=0`。
+- 冻结后追加回执的文档提交不改变此冻结点。B1 产物必须显式对钉冻结 commit；后续生产输入修改必须重新冻结。
 
 ## 六、B1 发布证据链（P0，阻塞发版）
 
@@ -363,10 +367,10 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 | --- | --- | --- | --- | --- |
 | B0-1 | 已验证（既有提交） | `git ls-files --error-unmatch` 两文件 exit 0；`58d782f6` 含两文件；未重复改源码 | 2026-11-05T00:36:00+08:00 | sage-7a |
 | B0-2 | 已验证（既有提交） | `git status --porcelain=v1 --untracked-files=all -- apps/sage-shell` 空；六文件同属 `58d782f6`，exit 0 | 2026-11-05T00:36:00+08:00 | sage-7a |
-| B0-3 | 进行中 | 八份日报原为 ignored；新增八条精确白名单并暂存；无正文修改；提交后复核空状态 | | sage-7a |
-| B0-4 | 进行中 | 分支 `chore/release-blocking-b0-20261105`；等待 B0 治理提交后记录冻结 SHA | | sage-7a |
-| B0-5 | 未运行 | 冻结点尚未记录；独立 clone 内安装与构建尚未执行 | | sage-7a |
-| B0-G | 进行中 | §十一门禁：strict-only/缺输入/未跟踪负例先红；三份定向测试 47/47，exit 0；`gate:list` 可见；首轮 `gate` 52/53，因 ADR 派生账本遗漏 exit 1；生成器修复后待全量复验 | | sage-7a |
+| B0-3 | 已完成、已验证 | 八份日报新增精确白名单并入库 `8012cccd`；`git ls-files --error-unmatch` 八文件 exit 0；`git status --porcelain=v1 --ignored --untracked-files=all -- reports/` 空 | 2026-11-05T01:35:00+08:00 | sage-7a |
+| B0-4 | 已完成 | 冻结 commit 与时间见 §5.4；独立 clone HEAD 一致，安装前无 `node_modules`/`lib` | 2026-11-05T01:46:35+08:00 | sage-7a |
+| B0-5 | 已完成、已验证 | 独立 clone 内 frozen install/build 均 exit 0；构建前无依赖/产物，构建后 `POST_BUILD_STATUS=clean`；工具 pnpm 11.8.0 / Node v22.22.0 | 2026-11-05T01:47:50+08:00 | sage-7a |
+| B0-G | 部分完成 | 定向测试 50/50；提交前 `gate` 53/53、exit 0；冻结后 `gate:strict` 的工作树检查通过，但 `test:electron` 孤儿进程断言失败、exit 1，待定向复验 | | sage-7a |
 | B1-1 | 待执行 | | | |
 | B1-2 | 待执行 | | | |
 | B1-3 | 待执行 | | | |
@@ -433,7 +437,14 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 | `node --test --test-reporter=spec scripts/gates/sage-release-worktree-clean.test.mjs scripts/gates/gate-result.test.mjs scripts/gate-scope.test.mjs`（复核修正后） | `tests 50`；`pass 50`；`fail 0`；`skipped 0` | 0 | 三项修正绿色回归 |
 | `pnpm run gate`（复核修正后） | `ok 53/53 项通过`；`expected=1091, discovered=1091, checked=1091, skipped=0, failed=0`；`GATE_EXIT=0` | 0 | B0 提交前全量；strict-only 尚未执行 |
 
-- 未运行：独立 clone 的 install/build、`gate:strict`、DMG 打包与验收。
+| `pnpm run gate:strict`（冻结后首次） | `sage-release-worktree-clean` 通过；`test:electron` 的 `all-pages-sweep.spec.ts:188` 孤儿进程断言失败；`STRICT_EXIT=1` | 1 | 红；进程原文未保留，根因未确认 |
+| `pnpm install --frozen-lockfile`（独立 clone 的 `apps/sage-shell`） | `Packages: +256`；`INSTALL_EXIT=0` | 0 | 未复用旧 `node_modules`；复用本机 pnpm store |
+| `pnpm run build`（同一 clone 包根） | `BUILD_EXIT=0`；main 88778 B / desktop bundle 1997771 B / legacy bundle 453839 B；`POST_BUILD_STATUS=clean` | 0 | B0-5 通过；不代表 DMG 或 vendor 运行验证 |
+| `SAGE_SWEEP_EVIDENCE=<本轮临时目录>/sweep-result.json node scripts/test.mjs run --config vitest.electron.config.ts test/all-pages-sweep.spec.ts`（活动包根） | `Test Files 1 passed (1)`；`Tests 1 passed (1)`；`SWEEP_EXIT=0` | 0 | 不改源码的定向复验；不能追认首次严格门禁通过 |
+
+- sweep 临时读数：`tmp/debug/tmp-release-b0-sweep-20261105-n4Rdt0/sweep-result.json`。
+- 未运行：DMG 打包与验收；B1–B5；公开签名与公证。
+- `gate:strict` 首次失败后未改产品源码、探针或超时。后续完整复验与首次失败分列。
 - B1 未开始。A-2 未锁定。此记录不授予公开发布资格。
 
 **先让「发什么」可验证，再让「看起来能用」变成「真的能用」。** 顺序颠倒时，所有验收都只是在证明工作树，不是在证明出货件。
