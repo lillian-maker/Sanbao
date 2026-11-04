@@ -40,10 +40,10 @@ description: 把上线前审查的 19 条根因转成可执行批次 B0-B5，含
 
 | # | 判定条件 | 验证命令 | 当前状态 |
 | --- | --- | --- | --- |
-| D1 | 发布类型已书面裁决并写入 ADR | 存在对应 ADR 且 status 为 `accepted` | 未满足 |
-| D2 | `git status --porcelain=v1 --untracked-files=all -- apps/sage-shell` 为空 | 同左命令，输出为空 | 未满足 |
-| D3 | 冻结 commit 上 tsc 与 paper-tiger-census 全绿 | `pnpm run build` 且 `node scripts/test.mjs run test/paper-tiger-census.spec.ts` | 未验证 |
-| D4 | 冻结 commit 上 `pnpm run gate:strict` 退出码为 0 | `pnpm run gate:strict; echo EXIT=$?`，读 EXIT 不读管道 | 未验证 |
+| D1 | 发布类型已书面裁决并写入 ADR | 存在对应 ADR 且 status 为 `accepted` | 已满足，见 [ADR-0430](../adr/ADR-0430.md) |
+| D2 | `git status --porcelain=v1 --untracked-files=all -- apps/sage-shell` 为空 | 同左命令，输出为空 | 已满足，见 §5.4 与 B0-2 回执 |
+| D3 | 冻结 commit 上 tsc 与 paper-tiger-census 全绿 | `pnpm run build` 且 `node scripts/test.mjs run test/paper-tiger-census.spec.ts` | 已验证，见本轮 B0 取证记录 |
+| D4 | 冻结 commit 上 `pnpm run gate:strict` 退出码为 0 | `pnpm run gate:strict; echo EXIT=$?`，读 EXIT 不读管道 | 已验证，见本轮 B0 取证记录 |
 | D5 | 唯一 DMG 的 `source.commit` 等于冻结 commit | 读安装副本 `sage-build.json` 的 `source.commit` 与 `git rev-parse HEAD` 比对 | 未满足 |
 | D6 | `current-release-manifest.json` 已入库，且三处 hash 一致 | `pnpm run gate` 的 `sage-release-evidence` 项为绿 | 未满足 |
 
@@ -115,8 +115,9 @@ B0 冻结发布基线（今日）
 | `git status -- apps/sage-shell` 输出 | 空；实际带 `--porcelain=v1 --untracked-files=all`，exit 0 |
 | `pnpm run build` 退出码 | 0；独立 clone、`pnpm install --frozen-lockfile` exit 0 后执行；构建后状态干净 |
 
-- 干净 checkout：`tmp/scratch/tmp-release-b0-checkout-20261105-ag9DO4/repo`，独立 local clone，HEAD 等于冻结 commit。
-- clone 前无 `node_modules` 与 `lib`；`CLONE_EXIT=0`、`CHECKOUT_EXIT=0`、`CLEAN_CLONE_EXIT=0`。
+- 干净构建原位置：`tmp/scratch/tmp-release-b0-checkout-20261105-ag9DO4/repo`。构建后将该自建 clone 原子移动到系统临时目录 `sage-release-b0-checkout-20261105-z0do7h0p/repo`；没有删除 clone 或修改 Git 忽略规则。
+- 移动前后 inode、冻结 HEAD、clean 状态和三个构建产物 SHA256 全部一致。原因与红绿证据见本轮 B0 取证记录。
+- 安装前无 `node_modules` 与 `lib`；`CLONE_EXIT=0`、`CHECKOUT_EXIT=0`、`CLEAN_CLONE_EXIT=0`。
 - 冻结后追加回执的文档提交不改变此冻结点。B1 产物必须显式对钉冻结 commit；后续生产输入修改必须重新冻结。
 
 ## 六、B1 发布证据链（P0，阻塞发版）
@@ -365,12 +366,12 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 
 | 任务号 | 状态 | 命令输出摘要 | 完成时间 | 执行人 |
 | --- | --- | --- | --- | --- |
-| B0-1 | 已验证（既有提交） | `git ls-files --error-unmatch` 两文件 exit 0；`58d782f6` 含两文件；未重复改源码 | 2026-11-05T00:36:00+08:00 | sage-7a |
-| B0-2 | 已验证（既有提交） | `git status --porcelain=v1 --untracked-files=all -- apps/sage-shell` 空；六文件同属 `58d782f6`，exit 0 | 2026-11-05T00:36:00+08:00 | sage-7a |
+| B0-1 | 已完成、已验证（既有提交） | `git ls-files --error-unmatch` 两文件 exit 0；`58d782f6` 含两文件；未重复改源码 | 2026-11-05T02:15:26+08:00（复核） | sage-7a |
+| B0-2 | 已完成、已验证（既有提交） | `git status --porcelain=v1 --untracked-files=all -- apps/sage-shell` 空；六文件同属 `58d782f6`，exit 0 | 2026-11-05T02:15:26+08:00（复核） | sage-7a |
 | B0-3 | 已完成、已验证 | 八份日报新增精确白名单并入库 `8012cccd`；`git ls-files --error-unmatch` 八文件 exit 0；`git status --porcelain=v1 --ignored --untracked-files=all -- reports/` 空 | 2026-11-05T01:35:00+08:00 | sage-7a |
 | B0-4 | 已完成 | 冻结 commit 与时间见 §5.4；独立 clone HEAD 一致，安装前无 `node_modules`/`lib` | 2026-11-05T01:46:35+08:00 | sage-7a |
 | B0-5 | 已完成、已验证 | 独立 clone 内 frozen install/build 均 exit 0；构建前无依赖/产物，构建后 `POST_BUILD_STATUS=clean`；工具 pnpm 11.8.0 / Node v22.22.0 | 2026-11-05T01:47:50+08:00 | sage-7a |
-| B0-G | 部分完成 | 定向测试 50/50；提交前 `gate` 53/53、exit 0；冻结后 `gate:strict` 的工作树检查通过，但 `test:electron` 孤儿进程断言失败、exit 1，待定向复验 | | sage-7a |
+| B0-G | 已完成、已验证 | 定向测试 50/50；提交前 `gate` 53/53；冻结提交完整 `gate:strict` 54/54、exit 0、skipped 0；前两次失败及边界见本轮取证记录 | 2026-11-05T02:15:26+08:00 | sage-7a |
 | B1-1 | 待执行 | | | |
 | B1-2 | 待执行 | | | |
 | B1-3 | 待执行 | | | |
@@ -436,15 +437,23 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 | `node --test --test-reporter=spec --test-name-pattern='strict 见证' scripts/gate-scope.test.mjs`（修正前） | `pass 0`；`fail 1`；子进程 `7 !== 0` | 1 | strict 参数漏传反例 |
 | `node --test --test-reporter=spec scripts/gates/sage-release-worktree-clean.test.mjs scripts/gates/gate-result.test.mjs scripts/gate-scope.test.mjs`（复核修正后） | `tests 50`；`pass 50`；`fail 0`；`skipped 0` | 0 | 三项修正绿色回归 |
 | `pnpm run gate`（复核修正后） | `ok 53/53 项通过`；`expected=1091, discovered=1091, checked=1091, skipped=0, failed=0`；`GATE_EXIT=0` | 0 | B0 提交前全量；strict-only 尚未执行 |
-
 | `pnpm run gate:strict`（冻结后首次） | `sage-release-worktree-clean` 通过；`test:electron` 的 `all-pages-sweep.spec.ts:188` 孤儿进程断言失败；`STRICT_EXIT=1` | 1 | 红；进程原文未保留，根因未确认 |
 | `pnpm install --frozen-lockfile`（独立 clone 的 `apps/sage-shell`） | `Packages: +256`；`INSTALL_EXIT=0` | 0 | 未复用旧 `node_modules`；复用本机 pnpm store |
 | `pnpm run build`（同一 clone 包根） | `BUILD_EXIT=0`；main 88778 B / desktop bundle 1997771 B / legacy bundle 453839 B；`POST_BUILD_STATUS=clean` | 0 | B0-5 通过；不代表 DMG 或 vendor 运行验证 |
 | `SAGE_SWEEP_EVIDENCE=<本轮临时目录>/sweep-result.json node scripts/test.mjs run --config vitest.electron.config.ts test/all-pages-sweep.spec.ts`（活动包根） | `Test Files 1 passed (1)`；`Tests 1 passed (1)`；`SWEEP_EXIT=0` | 0 | 不改源码的定向复验；不能追认首次严格门禁通过 |
+| `pnpm run gate:strict`（同一冻结提交第二次） | `test:electron` 通过；`sage-gate-scope-selftest` 失败；`fail 53/54`；`STRICT_RETRY_EXIT=1` | 1 | 红；原因由下一行定位 |
+| `node --test --test-reporter=spec scripts/gate-scope.test.mjs`（嵌套 clone 在场） | `pass 6`；`fail 1`；`untracked 射程被折叠成目录，无法逐文件核对：tmp/scratch/tmp-release-b0-checkout-20261105-ag9DO4/repo/` | 1 | 自建嵌套 clone 导致 `SNAPSHOT_SCOPE_COLLAPSED` |
+| `node --test --test-reporter=spec scripts/gate-scope.test.mjs`（clone 原子移出后） | `tests 7`；`pass 7`；`fail 0`；`SCOPE_GREEN_EXIT=0` | 0 | 同一代码与活动工作树；只移出自建临时输入 |
+| `pnpm run gate:strict`（同一冻结提交第三次） | `ok 54/54 项通过`；`expected=1092, discovered=1092, checked=1092, skipped=0, failed=0`；`STRICT_CLEAN_EXIT=0`；开始/结束均为 §5.4 冻结 SHA | 0 | 完整冻结提交通过；开始/结束工作树均为空 |
+| `node scripts/test.mjs run test/paper-tiger-census.spec.ts`（冻结提交，活动包根） | `Tests 94 passed (94)`；`FROZEN_CENSUS_EXIT=0` | 0 | 冻结提交独立定向读数 |
 
+- 本轮原始输出保留在 `tmp/outputs/tmp-release-b0-evidence-20261105/`；该临时目录不是入库的发布 manifest。
 - sweep 临时读数：`tmp/debug/tmp-release-b0-sweep-20261105-n4Rdt0/sweep-result.json`。
-- 未运行：DMG 打包与验收；B1–B5；公开签名与公证。
-- `gate:strict` 首次失败后未改产品源码、探针或超时。后续完整复验与首次失败分列。
+- 首次严格门禁的孤儿进程断言未定因；没有把重跑通过写成缺陷根治。后续定向与两次完整 Electron 测试通过，只证明这些运行通过。
+- 第二次严格门禁失败来自自建 clone 嵌入活动仓。移出 clone 后自测由红转绿；未修改 `.gitignore`、快照判据、产品源码、探针或超时。
+- clone 移动使用同文件系统 rename；主进程、desktop bundle、legacy bundle 三个 SHA256 分别为 `6d77ae406864ec2c306afad5052580b67a621fba867cfa05d9230300caa6f670`、`8af84f2ce3d6eb33412c7d946238f0c898acd81df9708acbb14f23c68ac382c0`、`7f650a51b6e6215235b8fc33c033a146a3d662a01df746d2c11056eeb677066b`，移动前后相等。
+- B0-1 至 B0-5 与 B0-G 完成。D5、D6 尚未满足，不能发版。
+- 未运行：DMG 打包与验收；B1–B5；公开签名与公证；远端 push。
 - B1 未开始。A-2 未锁定。此记录不授予公开发布资格。
 
 **先让「发什么」可验证，再让「看起来能用」变成「真的能用」。** 顺序颠倒时，所有验收都只是在证明工作树，不是在证明出货件。

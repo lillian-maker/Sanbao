@@ -26,7 +26,7 @@ source: human+ai
 - B0-1 与 B0-2 核对既有提交，不重复修改六个源码文件。
 - B0-3 沿用 D69 的报告纳管方式。为八个精确文件增加 `.gitignore` 白名单并入库。正文不改，文件不移动。日报仅保留历史信息，不作为本轮发布验收结果。
 - B0 的新门禁复用 `gate-result` 选择器。`strictOnly` 与现有 `modes` 合取。执行集合与未覆盖集合仍由同一谓词派生。反向 fixture 使用既有 `withMutationFixture`，不改活动源码。
-- B0-5 只在独立 clone 的 `apps/sage-shell` 执行 frozen install 与 build。仓根没有 build 命令。验收记录必须注明 clone 路径、冻结 commit、退出码与构建前后的干净状态。
+- B0-5 只在独立 clone 的 `apps/sage-shell` 执行 frozen install 与 build。仓根没有 build 命令。验收记录必须注明 clone 路径、冻结 commit、退出码与构建前后的干净状态。clone 放在系统临时目录，避免嵌套仓在活动仓中触发 `SNAPSHOT_SCOPE_COLLAPSED`；原始输出保留在仓内 `tmp/outputs/`。
 - 后续源码或打包实现变化必须重新冻结并验收。记录冻结 SHA 的文档提交不修改构建输入，但不能冒充同一个 HEAD。
 
 ## Alternatives considered
