@@ -122,6 +122,7 @@ import {
   PLAYBOOK_REL_PATH,
 } from './gates/pitfalls-playbook.mjs'
 import { checkDocsLinkIntegrity } from './gates/docs-links.mjs'
+import { checkManualStorageClaims } from './gates/sage-manual-storage-claims.mjs'
 import { checkLoopCommandPaths, LIVE_CONTRACT_SCOPE } from './gates/loop-command-paths.mjs'
 import { checkDeadInstrument, REGISTRY_REL_PATH as DEAD_INSTRUMENTS_PATH } from './gates/dead-instrument.mjs'
 import {
@@ -1897,6 +1898,26 @@ const CHECKS = [
     },
   },
   {
+    name: 'sage-manual-storage-claims',
+    remediation: '核对 docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md 中标为 [可用] 的 $SAGE_ROOT 路径是否在 apps/sage-shell/src 中有真实实现证据',
+    run() {
+      const manualPath = join(repoRoot, 'docs', 'product', 'product-manual-sage-user-guide-and-closure-roadmap-stable.md')
+      const qds = readIfExists(join(repoRoot, 'apps', 'sage-shell', 'src', 'main', 'qoder-domain-stores.ts')) ?? ''
+      const idx = readIfExists(join(repoRoot, 'apps', 'sage-shell', 'src', 'main', 'index.ts')) ?? ''
+      const csb = readIfExists(join(repoRoot, 'apps', 'sage-shell', 'src', 'main', 'commerce-session-bridge.ts')) ?? ''
+      const ks = readIfExists(join(repoRoot, 'apps', 'sage-shell', 'src', 'main', 'knowledge-store.ts')) ?? ''
+      const res = checkManualStorageClaims({
+        manualText: readIfExists(manualPath) ?? '',
+        sourceText: [qds, idx, csb, ks].join('\n'),
+      })
+      return {
+        passed: res.ok,
+        note: 'verified [可用] $SAGE_ROOT storage paths in user manual against sage-shell source',
+        violations: res.violations,
+      }
+    },
+  },
+  {
     name: 'pitfalls-playbook-selftest',
     remediation:
       '跑 node --test scripts/gates/pitfalls-playbook.test.mjs 看红在哪条：总账校验必须能说「不」。缺段/空段/跳号/重号/链接不可达/缺入口各有一条反例，重点是「恒真桩突变」——把每条机制换成「有门禁守着」这类永远成立的免责话，校验必须失效；链接那半另有一对用例（行内代码里逐字引用的坏链不得判红、同段里真实的坏链仍必须判红——那条钉子防的是把「跳过行内代码」做成「跳过一切」）；只会判绿的清单校验比没有校验更坏（P-02 / P-03 / P-07）',
@@ -2920,6 +2941,7 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'verify-ticket-selftest',
   'pitfalls-playbook',
   'pitfalls-playbook-selftest',
+  'sage-manual-storage-claims',
 ])
 
 function checksForScope(scope) {

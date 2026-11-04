@@ -363,9 +363,9 @@ function ApprovalsSection({ approvals, onAnswer, onWithdraw }: {
       <div className="approval-actions">
         {onAnswer !== undefined
           ? <>
-            <button type="button" className="text-button" aria-label={`允许一次 ${card.toolName}`}
+            <button type="button" className="primary-button" aria-label={`允许一次 ${card.toolName}`}
               onClick={() => run(() => onAnswer(card.requestId, 'allowed-once'), '已提交并等待服务记录。')}>允许一次</button>
-            <button type="button" className="text-button" aria-label={`拒绝 ${card.toolName}`}
+            <button type="button" className="text-button danger-button" aria-label={`拒绝 ${card.toolName}`}
               onClick={() => run(() => onAnswer(card.requestId, 'rejected'), '已提交并等待服务记录。')}>拒绝</button>
           </>
           : null}

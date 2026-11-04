@@ -191,7 +191,7 @@ const QUICK_APPEARANCE_FIELDS = [
   { key: 'contentWidth', label: '内容宽度' },
 ] as const
 
-function AccountEntry({ account, navigate, preferences }: { readonly account: DesktopAccountState, readonly navigate: (page: Page) => void, readonly preferences: DevicePreferencesController }): ReactNode {
+function AccountEntry({ account, navigate, preferences, diagnostics }: { readonly account: DesktopAccountState, readonly navigate: (page: Page) => void, readonly preferences: DevicePreferencesController, readonly diagnostics?: { readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null } }): ReactNode {
   const [open, setOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
@@ -316,9 +316,9 @@ function AccountEntry({ account, navigate, preferences }: { readonly account: De
           <SageBrandMark width={72} height={93} className="sg-about-mark" />
           <h2 id="sage-about-title">Sage</h2>
           <dl>
-            <dt>版本</dt><dd>—</dd>
-            <dt>构建</dt><dd>—</dd>
-            <dt>发布日期</dt><dd>—</dd>
+            <dt>版本</dt><dd>{diagnostics?.harnessVersion ?? '—'}</dd>
+            <dt>构建</dt><dd>{diagnostics?.profileGeneration ?? '—'}</dd>
+            <dt>发布日期</dt><dd>{diagnostics?.manifestSha256Short !== undefined && diagnostics.manifestSha256Short !== null ? `manifest:${diagnostics.manifestSha256Short}` : '—'}</dd>
           </dl>
           <button type="button" className="sg-button" disabled title="版本信息待接入">检查更新</button>
           <div className="sg-divider" />
@@ -329,7 +329,7 @@ function AccountEntry({ account, navigate, preferences }: { readonly account: De
   </div>
 }
 
-function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } } }): ReactNode {
+function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor, diagnostics }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } }; readonly diagnostics?: { readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null } }): ReactNode {
   const [collapsed, setCollapsed] = useState(false)
   const row = (label: Page, icon: DesktopIconName) => <button type="button"
     className={`sidebar-row ${page === label ? 'active' : ''}`} aria-label={label}
@@ -360,7 +360,7 @@ function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchT
         {navigation.map(item => <div key={item.label}>{row(item.label, item.icon)}</div>)}
         <UsageEntry page={page} {...(monitor === undefined ? {} : { monitor })} />
         <div className="sidebar-divider" />
-        <AccountEntry account={account} navigate={navigate} preferences={preferences} />
+        <AccountEntry account={account} navigate={navigate} preferences={preferences} {...(diagnostics === undefined ? {} : { diagnostics })} />
       </div>
     </nav>
   </aside>
@@ -1695,7 +1695,7 @@ export function DesktopPage({
   const composerSurface = taskSurface || page === '工作区'
   const prefVals = preferencesSnapshot.read.kind === 'read' ? preferencesSnapshot.read.value.requested : undefined
   return <div className="sage-desktop product-window" data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'}>
-    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} />
+    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} />
     <main className="product-surface" aria-label="Sage 桌面">
       <div className="home-page">
         {taskSurface ? <div className="home-top"><span />

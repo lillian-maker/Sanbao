@@ -84,7 +84,10 @@ export function McpForm({ onClose, onRegisterLocal }: McpFormProps): ReactNode {
             return
           }
         }
-      } catch {}
+      } catch {
+        setNotice(`${what}尚未接通；JSON 语法解析失败，本次修改不会保存或导入。`)
+        return
+      }
     }
     setNotice(`${what}尚未接通；本次修改不会保存或导入。`)
   }

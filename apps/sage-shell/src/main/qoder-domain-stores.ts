@@ -9,38 +9,12 @@
  *   - Wave 88: audit/audit-log.jsonl (EN-05 zero-content responsibility log) & analytics/metrics.json (EN-06/EX-18)
  */
 import { randomUUID } from 'node:crypto'
-import { appendFileSync, existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
 import type { SagePaths } from '../profile/paths.js'
 
-function readJsonArrayWithCorruptBackup<T>(filePath: string): readonly T[] {
-  if (!existsSync(filePath)) return []
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
-    return Array.isArray(parsed) ? (parsed as T[]) : []
-  } catch {
-    try { renameSync(filePath, `${filePath}.corrupt-${String(Date.now())}`) } catch {}
-    return []
-  }
-}
-
-function writeAtomicJson(filePath: string, value: unknown): void {
-  const tmp = `${filePath}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, `${JSON.stringify(value, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, filePath)
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
-  }
-}
-
-function appendBoundedJsonArray<T>(filePath: string, item: T, maxItems = 200): readonly T[] {
-  const next = [...readJsonArrayWithCorruptBackup<T>(filePath), item].slice(-maxItems)
-  writeAtomicJson(filePath, next)
-  return next
-}
+import { appendBoundedJsonArray0600 as appendBoundedJsonArray, readJsonArrayWithCorruptBackup, writeAtomicJson0600 as writeAtomicJson } from './atomic-json-store.js'
 
 export interface SessionBriefRecord {
   readonly briefId: string

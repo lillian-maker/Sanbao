@@ -1446,4 +1446,45 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const gitignoreSrc = readFileSync(join(repoRoot, '.gitignore'), 'utf8')
     expect(gitignoreSrc).toContain('!assets/images/**')
   })
+
+  it('Wave 117 (AUD-28 About Sage Real Diagnostics & AUD-06 Insights Domain Store Counts): verifies About modal diagnostics binding and live Insights M4 ledger count', () => {
+    const pageSrc = readFileSync(join(desktopDir, 'page.tsx'), 'utf8')
+    expect(pageSrc).toContain("{diagnostics?.harnessVersion ?? '—'}")
+    expect(pageSrc).toContain("{diagnostics?.profileGeneration ?? '—'}")
+
+    const ins = evaluateCrossBorderTeamInsights({
+      text: '请输出 /insights 效能看板',
+      domainStores: { briefs: 2, specs: 2, outcomes: 2, goals: 1, schedules: 2, flowRuns: 1, reviews: 2, dreams: 1, auditEvents: 2, metricsIndicators: 4 },
+    })
+    const m4Row = ins.tableRows.find((r) => r[0]?.startsWith('M4.'))
+    expect(m4Row?.[1]).toContain('10 账本累计 19 条')
+  })
+
+  it('Wave 118 (WAKE-02 Main-Process writeExtensionsCategoryLayer & AUD-14 MCP JSON Parse Error Feedback): verifies extension persistence wiring and explicit JSON error notice', () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const mainIdxSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8')
+    expect(mainIdxSrc).toContain('writeExtensionsCategoryLayer(paths, cat,')
+
+    const mcpFormSrc = readFileSync(join(desktopDir, 'mcp-form.tsx'), 'utf8')
+    expect(mcpFormSrc).toContain('JSON 语法解析失败，本次修改不会保存或导入。')
+  })
+
+  it('Wave 119 (AUD-20 Approval Button Hierarchy & AUD-21 Settings Keyword Search Index): verifies primary/danger approval buttons and PANE_KEYWORDS search', () => {
+    const sessionViewSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    expect(sessionViewSrc).toContain('className="primary-button" aria-label={`允许一次 ${card.toolName}`}')
+    expect(sessionViewSrc).toContain('className="text-button danger-button" aria-label={`拒绝 ${card.toolName}`}')
+
+    const settingsViewSrc = readFileSync(join(desktopDir, 'settings-view.tsx'), 'utf8')
+    expect(settingsViewSrc).toContain('const PANE_KEYWORDS: Partial<Record<SettingsPane, string>>')
+  })
+
+  it('Wave 120 (66th Milestone — AUD-25 Shared atomic-json-store.ts & WAKE-07 Registered 52nd Gate): verifies shared atomic JSON store and 52nd gate registration', () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const atomicSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/atomic-json-store.ts'), 'utf8')
+    expect(atomicSrc).toContain('export function writeAtomicJson0600')
+    expect(atomicSrc).toContain('export function appendBoundedJsonArray0600')
+
+    const gateSrc = readFileSync(join(repoRoot, 'scripts/gate.mjs'), 'utf8')
+    expect(gateSrc).toContain("name: 'sage-manual-storage-claims'")
+  })
 })

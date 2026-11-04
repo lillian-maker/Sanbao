@@ -115,7 +115,8 @@ export function resolveEffectiveContext(
   const reworkEntries = readListingReworkLedger(paths)
   const reworkSummary = reworkEntries.length > 0 ? summarizeListingRework(reworkEntries) : undefined
   if (reworkSummary !== undefined) sources.push(`rework:${String(reworkSummary.total)}`)
-  const commerceEval = evaluateCommercePromptTools(combined, reworkSummary)
+  const domainCounts = readQoderDomainStoreCounts(paths)
+  const commerceEval = evaluateCommercePromptTools(combined, reworkSummary, domainCounts)
   for (const decl of commerceEval.declarations) {
     if (typeof decl.tool === 'string') sources.push(`tool:${decl.tool}`)
   }

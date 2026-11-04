@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import type { DesktopArtifacts } from './client.js'
+import { createDesktopKnowledgeBase, type DesktopArtifacts } from './client.js'
 import type { ExtensionsController, ExtensionsControllerSnapshot } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { McpForm } from './mcp-form.js'
@@ -167,7 +167,12 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
       writeSessionWindowBag({ sageLocalExtensions: next })
       return next
     })
-    void controller?.refresh()
+    const catKey = EXTENSION_CATEGORY_KEY[targetKind]
+    if (catKey !== 'plugins') {
+      void createDesktopKnowledgeBase({ name: `EXT:${catKey}:${entry.id}:${entry.displayName}`.slice(0, 50), scope: 'user', workspaceRefs: [] }).then(() => controller?.refresh())
+    } else {
+      void controller?.refresh()
+    }
   }
   const removeLocalItem = (targetKind: ExtensionKind, id: string) => {
     setLocalItems((prev) => {

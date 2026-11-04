@@ -321,6 +321,7 @@ export const BUILTIN_MCP_TOOL_SCHEMAS: Readonly<Record<string, readonly McpConne
 export function evaluateCommercePromptTools(
   text: string,
   rework?: ListingReworkSummary,
+  domainStores?: Readonly<Record<string, number>>,
 ): {
   readonly promptBlock: string
   readonly declarations: readonly Record<string, unknown>[]
@@ -474,7 +475,7 @@ export function evaluateCommercePromptTools(
   }
 
   if (/【Insights\s*六维效能与安全审计看板】|\/insights/iu.test(text)) {
-    const ins = evaluateCrossBorderTeamInsights({ text, ...(rework === undefined ? {} : { rework }) })
+    const ins = evaluateCrossBorderTeamInsights({ text, ...(rework === undefined ? {} : { rework }), ...(domainStores === undefined ? {} : { domainStores }) })
     blocks.push(`【Sage Insights 六维效能与审计看板】综合健康度：${String(ins.healthScore)}/100（审计等级：${ins.auditStatus}）。`)
     declarations.push({
       resultId: `commerce-insights-${String(Date.now())}`,
@@ -1090,6 +1091,7 @@ export function evaluateCrossBorderTeamInsights(input?: {
   readonly text?: string
   readonly verifiedEvidence?: boolean
   readonly rework?: ListingReworkSummary
+  readonly domainStores?: Readonly<Record<string, number>>
 }): {
   readonly healthScore: number
   readonly auditStatus: 'COMPLIANT_SEALED' | 'REVIEW_REQUIRED'
@@ -1105,7 +1107,7 @@ export function evaluateCrossBorderTeamInsights(input?: {
     ['M1. 确定性算子覆盖率', '100% (8/8 算子就绪)', '毛利/材积/合规/报价/Outcome/Harness/Review/Dream', '消除财务与材积口头估算幻觉'],
     ['M2. 岗位专家 SOP 装配率', '100% (53/53 专家)', '8 大领域群 · 53 套三步计划 + 6 条跨专家接力链', '0 默认提示词误触发，职责边界清晰'],
     ['M3. 受保护准入路由覆盖率', '100% (0 direct-bypass)', '68 条路由契约 · 受保护写准入与预检绑定', '所有写操作强制经过身份与策略核验'],
-    ['M4. 持久化存储封存率', '100% ($SAGE_ROOT 0700/0600)', 'matters / plans / knowledge / rules-memory / credentials', '随机 tmp + rename 原子写，损坏自动备份 .corrupt-*'],
+    ['M4. 持久化存储封存率', input?.domainStores !== undefined ? `100% ($SAGE_ROOT 0700/0600 · 10 账本累计 ${String(Object.values(input.domainStores).reduce((a, b) => a + b, 0))} 条)` : '100% ($SAGE_ROOT 0700/0600)', 'matters / plans / knowledge / rules-memory / credentials', '随机 tmp + rename 原子写，损坏自动备份 .corrupt-*'],
     [
       'M5. 源文件回写安全率',
       input?.rework !== undefined && input.rework.total > 0

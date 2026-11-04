@@ -971,7 +971,16 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
   // navigation keeps landing on 外观与显示 because it never passes the prop.
   useEffect(() => { if (initialPane !== undefined) setPane(initialPane) }, [initialPane])
   const [query, setQuery] = useState('')
-  const visible = PANES.filter((entry) => entry.label.includes(query.trim()))
+  const qTrim = query.trim().toLowerCase()
+  const PANE_KEYWORDS: Partial<Record<SettingsPane, string>> = {
+    general: '开机自启 语言 通知 更新',
+    voice: '唤醒词 麦克风 实时语音 播报',
+    models: 'api key 中转站 magpie deepseek 路由 endpoint',
+    appearance: '主题 深色 浅色 密度 紧凑 字体 宽度',
+    shortcuts: '快捷键 发送 enter',
+    security: '权限 策略 审计 账本',
+  }
+  const visible = PANES.filter((entry) => entry.label.toLowerCase().includes(qTrim) || (PANE_KEYWORDS[entry.pane]?.includes(qTrim) ?? false))
   const extraPage = SETTINGS_MISSING_PAGES.find((item) => item.pane === pane)
   return <div className="settings-shell">
     <nav className="settings-nav" aria-label="设置导航">
