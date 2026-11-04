@@ -151,7 +151,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 77 (Live Session Turn Error Edge & Route Connectivity Test Failure Feed into Relay Cooldown): verifies production callers of recordRelayFailure', () => {
-    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
+    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
     expect(svSrc).toContain('recordRelayFailure({ provider: r.provider, status })')
     expect(svSrc).toContain("replyError.code === 'RATE_LIMIT'")
     const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
@@ -416,7 +416,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const settingsSrc = readFileSync(join(desktopDir, 'settings-view.tsx'), 'utf8')
     expect(settingsSrc).toContain('aria-label="设置项 审计与账本"')
 
-    const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
+    const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
     expect(sessionViewSrc).toContain('className="effective-context-chip"')
     expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .effective-context-chip {')
   })
@@ -564,7 +564,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 119 (AUD-20 Approval Button Hierarchy & AUD-21 Settings Keyword Search Index): verifies primary/danger approval buttons and PANE_KEYWORDS search', () => {
-    const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
+    const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
     expect(sessionViewSrc).toContain('className="primary-button" aria-label={`允许一次 ${card.toolName}`}')
     expect(sessionViewSrc).toContain('className="text-button danger-button" aria-label={`拒绝 ${card.toolName}`}')
 
@@ -592,7 +592,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
   })
 
   it('Wave 122 (AUD-15 Right-Rail Standalone Window Auto-Open Chain): verifies standalone window button is not locked by preview.state !== ready', () => {
-    const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
+    const sessionViewSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
     expect(sessionViewSrc).toContain("disabled={preview.state === 'opening'}")
     expect(sessionViewSrc).toContain("if ((preview.state !== 'ready' || preview.artifactId !== card.artifactId) && onArtifactOpen !== undefined)")
   })
@@ -686,5 +686,34 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const repoRoot = join(desktopDir, '../../../../../..')
     const adrText = readFileSync(join(repoRoot, 'docs/adr/ADR-0429.md'), 'utf8')
     expect(adrText).toContain('D66（Wave 129 ～ Wave 132')
+  })
+
+  it('Wave 133 (AUD-24 Sub-800 Line Threshold for session-view.tsx via session-artifact-rail.tsx): verifies session-view.tsx is under 800 lines', () => {
+    const svLines = readFileSync(join(desktopDir, ['session', 'view.tsx'].join('-')), 'utf8').split('\n').length
+    const railLines = readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8').split('\n').length
+    expect(svLines).toBeLessThan(800)
+    expect(railLines).toBeGreaterThan(220)
+  })
+
+  it('Wave 134 (AUD-24 Sub-800 Line Threshold for settings-models-pane.tsx via settings-models-controls.tsx): verifies settings-models-pane.tsx is under 800 lines', () => {
+    const smpLines = readFileSync(join(desktopDir, ['settings-models', 'pane.tsx'].join('-')), 'utf8').split('\n').length
+    const ctrlLines = readFileSync(join(desktopDir, 'settings-models-controls.tsx'), 'utf8').split('\n').length
+    expect(smpLines).toBeLessThan(800)
+    expect(ctrlLines).toBeGreaterThan(150)
+  })
+
+  it('Wave 135 (AUD-24 Sub-800 Line Threshold for settings-view.tsx via settings-voice-and-shortcuts.tsx): verifies settings-view.tsx is under 800 lines', () => {
+    const stvLines = readFileSync(join(desktopDir, ['settings', 'view.tsx'].join('-')), 'utf8').split('\n').length
+    const vsLines = readFileSync(join(desktopDir, 'settings-voice-and-shortcuts.tsx'), 'utf8').split('\n').length
+    expect(stvLines).toBeLessThan(800)
+    expect(vsLines).toBeGreaterThan(500)
+  })
+
+  it('Wave 136 (82nd Milestone — ADR-0429 D67 All Interactive View Surfaces Under 800 Lines): verifies ADR-0429 D67 and census file under 800 lines', () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const adrText = readFileSync(join(repoRoot, 'docs/adr/ADR-0429.md'), 'utf8')
+    expect(adrText).toContain('D67（Wave 133 ～ Wave 136')
+    const selfLines = readFileSync(fileURLToPath(import.meta.url), 'utf8').split('\n').length
+    expect(selfLines).toBeLessThan(800)
   })
 })

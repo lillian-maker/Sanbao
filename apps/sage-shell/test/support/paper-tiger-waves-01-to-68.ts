@@ -471,7 +471,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(pageSrc).toContain('aria-label="斜杠指令候选列表"')
     expect(pageSrc).toContain('SLASH_COMMAND_REGISTRY.filter')
 
-    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
+    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="引用此回复追问"')
     expect(svSrc).toContain('aria-label="提炼回复为知识卡片"')
 
@@ -486,7 +486,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(mainSrc).not.toContain('if (request.mode === undefined) return sessionChannel.send(request)')
     expect(mainSrc).toContain('buildCommercePromptEnrichment(paths, `请执行已确认计划步骤：${title}`')
 
-    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
+    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="将表格带入输入框"')
     expect(svSrc).toContain('aria-label="将表格提炼为知识卡"')
   })
@@ -587,7 +587,7 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
       expect(roundTrip.models).toEqual(['gpt-6-sol', 'claude-opus-5-5', 'gemini-4-argon'])
     }
 
-    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8'))
+    const svSrc = (readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-control-sections.tsx'), 'utf8') + '\n' + readFileSync(join(desktopDir, 'session-artifact-rail.tsx'), 'utf8'))
     expect(svSrc).toContain('aria-label="恢复失败回合指令至输入框"')
     const smpSrc = readFileSync(join(desktopDir, 'settings-models-pane.tsx'), 'utf8')
     expect(smpSrc).toContain('复制 Magpie 导入链接')
