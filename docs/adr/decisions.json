@@ -15634,6 +15634,39 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0430",
+      "title": "ADR-0430 · 公开发布目标与发布基线冻结",
+      "status": "accepted（2026-11-05）",
+      "date": "2026-11-05",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "本轮目标为公开发布，候选 DMG 未锁定，B1 保持阻塞。",
+          "constraints": [
+            "no internal downgrade",
+            "no artifact promotion without identity"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "现有内测链继续受 ADR-0271 约束，公开发布链另立实现批次。",
+          "constraints": [
+            "internal artifacts are not public evidence",
+            "external side effects require authorization"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "B0 以 strict 源码干净检查和独立 local clone 构建固定基线。",
+          "constraints": [
+            "missing input fails",
+            "no worktree",
+            "no untracked input reuse"
+          ]
+        }
+      ]
     }
   ]
 }

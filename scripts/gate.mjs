@@ -41,6 +41,7 @@ import {
   checkTrackedIgnored,
 } from './gates/checks.mjs'
 import { checkSageShellPin } from './gates/sage-shell-pin.mjs'
+import { checkSageReleaseWorktreeClean } from './gates/sage-release-worktree-clean.mjs'
 import { checkSageProductBoundary, collectSageProductBoundaryFiles } from './gates/sage-product-boundary.mjs'
 import { checkSageAppServiceImportFirewall, collectSageAppServiceFiles } from './gates/sage-appservice-import-firewall.mjs'
 import { checkSageRouteAuthority } from './gates/sage-route-authority.mjs'
@@ -399,6 +400,23 @@ const CHECKS = [
         pinText: readIfExists(join(repoRoot, 'vendor', 'dsh-desktop.pin')),
         submoduleSha: submoduleHead() ?? '<未初始化>',
       })
+    },
+  },
+  {
+    name: 'sage-release-worktree-clean',
+    strictOnly: true,
+    remediation:
+      '按发布计划 B0 核对并提交 apps/sage-shell 的 tracked/untracked 文件；不得用 ignore、reset 或 clean 换取干净读数。',
+    run() {
+      return checkSageReleaseWorktreeClean(repoRoot)
+    },
+  },
+  {
+    name: 'sage-release-worktree-clean-selftest',
+    remediation:
+      '跑 node --test scripts/gates/sage-release-worktree-clean.test.mjs；未跟踪源码、暂存修改、未暂存修改与缺 Git/Sage 输入必须判红。',
+    run() {
+      return runNodeTestFile('scripts/gates/sage-release-worktree-clean.test.mjs', '发布工作树判据的反向自测失败')
     },
   },
   {
@@ -2894,6 +2912,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-gate-scope-selftest',
   'node-interpreter',
   'pin-consistency',
+  'sage-release-worktree-clean',
+  'sage-release-worktree-clean-selftest',
   'sage-shell-quality',
   'sage-shell-pin',
   'sage-shell-pin-selftest',
@@ -3971,9 +3991,11 @@ function measureQuietWindow(repoRoot) {
  * @param {string} target 被见证的可执行文件
  * @param {string} mode quick/full，作为 `--mode` 传给被见证的命令
  * @param {boolean} json
+ * @param {string} scope
+ * @param {boolean} requireNoSkip
  * @returns {Promise<number>} 退出码
  */
-async function runAttestation(target, mode, json, scope) {
+async function runAttestation(target, mode, json, scope, requireNoSkip) {
   const { attestCommand } = await import('./lib/repo-attest.mjs')
   const { mkdtempSync } = await import('node:fs')
   const { tmpdir } = await import('node:os')
@@ -3982,7 +4004,7 @@ async function runAttestation(target, mode, json, scope) {
   const verdict = await attestCommand({
     repoRoot,
     command: process.execPath,
-    args: [target, '--scope', scope, '--mode', mode, '--json'],
+    args: [target, '--scope', scope, '--mode', mode, '--json', ...(requireNoSkip ? ['--require-no-skip'] : [])],
     tmpRoot: witnessRoot,
     timeoutMs: 30 * 60 * 1000,
   })
@@ -4054,7 +4076,7 @@ function main() {
   if (attest !== null) {
     // 异步入口：见证要等子进程真的结束（含信号路径），不能靠顶层 await 之外的
     // 同步流程。退出码由 runAttestation 决定，与门禁自身的失败数分开。
-    runAttestation(attest, mode, json, scope).then((code) => {
+    runAttestation(attest, mode, json, scope, requireNoSkip).then((code) => {
       process.exitCode = code
     }, (failure) => {
       process.stderr.write(`见证失败：${failure?.message ?? String(failure)}\n`)
@@ -4063,7 +4085,10 @@ function main() {
     return
   }
   if (list) {
-    const checks = scopedChecks.map((check) => ({ name: check.name, modes: check.modes ?? MODES }))
+    const checks = scopedChecks.map((check) => ({
+      name: check.name, modes: check.modes ?? MODES,
+      ...(check.strictOnly ? { strictOnly: true } : {}),
+    }))
     process.stdout.write(json
       ? `${JSON.stringify({ schemaVersion: 1, kind: 'gate-list', scope, checks }, null, 2)}\n`
       : `${checks.map((check) => check.name).join('\n')}\n`)
@@ -4084,13 +4109,13 @@ function main() {
   // （`computeNotCovered` = 它的补集）。两者一旦各写各的，就会出现「既没跑、
   // 也没报未覆盖」的项，而守恒（跑到的 + 未覆盖的 = 注册表全量）正是这条读数
   // 唯一的判据（ADR-0102）。
-  const active = scopedChecks.filter((check) => isCheckActive(check, mode))
+  const active = scopedChecks.filter((check) => isCheckActive(check, mode, { requireNoSkip }))
   // 未被本模式覆盖的校验项（`scripts-runnable` 等 7 条是 full-only）。它们不进入分母，
   // 因此必须**在读数里被说出来**：否则「75/76 项通过」会被读成「门禁看过了 76 项，
   // 其余不存在」，而实际是这个模式根本没碰过它们。2026-09-16 的 typecheck 回归
   // （10 处 TS2339 + 6 处测试类型错）正是这样对提交前门禁隐形的——只跑了 quick 就
   // 声称通过，是 P-04 的变体。
-  const notCovered = computeNotCovered(scopedChecks, mode)
+  const notCovered = computeNotCovered(scopedChecks, mode, { requireNoSkip })
   // 射程快照：必须在**任何判据跑之前**取一次。`scripts-runnable`（full-only）会按包真跑
   // `typecheck → test → build`，其中 build 会把已入库产物用新字节盖掉；排在它后面的
   // changed-packages / permission-bits 若自己现算射程，读到的就是这份写入而不是本次改动
@@ -4133,7 +4158,10 @@ function main() {
     // 修复必须由 `gate-result-selftest` 守着，否则下一次被顺手删掉时不会有红灯。
     // 分母的另一半（本模式没跑到的项）用 `MODES` 的反集算，而不是写死「full」——
     // 射程随模式集合变化，写死会在加第三个模式时静默说谎（P-06）。
-    const otherModes = MODES.filter((candidate) => candidate !== mode).join('/')
+    const otherModes = [
+      ...MODES.filter((candidate) => candidate !== mode),
+      ...(!requireNoSkip && scopedChecks.some((check) => check.strictOnly) ? ['strict'] : []),
+    ].join('/')
     for (const line of renderGateSummary(report.summary, { mode, otherModes })) {
       process.stdout.write(`${line}\n`)
     }

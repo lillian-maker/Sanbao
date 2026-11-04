@@ -298,12 +298,13 @@ export function renderGateSummary(summary, { mode, otherModes }) {
  *
  * 未声明 `modes` = 所有模式都跑（`gate.mjs` 原来的 `!check.modes` 语义，原样保留）。
  *
- * @param {{modes?: string[]}} check
+ * @param {{modes?: string[], strictOnly?: boolean}} check
  * @param {string} mode
+ * @param {{requireNoSkip?: boolean}} [options]
  * @returns {boolean}
  */
-export function isCheckActive(check, mode) {
-  return !check?.modes || check.modes.includes(mode)
+export function isCheckActive(check, mode, { requireNoSkip = false } = {}) {
+  return (!check?.strictOnly || requireNoSkip) && (!check?.modes || check.modes.includes(mode))
 }
 
 /**
@@ -319,13 +320,14 @@ export function isCheckActive(check, mode) {
  * CLI 测试只挂在 `pnpm run test:gate` 上，不在 `pnpm run gate` 的射程内
  * （2026-09-17 实测：83 个注册项里没有一条跑它）。挪到这里，才由 `gate-result-selftest` 守着。
  *
- * @param {Array<{name?: string, modes?: string[]}>} checks 注册表全量
+ * @param {Array<{name?: string, modes?: string[], strictOnly?: boolean}>} checks 注册表全量
  * @param {string} mode 本次模式
+ * @param {{requireNoSkip?: boolean}} [options]
  * @returns {string[]} 未覆盖的校验项名（保持注册顺序）
  */
-export function computeNotCovered(checks, mode) {
+export function computeNotCovered(checks, mode, options) {
   return (Array.isArray(checks) ? checks : [])
-    .filter((check) => !isCheckActive(check, mode))
+    .filter((check) => !isCheckActive(check, mode, options))
     .map((check) => check?.name)
     .filter((name) => typeof name === 'string' && name.trim() !== '')
 }

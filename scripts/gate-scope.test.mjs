@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { spawnSync } from 'node:child_process'
-import { readFileSync } from 'node:fs'
+import { readFileSync, writeFileSync } from 'node:fs'
+import { withMutationFixture } from './lib/mutation-fixture.mjs'
 import test from 'node:test'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -15,6 +16,8 @@ const REQUIRED_SAGE_CHECKS = [
   'sage-gate-scope-selftest',
   'node-interpreter',
   'pin-consistency',
+  'sage-release-worktree-clean',
+  'sage-release-worktree-clean-selftest',
   'sage-shell-quality',
   'sage-shell-pin',
   'sage-shell-pin-selftest',
@@ -94,6 +97,26 @@ test('Sage scope 是固定 BASE allowlist，且不含 legacy / release / live �
   for (const name of FORBIDDEN_IN_SAGE) {
     assert.equal(report.checks.some((check) => check.name === name), false, name)
   }
+})
+
+test('Sage 发布干净检查在清单中声明 strict-only，普通 gate 不执行它', () => {
+  const result = runGate(['--scope', 'sage', '--list', '--json'])
+  assert.equal(result.status, 0, result.stderr)
+  const report = JSON.parse(result.stdout)
+  const check = report.checks.find((entry) => entry.name === 'sage-release-worktree-clean')
+  assert.equal(check.strictOnly, true)
+})
+
+test('strict 见证把 require-no-skip 传入真实子进程', async () => {
+  await withMutationFixture({ prefix: 'sage-strict-attest' }, ({ tmp }) => {
+    const target = join(tmp, 'strict-args.mjs')
+    writeFileSync(target, "process.exitCode = process.argv.includes('--require-no-skip') ? 0 : 7\n")
+    const result = runGate(['--scope', 'sage', '--mode', 'full', '--require-no-skip', '--attest', target, '--json'])
+    assert.equal(result.status, 0, result.stderr)
+    const report = JSON.parse(result.stdout)
+    assert.equal(report.exitCode, 0)
+    assert.equal(report.identical, true)
+  })
 })
 
 test('裸 gate CLI 默认进入 Sage，不得静默回落 legacy', () => {

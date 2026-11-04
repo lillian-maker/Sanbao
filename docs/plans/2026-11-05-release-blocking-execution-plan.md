@@ -1,0 +1,439 @@
+---
+title: Sage 发布阻塞治理方案与执行计划（2026-11-05）
+doc_type: workflow
+module: sage-shell
+topic: release-blocking-execution
+status: draft
+created: 2026-11-05
+updated: 2026-11-05
+owner: self
+source: human+ai
+name: release-blocking-execution
+description: 把上线前审查的 19 条根因转成可执行批次 B0-B5，含验收命令、依赖顺序、门禁新增清单与发版判定点。当执行发布阻塞修复、排批次顺序或判定「能否发版」时使用。
+---
+
+# Sage 发布阻塞治理方案与执行计划
+
+- 依据：[Sage 上线前深度审查报告](../notes/implemented/acceptance/2026-11-05-release-readiness-audit.md)
+- 审查基线：HEAD `d6f203e2`
+- 本计划状态：`draft`。B0 未执行前不得提升为 `stable`。
+- 治理主台账：[ADR-0429](../adr/ADR-0429.md)
+
+## 一、方案总判断
+
+问题不在功能数量。问题在**没有一条能证明「发的是什么」的链**。
+
+因此本方案的顺序不是「先修 bug」。顺序是：
+
+1. 先裁决发布类型。
+2. 再冻结 commit 并建立发布证据链。
+3. 然后修用户可见承诺。
+4. 再修数据安全。
+5. 再修验收仪器。
+6. 最后做结构性收敛。
+
+理由：前两步不做，后面每一步的验收都无法证明对应到出货件。`pnpm run gate` 只证明工作树。
+
+## 二、发版判定条件（Definition of Ready to Ship）
+
+六条全部满足才可发版。任一不满足即不可发。
+
+| # | 判定条件 | 验证命令 | 当前状态 |
+| --- | --- | --- | --- |
+| D1 | 发布类型已书面裁决并写入 ADR | 存在对应 ADR 且 status 为 `accepted` | 未满足 |
+| D2 | `git status --porcelain=v1 --untracked-files=all -- apps/sage-shell` 为空 | 同左命令，输出为空 | 未满足 |
+| D3 | 冻结 commit 上 tsc 与 paper-tiger-census 全绿 | `pnpm run build` 且 `node scripts/test.mjs run test/paper-tiger-census.spec.ts` | 未验证 |
+| D4 | 冻结 commit 上 `pnpm run gate:strict` 退出码为 0 | `pnpm run gate:strict; echo EXIT=$?`，读 EXIT 不读管道 | 未验证 |
+| D5 | 唯一 DMG 的 `source.commit` 等于冻结 commit | 读安装副本 `sage-build.json` 的 `source.commit` 与 `git rev-parse HEAD` 比对 | 未满足 |
+| D6 | `current-release-manifest.json` 已入库，且三处 hash 一致 | `pnpm run gate` 的 `sage-release-evidence` 项为绿 | 未满足 |
+
+## 三、前置裁决（阻塞全部批次）
+
+四项必须由人在动手前答复。未答复则 B1 之后的批次无法定级。
+
+| 编号 | 裁决问题 | 裁决人 | 影响范围 | 未裁决的后果 |
+| --- | --- | --- | --- | --- |
+| A-1 | 本次是公开发布还是受控内测 | 产品 | 决定 R-03、R-07、R-04 是 P0 还是 P2 | 全部批次的工作量差 3 倍以上 |
+| A-2 | 唯一候选 DMG 的路径、SHA256、source.commit | 发布负责人 | 决定 B1 的验收对象 | B1 无法开工 |
+| A-3 | L0 手册、L1 手册、视觉手册哪本是 sign-off 权威 | 产品 | 决定 R-18 修哪本 | 手册口径继续分裂 |
+| A-4 | 「通用」模式与未接通一级入口是否属 v1 范围 | 产品 | 决定 R-11、R-13 是删还是接线 | 删错会导致返工 |
+
+裁决结果写入 ADR。不得只写在会话记录里。
+
+### 3.1 本轮裁决记录
+
+- 2026-11-05 的 A-1/A-2 裁决与执行边界见 [ADR-0430](../adr/ADR-0430.md)。
+- A-3 与 A-4 尚未裁决。
+
+## 四、批次划分
+
+六个批次。批次内有并行任务，批次间按依赖串行。
+
+```
+B0 冻结发布基线（今日）
+ └→ B1 发布证据链
+     └→ B2 用户可见承诺
+         └→ B3 数据安全底线
+             └→ B4 验收仪器切换
+                 └→ B5 结构性收敛（可跨发版）
+```
+
+关键约束：B4 的仪器切换必须在 B5 的删除之前完成。顺序颠倒会让删除失去红绿证明。
+
+## 五、B0 冻结发布基线（今日必须完成）
+
+目标：让「当前代码」变成可引用的确定对象。这是全部后续验收的前提。
+
+### 5.1 任务
+
+| 任务号 | 内容 | 文件 | 验收 | 依赖 | 负责 |
+| --- | --- | --- | --- | --- | --- |
+| B0-1 | 把两个未跟踪文件加入版本控制 | `apps/sage-shell/src/main/session-channel-fold.ts`；`apps/sage-shell/test/support/paper-tiger-waves-70-to-112.ts` | `git ls-files --error-unmatch` 两文件均 exit 0 | 无 | 架构 |
+| B0-2 | 把 4 个已修改文件与 B0-1 放同一提交 | `apps/sage-shell/src/main/index.ts`；`apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts`；`apps/sage-shell/src/main/session-channel.ts`；`apps/sage-shell/test/paper-tiger-census.spec.ts` | `git status --porcelain=v1 --untracked-files=all -- apps/sage-shell` 为空 | B0-1 | 架构 |
+| B0-3 | 处理 `reports/` 8 个未跟踪文件 | `reports/` | 每个文件要么入库要么移入 `archive/`，`git status -- reports/` 为空 | 无 | 架构 |
+| B0-4 | 记录冻结 commit | 本文件 | 在 §5.4 填入 commit 短号与时间 | B0-2 | 架构 |
+| B0-5 | 从干净 checkout 验证可构建 | 无改动 | `pnpm install --frozen-lockfile` 后 `pnpm run build` exit 0 | B0-4 | 架构 |
+
+### 5.2 为什么 B0 不能与其他批次并行
+
+`write-build-metadata.mjs:77-81` 会把 `git status --untracked-files=all` 的结果写进 `relevantTrackedWorktreeClean`。工作树不干净时，产物的 `source.commit` 语义可被质疑。
+
+同时 `git commit -am` 不包含未跟踪文件。这是最常见的漏提交形态。B0-2 的验收命令显式带 `--untracked-files=all`，就是为了拦住这个形态。
+
+### 5.3 取证纪律
+
+- 每条验收命令都要贴真实输出。未跑写「未运行」。
+- 退出码不许被管道吞掉。写 `cmd; echo EXIT=$?`，不写 `cmd | grep ok`。
+- 红绿取证在同一个工作树完成。换树重跑要注明。
+
+### 5.4 执行回执
+
+| 项 | 值 |
+| --- | --- |
+| 冻结 commit | 待填 |
+| 冻结时间 | 待填 |
+| `git status -- apps/sage-shell` 输出 | 待填 |
+| `pnpm run build` 退出码 | 待填 |
+
+## 六、B1 发布证据链（P0，阻塞发版）
+
+目标：让「哪个 commit 的哪个文件被谁验收过」成为一条可读、可校验、入库的记录。
+
+关闭：R-01、R-02。同时为 R-03 提供证据面。
+
+### 6.1 任务
+
+| 任务号 | 内容 | 文件 | 验收 | 依赖 | 负责 |
+| --- | --- | --- | --- | --- | --- |
+| B1-1 | `accept-dmg` 增加 `--expect-source-commit`，默认取 `git rev-parse HEAD` | `packaging-sage/scripts/accept-dmg.mjs` | 构造 source.commit 不匹配的 fixture，脚本以非 0 退出且不写 `passed=true` | B0 | 架构 |
+| B1-2 | 新增证据晋升脚本 | `packaging-sage/scripts/promote-evidence.mjs`（新增） | 五个反向用例全部判红：hash 不一致、`passed=false`、tree 不一致、commit 非祖先、evidence 缺失 | B1-1 | 架构 |
+| B1-3 | 新增 release evidence 门禁 | `scripts/gates/sage-release-evidence.mjs`（新增）；注册进 `scripts/gate.mjs` 的 `SAGE_CHECK_NAMES` | `pnpm run gate:list` 可见该项；缺 manifest 时判红、不 skip | B1-2 | 架构 |
+| B1-4 | 矩阵增 stale-hash 判红 | `scripts/gates/sage-sanbao-state-matrix.mjs` | 把 evidenceRefs 指向旧 hash 时该项判红 | B1-3 | 架构 |
+| B1-5 | 重出唯一 DMG 并验收 | 无源码改动 | 三步：sign-local 到 dmg 到 accept。产物 `sage-build.json` 的 `source.commit` 等于 B0 冻结 commit | B1-4；需 SecurityAgent 人工在场 | 发布 |
+| B1-6 | 生成并入库 manifest | `docs/notes/implemented/packaging/evidence/current-release-manifest.json`（新增） | 三处 hash 一致：DMG 文件、receipt、acceptance result。机器路径已脱敏 | B1-5 | 架构 |
+| B1-7 | 归档 12 份零引用旧 evidence | `docs/notes/implemented/packaging/` | 每个文件名 `git grep` 0 命中后移入 `archive/` | B1-6 | 架构 |
+
+### 6.2 反模式黑名单
+
+以下做法会让 B1 看起来完成但实际无效。禁止。
+
+1. 只把 staging 文件手工复制进 `docs/`，不经 `promote-evidence.mjs` 断言。这样 hash 与 passed 之间没有校验。
+2. 门禁在缺 manifest 时返回 ok 或 skip。这会让「没证据」与「证据合格」产出同一个绿灯。
+3. 用旧 DMG 的 `passed=true` 冒充当前产物。必须三处 hash 相等。
+4. 把 manifest 写成人工可编辑的自由文本。必须是机器生成、门禁可解析的 JSON。
+
+### 6.3 若 A-1 裁决为公开内测之外
+
+额外进入公开发布链。本批次不覆盖，另立 ADR 与批次。
+
+| 项 | 内容 |
+| --- | --- |
+| 签名 | Developer ID Application 证书 |
+| 公证 | `notarytool` 提交与 `stapler` 附加 |
+| 打包配置 | 放开 `packaging-sage/scripts/lib.mjs:100-107` 的 internal 硬钉 |
+| 产物字段 | `trialBuild=false`，`distribution` 进入 receipt 的 `exactKeys` |
+| 更新链 | 建立 feed；`packages/platform/dsh-update-local` 接消费方或删除 |
+| 分发面 | 分发渠道与版本号策略（当前固定 `0.1.0/1`，第二个构建无法区分） |
+
+## 七、B2 用户可见承诺（P1，发布前必须处理）
+
+目标：把「UI 说的事」与「代码做的事」对齐。优先删除，其次接线。
+
+关闭：R-10、R-12、R-08、R-09、R-19。R-11、R-13 取决于 A-4。
+
+### 7.1 任务
+
+| 任务号 | 内容 | 文件 | 验收 | 依赖 | 负责 |
+| --- | --- | --- | --- | --- | --- |
+| B2-1 | 无事项时禁用发送键 | `desktop-composer.tsx` 的 `disabled` 加 `\|\| !hasSession`（`:600` 附近） | 首启无事项时 `[data-send-readiness]` 存在且按钮 disabled | B0 | 前端 |
+| B2-2 | 拒绝文案说真因 | `desktop-composer.tsx:458` 的 `sendBlocked` 分支加无会话原因 | 无事项时提示为「先接入工作区并创建事项」 | B2-1 | 前端 |
+| B2-3 | controller 分三支 | `session-controller.ts:171-175` 区分 inactive、blocked、投影畸形 | 三支各自有独立文案与测试 | B2-2 | 前端 |
+| B2-4 | 首页加新建事项入口 | `desktop-home-content.tsx:27-32`；工作区卡改为可点 | 首屏可见「新建事项」，点击进工作区 | B2-3 | 前端 |
+| B2-5 | 仪器改断言就绪态而非文案 | `test/desktop-matter-admin.spec.tsx`、`test/desktop-page.spec.tsx`、`scripts/desktop-live-check.mjs`、`scripts/packaged-first-run-probe.mjs` | 改文案后测试仍绿；断言读 `data-send-readiness` | B2-3 | 测试 |
+| B2-6 | 设置页只对已接线行渲染 switch | `settings-view.tsx:273-279,326-339` | 未接线页 `[role="switch"]` 计数为 0；无「本机保存」字样 | B0 | 前端 |
+| B2-7 | 删第二套默认值 | `settings-view.tsx:299` 改用 `generalToggleValue(label)` | 设置页与会话页对同一 label 读数一致 | B2-6 | 前端 |
+| B2-8 | 语言控件诚实化 | `settings-view.tsx`；`preferences.ts:63` | 要么接真实 i18n 并有切换后文案变化测试，要么删控件并标「未接线」 | A-4 | 前端 |
+| B2-9 | 知识写入改 kind 判别联合 | `route-skeleton.ts:1038-1042`；`main-collaboration-knowledge-wiring.ts:14-31`；`observed-pages.tsx:169,430` | 200 字正文逐字相等；`mcp:github` 完整读回；不存在 base 返回 unavailable | B0 | 架构 |
+| B2-10 | 删伪造回执与 `sourceRef` 死解析 | `main-collaboration-knowledge-wiring.ts`；`observed-pages.tsx` | EXT 分支不再返回伪造 `kb-<uuid>`；UI 不报未发生的成功 | B2-9 | 架构 |
+| B2-11 | 扩展市场诚实化 | `monitor-and-search-pages.tsx:164-176,216,262,275`；`commerce-session-bridge.ts:101-115` | 文案为「候选与声明，本版本不装载」；prompt 不再要求执行不存在的 SOP | B0 | 架构 |
+| B2-12 | 知识注入可见 | `commerce-session-bridge.ts:129-137`；`page.tsx:463-464` | 显示「已注入 N 张（共 M 张）」；解析失败可见 | B2-9 | 前端 |
+
+### 7.2 若 A-4 裁决为「不在 v1 范围」
+
+执行删除而非接线。
+
+| 任务号 | 内容 | 文件 | 验收 |
+| --- | --- | --- | --- |
+| B2-D1 | 删 mode-tabs 与 `'通用'` 枚举 | `desktop-sidebar-shell.tsx:271-274`；`page.tsx:341` | `page === '新任务'` 收窄后 tsc exit 0；同步 spec 与 sweep 条目 |
+| B2-D2 | 删移动端入口与页面 | `mobile-page.tsx`；`page.tsx:363`；`settings-view.tsx:427,521` | 全仓 `mobile-page` 0 命中 |
+| B2-D3 | 改「安排一项自动化」文案 | `desktop-home-content.tsx:60` | 文案为「新建自动化草稿」 |
+| B2-D4 | 站点与自动化页签补内容分支或删控件 | `observed-pages.tsx:492-513,610-667` | 若保留：两个页签渲染文本不同且有断言；若删：控件 0 命中 |
+
+## 八、B3 数据安全底线（P1，发布前必须处理）
+
+目标：用户看到成功回执时，数据真的在磁盘上。
+
+关闭：R-14、R-07。
+
+### 8.1 任务
+
+| 任务号 | 内容 | 文件 | 验收 | 依赖 | 负责 |
+| --- | --- | --- | --- | --- | --- |
+| B3-1 | 两个 store 损坏先隔离再读 | `action-items.ts:127-129`；`matter-projects.ts:66` | 写入损坏 JSON 后读取，目录出现 `.corrupt-*` 文件 | B0 | 后端 |
+| B3-2 | atomic store 形状不符也隔离 | `atomic-json-store.ts:9` | 非数组内容被隔离，不被当成空数组覆盖 | B3-1 | 后端 |
+| B3-3 | 消除同毫秒覆盖 | `atomic-json-store.ts:11` 的 `Date.now` 改 `randomUUID` | 同毫秒连续两次写产生两个不同 tmp 名 | B3-2 | 后端 |
+| B3-4 | 写失败返回结构化错误 | `atomic-json-store.ts:16-33`；`action-items.ts:131-141,196-197` | 对只读路径写入返回 `persistence-unavailable`，不返回 ok | B3-3 | 后端 |
+| B3-5 | UI 显示 `persistence-unavailable` | 会话与工作区写入点 | 故障注入后用户可见失败提示 | B3-4 | 前端 |
+| B3-6 | 写失败注入测试 | 新增 spec | 13 个 store 逐个注入写失败，全部返回非 ok | B3-4 | 测试 |
+| B3-7 | 登录写 refresh token 与 verifiedClaims | `oidc-adapter.ts:203-211`；`token-vault.ts:144-151` | fake IdP：`refreshMaterial().refreshToken` 非空。注意不要写 `iat`，`VaultVerifiedClaims` 无此字段 | B0；需 A-1 为公开 | 后端 |
+| B3-8 | refresh 端到端测试 | 新增 spec | 推进 `now` 越过 exp 后 `ensureFresh()` 返回 `{state:'fresh'}`；禁止注入 refreshMaterial 绕过真实路径 | B3-7 | 测试 |
+
+### 8.2 若 A-1 裁决为受控内测
+
+B3-7 与 B3-8 可延后。但必须在 ADR 里写明两条：
+
+1. 生产账号登录当前不可用，原因是 refresh token 未接线。
+2. 内测身份为本地合成身份，不是生产安全边界。
+
+不得用「未接线但不影响内测」作为不写 ADR 的理由。
+
+## 九、B4 验收仪器切换（P1，必须在 B5 之前）
+
+目标：让门禁测量的面等于发货的面。
+
+关闭：R-05、R-17。为 R-06 的删除提供红绿证明。
+
+### 9.1 任务
+
+| 任务号 | 内容 | 文件 | 验收 | 依赖 | 负责 |
+| --- | --- | --- | --- | --- | --- |
+| B4-1 | frame-policy 探针切到发货文档 | `scripts/sage-frame-policy-window-probe.mjs:72` 改 `serveDesktopDocument` | 断言 `[data-sage-desktop-mounted="true"]`；探针在发货面上红绿各一次 | B0 | 测试 |
+| B4-2 | fixture 探针切到发货文档 | `scripts/sage-fixture-projection-probe.mjs:435` | 删 legacy 选择器断言；改为发货面锚点 | B4-1 | 测试 |
+| B4-3 | sweep 断言 `badPages=[]` | `test/all-pages-sweep.spec.ts:184-185` | 断言形式改为要求 `badPages` 为空且 `emptyPages` 为空 | B0 | 测试 |
+| B4-4 | sweep 每页加特有锚点 | `test/all-pages-sweep.spec.ts`；`test/support/all-pages-sweep-probe.mjs` | 11 个页面各自断言一个页面特有文本 | B4-3 | 测试 |
+| B4-5 | theme token 单一 owner 断言改读发货样式 | `test/theme-tokens.spec.ts:173` 改读 `apps/sage-shell/src/product/app/desktop/styles.ts` | 该项在发货样式被篡改时判红 | B0 | 测试 |
+| B4-6 | 更新 pitfalls-playbook 的 P-65 与 P-66 登记 | `docs/pitfalls-playbook.md:1810-1822` | 登记指向切面后的探针；`gate:pitfalls-playbook` 绿 | B4-2 | 测试 |
+
+### 9.2 顺序纪律
+
+B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
+
+原因：探针当前覆盖 legacy handler。直接删除会让探针崩溃，而不是让探针报告「被测面不存在」。崩溃可以被读成 skip 或环境失败，从而丢失红绿证明。
+
+正确顺序：先让探针断言发货面并红绿一次，再删 legacy 栈，再确认探针仍绿。
+
+## 十、B5 结构性收敛（可跨发版）
+
+目标：让代码量与打包体积匹配实际能力。
+
+关闭：R-06、R-15、R-16。R-18 的文档收敛也在本批次。
+
+### 10.1 阶段 A（发布前可做，低风险）
+
+| 任务号 | 内容 | 文件 | 验收 |
+| --- | --- | --- | --- |
+| B5-A1 | 删 host 的 product 静态 import | `apps/sage-shell/src/host/index.ts:48` 与 `:192`；删 `apps/sage-shell/src/host/assets.ts`；删 `apps/sage-shell/test/assets.spec.ts` | host 启动不再解析 product 渲染链；`pnpm run gate` 绿 |
+| B5-A2 | profile 复制清单删 7 个 product 条目 | `apps/sage-shell/src/profile/layout.ts:29-35` | 新 profile 目录不再含这 7 个文件；`test/layout.spec.ts` 绿 |
+| B5-A3 | 两个探针自建 legacy handler | 同 B4-1、B4-2 | B5-A1 后探针仍可跑 |
+
+禁止：只删 `HOST_LIB_FILES` 而保留 `host/index.ts` 的 import。这会让 host 子进程报 `ERR_MODULE_NOT_FOUND`。
+
+### 10.2 阶段 B（发布后）
+
+| 任务号 | 内容 | 验收 |
+| --- | --- | --- |
+| B5-B1 | 删 23 文件 legacy 渲染栈 | 全仓 `renderSageDocument` 0 命中；`pnpm run build` 绿 |
+| B5-B2 | 删 22 个 doc-only spec 与 `test/support/sage-page.ts` | 测试总数下降量与删除数一致 |
+| B5-B3 | 删 `build-renderer.mjs:61-66` legacy 分支 | 构建产物不含 legacy bundle |
+| B5-B4 | 删 `plans.ts` 重复类型与 4 个 parser | `contract-single-home` 门禁绿；T-04 通过 |
+| B5-B5 | `MatterLinkState` 加 `code` 并删副本 | 事项与工作区错误在 UI 可见原因码 |
+| B5-B6 | 门禁改解析 import | `.tsx` 进扫描面；注释绕过用例判红；补负例 |
+| B5-B7 | `DraftCallerScope` 下沉 | `appservice` 到 `main` 的上行边消失 |
+| B5-B8 | 手册收敛 | 单一权威手册；旧 SHA 改链接 manifest；claim 矩阵建立 |
+
+### 10.3 每次删除的门禁前置
+
+每删一批，先确认三件事：
+
+1. 被删对象的生产请求路径为 0 调用者。
+2. 覆盖它的探针已切到发货面（B4）。
+3. `pnpm run gate` 与 `pnpm run test:packaging-sage` 在删除前后各跑一次。
+
+## 十一、门禁新增清单
+
+新增门禁是本次治理的产出物。只修代码不加门禁，同类缺陷会复发。
+
+| 门禁名 | 检查什么 | 何时判红 | 归属批次 |
+| --- | --- | --- | --- |
+| `sage-release-worktree-clean` | `git status --porcelain=v1 --untracked-files=all -- apps/sage-shell` | 非空。仅在 `gate:strict` 或发布模式启用 | B0 |
+| `sage-release-evidence` | `current-release-manifest.json` 存在，三处 hash 一致，`source.commit` 为 HEAD 祖先 | 缺文件、hash 不等、非祖先、`passed=false` | B1 |
+| `sage-release-artifact-head` | 待发产物 `source.commit` 等于 `git rev-parse HEAD` | 不相等 | B1 |
+| `sage-contract-single-home` | 同名导出类型只在声明位置定义 | 出现第二处定义 | B5-B4 |
+| `sage-import-boundary`（替换现有行匹配） | 解析 import 与 export 语句，覆盖 `.ts` 与 `.tsx` | 出现越界 import | B5-B6 |
+| `sage-ui-control-honesty` | `aria-pressed` 或 `aria-selected` 的 state 必须进入内容派生 | 控件只改高亮不改内容 | B2-D1 |
+| `sage-manual-claim-matrix`（替换现有字符串扫描） | claim 到 UI 到 route 到 handler 逐条可查 | claim 无实现或实现在 UI 不可达 | B5-B8 |
+
+新增门禁的通用要求：
+
+1. 缺输入时判红，不 skip。例外必须在脚本注释里写明理由。
+2. 必须带反向 fixture。只有正向用例的门禁等于没有门禁。
+3. 注册进 `scripts/gate.mjs` 的 `SAGE_CHECK_NAMES`，否则 `gate:list` 看不到它。
+4. 不许加进 `scripts/gates/exemptions.json`。该文件只减不增。
+
+## 十二、风险与回滚
+
+| 风险 | 触发条件 | 预案 |
+| --- | --- | --- |
+| B1-5 签名重跑失败 | SecurityAgent 人工信任中断 | 保留上一份 DMG 与其 manifest，不删旧证据直到新 manifest 入库 |
+| B5 删除导致打包失败 | 删了仍被 profile 复制的文件 | 每次删除前 `pnpm run test:packaging-sage`；失败即回滚该批 |
+| 门禁新增导致存量全红 | 新判据覆盖到历史遗留 | 先登记 exemptions 到期日，不做无限期豁免 |
+| 并发会话同时改同一文件 | 多会话共享工作树 | 开工前核对 branch、status、diff、untracked；被对端收口就停手复核 |
+| 内存压力导致验收误伤 | 16GB 本机重负载 | 先看 JetsamEvent 时间戳再怀疑产品 |
+
+回滚原则：
+
+1. 每个批次一个提交。批次内任务可多提交，但批次边界必须可识别。
+2. 破坏性操作前建备份点。
+3. 不使用 `git reset --hard` 或 `git clean -f` 换取绿灯。
+
+## 十三、时间线（以 A-1 裁决为前提）
+
+### 13.1 若为受控内测
+
+| 天 | 批次 | 产出 |
+| --- | --- | --- |
+| D0（今日） | B0 加 A-1/A-2 裁决 | 冻结 commit；发布类型 ADR |
+| D1 | B1 | 唯一 DMG；manifest 入库；release evidence 门禁绿 |
+| D2 | B2-1 到 B2-5 | 首启发送闭环 |
+| D3 | B2-6 到 B2-12 | 设置页与知识写入诚实化 |
+| D4 | B3-1 到 B3-6 | 存储写失败可见 |
+| D5 | B4 | 仪器切到发货面；sweep 加固 |
+| D6 | 发版判定 | 六条 D1 到 D6 逐条取证 |
+
+### 13.2 若为公开发布
+
+在 13.1 基础上增加：
+
+| 项 | 前置 | 估算 |
+| --- | --- | --- |
+| Developer ID 与公证链 | A-1 裁决、凭据到位 | 2 到 3 天，含苹果侧审核等待 |
+| 更新链与分发面 | 公证完成 | 2 天 |
+| R-07 refresh token 端到端 | 无 | 1 天 |
+| R-04 CI 修复或明确降级 | 无 | 0.5 天 |
+| 版本号策略（当前固定 `0.1.0/1`） | 无 | 0.5 天 |
+
+## 十四、明确不做（本方案范围外）
+
+列出这些是为了防止范围膨胀。要做需另立票据。
+
+1. 不做 `main/index.ts` 的 1600 行结构拆分。没有 AST 级边界验证前，拆分会引入回归。
+2. 不做可访问性全面审计。只做 B4 覆盖的真窗焦点与 zoom 断言。
+3. 不做性能优化。大列表虚拟化、200 条消息流式 profile 留给上线后。
+4. 不做 vendor 内部实现改动。`vendor/dsh-desktop` 与 `vendor/sanbao-prototype` 是 pin 只读参照。
+5. 不做安全渗透测试。只在代码层复核 caller binding 与 fail-closed。
+6. 不做 Qoder 品牌法务分类。需要产品与法务介入。
+7. 不合并两套项目存储。是否有意分离属 U-17，未裁决前不动。
+8. 不追加上线功能。本计划只做收敛与阻塞修复。
+
+## 十五、执行回执表
+
+每完成一个任务，填一行。未填即视为未完成。
+
+| 任务号 | 状态 | 命令输出摘要 | 完成时间 | 执行人 |
+| --- | --- | --- | --- | --- |
+| B0-1 | 已验证（既有提交） | `git ls-files --error-unmatch` 两文件 exit 0；`58d782f6` 含两文件；未重复改源码 | 2026-11-05T00:36:00+08:00 | sage-7a |
+| B0-2 | 已验证（既有提交） | `git status --porcelain=v1 --untracked-files=all -- apps/sage-shell` 空；六文件同属 `58d782f6`，exit 0 | 2026-11-05T00:36:00+08:00 | sage-7a |
+| B0-3 | 进行中 | 八份日报原为 ignored；新增八条精确白名单并暂存；无正文修改；提交后复核空状态 | | sage-7a |
+| B0-4 | 进行中 | 分支 `chore/release-blocking-b0-20261105`；等待 B0 治理提交后记录冻结 SHA | | sage-7a |
+| B0-5 | 未运行 | 冻结点尚未记录；独立 clone 内安装与构建尚未执行 | | sage-7a |
+| B0-G | 进行中 | §十一门禁：strict-only/缺输入/未跟踪负例先红；三份定向测试 47/47，exit 0；`gate:list` 可见；首轮 `gate` 52/53，因 ADR 派生账本遗漏 exit 1；生成器修复后待全量复验 | | sage-7a |
+| B1-1 | 待执行 | | | |
+| B1-2 | 待执行 | | | |
+| B1-3 | 待执行 | | | |
+| B1-4 | 待执行 | | | |
+| B1-5 | 待执行 | | | |
+| B1-6 | 待执行 | | | |
+| B1-7 | 待执行 | | | |
+| B2-1 | 待执行 | | | |
+| B2-2 | 待执行 | | | |
+| B2-3 | 待执行 | | | |
+| B2-4 | 待执行 | | | |
+| B2-5 | 待执行 | | | |
+| B2-6 | 待执行 | | | |
+| B2-7 | 待执行 | | | |
+| B2-8 | 待执行 | | | |
+| B2-9 | 待执行 | | | |
+| B2-10 | 待执行 | | | |
+| B2-11 | 待执行 | | | |
+| B2-12 | 待执行 | | | |
+| B3-1 | 待执行 | | | |
+| B3-2 | 待执行 | | | |
+| B3-3 | 待执行 | | | |
+| B3-4 | 待执行 | | | |
+| B3-5 | 待执行 | | | |
+| B3-6 | 待执行 | | | |
+| B3-7 | 待执行 | | | |
+| B3-8 | 待执行 | | | |
+| B4-1 | 待执行 | | | |
+| B4-2 | 待执行 | | | |
+| B4-3 | 待执行 | | | |
+| B4-4 | 待执行 | | | |
+| B4-5 | 待执行 | | | |
+| B4-6 | 待执行 | | | |
+| B5-A1 | 待执行 | | | |
+| B5-A2 | 待执行 | | | |
+| B5-A3 | 待执行 | | | |
+
+## 十六、一句话
+
+### 本轮 B0 取证记录（2026-11-05）
+
+- 接手源码提交为 `58d782f6e94856157c8f4af00d28c7b23d2b657c`；审查时点仍为 `d6f203e2`。
+- B0 源码不再重做。六文件已在同一既有提交。
+- 本轮反向测试在活动工作树运行。反例的文件写入由既有 `withMutationFixture` 限定在临时 Git 仓，不撤装活动源码。
+- 除明确标明外，以下命令在仓根执行。
+
+| 命令 | 关键输出 | 退出码 | 范围 |
+| --- | --- | --- | --- |
+| `git ls-files --error-unmatch -- apps/sage-shell/src/main/session-channel-fold.ts apps/sage-shell/test/support/paper-tiger-waves-70-to-112.ts` | 两个文件名 | 0 | B0-1 |
+| `git status --porcelain=v1 --untracked-files=all -- apps/sage-shell` | 空输出 | 0 | B0-2 |
+| `git -c core.quotePath=false status --porcelain=v1 --ignored --untracked-files=all -- reports/`（白名单修改前） | 八条 `!! reports/Sage-项目成果总结-*.{html,md}` | 0 | B0-3 原状态，不是通过 |
+| `node --test scripts/gates/gate-result.test.mjs`（strict-only 实现前） | `pass 34`；`fail 1`；`true !== false` | 1 | strict-only 反例 |
+| `node --test --test-reporter=spec scripts/gates/sage-release-worktree-clean.test.mjs`（缺输入保护前） | `pass 1`；`fail 1`；缺 Sage 输入仍返回 true | 1 | 缺输入反例 |
+| `node --test --test-reporter=spec scripts/gate-scope.test.mjs`（注册前） | `pass 3`；`fail 2`；清单缺两项 | 1 | 门禁注册反例 |
+| `node --test --test-reporter=spec scripts/gates/sage-release-worktree-clean.test.mjs scripts/gates/gate-result.test.mjs scripts/gate-scope.test.mjs` | `tests 47`；`pass 47`；`fail 0` | 0 | 定向绿色回归 |
+| `pnpm run gate:list` | `sage-release-worktree-clean`；`sage-release-worktree-clean-selftest` | 0 | 新门禁可见 |
+| `node scripts/test.mjs run test/paper-tiger-census.spec.ts`（在 `apps/sage-shell`） | `Test Files 1 passed (1)`；`Tests 94 passed (94)` | 0 | 既有源码定向回归 |
+| `pnpm run gate`（首轮） | `fail 52/53 项通过`；仅 `ADR-0430：ADR 文件在，账本里没有它` | 1 | 红；不计通过 |
+| `node scripts/gates/adr-agent-records.mjs --write` | `430 篇 ADR，309 篇有决策块，121 篇豁免` | 0 | 从源重建派生账本 |
+| `node scripts/gates/adr-agent-records.mjs` | `PASS`；豁免仍 121 篇 | 0 | 账本一致性 |
+| `pnpm run gate`（账本修复后） | `ok 53/53 项通过`；`checked=1091, skipped=0, failed=0` | 0 | 此轮不含后续复核修正 |
+| `node --test --test-reporter=spec scripts/gates/sage-release-worktree-clean.test.mjs`（复核修正前） | `tests 8`；`pass 6`；`fail 2`；缺参和机器 ignore 均误绿 | 1 | 两个反向用例 |
+| `node --test --test-reporter=spec --test-name-pattern='strict 见证' scripts/gate-scope.test.mjs`（修正前） | `pass 0`；`fail 1`；子进程 `7 !== 0` | 1 | strict 参数漏传反例 |
+| `node --test --test-reporter=spec scripts/gates/sage-release-worktree-clean.test.mjs scripts/gates/gate-result.test.mjs scripts/gate-scope.test.mjs`（复核修正后） | `tests 50`；`pass 50`；`fail 0`；`skipped 0` | 0 | 三项修正绿色回归 |
+| `pnpm run gate`（复核修正后） | `ok 53/53 项通过`；`expected=1091, discovered=1091, checked=1091, skipped=0, failed=0`；`GATE_EXIT=0` | 0 | B0 提交前全量；strict-only 尚未执行 |
+
+- 未运行：独立 clone 的 install/build、`gate:strict`、DMG 打包与验收。
+- B1 未开始。A-2 未锁定。此记录不授予公开发布资格。
+
+**先让「发什么」可验证，再让「看起来能用」变成「真的能用」。** 顺序颠倒时，所有验收都只是在证明工作树，不是在证明出货件。

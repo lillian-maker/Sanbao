@@ -1,0 +1,45 @@
+---
+title: 发布目标裁决与 B0 基线冻结说明
+doc_type: workflow
+module: sage-shell
+topic: public-release-baseline
+status: stable
+created: 2026-11-05
+updated: 2026-11-05
+owner: self
+source: human+ai
+---
+
+# 发布目标裁决与 B0 基线冻结说明
+
+- 决策：[ADR-0430](../../../adr/ADR-0430.md)
+- 执行与验证唯一记录：[发布阻塞治理执行回执](../../../plans/2026-11-05-release-blocking-execution-plan.md#十五执行回执表)
+- 历史审查：[发布就绪审查](../acceptance/2026-11-05-release-readiness-audit.md)
+
+## Problem
+
+审查基线之后，其他提交收口了计划点名的源码。重复提交或回滚会破坏接手基线。八份日报改为 ignored，使普通 `git status -- reports/` 输出为空；这不能证明文件已经入库。普通门禁只验证工作树，不能排除源码未提交或缺失。
+
+## Decision
+
+- 发布类型与候选状态以 ADR-0430 为准。审查保持原审查时点，不回写成新的审查结论。
+- B0-1 与 B0-2 核对既有提交，不重复修改六个源码文件。
+- B0-3 沿用 D69 的报告纳管方式。为八个精确文件增加 `.gitignore` 白名单并入库。正文不改，文件不移动。日报仅保留历史信息，不作为本轮发布验收结果。
+- B0 的新门禁复用 `gate-result` 选择器。`strictOnly` 与现有 `modes` 合取。执行集合与未覆盖集合仍由同一谓词派生。反向 fixture 使用既有 `withMutationFixture`，不改活动源码。
+- B0-5 只在独立 clone 的 `apps/sage-shell` 执行 frozen install 与 build。仓根没有 build 命令。验收记录必须注明 clone 路径、冻结 commit、退出码与构建前后的干净状态。
+- 后续源码或打包实现变化必须重新冻结并验收。记录冻结 SHA 的文档提交不修改构建输入，但不能冒充同一个 HEAD。
+
+## Alternatives considered
+
+- 复用当前 `node_modules` 与 build：不能证明干净 checkout 可重建，不采用。
+- 将 ignored 日报视为完成：仅改变可见性，违反 B0-3，不采用。
+- 归档并重命名八份日报：增加移动和引用迁移，本次沿用既有 reports 纳管决定。
+- 普通 gate 也要求源码干净：阻断正常编辑期反馈，采用 strict-only。
+- 在 B0 修改产品逻辑或内测打包配置：违反批次边界，不采用。
+
+## Consequences
+
+- 本次没有产品接口变更，没有用户数据变更。
+- 本次增加冻结提交前的机械检查，不替代干净构建或 DMG 验收。
+- 日报历史声明未重新审查。后续发布决定只能使用执行计划中的本轮证据。
+- 全部命令结果与未运行项只写执行回执，不在本 Note 复制读数。

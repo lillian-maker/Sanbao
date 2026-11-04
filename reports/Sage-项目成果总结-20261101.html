@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sage 项目成果总结 2026-11-01</title>
+<style>
+  :root {
+    --bg: #ffffff; --fg: #1a1d21; --muted: #5b636b; --card: #f6f8fa;
+    --line: #e2e7ec; --accent: #2f6feb; --ok: #1a7f37; --warn: #9a6700;
+    --chip-bg: #eef3fb; --chip-fg: #2f6feb;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d0d0f; --fg: #e6e8eb; --muted: #9aa3ac; --card: #16181c;
+      --line: #2a2f36; --accent: #6ea8fe; --ok: #4ac26b; --warn: #e3b341;
+      --chip-bg: #1b2333; --chip-fg: #8db4ff;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--fg);
+    font: 16px/1.7 -apple-system, "PingFang SC", "Segoe UI", "Microsoft YaHei", sans-serif;
+    -webkit-font-smoothing: antialiased;
+  }
+  main { max-width: 880px; margin: 0 auto; padding: 48px 24px 96px; }
+  header h1 { font-size: 1.7rem; margin: 0 0 6px; letter-spacing: .2px; }
+  header p { color: var(--muted); margin: 0 0 28px; font-size: .92rem; }
+  h2 {
+    font-size: 1.15rem; margin: 40px 0 14px; padding-top: 14px;
+    border-top: 1px solid var(--line);
+  }
+  h3 { font-size: 1rem; margin: 22px 0 8px; }
+  ul { margin: 8px 0; padding-left: 22px; }
+  li { margin: 6px 0; }
+  code {
+    background: var(--card); border: 1px solid var(--line); border-radius: 5px;
+    padding: 1px 6px; font-size: .86em;
+    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  }
+  table { width: 100%; border-collapse: collapse; margin: 12px 0; font-size: .92rem; }
+  th, td { text-align: left; padding: 9px 12px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: .82rem; text-transform: uppercase; letter-spacing: .4px; }
+  td code { white-space: nowrap; }
+  .chip {
+    display: inline-block; padding: 2px 10px; border-radius: 999px;
+    background: var(--chip-bg); color: var(--chip-fg);
+    font-size: .78rem; font-weight: 600; letter-spacing: .2px;
+  }
+  .ok { color: var(--ok); font-weight: 600; }
+  .warn { color: var(--warn); font-weight: 600; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 18px 20px; margin: 14px 0; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 12px; margin: 16px 0; }
+  .stat { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; }
+  .stat .num { font-size: 1.6rem; font-weight: 700; color: var(--accent); line-height: 1.1; }
+  .stat .lbl { color: var(--muted); font-size: .82rem; margin-top: 4px; }
+  .ev { color: var(--muted); font-size: .82rem; }
+  footer { margin-top: 56px; padding-top: 18px; border-top: 1px solid var(--line); color: var(--muted); font-size: .82rem; }
+</style>
+</head>
+<body>
+<main>
+<header>
+  <h1>Sage 项目成果总结</h1>
+  <p>2026-11-01 · 覆盖窗口 2026-10-31 至 2026-11-01 · 主线 ADR-0429 D5–D19 · <span class="chip">状态：已完成</span></p>
+</header>
+
+<div class="grid">
+  <div class="stat"><div class="num">20</div><div class="lbl">窗口内提交（10-31: 15 · 11-01: 5）</div></div>
+  <div class="stat"><div class="num">3098</div><div class="lbl">单测通过 / 287 文件 / 1 跳过</div></div>
+  <div class="stat"><div class="num">51</div><div class="lbl">Sage BASE 门禁项</div></div>
+  <div class="stat"><div class="num">0</div><div class="lbl">门禁豁免台账（空）</div></div>
+</div>
+
+<h2>1. 核心结论</h2>
+<div class="card">
+<ul>
+  <li>全量单测：287 文件，3098 通过，1 跳过，exit 0。<span class="ok">已验证</span></li>
+  <li>测试读数为现场实跑（2026-11-01 08:25），<strong>禁止沿用旧值</strong>。与笔记 D5 的 284/3088 不同，现场值为准。</li>
+  <li>合规受保护准入路由清零全部 bypass 与 partial。<span class="ok">已验证</span></li>
+  <li><code>UNSUPPORTED_PATHS</code> 已清零。证据：提交 <code>28e09237</code>。</li>
+</ul>
+</div>
+
+<h2>2. 当日关键指标</h2>
+<table>
+  <thead><tr><th>指标</th><th>读数</th><th>证据</th></tr></thead>
+  <tbody>
+    <tr><td>窗口内提交</td><td>20 次</td><td><code>git log --since=2026-10-31 --oneline</code></td></tr>
+    <tr><td>全量单测</td><td>287 文件 / 3098 通过 / 1 跳过</td><td><code>node scripts/test.mjs run</code>，exit 0</td></tr>
+    <tr><td>Sage BASE 门禁</td><td>51 项</td><td><code>node scripts/gate.mjs --scope sage --list</code></td></tr>
+    <tr><td>门禁豁免台账</td><td>空</td><td><code>scripts/gates/exemptions.json = []</code></td></tr>
+    <tr><td>服务矩阵行数</td><td>237 行</td><td><code>docs/specs/2026-09-27-...-state-map.json</code></td></tr>
+    <tr><td>主进程 main TS</td><td>113 文件 / 26757 行</td><td><code>find apps/sage-shell/src/main</code></td></tr>
+    <tr><td>appservice TS</td><td>14 文件 / 9727 行</td><td><code>find apps/sage-shell/src/appservice</code></td></tr>
+    <tr><td>桌面 UI 文件</td><td>54</td><td><code>apps/sage-shell/src/product/app/desktop/</code></td></tr>
+    <tr><td>累计提交（自 09-01）</td><td>1102 次</td><td><code>git log --since=2026-09-01</code></td></tr>
+  </tbody>
+</table>
+
+<h2>3. 质量基线</h2>
+<h3>3.1 现场实跑（2026-11-01 08:25）</h3>
+<ul>
+  <li>单测文件：287 个全部通过。<span class="ok">已验证</span></li>
+  <li>单测断言：3098 通过，1 跳过，0 失败。<span class="ok">已验证</span></li>
+  <li>测试总时长 26.38 秒。前一日报告的 1 失败项已修复。</li>
+</ul>
+<h3>3.2 门禁</h3>
+<ul>
+  <li>门禁清单 51 项；豁免台账为空。</li>
+  <li>quick 门禁实跑 51/51 通过，exit 0（objects 1062 checked / 0 failed）。<span class="ok">已验证</span></li>
+</ul>
+
+<h2>4. 本期核心成果（ADR-0429 D5–D19）</h2>
+<h3>4.1 受保护准入收口</h3>
+<ul>
+  <li>D7 将 5 条 direct-provider-bypass 写路由转正。<span class="ev">证据 <code>af834374</code></span></li>
+  <li>D8 清零 direct-provider-bypass，受保护准入路由达 30 条。<span class="ev">证据 <code>1e57fcad</code></span></li>
+  <li>D15 清零全矩阵 partial 路由。<span class="ev">证据 <code>5139899e</code></span></li>
+  <li>D18 清零 UNSUPPORTED_PATHS。<span class="ev">证据 <code>28e09237</code></span></li>
+</ul>
+<h3>4.2 跨重启原子落盘</h3>
+<ul>
+  <li>D8 落地行动项、项目、计划落盘。<span class="ev">证据 <code>1e57fcad</code></span></li>
+  <li>D10 落地需求更正与事项分组落盘。<span class="ev">证据 <code>2fd75352</code></span></li>
+  <li>D12 落地事项归档与消息编辑版本落盘。<span class="ev">证据 <code>0d4ba7cc</code></span></li>
+  <li>D13 落地产出物、修改稿、引用选择、反馈落盘。<span class="ev">证据 <code>0513992c</code></span></li>
+  <li>D16 落地文件引用落盘。<span class="ev">证据 <code>0db972a9</code></span></li>
+</ul>
+<h3>4.3 端到端功能贯通</h3>
+<ul>
+  <li>D9 打通协作页状态流转与更正回执可视。<span class="ev">证据 <code>1fe3d073</code></span></li>
+  <li>D11 打通问题反馈路由与常规设置开关消费。<span class="ev">证据 <code>dc0607b6</code></span></li>
+  <li>D15 打通从回复分支派生侧聊。<span class="ev">证据 <code>5139899e</code></span></li>
+  <li>D17 打通 Composer 专家身份芯片与扩展四分类写盘。<span class="ev">证据 <code>afab8985</code></span></li>
+  <li>D18 贯通技能选择触发全链路。<span class="ev">证据 <code>28e09237</code></span></li>
+  <li>D19 注入 202 项技能 SOP 与 5 项内置站点模板。<span class="ev">证据 <code>84319437</code></span></li>
+</ul>
+<h3>4.4 主进程行数治理</h3>
+<ul>
+  <li>D6 释放双核心文件行数预算。<span class="ev">证据 <code>a2534c74</code></span></li>
+  <li><code>index.ts</code> 当前 1722 行；<code>app-service.ts</code> 当前 1893 行，均低于 2000 行硬门槛。<span class="ok">已验证</span></li>
+</ul>
+
+<h2>5. 试用授权根因修复（ADR-0429 D1–D3）</h2>
+<ul>
+  <li>D1 打包试用授权改由产物声明 <code>product.trialBuild</code> 授予；环境变量只能否决，不得授予。</li>
+  <li>D2 事项名册分支补建创建入口。原按钮只在空态分支渲染。</li>
+  <li>D3 trial 模板从 52 条扩到 61 条。</li>
+  <li>双击出货件即进入试用模式。<span class="ok">已验证</span></li>
+</ul>
+
+<h2>6. 矩阵与打包读数</h2>
+<ul>
+  <li>服务矩阵 237 行；hostIntegration：verified 37 / not-applicable 200。</li>
+  <li>ui、electronAcceptance、visualAcceptance：各 verified 179。</li>
+  <li>打包产物 <code>packaging-sage/staging/Sage.app</code> 在场。<span class="ok">已验证</span></li>
+  <li>注意：「179/179 Host」与「零阻塞」对外读数不成立，37 份证据 <code>provesCurrentHead=false</code>。<span class="warn">未确认</span></li>
+</ul>
+
+<h2>7. 未覆盖与风险</h2>
+<ul>
+  <li>真实模型回合未跑通：环境无 <code>DEEPSEEK_API_KEY</code>。<span class="warn">未验证</span></li>
+  <li>未重新出 DMG：staging 记录旧 commit。<span class="warn">未验证</span></li>
+  <li>未逐条复核 237 行台账全部条目。<span class="warn">未确认</span></li>
+  <li><code>product.trialBuild</code> 是唯一授予开关，出正式生产包时必须为 <code>false</code>。</li>
+</ul>
+
+<footer>
+  证据：提交 <code>git log --since=2026-10-31</code>（20 条） · 最新 ADR <code>docs/adr/ADR-0429.md</code> ·
+  implemented 笔记 <code>2026-10-31-trial-scope-artifact-declaration-and-second-matter-entry.md</code> ·
+  单测现场输出 2026-11-01 08:25（287 passed / 3098 passed / 1 skipped / exit 0）。
+</footer>
+</main>
+</body>
+</html>

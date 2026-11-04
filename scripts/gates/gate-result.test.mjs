@@ -340,6 +340,18 @@ test('notCovered 里的非字符串与空白项被丢弃，不产生假的未覆
 // 而 `scripts/gate.test.mjs` 那一族 CLI 测试**不在 `pnpm run gate` 的射程内**
 // （2026-09-17 实测：83 个注册项里没有一条跑它）。写在那里的逻辑没有任何门禁测得到。
 
+test('strict-only 检查只在 requireNoSkip 下激活，未覆盖集合仍是补集', () => {
+  const release = { name: 'sage-release-worktree-clean', strictOnly: true }
+  const registry = [{ name: 'always' }, release]
+
+  for (const mode of ['quick', 'full']) {
+    assert.equal(isCheckActive(release, mode), false)
+    assert.deepEqual(computeNotCovered(registry, mode), ['sage-release-worktree-clean'])
+    assert.equal(isCheckActive(release, mode, { requireNoSkip: true }), true)
+    assert.deepEqual(computeNotCovered(registry, mode, { requireNoSkip: true }), [])
+  }
+})
+
 test('computeNotCovered 只取本模式跑不到的项，未声明 modes 的项不算未覆盖', () => {
   const registry = [
     { name: 'always', modes: ['quick', 'full'] },
