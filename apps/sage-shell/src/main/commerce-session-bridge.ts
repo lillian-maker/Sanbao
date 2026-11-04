@@ -11,6 +11,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
+import { appendBoundedJsonArray0600, readJsonArrayWithCorruptBackup } from './atomic-json-store.js'
 import { readExtensionsUserLayer } from './extensions.js'
 import { appendZeroContentAuditLog, persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog } from './qoder-domain-stores.js'
 export { persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog }
@@ -190,28 +191,11 @@ export interface ListingReworkLedgerEntry {
 }
 
 export function readListingReworkLedger(paths: SagePaths): readonly ListingReworkLedgerEntry[] {
-  const filePath = join(paths.root, 'matters', 'listing-rework.json')
-  if (!existsSync(filePath)) return []
-  try {
-    const parsed: unknown = JSON.parse(readFileSync(filePath, 'utf8'))
-    return Array.isArray(parsed) ? (parsed as ListingReworkLedgerEntry[]) : []
-  } catch {
-    try { renameSync(filePath, `${filePath}.corrupt-${String(Date.now())}`) } catch {}
-    return []
-  }
+  return readJsonArrayWithCorruptBackup<ListingReworkLedgerEntry>(join(paths.root, 'matters', 'listing-rework.json'))
 }
 
 function appendListingReworkLedger(paths: SagePaths, entry: ListingReworkLedgerEntry): void {
-  const filePath = join(paths.root, 'matters', 'listing-rework.json')
-  const existing = [...readListingReworkLedger(paths), entry].slice(-500)
-  const tmp = `${filePath}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, JSON.stringify(existing, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, filePath)
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
-  }
+  appendBoundedJsonArray0600<ListingReworkLedgerEntry>(join(paths.root, 'matters', 'listing-rework.json'), entry, 500)
 }
 
 export async function executeGovernedEditDraftWriteback(

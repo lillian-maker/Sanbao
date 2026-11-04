@@ -293,9 +293,9 @@ function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtifactOpen
               <button
                 className="text-button"
                 aria-label={`独立窗口 ${card.name}`}
-                disabled={preview.state !== 'ready'}
+                disabled={preview.state === 'opening'}
                 onClick={() => {
-                  if (preview.state === 'ready' && preview.artifactId !== card.artifactId && onArtifactOpen !== undefined) {
+                  if ((preview.state !== 'ready' || preview.artifactId !== card.artifactId) && onArtifactOpen !== undefined) {
                     void Promise.resolve(onArtifactOpen(card.artifactId)).then(() => { onArtifactWindow?.('open') })
                     return
                   }

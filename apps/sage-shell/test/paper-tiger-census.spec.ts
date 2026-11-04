@@ -1487,4 +1487,45 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const gateSrc = readFileSync(join(repoRoot, 'scripts/gate.mjs'), 'utf8')
     expect(gateSrc).toContain("name: 'sage-manual-storage-claims'")
   })
+
+  it('Wave 121 (AUD-16 Tool Result Table Header Nowrap & AUD-17 Markdown Table Scroll Wrap and Code Copy Button): verifies markdown and table enhancements', () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const mdSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/product/app/markdown.tsx'), 'utf8')
+    expect(mdSrc).toContain('className="md-table-wrap"')
+    expect(mdSrc).toContain('aria-label="复制代码"')
+    expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .md-table-wrap {')
+    expect(SAGE_DESKTOP_CSS).toContain('.sage-desktop .tool-result-table th {')
+  })
+
+  it('Wave 122 (AUD-15 Right-Rail Standalone Window Auto-Open Chain): verifies standalone window button is not locked by preview.state !== ready', () => {
+    const sessionViewSrc = readFileSync(join(desktopDir, 'session-view.tsx'), 'utf8')
+    expect(sessionViewSrc).toContain("disabled={preview.state === 'opening'}")
+    expect(sessionViewSrc).toContain("if ((preview.state !== 'ready' || preview.artifactId !== card.artifactId) && onArtifactOpen !== undefined)")
+  })
+
+  it('Wave 123 (AUD-12 Extension Market Category & Sort Filtering for Plugins and Connectors): verifies category maps for plugins and connectors', () => {
+    const mktSrc = readFileSync(join(desktopDir, 'extensions-market.tsx'), 'utf8')
+    expect(mktSrc).toContain('const PLUGIN_CATEGORY_MAP: Readonly<Record<string, readonly string[]>>')
+    expect(mktSrc).toContain('const CONNECTOR_CATEGORY_MAP: Readonly<Record<string, readonly string[]>>')
+  })
+
+  it('Wave 124 (70th Milestone — AUD-25 ListingReworkLedger Atomic Store Reuse & AUD-31 Cross-Matter Tool Results Isolation): verifies zero cross-matter leakage and shared atomic store', async () => {
+    const repoRoot = join(desktopDir, '../../../../../..')
+    const csbSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/commerce-session-bridge.ts'), 'utf8')
+    expect(csbSrc).toContain('readJsonArrayWithCorruptBackup<ListingReworkLedgerEntry>')
+    expect(csbSrc).toContain('appendBoundedJsonArray0600<ListingReworkLedgerEntry>')
+
+    const tmpDir = await mkdtemp(join(tmpdir(), 'sage-wave124-iso-'))
+    cleanups.push(() => rm(tmpDir, { recursive: true, force: true }))
+    const storeFile = join(tmpDir, 'matters', 'commerce-tool-results.json')
+    const store = createCommerceToolResultsStore(storeFile)
+    store.set('matter-alpha', [{ resultId: 'r-alpha', tool: 'sage.commerce.margin_roas', title: 'Alpha Margin' }])
+    store.set('matter-beta', [{ resultId: 'r-beta', tool: 'sage.commerce.volumetric_shipping', title: 'Beta Shipping' }])
+
+    expect(store.get('matter-alpha')).toHaveLength(1)
+    expect(store.get('matter-alpha')[0]?.resultId).toBe('r-alpha')
+    expect(store.get('matter-beta')).toHaveLength(1)
+    expect(store.get('matter-beta')[0]?.resultId).toBe('r-beta')
+    expect(store.get('matter-gamma')).toEqual([])
+  })
 })

@@ -331,10 +331,25 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   const [enKind, subtitle] = MARKET_HEADINGS[kind]
   const categories = MARKET_CATEGORIES[kind]
   const storeVerified = installedPluginsCount !== null && installedPluginsCount !== undefined
+  const PLUGIN_CATEGORY_MAP: Readonly<Record<string, readonly string[]>> = {
+    办公效率: ['PPT', 'Superpowers'],
+    内容创作: ['PPT'],
+    代码开发: ['Superpowers', 'Context7'],
+    代码评审: ['Superpowers'],
+  }
+  const CONNECTOR_CATEGORY_MAP: Readonly<Record<string, readonly string[]>> = {
+    代码开发: ['GitHub', 'Context7'],
+    内容创作: ['Context7'],
+    办公效率: ['GitHub'],
+  }
   const baseCatalog = kind === '插件'
-    ? PLUGINS_DEFAULT
+    ? (category === '全部' || category === '精选'
+      ? (sort === '最新' ? [...PLUGINS_DEFAULT].reverse() : PLUGINS_DEFAULT)
+      : PLUGINS_DEFAULT.filter(([name]) => (PLUGIN_CATEGORY_MAP[category] ?? []).includes(name)))
     : kind === '连接器'
-      ? CONNECTORS_DEFAULT
+      ? (category === '全部' || category === '精选'
+        ? (sort === '最新' ? [...CONNECTORS_DEFAULT].reverse() : CONNECTORS_DEFAULT)
+        : CONNECTORS_DEFAULT.filter(([name]) => (CONNECTOR_CATEGORY_MAP[category] ?? []).includes(name)))
       : category === '精选'
         ? SKILLS_FEATURED
         : sort === '最新'

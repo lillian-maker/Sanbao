@@ -1248,4 +1248,33 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
   align-items: center;
   gap: 6px;
 }
+
+.sage-desktop .md-table-wrap {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  margin: 8px 0;
+}
+.sage-desktop .md-code-block {
+  position: relative;
+  margin: 8px 0;
+  border: 1px solid var(--sage-border-tertiary);
+  border-radius: 8px;
+  background: var(--sage-raised);
+  overflow: hidden;
+}
+.sage-desktop .md-code-header {
+  display: flex;
+  justify-content: flex-end;
+  padding: 4px 8px;
+  border-bottom: 1px solid var(--sage-divider-hairline);
+}
+.sage-desktop .md-code-block pre {
+  margin: 0;
+  padding: 10px 12px;
+  overflow-x: auto;
+}
+.sage-desktop .tool-result-table th {
+  white-space: nowrap;
+}
 `
