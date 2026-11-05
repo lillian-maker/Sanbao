@@ -65,7 +65,7 @@ interface SessionsProvider {
 }
 /** The base's workspace-file service: positional methods, scope first (ADR-0207). */
 interface SessionControllerProvider {
-  create(input: { readonly cwd: string }): unknown
+  create(input: { readonly cwd: string, readonly agentPreset?: string }): unknown
   cancel(input: { readonly sessionId: string }, signal: AbortSignal): unknown
   updateQueue(input: { readonly sessionId: string, readonly itemId: string, readonly action: { readonly kind: 'remove' } | { readonly kind: 'edit', readonly content: readonly { readonly type: 'text', readonly text: string }[] } }): unknown
   prompt(input: {
@@ -317,6 +317,12 @@ function classifyProviderFailure(error: unknown): string {
     // Ticket 024: no completed turn to fork from (or the anchor sits in an unfinished one).
     case 'session/fork-unavailable':
       return 'bridge-fork-unavailable'
+    case 'agent-preset/not-found':
+      return 'bridge-agent-preset-unknown'
+    case 'agent-preset/invalid':
+      return 'bridge-agent-preset-unmountable'
+    case 'agent-preset/conflict':
+      return 'bridge-agent-preset-conflict'
     default:
       return 'bridge-provider-failed'
   }
@@ -811,14 +817,28 @@ export async function resolveBridgeCall(ctx: BridgeContext, endpoint: string, pa
   }
 
   if (endpoint === 'session/create') {
-    const record = readWorkspaceRequest(payload, ['cwd'])
+    const hasPreset = Object.hasOwn(payload[0] ?? {}, 'agentPreset')
+    const record = readWorkspaceRequest(payload, hasPreset ? ['cwd', 'agentPreset'] : ['cwd'])
     if (record === undefined) return { ok: false, code: 'bridge-payload-invalid' }
     if (!isAdoptablePath(record.cwd)) return { ok: false, code: 'bridge-path-invalid' }
+    let agentPreset: string | undefined
+    if (hasPreset) {
+      if (!isWorkspaceRef(record.agentPreset)) return { ok: false, code: 'bridge-agent-preset-invalid' }
+      const rawPreset = record.agentPreset as string
+      if (/^mgt-/iu.test(rawPreset)) return { ok: false, code: 'bridge-agent-preset-not-session-allowed' }
+      if (!/^(?:standard|agt-(?:00[1-9]|0[1-4][0-9]|050))$/u.test(rawPreset)) {
+        return { ok: false, code: 'bridge-agent-preset-unknown' }
+      }
+      agentPreset = rawPreset
+    }
     const sessions = ctx.get('sessionController') as Partial<SessionControllerProvider> | undefined
     if (typeof sessions?.create !== 'function') return { ok: false, code: 'bridge-provider-unavailable' }
     let created: unknown
     try {
-      created = await sessions.create({ cwd: record.cwd as string })
+      created = await sessions.create({
+        cwd: record.cwd as string,
+        ...(agentPreset === undefined ? {} : { agentPreset }),
+      })
     } catch (error) {
       return { ok: false, code: classifyProviderFailure(error) }
     }

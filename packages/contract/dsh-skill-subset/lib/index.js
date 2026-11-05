@@ -51,7 +51,9 @@ const name = "dsh-skill-subset";
 const inject = ["skills"];
 
 const NAME_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-const SKILLS_DIR = join(homedir(), ".dsh", "skills");
+export function defaultSkillsDir() {
+  return process.env.DSH_HOME ? join(process.env.DSH_HOME, "skills") : join(homedir(), ".dsh", "skills");
+}
 
 /**
  * 遮蔽注册的 `source` 兜底值：该技能的原始来源不可解析时，至少如实说明
@@ -117,10 +119,11 @@ export function apply(ctx, config = {}) {
   const positiveSource = config.positiveSource === "none" ? "none" : "dir";
   // I3 严格语义（默认 false = 现状：子集内全部可调用；true = 尊重文件开关）
   const respectFileFlags = config.respectFileFlags === true;
-  const skillsDir = typeof config.skillsDir === "string" && config.skillsDir !== "" ? config.skillsDir : SKILLS_DIR;
+  const defDir = defaultSkillsDir();
+  const skillsDir = typeof config.skillsDir === "string" && config.skillsDir !== "" ? config.skillsDir : defDir;
   // 正向注册的来源标签与官方 filesystem provider 对同一目录的叫法保持一致：
   // 默认根 ~/.dsh/skills 是 "user-dsh"，自定义根是 "custom"。
-  const dirSource = skillsDir === SKILLS_DIR ? "user-dsh" : "custom";
+  const dirSource = skillsDir === defDir ? "user-dsh" : "custom";
   const invalid = list.filter((n) => typeof n !== "string" || !NAME_PATTERN.test(n));
   if (invalid.length > 0) throw new Error(`dsh-skill-subset: invalid skill names in config: ${invalid.join(", ")}`);
   ctx.effect(async () => {

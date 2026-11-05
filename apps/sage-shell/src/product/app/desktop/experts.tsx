@@ -11,7 +11,7 @@ export interface ExpertsPageProps {
   /** Option B: clicking 对话 on an expert card or profile view pre-fills the composer draft and
    *  navigates to 新任务, reusing the real session send flow. When omitted (e.g. isolated unit
    *  mounts), the control stays disabled and references #expert-catalogue-note. */
-  readonly onStartChat?: (expert: ExpertRecord, promptText: string) => void
+  readonly onStartChat?: (expert: ExpertRecord, promptText: string, agentPreset?: string) => void
   readonly onStartDeliverableWorkflow?: (expert: ExpertRecord, workflow: ExpertDeliverableWorkflow) => void
 }
 
@@ -110,7 +110,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: Experts
             aria-label={`与 ${selectedExpert.alias} 对话`}
             aria-describedby="expert-catalogue-note"
             disabled={onStartChat === undefined}
-            onClick={() => onStartChat?.(selectedExpert, promptText)}>
+            onClick={() => onStartChat?.(selectedExpert, promptText, selectedExpert.roleKind === 'AGT' ? EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId : undefined)}>
             <Icon name="chat" size={17} />对话
           </button>
         </section>
@@ -123,7 +123,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: Experts
                 <div className="sg-divider" />
                 <h2>岗位 Preset 与专属垂类技能包（{EXPERT_PRESET_BUNDLES[selectedExpert.id]!.presetId}）</h2>
                 <div className="sg-traits" aria-label="专属技能包">
-                  {EXPERT_PRESET_BUNDLES[selectedExpert.id]!.coreSkills.map((sk) => <button key={sk} type="button" className="sg-tag text-button" aria-label={`选用专家技能 ${sk}`} disabled={onStartChat === undefined} onClick={() => onStartChat?.(selectedExpert, `[/skill:${sk}] ${promptText}`)}>{sk}</button>)}
+                  {EXPERT_PRESET_BUNDLES[selectedExpert.id]!.coreSkills.map((sk) => <button key={sk} type="button" className="sg-tag text-button" aria-label={`选用专家技能 ${sk}`} disabled={onStartChat === undefined} onClick={() => onStartChat?.(selectedExpert, `[/skill:${sk}] ${promptText}`, selectedExpert.roleKind === 'AGT' ? EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId : undefined)}>{sk}</button>)}
                 </div>
               </>
               : null}
@@ -144,7 +144,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: Experts
             <button type="button" className="sg-button"
               aria-label={`填入 ${selectedExpert.alias} 交办示例并对话`}
               disabled={onStartChat === undefined}
-              onClick={() => onStartChat?.(selectedExpert, promptText)}>
+              onClick={() => onStartChat?.(selectedExpert, promptText, selectedExpert.roleKind === 'AGT' ? EXPERT_PRESET_BUNDLES[selectedExpert.id]?.presetId : undefined)}>
               <Icon name="chat" size={17} />对话
             </button>
             {(() => {
@@ -264,7 +264,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: Experts
                 disabled={onStartChat === undefined}
                 aria-label={`与 ${expert.alias} 对话`}
                 aria-describedby="expert-catalogue-note"
-                onClick={() => onStartChat?.(expert, buildExpertAssignmentPrompt(expert))}>
+                onClick={() => onStartChat?.(expert, buildExpertAssignmentPrompt(expert), expert.roleKind === 'AGT' ? EXPERT_PRESET_BUNDLES[expert.id]?.presetId : undefined)}>
                 <Icon name="chat" size={17} />对话
               </button>
             </div>

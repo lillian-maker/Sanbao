@@ -139,5 +139,13 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     expect(onStartChat).toHaveBeenCalledTimes(1)
     expect(onStartChat.mock.calls[0]?.[0]?.alias).toBe('天時')
     expect(onStartChat.mock.calls[0]?.[1]).toContain('首席执行官 CEO（天時）')
+    expect(onStartChat.mock.calls[0]?.[2]).toBeUndefined()
+
+    const agtChatBtn = button(wiredContainer, '与 衡远 对话')
+    click(agtChatBtn)
+    expect(onStartChat).toHaveBeenCalledTimes(2)
+    expect(onStartChat.mock.calls[1]?.[0]?.id).toBe('AGT-001')
+    expect(onStartChat.mock.calls[1]?.[1]).toContain('[agt-001]')
+    expect(onStartChat.mock.calls[1]?.[2]).toBe('agt-001')
   })
 })

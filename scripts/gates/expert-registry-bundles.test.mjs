@@ -87,3 +87,18 @@ test('CR-SB-003: rejects hand-edited expert-skill-bundles.ts that diverges from 
     rmSync(tmp, { recursive: true, force: true })
   }
 })
+
+test('Track B: AGT-005 conflict-of-interest-check add-on is mounted and bundled, and 5 pilot skills pass contract', () => {
+  const skillMap = JSON.parse(readFileSync(join(repoRoot, 'scripts/role-presets/skill-map.json'), 'utf8'))
+  const ra = JSON.parse(
+    readFileSync(join(repoRoot, 'packages/capabilities/dsh-overseas-skills/manifest/role-assignments.json'), 'utf8'),
+  )
+  const mount = ra.skills['conflict-of-interest-check']?.roles?.find((r) => r.id === 'AGT-005')
+  assert.equal(mount?.source, 'add-on')
+  assert.ok(mount?.approved_by)
+  assert.ok(mount?.note)
+  const built = buildSkillBundlesFromInputs(skillMap, ra)
+  assert.deepEqual(built.violations, [])
+  assert.ok(built.bundles['AGT-005'].coreSkills.includes('conflict-of-interest-check'))
+  assert.equal(built.stats.totalAgtSkillRefs, 300)
+})

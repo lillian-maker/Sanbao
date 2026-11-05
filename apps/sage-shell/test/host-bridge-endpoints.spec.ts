@@ -1436,3 +1436,71 @@ describe('the session fork endpoint (ticket 024)', () => {
     }])
   })
 })
+
+describe('CR-SB-002 session/create agentPreset binding', () => {
+  it('forwards valid AGT agentPreset (agt-001 / agt-008 / agt-005 / agt-045) to sessions.create and refuses MGT or unknown presets with named codes', async () => {
+    const seen: unknown[] = []
+    const ctx = {
+      get: (name: string) =>
+        name === 'sessionController'
+          ? {
+              create: async (input: { readonly cwd: string, readonly agentPreset?: string }) => {
+                seen.push(input)
+                return { sessionId: 'session-agt-1', ...(input.agentPreset ? { agentPreset: input.agentPreset } : {}) }
+              },
+            }
+          : undefined,
+    }
+
+    for (const preset of ['agt-001', 'agt-008', 'agt-005', 'agt-045']) {
+      const res = await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: preset }])
+      expect(res).toEqual({ ok: true, result: { sessionId: 'session-agt-1', agentPreset: preset } })
+    }
+    expect(seen).toHaveLength(4)
+    expect(seen[0]).toEqual({ cwd: '/workspace/matter-1', agentPreset: 'agt-001' })
+
+    // Without agentPreset: backward-compatible
+    expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1' }])).toEqual({
+      ok: true,
+      result: { sessionId: 'session-agt-1' },
+    })
+
+    // MGT seats (session_allowed=false) -> named refusal
+    expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: 'mgt-001' }])).toEqual({
+      ok: false,
+      code: 'bridge-agent-preset-not-session-allowed',
+    })
+
+    // Unknown preset -> named refusal, never silently falls back to standard
+    expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: 'agt-999' }])).toEqual({
+      ok: false,
+      code: 'bridge-agent-preset-unknown',
+    })
+
+    // Invalid ref shape -> named refusal
+    expect(await resolveBridgeCall(ctx, 'session/create', [{ cwd: '/workspace/matter-1', agentPreset: '' }])).toEqual({
+      ok: false,
+      code: 'bridge-agent-preset-invalid',
+    })
+
+    // Remote provider error mapping
+    const remoteErrCtx = (code: string) => ({
+      get: (name: string) =>
+        name === 'sessionController'
+          ? {
+              create: async () => {
+                throw Object.assign(new Error(code), { isDSHRemoteError: true, code })
+              },
+            }
+          : undefined,
+    })
+    expect(await resolveBridgeCall(remoteErrCtx('agent-preset/not-found'), 'session/create', [{ cwd: '/w', agentPreset: 'agt-001' }])).toEqual({
+      ok: false,
+      code: 'bridge-agent-preset-unknown',
+    })
+    expect(await resolveBridgeCall(remoteErrCtx('agent-preset/invalid'), 'session/create', [{ cwd: '/w', agentPreset: 'agt-001' }])).toEqual({
+      ok: false,
+      code: 'bridge-agent-preset-unmountable',
+    })
+  })
+})

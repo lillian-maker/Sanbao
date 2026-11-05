@@ -55,7 +55,8 @@ export const EXPERT_PRESET_BUNDLES: Readonly<Record<string, { readonly presetId:
       "p2s-compliance-ml-risk-scoring",
       "p2s-tag-fairness-bias-audit",
       "p2s-explainable-review-adjudication",
-      "p2s-decision-audit-trail-ontology"
+      "p2s-decision-audit-trail-ontology",
+      "conflict-of-interest-check"
     ]
   },
   "AGT-006": {

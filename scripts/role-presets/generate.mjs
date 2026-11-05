@@ -60,6 +60,16 @@ import { judgeSourceFreshness, readRecordedSnapshot } from './source-freshness.m
 
 import { unmanagedRowBlocks, reinstateRows } from './unmanaged-rows.mjs'
 import { appNodeModules } from '../lib/app-resources.mjs'
+import {
+  STANDARD_PATCH_020,
+  SOURCE_DSH_VERSION_020,
+  extractStandardPlugins,
+  rowBlockRange as indentAwareRowBlockRange,
+  renderPluginRows,
+  renderDeclaration,
+  parseDeclaration,
+  renderBundleManifest,
+} from './emitter.mjs'
 const HERE = dirname(fileURLToPath(import.meta.url))
 const MATERIAL_ROOT = process.env.ROLE_MATERIAL_ROOT || '/Users/lute/project/AI组织变革'
 const DOCS = join(MATERIAL_ROOT, 'docs')
@@ -111,9 +121,9 @@ const AVATAR_MANIFEST = join(HERE, '..', '..', 'brand', 'avatars', 'manifest.jso
 const AVATAR_CARD_SIZE = '128'
 const STANDARD_COMPOSITION =
   process.env.ROLE_STANDARD_COMPOSITION ||
-  join(appNodeModules() ?? '', '@deepseek-ai/dsh-agent-presets/presets/standard/agent.cordis.yml')
+  join(appNodeModules() ?? '', '@deepseek-ai/dsh-web-app/presets/standard.patch.yml')
 const SNAPSHOT_DATE = '2026-09-11'
-const SOURCE_DSH_VERSION = '2.0.5'
+const SOURCE_DSH_VERSION = SOURCE_DSH_VERSION_020
 const DRY_RUN = process.argv.includes('--dry-run')
 const CHECK = process.argv.includes('--check')
 
@@ -456,10 +466,7 @@ function yamlLiteralBlock(text, indent) {
 
 /** 从 shipped standard 组合里取出「一个顶层行块」的起止行号（含其上方紧邻的注释与空行留给调用方）。 */
 function rowBlockRange(lines, id) {
-  const start = lines.findIndex((l) => l === `- id: ${id}`)
-  if (start < 0) throw new Error(`standard 组合里找不到行: ${id}`)
-  let end = start + 1
-  while (end < lines.length && !lines[end].startsWith('- id: ')) end++
+  const [start, end] = indentAwareRowBlockRange(lines, id)
   return [start, end]
 }
 
@@ -516,8 +523,19 @@ function renderProductRows(presetId) {
  * 组装 agent.cordis.yml：以 shipped standard 为基座（D5 决策），
  * 替换 persona 行块为岗位 persona，并在 skills 段追加 dsh-skill-subset 行与产品行。
  */
+function loadStandardPluginsText() {
+  if (STANDARD_COMPOSITION && existsSync(STANDARD_COMPOSITION)) {
+    const rawText = readFileSync(STANDARD_COMPOSITION, 'utf8')
+    if (/^\s*-\s*insert:/m.test(rawText)) {
+      return extractStandardPlugins(rawText)
+    }
+    return rawText
+  }
+  return extractStandardPlugins(STANDARD_PATCH_020)
+}
+
 function renderComposition(personaText, skills, presetId) {
-  const std = readFileSync(STANDARD_COMPOSITION, 'utf8')
+  const std = loadStandardPluginsText()
   const lines = std.split('\n')
 
   const [pStart, pEnd] = rowBlockRange(lines, 'persona')
@@ -1142,6 +1160,10 @@ function main() {
   // 技能供给：材料的中文业务技能名 → 现有技能库英文 id（skill-map.json，人工语义映射），
   // 外加该岗位参与的**共享** Playbook 技能 pb-00X（8 份手册装成全局技能，不逐 preset 复制）。
   const skillMap = JSON.parse(readFileSync(SKILL_MAP_PATH, 'utf8')).skills
+  const ROLE_ASSIGNMENTS_PATH = join(HERE, '..', '..', 'packages', 'capabilities', 'dsh-overseas-skills', 'manifest', 'role-assignments.json')
+  const roleAssignmentsSkills = existsSync(ROLE_ASSIGNMENTS_PATH)
+    ? (JSON.parse(readFileSync(ROLE_ASSIGNMENTS_PATH, 'utf8')).skills ?? {})
+    : {}
   const installedSkills = new Set(
     readdirSync(SKILLS_ROOT, { withFileTypes: true })
       .filter((e) => e.isDirectory())
@@ -1176,6 +1198,11 @@ function main() {
     })
     const ids = new Set()
     for (const d of mapping) for (const s of d.supply) ids.add(s)
+    for (const [skillId, rec] of Object.entries(roleAssignmentsSkills)) {
+      for (const r of rec?.roles ?? []) {
+        if (r?.id === role.id && r?.source === 'add-on') ids.add(skillId)
+      }
+    }
     for (const pb of playbookIds) ids.add(pb.toLowerCase())
     for (const id of ids) if (!installedSkills.has(id)) danglingRefs.add(`${role.id} → ${id}`)
     // 只有在生成的这一行尊重文件开关时，「白名单是否生效」才需要逐张核对；
@@ -1827,13 +1854,29 @@ function main() {
   // 只有全部岗位（AGT + MGT）完成内存构建后才进入派生输出写盘阶段。
   for (const { dir, dirId, presetYml, manifest, composition, t0List } of pendingWrites) {
     mkdirSync(dir, { recursive: true })
-    for (const stale of ['preset.yml', 'manifest.json', 'agent.cordis.yml']) {
+    for (const stale of ['preset.yml', 'manifest.json', 'agent.cordis.yml', 'cordis.patch.yml', 'package.json']) {
       const p = join(dir, stale)
       if (existsSync(p)) rmSync(p)
     }
     writeFileSync(join(dir, 'preset.yml'), presetYml, 'utf8')
     writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8')
     writeFileSync(join(dir, 'agent.cordis.yml'), composition, 'utf8')
+    if (dirId.startsWith('agt-')) {
+      const decl = renderDeclaration({
+        presetId: dirId,
+        name: manifest.name,
+        description: manifest.description,
+        order: manifest.x_lute?.order ?? 1000,
+        pluginsText: composition,
+      })
+      parseDeclaration(decl, dirId)
+      writeFileSync(join(dir, 'cordis.patch.yml'), decl, 'utf8')
+      writeFileSync(
+        join(dir, 'package.json'),
+        renderBundleManifest({ presetId: dirId, version: manifest.role_assets?.preset_blueprint?.version ?? '0.2.0', name: manifest.name }),
+        'utf8',
+      )
+    }
     written++
     // 写盘之后**按真实字节**核对 T0 是否真的落进了这一行，而不是相信上面的意图。
     // 「写了但从没跑到」这一类缺陷只有在读回落盘产物时才拦得住（P-17）。

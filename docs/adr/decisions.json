@@ -15782,6 +15782,51 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0432",
+      "title": "ADR-0432 · 0.2.0-rc.2 Preset 声明行发射器、只读工具层强制下沉、会话 agentPreset 绑定与四席试点技能闭合（CR-SB-001 / CR-SB-002 / CR-SB-005 / Track B）",
+      "status": "accepted（2026-11-06）",
+      "date": "2026-11-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "新增 scripts/role-presets/emitter.mjs 并升级 generate.mjs、app-resources.mjs 与 dsh-skill-subset：基于 0.2.0-rc.2 standard.patch.yml 发射 @deepseek-ai/dsh-agent-preset 声明行，支持缩进感知 rowBlockRange、探测 Sage.app 与 DSH_HOME。",
+          "constraints": [
+            "SOURCE_DSH_VERSION equals 0.2.0-rc.2",
+            "indentation-aware rowBlockRange",
+            "persona uses config.prefix and no dsh-workflow-worker-thread",
+            "MGT and legacy dsh.role.* rejected in 0.2.0 declarations"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在 emitter.mjs 实现只读 preset 插件裁剪、sandbox-policy: read-only 注入与 evaluateReadonlyToolExecution 策略核，通过 9 类负向测试与正向控制。",
+          "constraints": [
+            "dangerous tool rows stripped in readonlyMode",
+            "sandbox-policy mode equals read-only",
+            "9 negative test categories fail-closed"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 bridge-endpoints.ts、session-channel.ts 与 experts.tsx 接通 session/create 的 agentPreset 参数透传，具名拒绝 mgt-*（bridge-agent-preset-not-session-allowed）与未知 preset（bridge-agent-preset-unknown）。",
+          "constraints": [
+            "session/create accepts optional agentPreset",
+            "mgt-* refused with bridge-agent-preset-not-session-allowed",
+            "unknown preset refused without silent standard fallback"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "恢复 4 个试点定版技能并编写 conflict-of-interest-check 落盘至 staging/intake/ 与 pilot-skills/，经 role-assignments.json source=add-on 挂载至 AGT-005 并更新 expert-skill-bundles.ts（AGT refs 300）。",
+          "constraints": [
+            "5 pilot skills pass intake-lint with disable-model-invocation true",
+            "conflict-of-interest-check mounted to AGT-005 via source=add-on",
+            "expert-skill-bundles AGT refs equals 300"
+          ]
+        }
+      ]
     }
   ]
 }

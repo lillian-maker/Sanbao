@@ -454,7 +454,8 @@ export const ROLE_ASSIGNMENTS = {
   "shopify-store-ops": { roles: [{"id":"AGT-023","source":"skill-map"},{"id":"AGT-024","source":"skill-map"}], noRoleKind: null },
   "weighted-scoring": { roles: [], noRoleKind: "OUT_OF_SCOPE" },
   "write-spec": { roles: [{"id":"AGT-009","source":"skill-map"},{"id":"AGT-012","source":"skill-map"},{"id":"AGT-013","source":"skill-map"}], noRoleKind: null },
+  "conflict-of-interest-check": { roles: [{"id":"AGT-005","source":"add-on"}], noRoleKind: null },
 };
 
 /** 覆盖面计数，供页面页脚与验收脚本回溯（数字由 manifest 决定，不在这里重算）。 */
-export const ROLE_ASSIGNMENT_META = {"skills": 443, "withRoles": 250, "withoutRoles": 193, "roleIdsWithSupply": 50};
+export const ROLE_ASSIGNMENT_META = {"skills": 444, "withRoles": 251, "withoutRoles": 193, "roleIdsWithSupply": 50};

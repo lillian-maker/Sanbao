@@ -1,13 +1,13 @@
 {
   "_meta": {
-    "purpose": "出海技能（223）+ AI全栈（77）+ 论文方法卡（143）→ 《AI组织变革》50 岗位的归位判定（共 443 条）；页面「出海技能」四层下钻与专家核心技能包的数据源。",
+    "purpose": "出海技能（223）+ AI全栈（77）+ 论文方法卡（143）+ 目录外自建（1）→ 《AI组织变革》50 岗位的归位判定（共 444 条）；页面「出海技能」四层下钻与专家核心技能包的数据源。",
     "vocabulary": "岗位/责任名取自材料 docs/05-agents/role-catalog.json 与 docs/04-organization/organization-graph.json（151 条责任名，一名唯一属一岗）。",
     "relation_to_skill_map": "与 scripts/role-presets/skill-map.json 的关系：该文件是**接线**（责任名→技能供给，喂 50 个 preset）；本文件是**归位**（技能→岗位，喂页面）。source=skill-map 的条目即从前者继承。",
     "generated": "2026-11-05 CR-SB-003 从 skill-map.json 重建 source=skill-map（251/251 supply 对齐，158 条非 supply 陈旧挂载转入 dropped）+ validate_assignments.py J1–J6 校验"
   },
   "coverage": {
-    "skills": 443,
-    "with_roles": 250,
+    "skills": 444,
+    "with_roles": 251,
     "without_roles": 193,
     "role_ids_with_supply": 50
   },
@@ -1399,7 +1399,7 @@
             "from_skill": "UPC/GTIN Barcodes",
             "from_role": "账号商品映射"
           },
-          "note": "多渠道库存单一事实源，主责在 AGT-045 主数据与 AGT-016 供需协调，库存分层为边缘承接。本技能共挂 3 岗，故全部不标 high。"
+          "note": "此技能覆盖库存维度的对象映射，不覆盖账号—商品—站点的完整关系"
         }
       ],
       "no_role_kind": null,
@@ -8198,6 +8198,27 @@
           "evidence": {
             "from_skill": "研发计划能力支持",
             "from_role": "研发计划"
+          }
+        }
+      ],
+      "no_role_kind": null,
+      "no_role_reason": null
+    },
+    "conflict-of-interest-check": {
+      "catalog": "overseas",
+      "scenario": "b-product",
+      "sub": "b4-compliance",
+      "roles": [
+        {
+          "id": "AGT-005",
+          "responsibility": "利益冲突检查",
+          "source": "add-on",
+          "approved_by": "Pray (AGT-005 Owner)",
+          "note": "skill-map「利益冲突检查」为 gap（supply 为空），无既有供给；本技能为自建 native 治理技能，仅服务 AGT-005 独立复核前置校验，不进入其他席位。",
+          "confidence": "medium",
+          "evidence": {
+            "from_skill": "proposer = reviewer",
+            "from_role": "利益冲突检查"
           }
         }
       ],

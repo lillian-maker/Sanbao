@@ -59,6 +59,11 @@ function bridgeThrowCode(error: unknown): string | undefined {
 }
 
 export const PROVABLY_NOT_SENT_BRIDGE_CODES = new Set([
+  'bridge-agent-preset-invalid',
+  'bridge-agent-preset-not-session-allowed',
+  'bridge-agent-preset-unknown',
+  'bridge-agent-preset-unmountable',
+  'bridge-agent-preset-conflict',
   'bridge-host-not-ready',
   'bridge-endpoint-unsupported',
   'bridge-stream-requires-consumer',
@@ -346,6 +351,7 @@ export interface SessionChannel {
     /** Ticket 036: a caller-minted stable identity (the resend of one edit version). The base
      *  dedupes by `source.rpcId`, so the same identity can never be dispatched twice. */
     readonly requestId?: string
+    readonly agentPreset?: string
   }) => Promise<SessionSendOutcome>
   readonly read: (input: { readonly matterRef: string }) => Promise<SessionChannelStatus>
   /** ADR-0314 (M05): the last read's non-write tool results AS the typed tool-results kernel
@@ -366,10 +372,10 @@ export interface SessionChannel {
   /** Ticket 006: stop — cancel the active turn, keep everything else in Sage's pending list. */
   readonly stop: (input: { readonly matterRef: string }) => Promise<SessionControlOutcome>
   /** Ticket 006: resume — dispatch pending inputs in order; the only path that re-enables sending. */
-  readonly resume: (input: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<SessionControlOutcome>
+  readonly resume: (input: { readonly matterRef: string, readonly workspaceRoot: string, readonly agentPreset?: string }) => Promise<SessionControlOutcome>
   /** Ticket 014: the explicit act that binds (or creates) this matter's session — shared by send,
    *  resume, and attachment upload so the receipt's session is the one a send will use. */
-  readonly ensureSession: (matterRef: string, workspaceRoot: string) => Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }>
+  readonly ensureSession: (matterRef: string, workspaceRoot: string, agentPreset?: string) => Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }>
   /** Ticket 036: this matter's most recently read transcript rows (echo + history). Synchronous
    *  on purpose: the edit store resolves a message's original text from what the log last said,
    *  never from a client-supplied claim. Empty until the first read. */
@@ -454,10 +460,10 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
    * interleave and needs nothing here.
    */
   const creating = new Map<string, Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }>>()
-  const ensureSession = async (matterRef: string, workspaceRoot: string): Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }> => {
+  const ensureSession = async (matterRef: string, workspaceRoot: string, agentPreset?: string): Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }> => {
     const inFlight = creating.get(matterRef)
     if (inFlight !== undefined) return inFlight
-    const attempt = ensureSessionOnce(matterRef, workspaceRoot)
+    const attempt = ensureSessionOnce(matterRef, workspaceRoot, agentPreset)
     creating.set(matterRef, attempt)
     try {
       return await attempt
@@ -465,7 +471,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       creating.delete(matterRef)
     }
   }
-  const ensureSessionOnce = async (matterRef: string, workspaceRoot: string): Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }> => {
+  const ensureSessionOnce = async (matterRef: string, workspaceRoot: string, agentPreset?: string): Promise<{ readonly ok: true, readonly sessionId: string } | { readonly ok: false, readonly code: string }> => {
     // A session the Host already created for this matter is reused, not re-created. Retrying the
     // binding write is the only remaining step, and it is idempotent.
     const known = unrecordedSessionIds.get(matterRef)
@@ -488,7 +494,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
     const bound = read.bindings[matterRef]
     if (bound !== undefined) return { ok: true, sessionId: bound }
     // "Create or idempotently adopt one ordinary Session": the base owns session identity.
-    const answer = asAnswer(await callBridge('session/create', [{ cwd: workspaceRoot }]))
+    const answer = asAnswer(await callBridge('session/create', [{ cwd: workspaceRoot, ...(agentPreset === undefined ? {} : { agentPreset }) }]))
     if (!answer.ok) return { ok: false, code: answer.code }
     const sessionId = isRecord(answer.result) && typeof answer.result.sessionId === 'string' && answer.result.sessionId !== ''
       ? answer.result.sessionId
@@ -542,7 +548,8 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
           return { state: 'deferred', itemId: item.itemId }
         }
       }
-      const session = await ensureSession(input.matterRef, input.workspaceRoot)
+      const inferredPreset = input.agentPreset ?? input.text.match(/推荐挂载专属技能包 \[([a-z0-9-]+)\]/iu)?.[1]
+      const session = await ensureSession(input.matterRef, input.workspaceRoot, inferredPreset)
       if (!session.ok) {
         return session.code === 'session-binding-outcome-unknown'
           ? { state: 'unknown', code: 'session-binding-outcome-unknown' }
@@ -941,7 +948,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
       // it (unlike a read, which must not).
       let target = sessionId
       if (target === undefined) {
-        const created = await ensureSession(input.matterRef, input.workspaceRoot)
+        const created = await ensureSession(input.matterRef, input.workspaceRoot, input.agentPreset)
         if (!created.ok) return { state: 'refused', code: created.code, paused: true, drained: [], consumed: [], dispatched: [] }
         target = created.sessionId
       }

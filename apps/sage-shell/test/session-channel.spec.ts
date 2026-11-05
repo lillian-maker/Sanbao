@@ -842,4 +842,50 @@ describe('attachments ride the one send path (014)', () => {
       code: 'bridge-follow-unavailable',
     })
   })
+
+  it('forwards agentPreset (explicit or inferred from expert assignment prompt) to session/create and refuses without fallback when unknown (CR-SB-002)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-session-preset-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const bindingsFile = join(dir, 'sessions', 'bindings.json')
+    const createPayloads: unknown[] = []
+
+    const instance = createSessionChannel(
+      async (endpoint, payload) => {
+        if (endpoint === 'session/create') {
+          createPayloads.push(payload)
+          const p = (payload as readonly { readonly agentPreset?: string }[])[0]
+          if (p?.agentPreset === 'agt-999') return { ok: false, code: 'bridge-agent-preset-unknown' }
+          return { ok: true, result: { sessionId: 'sess-agt-001', agentPreset: p?.agentPreset } }
+        }
+        if (endpoint === 'session/prompt') {
+          return { ok: true, result: { accepted: true } }
+        }
+        return { ok: false, code: 'unused' }
+      },
+      {
+        bindingsFile,
+        now: () => '2026-11-06T00:00:00.000Z',
+        nextId: () => 'id-preset',
+        streamCall: async () => ({ ok: false, code: 'unused' }),
+      },
+    )
+
+    // Unknown preset refuses and does not create binding
+    const refused = await instance.send({
+      matterRef: 'matter-bad',
+      workspaceRoot: '/w',
+      text: 'hello',
+      agentPreset: 'agt-999',
+    })
+    expect(refused).toEqual({ state: 'refused', code: 'bridge-agent-preset-unknown' })
+
+    // Inferred from buildExpertAssignmentPrompt for AGT-001
+    const accepted = await instance.send({
+      matterRef: 'matter-agt-001',
+      workspaceRoot: '/w',
+      text: '请以「经营目标与资源统筹（衡远）」的岗位职责协助我：把GMV目标转为可执行的业务优先级和资源方案。（推荐挂载专属技能包 [agt-001]：ecommerce-quarterly-strategy）',
+    })
+    expect(accepted).toMatchObject({ state: 'accepted', sessionId: 'sess-agt-001' })
+    expect(createPayloads[1]).toEqual([{ cwd: '/w', agentPreset: 'agt-001' }])
+  })
 })
