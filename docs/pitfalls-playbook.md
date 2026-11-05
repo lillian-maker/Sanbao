@@ -38,6 +38,7 @@
   而它一旦进了出货面就会被复制、被断言、被当成前提。
 - **已落地机制**：`gate:tcc-pane-guidance`、`gate:dmg-readme-tcc-panes`
   （否定式校验：只允许「辅助功能 / 屏幕录制」两项，把「输入监控」「自动化」写成待授项即红灯）、
+  `gate:sage-release-evidence`（B1-3：缺 manifest、未跟踪或摘要错配均失败；只证明入库记录链，不证明未读取的 DMG 字节）、
   `gate:sage-release-worktree-clean`（仅 strict 启用；拒绝 Sage 未提交源码与缺 Git/Sage 输入；
   [发布冻结裁决](adr/ADR-0430.md)要求另从干净 checkout 构建，普通工作树门禁不证明提交可重建）、
   `gate:loop-command-paths`（执行合同里的 `node <path>` / `pnpm run <name>` / 机器绝对路径三类判据；

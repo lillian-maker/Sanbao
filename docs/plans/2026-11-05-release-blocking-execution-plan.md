@@ -394,7 +394,7 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 | A-2 | 已完成、已验证（身份） | 唯一现有候选锁定见 §3.2；只读核对通过，公开发布判定仍拒绝 | 2026-11-05T08:28:15+08:00 | sage-7a |
 | B1-1 | 已完成、已验证 | 参数与元数据 fixture 14/14；旧 DMG 实际 CLI 来源不匹配 exit 1、passed=false、未启动应用；pure 10/10；gate 53/53，exit 0 | 2026-11-05T08:54:32+08:00 | sage-7a |
 | B1-2 | 已完成、已验证（工具） | 五类拒绝与真实替换测试通过；连同注册测试 20/20；复核通过；gate 53/53、exit 0；未生成正式 manifest | 2026-11-05T09:46:39+08:00 | sage-7a |
-| B1-3 | 待执行 | | | |
+| B1-3 | 已完成、已验证（门禁合同） | 安静窗口定向 44/44、exit 0；缺 manifest 按合同拒绝；完整共享树 gate 51/55、exit 1，另有对端应用回归，未计通过；精确提交仅含本任务 12 文件 | 2026-11-05T11:52:57+08:00 | sage-c9 |
 | B1-4 | 待执行 | | | |
 | B1-5 | 待执行 | | | |
 | B1-6 | 待执行 | | | |
@@ -511,3 +511,32 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 - 实际旧候选晋升：`PROMOTION_OLD_CANDIDATE_EXIT=1`，原因为 `acceptance evidence must have passed=true`；正式 manifest 仍不存在。
 - 复核后 `pnpm run gate`：`ok 53/53 项通过`，`expected=1095, discovered=1095, checked=1095, skipped=0, failed=0`，`PROMOTION_FINAL_GATE_EXIT=0`。
 - 未运行：真实合格 evidence 晋升、截图隐私验收、公开发布链。B1-2 工具完成不代表 B1-6 晋升完成。
+
+### B1-3 入库证据门禁取证
+
+- 新增 `scripts/gates/sage-release-evidence.mjs` 与反向测试；注册名为 `sage-release-evidence` 与 `sage-release-evidence-selftest`。
+- 复用 B1-2 的完整合成 fixture，通过晋升脚本产出清单后再让门禁读取；公共 fixture 只移位到 `packaging-sage/tests/support/release-evidence-fixture.mjs`，不改变其业务形状。
+- `node --test --test-reporter=spec scripts/gates/sage-release-evidence.test.mjs`：摘要错配反例在实现前 `pass 2 / fail 1`；路径父目录符号链接反例在保护前 `pass 13 / fail 1`；均先红后绿。
+- `node --test --test-reporter=spec --test-name-pattern='Sage scope|裸 gate' scripts/gate-scope.test.mjs`：注册前 0/2、exit 1；注册后 2/2、exit 0。
+- `pnpm run gate:list`：可见两个注册名，exit 0。
+- `node --test --test-reporter=spec scripts/gates/sage-release-evidence.test.mjs scripts/gate-scope.test.mjs scripts/gates/sage-packaging-contracts.test.mjs packaging-sage/tests/promote-evidence-test.mjs`：41/41、`B1_3_TARGETED_EXIT=0`。
+- `node scripts/gates/sage-release-evidence.mjs`：`passed=false`，点名 `current-release-manifest.json is missing`，`B1_3_NO_MANIFEST_EXIT=1`；该命令未创建 manifest。
+- 正向 fixture 明确移除本机 DMG 后仍能核验已保存的摘要链；这不表示实际 DMG 字节已重新验证，后者属于晋升及发布 artifact-head 检查。
+- 复核补充候选路径精确匹配与未暂存 evidence 改动拒绝；两个错路径与一个未暂存反例先红（14/17、exit 1），修正后 37/37（含晋升与注册测试）、exit 0。
+- Git 检查以 index 为提交前边界，不冒充已提交 HEAD；同一套更新暂存后重新核验仍可通过。真实 DMG/receipt/metadata 的上游生成器未在本轮正向实机执行，fixture 只证明晋升输出与门禁输入的合同一致。
+- B1-3 首轮完整 `pnpm run gate`：`fail 54/55 项通过`，`expected=1099, discovered=1099, checked=1098, skipped=0, failed=1`，`B1_3_GATE_EXIT=1`；唯一失败项为缺 `current-release-manifest.json`，新门禁自测与 Electron 均通过。该轮不作为复核修正后的最终证据。
+- 恢复时读取上轮完整日志：定向 44/44、`B1_3_FINAL_TARGETED_EXIT=0`；完整 gate 53/55、`B1_3_FINAL_GATE_EXIT=1`，失败项为缺 manifest 与 GC tie。日志已结束，不再记录为「仍在运行」。该轮 GC tie 的具体错误被 gate 截尾，原因未确认。
+- 2026-11-05 续作归属核对：对端 `sage-73` 认领 41 个 `apps/sage-shell/` 改动（38 modified + 3 untracked），并确认无在途工具、暂停写入和构建。本会话只拥有另外 12 个 B1-3 文件，不暂存或修改对端文件；该归属确认不替代对端批次的产品授权或验收。
+- 归属指纹：`tmp/outputs/tmp-b1-3-ownership-20261105T113628.json`。复验前 53 个文件字节与快照一致，暂存区为空，没有其他 gate/test 进程。
+- GC tie 的 spec、实现、runner 与 fixture 均不在工作树 diff 内。在 `apps/sage-shell` 执行 `node scripts/test.mjs run test/profile-reconcile.spec.ts -t 'GC tie: equal mtimes among stale valid generations keep everything' --reporter=verbose`：1 passed / 16 因筛选未运行，330ms，`GC_TIE_SINGLE_EXIT=0`。
+- 同包执行 `node scripts/test.mjs run test/profile-reconcile.spec.ts --reporter=verbose`：17/17，`PROFILE_RECONCILE_EXIT=0`，其中 GC tie 225ms。没有修改测试、实现或超时；复验通过不代表上轮根因已消除。
+- 本轮完整输出保留在 `tmp/outputs/tmp-b1-3-closeout-20261105-fmX2UU/`。即将执行的全量 gate 取样共享工作树，含对端 41 个在途文件，不声称为 B1-3 独立提交或新冻结提交的验收。
+- 安静窗口内执行 `node --test --test-reporter=spec scripts/gates/sage-release-evidence.test.mjs scripts/gate-scope.test.mjs scripts/gates/sage-packaging-contracts.test.mjs packaging-sage/tests/promote-evidence-test.mjs`：`tests 44`、`pass 44`、`fail 0`、`skipped 0`，`B1_3_CLOSEOUT_TARGETED_EXIT=0`。
+- 同一共享树执行 `pnpm run gate`：`fail 51/55 项通过`，`expected=1100, discovered=1100, checked=1096, skipped=0, failed=4`，`B1_3_CLOSEOUT_GATE_EXIT=1`。完整门禁失败，不追认为绿灯。
+- 四个失败项：`sage-release-evidence` 缺正式 manifest（预期）；`sage-shell-quality` 在对端应用改动中出现 typecheck/build/test/Electron 失败；`sage-route-authority` 与其 selftest 拒绝知识写入 DTO/准入声明不一致。
+- 定向 `pnpm run typecheck`（`apps/sage-shell`）返回 2：`input-selections.ts:192,206` 的 readonly 数组不匹配；`workspace-files.ts:173` 的 unknown 分支 reference 不符合合同。普通测试还有扩展页文案断言，Electron 测试受构建错误影响。应用失败与日志已交给文件负责人 `sage-73`，不混入 B1-3 修改或验收。
+- 完整门禁前后 `HEAD` 与 53 个文件指纹一致，`VERIFICATION_WORKTREE_UNCHANGED=true`、`PEER_APP_FILES_PRESERVED=41`、`VERIFICATION_STABILITY_EXIT=0`；本轮没有并发写入导致的取样漂移。
+- B1-3 收口范围是新增门禁、反向 fixture、注册和证据边界记录，不是当前共享树可发布。正式 manifest 缺失由 B1-6 提供；对端应用错误由其任务修复。本次不加 skip、豁免或占位 manifest，不重跑未涉及的 B1-4。
+- 暂存检查发现本轮新建共享 fixture 的 EOF 多一个空行；只删除该空行。随后 `node --test --test-reporter=spec scripts/gates/sage-release-evidence.test.mjs packaging-sage/tests/promote-evidence-test.mjs`：31/31、`B1_3_FINAL_FIXTURE_EXIT=0`；`git diff --cached --check` 返回 0。完整 gate 不因这次纯空白修改被追认为通过。
+- 本次精确提交仅含 `scripts/gates/sage-release-evidence.mjs`、同名 `.test.mjs`、`scripts/gate.mjs`、`scripts/gate-scope.test.mjs`、`packaging-sage/tests/promote-evidence-test.mjs`、`packaging-sage/tests/support/release-evidence-fixture.mjs`、`packaging-sage/README.md`、`docs/adr/ADR-0430.md`、`docs/adr/decisions.json`、本计划、关联 process Note 和 `docs/pitfalls-playbook.md`。
+- 未执行：对端 B2/B3 修复或提交、B1-4 至 B1-7、DMG 重出包、签名、公证、远端 push。上轮 GC tie 失败仍未定因。

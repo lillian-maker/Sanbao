@@ -42,6 +42,7 @@ import {
 } from './gates/checks.mjs'
 import { checkSageShellPin } from './gates/sage-shell-pin.mjs'
 import { checkSageReleaseWorktreeClean } from './gates/sage-release-worktree-clean.mjs'
+import { checkSageReleaseEvidence } from './gates/sage-release-evidence.mjs'
 import { checkSageProductBoundary, collectSageProductBoundaryFiles } from './gates/sage-product-boundary.mjs'
 import { checkSageAppServiceImportFirewall, collectSageAppServiceFiles } from './gates/sage-appservice-import-firewall.mjs'
 import { checkSageRouteAuthority } from './gates/sage-route-authority.mjs'
@@ -417,6 +418,22 @@ const CHECKS = [
       '跑 node --test scripts/gates/sage-release-worktree-clean.test.mjs；未跟踪源码、暂存修改、未暂存修改与缺 Git/Sage 输入必须判红。',
     run() {
       return runNodeTestFile('scripts/gates/sage-release-worktree-clean.test.mjs', '发布工作树判据的反向自测失败')
+    },
+  },
+  {
+    name: 'sage-release-evidence',
+    remediation:
+      '通过 B1-5 真实验收后运行 promote-evidence.mjs 并纳入 current-release-manifest 与全部证据文件；缺输入必须保持失败，不得手工伪造 manifest。',
+    run() {
+      return checkSageReleaseEvidence(repoRoot)
+    },
+  },
+  {
+    name: 'sage-release-evidence-selftest',
+    remediation:
+      '跑 node --test scripts/gates/sage-release-evidence.test.mjs；缺 manifest、缺文件、hash/tree/source 漂移、非祖先、未跟踪与路径越界必须判红。',
+    run() {
+      return runNodeTestFile('scripts/gates/sage-release-evidence.test.mjs', '发布证据链门禁反向自测失败')
     },
   },
   {
@@ -2914,6 +2931,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'pin-consistency',
   'sage-release-worktree-clean',
   'sage-release-worktree-clean-selftest',
+  'sage-release-evidence',
+  'sage-release-evidence-selftest',
   'sage-shell-quality',
   'sage-shell-pin',
   'sage-shell-pin-selftest',

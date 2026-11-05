@@ -36,6 +36,8 @@ source: human+ai
 
 - B1 证据范围明确分层：晋升重算实际 DMG；仓内门禁复核已保存的摘要与证据文件；发布 artifact-head 检查必须另取实际 DMG。截图原样保留，不能称为已脱敏，真实图片入库或外发前必须审查。
 
+- B1-3 通过 B1-2 的生产者生成合成证据并喂入消费者测试，避免只测人工捏造 DTO。门禁完整核验 evidence 文件字节、与 Git index 一致的已跟踪状态、配置内候选路径、来源祖先和三处记录 hash，不依赖 ignored staging 或实际 DMG。缺正式 manifest 时全量 gate 保持预期失败；该状态不能称为发版通过。
+
 ## Alternatives considered
 
 - 复用当前 `node_modules` 与 build：不能证明干净 checkout 可重建，不采用。

@@ -226,6 +226,15 @@ checkout can verify that recorded chain, not unseen DMG bytes. The artifact-head
 check must have the actual DMG and fail if it is absent. Screenshots are unredacted: review
 all twelve images for sensitive content before committing or sharing real evidence.
 
+The `sage-release-evidence` gate runs in the default Sage scope. It requires the current
+manifest and every referenced evidence file to be tracked and equal to the Git index,
+verifies file digests, checks
+receipt/acceptance/manifest hashes and commit ancestry, and rejects symlinked evidence
+paths. The DMG locator must match the configured release filename. Staged evidence can
+pass this pre-commit check; that does not prove the branch HEAD contains it. Missing
+inputs are failures, not skips. Until promotion and evidence staging are
+complete, the default gate stays red. This check does not claim a fresh DMG byte check.
+
 Run the generated-fixture contract test:
 
 ```bash

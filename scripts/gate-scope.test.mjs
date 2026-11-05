@@ -18,6 +18,8 @@ const REQUIRED_SAGE_CHECKS = [
   'pin-consistency',
   'sage-release-worktree-clean',
   'sage-release-worktree-clean-selftest',
+  'sage-release-evidence',
+  'sage-release-evidence-selftest',
   'sage-shell-quality',
   'sage-shell-pin',
   'sage-shell-pin-selftest',

@@ -15684,6 +15684,16 @@
             "portable evidence only",
             "no release qualification upgrade"
           ]
+        },
+        {
+          "id": "D6",
+          "text": "B1-3 日常门禁核对已入库证据链，缺 manifest 或证据不完整时失败，不使用 skip 或豁免。",
+          "constraints": [
+            "missing manifest fails",
+            "tracked evidence required",
+            "ancestor check",
+            "recorded hashes not DMG byte verification"
+          ]
         }
       ]
     }
