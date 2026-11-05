@@ -22,7 +22,7 @@ const HOST_CONSUMER_ROOT = SOURCE_ROOT + '/host/'
 
 const REQUIRED_FILES = [
   PRODUCT_ROOT + 'contracts.ts',
-  PRODUCT_ROOT + 'renderer.ts',
+  PRODUCT_ROOT + 'app/desktop/main.tsx',
   SOURCE_ROOT + '/host/index.ts',
   SOURCE_ROOT + '/profile/layout.ts',
 ]
@@ -64,13 +64,61 @@ const PRODUCT_TOKENS = [
   '../host/',
 ]
 
+export function stripCommentsPreservingStrings(src) {
+  let out = ''
+  let i = 0
+  let state = 'code'
+  while (i < src.length) {
+    const ch = src[i]
+    const next = src[i + 1]
+    if (state === 'code') {
+      if (ch === '/' && next === '/') { state = 'line-comment'; i += 2; continue }
+      if (ch === '/' && next === '*') { state = 'block-comment'; i += 2; continue }
+      if (ch === "'") { state = 'single'; out += ch; i += 1; continue }
+      if (ch === '"') { state = 'double'; out += ch; i += 1; continue }
+      if (ch === '`') { state = 'template'; out += ch; i += 1; continue }
+      out += ch; i += 1
+    } else if (state === 'line-comment') {
+      if (ch === '\n') { state = 'code'; out += '\n' }
+      i += 1
+    } else if (state === 'block-comment') {
+      if (ch === '*' && next === '/') { state = 'code'; out += ' '; i += 2; continue }
+      if (ch === '\n') out += '\n'
+      i += 1
+    } else if (state === 'single') {
+      if (ch === '\\') { out += ch + (next ?? ''); i += 2; continue }
+      if (ch === "'") state = 'code'
+      out += ch; i += 1
+    } else if (state === 'double') {
+      if (ch === '\\') { out += ch + (next ?? ''); i += 2; continue }
+      if (ch === '"') state = 'code'
+      out += ch; i += 1
+    } else if (state === 'template') {
+      if (ch === '\\') { out += ch + (next ?? ''); i += 2; continue }
+      if (ch === '`') state = 'code'
+      out += ch; i += 1
+    }
+  }
+  return out
+}
+
+const IMPORT_SPECIFIER_PATTERNS = [
+  /\bfrom\s*['"]([^'"]+)['"]/gu,
+  /(?:^|[;\s])import\s*['"]([^'"]+)['"]/gu,
+  /\bimport\s*\(\s*['"]([^'"]+)['"]\s*\)/gu,
+  /\brequire\s*\(\s*['"]([^'"]+)['"]\s*\)/gu,
+]
+
+function extractSpecifiers(cleanText) {
+  const specs = []
+  for (const re of IMPORT_SPECIFIER_PATTERNS) {
+    for (const m of cleanText.matchAll(re)) specs.push(m[1])
+  }
+  return specs
+}
+
 function meaningfulText(text) {
-  return text.split('\n')
-    .filter((line) => {
-      const trimmed = line.trim()
-      return !trimmed.startsWith('//') && !trimmed.startsWith('*') && !trimmed.startsWith('/*') && !trimmed.startsWith('*/')
-    })
-    .join('\n')
+  return stripCommentsPreservingStrings(text).replaceAll('://api.', '://')
 }
 
 function hasToken(text, token) {
@@ -86,7 +134,7 @@ export function collectSageProductBoundaryFiles(repoRoot) {
   const root = join(repoRoot, SOURCE_ROOT)
   if (!existsSync(root)) return []
   return readdirSync(root, { recursive: true })
-    .filter((entry) => entry.endsWith('.ts'))
+    .filter((entry) => entry.endsWith('.ts') || entry.endsWith('.tsx'))
     .map((entry) => {
       const absolute = join(root, entry)
       return {
@@ -129,10 +177,40 @@ export function checkSageProductBoundary({ files }) {
     }
   }
 
+  const exportedTypes = new Map()
+  const exportDeclRe = /^\s*export\s+(?:interface|type|class)\s+([A-Za-z0-9_]+)\b/gmu
   for (const [path, text] of byPath) {
+    const clean = meaningfulText(text)
+    for (const m of clean.matchAll(exportDeclRe)) {
+      const typeName = m[1]
+      const list = exportedTypes.get(typeName) ?? []
+      list.push(path)
+      exportedTypes.set(typeName, list)
+    }
+  }
+  for (const [typeName, locs] of exportedTypes.entries()) {
+    if (locs.length > 1) {
+      violations.push('duplicate exported type ' + JSON.stringify(typeName) + ' in multiple files: ' + locs.join(', '))
+    }
+  }
+
+  for (const [path, text] of byPath) {
+    const specs = extractSpecifiers(meaningfulText(text))
+    if (path.startsWith(SOURCE_ROOT + '/appservice/')) {
+      for (const s of specs) {
+        if (s.includes('../main/') || s.includes('../host/')) {
+          violations.push(path + ' crosses appservice import boundary with ' + JSON.stringify(s))
+        }
+      }
+    }
     if (!path.startsWith(PRODUCT_ROOT)) continue
     for (const token of PRODUCT_TOKENS) {
       if (hasToken(text, token)) violations.push(path + ' crosses the product boundary with ' + JSON.stringify(token))
+    }
+    for (const s of specs) {
+      if (s.includes('../main/') || s.includes('../../main/') || s.includes('../../../main/') || s.includes('../host/') || s.includes('../../host/') || s.includes('../../../host/')) {
+        violations.push(path + ' crosses the product import boundary with ' + JSON.stringify(s))
+      }
     }
   }
 

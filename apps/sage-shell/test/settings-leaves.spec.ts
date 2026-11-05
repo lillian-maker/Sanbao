@@ -1,8 +1,6 @@
 import { describe, expect, it } from 'vitest'
 
 import { listSettingsLeaves, SETTINGS_LEAF_IDS } from '../src/main/settings-leaves.js'
-import { renderSageDocument } from '../src/product/renderer.js'
-import { bootSagePage, statePayload } from './support/sage-page.js'
 
 /**
  * Ticket 046 (US-209~219): eleven read-only leaf pages.
@@ -60,48 +58,6 @@ describe('the leaf registry', () => {
     expect(noPolicy.find((leaf) => leaf.leafId === 'security')).toMatchObject({ state: 'unavailable' })
     const noHost = listSettingsLeaves(facts({ host: { kind: 'unavailable' } }))
     expect(noHost.find((leaf) => leaf.leafId === 'connection')).toMatchObject({ state: 'unavailable' })
-  })
-})
-
-describe('the read-only settings surface', () => {
-  const payload = (leaves: unknown) => statePayload({ settingsLeaves: leaves })
-
-  it('renders all eleven pages with their sources, and none of them has a control', async () => {
-    const harness = await bootSagePage(payload(listSettingsLeaves(facts())))
-    const cards = harness.node('settings-leaf-grid').children
-    expect(cards).toHaveLength(11)
-    expect(cards.map((card) => card.dataset.settingsLeaf)).toEqual([...SETTINGS_LEAF_IDS])
-    for (const card of cards) {
-      expect(card.textContent).toContain('来源：')
-      expect(card.descendants().every((node) => node.tagName !== 'button' && node.tagName !== 'input' && node.tagName !== 'select')).toBe(true)
-    }
-    // The leaf family itself, as served: zero controls. (Ticket 047 added the appearance section —
-    // a separate, clearly-marked writable block — before the read-only leaf group; the
-    // zero-control claim belongs to the leaf group, whose write entries stay absent.)
-    const document = renderSageDocument()
-    const leafSection = document.slice(document.indexOf('id="settings-leaf-section"'), document.indexOf('class="sage-card sage-visibility-card"'))
-    // A moved or renamed marker must not turn the claim vacuous — the slice has to exist.
-    expect(leafSection.length, 'leaf section slice must be found').toBeGreaterThan(120)
-    expect(leafSection).toContain('id="settings-leaf-grid"')
-    expect([...leafSection.matchAll(/<button|<input|<select/gu)]).toHaveLength(0)
-  })
-
-  it('labels each unavailable page with its reason and its source', async () => {
-    const harness = await bootSagePage(payload(listSettingsLeaves(facts({ host: { kind: 'unavailable' }, organizationRef: null, workspaceFoldRead: false }))))
-    const cards = harness.node('settings-leaf-grid').children
-    const pet = cards.find((card) => card.dataset.settingsLeaf === 'desktop-pet')
-    expect(pet?.textContent).toContain('未接线')
-    expect(pet?.textContent).toContain('无 provider')
-    // The state tag itself carries the distinction — not only the sentence below it.
-    const petTag = pet?.descendants().find((node) => node.className.includes('sage-state-tag'))
-    expect(petTag?.textContent).toBe('未接线／未核验')
-    const connectionTag = cards
-      .find((card) => card.dataset.settingsLeaf === 'connection')
-      ?.descendants().find((node) => node.className.includes('sage-state-tag'))
-    expect(connectionTag?.textContent).toBe('未接线／未核验')
-    const connection = cards.find((card) => card.dataset.settingsLeaf === 'connection')
-    expect(connection?.textContent).toContain('未核验')
-    expect(connection?.textContent).toContain('运行时启动观察')
   })
 })
 

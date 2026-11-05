@@ -1,6 +1,7 @@
 /** Static import firewall for the WT-02D.0.1 Application Service kernel. */
 import { readdirSync, readFileSync } from 'node:fs'
 import { join, relative } from 'node:path'
+import { stripCommentsPreservingStrings } from './sage-product-boundary.mjs'
 
 /**
  * Specifier extraction covers every import form the kernel may legally use:
@@ -34,7 +35,7 @@ export function collectSageAppServiceFiles(repoRoot) {
     for (const e of entries) {
       const p = join(d, e.name)
       if (e.isDirectory()) walk(p)
-      else if (e.isFile() && /\.ts$/u.test(e.name)) out.push(p)
+      else if (e.isFile() && /\.tsx?$/u.test(e.name)) out.push(p)
     }
   }
   walk(dir)
@@ -47,7 +48,7 @@ export function checkSageAppServiceImportFirewall({ files }) {
     return { ok: false, violations: ['apps/sage-shell/src/appservice 无 .ts 文件（空射程判红，P-02）'] }
   }
   for (const f of files) {
-    const text = readFileSync(f, 'utf8')
+    const text = stripCommentsPreservingStrings(readFileSync(f, 'utf8'))
     for (const re of SPECIFIER_PATTERNS) {
       for (const m of text.matchAll(re)) {
         const reason = classifyForbiddenSpecifier(m[1])

@@ -50,6 +50,8 @@ source: human+ai
 
 - B1-5 与 B1-6 基于重冻结提交 `29eabcd3ce329044fd4469a58d4a3c439c205d56` 完成 `produce-inputs.sh`、`assemble.sh`、`sign-local.sh`、`dmg.sh` 与 `accept-dmg.mjs` 四阶段实机验收（DMG SHA256 `f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2`，`passed=true`），通过 `promote-evidence.mjs` 入库 `current-release-manifest.json` 并更新状态矩阵中 22 行的旧 DMG 引用，使 `sage-release-evidence` 与 `sage-sanbao-state-matrix` 同时转绿。
 
+- B5-B（B5-B1 至 B5-B8）在 B1-5/B1-6 合入 `main` 后完成：移除 23 个第一代 legacy 渲染源文件与 40 个纯 legacy 测试文件、移除 `build-renderer.mjs` 的 `app-bundle.js` 分支、收敛全仓同名导出类型为 0 组、下沉 `DraftCallerScope`、在 `MatterLinkState` 透传 `code`、升级导入边界门禁覆盖 `.tsx` 与行内块注释、完成手册 SHA 链接与 section 级 `[可用]` 状态继承。
+
 ## Alternatives considered
 
 - 复用当前 `node_modules` 与 build：不能证明干净 checkout 可重建，不采用。

@@ -238,10 +238,10 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
       const src = readFileSync(join(mainDir, file), 'utf8')
       expect(src, file).not.toContain('product/renderer')
       expect(src, file).not.toContain('product/app-bundle')
-      expect(src, file).not.toContain('renderSageDocument')
     }
+    expect(existsSync(join(repoRoot, 'apps/sage-shell/src/product/renderer.ts'))).toBe(false)
     const buildRendererSrc = readFileSync(join(repoRoot, 'apps/sage-shell/scripts/build-renderer.mjs'), 'utf8')
-    expect(buildRendererSrc).toContain('SAGE_FORCE_LEGACY_APP_BUNDLE')
+    expect(buildRendererSrc).not.toContain('app-bundle.js')
   })
 
   it('Wave 129 (AUD-24 Sub-800 Line Threshold for overseas-commerce-engine.ts & workspace-and-matter-pages.tsx): verifies both files are under 800 lines', () => {

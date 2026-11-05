@@ -72,17 +72,8 @@ export type ModelRouteTestOutcome =
   | { readonly kind: 'unreachable' }
 
 /** ADR-0340: the live catalog the composer selector renders (defensively mapped). */
-export interface ModelCatalogModelRead {
-  readonly id: string
-  readonly name?: string
-  readonly reasoningEfforts?: readonly { readonly id: string, readonly name?: string }[]
-}
-
-export interface ModelCatalogRead {
-  readonly default: { readonly provider: string, readonly model: string, readonly reasoningEffort?: string } | null
-  readonly groups: readonly { readonly id: string, readonly name: string, readonly models: readonly ModelCatalogModelRead[] }[]
-  readonly failures: readonly { readonly id: string, readonly name: string, readonly message: string }[]
-}
+import type { ModelCatalogModelRead, ModelCatalogRead } from '../../../appservice/contracts.js'
+export type { ModelCatalogModelRead, ModelCatalogRead }
 
 export type ModelCatalogOutcome =
   | { readonly kind: 'read', readonly catalog: ModelCatalogRead }

@@ -20,6 +20,7 @@ import { loadPersistedArray, savePersistedArray, type WriteResult } from './atom
 import type { ActionConfirmationFacts, ActionConfirmationStore } from '../appservice/action-confirmations.js'
 import type { SageActionIntentV2 } from '../appservice/command-contracts.js'
 import type {
+  DraftCallerScope,
   EditDraftCreateOutcome,
   EditDraftCreatePreparation,
   EditDraftDiff,
@@ -98,10 +99,7 @@ export interface EditDraftScope {
  * them alike is exactly the bug an adversarial review found: a token refresh flips the context to
  * inactive mid-request, and "no matter named" was read as "no gate applies".
  */
-export type DraftCallerScope =
-  | { readonly kind: 'no-context' }
-  | { readonly kind: 'no-matter' }
-  | { readonly kind: 'matter'; readonly matterRef: string }
+export type { DraftCallerScope }
 
 export interface EditDraftsStore {
   /** Ownership facts only — never text, never a path, never the source snapshot. */

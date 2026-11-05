@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /** Build the retained renderer and default desktop as independently guarded, self-contained scripts. */
-import { existsSync, mkdirSync, renameSync, statSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, renameSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -59,9 +59,4 @@ function seedDesktopBundlePlaceholder() {
 
 seedDesktopBundlePlaceholder()
 const { avatarAssets } = assertExpertProjectionCurrent()
-const legacyOut = join(shellRoot, 'lib/product/app-bundle.js')
-const legacyEntry = join(shellRoot, 'src/product/app/main.tsx')
-if (process.env.SAGE_FORCE_LEGACY_APP_BUNDLE === '1' || !existsSync(legacyOut) || statSync(legacyOut).size < 1024 || statSync(legacyEntry).mtimeMs > statSync(legacyOut).mtimeMs) {
-  await bundleRenderer('src/product/app/main.tsx', 'lib/product/app-bundle.js', 'SAGE_APP_BUNDLE')
-}
 await bundleRenderer('src/product/app/desktop/main.tsx', 'lib/main/desktop-bundle.js', 'SAGE_DESKTOP_BUNDLE', avatarAssets)

@@ -52,41 +52,6 @@ const TRANSPORT_REFUSALS: Readonly<Record<number, string>> = {
   415: 'content-type-rejected',
 }
 
-export type DesktopPlanStepReadiness = 'ready' | 'not-ready' | 'unknown'
-
-export interface DesktopPlanStep {
-  readonly stepNo: number
-  readonly title: string
-  readonly readiness: DesktopPlanStepReadiness
-  readonly readinessNote: string
-}
-
-export interface DesktopPlan {
-  readonly planId: string
-  readonly matterRef: string
-  readonly title: string
-  readonly steps: readonly DesktopPlanStep[]
-  readonly state: 'draft' | 'accepted'
-  /** Set only by the explicit accept act; acceptance dispatches nothing. */
-  readonly acceptedAt: string | null
-  readonly createdAt: string
-}
-
-export interface DesktopPlanStepRun {
-  readonly planId: string
-  readonly stepNo: number
-  readonly state: 'settled' | 'not-ready' | 'refused' | 'unknown'
-  readonly code: string | null
-  readonly at: string
-}
-
-/** `contracts.ts:444` `PlansStatus`: `unavailable` is a real state, never an empty plan list. */
-export interface DesktopPlansStatus {
-  readonly state: 'read' | 'unavailable'
-  readonly plans: readonly DesktopPlan[]
-  readonly lastStepRun: DesktopPlanStepRun | null
-}
-
 /**
  * `action-confirmations.ts:35` `ActionConfirmationCard`, field for field. The card is a record of
  * what was prepared, not of what happened: `effect` is always `'not-yet-happened'`.
@@ -113,7 +78,7 @@ export interface DesktopPlanStepCard {
 /** create and accept share `PlanOutcome` (`contracts.ts:451`). `ok` keeps the service's `planId`
  *  and the refreshed status, so the new/accepted plan is readable without a second round trip. */
 export type DesktopPlanOutcome =
-  | { readonly kind: 'ok'; readonly planId: string; readonly plans: DesktopPlansStatus }
+  | { readonly kind: 'ok'; readonly planId: string }
   | { readonly kind: 'refused'; readonly code: string }
   | { readonly kind: 'unknown' }
 
@@ -153,71 +118,6 @@ function determinateRefusal(value: Record<string, unknown>): string | null {
     && nonEmpty(value.code)) return value.code
   if (value.state === 'refused') return nonEmpty(value.code) ? value.code : REFUSED_WITHOUT_CODE
   return null
-}
-
-function parsePlanStep(value: unknown): DesktopPlanStep | null {
-  if (!isRecord(value)) return null
-  const stepNo = value.stepNo
-  const title = value.title
-  const readiness = value.readiness
-  const readinessNote = value.readinessNote
-  if (!isStepNo(stepNo) || typeof title !== 'string' || typeof readinessNote !== 'string') return null
-  if (readiness !== 'ready' && readiness !== 'not-ready' && readiness !== 'unknown') return null
-  return { stepNo, title, readiness, readinessNote }
-}
-
-function parsePlan(value: unknown): DesktopPlan | null {
-  if (!isRecord(value)) return null
-  const planId = value.planId
-  const matterRef = value.matterRef
-  const title = value.title
-  const state = value.state
-  const acceptedAt = value.acceptedAt
-  const createdAt = value.createdAt
-  if (!nonEmpty(planId) || !nonEmpty(matterRef) || typeof title !== 'string') return null
-  if (state !== 'draft' && state !== 'accepted') return null
-  if (acceptedAt !== null && !nonEmpty(acceptedAt)) return null
-  if (!nonEmpty(createdAt) || !Array.isArray(value.steps)) return null
-  const steps: DesktopPlanStep[] = []
-  for (const candidate of value.steps) {
-    const step = parsePlanStep(candidate)
-    if (step === null) return null
-    steps.push(step)
-  }
-  return { planId, matterRef, title, steps, state, acceptedAt, createdAt }
-}
-
-function parseStepRun(value: unknown): DesktopPlanStepRun | null {
-  if (!isRecord(value)) return null
-  const planId = value.planId
-  const stepNo = value.stepNo
-  const state = value.state
-  const code = value.code
-  const at = value.at
-  if (!nonEmpty(planId) || !isStepNo(stepNo) || !nonEmpty(at)) return null
-  if (state !== 'settled' && state !== 'not-ready' && state !== 'refused' && state !== 'unknown') return null
-  if (code !== null && !nonEmpty(code)) return null
-  return { planId, stepNo, state, code, at }
-}
-
-function parsePlansStatus(value: unknown): DesktopPlansStatus | null {
-  if (!isRecord(value)) return null
-  const state = value.state
-  if (state !== 'read' && state !== 'unavailable') return null
-  if (!Array.isArray(value.plans)) return null
-  const plans: DesktopPlan[] = []
-  for (const candidate of value.plans) {
-    const plan = parsePlan(candidate)
-    if (plan === null) return null
-    plans.push(plan)
-  }
-  let lastStepRun: DesktopPlanStepRun | null = null
-  if (value.lastStepRun !== null) {
-    const parsed = parseStepRun(value.lastStepRun)
-    if (parsed === null) return null
-    lastStepRun = parsed
-  }
-  return { state, plans, lastStepRun }
 }
 
 function parseCard(value: unknown): DesktopPlanStepCard | null {
@@ -288,9 +188,7 @@ export function classifyPlanOutcome(input: unknown): DesktopPlanOutcome {
   if (input.state !== 'ok') return { kind: 'unknown' }
   const planId = input.planId
   if (!nonEmpty(planId)) return { kind: 'unknown' }
-  const plans = parsePlansStatus(input.plans)
-  if (plans === null) return { kind: 'unknown' }
-  return { kind: 'ok', planId, plans }
+  return { kind: 'ok', planId }
 }
 
 /**

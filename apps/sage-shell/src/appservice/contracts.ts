@@ -251,6 +251,11 @@ export interface EditDraftStatus {
   readonly drafts: readonly EditDraftView[]
 }
 
+export type DraftCallerScope =
+  | { readonly kind: 'no-context' }
+  | { readonly kind: 'no-matter' }
+  | { readonly kind: 'matter'; readonly matterRef: string }
+
 export type EditDraftCreateOutcome =
   | { readonly state: 'created', readonly draft: EditDraftView }
   | { readonly state: 'refused', readonly code: string }
@@ -2065,6 +2070,7 @@ export interface MatterLinkTrailRecord {
 
 export interface MatterLinkState {
   readonly state: 'read' | 'unavailable'
+  readonly code?: string | null
   readonly links: readonly MatterLinkView[]
   readonly trail: readonly MatterLinkTrailRecord[]
 }

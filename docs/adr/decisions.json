@@ -15732,6 +15732,16 @@
             "11 page anchors in sweep",
             "no product entries in HOST_LIB_FILES"
           ]
+        },
+        {
+          "id": "D11",
+          "text": "B5-B1..B5-B8 移除 23 个第一代旧渲染栈文件与 app-bundle.js 构建分支，下沉 DraftCallerScope，透传 MatterLinkState.code，强制 .ts/.tsx 导入边界与导出类型单一事实家，并完成手册 SHA 链接与 section 级状态继承收敛。",
+          "constraints": [
+            "zero legacy renderer in src/test",
+            "zero duplicate exported types in src",
+            "tsx and inline-comment import boundary",
+            "section-inherited manual storage claims"
+          ]
         }
       ]
     }

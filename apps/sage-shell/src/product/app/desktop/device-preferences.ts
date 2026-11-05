@@ -18,11 +18,8 @@ export interface DevicePreferenceValues {
 export type DevicePreferenceKey = keyof DevicePreferenceValues
 export type DevicePreferencePatch = Partial<DevicePreferenceValues>
 
-export interface DevicePreferencesState {
-  readonly requested: DevicePreferenceValues
-  readonly savedAt: string | null
-  readonly effectiveTheme: 'light' | 'dark' | null
-}
+import type { DevicePreferencesState } from '../../../appservice/contracts.js'
+export type { DevicePreferencesState }
 
 export type DevicePreferencesRead =
   | { readonly kind: 'read'; readonly value: DevicePreferencesState }

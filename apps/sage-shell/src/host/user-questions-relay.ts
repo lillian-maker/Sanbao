@@ -283,9 +283,8 @@ export function createUserQuestionsRelay(deps: UserQuestionsRelayDeps): UserQues
 }
 
 /** The Cordis surface the installer needs; kept structural so this module stays importable without the base. */
-export interface RelayHostContext {
-  readonly provide: (name: string, value: unknown) => unknown
-}
+import type { RelayHostContext } from './approval-relay.js'
+export type { RelayHostContext }
 
 /** Where the relay is reachable for the bridge (`bridge-endpoints.ts` reads it via `ctx.get`). */
 export const USER_QUESTIONS_RELAY_SERVICE = 'sageUserQuestionRelay'

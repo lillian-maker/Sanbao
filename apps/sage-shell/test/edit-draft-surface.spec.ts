@@ -9,7 +9,6 @@ import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import type { FileReferenceRecord } from '../src/appservice/contracts.js'
 import { createEditDrafts } from '../src/main/edit-drafts.js'
-import { renderSageDocument } from '../src/product/renderer.js'
 
 /**
  * Ticket 027 at the S1 routes (US-140~145).
@@ -191,23 +190,6 @@ describe('the edit-draft routes (ticket 027)', () => {
 })
 
 describe('the negative space the ticket names (US-142/144/145)', () => {
-  it('the edit-draft card carries no version-control, download or export entry', () => {
-    const document = renderSageDocument()
-    const card = document.slice(
-      document.indexOf('class="sage-card sage-edit-draft-card"'),
-      document.indexOf('id="panel-settings"'),
-    )
-    expect(card).toContain('修改稿存在不等于共享文件已更新')
-    expect(card).toContain('确认不等于已回写')
-    expect(card).toContain('下载与导出没有回写效果')
-    // The interactive roster is pinned: five controls, all draft-flow, none version-control.
-    const labels = (card.match(/<button[^>]*>([^<]*)</gu) ?? []).map((tag) => tag.replace(/<button[^>]*>|</gu, ''))
-    expect(labels).toEqual(['保存修改稿', '查看 Diff（按所依据版本）', '准备回写（需单独确认）', '确认回写', '取消确认'])
-    for (const word of ['提交', '推送', '分支', '下载', '导出', 'commit', 'push', 'branch', 'download']) {
-      expect(labels.join('|'), word).not.toContain(word)
-    }
-  })
-
   it('the service skeleton has no version-control route and the module itself never writes a file', () => {
     // A git/export verb would need a path of its own in the route table; this pins that none exists.
     const skeleton = readFileSync(new URL('../src/appservice/route-skeleton.ts', import.meta.url), 'utf8')

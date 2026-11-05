@@ -192,6 +192,7 @@ export interface DesktopMatterLink {
 
 export interface DesktopMatterLinks {
   readonly state: 'read' | 'unavailable'
+  readonly code?: string | null
   readonly links: readonly DesktopMatterLink[]
 }
 
@@ -350,7 +351,8 @@ function parseMatterLinks(value: unknown): DesktopMatterLinks | null {
     parsed.push(parsedLink)
   }
   if (!trail.every(isTrailRecord)) return null
-  return { state, links: parsed }
+  const code = typeof value.code === 'string' && value.code !== '' ? value.code : null
+  return { state, ...(code === null ? {} : { code }), links: parsed }
 }
 
 /**

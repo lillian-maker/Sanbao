@@ -129,7 +129,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
     void linkAndSelect(created, workspaceRef).then((ok) => { if (ok) setCreatedMatterRef(null) })
   }, [createdMatterRef, workspaces, activeContext, linkBusy])
   if (read === undefined) return null
-  if (matterList === undefined && matterAdmin === undefined && matterGroups === undefined && actionItems === undefined && projects === undefined) return null
+  if (matterList === undefined && matterAdmin === undefined && matterGroups === undefined && actionItems === undefined && projects === undefined && matterLinks?.state !== 'unavailable') return null
   const linkCandidates = matterList?.state === 'read'
     ? matterList.items.filter((item) => item.lifecycle === 'active' && item.matterRef !== null
       && item.matterRef !== '' && item.matterRef.trim() === item.matterRef)
@@ -204,6 +204,9 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
   }
   return <section className="matter-section" aria-label="事项">
     <h2>事项</h2>
+    {matterLinks !== undefined && matterLinks.state !== 'read'
+      ? <p className="workspace-note" role="status">{`事项关联读取不可用（原因码 ${matterLinks.code ?? 'matter-links-unavailable'}）。`}</p>
+      : null}
     {matterList !== undefined && (matterList.state !== 'read'
       ? <p className="workspace-note" role="status">{`事项名册读取不可用（原因码 ${matterList.code ?? 'matter-list-unavailable'}）；不据此断言无事项。`}</p>
       : <div className="matter-roster" aria-label="事项名册">

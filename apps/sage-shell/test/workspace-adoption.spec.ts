@@ -9,7 +9,6 @@ import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createWorkspaceAdoption, type WorkspaceAdoptionPorts } from '../src/main/workspace-adoption.js'
 import { decideTrialWorkspace } from '../src/main/trial-mode.js'
-import { renderSageDocument } from '../src/product/renderer.js'
 import { withProjectionReadTestAdmission } from './support/projection-read-test-runner.js'
 
 /**
@@ -427,79 +426,6 @@ describe('the adoption route and its projection', () => {
       adoptWorkspace: async () => { throw new Error('boom') },
     })
     expect((await post(providers)).body).toEqual({ state: 'refused', code: 'workspace-adoption-failed' })
-  })
-})
-
-// --- served-document harness ---------------------------------------------------------------
-
-interface StubNode {
-  textContent: string
-  className: string
-  hidden: boolean
-  disabled: boolean
-  dataset: Record<string, string>
-  children: StubNode[]
-  addEventListener: (type: string, handler: () => void) => void
-  setAttribute: () => void
-  appendChild: (child: StubNode) => void
-  classList: { toggle: () => void }
-}
-
-function stubNode(): StubNode {
-  const node: StubNode = {
-    textContent: '', className: '', hidden: true, disabled: false, dataset: {}, children: [],
-    addEventListener: () => undefined, setAttribute: () => undefined,
-    appendChild: (child) => { node.children.push(child) },
-    classList: { toggle: () => undefined },
-  }
-  return node
-}
-
-async function renderState(workspaceAdoption: unknown) {
-  const nodes: Record<string, StubNode> = {
-    '#state-title': stubNode(), '#state-message': stubNode(), '#retry': stubNode(),
-    '#reconcile': stubNode(), '#command-note': stubNode(), '#login': stubNode(),
-    '#capability-source': stubNode(), '#capability-rows': stubNode(), '#capability-note': stubNode(),
-    '#model-rows': stubNode(), '#model-test': stubNode(), '#model-note': stubNode(),
-    '#adopt-workspace': stubNode(), '#workspace-note': stubNode(),
-  }
-  const document = {
-    querySelector: (selector: string): StubNode => nodes[selector] ?? stubNode(),
-    querySelectorAll: (): StubNode[] => [],
-    createElement: (): StubNode => stubNode(),
-  }
-  const script = renderSageDocument().match(/<script>([\s\S]*)<\/script>/u)?.[1]
-  expect(script, 'embedded script must be extractable').toBeTruthy()
-  const run = new Function('document', 'fetch', 'setInterval', script as string)
-  run(document, async () => ({ ok: true, json: async () => ({ service: { status: 'unavailable', reason: 'authenticated', correlation: 'c', auth: { status: 'signed-out', displayName: null }, command: null }, runtime: null, matter: null, capability: null, modelConfig: null, workspaceAdoption }) }), () => 0)
-  for (let i = 0; i < 4; i += 1) await new Promise((resolve) => setTimeout(resolve, 0))
-  return nodes
-}
-
-describe('the adopt entry says exactly what happened', () => {
-  it('names the adopted workspace, and claims nothing was recorded for a cancellation', async () => {
-    const adopted = await renderState({ state: 'adopted', workspaceId: 'ws-1', path: '/Users/someone/project', title: 'project' })
-    expect(adopted['#workspace-note']!.textContent).toContain('已采纳')
-    expect(adopted['#workspace-note']!.textContent).toContain('/Users/someone/project')
-
-    const cancelled = await renderState({ state: 'cancelled' })
-    expect(cancelled['#workspace-note']!.textContent).toContain('已取消选择')
-    expect(cancelled['#workspace-note']!.textContent).toContain('没有创建或记录')
-  })
-
-  it('words each refusal from the machine code and offers no directory-creating control', async () => {
-    const refused = await renderState({ state: 'refused', code: 'bridge-path-invalid' })
-    expect(refused['#workspace-note']!.textContent).toContain('不是可以采纳的绝对路径')
-
-    const document = renderSageDocument()
-    const card = document.slice(
-      document.indexOf('class="sage-card sage-workspace-adoption"'),
-      document.indexOf('class="sage-card sage-file-references"'),
-    )
-    // 首版只采纳已有目录：这张卡只有一个按钮，且它是"选择已有目录"——说明句里提到"没有新建目录的入口"
-    // 是解释，不是控件，所以这里按控件清点而不是按字样搜。
-    const buttons = [...card.matchAll(/<button[^>]*>([^<]*)</gu)].map((match) => match[1])
-    expect(buttons).toEqual(['选择已有目录'])
   })
 })
 

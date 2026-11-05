@@ -432,7 +432,7 @@ source: human+ai
 | 波次 | 核心主题 | 交付内容 | 与本次打包的关系 |
 | --- | --- | --- | --- |
 | **Wave 14（已完成）** | **手册与代码 100% 零漂移对齐 + 四参数核算栏 + `/compliance` 指令** | 1. 补齐 `composer-context-extras.tsx` 第 4 个参数输入框 `头程¥`（`aria-label="核算头程运费CNY"`）。<br>2. 补齐 `page.tsx` 的 `/compliance` 斜杠指令展开。<br>3. 升级本手册第九部与第十部（纳入 QoderWake 数字员工 6 步法、三大跨境多专家接力工作实录、Outcome 5 类 Rubric）。 | **本次打包已包含（已完成）** |
-| **Wave 15（已完成）** | **最新全量里程碑 DMG 增量重签打包与 DMG-06 四阶段真机验收** | 将 `D26～D32`（Milestone 1～3、Wave 11～14、Sprint 1～3）全部成果打入 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` 并通过 `accept-dmg.mjs` 真机验收。 | **已完成（DMG SHA-256: `694585bf09e9dfd0001ff3d88501d887668f4f96247f1aec5ce956ce723deb8a`（含 D26～D34；Wave 19 待门 A 重签并入），DMG-06 四阶段真机验收 `passed: true`）** |
+| **Wave 15（已完成）** | **最新全量里程碑 DMG 增量重签打包与 DMG-06 四阶段真机验收** | 将 `D26～D32`（Milestone 1～3、Wave 11～14、Sprint 1～3）全部成果打入 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` 并通过 `accept-dmg.mjs` 真机验收。 | **已完成（DMG SHA-256: `694585bf...`（历史快照；当前权威产物摘要以 [current-release-manifest.json](../notes/implemented/packaging/evidence/current-release-manifest.json) 为准）（含 D26～D34；Wave 19 待门 A 重签并入），DMG-06 四阶段真机验收 `passed: true`）** |
 | **Wave 16（已完成）** | **多专家接力编排器（Relay Plan）与交接卡/闸口卡片化** | 扩展 `PlanStepView` 支持为每步指定负责专家 ID（`ownerExpertId`）、阶段交接卡（Handoff Card）与阻塞退回（Rework）。 | 后续版本迭代 |
 | **Wave 17（已完成）** | **Outcome 确定性自动评估器与知识库条目独立文件落盘** | 新增 `$SAGE_ROOT/matters/outcomes.json` 自动核验产物卡与 CSV 阈值；将知识库笔记从窗口容器升级为独立文件落盘。 | 后续版本迭代 |
 | **Wave 18（已完成）** | **Composer 一键优化提示词与 `.sage/rules/*.md` 规则引擎** | 对标 `context/optimize-prompt.md` 与 `rules.md`，提供跨境提示词结构化改写与工作区规则文件自动注入。 | 后续版本迭代 |
@@ -1256,7 +1256,7 @@ source: human+ai
 
 **不进入本波**：任何新 store、新 route、新 UI、产品代码。
 
-**打包关系**：门 A。当前 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` 的 manifest SHA-256 为 `694585bf09e9dfd0001ff3d88501d887668f4f96247f1aec5ce956ce723deb8a`，mtime 2026-11-02 16:17，早于 Wave 19 提交（16:47/16:48），不包含 Wave 19。门 A 必须重跑五步链，更新手册中的 SHA 与 `accept-dmg.mjs` 输出。
+**打包关系**：门 A。当前 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` 的 manifest SHA-256 为 `694585bf...`（历史快照；当前权威产物摘要以 [current-release-manifest.json](../notes/implemented/packaging/evidence/current-release-manifest.json) 为准），mtime 2026-11-02 16:17，早于 Wave 19 提交（16:47/16:48），不包含 Wave 19。门 A 必须重跑五步链，更新手册中的 SHA 与 `accept-dmg.mjs` 输出。
 
 #### 12.5.2 Wave 21：只读真相面与执行合同
 
@@ -1545,7 +1545,7 @@ source: human+ai
 
 ```markdown
 | **Wave 14（已完成；表述收紧）** | **手册与代码在 Wave 14 范围内对齐 + 四参数核算栏 + `/compliance` 指令** | 1. `composer-context-extras.tsx` 第 4 个参数输入框 `头程¥`（`aria-label="核算头程运费CNY"`）已存在。<br>2. `page.tsx` 的 `/compliance` 已存在。<br>3. 第九部/第十部已升级。禁止再写“100% 零漂移”；改为“本轮证据范围内无漂移”。 | **本次打包已包含（历史记录）** |
-| **Wave 15（已完成；证据需重取）** | **全量里程碑 DMG 重签打包与 DMG-06 四阶段真机验收** | 历史记录：旧 SHA `a302affc...` 与 `passed: true` 不是当前证据。当前 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` 的 manifest SHA-256 为 `694585bf09e9dfd0001ff3d88501d887668f4f96247f1aec5ce956ce723deb8a`，mtime 2026-11-02 16:17，早于 Wave 19 提交（16:47/16:48），不包含 Wave 19。下一轮打包必须重跑五步链并以 `accept-dmg.mjs` 输出更新。 | **历史记录；下一次打包门重取证据** |
+| **Wave 15（已完成；证据需重取）** | **全量里程碑 DMG 重签打包与 DMG-06 四阶段真机验收** | 历史记录：旧 SHA `a302affc...` 与 `passed: true` 不是当前证据。当前 `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` 的 manifest SHA-256 为 `694585bf...`（历史快照；当前权威产物摘要以 [current-release-manifest.json](../notes/implemented/packaging/evidence/current-release-manifest.json) 为准），mtime 2026-11-02 16:17，早于 Wave 19 提交（16:47/16:48），不包含 Wave 19。下一轮打包必须重跑五步链并以 `accept-dmg.mjs` 输出更新。 | **历史记录；下一次打包门重取证据** |
 | **Wave 16（部分完成，已纠偏）** | **多专家接力模板与 `/relay` 计划创建** | 已落地 `CROSS_BORDER_RELAY_STORIES` 三条故事、`/relay` 一键创建三棒计划与人工闸口文本、`handoffPrompt` 草稿。未落地：`PlanStep` 结构化 `ownerExpertId`、交接卡、阻塞退回（全仓 `ownerExpertId` 0 命中；`PlanStepView` 只有 `stepNo/title/readiness/readinessNote`）。结构化接力并入 Wave 24。 | 后续版本迭代 |
 | **Wave 17A（部分完成，已纠偏）** | **Outcome 文本预检** | 已落地 `evaluateMatterOutcomeRubric` 与 `/outcome`，对草稿文本做 5 类正则预检并输出表。未落地：`matters/outcomes.json`、产物卡/CSV/回执读取、独立评估者、修订回路。真实证据验收并入 Wave 23。 | 后续版本迭代 |
 | **Wave 17B（结构态，已纠偏）** | **知识库笔记** | 知识库索引 `knowledge/bases/index.json` 已落盘（0600），但 `createKnowledgeBase` 把 `documentCount` 固定为 0；笔记存在 `window.name` 的 `sageKnowledgeNotes`，重启不保留；`带入会话` 只传名称/路径/笔记文本。独立文件落盘并入 Wave 22。 | 后续版本迭代 |
@@ -1653,11 +1653,11 @@ source: human+ai
 | 阶段 / 打包门 | 交付内容 | 验证与真机回执 | 当前状态 |
 | --- | --- | --- | --- |
 | **Wave 20（D36）** | 五层十四块 57 篇 Qoder 深度淘金、56 项机制 L0 台账与跨层去重矩阵落盘 | `docs-links` + `adr-agent-records` 全绿（`5359651c`） | **✅ 已完成** |
-| **打包门 A（D37）** | 含 Wave 19-20 的 `Sage-0.1.0-internal-arm64.dmg` 重签与四阶段真机验收 | `SHA-256: efc4d5658bafb5b562bba404af3617f0493231762ea71d10ac0b019aaad0a904`（`passed: true`） | **✅ 已完成** |
+| **打包门 A（D37）** | 含 Wave 19-20 的 `Sage-0.1.0-internal-arm64.dmg` 重签与四阶段真机验收 | 历史快照 `efc4d565...`（当前权威摘要见 [current-release-manifest.json](../notes/implemented/packaging/evidence/current-release-manifest.json)）（`passed: true`） | **✅ 已完成** |
 | **Wave 21（D37）** | Better Harness 五维自检（`/harness`）、Spec 契约（`/spec`）、实录 01～06（`/relay 1~6`）、动态参数解析 | `paper-tiger-census` 15/15 passed（`894f7134`） | **✅ 已完成** |
 | **Wave 22（D38）** | `$SAGE_ROOT/knowledge/bases/<baseId>/notebook.json` `0600` 原子落盘、Ultra Review（`/review`）、Dreams 蒸馏（`/dream`） | `paper-tiger-census` 16/16 passed（`402a2c47`） | **✅ 已完成** |
 | **Wave 23+24（D39）** | Goal 目标收敛（`/goal`）、Loop 错峰巡检（`/loop`）、WakerFlow 七要素（`/flow`）、Insights 六维审计看板（`/insights`） | `paper-tiger-census` 17/17 passed（`76c5cbee`） | **✅ 已完成** |
-| **终版打包门 B（D39）** | 含 Wave 14-24 全部 18 条斜杠指令与 10 大工具表的终版 DMG 重签与四阶段真机验收 | `SHA-256: 3a11e9fa7e5946b0aa46cfe8bfa3d768dc4f6fdd466158b35ef2795a3d0390fe`（`passed: true`） | **✅ 已完成** |
+| **终版打包门 B（D39）** | 含 Wave 14-24 全部 18 条斜杠指令与 10 大工具表的终版 DMG 重签与四阶段真机验收 | 历史快照 `3a11e9fa...`（当前权威摘要见 [current-release-manifest.json](../notes/implemented/packaging/evidence/current-release-manifest.json)）（`passed: true`） | **✅ 已完成** |
 | **Wave 25～27（D40）** | 知识库卡片直连 `notebook.json`（清零 `sageKnowledgeNotes`）、`/outcome` 绑定真实产物/计划步数、修改稿合规红线预警、手册—代码 18 指令双向守卫 | `paper-tiger-census` 18/18 passed + `pnpm run gate` 51/51 全绿（`6c57f85f`） | **✅ 已完成** |
 | **Wave 28～30（D41）** | Composer `/` 斜杠命令实时候选补全浮层、助手回复「引用此回复追问 / 提炼为知识卡片」、RepoWiki 项目卡片 `0600` 落盘与自动化任务生成 `/loop` 错峰契约 | `paper-tiger-census` 19/19 passed + `pnpm run gate` 51/51 全绿（`47d2d4d7`） | **✅ 已完成** |
 | **Wave 31～33（D42）** | 根除 `main/index.ts` `sendWithSelections` 普通发送（`mode === undefined`）短路缺陷、打通 `plans.executeStep` 算子评估、新增工具结果表「带入输入框 / 提炼知识卡」动作与防复发守卫 | `paper-tiger-census` 20/20 passed + 终版 DMG `0e90e557...` 验收通过（`1ba6cdd8`） | **✅ 已完成** |
@@ -1671,7 +1671,7 @@ source: human+ai
 | **Wave 59～61（D50）** | 孤儿 `dispatchUnknown` Attempt 自愈、预检路由 `matterRef` 强绑定消除跨事项 TOCTOU 竞态、自动化草稿跨切页缓存、产物独立窗口顺序等待、断开 `host.fetch` 旧文档回退与 CI `vendor/` 链接可复现加固 | `paper-tiger-census` 28/28 passed + `pnpm run gate` 51/51 全绿（`f86e2b93`） | **✅ 已完成** |
 | **Wave 62～64（D51）** | 打包输入 `input-build-stamp.json` 防伪校验、全仓 32 处未使用声明清零并启用 `noUnusedLocals: true` 硬门禁、9/9 JSON Store `.corrupt` 损坏备份全覆盖、草稿非空时恢复/引用追加与跨境算子 Golden Eval 基准集 | `paper-tiger-census` 29/29 passed + `pnpm run gate` 51/51 全绿（`568abaef`） | **✅ 已完成** |
 | **Wave 65～68（D52）** | 斩断 `session.ts <-> session-edits.ts` 运行期环依赖、修改稿回写前 Listing v1.1 一键合规词替换提示与替换、Composer 技能/插件超限回执回滚、`MonitorPage` 产出不可用态诚实区分及含 `input-build-stamp.json` 的最新 `Sage.app` 装配 | `paper-tiger-census` 30/30 passed + `pnpm run gate` 51/51 全绿（`f3f65b08`） | **✅ 已完成** |
-| **Wave 69～72（D53）** | 消除 `src/main/ -> src/product/app/desktop/` 逆向依赖、抽离 `session-window-bag.ts`、设置页 `.corrupt-*` 损坏备份提示与删除模型路由一键撤销恢复、终版 DMG 重签与 DMG-06 四阶段真机终验 | `paper-tiger-census` 32/32 passed + `SHA-256: ba5cf144f65f6c330e1f446907ba404bdd48b5d4b3e9ed41f30c72dd75363474`（`passed: true`，`b5be5812`） | **✅ 已完成** |
+| **Wave 69～72（D53）** | 消除 `src/main/ -> src/product/app/desktop/` 逆向依赖、抽离 `session-window-bag.ts`、设置页 `.corrupt-*` 损坏备份提示与删除模型路由一键撤销恢复、终版 DMG 重签与 DMG-06 四阶段真机终验 | `paper-tiger-census` 32/32 passed + 历史快照 `ba5cf144...`（当前权威摘要见 [current-release-manifest.json](../notes/implemented/packaging/evidence/current-release-manifest.json)）（`passed: true`，`b5be5812`） | **✅ 已完成** |
 | **Wave 73～76（D54）** | `/insights` 空输入负向控制（`REVIEW_REQUIRED`）与 `/usage` 本地预估口径诚实标注、Listing v1.1 主进程 `executeGovernedEditDraftWriteback` 硬准入闸门与 `$SAGE_ROOT/matters/listing-rework.json`（`0600`）返工归因账本 + 保留源文件原权限、`hydrateSessionWindowBagFromGeneral` 权威设置注入、LiteLLM 风格中转站 `429/5xx` 熔断冷却状态机与避障选路 | `paper-tiger-census` 36/36 passed + `pnpm run gate` 51/51 全绿（`671e2b95`） | **✅ 已完成** |
 | **Wave 77～80（D55）** | 会话错误边沿（`RATE_LIMIT / SERVER / TIMEOUT`）与路由连通性探测失败自动驱动 `recordRelayFailure`、修改稿 `listing-compliance-blocked` 拒绝后清理已消费确认卡与四步整改引导、`summarizeListingRework` 接入主进程会话增强与 `/insights` M5 行、新增 `sage-manual-storage-claims.mjs` 存储声明门禁并完成 40/40 整数里程碑守卫收官 | `paper-tiger-census` 40/40 passed + `node --test scripts/gates/sage-manual-storage-claims.test.mjs` 3/3 passed + `pnpm run gate` 51/51 全绿（`a486e0d6`） | **✅ 已完成** |
 | **Wave 81～84（D56）** | 复合有效上下文 `resolveEffectiveContext + contextHash`（`CA-02` 可回放 SHA-256 指纹与来源列表）、QMind 知识库卡片 `sourceRef` 引用链溯源（`EN-03`）、WakerFlow 多专家接力 `ownerExpertIds` 与 `handoffContract` 上下游交付物契约（`UG-05`）及全天 48 Wave 成果总结同步 | `paper-tiger-census` 44/44 passed + `pnpm run gate` 51/51 全绿（`475d7949`） | **✅ 已完成** |

@@ -109,7 +109,7 @@ export type ActiveMatterSelectionResult =
   | { readonly ok: true, readonly projection: ActiveMatterContextProjection }
   | { readonly ok: false, readonly code: ActiveMatterSelectionRefusalCode }
 
-export interface ActiveMatterSelectionRequest {
+export interface ActiveMatterSelectionAdmissionInput {
   /** Untrusted boundary value; exact parsing prevents self-reported session/root/authority facts. */
   readonly candidate: unknown
   readonly context: ActiveMatterContext
@@ -252,7 +252,7 @@ async function readPort<T>(read: () => MaybePromise<T>): Promise<{ readonly ok: 
 
 const refused = (code: ActiveMatterSelectionRefusalCode): ActiveMatterSelectionResult => Object.freeze({ ok: false, code })
 
-export async function selectActiveMatter(request: ActiveMatterSelectionRequest): Promise<ActiveMatterSelectionResult> {
+export async function selectActiveMatter(request: ActiveMatterSelectionAdmissionInput): Promise<ActiveMatterSelectionResult> {
   const candidate = parseSafely(parseCandidate, request.candidate)
   if (candidate === undefined) return refused('invalid-selection')
   // Early rejection avoids querying identity/policy for an already obsolete UI observation. The

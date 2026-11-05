@@ -67,14 +67,8 @@ export interface DraftRecord {
   readonly updatedAt: string
 }
 
-export interface DraftConversionRequest {
-  readonly draftId: string
-  readonly matterId: string
-  readonly revisionId: string
-  readonly payload: Readonly<Record<string, string>>
-  /** Main-owned content revision at preparation time; not the formal matter revision. */
-  readonly draftVersion?: number
-}
+import type { DraftConversionRequest } from '../appservice/contracts.js'
+export type { DraftConversionRequest }
 
 export type DraftGate =
   | { readonly state: 'locked' }

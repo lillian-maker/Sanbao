@@ -1776,7 +1776,7 @@
   HTML 还会在任何受控投影到达前展示一个假的事项。
 - **根因类**：把「最终 DOM 里有目标值」误当作「目标值来自受控 wire」。这是 P-02/P-59 的来源分支：
   fixture 同时充当初始 UI、测试期望与可见证据，绕开了真正要验的 payload→parser→DOM 因果链。
-- **已落地机制**：`gate:sage-shell-quality` 运行 `script:apps/sage-shell/test/matter-projection-renderer.spec.ts` 与 `script:apps/sage-shell/test/sage-fixture-projection-window.spec.ts`（驱动 `script:apps/sage-shell/test/support/sage-fixture-projection-probe.mjs`）。production component 默认 `null`；前者用不同于 fixture 的 live 值并覆盖 null/malformed 清旧值、flat/off 拒绝与零请求，后者在发货文档 `serveDesktopDocument` 上验证 `[data-sage-desktop-mounted="true"]` 挂载并核对 `/.sage/state` 真实 wire 携带 fixture matter 且数据根零写入。
+- **已落地机制**：`gate:sage-shell-quality` 运行 `script:apps/sage-shell/test/product-app/desktop-matter-admin.spec.tsx` 与 `script:apps/sage-shell/test/sage-fixture-projection-window.spec.ts`（驱动 `script:apps/sage-shell/test/support/sage-fixture-projection-probe.mjs`）。production component 默认 `null`；前者用不同于 fixture 的 live 值并覆盖 null/malformed 清旧值、flat/off 拒绝与零请求，后者在发货文档 `serveDesktopDocument` 上验证 `[data-sage-desktop-mounted="true"]` 挂载并核对 `/.sage/state` 真实 wire 携带 fixture matter 且数据根零写入。
 - **下一版默认动作**：任何 projection UI 测试都必须让初始 HTML 与 wire payload 的值刻意不同，先断言
   初始 unavailable，再触发真实 refresh 并读消费者 DOM；如果删除 payload 消费后测试仍绿，立即把它记为
   仪器缺陷。fixture 只能进入显式 fixture route，不能作为 production renderer 默认参数。
@@ -1817,7 +1817,7 @@
 
 - **症状**：user menu 的旧 Fake DOM 测试先打开 panel，再直接执行 `panel.dispatch('keydown', {key:'Escape'})`；测试全绿，但真实点击后 focus 仍停在 trigger，键盘 Escape 从 trigger 出发，事件根本不会经过 panel handler。窄宽 tab 的视觉文字又被 `display:none` 移出 accessibility tree，静态 DOM 仍“看得到”七个文字，真实 AX 只读到不完整名字。
 - **根因类**：测试把期望消费点当成事件源，跳过 activeElement、focus transfer、bubbling、viewport CSS 与 accessibility tree。这是 P-02/P-59 的交互分支：桩证明“某个函数收到理想事件会工作”，没有证明用户实际把事件送到那里。
-- **已落地机制**：`gate:sage-shell-quality` 运行 `script:apps/sage-shell/test/ui-keyboard.spec.ts`、`script:apps/sage-shell/test/sage-fixture-projection-window.spec.ts`（驱动 `script:apps/sage-shell/test/support/sage-fixture-projection-probe.mjs` 验证发货面 `serveDesktopDocument` 挂载与受控 wire）与 `script:apps/sage-shell/test/support/desktop-experts-window-probe.mjs`（CDP 发送真实键盘事件并读取 `document.activeElement`、computed outline、AX tree 及 1280↔320 与 200% zoom）。
+- **已落地机制**：`gate:sage-shell-quality` 运行 `script:apps/sage-shell/test/product-app/desktop-page.spec.tsx`、`script:apps/sage-shell/test/sage-fixture-projection-window.spec.ts`（驱动 `script:apps/sage-shell/test/support/sage-fixture-projection-probe.mjs` 验证发货面 `serveDesktopDocument` 挂载与受控 wire）与 `script:apps/sage-shell/test/support/desktop-experts-window-probe.mjs`（CDP 发送真实键盘事件并读取 `document.activeElement`、computed outline、AX tree 及 1280↔320 与 200% zoom）。
 - **下一版默认动作**：键盘/焦点验收先写清用户动作后的真实 activeElement，再从那个节点发送 key；至少一条真实浏览器/Electron 路径读取 focus return 与 AX/computed style。允许 Fake DOM 做快速回归，但禁止向“预期会处理”的节点直投事件后宣布用户路径完成；跨 viewport/zoom/restart 的探针必须在每段结束恢复自己改变的状态。
 - **详见**：[ADR-0257](adr/ADR-0257.md) 与 [Note](notes/implemented/surface/2026-10-04-semantic-theme-accessibility-batch-10.md)。
 

@@ -9,7 +9,8 @@
 import type { ModelCatalogRead, ModelConfigOutcome, ModelConfigRouteRead, ModelProviderView, ModelTestView } from '../appservice/contracts.js'
 import { admitDeviceInstanceConfig } from '../appservice/device-instance-config-admission.js'
 
-export type BridgeCaller = (endpoint: string, payload?: readonly unknown[]) => Promise<unknown>
+import type { BridgeCaller } from './workspace-adoption.js'
+export type { BridgeCaller }
 
 type Answer = { readonly ok: true, readonly result: unknown } | { readonly ok: false, readonly code: string }
 

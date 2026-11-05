@@ -4000,7 +4000,7 @@
             },
             {
               "kind": "test",
-              "ref": "apps/sage-shell/test/product-app/session-region.spec.tsx",
+              "ref": "apps/sage-shell/test/product-app/desktop-session.spec.tsx",
               "countsAsVerification": true
             }
           ]

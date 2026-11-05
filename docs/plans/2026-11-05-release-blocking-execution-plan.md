@@ -428,6 +428,14 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 | B5-A1 | 已完成、已验证 | 移除 `host/index.ts` 对 `host/assets.ts` 的静态 import，删除 `host/assets.ts` 与 `test/assets.spec.ts`，同步 `sage-product-boundary`（5/5 通过） | 2026-11-05T13:41:30+08:00 | sage-1a |
 | B5-A2 | 已完成、已验证 | `profile/layout.ts` 的 `HOST_LIB_FILES` 移除 `host/assets.js` 与 7 个 `product/*.js` 条目；先红后绿，`layout.spec.ts` 等 5 套测试 53/53 通过 | 2026-11-05T13:41:30+08:00 | sage-1a |
 | B5-A3 | 已完成、已验证（superseded by B4-1/B4-2） | 两个窗口探针已在 B4-1/B4-2 切至 `serveDesktopDocument`；B5-A1/A2 后重跑两探针 10/10 通过（exit 0） | 2026-11-05T13:43:00+08:00 | sage-1a |
+| B5-B1 | 已完成、已验证 | 删除 23 个第一代 legacy 渲染栈源文件（10,432 行）；`grep -rn renderSageDocument apps/sage-shell/src apps/sage-shell/test` 为 0 命中；`pnpm --dir apps/sage-shell build` exit 0 | 2026-11-05T19:11:00+08:00 | sage-1a |
+| B5-B2 | 已完成、已验证 | 删除 `test/support/sage-page.ts` 与 39 个纯 legacy spec，裁剪 6 个混合 spec 与 `ui-decision-guards.spec.ts` 的 legacy HTML 块（保留后端/边界测试）；251 个 spec 文件 2862 项测试全部通过 | 2026-11-05T19:11:00+08:00 | sage-1a |
+| B5-B3 | 已完成、已验证 | 删除 `build-renderer.mjs` 第 62-66 行 legacy 分支，清理 `lib/` 后重建确认无 `lib/product/app-bundle.js`；同步更新 Wave 128 守卫（94/94 通过） | 2026-11-05T19:11:00+08:00 | sage-1a |
+| B5-B4 | 已完成、已验证 | 删除 `desktop/plans.ts` 重复类型与 4 个 parser，新增 `test/desktop-plans-classify.spec.ts`；收敛全仓同名导出类型为 0 组并集成至 `sage-product-boundary` 门禁（7/7 通过） | 2026-11-05T19:11:00+08:00 | sage-1a |
+| B5-B5 | 已完成、已验证 | `MatterLinkState` 增加 `code` 并删除 `matter-workspace-links.ts` 重复声明；工作区事项名册层展示原因码（`desktop-page.spec.tsx` 73/73 通过） | 2026-11-05T19:11:00+08:00 | sage-1a |
+| B5-B6 | 已完成、已验证 | `sage-product-boundary` 与 `sage-appservice-import-firewall` 覆盖 `.ts/.tsx`（277 -> 237 文件）并剥除行内块注释（先红后绿，12/12 通过） | 2026-11-05T19:11:00+08:00 | sage-1a |
+| B5-B7 | 已完成、已验证 | `DraftCallerScope` 下沉至 `appservice/contracts.ts`，`appservice -> main` 上行边归零 | 2026-11-05T19:11:00+08:00 | sage-1a |
+| B5-B8 | 已完成、已验证 | 手册旧 DMG SHA 统一改链 `current-release-manifest.json`，视觉手册增加非 sign-off 声明，`sage-manual-storage-claims` 升级为 section 级状态继承（checked=4，3/3 通过） | 2026-11-05T19:11:00+08:00 | sage-1a |
 
 ## 十六、一句话
 

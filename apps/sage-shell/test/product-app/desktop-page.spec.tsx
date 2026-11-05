@@ -1065,6 +1065,17 @@ describe('P7-O2 composer send readiness', () => {
     expect(send.disabled).toBe(true)
   })
 
+  it('surfaces matterLinks unavailable reason code at the matter section level (B5-B5)', async () => {
+    const withBrokenLinks = classifyDesktopState({
+      ...desktopSessionPayload(),
+      matterLinks: { state: 'unavailable', code: 'matter-link-trail-unreadable', links: [], trail: [] },
+    })
+    const { container } = mount(async () => withBrokenLinks)
+    await settle()
+    click(button(container, '工作区'))
+    expect(container.textContent).toContain('matter-link-trail-unreadable')
+  })
+
   it('leaves the send enabled with no named reason once a session is active, the draft is real, and no turn runs', async () => {
     const sessionReady = classifyDesktopState(desktopSessionPayload())
     const { container } = mount(async () => sessionReady)

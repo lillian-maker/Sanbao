@@ -10,7 +10,8 @@
 import type { CredentialEntryView, CredentialOutcome } from '../appservice/contracts.js'
 import { admitDeviceInstanceConfig } from '../appservice/device-instance-config-admission.js'
 
-export type BridgeCaller = (endpoint: string, payload?: readonly unknown[]) => Promise<unknown>
+import type { BridgeCaller } from './workspace-adoption.js'
+export type { BridgeCaller }
 
 /** The names this product addresses. Mirrors the host handler's allowlist deliberately: the
  *  describe loop and the write guard must agree, and the spec pins the agreement. */

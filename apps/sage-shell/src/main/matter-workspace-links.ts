@@ -16,33 +16,9 @@ const MAX_TRAIL_BYTES = 4 * 1024 * 1024
 
 export type MatterLinkAction = 'linked' | 'unlinked' | 'default-set' | 'default-cleared'
 
-export interface MatterLinkRecord {
-  readonly linkId: string
-  readonly at: string
-  readonly action: MatterLinkAction
-  readonly matterRef: string
-  /** Absent on `default-cleared`; present on the other three. */
-  readonly workspaceRef?: string
-  /** Who asked; a named operation record is only traceable if it names its actor. */
-  readonly actorRef: string
-}
-
-/** One association as the surface sees it. */
-export interface MatterLinkView {
-  readonly matterRef: string
-  readonly workspaceRef: string
-  readonly workspacePath: string
-  readonly linkedAt: string
-  readonly isDefault: boolean
-}
-
-export interface MatterLinkState {
-  readonly state: 'read' | 'unavailable'
-  /** Named cause when `state === 'unavailable'`; null on a successful read (ADR-0390/ADR-0392). */
-  readonly code: string | null
-  readonly links: readonly MatterLinkView[]
-  readonly trail: readonly MatterLinkRecord[]
-}
+import type { MatterLinkState, MatterLinkTrailRecord, MatterLinkView } from '../appservice/contracts.js'
+export type MatterLinkRecord = MatterLinkTrailRecord
+export type { MatterLinkState, MatterLinkView }
 
 export interface MatterLinkStore {
   readonly snapshot: () => MatterLinkState

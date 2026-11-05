@@ -19,16 +19,24 @@ function collectSourceText(dir) {
 
 export function checkManualStorageClaims({ manualText, sourceText }) {
   const violations = []
+  let checkedCount = 0
+  let sectionActive = false
   const lines = manualText.split(/\r?\n/u)
   for (let i = 0; i < lines.length; i += 1) {
     const line = lines[i] ?? ''
-    if (!line.includes('[可用]')) continue
+    if (/^#{1,6}\s/u.test(line)) {
+      sectionActive = line.includes('[可用]')
+    }
+    const active = line.includes('[可用]')
+      || (sectionActive && !line.includes('[部分]') && !line.includes('[未通]') && !line.includes('[已隐藏]'))
+    if (!active) continue
     if (line.includes('红例：') || line.includes('sage-manual-storage-claims')) continue
     const matches = [...line.matchAll(/\$SAGE_ROOT\/([A-Za-z0-9_./<>-]+)/gu)]
     for (const match of matches) {
       const rawRel = match[1] ?? ''
       const cleanRel = rawRel.replace(/<[^>]+>/gu, '').replace(/\/+/gu, '/').replace(/^\/|\/$/gu, '')
       if (cleanRel === '') continue
+      checkedCount += 1
       const leaf = basename(cleanRel)
       const segments = cleanRel.split('/').filter(Boolean)
       const hasEvidence = sourceText.includes(cleanRel)
@@ -39,7 +47,7 @@ export function checkManualStorageClaims({ manualText, sourceText }) {
       }
     }
   }
-  return { ok: violations.length === 0, violations }
+  return { ok: violations.length === 0, checkedCount, violations }
 }
 
 if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
@@ -54,5 +62,5 @@ if (resolve(process.argv[1] ?? '') === fileURLToPath(import.meta.url)) {
     for (const v of result.violations) process.stderr.write(`${v}\n`)
     process.exit(1)
   }
-  process.stdout.write('ok sage-manual-storage-claims\n')
+  process.stdout.write(`ok sage-manual-storage-claims (checked=${String(result.checkedCount)})\n`)
 }
