@@ -32,6 +32,10 @@ source: human+ai
 - B1 的候选身份只在执行计划 §3.2 维护。先用只读挂载读取真实包内元数据，不能用旧安装副本推断当前 DMG。锁定身份不等于验收通过。
 - B1-1 复用既有 CLI、receipt/tree digest 检查与失败回执路径。新增提交比较在树核验后、应用启动前执行；默认在命令启动时取 HEAD，保留显式冻结提交参数。新字段 `expectedSourceCommit` 与 `artifact.sourceCommit` 为后续证据晋升提供来源记录。
 
+- B1-2 复用 `assertDmgReceipt`、`readInstalledSourceCommit`、`treeDigest` 与包装路径守卫；不重写摘要协议。验证完所有输入后复制去敏摘要与截图，最后更新固定 manifest 指针；缺输入和未授权覆写均拒绝。
+
+- B1 证据范围明确分层：晋升重算实际 DMG；仓内门禁复核已保存的摘要与证据文件；发布 artifact-head 检查必须另取实际 DMG。截图原样保留，不能称为已脱敏，真实图片入库或外发前必须审查。
+
 ## Alternatives considered
 
 - 复用当前 `node_modules` 与 build：不能证明干净 checkout 可重建，不采用。

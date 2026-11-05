@@ -393,7 +393,7 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 | B0-G | 已完成、已验证 | 定向测试 50/50；提交前 `gate` 53/53；冻结提交完整 `gate:strict` 54/54、exit 0、skipped 0；前两次失败及边界见本轮取证记录 | 2026-11-05T02:15:26+08:00 | sage-7a |
 | A-2 | 已完成、已验证（身份） | 唯一现有候选锁定见 §3.2；只读核对通过，公开发布判定仍拒绝 | 2026-11-05T08:28:15+08:00 | sage-7a |
 | B1-1 | 已完成、已验证 | 参数与元数据 fixture 14/14；旧 DMG 实际 CLI 来源不匹配 exit 1、passed=false、未启动应用；pure 10/10；gate 53/53，exit 0 | 2026-11-05T08:54:32+08:00 | sage-7a |
-| B1-2 | 待执行 | | | |
+| B1-2 | 已完成、已验证（工具） | 五类拒绝与真实替换测试通过；连同注册测试 20/20；复核通过；gate 53/53、exit 0；未生成正式 manifest | 2026-11-05T09:46:39+08:00 | sage-7a |
 | B1-3 | 待执行 | | | |
 | B1-4 | 待执行 | | | |
 | B1-5 | 待执行 | | | |
@@ -497,3 +497,17 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 - 独立核对结果：`ACCEPTANCE_PASSED=false`、`APPLICATION_LAUNCHED=false`、`CANDIDATE_HASH_UNCHANGED=true`、`CANDIDATE_MOUNTED=false`。
 - 未运行：新的合格 DMG 正向实机验收、公开签名、公证、重出包。
 - `pnpm run gate`：`ok 53/53 项通过`，`expected=1091, discovered=1091, checked=1091, skipped=0, failed=0`，`B1_GATE_EXIT=0`。B1-1 已完成；B1-2 至 B1-7 尚未完成。
+
+### B1-2 证据晋升取证
+
+- 新增 `promote-evidence.mjs` 与 pure fixture；复用现有 `treeDigest`、`assertDmgReceipt` 与路径守卫。
+- `node --test --test-reporter=spec packaging-sage/tests/promote-evidence-test.mjs scripts/gates/sage-packaging-contracts.test.mjs`：20/20、exit 0。
+- 必须拒绝的 hash、`passed=false`、tree、非祖先、缺证据五类 fixture 全部通过；hash 反例保持 DMG 长度不变，只改一个字节。
+- `pnpm run test:packaging-sage`：`PASS (11/16 executed; platform/input/live not run)`、exit 0。
+- `pnpm run gate` 首轮：53/53、checked 1095、skipped 0、exit 0；此轮不覆盖后续复核补充。
+- 复核后用不同 `finishedAt` 的验收输入验证 `--replace`：新指针引用改变，旧 evidence 的每个 hash 保持不变。
+- manifest 的 `evidenceScope` 明确为「晋升时记录 DMG 摘要、截图未脱敏」；新增该断言时 13/14、exit 1，补字段后连同注册测试 20/20、exit 0。
+- 仓内 gate 只复核已保存的摘要链；实际 DMG 字节由晋升与发布 artifact-head 校验承担。没有把不存在于 Git 的 DMG 声称为已在 clone 复算。
+- 实际旧候选晋升：`PROMOTION_OLD_CANDIDATE_EXIT=1`，原因为 `acceptance evidence must have passed=true`；正式 manifest 仍不存在。
+- 复核后 `pnpm run gate`：`ok 53/53 项通过`，`expected=1095, discovered=1095, checked=1095, skipped=0, failed=0`，`PROMOTION_FINAL_GATE_EXIT=0`。
+- 未运行：真实合格 evidence 晋升、截图隐私验收、公开发布链。B1-2 工具完成不代表 B1-6 晋升完成。

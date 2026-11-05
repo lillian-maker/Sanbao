@@ -15674,6 +15674,16 @@
             "explicit full commit supported",
             "mismatch keeps passed false"
           ]
+        },
+        {
+          "id": "D5",
+          "text": "B1-2 仅在身份、来源、完整阶段证据与 cleanup 全部一致后写 current manifest，原始证据目录保留。",
+          "constraints": [
+            "five negative fixtures",
+            "atomic pointer last",
+            "portable evidence only",
+            "no release qualification upgrade"
+          ]
         }
       ]
     }

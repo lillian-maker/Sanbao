@@ -255,7 +255,7 @@ export function classifyLaunchLog(output, expectedProfileState) {
   return { ready: true, profileMarker: `sage shell: bundled profile ${expectedProfileState}`, hostReady: true }
 }
 
-function treeDigest(root) {
+export function treeDigest(root) {
   const rows = walkTree(root).map(row => {
     if (row.kind === 'file') {
       return { path: row.relative, type: 'file', mode: row.mode.toString(8), bytes: row.size, sha256: sha256File(row.absolute) }

@@ -205,6 +205,27 @@ with the DMG/receipt hash, fresh-root launch, same-root restart, six viewport sc
 cleanup/detach evidence, proves DMG-06. The presence of this harness, a fixture pass, an assembled
 app, or a mounted DMG is not that acceptance result. No real accepted DMG is recorded by this README.
 
+Promote a completed acceptance only after selecting its exact DMG:
+
+```bash
+node packaging-sage/scripts/promote-evidence.mjs \
+  --dmg packaging-sage/release/Sage-0.1.0-internal-arm64.dmg \
+  --acceptance packaging-sage/staging/dmg-06-acceptance-<unique-run>/acceptance-result.json
+```
+
+Promotion rechecks the three DMG hashes, installed tree, source ancestry, four phase
+results, twelve screenshot files and cleanup. It copies allowlisted JSON summaries and
+unchanged screenshots into a content-addressed evidence directory, then atomically writes
+`docs/notes/implemented/packaging/evidence/current-release-manifest.json`.
+The previous evidence directory remains. An existing pointer requires explicit
+`--replace`. Missing or failed evidence writes no current pointer. Distribution and
+signing declarations remain unchanged; an internal manifest is not public-release approval.
+`artifact.path` locates the local DMG; the binary is not committed to Git. Its hash is
+recomputed during promotion and recorded with the receipt and acceptance hashes. A clean
+checkout can verify that recorded chain, not unseen DMG bytes. The artifact-head release
+check must have the actual DMG and fail if it is absent. Screenshots are unredacted: review
+all twelve images for sensitive content before committing or sharing real evidence.
+
 Run the generated-fixture contract test:
 
 ```bash
