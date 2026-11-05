@@ -48,6 +48,8 @@ source: human+ai
 
 - B4（B4-1 至 B4-6）将 `sage-frame-policy-window-probe.mjs` 与 `sage-fixture-projection-probe.mjs` 切换至 `serveDesktopDocument`，在 `all-pages-sweep` 中绑定 11 页特有锚点并修复账号菜单复合选择器与设置页返回路径，在 `theme-tokens.spec.ts` 改读 `desktop/styles.ts` 与 `desktop/styles-overhaul.ts`，更新 `pitfalls-playbook.md`（P-61/P-65/P-66/P-78）。B5-A（B5-A1 至 B5-A3）移除 `host/assets.ts`、`test/assets.spec.ts` 及 `HOST_LIB_FILES` 中的 `host/assets.js` 与 7 个 `product/*.js` 条目。
 
+- B1-5 与 B1-6 基于重冻结提交 `29eabcd3ce329044fd4469a58d4a3c439c205d56` 完成 `produce-inputs.sh`、`assemble.sh`、`sign-local.sh`、`dmg.sh` 与 `accept-dmg.mjs` 四阶段实机验收（DMG SHA256 `f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2`，`passed=true`），通过 `promote-evidence.mjs` 入库 `current-release-manifest.json` 并更新状态矩阵中 22 行的旧 DMG 引用，使 `sage-release-evidence` 与 `sage-sanbao-state-matrix` 同时转绿。
+
 ## Alternatives considered
 
 - 复用当前 `node_modules` 与 build：不能证明干净 checkout 可重建，不采用。

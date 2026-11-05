@@ -44,8 +44,8 @@ description: 把上线前审查的 19 条根因转成可执行批次 B0-B5，含
 | D2 | `git status --porcelain=v1 --untracked-files=all -- apps/sage-shell` 为空 | 同左命令，输出为空 | 已满足，见 §5.4 与 B0-2 回执 |
 | D3 | 冻结 commit 上 tsc 与 paper-tiger-census 全绿 | `pnpm run build` 且 `node scripts/test.mjs run test/paper-tiger-census.spec.ts` | 已验证，见本轮 B0 取证记录 |
 | D4 | 冻结 commit 上 `pnpm run gate:strict` 退出码为 0 | `pnpm run gate:strict; echo EXIT=$?`，读 EXIT 不读管道 | 已验证，见本轮 B0 取证记录 |
-| D5 | 唯一 DMG 的 `source.commit` 等于冻结 commit | 读安装副本 `sage-build.json` 的 `source.commit` 与 `git rev-parse HEAD` 比对 | 未满足 |
-| D6 | `current-release-manifest.json` 已入库，且三处 hash 一致 | `pnpm run gate` 的 `sage-release-evidence` 项为绿 | 未满足 |
+| D5 | 唯一 DMG 的 `source.commit` 等于冻结 commit | 读安装副本 `sage-build.json` 的 `source.commit` 与冻结提交 `29eabcd3ce329044fd4469a58d4a3c439c205d56` 比对 | 已满足，见 B1-5/B1-6 回执 |
+| D6 | `current-release-manifest.json` 已入库，且三处 hash 一致 | `pnpm run gate` 的 `sage-release-evidence` 项为绿 | 已满足，见 B1-6 回执 |
 
 ## 三、前置裁决（阻塞全部批次）
 
@@ -129,7 +129,7 @@ B0 冻结发布基线（今日）
 
 | 项 | 值 |
 | --- | --- |
-| 冻结 commit | `8012cccd348e792f09730c1155e77fa651aabc20` |
+| 冻结 commit | `29eabcd3ce329044fd4469a58d4a3c439c205d56`（初始 B0 冻结为 `8012cccd348e792f09730c1155e77fa651aabc20`，B1-B5-A 完成后重冻结） |
 | 冻结时间 | 2026-11-05T01:34:36+08:00 |
 | `git status -- apps/sage-shell` 输出 | 空；实际带 `--porcelain=v1 --untracked-files=all`，exit 0 |
 | `pnpm run build` 退出码 | 0；独立 clone、`pnpm install --frozen-lockfile` exit 0 后执行；构建后状态干净 |
@@ -396,8 +396,8 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 | B1-2 | 已完成、已验证（工具） | 五类拒绝与真实替换测试通过；连同注册测试 20/20；复核通过；gate 53/53、exit 0；未生成正式 manifest | 2026-11-05T09:46:39+08:00 | sage-7a |
 | B1-3 | 已完成、已验证（门禁合同） | 安静窗口定向 44/44、exit 0；缺 manifest 按合同拒绝；完整共享树 gate 51/55、exit 1，另有对端应用回归，未计通过；精确提交仅含本任务 12 文件 | 2026-11-05T11:52:57+08:00 | sage-c9 |
 | B1-4 | 已完成、已验证 | `sage-sanbao-state-matrix.test.mjs` 新增 4 条 stale-hash 正反用例（先红 36/38 后绿 38/38）；`sage-sanbao-state-matrix.mjs` PASS (237 rows; integrated 179) | 2026-11-05T13:10:00+08:00 | sage-1a |
-| B1-5 | 待执行 | | | |
-| B1-6 | 待执行 | | | |
+| B1-5 | 已完成、已验证 | 基于冻结提交 `29eabcd3ce329044fd4469a58d4a3c439c205d56` 执行 `produce-inputs.sh --replace` -> `assemble.sh --replace` -> `sign-local.sh --execute`（cert `adbd317d...`）-> `dmg.sh --execute --replace`（DMG SHA256 `f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2`，383,857,565 B）-> `accept-dmg.mjs --expect-source-commit 29eabcd3...` 四阶段通过（`passed=true`，cleanup 全绿，exit 0） | 2026-11-05T15:05:17+08:00 | sage-1a |
+| B1-6 | 已完成、已验证 | `promote-evidence.mjs` 生成并入库 `current-release-manifest.json` 与 `f89db337...-0eed9587ee29a084/`（0 机器路径）；矩阵 41 处旧 DMG 引用更新并重算摘要（38/38 通过）；`sage-release-evidence` 与 `sage-sanbao-state-matrix` 双绿 | 2026-11-05T15:08:00+08:00 | sage-1a |
 | B1-7 | 已完成、已验证 | 12 份旧 acceptance JSON 逐个 `git grep` 0 命中后移入 `archive/snapshots/legacy-dmg-evidence/` 并 `git rm --cached`；evidence 跟踪数 84 -> 72 | 2026-11-05T13:45:00+08:00 | sage-1a |
 | B2-1 | 已完成、已验证 | 无会话时发送按钮 disabled=true 且 `.home-composer` 与按钮带 `data-send-readiness="先接入工作区并创建事项"`；`desktop-page.spec.tsx` 72/72 通过 | 2026-11-05T12:00:00+08:00 | sage-73 |
 | B2-2 | 已完成、已验证 | `sendBlocked` 新增 `!hasSession ? "先接入工作区并创建事项"` 分支与底部提示；`desktop-page.spec.tsx` 验证通过 | 2026-11-05T12:00:00+08:00 | sage-73 |

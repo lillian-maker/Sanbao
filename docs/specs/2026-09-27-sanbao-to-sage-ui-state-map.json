@@ -4128,7 +4128,7 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-21-dmg09-voice-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -4144,7 +4144,7 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-21-dmg09-voice-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -4264,7 +4264,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-13-dmg06-v18-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -13802,7 +13802,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -13818,17 +13818,12 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             },
             {
               "kind": "harness",
               "ref": "packaging-sage/scripts/accept-dmg.mjs",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-17-dmg08-p0-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -13917,7 +13912,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -13933,17 +13928,12 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             },
             {
               "kind": "harness",
               "ref": "packaging-sage/scripts/accept-dmg.mjs",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-17-dmg08-p0-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -14032,7 +14022,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -14048,17 +14038,12 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             },
             {
               "kind": "harness",
               "ref": "packaging-sage/scripts/accept-dmg.mjs",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-17-dmg08-p0-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -14147,7 +14132,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -14163,17 +14148,12 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             },
             {
               "kind": "harness",
               "ref": "packaging-sage/scripts/accept-dmg.mjs",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-17-dmg08-p0-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -14262,7 +14242,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -14278,17 +14258,12 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             },
             {
               "kind": "harness",
               "ref": "packaging-sage/scripts/accept-dmg.mjs",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-17-dmg08-p0-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -14377,7 +14352,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -14393,17 +14368,12 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             },
             {
               "kind": "harness",
               "ref": "packaging-sage/scripts/accept-dmg.mjs",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-17-dmg08-p0-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -14492,7 +14462,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -14508,17 +14478,12 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             },
             {
               "kind": "harness",
               "ref": "packaging-sage/scripts/accept-dmg.mjs",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-17-dmg08-p0-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -14607,7 +14572,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -14623,17 +14588,12 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-10-dmg06-v2-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             },
             {
               "kind": "harness",
               "ref": "packaging-sage/scripts/accept-dmg.mjs",
-              "countsAsVerification": true
-            },
-            {
-              "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-17-dmg08-p0-acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -22155,7 +22115,7 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-21-dmg09-voice-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -22171,7 +22131,7 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-21-dmg09-voice-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -22800,7 +22760,7 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-21-dmg09-voice-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -22816,7 +22776,7 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-21-dmg09-voice-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -22938,7 +22898,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-13-dmg06-v18-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -23066,7 +23026,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-13-dmg06-v18-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -23188,7 +23148,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-13-dmg06-v18-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -23306,7 +23266,7 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-13-dmg06-v19-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             },
             {
@@ -23429,7 +23389,7 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-13-dmg06-v19-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             },
             {
@@ -23552,7 +23512,7 @@
           "evidenceRefs": [
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-13-dmg06-v19-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             },
             {
@@ -23679,7 +23639,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-13-dmg06-v18-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -23807,7 +23767,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-13-dmg06-v18-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -23929,7 +23889,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-13-dmg06-v18-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
@@ -24057,7 +24017,7 @@
             },
             {
               "kind": "live-readings",
-              "ref": "docs/notes/implemented/packaging/evidence/2026-10-13-dmg06-v18-acceptance-result.json",
+              "ref": "docs/notes/implemented/packaging/evidence/f89db337c5d70512bdf2d9fd465889da2d48ebe4f0c632f4190fe99622b743c2-0eed9587ee29a084/acceptance-result.json",
               "countsAsVerification": true
             }
           ]
