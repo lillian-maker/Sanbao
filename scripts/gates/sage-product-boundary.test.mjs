@@ -5,7 +5,6 @@ import { checkSageProductBoundary } from './sage-product-boundary.mjs'
 const files = [
   { path: 'apps/sage-shell/src/product/contracts.ts', text: 'export const state = "/.sage/state"' },
   { path: 'apps/sage-shell/src/product/renderer.ts', text: 'export const render = () => "Sage"' },
-  { path: 'apps/sage-shell/src/host/assets.ts', text: 'export const asset = true' },
   { path: 'apps/sage-shell/src/host/index.ts', text: 'export const host = true' },
   { path: 'apps/sage-shell/src/profile/layout.ts', text: 'export const layout = true' },
 ]
@@ -67,13 +66,13 @@ test('rejects every product-side escape hatch and keeps the service ban off the 
 
 test('rejects an upstream product token but ignores a comment that documents the guard', () => {
   const leaked = checkSageProductBoundary({
-    files: withFile('apps/sage-shell/src/host/assets.ts', 'const drift = "@deepseek-ai/dsh-web-frontend"'),
+    files: withFile('apps/sage-shell/src/product/renderer.ts', 'const drift = "@deepseek-ai/dsh-web-frontend"'),
   })
   assert.equal(leaked.passed, false)
   assert.ok(leaked.violations.some((violation) => violation.includes('dsh-web-frontend')))
 
   const documented = checkSageProductBoundary({
-    files: withFile('apps/sage-shell/src/host/assets.ts', '// @deepseek-ai/dsh-web-frontend must never be served here'),
+    files: withFile('apps/sage-shell/src/product/renderer.ts', '// @deepseek-ai/dsh-web-frontend must never be served here'),
   })
   assert.equal(documented.passed, true)
 })

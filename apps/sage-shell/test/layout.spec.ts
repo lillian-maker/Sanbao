@@ -110,10 +110,12 @@ describe('layout', () => {
       expect(composed.dsh?.profile?.bundles).toContain(pkg.name)
     }
     expect(HOST_LIB_FILES).toEqual(expect.arrayContaining([
-      'product/contracts.js',
-      'product/renderer.js',
       'profile/paths.js',
+      'host/index.js',
+      'protocol.js',
     ]))
+    expect(HOST_LIB_FILES.some((name) => name.startsWith('product/'))).toBe(false)
+    expect(HOST_LIB_FILES).not.toContain('host/assets.js')
     expect(HOST_LIB_FILES.join('\n')).not.toMatch(/composer|streams|adapter|product\/state/u)
     expect(COMPOSED_DIR_NAME).toBe('.composed')
   })
@@ -176,9 +178,6 @@ function walkJs(libRoot: string): string[] {
   }
   // WT-02D.1: the Host no longer carries product routes (`adapter/` retired); host-scope output is host/ + product/.
   visit(join(libRoot, 'host'))
-  // ADR-0261 P1: `product/app/**` is the React source tree that the esbuild step bundles into
-  // `product/app-bundle.js` (registered in HOST_LIB_FILES); its raw tsc emit still carries bare
-  // runtime imports and is intentionally not materialized, so it is not host scope.
-  visit(join(libRoot, 'product'), new Set(['app']))
+  // B5-A2: host-scope output is strictly host/ (+ profile/paths.js and protocol.js); legacy product/* files are no longer copied into host profiles.
   return out
 }

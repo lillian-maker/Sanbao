@@ -395,10 +395,10 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 | B1-1 | 已完成、已验证 | 参数与元数据 fixture 14/14；旧 DMG 实际 CLI 来源不匹配 exit 1、passed=false、未启动应用；pure 10/10；gate 53/53，exit 0 | 2026-11-05T08:54:32+08:00 | sage-7a |
 | B1-2 | 已完成、已验证（工具） | 五类拒绝与真实替换测试通过；连同注册测试 20/20；复核通过；gate 53/53、exit 0；未生成正式 manifest | 2026-11-05T09:46:39+08:00 | sage-7a |
 | B1-3 | 已完成、已验证（门禁合同） | 安静窗口定向 44/44、exit 0；缺 manifest 按合同拒绝；完整共享树 gate 51/55、exit 1，另有对端应用回归，未计通过；精确提交仅含本任务 12 文件 | 2026-11-05T11:52:57+08:00 | sage-c9 |
-| B1-4 | 待执行 | | | |
+| B1-4 | 已完成、已验证 | `sage-sanbao-state-matrix.test.mjs` 新增 4 条 stale-hash 正反用例（先红 36/38 后绿 38/38）；`sage-sanbao-state-matrix.mjs` PASS (237 rows; integrated 179) | 2026-11-05T13:10:00+08:00 | sage-1a |
 | B1-5 | 待执行 | | | |
 | B1-6 | 待执行 | | | |
-| B1-7 | 待执行 | | | |
+| B1-7 | 已完成、已验证 | 12 份旧 acceptance JSON 逐个 `git grep` 0 命中后移入 `archive/snapshots/legacy-dmg-evidence/` 并 `git rm --cached`；evidence 跟踪数 84 -> 72 | 2026-11-05T13:45:00+08:00 | sage-1a |
 | B2-1 | 已完成、已验证 | 无会话时发送按钮 disabled=true 且 `.home-composer` 与按钮带 `data-send-readiness="先接入工作区并创建事项"`；`desktop-page.spec.tsx` 72/72 通过 | 2026-11-05T12:00:00+08:00 | sage-73 |
 | B2-2 | 已完成、已验证 | `sendBlocked` 新增 `!hasSession ? "先接入工作区并创建事项"` 分支与底部提示；`desktop-page.spec.tsx` 验证通过 | 2026-11-05T12:00:00+08:00 | sage-73 |
 | B2-3 | 已完成、已验证 | `session-controller.ts` 区分 `blocked`、`activeContext=active`（投影畸形）、`inactive`（无活动事项）三支独立文案；`desktop-matter-admin.spec.tsx` 18/18 通过 | 2026-11-05T12:00:00+08:00 | sage-73 |
@@ -419,15 +419,15 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 | B3-6 | 已完成、已验证 | 新增 `test/store-write-failure.spec.ts` 覆盖 13 个 store 写失败注入与内存回滚（6/6 通过，先红后绿） | 2026-11-05T12:00:00+08:00 | sage-73 |
 | B3-7 | 已完成、已验证 | `oidc-adapter.ts` 的 `startLogin` 写入 `verifiedClaims`（不含 `iat`）与 `refreshToken` | 2026-11-05T12:00:00+08:00 | sage-73 |
 | B3-8 | 已完成、已验证 | 新增 `test/oidc-login-refresh.spec.ts`，真实 `startLogin -> advance now past exp -> ensureFresh()` 返回 `{state:"fresh"}`（先红后绿，身份套件 44/44 通过） | 2026-11-05T12:00:00+08:00 | sage-73 |
-| B4-1 | 待执行 | | | |
-| B4-2 | 待执行 | | | |
-| B4-3 | 待执行 | | | |
-| B4-4 | 待执行 | | | |
-| B4-5 | 待执行 | | | |
-| B4-6 | 待执行 | | | |
-| B5-A1 | 待执行 | | | |
-| B5-A2 | 待执行 | | | |
-| B5-A3 | 待执行 | | | |
+| B4-1 | 已完成、已验证 | `sage-frame-policy-window-probe.mjs` 切至 `serveDesktopDocument` 并断言 `[data-sage-desktop-mounted="true"]`；先红后绿，`sage-frame-policy-window.spec.ts` 1/1 通过 | 2026-11-05T13:13:00+08:00 | sage-1a |
+| B4-2 | 已完成、已验证 | `sage-fixture-projection-probe.mjs` 切至 `serveDesktopDocument` 并改为发货面锚点；先红后绿，`sage-fixture-projection-window.spec.ts` 9/9 通过 | 2026-11-05T13:18:30+08:00 | sage-1a |
+| B4-3 | 已完成、已验证 | `all-pages-sweep.spec.ts` 断言 `badPages=[]` 且 `emptyPages=[]`，在 `SAGE_TRIAL_MODE=1` 下先红后绿 | 2026-11-05T13:29:47+08:00 | sage-1a |
+| B4-4 | 已完成、已验证 | `all-pages-sweep-probe.mjs` 为 11 页绑定特有正文锚点，修复 `page.tsx` 的 `taskMode` 透传、账号菜单选择器与设置返回路径；11/11 页锚点命中，exit 0 | 2026-11-05T13:29:47+08:00 | sage-1a |
+| B4-5 | 已完成、已验证 | `theme-tokens.spec.ts` 改读 `desktop/styles.ts` 与 `desktop/styles-overhaul.ts`；篡改注入判红（exit 1），恢复后 9/9 通过（exit 0） | 2026-11-05T13:31:00+08:00 | sage-1a |
+| B4-6 | 已完成、已验证 | 更新 `docs/pitfalls-playbook.md` 的 P-61、P-65、P-66 并新增 P-78；`checkPitfallsPlaybook` passed=true，`pitfalls-playbook.test.mjs` 19/19 通过 | 2026-11-05T13:38:00+08:00 | sage-1a |
+| B5-A1 | 已完成、已验证 | 移除 `host/index.ts` 对 `host/assets.ts` 的静态 import，删除 `host/assets.ts` 与 `test/assets.spec.ts`，同步 `sage-product-boundary`（5/5 通过） | 2026-11-05T13:41:30+08:00 | sage-1a |
+| B5-A2 | 已完成、已验证 | `profile/layout.ts` 的 `HOST_LIB_FILES` 移除 `host/assets.js` 与 7 个 `product/*.js` 条目；先红后绿，`layout.spec.ts` 等 5 套测试 53/53 通过 | 2026-11-05T13:41:30+08:00 | sage-1a |
+| B5-A3 | 已完成、已验证（superseded by B4-1/B4-2） | 两个窗口探针已在 B4-1/B4-2 切至 `serveDesktopDocument`；B5-A1/A2 后重跑两探针 10/10 通过（exit 0） | 2026-11-05T13:43:00+08:00 | sage-1a |
 
 ## 十六、一句话
 

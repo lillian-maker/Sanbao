@@ -44,6 +44,10 @@ source: human+ai
 
 - B2（B2-1 至 B2-12）在无会话时禁用发送键并暴露 `data-send-readiness="先接入工作区并创建事项"`、区分三支拒绝文案、通过 `generalToggleValue(label)` 统一设置面与会话面默认值、移除未接线观察页的伪 `switch`、将 `/.sage/knowledge/bases` 写入升级为 `kind` 判别联合（`base-create | note-append | install-extension`）并以 `ext-declaration` 固定回执标识替代伪造 `kb-<uuid>`。
 
+- B1-4 在 `sage-sanbao-state-matrix.mjs` 与 `gen-sage-sanbao-state-matrix.mjs` 中接入 `readCurrentReleaseArtifactSha256`，对指向旧 `artifact.sha256` 的验证证据判 `stale-evidence-artifact-hash`；B1-7 核验 12 份旧 `*-acceptance-result.json` 全仓零引用后移入 `archive/snapshots/legacy-dmg-evidence/`。
+
+- B4（B4-1 至 B4-6）将 `sage-frame-policy-window-probe.mjs` 与 `sage-fixture-projection-probe.mjs` 切换至 `serveDesktopDocument`，在 `all-pages-sweep` 中绑定 11 页特有锚点并修复账号菜单复合选择器与设置页返回路径，在 `theme-tokens.spec.ts` 改读 `desktop/styles.ts` 与 `desktop/styles-overhaul.ts`，更新 `pitfalls-playbook.md`（P-61/P-65/P-66/P-78）。B5-A（B5-A1 至 B5-A3）移除 `host/assets.ts`、`test/assets.spec.ts` 及 `HOST_LIB_FILES` 中的 `host/assets.js` 与 7 个 `product/*.js` 条目。
+
 ## Alternatives considered
 
 - 复用当前 `node_modules` 与 build：不能证明干净 checkout 可重建，不采用。

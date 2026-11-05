@@ -23,7 +23,6 @@ const HOST_CONSUMER_ROOT = SOURCE_ROOT + '/host/'
 const REQUIRED_FILES = [
   PRODUCT_ROOT + 'contracts.ts',
   PRODUCT_ROOT + 'renderer.ts',
-  SOURCE_ROOT + '/host/assets.ts',
   SOURCE_ROOT + '/host/index.ts',
   SOURCE_ROOT + '/profile/layout.ts',
 ]

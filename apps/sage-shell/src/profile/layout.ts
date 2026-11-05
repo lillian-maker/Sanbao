@@ -23,16 +23,8 @@ export const HOST_LIB_FILES = [
   'host/user-questions-relay.js',
   'host/approval-relay.js',
   'host/composition.js',
-  'host/assets.js',
   'host/handler.js',
   'host/runtime-effective.js',
-  'product/contracts.js',
-  'product/view-state.js',
-  'product/action-preview.js',
-  'product/app-bundle.js',
-  'product/component-renderer.js',
-  'product/theme-tokens.js',
-  'product/renderer.js',
 ] as const
 
 /** Overlay source relative to the shell package root. */

@@ -15714,6 +15714,24 @@
             "in-memory rollback",
             "oidc refresh without iat"
           ]
+        },
+        {
+          "id": "D9",
+          "text": "B1-4 对矩阵引用旧 artifact.sha256 的 JSON 证据判 stale-evidence-artifact-hash，B1-7 归档 12 份零引用旧 DMG 验收证据。",
+          "constraints": [
+            "stale hash rejected when manifest present",
+            "zero reference verified before archive"
+          ]
+        },
+        {
+          "id": "D10",
+          "text": "B4 先将窗口探针、sweep 与 theme-tokens 切至发货面并取得红绿证据，B5-A 随后移除 host/assets.ts 及 profile 中 7 个旧 product 条目。",
+          "constraints": [
+            "B4 before B5-A",
+            "serveDesktopDocument mounted check",
+            "11 page anchors in sweep",
+            "no product entries in HOST_LIB_FILES"
+          ]
         }
       ]
     }

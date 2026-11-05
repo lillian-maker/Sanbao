@@ -45,7 +45,6 @@ import { createUserQuestionsRelay, installUserQuestionsRelay } from './user-ques
 import { createApprovalRelay, installApprovalRelay } from './approval-relay.js'
 import { LOCAL_PATCH_FILE, SETTINGS_PATCH_FILE, assertActiveProfile, resolveSagePaths } from '../profile/paths.js'
 import { ROOT_CONFIG_CONTENT, SHELL_LABEL, composeShellPatches, rootConfigPath } from './composition.js'
-import { createAssetHandler } from './assets.js'
 import { observeRuntimeEffective } from './runtime-effective.js'
 import type { FetchHandler } from './handler.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
@@ -188,9 +187,10 @@ export async function runShellHost(input: {
   })
   loaderSettled = true
   current = ctx
+  const rejectRequest: FetchHandler = { requestBodyMode: () => 'buffered', fetch: async () => new Response(null, { status: 404 }) }
   const handlers: Record<RouteTarget, FetchHandler> = {
-    assets: createAssetHandler(),
-    rejected: { requestBodyMode: () => 'buffered', fetch: async () => new Response(null, { status: 404 }) },
+    assets: rejectRequest,
+    rejected: rejectRequest,
   }
   const requests = new Map<number, AbortController>()
   // Ticket 014: one registry of open upload sessions per boot. Nothing here is durable; closing it
