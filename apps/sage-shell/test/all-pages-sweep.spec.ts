@@ -39,6 +39,8 @@ interface SweepPage {
   readonly kind: string
   readonly empty?: boolean
   readonly refused?: boolean
+  readonly anchor?: string
+  readonly anchorFound?: boolean
   readonly routes: readonly { readonly pathname: string; readonly status: number }[]
   readonly failedRoutes: readonly { readonly pathname: string; readonly status: number }[]
 }
@@ -82,7 +84,7 @@ function materialize(root: string): void {
 
 function runProbe(root: string, out: string): Promise<{ code: number | null; signal: NodeJS.Signals | null; result: SweepResult; stderr: string }> {
   return new Promise((resolve, reject) => {
-    const env = { ...process.env, SAGE_ROOT: root, SAGE_SWEEP_ROOT: root, SAGE_SWEEP_OUT: out }
+    const env = { ...process.env, SAGE_ROOT: root, SAGE_SWEEP_ROOT: root, SAGE_SWEEP_OUT: out, SAGE_TRIAL_MODE: '1' }
     delete env.ELECTRON_RUN_AS_NODE
     const child = spawn(process.execPath, [probe], { env, stdio: ['ignore', 'pipe', 'pipe'] })
     let stdout = ''
@@ -148,6 +150,7 @@ describe('P0 all-pages sweep', () => {
       expect(visited).toEqual(EXPECTED_PAGES)
       for (const page of result.pages) {
         expect(page.kind, `${page.page}: ${JSON.stringify(page)}`).toBe('reached')
+        expect(page.anchorFound, `${page.page} 缺少页面特有锚点 ${String(page.anchor)}: ${JSON.stringify(page)}`).toBe(true)
       }
 
       // The probe writes its own result file; a missing file means the write path is broken even
@@ -181,8 +184,10 @@ describe('P0 all-pages sweep', () => {
       // `code` is the probe's verdict: 0 when no page failed, 1 when some did. Both are
       // determinate, so assert the agreement rather than a fixed value — a fresh trial root is
       // expected to produce named refusals on most pages, and demanding 0 would demand a fixture.
-      const expectedCode = (result.badPages ?? []).length === 0 ? 0 : 1
-      expect(code, `${diagnostics}\nbadPages=${JSON.stringify(result.badPages ?? [])}`).toBe(expectedCode)
+      const emptyPages = result.pages.filter((page) => page.empty === true).map((page) => page.page)
+      expect(result.badPages ?? [], `${diagnostics}\nbadPages=${JSON.stringify(result.badPages ?? [])}`).toEqual([])
+      expect(emptyPages, `${diagnostics}\nemptyPages=${JSON.stringify(emptyPages)}`).toEqual([])
+      expect(code, `${diagnostics}\nbadPages=${JSON.stringify(result.badPages ?? [])}`).toBe(0)
 
       await new Promise((resolve) => setTimeout(resolve, 300))
       expect(orphanLines(root), 'orphan processes tied to the sweep root').toEqual([])

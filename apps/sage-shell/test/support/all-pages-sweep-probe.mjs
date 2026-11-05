@@ -63,17 +63,17 @@ const PAGE_SETTLE_MS = 900
  * silently skip.
  */
 const PAGES = [
-  { label: '新任务', group: 'primary' },
-  { label: '搜索', group: 'primary' },
-  { label: '工作区', group: 'primary' },
-  { label: '通用', group: 'mode' },
-  { label: '专家', group: 'navigation' },
-  { label: '知识中心', group: 'navigation' },
-  { label: '站点', group: 'navigation' },
-  { label: '自动化', group: 'navigation' },
-  { label: '扩展', group: 'navigation' },
-  { label: '账号与设置', group: 'account' },
-  { label: '运行模式', group: 'settings-section' },
+  { label: '新任务', group: 'primary', anchor: '与数字同事一起，把事情推进。' },
+  { label: '搜索', group: 'primary', anchor: '执行搜索' },
+  { label: '工作区', group: 'primary', anchor: '接入工作区' },
+  { label: '通用', group: 'mode', anchor: '通用办公与跨部门协作模式' },
+  { label: '专家', group: 'navigation', anchor: '岗位专家' },
+  { label: '知识中心', group: 'navigation', anchor: 'Repo Wiki' },
+  { label: '站点', group: 'navigation', anchor: '我的站点' },
+  { label: '自动化', group: 'navigation', anchor: '执行记录' },
+  { label: '扩展', group: 'navigation', anchor: '扩展管理' },
+  { label: '账号与设置', group: 'account', anchor: '外观与显示' },
+  { label: '运行模式', group: 'settings-section', anchor: '尚无已结束的回合可供回顾。' },
 ]
 
 const evidence = {
@@ -219,7 +219,7 @@ async function visit(page) {
   const startedAt = new Date().toISOString()
   trace(`visit:${page.label}:start`)
   const selector = page.group === 'account'
-    ? '[aria-label="账号菜单"], [aria-label="账号与设置页"]'
+    ? '[aria-label="账号与设置页"]'
     : `[aria-label="${page.label}"]`
   /**
    * The two mode tabs carry no `aria-label`: their accessible name is their text content
@@ -256,7 +256,7 @@ async function visit(page) {
   if (page.group === 'settings-section') {
     await withTimeout(
       window.webContents.executeJavaScript(`(() => {
-        const back = document.querySelector('[aria-label="新任务"]')
+        const back = document.querySelector('[aria-label="返回应用"]') ?? document.querySelector('[aria-label="新任务"]')
         if (back === null) return false
         back.click()
         return true
@@ -296,6 +296,8 @@ async function visit(page) {
     return {
       chars: text.length,
       empty: text.trim().length === 0,
+      anchor: ${JSON.stringify(page.anchor)},
+      anchorFound: text.includes(${JSON.stringify(page.anchor)}),
       // The renderer's own honesty markers: a page that renders a refusal or an unavailable
       // banner is reachable but not working. Both are matched by their shipped wording.
       refused: /读取被拒绝|服务状态不可用|不可用（原因码/.test(text),
@@ -422,7 +424,7 @@ async function run() {
 
   const bad = evidence.pages.filter(
     (entry) => entry.kind !== 'reached' || entry.empty === true || entry.refused === true
-      || entry.failedRoutes.length > 0,
+      || entry.anchorFound !== true || entry.failedRoutes.length > 0,
   )
   clearTimeout(watchdog)
   finish(bad.length === 0 ? 0 : 1, { badPages: bad.map((entry) => entry.page) })

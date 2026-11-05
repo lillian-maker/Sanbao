@@ -1776,12 +1776,7 @@
   HTML 还会在任何受控投影到达前展示一个假的事项。
 - **根因类**：把「最终 DOM 里有目标值」误当作「目标值来自受控 wire」。这是 P-02/P-59 的来源分支：
   fixture 同时充当初始 UI、测试期望与可见证据，绕开了真正要验的 payload→parser→DOM 因果链。
-- **已落地机制**：`gate:sage-shell-quality` 运行
-  `apps/sage-shell/test/matter-projection-renderer.spec.ts` 与
-  `apps/sage-shell/test/sage-fixture-projection-window.spec.ts`。production component 默认 `null`；
-  前者用不同于 fixture 的 live 值并覆盖 null/malformed 清旧值、flat/off 拒绝与零请求，后者等待
-  `/.sage/state` 返回后 DOM 才转成 fixture，并逐字核对 goal。probe 改严而实现未改时先产生 1/2 具名红，
-  证明这条检查确实能抓住预烘焙假绿。
+- **已落地机制**：`gate:sage-shell-quality` 运行 `script:apps/sage-shell/test/matter-projection-renderer.spec.ts` 与 `script:apps/sage-shell/test/sage-fixture-projection-window.spec.ts`（驱动 `script:apps/sage-shell/test/support/sage-fixture-projection-probe.mjs`）。production component 默认 `null`；前者用不同于 fixture 的 live 值并覆盖 null/malformed 清旧值、flat/off 拒绝与零请求，后者在发货文档 `serveDesktopDocument` 上验证 `[data-sage-desktop-mounted="true"]` 挂载并核对 `/.sage/state` 真实 wire 携带 fixture matter 且数据根零写入。
 - **下一版默认动作**：任何 projection UI 测试都必须让初始 HTML 与 wire payload 的值刻意不同，先断言
   初始 unavailable，再触发真实 refresh 并读消费者 DOM；如果删除 payload 消费后测试仍绿，立即把它记为
   仪器缺陷。fixture 只能进入显式 fixture route，不能作为 production renderer 默认参数。
@@ -1814,7 +1809,7 @@
 
 - **症状**：UI-IA-01 把 Matter 设为默认首屏后，第一次全量回归出现 20 个失败：旧 window probe 仍断言 Overview 可见，deliverable test 仍用已移除的 `.sage-matter-layout` 当 slice 结束锚；更新仪器后，真实 200% Electron 又发现 `scrollWidth=414`、`clientWidth=380`，长 revision 与 card row 把页面撑宽。focused Fake DOM 的 4 files / 17 tests 全绿，却看不到 viewport、computed layout 或像素溢出。
 - **根因类**：这是 P-59 的同族问题。默认 surface 改变后，真实窗口暴露的 active panel、布局锚与断点也一起改变；继续量旧 surface 会把产品变更误报成失败，换成只读属性的静态桩又会漏掉真实 zoom 溢出。与目标结构无关的 CSS class 也不能作为 slice sentinel。
-- **已落地机制**：`gate:sage-shell-quality` 运行完整 Sage Shell suite；真实 Electron probe 断言 Matter 默认、1440px 三块区域顺序与 sticky 右栏、760px drawer 的 open / Escape / focus / no-overflow，以及 200% zoom 的 `scrollWidth === clientWidth`。两张 fixture 截图还要人工回看，避免把数字绿灯当成视觉成立。
+- **已落地机制**：`gate:sage-shell-quality` 运行完整 Sage Shell suite；`script:apps/sage-shell/test/support/sage-frame-policy-window-probe.mjs` 与 `script:apps/sage-shell/test/support/sage-fixture-projection-probe.mjs` 已切换至发货文档 `serveDesktopDocument` 并断言 `[data-sage-desktop-mounted="true"]` 与 `main[aria-label="Sage 桌面"]` 在 strict CSP 下成立；`script:apps/sage-shell/test/support/desktop-experts-window-probe.mjs` 覆盖 1280/320 CSS px 与 200% zoom 的 `scrollWidth === clientWidth`。
 - **下一版默认动作**：任何默认 surface、IA 或 breakpoint 变化都必须同步重钉真实 probe 的语义锚，禁止借无关 class 截取源码片段；至少跑 1440px、760px、200% zoom 并回看截图。revision、digest、ID 等长标识默认允许 wrap，不能让单个标识决定页面最小宽度。
 - **详见**：[ADR-0254](adr/ADR-0254.md) 与 [Note](notes/implemented/architecture/2026-10-03-business-matter-readonly-workbench-batch-7.md)。
 
@@ -1822,7 +1817,7 @@
 
 - **症状**：user menu 的旧 Fake DOM 测试先打开 panel，再直接执行 `panel.dispatch('keydown', {key:'Escape'})`；测试全绿，但真实点击后 focus 仍停在 trigger，键盘 Escape 从 trigger 出发，事件根本不会经过 panel handler。窄宽 tab 的视觉文字又被 `display:none` 移出 accessibility tree，静态 DOM 仍“看得到”七个文字，真实 AX 只读到不完整名字。
 - **根因类**：测试把期望消费点当成事件源，跳过 activeElement、focus transfer、bubbling、viewport CSS 与 accessibility tree。这是 P-02/P-59 的交互分支：桩证明“某个函数收到理想事件会工作”，没有证明用户实际把事件送到那里。
-- **已落地机制**：`gate:sage-shell-quality` 运行 `ui-keyboard.spec.ts` 与真实 `sage-fixture-projection-window.spec.ts`。前者先让 trigger-origin Escape、vertical/roving tabs、modal containment 产生 7 个具名 Red；后者用 CDP 发送真实键盘事件并读取 activeElement 与完整 AX tree，同时覆盖 close/Escape focus return、1440↔760 modal 语义、computed focus/reduced-motion 与约 320 CSS px reflow。旧实现 Red、产品修复后同判据 Green；probe 还会在 200% 截图后恢复 zoom，避免同 origin 状态污染第二进程。
+- **已落地机制**：`gate:sage-shell-quality` 运行 `script:apps/sage-shell/test/ui-keyboard.spec.ts`、`script:apps/sage-shell/test/sage-fixture-projection-window.spec.ts`（驱动 `script:apps/sage-shell/test/support/sage-fixture-projection-probe.mjs` 验证发货面 `serveDesktopDocument` 挂载与受控 wire）与 `script:apps/sage-shell/test/support/desktop-experts-window-probe.mjs`（CDP 发送真实键盘事件并读取 `document.activeElement`、computed outline、AX tree 及 1280↔320 与 200% zoom）。
 - **下一版默认动作**：键盘/焦点验收先写清用户动作后的真实 activeElement，再从那个节点发送 key；至少一条真实浏览器/Electron 路径读取 focus return 与 AX/computed style。允许 Fake DOM 做快速回归，但禁止向“预期会处理”的节点直投事件后宣布用户路径完成；跨 viewport/zoom/restart 的探针必须在每段结束恢复自己改变的状态。
 - **详见**：[ADR-0257](adr/ADR-0257.md) 与 [Note](notes/implemented/surface/2026-10-04-semantic-theme-accessibility-batch-10.md)。
 
@@ -1999,3 +1994,10 @@
 - **根因类**：P-02（仪器假绿：单测夹具用理想整数/理想名字喂消费侧）叠 P-20（装配/转换层静默丢字段）。消费侧写的校验或映射比上游生产者的真实输出更窄，或者写死了常量，一旦真机读数为空，人直观地把责任归因给「上游没发」，而不是先解压日志看上游到底发了什么字节。
 - **已落地机制**：`gate:sage-shell-quality` 与 `script:apps/sage-shell/test/model-queue.spec.ts`、`script:apps/sage-shell/test/session-channel.spec.ts`、`script:apps/sage-shell/test/turn-failure.spec.ts` 新增真实基座形状回归（浮点 `delayMs: 482.319`、`sage.tool-result.v1` / `meta.resultType` 声明透传、`QUOTA`/`ACCOUNT_QUOTA`/`RATE_LIMIT`/`AUTH` 映射），并由真机证据 `docs/notes/implemented/surface/evidence/2026-10-28-s05-m05-s12-readings.json` 闭环验证。
 - **下一版默认动作**：声称「上游未产生某事件 / 某字段不存在」并据此判 `blocked` 或 `not-applicable` 之前，必须做两步硬核查：① 读上游生产者的源码（如 `node_modules/@deepseek-ai/dsh-*/lib/index.js`）找到 `append` / `throw new LlmError` 的真实字面量与数值类型；② 解压真实会话日志（`zstd -d -c session.v4.jsonl.zstd`）确认事件是否已经落盘、是在哪一层被过滤掉的。绝不允许只看消费侧读数为 `[]` 就下「上游没发」的结论。
+
+## P-78 · 走查探针用逗号选择器与「非空即通过」：点中菜单外框却以为已进新页面
+
+- **症状**：`all-pages-sweep-probe.mjs` 访问「账号与设置」时先打开账号菜单，再用 `document.querySelector('[aria-label="账号菜单"], [aria-label="账号与设置页"]')` 查找点击目标；因为 DOM 顺序上外层容器 `div[aria-label="账号菜单"]` 在前，`querySelector` 永远返回外层容器而非菜单项按钮，`click()` 不触发页面导航，页面仍停留在上一页「扩展」（106 字符非空），探针只检查 `empty === false` 便报 `reached` 绿灯。
+- **根因类**：P-02（仪器假绿）的选择器与判据双重过宽分支：逗号选择器把「打开菜单的触发器/容器」与「菜单内的目标项」混成一个查找，且页面走查只断言「页面有字」而不校核该页面独有的语义锚点。
+- **已落地机制**：`gate:sage-shell-quality` 运行 `script:apps/sage-shell/test/all-pages-sweep.spec.ts` 与 `script:apps/sage-shell/test/support/all-pages-sweep-probe.mjs`，将账号与设置点击目标收窄为单选择器 `[aria-label="账号与设置页"]`，从设置页返回时支持 `[aria-label="返回应用"]`，并为 11 个页面逐一绑定页面特有文本锚点（`anchorFound === true`）及 `badPages = []`、`emptyPages = []` 硬断言。
+- **下一版默认动作**：多步 UI 走查禁止在同一个 `querySelector` 里用逗号混写前置容器与目标按钮；每个被走查页面都必须断言至少一个仅在该页面出现的正文锚点，不能用 `innerText.length > 0` 代替页面到达证明。

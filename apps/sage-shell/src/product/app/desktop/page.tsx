@@ -365,7 +365,7 @@ export function DesktopPage({
         </div> : null}
         {composerSurface ? <ReadStatus state={state} retry={retry} busy={busy} /> : null}
         {taskSurface
-          ? (session === undefined ? <HomeContent navigate={navigate} suggest={suggest} workspace={boundWorkspace}
+          ? (session === undefined ? <HomeContent navigate={navigate} suggest={suggest} workspace={boundWorkspace} taskMode={page === '通用' ? '通用' : '编程'}
               availableWorkspaces={availableWorkspaces}
               {...(boundWorkspaceId === undefined ? {} : { boundWorkspaceId })}
               onSelectWorkspace={(workspaceId) => { setHomePrefillWorkspaceId(workspaceId); navigate('工作区') }}

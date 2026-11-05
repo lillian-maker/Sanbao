@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url'
 import { app, protocol } from 'electron'
 import { FramePolicy } from '../../lib/main/frame-policy.js'
 import { createSageWindow, loadTrustedUrl } from '../../lib/main/window.js'
-import { createAssetHandler } from '../../lib/host/assets.js'
+import { serveDesktopDocument } from '../../lib/main/desktop-document.js'
 import { SAGE_APP_ORIGIN } from '../../lib/product/contracts.js'
 
 const RESULT_PREFIX = 'SAGE_FRAME_POLICY_WINDOW_RESULT '
@@ -69,7 +69,7 @@ async function evaluate(window, source) {
 
 async function run() {
   await app.whenReady()
-  protocol.handle('dsh-app', (request) => createAssetHandler().fetch(request))
+  protocol.handle('dsh-app', (request) => serveDesktopDocument(request) ?? new Response(null, { status: 404 }))
 
   policy = new FramePolicy({
     onContamination: (reason, generation) => {
@@ -84,16 +84,21 @@ async function run() {
   requireCondition(policy.snapshot().generation === 1, `unexpected initial generation ${policy.snapshot().generation}`)
   requireCondition(contaminationEvents.length === 0, 'initial owned load produced contamination events')
 
-  // 2. The Sage document stays functional under the strict CSP.
+  // 2. The shipped Sage desktop document stays functional under the strict CSP.
+  const mountDeadline = Date.now() + STEP_TIMEOUT_MS
+  while (Date.now() < mountDeadline) {
+    if (await evaluate(window, `document.querySelector('[data-sage-desktop-mounted="true"]') !== null`)) break
+    await delay(20)
+  }
   const documentFacts = await evaluate(window, `(() => ({
-    activeTabId: document.querySelector('.sage-nav-item.is-active')?.id ?? null,
-    matterVisible: !document.querySelector('[data-panel="matter"]').hidden,
+    desktopMounted: document.querySelector('[data-sage-desktop-mounted="true"]') !== null,
+    desktopRootClass: document.querySelector('#sage-desktop-root > .sage-desktop') === null ? null : 'sage-desktop',
+    desktopMainLabel: document.querySelector('main[aria-label="Sage 桌面"]') !== null,
     bodyBackground: getComputedStyle(document.body).backgroundColor,
-    title: document.querySelector('#state-title').textContent,
   }))()`)
   evidence.documentFacts = documentFacts
-  requireCondition(documentFacts.matterVisible === true && documentFacts.activeTabId === 'view-matter', 'BusinessMatter did not become the default panel under the strict CSP')
-  requireCondition(documentFacts.bodyBackground !== 'rgba(0, 0, 0, 0)', 'inline style did not apply under the strict CSP')
+  requireCondition(documentFacts.desktopMounted === true && documentFacts.desktopMainLabel === true, 'Shipped desktop surface did not mount under the strict CSP')
+  requireCondition(documentFacts.bodyBackground !== 'rgba(0, 0, 0, 0)', 'shipped desktop style did not apply under the strict CSP')
   const connectStatus = await evaluate(window, `fetch('/.sage/state').then((response) => response.status).catch((error) => 'rejected:' + error.name)`)
   evidence.connectStatus = connectStatus
   requireCondition(connectStatus === 404, `same-origin fetch was not allowed by the CSP (got ${JSON.stringify(connectStatus)})`)

@@ -21,9 +21,10 @@ interface ProbeResult {
   readonly processType: string | null
   readonly evidence: {
     readonly documentFacts: {
-      readonly activeTabId: string | null
+      readonly desktopMounted: boolean
+      readonly desktopRootClass: string | null
+      readonly desktopMainLabel: boolean
       readonly bodyBackground: string
-      readonly title: string
     }
     readonly connectStatus: number | string
     readonly frameViolations: readonly string[]
@@ -154,7 +155,7 @@ describe('Sage privileged window frame policy (production wiring)', () => {
     expect(result.harnessErrors).toEqual([])
 
     // The Sage document stays fully functional under the strict CSP.
-    expect(result.evidence.documentFacts).toMatchObject({ matterVisible: true, activeTabId: 'view-matter' })
+    expect(result.evidence.documentFacts).toMatchObject({ desktopMounted: true, desktopRootClass: 'sage-desktop', desktopMainLabel: true })
     expect(result.evidence.documentFacts.bodyBackground).not.toBe('rgba(0, 0, 0, 0)')
     expect(result.evidence.connectStatus).toBe(404)
 
