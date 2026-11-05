@@ -1065,8 +1065,9 @@ describe('P7-O2 composer send readiness', () => {
     expect(send.disabled).toBe(true)
   })
 
-  it('leaves the send enabled with no named reason once the draft is real and no turn runs', async () => {
-    const { container } = mount(async () => ready)
+  it('leaves the send enabled with no named reason once a session is active, the draft is real, and no turn runs', async () => {
+    const sessionReady = classifyDesktopState(desktopSessionPayload())
+    const { container } = mount(async () => sessionReady)
     await settle()
     write(container, '一段草稿')
     const send = sendButton(container)
@@ -1074,13 +1075,20 @@ describe('P7-O2 composer send readiness', () => {
     expect(send.getAttribute('data-send-readiness')).toBeNull()
   })
 
-  it('keeps the button disabled but claims no reason while the draft is empty', async () => {
-    const { container } = mount(async () => ready)
+  it('keeps the button disabled with no reason when a session is active and the draft is empty, and shows 先接入工作区并创建事项 when no session exists (B2-1 / B2-2)', async () => {
+    const sessionReady = classifyDesktopState(desktopSessionPayload())
+    const { container } = mount(async () => sessionReady)
     await settle()
     const send = sendButton(container)
-    // An empty draft is not a blocked send, so it must not borrow a named readiness for itself.
     expect(send.disabled).toBe(true)
     expect(send.getAttribute('data-send-readiness')).toBeNull()
+
+    const { container: noSessionContainer } = mount(async () => ready)
+    await settle()
+    const noSessionSend = sendButton(noSessionContainer)
+    expect(noSessionSend.disabled).toBe(true)
+    expect(noSessionSend.getAttribute('data-send-readiness')).toBe('先接入工作区并创建事项')
+    expect(noSessionContainer.querySelector('.home-composer')?.getAttribute('data-send-readiness')).toBe('先接入工作区并创建事项')
   })
 
   it('renders the structured AutomationPage, MobilePage, UsageEntry dialog, and hides Composer on non-task surfaces (MECE P1)', async () => {

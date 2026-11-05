@@ -1,3 +1,4 @@
+import { AutomationForm, BUILTIN_AUTOMATION_TEMPLATES } from './automation-form.js'
 import { submitDesktopFeedback } from './governance.js'
 /**
  * 观测页面的壳：站点、知识库、Repo Wiki、自动化，以及创建知识库对话框。
@@ -165,9 +166,8 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   readonly onUseKnowledgeBase?: (base: { readonly name: string; readonly path: string; readonly notes?: readonly string[] }) => void
 }): ReactNode {
   const appendDiskCard = (baseId: string, baseName: string) => {
-    const customNote = kbQuery.trim() !== '' ? kbQuery.trim().replaceAll(':', '：') : '跨境毛利ROAS与欧美合规红线规则'
-    const encodedName = `NOTE:${baseId}:知识卡:${customNote}`.slice(0, 50)
-    void createDesktopKnowledgeBase({ name: encodedName, scope: 'user', workspaceRefs: [] }).then((outcome) => {
+    const customNote = kbQuery.trim() !== '' ? kbQuery.trim() : '跨境毛利ROAS与欧美合规红线规则'
+    void createDesktopKnowledgeBase({ kind: 'note-append', baseId, title: '知识卡', content: customNote }).then((outcome) => {
       if (outcome.ok) {
         setTopNote(`已向知识库「${baseName}」落盘 1 张知识卡片（notebook.json 0600）。`)
         onKnowledgeChanged?.()
@@ -427,8 +427,8 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, query, selected, onS
             onClick={() => {
               const targetBase = readoutKnowledge.bases[0]!
               const cardTitle = selectedProject !== null ? `${selectedProject.title}架构卡` : 'RepoWiki架构卡'
-              const encoded = `NOTE:${targetBase.baseId}:${cardTitle}`.slice(0, 50)
-              void createDesktopKnowledgeBase({ name: encoded, scope: 'user', workspaceRefs: [] }).then((out) => {
+              const cardContent = `${cardTitle}（含跨境毛利/ROAS底线、FDA/商标合规红线与标准交付SOP）`
+              void createDesktopKnowledgeBase({ kind: 'note-append', baseId: targetBase.baseId, title: cardTitle, content: cardContent }).then((out) => {
                 if (out.ok) {
                   onNote(`已将「${cardTitle}」落盘至知识库「${targetBase.name}」（notebook.json 0600）。`)
                   onKnowledgeChanged?.()
@@ -470,7 +470,7 @@ export function SitesPage({ siteTemplates, onRefresh, onUseTemplate }: {
       ? siteTemplates.entries
       : siteTemplates.entries.filter((entry) => entry.name.toLowerCase().includes(siteNeedle) || entry.source.toLowerCase().includes(siteNeedle)))
     : null
-  return <section className="sites-page" aria-label="站点" data-sites-loading={loading ? 'true' : 'false'} data-layout={layout}>
+  return <section className="sites-page" aria-label="站点" data-sites-view={view} data-sites-loading={loading ? 'true' : 'false'} data-layout={layout}>
     <div className="sites-topbar">
       <div className="page-tabs sites-tabs" role="tablist" aria-label="站点视图">
         <button type="button" role="tab" aria-label="我的站点" aria-selected={view === '我的站点'} className={view === '我的站点' ? 'active' : ''}
@@ -479,7 +479,7 @@ export function SitesPage({ siteTemplates, onRefresh, onUseTemplate }: {
           onClick={() => { setView('共享给我的'); setNote(''); setLoading(false) }}>共享给我的</button>
       </div>
       <div className="page-tools">
-        <input aria-label="搜索站点" placeholder="搜索站点" value={query} onChange={(event) => setQuery(event.target.value)} />
+        <input aria-label="搜索站点" placeholder={view === '共享给我的' ? '搜索共享站点' : '搜索站点'} value={query} onChange={(event) => setQuery(event.target.value)} />
         <button type="button" className="primary-button" aria-label="添加站点"
           onClick={() => setNote('添加站点尚未接通：不会新建任何站点。')}><Icon name="plus" size={13} />添加站点</button>
         <div className="page-tools" role="group" aria-label="站点视图切换">
@@ -491,8 +491,10 @@ export function SitesPage({ siteTemplates, onRefresh, onUseTemplate }: {
     <h1>站点</h1>
     {loading
       ? <div className="empty-card sites-loading" aria-busy="true"><p className="page-note" role="status">正在加载我的站点…</p></div>
-      : <div className="empty-card"><p className="page-note" role="status">站点服务未接通（sites-store-unavailable）</p></div>}
-    {matchedTemplates !== null
+      : view === '共享给我的'
+        ? <div className="empty-card" data-sites-shared="true"><p className="page-note" role="status">共享给我的站点服务未接通（sites-store-unavailable）· 仅展示团队共享站点，不混入本机起步模板。</p></div>
+        : <div className="empty-card"><p className="page-note" role="status">站点服务未接通（sites-store-unavailable）</p></div>}
+    {view === '我的站点' && matchedTemplates !== null
       ? <>
         <p className="page-note sites-template-status">{siteNeedle === ''
           ? `起步模板目录已读取（${String(matchedTemplates.length)} 项）`
@@ -515,91 +517,6 @@ export function SitesPage({ siteTemplates, onRefresh, onUseTemplate }: {
   </section>
 }
 
-/** QDR.P03.create.empty: the new-automation form, observed shape only.
- *
- *  The observation lists the two-column layout and every control, and says the create button is
- *  disabled in the default state. Nothing here schedules or creates: 创建 answers the honest
- *  refusal because the automation service is not wired. 到期日 is present and off (the
- *  observation recorded it as closed), 执行授权 defaults to on (the observation recorded that).
- */
-function AutomationForm({ onClose, workspaces, onCreated }: {
-  readonly onClose: () => void
-  readonly workspaces?: readonly KnowledgeWorkspaceOption[]
-  readonly onCreated?: (item: { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }) => void
-}): ReactNode {
-  const [name, setName] = useState('')
-  const [task, setTask] = useState('')
-  const [context, setContext] = useState('')
-  const [workspace, setWorkspace] = useState('')
-  const [model, setModel] = useState('')
-  const [mode, setMode] = useState<'编程' | '通用'>('编程')
-  const [time, setTime] = useState('09:00')
-  const [timezone, setTimezone] = useState('Asia/Shanghai')
-  const [expires, setExpires] = useState(false)
-  const [mergeOutput, setMergeOutput] = useState(false)
-  const [authorized, setAuthorized] = useState(true)
-  const [notice, setNotice] = useState('')
-  const canCreate = name.trim() !== '' && task.trim() !== ''
-  const workspacePlaceholder = workspaces !== undefined && workspaces.length > 0
-    ? `可选工作区：${workspaces.map((item) => item.title).join('、')}`
-    : '工作区未核验'
-  return <div className="automation-dialog" role="dialog" aria-label="新建自动化">
-    <header className="knowledge-dialog-header">
-      <strong>新建自动化</strong>
-      <button type="button" className="icon-button" aria-label="关闭" onClick={onClose}>✕</button>
-    </header>
-    <div className="automation-form-grid">
-      <label className="mcp-field">名称
-        <input aria-label="自动化名称" placeholder="例如：每日依赖检查" value={name}
-          onChange={(event) => setName(event.target.value)} />
-      </label>
-      <label className="mcp-field">任务内容
-        <textarea aria-label="任务内容" placeholder="描述每次运行时 Agent 要做什么" value={task}
-          onChange={(event) => setTask(event.target.value)} />
-      </label>
-      <label className="mcp-field">上下文
-        <input aria-label="上下文" value={context} onChange={(event) => setContext(event.target.value)} />
-      </label>
-      <label className="mcp-field">工作区
-        <input aria-label="工作区" placeholder={workspacePlaceholder} value={workspace} onChange={(event) => setWorkspace(event.target.value)} />
-      </label>
-      <label className="mcp-field">模型
-        <input aria-label="模型" value={model} onChange={(event) => setModel(event.target.value)} />
-      </label>
-    </div>
-    <fieldset className="page-tools" aria-label="任务模式">
-      {(['编程', '通用'] as const).map((label) => <button key={label} type="button" aria-pressed={mode === label}
-        className={mode === label ? 'active' : ''} onClick={() => setMode(label)}>{label}</button>)}
-    </fieldset>
-    <div className="automation-form-grid">
-      <label className="mcp-field">每天
-        <input aria-label="每天" type="time" value={time} onChange={(event) => setTime(event.target.value)} />
-      </label>
-      <label className="mcp-field">时区
-        <select aria-label="时区" value={timezone} onChange={(event) => setTimezone(event.target.value)}>
-          {['Asia/Shanghai', 'Asia/Tokyo', 'Europe/London', 'America/Los_Angeles'].map((zone) =>
-            <option key={zone} value={zone}>{zone}</option>)}
-        </select>
-      </label>
-    </div>
-    <label className="automation-check"><input type="checkbox" aria-label="到期日" checked={expires}
-      onChange={(event) => setExpires(event.target.checked)} />到期日</label>
-    <label className="automation-check"><input type="checkbox" aria-label="合并任务输出" checked={mergeOutput}
-      onChange={(event) => setMergeOutput(event.target.checked)} />合并任务输出</label>
-    <label className="automation-check"><input type="checkbox" aria-label="执行授权" checked={authorized}
-      onChange={(event) => setAuthorized(event.target.checked)} />执行授权</label>
-    {notice !== '' ? <p className="page-note" role="status">{notice}</p> : null}
-    <footer className="mcp-form-footer">
-      <button type="button" className="text-button" aria-label="取消" onClick={onClose}>取消</button>
-      <button type="button" className="send-button" aria-label="创建" disabled={!canCreate}
-        onClick={() => {
-          onCreated?.({ name: name.trim(), task: task.trim(), time, mode })
-          setNotice('创建尚未接通：自动化服务未建立；不会创建或安排任何任务（已登记为本机草稿）。')
-        }}>创建</button>
-    </footer>
-  </div>
-}
-
 let cachedLocalAutomations: readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[] = []
 
 export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
@@ -611,8 +528,12 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
   const [scope, setScope] = useState<'全部' | '本地' | '云端'>('全部')
   const [note] = useState('')
   const [creating, setCreating] = useState(false)
+  const [prefillDraft, setPrefillDraft] = useState<{ readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' } | null>(null)
   const [localAutomations, setLocalAutomations] = useState<readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]>(() => cachedLocalAutomations)
+  const visibleAutomations = scope === '云端' ? [] : localAutomations
   return <section className="automation-page" aria-label="自动化"
+    data-automation-tab={tab}
+    data-automation-scope={scope}
     data-automation-workspaces={workspaces === undefined ? 'unverified' : String(workspaces.length)}>
     <header className="automation-header">
       <div>
@@ -621,7 +542,7 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
       </div>
       <div className="page-tools">
         <button type="button" className="primary-button" aria-label="新建自动化"
-          onClick={() => setCreating(true)}><Icon name="plus" size={13} />新建自动化</button>
+          onClick={() => { setPrefillDraft(null); setCreating(true) }}><Icon name="plus" size={13} />新建自动化</button>
         <button type="button" className="text-button" onClick={onBack}>返回任务输入</button>
       </div>
     </header>
@@ -646,11 +567,28 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
       </div>
     </div>
     <section className="empty-card outstanding-feature" role="status">
-      <p>自动化尚未接通。暂时不能安排任务或启动定时运行。</p>
+      <p>{tab === '模板'
+        ? '云端自动化模板同步尚未接通；下方提供本机跨境巡检起步模板。'
+        : tab === '执行记录'
+          ? `自动调度执行记录服务尚未接通；当前已登记本机自动化草稿 ${String(localAutomations.length)} 项。`
+          : scope === '云端'
+            ? '云端自动化尚未接通。暂时不能同步云端任务（本机草稿请切回「本地」或「全部」查看）。'
+            : '自动化尚未接通。暂时不能安排任务或启动定时运行。'}</p>
     </section>
-    {localAutomations.length > 0
+    {tab === '模板'
+      ? <ul className="workspace-list" aria-label="自动化起步模板列表">
+        {BUILTIN_AUTOMATION_TEMPLATES.map((tpl) => <li key={tpl.id} className="matter-row">
+          <strong>{tpl.name}</strong>
+          <span className="control-item-badge">{tpl.mode} · 每天 {tpl.time}</span>
+          <small>{tpl.task}</small>
+          <button type="button" className="text-button" aria-label={`选用自动化模板 ${tpl.name}`}
+            onClick={() => { setPrefillDraft(tpl); setCreating(true) }}>选用此模板</button>
+        </li>)}
+      </ul>
+      : null}
+    {tab === '自动化' && visibleAutomations.length > 0
       ? <ul className="workspace-list" aria-label="本机自动化草稿列表">
-        {localAutomations.map((item, idx) => <li key={idx} className="matter-row">
+        {visibleAutomations.map((item, idx) => <li key={idx} className="matter-row">
           <strong>{item.name}</strong>
           <span className="control-item-badge">{item.mode} · 每天 {item.time}</span>
           <small>{item.task}</small>
@@ -670,6 +608,7 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
       : null}
     {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
     {creating ? <div className="settings-modal-backdrop" role="presentation"><AutomationForm onClose={() => setCreating(false)}
+      initialDraft={prefillDraft}
       {...(workspaces === undefined ? {} : { workspaces })}
       onCreated={(item) => {
         setLocalAutomations((prev) => { const next = [...prev, item]; cachedLocalAutomations = next; return next })

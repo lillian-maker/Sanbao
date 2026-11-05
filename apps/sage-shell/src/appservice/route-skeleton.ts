@@ -1035,7 +1035,38 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
-  if (Object.keys(record).sort().join() !== 'name,scope,workspaceRefs') return undefined
+  const keys = Object.keys(record).sort().join()
+  if (record.kind === 'note-append') {
+    if (keys !== 'baseId,content,kind,title' && keys !== 'baseId,content,kind,sourceRef,title') return undefined
+    const { baseId, title, content, sourceRef } = record
+    if (typeof baseId !== 'string' || !/^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(baseId.trim())) return undefined
+    if (typeof title !== 'string' || title.trim() === '' || title.trim().length > 256) return undefined
+    if (typeof content !== 'string' || content.trim() === '' || content.trim().length > 2000) return undefined
+    if (sourceRef !== undefined && (typeof sourceRef !== 'string' || sourceRef.trim() === '' || sourceRef.trim().length > 256)) return undefined
+    return {
+      kind: 'note-append',
+      baseId: baseId.trim(),
+      title: title.trim(),
+      content: content.trim(),
+      ...(typeof sourceRef === 'string' ? { sourceRef: sourceRef.trim() } : {}),
+    }
+  }
+  if (record.kind === 'install-extension') {
+    if (keys !== 'category,displayName,id,kind' && keys !== 'category,displayName,id,kind,version') return undefined
+    const { category, id, displayName, version } = record
+    if (category !== 'plugins' && category !== 'skills' && category !== 'connectors' && category !== 'agents') return undefined
+    if (typeof id !== 'string' || id.trim() === '' || id.trim().length > 128) return undefined
+    if (typeof displayName !== 'string' || displayName.trim() === '' || displayName.trim().length > 200) return undefined
+    if (version !== undefined && (typeof version !== 'string' || version.trim() === '' || version.trim().length > 64)) return undefined
+    return {
+      kind: 'install-extension',
+      category,
+      id: id.trim(),
+      displayName: displayName.trim(),
+      ...(typeof version === 'string' ? { version: version.trim() } : {}),
+    }
+  }
+  if (keys !== 'name,scope,workspaceRefs' && !(record.kind === 'base-create' && keys === 'kind,name,scope,workspaceRefs')) return undefined
   const { name, scope, workspaceRefs } = record
   if (typeof name !== 'string') return undefined
   const trimmed = name.trim()
@@ -1044,12 +1075,10 @@ function parseKnowledgeWrite(body: string): KnowledgeBaseCreateRequest | undefin
   if (!Array.isArray(workspaceRefs)) return undefined
   if (workspaceRefs.some(ref => typeof ref !== 'string' || ref === '')) return undefined
   const refs = workspaceRefs as string[]
-  // The two scopes exclude each other by construction: a user-scope base applies to every existing
-  // and future workspace, so naming some would be a second, contradictory claim.
   if (scope === 'user' && refs.length !== 0) return undefined
   if (scope === 'workspace' && refs.length === 0) return undefined
   if (new Set(refs).size !== refs.length) return undefined
-  return { name: trimmed, scope, workspaceRefs: refs }
+  return { ...(record.kind === 'base-create' ? { kind: 'base-create' as const } : {}), name: trimmed, scope, workspaceRefs: refs }
 }
 
 /** QDR.P07: four closed collaboration writes, each an exact key set.

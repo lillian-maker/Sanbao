@@ -387,10 +387,21 @@ describe('R17-C: the voice page (QDR.P06.settings.voice)', () => {
     click(button(container, '设置项 常规'))
     const generalPane = container.querySelector('[aria-label="常规"]')!
     const sw = button(generalPane as HTMLElement, '切换 任务与工具 提示建议')
+    // B2-7: generalToggleValue unifies settings & session defaults (提示建议 defaults to true)
+    expect(sw.getAttribute('aria-checked')).toBe('true')
+    expect(generalPane.querySelectorAll('[role="switch"]')).toHaveLength(5)
+    click(sw)
     expect(sw.getAttribute('aria-checked')).toBe('false')
+    expect(readGeneralToggle('提示建议', true)).toBe(false)
     click(sw)
     expect(sw.getAttribute('aria-checked')).toBe('true')
     expect(readGeneralToggle('提示建议', false)).toBe(true)
+
+    // B2-6: unwired observed panes render 0 switches and no 本机保存 copy
+    click(button(container, '设置项 模式配置'))
+    const modePane = container.querySelector('[aria-label="模式配置"]')!
+    expect(modePane.querySelectorAll('[role="switch"]')).toHaveLength(0)
+    expect(modePane.textContent).not.toContain('本机保存')
 
     click(button(container, '设置项 扩展管理'))
     click(button(container, '前往扩展页'))

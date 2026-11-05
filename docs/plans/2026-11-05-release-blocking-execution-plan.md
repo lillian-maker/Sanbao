@@ -62,8 +62,8 @@ description: 把上线前审查的 19 条根因转成可执行批次 B0-B5，含
 
 ### 3.1 本轮裁决记录
 
-- 2026-11-05 的 A-1/A-2 裁决与执行边界见 [ADR-0430](../adr/ADR-0430.md)。
-- A-3 与 A-4 尚未裁决。
+- 2026-11-05 的 A-1/A-2/A-3/A-4 裁决与执行边界见 [ADR-0430](../adr/ADR-0430.md)。
+- A-3 按推荐锁定 `docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md` 为唯一 sign-off 权威；A-4 选方案 2（保留并接通真实分化与本机闭环，不执行 §7.2 删除分支）。
 
 ### 3.2 A-2 候选身份锁定
 
@@ -399,26 +399,26 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 | B1-5 | 待执行 | | | |
 | B1-6 | 待执行 | | | |
 | B1-7 | 待执行 | | | |
-| B2-1 | 待执行 | | | |
-| B2-2 | 待执行 | | | |
-| B2-3 | 待执行 | | | |
-| B2-4 | 待执行 | | | |
-| B2-5 | 待执行 | | | |
-| B2-6 | 待执行 | | | |
-| B2-7 | 待执行 | | | |
-| B2-8 | 待执行 | | | |
-| B2-9 | 待执行 | | | |
-| B2-10 | 待执行 | | | |
-| B2-11 | 待执行 | | | |
-| B2-12 | 待执行 | | | |
-| B3-1 | 待执行 | | | |
-| B3-2 | 待执行 | | | |
-| B3-3 | 待执行 | | | |
-| B3-4 | 待执行 | | | |
-| B3-5 | 待执行 | | | |
-| B3-6 | 待执行 | | | |
-| B3-7 | 待执行 | | | |
-| B3-8 | 待执行 | | | |
+| B2-1 | 已完成、已验证 | 无会话时发送按钮 disabled=true 且 `.home-composer` 与按钮带 `data-send-readiness="先接入工作区并创建事项"`；`desktop-page.spec.tsx` 72/72 通过 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B2-2 | 已完成、已验证 | `sendBlocked` 新增 `!hasSession ? "先接入工作区并创建事项"` 分支与底部提示；`desktop-page.spec.tsx` 验证通过 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B2-3 | 已完成、已验证 | `session-controller.ts` 区分 `blocked`、`activeContext=active`（投影畸形）、`inactive`（无活动事项）三支独立文案；`desktop-matter-admin.spec.tsx` 18/18 通过 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B2-4 | 已完成、已验证 | `desktop-home-content.tsx` 工作区摘要卡可点击进入工作区，快捷区新增「新建事项」按钮，并按 A-4 方案 2 接通编程/通用模式内容分化 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B2-5 | 已完成、已验证 | `desktop-matter-admin.spec.tsx`、`desktop-page.spec.tsx`、`desktop-live-check.mjs`、`packaged-first-run-probe.mjs` 断言 `data-send-readiness` | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B2-6 | 已完成、已验证 | `settings-view.tsx` 仅对已接线的 5 个常规项渲染 `role="switch"`，未接线观察页 `[role="switch"]` 计数为 0 且不含「本机保存」；`desktop-settings-r17c.spec.tsx` 通过 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B2-7 | 已完成、已验证 | `session-window-bag.ts` 新增 `GENERAL_TOGGLE_DEFAULTS` 与 `generalToggleValue(label)`，设置页与会话页读数一致 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B2-8 | 已完成、已验证 | `AppearancePane` 接入 `data-sage-language` 与中英双语状态提示；`desktop-settings-view.spec.tsx` 12/12 验证切换 `en` 后文案变化 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B2-9 | 已完成、已验证 | `route-skeleton.ts` 与 `main-collaboration-knowledge-wiring.ts` 升级为 `kind` 判别联合（`base-create / note-append / install-extension`）；`knowledge-bases-routes.spec.ts` 19/19 验证 200 字含冒号正文与 `mcp:github` 完整读写 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B2-10 | 已完成、已验证 | 移除 `NOTE:/EXT:` 冒号拆分、`|sourceRef=` 死解析与伪造 `kb-<uuid>`，扩展声明返回固定 `ext-declaration` 并在客户端映射 `baseId=null` | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B2-11 | 已完成、已验证 | `monitor-and-search-pages.tsx` 与 `commerce-session-bridge.ts` 标明「候选与声明，本版本不装载；未提供 SOP 文本」 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B2-12 | 已完成、已验证 | `commerce-session-bridge.ts` 与 `page.tsx` 显示「已注入 N 张（共 M 张）」及不可读失败提示 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B3-1 | 已完成、已验证 | `action-items.ts` 与 `matter-projects.ts` 损坏或非对象 JSON 先备份 `.corrupt-<uuid>` 再读；`store-write-failure.spec.ts` 验证通过 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B3-2 | 已完成、已验证 | `atomic-json-store.ts` 的 `readJsonArrayWithCorruptBackup` 对非数组 JSON 先备份 `.corrupt-<uuid>` 再返回 `[]` | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B3-3 | 已完成、已验证 | `.corrupt-*` 后缀统一改用 `randomUUID()`；`vi.setSystemTime` 同毫秒两次损坏读产生 2 个独立备份文件 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B3-4 | 已完成、已验证 | `atomic-json-store.ts`、`action-items.ts` 及全部 13 个 store 写失败返回 `persistence-unavailable` 并回滚内存 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B3-5 | 已完成、已验证 | `session-controls.ts`、`session-controller.ts`、`workspace-and-matter-pages.tsx` 呈现 `persistence-unavailable` 明确拒绝提示 | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B3-6 | 已完成、已验证 | 新增 `test/store-write-failure.spec.ts` 覆盖 13 个 store 写失败注入与内存回滚（6/6 通过，先红后绿） | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B3-7 | 已完成、已验证 | `oidc-adapter.ts` 的 `startLogin` 写入 `verifiedClaims`（不含 `iat`）与 `refreshToken` | 2026-11-05T12:00:00+08:00 | sage-73 |
+| B3-8 | 已完成、已验证 | 新增 `test/oidc-login-refresh.spec.ts`，真实 `startLogin -> advance now past exp -> ensureFresh()` 返回 `{state:"fresh"}`（先红后绿，身份套件 44/44 通过） | 2026-11-05T12:00:00+08:00 | sage-73 |
 | B4-1 | 待执行 | | | |
 | B4-2 | 待执行 | | | |
 | B4-3 | 待执行 | | | |

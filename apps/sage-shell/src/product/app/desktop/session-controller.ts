@@ -1,3 +1,4 @@
+import { describeControlRefusal } from './session-controls.js'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import type { DesktopRead } from './client.js'
 import { SUBMIT_GATE_SENTENCE, type DesktopSessionContext, type DesktopSessionAction } from './session.js'
@@ -168,9 +169,16 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
 
   const actOnSession = async (kind: DesktopSessionAction['kind']): Promise<void> => {
     if (inFlight.current !== null || (kind === 'send' && draftRef.current.text.trim() === '')) return
-    const current = stateRef.current.kind === 'read' ? stateRef.current.session : undefined
+    const read = stateRef.current
+    const current = read.kind === 'read' ? read.session : undefined
     if (current === undefined) {
-      setNotice('发送尚未接通：当前没有可用会话上下文，本次未发送，草稿已保留。')
+      if (read.kind === 'blocked') {
+        setNotice(`发送尚未接通：状态读取被拒绝（${read.code}），本次未发送，草稿已保留。`)
+      } else if (read.kind === 'read' && read.activeContext?.state === 'active') {
+        setNotice('发送尚未接通：当前没有可用会话上下文（会话投影不可读或格式不合法），本次未发送，草稿已保留。')
+      } else {
+        setNotice('发送尚未接通：当前没有活动事项。先接入工作区并创建事项，本次未发送，草稿已保留。')
+      }
       return
     }
     if (uncertainMatters.current.has(current.context.matterRef)) {
@@ -222,7 +230,7 @@ export function useDesktopSession(readState: () => Promise<DesktopRead>) {
         setUncertaintyRevision(value => value + 1)
         setNotice('结果未知：不能确认是否已受理，禁止重发；草稿已保留。')
       } else if (outcome.kind === 'refused') {
-        setNotice(`本次操作未受理（${outcome.code}），草稿已保留。`)
+        setNotice(describeControlRefusal(outcome.code) ?? `本次操作未受理（${outcome.code}），草稿已保留。`)
       } else if (outcome.kind === 'accepted' || outcome.kind === 'deferred') {
         if (draftRef.current.revision === submitted.revision) changeDraft('')
         setNotice(outcome.kind === 'accepted' ? '已进入收件箱，执行进度以会话记录为准。' : '已保留到待继续队列，尚未派发。')

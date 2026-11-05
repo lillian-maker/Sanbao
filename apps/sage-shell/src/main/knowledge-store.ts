@@ -185,11 +185,10 @@ export type KnowledgeBaseCreate =
  * ids (draft-store does the same); accepting one from the renderer would let two windows claim the
  * same on-disk directory, which `writeKnowledgeBases` can only catch inside a single batch.
  */
-export function createKnowledgeBase(root: string, input: {
-  readonly name: string
-  readonly scope: 'user' | 'workspace'
-  readonly workspaceRefs: readonly string[]
-}): KnowledgeBaseCreate {
+export function createKnowledgeBase(root: string, input: import('../appservice/contracts.js').KnowledgeBaseCreateRequest): KnowledgeBaseCreate {
+  if (input.kind === 'note-append' || input.kind === 'install-extension') {
+    return { state: 'unavailable', reason: 'knowledge-store-unavailable' }
+  }
   const existing = readKnowledgeBaseRecords(root)
   // `null` means the index exists but cannot be read. Appending to it would replace every base the
   // user already has with just this one — a read failure turned into data loss.

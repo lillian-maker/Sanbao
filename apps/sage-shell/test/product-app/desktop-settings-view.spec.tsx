@@ -230,6 +230,36 @@ describe('the settings deep-link pane', () => {
     expect(container.querySelector('[aria-current="page"]')?.textContent).toBe('模型')
   })
 
+  it('updates data-sage-language and switches bilingual locale copy after saving language=en (B2-8)', async () => {
+    let currentLang: 'zh' | 'en' = 'zh'
+    const controller = createDevicePreferencesController({
+      root: null,
+      createSignal: signal,
+      fetcher: async (_url, init) => {
+        if (init?.method === 'POST') {
+          currentLang = 'en'
+          return Response.json({ state: 'saved' })
+        }
+        return Response.json({
+          ...initial,
+          requested: { ...initial.requested, language: currentLang },
+        })
+      },
+    })
+    const container = await mount(controller)
+    expect(container.querySelector('[data-sage-language="zh"]')?.textContent).toContain('当前界面语言：简体中文（zh-CN）')
+    const select = container.querySelector<HTMLSelectElement>('#device-preferences-language')!
+    await act(async () => {
+      select.value = 'en'
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    const form = container.querySelector('form')!
+    await act(async () => {
+      form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }))
+    })
+    expect(container.querySelector('[data-sage-language="en"]')?.textContent).toContain('Active locale: English')
+  })
+
   it('keeps the observed 外观与显示 landing when initialPane is absent', async () => {
     const controller = createDevicePreferencesController({ root: null, createSignal: signal, fetcher: async () => Response.json(initial) })
     const container = await mount(controller)

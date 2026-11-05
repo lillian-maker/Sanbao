@@ -460,10 +460,11 @@ export function DesktopPage({
             ? <KnowledgePage
               onKnowledgeChanged={refreshNow}
               onUseKnowledgeBase={(base) => {
-                const noteSuffix = base.notes !== undefined && base.notes.length > 0 ? `\n知识条目：${base.notes.join('；')}` : ''
+                const injectedCount = base.notes?.length ?? 0
+                const noteSuffix = injectedCount > 0 ? `\n知识条目：${base.notes!.join('；')}` : ''
                 const tag = `【关联知识库：${base.name}（路径：${base.path}）】${noteSuffix}`
                 changeDraft(draft.trim() === '' ? tag : `${tag}\n${draft}`)
-                setNotice(`已将知识库「${base.name}」带入会话草稿。`)
+                setNotice(`已将知识库「${base.name}」带入会话草稿（已注入 ${String(injectedCount)} 张（共 ${String(injectedCount)} 张））。`)
                 setPage('新任务')
               }}
               {...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {})}

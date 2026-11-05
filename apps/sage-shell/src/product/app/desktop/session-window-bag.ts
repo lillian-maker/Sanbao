@@ -63,6 +63,26 @@ export function readPreferredSendShortcut(): 'Enter' | '⌘ Enter' {
   return shortcutSessionCustom['发送消息'] === '⌘ Enter' ? '⌘ Enter' : 'Enter'
 }
 
+export const GENERAL_TOGGLE_DEFAULTS: Readonly<Record<string, boolean>> = {
+  '提示建议': true,
+  '新消息保持在阅读起点': false,
+  '显示工具调用次数': false,
+  '默认展开工具调用': false,
+  '折叠回复过程': true,
+}
+
+export function generalToggleValue(label: string): boolean | null {
+  if (!Object.prototype.hasOwnProperty.call(GENERAL_TOGGLE_DEFAULTS, label)) return null
+  syncFromWindowName()
+  for (const [key, val] of Object.entries(observedSessionToggles)) {
+    if (key.startsWith('常规:') && key.endsWith(`:${label}`)) return val
+  }
+  if (typeof authoritativeGeneralToggles[label] === 'boolean') {
+    return authoritativeGeneralToggles[label]!
+  }
+  return GENERAL_TOGGLE_DEFAULTS[label]!
+}
+
 export function readGeneralToggle(label: string, defaultValue = true): boolean {
   syncFromWindowName()
   for (const [key, val] of Object.entries(observedSessionToggles)) {
@@ -70,6 +90,9 @@ export function readGeneralToggle(label: string, defaultValue = true): boolean {
   }
   if (typeof authoritativeGeneralToggles[label] === 'boolean') {
     return authoritativeGeneralToggles[label]!
+  }
+  if (Object.prototype.hasOwnProperty.call(GENERAL_TOGGLE_DEFAULTS, label) && arguments.length < 2) {
+    return GENERAL_TOGGLE_DEFAULTS[label]!
   }
   return defaultValue
 }

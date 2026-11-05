@@ -362,7 +362,7 @@ function parseMatterLinks(value: unknown): DesktopMatterLinks | null {
  * not yet let anyone read back.
  */
 export async function createDesktopKnowledgeBase(
-  request: { readonly name: string, readonly scope: 'user' | 'workspace', readonly workspaceRefs: readonly string[] },
+  request: import('../../../appservice/contracts.js').KnowledgeBaseCreateRequest,
 ): Promise<{ readonly ok: boolean, readonly baseId: string | null, readonly code: string | null }> {
   try {
     const response = await fetch('/.sage/knowledge/bases', {
@@ -372,7 +372,7 @@ export async function createDesktopKnowledgeBase(
     })
     const result: unknown = await response.json()
     if (response.ok && isRecord(result) && result.state === 'saved' && typeof result.baseId === 'string') {
-      return { ok: true, baseId: result.baseId, code: null }
+      return { ok: true, baseId: result.baseId === 'ext-declaration' ? null : result.baseId, code: null }
     }
     return {
       ok: false,

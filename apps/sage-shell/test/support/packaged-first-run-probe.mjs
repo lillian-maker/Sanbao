@@ -672,7 +672,7 @@ async function collectVisualReadings(call, evaluate) {
     const node = document.querySelector('.context-usage')
     const hint = [...document.querySelectorAll('p')]
       .map((entry) => entry.textContent ?? '')
-      .find((text) => text.includes('操作结果以服务回执') || text.includes('发送尚未接通') || text.includes('上下文'))
+      .find((text) => text.includes('操作结果以服务回执') || text.includes('先接入工作区并创建事项') || text.includes('发送尚未接通') || text.includes('上下文'))
       ?? null
     if (node === null) return { rendered: false, text: null, title: null, composerHint: hint, composerMounted: hint !== null, visibility: document.visibilityState, focused: document.hasFocus() }
     return { rendered: true, text: node.textContent?.trim() ?? null, title: node.getAttribute('title'), composerHint: hint, composerMounted: true, visibility: document.visibilityState, focused: document.hasFocus() }

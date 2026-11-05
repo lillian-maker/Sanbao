@@ -6,7 +6,7 @@ import { Icon, TreeStamp } from './icons.js'
 export type Page = '新任务' | '通用' | '搜索' | '工作区' | '专家' | '知识中心' | '协作' | '站点' | '自动化' | '扩展' | '账号与设置' | '移动端' | '运行模式'
 export type WorkspaceSummaryCard = { readonly bound: true; readonly title: string; readonly path: string } | { readonly bound: false }
 
-export function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], boundWorkspaceId, onSelectWorkspace, resumableMatters = [], onResumeMatter, onPickExpert }: {
+export function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], boundWorkspaceId, onSelectWorkspace, resumableMatters = [], onResumeMatter, onPickExpert, taskMode = '编程' }: {
   readonly navigate: (page: Page) => void
   readonly suggest: (text: string) => void
   readonly workspace: WorkspaceSummaryCard
@@ -16,15 +16,16 @@ export function HomeContent({ navigate, suggest, workspace, availableWorkspaces 
   readonly resumableMatters?: readonly { readonly matterRef: string; readonly title: string }[]
   readonly onResumeMatter?: (matterRef: string) => void
   readonly onPickExpert?: (expert: ExpertRecord) => void
+  readonly taskMode?: '编程' | '通用'
 }): ReactNode {
   const [tab, setTab] = useState<'会话' | 'Credits'>('会话')
   const featuredColleagues: readonly ExpertRecord[] = EXPERT_REGISTRY.experts.slice(0, 3)
-  return <div className="welcome-content">
+  return <div className="welcome-content" data-task-mode={taskMode}>
     <div className="welcome-heading">
       <TreeStamp />
-      <p className="sg-task-kicker">与数字同事一起，把事情推进。描述目标，补充资料，让每一次交办有清晰的起点。</p>
+      <p className="sg-task-kicker">{taskMode === '通用' ? '通用办公与跨部门协作模式：整理文档、提炼纪要、生成周报与运营复盘。' : '与数字同事一起，把事情推进。描述目标，补充资料，让每一次交办有清晰的起点。'}</p>
     </div>
-    <div className="workspace-summary" aria-label={workspace.bound ? '当前绑定的workspace' : '工作区状态未知'}>
+    <div className="workspace-summary" role="button" tabIndex={0} aria-label={workspace.bound ? '当前绑定的workspace' : '工作区状态未知'} onClick={() => navigate('工作区')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate('工作区') } }}>
       <span className="workspace-mark"><Icon name="folder" size={14} /></span>
       {workspace.bound
         ? <><div><strong>{workspace.title}</strong><span>{workspace.path}</span></div><small>已绑定</small></>
@@ -55,9 +56,17 @@ export function HomeContent({ navigate, suggest, workspace, availableWorkspaces 
       <div className="activity-caption"><span>从一个想法，开始新的探索</span><span>数据接入后自动显示</span></div>
     </section>
     <div className="welcome-prompts">
-      <button onClick={() => suggest('帮我梳理一个想法')}><Icon name="chat" size={15} />帮我梳理一个想法</button>
-      <button onClick={() => suggest('制作一个小工具')}><Icon name="code" size={15} />制作一个小工具</button>
-      <button onClick={() => navigate('自动化')}><Icon name="clock" size={15} />安排一项自动化</button>
+      <button type="button" aria-label="新建事项" onClick={() => navigate('工作区')}><Icon name="plus" size={15} />新建事项</button>
+      {taskMode === '通用'
+        ? <>
+          <button onClick={() => suggest('帮我整理一份跨部门会议纪要与行动项')}><Icon name="chat" size={15} />整理一份会议纪要</button>
+          <button onClick={() => suggest('帮我起草一份跨境店铺周报与复盘提纲')}><Icon name="file" size={15} />起草一份周报复盘</button>
+        </>
+        : <>
+          <button onClick={() => suggest('帮我梳理一个想法')}><Icon name="chat" size={15} />帮我梳理一个想法</button>
+          <button onClick={() => suggest('制作一个小工具')}><Icon name="code" size={15} />制作一个小工具</button>
+        </>}
+      <button onClick={() => navigate('自动化')}><Icon name="clock" size={15} />新建自动化草稿</button>
     </div>
     <section className="sg-recent-colleagues" aria-label="从熟悉的同事开始">
       <div className="sg-recent-colleagues-head">

@@ -38,6 +38,12 @@ source: human+ai
 
 - B1-3 通过 B1-2 的生产者生成合成证据并喂入消费者测试，避免只测人工捏造 DTO。门禁完整核验 evidence 文件字节、与 Git index 一致的已跟踪状态、配置内候选路径、来源祖先和三处记录 hash，不依赖 ignored staging 或实际 DMG。缺正式 manifest 时全量 gate 保持预期失败；该状态不能称为发版通过。
 
+- A-3 锁定 `docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md` 为唯一 sign-off 权威手册；A-4 采用方案 2 接通任务模式（编程/通用）、站点双页签（我的站点/共享给我的）与自动化三页签（自动化/模板/执行记录）的内容分化与本机草稿闭环，并将 `AutomationForm` 抽离至 `automation-form.tsx` 以保持全部 `desktop/` 文件 `< 800` 行。
+
+- B3（B3-1 至 B3-8）在 `atomic-json-store.ts`、`action-items.ts`、`matter-projects.ts` 实施 `.corrupt-<uuid>` 隔离（含非数组 JSON 与同毫秒连续损坏读），在 13 个 store 中将写失败统一收敛为 `persistence-unavailable` 并回滚内存态，在 `oidc-adapter.ts` 的 `startLogin` 中写入 `verifiedClaims`（不含 `iat`）与 `refreshToken`。
+
+- B2（B2-1 至 B2-12）在无会话时禁用发送键并暴露 `data-send-readiness="先接入工作区并创建事项"`、区分三支拒绝文案、通过 `generalToggleValue(label)` 统一设置面与会话面默认值、移除未接线观察页的伪 `switch`、将 `/.sage/knowledge/bases` 写入升级为 `kind` 判别联合（`base-create | note-append | install-extension`）并以 `ext-declaration` 固定回执标识替代伪造 `kb-<uuid>`。
+
 ## Alternatives considered
 
 - 复用当前 `node_modules` 与 build：不能证明干净 checkout 可重建，不采用。

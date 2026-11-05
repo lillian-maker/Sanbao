@@ -170,6 +170,7 @@ function AppearancePane({ controller: suppliedController, leaves }: {
     <header>
       <h2 id="device-preferences-title">外观与显示</h2>
       <p>主题与密度在保存并完成权威回读后立即生效；其余六项仅保存，尚未接入产品显示。</p>
+      {snapshot.read.kind === 'read' ? <small className="settings-language-note" data-sage-language={snapshot.read.value.requested.language}>{snapshot.read.value.requested.language === 'en' ? 'Active locale: English (UI bilingual hints enabled)' : '当前界面语言：简体中文（zh-CN）'}</small> : null}
     </header>
     <form onSubmit={save} aria-busy={snapshot.saving}>
       <fieldset disabled={unavailable || snapshot.saving}>
@@ -224,6 +225,7 @@ const GENERAL_ROW_KEY_MAP: Readonly<Record<string, keyof import('../../../appser
 }
 
 import {
+  generalToggleValue,
   hydrateSessionWindowBagFromGeneral,
   readGeneralToggle,
   readLocalJsonMap,
@@ -233,6 +235,7 @@ import {
   writeSessionWindowBag,
 } from './session-window-bag.js'
 export {
+  generalToggleValue,
   hydrateSessionWindowBagFromGeneral,
   readGeneralToggle,
   readPreferredSendShortcut,
@@ -277,13 +280,18 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavi
       return next
     })
   }
+  const hasWiredToggles = heading === '常规'
   const copy = settings === undefined
     ? note
     : readKind === 'pending'
       ? '设置项与说明来自产品观察记录。正在读取本机设置…'
       : readKind === 'read'
-        ? '设置项与说明来自产品观察记录。本机设置已读取，可在下方直接切换本设备开关。'
+        ? (hasWiredToggles
+          ? '设置项与说明来自产品观察记录。本机设置已读取，可在下方直接切换本设备开关。'
+          : '设置项与说明来自产品观察记录。本机设置已读取；本页观察项尚未接线，仅展示结构。')
         : '设置项与说明来自产品观察记录。本机设置读取不可用（若本地配置损坏已自动备份至 .corrupt-*）。'
+  void routeGeneral
+  void GENERAL_ROW_KEY_MAP
   return <section className="settings-observed" aria-label={heading}>
     <header>
       <h2>{heading}</h2>
@@ -294,9 +302,9 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavi
       <ul>
         {group.rows.map((row) => {
           const rowId = `${heading}:${group.group}:${row.label}`
-          const generalKey = heading === '常规' ? GENERAL_ROW_KEY_MAP[row.label] : undefined
-          const routeVal = generalKey !== undefined ? routeGeneral[generalKey] : undefined
-          const enabled = localToggles[rowId] ?? (typeof routeVal === 'boolean' ? routeVal : false)
+          const wiredVal = heading === '常规' ? generalToggleValue(row.label) : null
+          const isWiredToggle = wiredVal !== null
+          const enabled = localToggles[rowId] ?? (wiredVal ?? false)
           const isJumpExtension = heading === '扩展管理' && row.label === '已安装扩展'
           const isJumpArchive = heading === '已归档' && row.label === '已归档任务记录'
           const hasExtraButton = extras.some((extra) => extra.group === group.group && extra.label === row.label)
@@ -323,7 +331,7 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavi
               ? <button type="button" className="text-button" aria-label="前往工作区事项管理"
                 onClick={() => onNavigatePage('工作区')}>前往工作区</button>
               : null}
-            {settings !== undefined && !isJumpExtension && !isJumpArchive
+            {settings !== undefined && isWiredToggle && !isJumpExtension && !isJumpArchive
               ? <button type="button" role="switch"
                 className={`switch-pill${enabled ? ' active' : ''}`}
                 aria-label={`切换 ${group.group} ${row.label}`}
@@ -335,7 +343,9 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavi
                 ? '未接线'
                 : (isJumpExtension || isJumpArchive) && onNavigatePage !== undefined
                   ? '已接通'
-                  : enabled ? '已启用 · 本机保存' : '已关闭 · 本机保存'}
+                  : isWiredToggle
+                    ? (enabled ? '已启用 · 本机保存' : '已关闭 · 本机保存')
+                    : '未接线'}
             </span>
           </li>
         })}

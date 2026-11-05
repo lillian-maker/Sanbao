@@ -13,7 +13,9 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createSageAppServiceProviders } from '../src/main/app-service.js'
-import { createKnowledgeBase, knowledgeBasesIndexPath, readKnowledgeBases } from '../src/main/knowledge-store.js'
+import { readExtensionsUserLayer } from '../src/main/extensions.js'
+import { createKnowledgeBase, knowledgeBasesIndexPath, readKnowledgeBases, readKnowledgeEntries } from '../src/main/knowledge-store.js'
+import { createKnowledgeAndCollaborationWiring } from '../src/main/main-collaboration-knowledge-wiring.js'
 
 const caller = { correlation: 'knowledge:one' } as const
 
@@ -173,5 +175,71 @@ describe('POST /.sage/knowledge/bases — the committed write and its refusal', 
     expect(body).toMatchObject({ code: 'knowledge-store-unavailable', stage: 'local-system' })
     // A read-modify-write that treated an unreadable index as empty would have replaced the file.
     expect(await readFile(file, 'utf8')).toBe(corrupt)
+  })
+
+  it('preserves 200-char body with colons verbatim on note-append, reads back mcp:github on install-extension without fake baseId, and returns unavailable for non-existent base (B2-9 / B2-10)', async () => {
+    const root = await freshRoot()
+    const paths = { root, extensionsDir: join(root, 'extensions') } as never
+    const wiring = createKnowledgeAndCollaborationWiring(paths)
+    const providers = createSageAppServiceProviders({
+      viewState: { status: 'ready', message: 'ok', retryable: false },
+      vault: {
+        status: () => 'signed-out',
+        snapshot: () => ({ status: 'signed-out' as const, displayName: null }),
+        identitySession: () => null,
+        signOut: () => undefined,
+      } as never,
+      adapter: { startLogin: async () => ({ ok: false as const, code: 'probe' }) } as never,
+      callerBinding: caller,
+      framePolicySnapshot: () => ({ ready: true, contaminated: false, generation: 7 }) as never,
+      knowledgeCreate: wiring.knowledgeWiring.knowledgeCreate,
+    })
+
+    // 1. Create base
+    const createRes = await call(providers, { kind: 'base-create', name: '合规库', scope: 'user', workspaceRefs: [] })
+    const createdBody = await createRes.json() as { baseId: string; state: string }
+    expect(createdBody.state).toBe('saved')
+
+    // 2. Append 200+ char note containing colons
+    const longBody = '跨境电商核价与合规红线：1:2:3 ' + 'A'.repeat(200)
+    const noteRes = await call(providers, {
+      kind: 'note-append',
+      baseId: createdBody.baseId,
+      title: 'FDA:合规卡',
+      content: longBody,
+    })
+    const noteJson = await noteRes.json() as Record<string, unknown>
+    expect(noteJson.state).toBe('saved')
+    const entries = readKnowledgeEntries(root, createdBody.baseId)
+    expect(entries).toHaveLength(1)
+    expect(entries?.[0]?.title).toBe('FDA:合规卡')
+    expect(entries?.[0]?.content).toBe(longBody)
+
+    // 3. Non-existent base returns knowledge-store-unavailable
+    const missingRes = await call(providers, {
+      kind: 'note-append',
+      baseId: 'kb-00000000-0000-0000-0000-000000000000',
+      title: '卡',
+      content: '内容',
+    })
+    expect(await missingRes.json()).toMatchObject({ code: 'knowledge-store-unavailable' })
+
+    // 4. install-extension with colon in id (mcp:github) persists intact and does NOT forge a kb-<uuid>
+    const extRes = await call(providers, {
+      kind: 'install-extension',
+      category: 'connectors',
+      id: 'mcp:github',
+      displayName: 'GitHub:MCP',
+      version: '1.2.0',
+    })
+    const extJson = await extRes.json() as Record<string, unknown>
+    expect(extJson.state).toBe('saved')
+    expect(extJson.baseId).toBe('ext-declaration')
+    expect(String(extJson.baseId)).not.toMatch(/^kb-/u)
+    const layer = readExtensionsUserLayer(paths)
+    expect(layer.entries.connectors).toMatchObject({
+      state: 'read',
+      items: [{ id: 'mcp:github', displayName: 'GitHub:MCP', version: '1.2.0' }],
+    })
   })
 })

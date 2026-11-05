@@ -375,7 +375,7 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
 // projection that drops the active row fails closed here: no candidate, never a bare matterRef
 // title. matter-selection.ts accepts `selected` only when the generation strictly advances.
 describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => {
-  const NO_CONTEXT_REFUSAL = '发送尚未接通：当前没有可用会话上下文，本次未发送，草稿已保留。'
+  const NO_CONTEXT_REFUSAL = '发送尚未接通：当前没有可用会话上下文（会话投影不可读或格式不合法），本次未发送，草稿已保留。'
   const rosterRow = (matterRef: string, title: string, updatedAt: string) => ({
     itemId: matterRef, matterRef, title, partition: 'in-progress', triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt,
   })
@@ -392,7 +392,16 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
     expect(field, 'composer task input').not.toBeNull()
     Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(field, text)
     await act(async () => { field!.dispatchEvent(new Event('input', { bubbles: true })) })
-    await click(control(container, '发送任务'))
+    const sendBtn = control(container, '发送任务') as HTMLButtonElement
+    if (sendBtn.disabled) {
+      expect(sendBtn.getAttribute('data-send-readiness')).toBe('先接入工作区并创建事项')
+      await act(async () => {
+        field!.focus()
+        field!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }))
+      })
+    } else {
+      await click(sendBtn)
+    }
     return field!
   }
 
@@ -546,6 +555,20 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
     expect(fetcher).not.toHaveBeenCalled()
     expect(container.textContent).toContain(NO_CONTEXT_REFUSAL)
     expect(field.value).toBe('旧事项草稿')
+  })
+
+  it('distinguishes inactive, blocked, and malformed projection refusal sentences on Enter (B2-3)', async () => {
+    const inactive = classifyDesktopState({
+      ...desktopSessionPayload(), matter: null,
+      activeContext: { state: 'inactive', contextGeneration: 1 },
+    })
+    const cInactive = await mount(async () => inactive)
+    await sendDraft(cInactive, '无活动事项草稿')
+    expect(cInactive.textContent).toContain('发送尚未接通：当前没有活动事项。先接入工作区并创建事项，本次未发送，草稿已保留。')
+
+    const cBlocked = await mount(async () => ({ kind: 'blocked', code: 'projection-read-unavailable' }))
+    await sendDraft(cBlocked, '阻断态草稿')
+    expect(cBlocked.textContent).toContain('发送尚未接通：状态读取被拒绝（projection-read-unavailable），本次未发送，草稿已保留。')
   })
 
   it('refuses a selected receipt that does not advance the generation without switching locally', async () => {

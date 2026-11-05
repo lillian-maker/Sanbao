@@ -169,7 +169,18 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
     })
     const catKey = EXTENSION_CATEGORY_KEY[targetKind]
     if (catKey !== 'plugins') {
-      void createDesktopKnowledgeBase({ name: `EXT:${catKey}:${entry.id}:${entry.displayName}`.slice(0, 50), scope: 'user', workspaceRefs: [] }).then(() => controller?.refresh())
+      void createDesktopKnowledgeBase({
+        kind: 'install-extension',
+        category: catKey,
+        id: entry.id,
+        displayName: entry.displayName,
+        version: entry.version,
+      }).then((outcome) => {
+        if (!outcome.ok) {
+          setAddNote(`扩展声明未写入（${outcome.code ?? 'knowledge-store-unavailable'}）。`)
+        }
+        void controller?.refresh()
+      })
     } else {
       void controller?.refresh()
     }
@@ -214,6 +225,7 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
       <div>
         <h1>扩展管理</h1>
         <p className="page-note">管理本机已安装的插件、技能、连接器和智能体。</p>
+        <small className="page-note">候选与声明，本版本不装载。</small>
       </div>
       <div className="page-tools" aria-label="已安装工具">
         <button type="button" className="market-back" aria-label="市场" onClick={() => setMarket(true)}>市场</button>

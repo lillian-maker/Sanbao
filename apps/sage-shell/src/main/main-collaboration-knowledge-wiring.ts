@@ -1,5 +1,4 @@
-import { randomUUID } from 'node:crypto'
-import type { CollaborationWriteRequest } from '../appservice/contracts.js'
+import type { CollaborationWriteRequest, KnowledgeBaseCreateRequest } from '../appservice/contracts.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
 import { SKILL_SOP_BRIEFS } from '../product/app/commerce-runtime-contracts.js'
@@ -7,28 +6,29 @@ import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from './extensi
 import { appendKnowledgeEntry, createKnowledgeBase } from './knowledge-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
-  /** T12: the knowledge create port. The store needs the data root, which only main holds — the
-   *  Application Service assembly deliberately has no path knowledge of its own. */
+  /** T12 / B2-9 / B2-10: discriminated-union knowledge & extension write port without colon-splitting or fake kb-<uuid>. */
   const knowledgeWiring = {
-    knowledgeCreate: (request: { readonly name: string, readonly scope: 'user' | 'workspace', readonly workspaceRefs: readonly string[] }) => {
-      if (request.name.startsWith('EXT:') && request.scope === 'user' && request.workspaceRefs.length === 0) {
-        const [, catRaw = '', idRaw = '', nameRaw = ''] = request.name.split(':')
-        const cat = (catRaw === 'skills' || catRaw === 'connectors' || catRaw === 'agents') ? catRaw : 'connectors'
-        const ok = writeExtensionsCategoryLayer(paths, cat, [{ id: idRaw.trim(), name: nameRaw.trim() || idRaw.trim(), version: '1.0.0' }])
-        return ok ? { state: 'saved' as const, baseId: `kb-${randomUUID()}`, savedAt: new Date().toISOString() } : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+    knowledgeCreate: (request: KnowledgeBaseCreateRequest) => {
+      if (request.kind === 'install-extension') {
+        if (request.category === 'plugins') {
+          return { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
+        }
+        const cat = request.category
+        const ok = writeExtensionsCategoryLayer(paths, cat, [{
+          id: request.id,
+          name: request.displayName,
+          version: request.version ?? '1.0.0',
+        }])
+        return ok
+          ? { state: 'saved' as const, baseId: 'ext-declaration', savedAt: new Date().toISOString() }
+          : { state: 'unavailable' as const, reason: 'knowledge-store-unavailable' as const }
       }
-      if (request.name.startsWith('NOTE:') && request.scope === 'user' && request.workspaceRefs.length === 0) {
-        const rest = request.name.slice(5)
-        const parts = rest.split(':')
-        const baseId = (parts[0] ?? '').trim()
-        const title = (parts[1] ?? '').trim() || '跨境合规与核价沉淀卡'
-        const rawBody = parts.slice(2).join(':').trim() || `${title}（含跨境毛利/ROAS底线、FDA/商标合规红线与标准交付SOP）`
-        const [bodyPart, refPart] = rawBody.split('|sourceRef=')
+      if (request.kind === 'note-append') {
         const appended = appendKnowledgeEntry(paths.root, {
-          baseId,
-          title,
-          content: (bodyPart ?? rawBody).trim(),
-          ...(refPart !== undefined && refPart.trim() !== '' ? { sourceRef: refPart.trim() } : {}),
+          baseId: request.baseId,
+          title: request.title,
+          content: request.content,
+          ...(request.sourceRef !== undefined ? { sourceRef: request.sourceRef } : {}),
         })
         return appended.state === 'saved'
           ? { state: 'saved' as const, baseId: appended.entry.baseId, savedAt: appended.entry.createdAt }

@@ -455,6 +455,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const sendBlocked: string | null =
     executing ? '执行中' :
     uncertain ? '结果未知' :
+    !hasSession ? '先接入工作区并创建事项' :
     !draft.trim() ? null :
     busy ? '正在处理' :
     canSubmit === false ? SUBMIT_GATE_LABEL[submitBlocked ?? 'matter-not-ready'] :
@@ -467,7 +468,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     ? Math.min(slashActive, slashSuggestions.length - 1)
     : 0
   const activeSlash = slashSuggestions[activeSlashIndex]
-  return <div className="home-composer">
+  return <div className="home-composer" data-send-readiness={sendBlocked !== null ? sendBlocked : undefined}>
     <div className="composer composer-with-context">
       {!templatesOpen && slashSuggestions.length > 0 && <div className="composer-chips composer-slash-menu" role="listbox" aria-label="斜杠指令候选列表">
         {slashSuggestions.map((item, idx) => <button key={item.command} id={`slash-opt-${item.command.slice(1)}`} type="button" role="option" aria-selected={idx === activeSlashIndex} className="text-button" aria-label={`选用斜杠指令 ${item.command}`}
@@ -597,7 +598,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {executing && <button className="text-button composer-stop-button" aria-label="停止生成" disabled={busy || uncertain} onClick={() => { void onAction('stop') }}>停止生成</button>}
         {paused && <button className="text-button" aria-label="继续会话" disabled={busy || uncertain} onClick={() => { void onAction('resume') }}>继续会话</button>}
         {/* P7-O2: show named readiness on the send button's data attribute so tests and tools can see the reason without changing the accessible label. `disabled` consumes the same conditions `submit` refuses on, plus the session's submit gate (`canSubmit === false`) — previously it omitted `executing`, so a running turn left the button enabled and the click round-tripped to a backend `session-send-not-idle` refusal. */}
-        <button className="send-button" aria-label="发送任务" title={sendBlocked ?? '发送任务'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} disabled={!draft.trim() || busy || uncertain || executing || canSubmit === false} onClick={submit}><Icon name="arrow" size={18} /></button>
+        <button className="send-button" aria-label="发送任务" title={sendBlocked ?? '发送任务'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} disabled={!hasSession || !draft.trim() || busy || uncertain || executing || canSubmit === false} onClick={submit}><Icon name="arrow" size={18} /></button>
       </div>
       {draftBytes > DRAFT_BYTE_NOTICE_AT && <p className="composer-byte-note" role="note" title="发送请求总上限含事项与工作区字段">
         草稿当前 {draftBytes} 字节；单次发送上限 4096 字节，超出会被本地拒绝，草稿保留。
@@ -614,7 +615,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       {contextUsage !== null && contextUsage.pressureTokens !== null && contextUsage.contextWindow !== null
         ? <span className="context-usage" title={`${contextUsage.pressureTokens} / ${contextUsage.contextWindow} tokens`}>上下文 {Math.round((contextUsage.pressureTokens / contextUsage.contextWindow) * 100)}%</span>
         : null}
-      {uncertain ? '结果未知 · 重新读取不代表允许重发' : hasSession ? '操作结果以服务回执和会话记录为准' : '思考、创作、执行，都从这里开始 · 发送尚未接通'}
+      {uncertain ? '结果未知 · 重新读取不代表允许重发' : hasSession ? '操作结果以服务回执和会话记录为准' : '思考、创作、执行，都从这里开始 · 先接入工作区并创建事项'}
     </p>
   </div>
 }

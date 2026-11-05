@@ -708,7 +708,9 @@ try {
   // Both send triggers share one submit path; the notice text is unique to each trigger moment so
   // a silent no-op cannot pass: button first, then reset the notice through the context menu,
   // then Enter with focus back in the textarea.
-  await click('button[aria-label="发送任务"]')
+  assert.equal(await evaluate("document.querySelector('button[aria-label=\"发送任务\"]')?.disabled"), true)
+  assert.equal(await evaluate("document.querySelector('.home-composer')?.getAttribute('data-send-readiness')"), '先接入工作区并创建事项')
+  await key('Enter', 13)
   await waitFor("document.querySelector('.composer-local-note')?.textContent.includes('发送尚未接通')")
   assert.equal(await evaluate("document.querySelector('textarea').value"), '请保留这份未发送的草稿')
   await click('button[aria-label="添加上下文"]')

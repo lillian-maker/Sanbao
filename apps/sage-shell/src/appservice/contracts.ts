@@ -687,11 +687,27 @@ export interface ReadoutDiagnostics {
  *  (C: model call); their zero counts are real counts, not placeholders. */
 /** T12: one closed create request. The caller never supplies `baseId`, `documentCount` or
  *  `updatedAt` — the store mints the identity and stamps the time. */
-export interface KnowledgeBaseCreateRequest {
-  readonly name: string
-  readonly scope: 'user' | 'workspace'
-  readonly workspaceRefs: readonly string[]
-}
+export type KnowledgeBaseCreateRequest =
+  | {
+    readonly kind?: 'base-create'
+    readonly name: string
+    readonly scope: 'user' | 'workspace'
+    readonly workspaceRefs: readonly string[]
+  }
+  | {
+    readonly kind: 'note-append'
+    readonly baseId: string
+    readonly title: string
+    readonly content: string
+    readonly sourceRef?: string
+  }
+  | {
+    readonly kind: 'install-extension'
+    readonly category: 'plugins' | 'skills' | 'connectors' | 'agents'
+    readonly id: string
+    readonly displayName: string
+    readonly version?: string
+  }
 
 /** QDR.P07 (Collaboration business objects): the one named write.
  *

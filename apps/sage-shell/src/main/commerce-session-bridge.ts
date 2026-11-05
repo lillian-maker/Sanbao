@@ -11,7 +11,7 @@ import { createHash, randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { appendBoundedJsonArray0600, readJsonArrayWithCorruptBackup } from './atomic-json-store.js'
+import { appendBoundedJsonArray0600, readJsonArrayWithCorruptBackup, type WriteResult } from './atomic-json-store.js'
 import { readExtensionsUserLayer } from './extensions.js'
 import { appendZeroContentAuditLog, persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog } from './qoder-domain-stores.js'
 export { persistQoderDomainArtifacts, readQoderDomainStoreCounts, readZeroContentAuditLog }
@@ -29,7 +29,7 @@ import {
 
 export interface CommerceToolResultsStore {
   readonly get: (matterRef: string) => readonly Record<string, unknown>[]
-  readonly set: (matterRef: string, declarations: readonly Record<string, unknown>[]) => void
+  readonly set: (matterRef: string, declarations: readonly Record<string, unknown>[]) => WriteResult
 }
 
 export function createCommerceToolResultsStore(filePath: string): CommerceToolResultsStore {
@@ -47,10 +47,10 @@ export function createCommerceToolResultsStore(filePath: string): CommerceToolRe
       }
     }
   } catch {
-    try { renameSync(filePath, `${filePath}.corrupt-${String(Date.now())}`) } catch {}
+    try { renameSync(filePath, `${filePath}.corrupt-${randomUUID()}`) } catch {}
   }
 
-  const persist = (): void => {
+  const persist = (): WriteResult => {
     const tmp = `${filePath}.${randomUUID()}.tmp`
     try {
       mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
@@ -58,17 +58,25 @@ export function createCommerceToolResultsStore(filePath: string): CommerceToolRe
       for (const [k, v] of map.entries()) entries[k] = v
       writeFileSync(tmp, `${JSON.stringify({ schemaVersion: 'sage.commerce.tool-results.v1', entries }, null, 2)}\n`, { encoding: 'utf8', mode: 0o600, flag: 'wx' })
       renameSync(tmp, filePath)
+      return { ok: true }
     } catch {
       try { rmSync(tmp, { force: true }) } catch {}
+      return { ok: false, code: 'persistence-unavailable' }
     }
   }
 
   return {
     get: (matterRef) => map.get(matterRef) ?? [],
     set: (matterRef, declarations) => {
-      if (declarations.length === 0) return
+      if (declarations.length === 0) return { ok: true }
+      const prev = map.get(matterRef)
       map.set(matterRef, declarations)
-      persist()
+      const res = persist()
+      if (!res.ok) {
+        if (prev === undefined) map.delete(matterRef)
+        else map.set(matterRef, prev)
+      }
+      return res
     },
   }
 }
@@ -103,7 +111,7 @@ export function resolveEffectiveContext(
     const brief = SKILL_SOP_BRIEFS[sk]
     if (brief !== undefined) return [`【技能规范 ${sk}（${brief.title}）：${brief.sop}】`]
     const customName = userSkillMap.get(sk)
-    return [`【已启用扩展技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：请严格按照该技能的跨境电商标准作业程序执行】`]
+    return [`【已声明扩展技能 ${sk}${customName !== undefined ? `（${customName}）` : ''}：候选与声明，本版本不装载；未提供 SOP 文本】`]
   })
   const pluginLines = pluginMatches.map((pl) => {
     sources.push(`plugin:${pl}`)
@@ -128,13 +136,20 @@ export function resolveEffectiveContext(
   const kbLines: string[] = []
   if (combined.includes('【关联知识库：')) {
     const kbRead = readKnowledgeBases(paths.root)
-    if (kbRead.state === 'read') {
+    if (kbRead.state !== 'read') {
+      sources.push('kb:unavailable')
+      kbLines.push('【知识注入失败：知识库索引无法读取（knowledge-store-unavailable），本次未注入任何卡片】')
+    } else {
       for (const b of kbRead.bases) {
         if (combined.includes(b.name)) {
-          const entries = readKnowledgeEntries(paths.root, b.baseId) ?? []
-          if (entries.length > 0) {
-            sources.push(`kb:${b.baseId}(${String(entries.length)})`)
-            kbLines.push(`【知识库「${b.name}」已落盘知识卡片（共 ${String(entries.length)} 张）：${entries.slice(-5).map((e) => `${e.title}: ${e.content}${e.sourceRef !== undefined ? ` [来源:${e.sourceRef}]` : ''}`).join('；')}】`)
+          const entries = readKnowledgeEntries(paths.root, b.baseId)
+          if (entries === null) {
+            sources.push(`kb:${b.baseId}(unavailable)`)
+            kbLines.push(`【知识注入失败：知识库「${b.name}」的 notebook.json 无法读取（knowledge-store-unavailable），本次未注入任何卡片】`)
+          } else {
+            const injected = entries.slice(-5)
+            sources.push(`kb:${b.baseId}(${String(injected.length)}/${String(entries.length)})`)
+            kbLines.push(`【知识库「${b.name}」已注入 ${String(injected.length)} 张（共 ${String(entries.length)} 张）已落盘知识卡片：${injected.map((e) => `${e.title}: ${e.content}${e.sourceRef !== undefined ? ` [来源:${e.sourceRef}]` : ''}`).join('；')}】`)
           }
         }
       }

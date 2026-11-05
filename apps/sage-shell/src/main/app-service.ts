@@ -1139,7 +1139,7 @@ function isKnowledgeBaseSavedReceipt(value: unknown): value is { readonly state:
   const record = value as Record<string, unknown>
   if (!hasExactKeys(record, ['baseId', 'savedAt', 'state'])) return false
   return record.state === 'saved'
-    && typeof record.baseId === 'string' && /^kb-[0-9a-f-]{36}$/u.test(record.baseId)
+    && typeof record.baseId === 'string' && (/^kb-[0-9a-f-]{36}$/u.test(record.baseId) || record.baseId === 'ext-declaration')
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }
 
