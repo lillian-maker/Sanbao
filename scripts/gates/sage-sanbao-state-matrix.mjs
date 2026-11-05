@@ -3,8 +3,10 @@
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
 import { isAbsolute, join, resolve } from 'node:path'
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+
+import { RELEASE_MANIFEST_PATH } from '../../packaging-sage/scripts/promote-evidence.mjs'
 
 import { verifiedServiceOverViolationRoutes } from './sage-sanbao-route-crosscheck.mjs'
 
@@ -179,6 +181,19 @@ function moduleRepoRoot() {
   return cachedRepoRoot
 }
 
+const SHA256_HEX = /^[a-f0-9]{64}$/u
+
+export function readCurrentReleaseArtifactSha256(repoRoot) {
+  const path = join(repoRoot, RELEASE_MANIFEST_PATH)
+  if (!existsSync(path)) return undefined
+  const parsed = JSON.parse(readFileSync(path, 'utf8'))
+  const sha = parsed?.artifact?.sha256
+  if (typeof sha !== 'string' || !SHA256_HEX.test(sha)) {
+    throw new Error(`${RELEASE_MANIFEST_PATH}: artifact.sha256 must be 64 lowercase hex`)
+  }
+  return sha
+}
+
 function defaultEvidenceJsonReader(ref) {
   try {
     return JSON.parse(readFileSync(join(moduleRepoRoot(), ref), 'utf8'))
@@ -197,6 +212,13 @@ function validateEvidenceFileVerdict(issues, stateId, dimension, evidence, optio
   if (parsed === null || typeof parsed !== 'object' || Array.isArray(parsed)) {
     push(issues, 'unreadable-evidence-json', stateId, `${dimension}:${evidence.ref}`)
     return
+  }
+  const expected = options.currentReleaseArtifactSha256
+  if (typeof expected === 'string'
+    && parsed.artifact !== null && typeof parsed.artifact === 'object'
+    && typeof parsed.artifact.sha256 === 'string'
+    && parsed.artifact.sha256 !== expected) {
+    push(issues, 'stale-evidence-artifact-hash', stateId, `${dimension}:${evidence.ref}`)
   }
   const verdictField = EVIDENCE_VERDICT_SCHEMAS.get(parsed.kind)
   if (verdictField === undefined) return
@@ -513,7 +535,16 @@ export function checkMatrixFile(repoRoot, options = {}) {
   } catch (error) {
     return [{ code: 'route-matrix-read', detail: error instanceof Error ? error.message : String(error) }]
   }
+  let currentReleaseArtifactSha256 = options.currentReleaseArtifactSha256
+  if (currentReleaseArtifactSha256 === undefined) {
+    try {
+      currentReleaseArtifactSha256 = readCurrentReleaseArtifactSha256(repoRoot)
+    } catch (error) {
+      return [{ code: 'release-manifest-invalid', detail: error instanceof Error ? error.message : String(error) }]
+    }
+  }
   return validateMatrix(matrix, {
+    currentReleaseArtifactSha256,
     isTrackedEvidence: options.isTrackedEvidence ?? gitTrackedEvidenceChecker(repoRoot),
     requireInitialZero: options.requireInitialZero ?? false,
     routeKeys: routeKeysFromAuthorityMatrix(authority),

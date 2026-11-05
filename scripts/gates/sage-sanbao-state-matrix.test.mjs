@@ -563,6 +563,66 @@ test('an unreadable evidence JSON fails by its own named code', () => {
   assertIssue(matrix, 'unreadable-evidence-json', { readEvidenceJson: () => undefined })
 })
 
+test('B1-4: an evidence JSON whose artifact.sha256 disagrees with currentReleaseArtifactSha256 is rejected as stale-evidence-artifact-hash', () => {
+  const { matrix, stateId } = rowWithEvidenceJsonRef()
+  const issues = validateMatrix(matrix, {
+    ...options,
+    currentReleaseArtifactSha256: 'b'.repeat(64),
+    readEvidenceJson: () => ({
+      kind: 'sage.packaged-acceptance.v1',
+      passed: true,
+      artifact: { sha256: 'a'.repeat(64) },
+    }),
+  })
+  assert.ok(
+    issues.some(issue => issue.stateId === stateId && issue.code === 'stale-evidence-artifact-hash'),
+    'an evidence ref pointing to an older artifact sha256 must fail with stale-evidence-artifact-hash',
+  )
+})
+
+test('B1-4: an evidence JSON whose artifact.sha256 matches currentReleaseArtifactSha256 is accepted', () => {
+  const { matrix, stateId } = rowWithEvidenceJsonRef()
+  const issues = validateMatrix(matrix, {
+    ...options,
+    currentReleaseArtifactSha256: 'a'.repeat(64),
+    readEvidenceJson: () => ({
+      kind: 'sage.packaged-acceptance.v1',
+      passed: true,
+      artifact: { sha256: 'a'.repeat(64) },
+    }),
+  })
+  assert.deepEqual(issues.filter(issue => issue.stateId === stateId), [])
+})
+
+test('B1-4: when currentReleaseArtifactSha256 is absent (pre-B1-6), historical artifact.sha256 is not flagged as stale', () => {
+  const { matrix, stateId } = rowWithEvidenceJsonRef()
+  const issues = validateMatrix(matrix, {
+    ...options,
+    readEvidenceJson: () => ({
+      kind: 'sage.packaged-acceptance.v1',
+      passed: true,
+      artifact: { sha256: 'a'.repeat(64) },
+    }),
+  })
+  assert.deepEqual(issues.filter(issue => issue.stateId === stateId), [])
+})
+
+test('B1-4: an unrecognized evidence schema carrying a stale artifact.sha256 is still rejected', () => {
+  const { matrix, stateId } = rowWithEvidenceJsonRef()
+  const issues = validateMatrix(matrix, {
+    ...options,
+    currentReleaseArtifactSha256: 'b'.repeat(64),
+    readEvidenceJson: () => ({
+      kind: 'sage.dmg-receipt.v1',
+      artifact: { sha256: 'a'.repeat(64) },
+    }),
+  })
+  assert.ok(
+    issues.some(issue => issue.stateId === stateId && issue.code === 'stale-evidence-artifact-hash'),
+    'even schemas outside EVIDENCE_VERDICT_SCHEMAS must be checked for stale artifact.sha256',
+  )
+})
+
 // T4 (2026-10-20): the delivery matrix and the route authority matrix contradicted each
 // other while both gates were green. A verified Application Service may not rest on a route
 // the authority matrix calls a violation.

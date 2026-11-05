@@ -11,6 +11,7 @@ import {
   TICKETS_REL_PATH,
   deriveSummary,
   gitTrackedEvidenceChecker,
+  readCurrentReleaseArtifactSha256,
   prototypeRowsForDigest,
   routeKeysFromAuthorityMatrix,
   sha256,
@@ -310,6 +311,7 @@ function run() {
   const root = repoRoot()
   const matrixPath = resolve(root, args.matrix ?? MATRIX_REL_PATH)
   const validationOptions = {
+    currentReleaseArtifactSha256: readCurrentReleaseArtifactSha256(root),
     isTrackedEvidence: gitTrackedEvidenceChecker(root),
     requireInitialZero: args.requireInitialZero,
     routeKeys: routeKeysFromAuthorityMatrix(readJson(join(root, ROUTE_MATRIX_REL_PATH))),
