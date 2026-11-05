@@ -1,4 +1,4 @@
-import { loadPersistedArray, savePersistedArray } from './action-items.js'
+import { loadPersistedArray, savePersistedArray, type WriteResult } from './atomic-json-store.js'
 /** Ticket 013: local file references — candidates, one stat at creation, live reads at use.
  *
  * Three rules carry the ticket's acceptance:
@@ -127,9 +127,7 @@ export function createFileReferences(callBridge: BridgeCaller, options: {
       references.push(row)
     }
   }
-  const persist = (): void => {
-    savePersistedArray(options.filePath, 'references', references)
-  }
+  const persist = (): WriteResult => savePersistedArray(options.filePath, 'references', references)
 
   const statOf = async (workspaceRoot: string, path: string): Promise<{ ok: true, absolutePath: string, version: string, bytes?: number } | { ok: false, code: string }> => {
     const answer = await callBridgeAnswer(callBridge, 'workspaceFiles/stat', [{ workspaceRoot, path }])
@@ -166,7 +164,10 @@ export function createFileReferences(callBridge: BridgeCaller, options: {
         lastUse: 'unused',
       }
       references.push(reference)
-      persist()
+      if (!persist().ok) {
+        references.pop()
+        return { state: 'refused', code: 'persistence-unavailable', reference: null }
+      }
       return { state: 'created', code: null, reference }
     },
     async use(request) {
@@ -209,7 +210,10 @@ export function createFileReferences(callBridge: BridgeCaller, options: {
       }
       const used = { ...reference, lastUse: 'live' as const }
       references[index] = used
-      persist()
+      if (!persist().ok) {
+        references[index] = reference
+        return { state: 'unknown', code: 'persistence-unavailable', reference: null, text: null }
+      }
       return { state: 'live', code: null, reference: used, text }
     },
   }

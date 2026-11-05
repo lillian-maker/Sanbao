@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { existsSync, readFileSync, renameSync } from 'node:fs'
+import { writeAtomicJson0600, type WriteResult } from './atomic-json-store.js'
 /** Ticket 028 (US-149, D-089): projects are pure grouping records for matters.
  *
  * A project holds nothing but a name and the refs of the matters grouped under it; an assignment
@@ -46,9 +46,11 @@ export function createMatterProjects(deps: MatterProjectsDeps): MatterProjectsSt
     try {
       const raw = readFileSync(deps.filePath)
       const text = raw.toString('utf8')
-      if (Buffer.from(text, 'utf8').equals(raw)) {
+      if (!Buffer.from(text, 'utf8').equals(raw)) {
+        try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
+      } else {
         const parsed: unknown = JSON.parse(text)
-        if (parsed !== null && typeof parsed === 'object') {
+        if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
           const pList = (parsed as { projects?: unknown }).projects
           const tList = (parsed as { trail?: unknown }).trail
           if (Array.isArray(pList)) {
@@ -61,20 +63,17 @@ export function createMatterProjects(deps: MatterProjectsDeps): MatterProjectsSt
               if (row && typeof row.matterRef === 'string') trail.push(row)
             }
           }
+        } else {
+          try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
         }
       }
-    } catch {}
-  }
-  const persist = (): void => {
-    if (deps.filePath === undefined) return
-    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
-    try {
-      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
-      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, projects, trail }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-      renameSync(tmp, deps.filePath)
     } catch {
-      try { rmSync(tmp, { force: true }) } catch {}
+      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
     }
+  }
+  const persist = (): WriteResult => {
+    if (deps.filePath === undefined) return { ok: true }
+    return writeAtomicJson0600(deps.filePath, { schemaVersion: 1, projects, trail })
   }
 
   const view = (): ProjectsStatus => ({
@@ -104,7 +103,10 @@ export function createMatterProjects(deps: MatterProjectsDeps): MatterProjectsSt
       const name = request.name.trim()
       if (name === '' || name.length > MAX_NAME) return { state: 'refused', code: 'project-name-invalid' }
       projects.push({ projectRef: deps.nextId(), name, createdAt: deps.now(), matterRefs: [] })
-      persist()
+      if (!persist().ok) {
+        projects.pop()
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'ok', projects: view() }
     },
 
@@ -114,6 +116,8 @@ export function createMatterProjects(deps: MatterProjectsDeps): MatterProjectsSt
       if (project.matterRefs.length >= MAX_MATTERS) return { state: 'refused', code: 'project-full' }
       const current = projectOf(request.matterRef)
       if (current === project) return { state: 'ok', projects: view() }
+      const prevProjects = projects.map((p) => ({ ...p, matterRefs: [...p.matterRefs] }))
+      const prevTrail = [...trail]
       if (current !== undefined) {
         // 最多一个项目 (D-089)：re-assignment is a move — the trail keeps where it came from.
         current.matterRefs.splice(current.matterRefs.indexOf(request.matterRef), 1)
@@ -122,16 +126,26 @@ export function createMatterProjects(deps: MatterProjectsDeps): MatterProjectsSt
         note({ action: 'assign', matterRef: request.matterRef, fromProjectRef: null, toProjectRef: project.projectRef })
       }
       project.matterRefs.push(request.matterRef)
-      persist()
+      if (!persist().ok) {
+        projects.splice(0, projects.length, ...prevProjects)
+        trail.splice(0, trail.length, ...prevTrail)
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'ok', projects: view() }
     },
 
     unassign(request) {
       const current = projectOf(request.matterRef)
       if (current === undefined) return { state: 'refused', code: 'assignment-not-found' }
+      const prevProjects = projects.map((p) => ({ ...p, matterRefs: [...p.matterRefs] }))
+      const prevTrail = [...trail]
       current.matterRefs.splice(current.matterRefs.indexOf(request.matterRef), 1)
       note({ action: 'unassign', matterRef: request.matterRef, fromProjectRef: current.projectRef, toProjectRef: null })
-      persist()
+      if (!persist().ok) {
+        projects.splice(0, projects.length, ...prevProjects)
+        trail.splice(0, trail.length, ...prevTrail)
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'ok', projects: view() }
     },
   }

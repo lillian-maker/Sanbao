@@ -104,18 +104,20 @@ export function createPlans(deps: PlansDeps): PlansStore {
         }
       }
     } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${String(Date.now())}`) } catch {}
+      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
     }
   }
-  const persist = (): void => {
-    if (deps.filePath === undefined) return
+  const persist = (): boolean => {
+    if (deps.filePath === undefined) return true
     const tmp = `${deps.filePath}.${randomUUID()}.tmp`
     try {
       mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
       writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, plans }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
       renameSync(tmp, deps.filePath)
+      return true
     } catch {
       try { rmSync(tmp, { force: true }) } catch {}
+      return false
     }
   }
   const pending = new Map<string, PendingStepRecord>()
@@ -206,7 +208,10 @@ export function createPlans(deps: PlansDeps): PlansStore {
         createdAt: deps.now(),
       }
       plans.push(plan)
-      persist()
+      if (!persist()) {
+        plans.pop()
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'ok', plans: status(), planId: plan.planId }
     },
 
@@ -215,9 +220,15 @@ export function createPlans(deps: PlansDeps): PlansStore {
       if (plan === undefined) return { state: 'refused', code: 'plan-not-found' }
       // 接受=对这份交付的确认回执：不派发、不铸卡、不碰会话（US-165/166 的结构保证）。
       if (plan.state !== 'accepted') {
+        const prevState = plan.state
+        const prevAccepted = plan.acceptedAt
         plan.state = 'accepted'
         plan.acceptedAt = deps.now()
-        persist()
+        if (!persist()) {
+          plan.state = prevState
+          plan.acceptedAt = prevAccepted
+          return { state: 'refused', code: 'persistence-unavailable' }
+        }
       }
       return { state: 'ok', plans: status(), planId: plan.planId }
     },

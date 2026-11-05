@@ -84,11 +84,11 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
         }
       }
     } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${String(Date.now())}`) } catch {}
+      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
     }
   }
-  const persist = (): void => {
-    if (deps.filePath === undefined) return
+  const persist = (): boolean => {
+    if (deps.filePath === undefined) return true
     const tmp = `${deps.filePath}.${randomUUID()}.tmp`
     try {
       mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
@@ -96,8 +96,10 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
       for (const [k, v] of pending.entries()) obj[k] = v
       writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, pending: obj }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
       renameSync(tmp, deps.filePath)
+      return true
     } catch {
       try { rmSync(tmp, { force: true }) } catch {}
+      return false
     }
   }
 
@@ -183,9 +185,13 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
       const list = [...selectedOf(input.matterRef)]
       if (list.some((entry) => entry.kind === input.kind && entry.ref === ref)) return { state: 'selected', selected: list }
       if (list.length >= MAX_SELECTED) return { state: 'refused', code: 'selection-limit-reached' }
+      const prev = [...selectedOf(input.matterRef)]
       list.push({ kind: input.kind, ref })
       pending.set(input.matterRef, list)
-      persist()
+      if (!persist()) {
+        pending.set(input.matterRef, prev)
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'selected', selected: list }
     },
 
@@ -194,8 +200,12 @@ export function createInputSelections(deps: InputSelectionsDeps): InputSelection
       const next = input.ref === undefined
         ? list.filter((entry) => entry.kind !== input.kind)
         : list.filter((entry) => !(entry.kind === input.kind && entry.ref === input.ref))
+      const prev = [...selectedOf(input.matterRef)]
       pending.set(input.matterRef, next)
-      persist()
+      if (!persist()) {
+        pending.set(input.matterRef, prev)
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'cleared', selected: next }
     },
 

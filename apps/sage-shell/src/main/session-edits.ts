@@ -121,11 +121,11 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
         }
       }
     } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${String(Date.now())}`) } catch {}
+      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
     }
   }
-  const persist = (): void => {
-    if (deps.filePath === undefined) return
+  const persist = (): boolean => {
+    if (deps.filePath === undefined) return true
     const tmp = `${deps.filePath}.${randomUUID()}.tmp`
     try {
       mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
@@ -133,8 +133,10 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
       for (const [k, v] of matters.entries()) obj[k] = v
       writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, matters: obj }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
       renameSync(tmp, deps.filePath)
+      return true
     } catch {
       try { rmSync(tmp, { force: true }) } catch {}
+      return false
     }
   }
 
@@ -175,6 +177,7 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
       if (text === '' || text.length > MAX_EDIT_TEXT) return { state: 'refused', code: 'edit-text-invalid' }
       if (input.messageRef === '' || input.messageRef.length > 160) return { state: 'refused', code: 'edit-message-invalid' }
       const records = recordsOf(input.matterRef)
+      const prevRecords = records.map((r) => ({ ...r, versions: r.versions.map((v) => ({ ...v })) }))
       let record = records.find((entry) => entry.messageRef === input.messageRef)
       if (record === undefined) {
         // US-185: the original text comes from the durable transcript row, once, and is immutable.
@@ -205,7 +208,10 @@ export function createSessionEdits(deps: SessionEditsDeps): SessionEditsStore {
         inFlight: false,
       })
       record.activeVersion = version
-      persist()
+      if (!persist()) {
+        records.splice(0, records.length, ...prevRecords)
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'saved', record: recordViewOf(record) }
     },
 

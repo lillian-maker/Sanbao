@@ -1,6 +1,7 @@
 import { randomUUID } from 'node:crypto'
-import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
-import { dirname } from 'node:path'
+import { existsSync, readFileSync, renameSync } from 'node:fs'
+import { loadPersistedArray, savePersistedArray, writeAtomicJson0600, type WriteResult } from './atomic-json-store.js'
+export { loadPersistedArray, savePersistedArray }
 /** Ticket 028 (US-146~149): Sage-owned action items, their execution records, and the
  *  supplementary corrections (D-060 / D-057).
  *
@@ -109,9 +110,11 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
     try {
       const raw = readFileSync(deps.filePath)
       const text = raw.toString('utf8')
-      if (Buffer.from(text, 'utf8').equals(raw)) {
+      if (!Buffer.from(text, 'utf8').equals(raw)) {
+        try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
+      } else {
         const parsed: unknown = JSON.parse(text)
-        if (parsed !== null && typeof parsed === 'object') {
+        if (parsed !== null && typeof parsed === 'object' && !Array.isArray(parsed)) {
           if (Array.isArray((parsed as { items?: unknown }).items)) {
             for (const row of (parsed as { items: ActionItemRecord[] }).items) {
               if (row && typeof row.actionId === 'string' && typeof row.matterRef === 'string') items.push(row)
@@ -122,22 +125,17 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
               if (row && typeof row.correctionId === 'string' && typeof row.matterRef === 'string') corrections.push(row)
             }
           }
+        } else {
+          try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
         }
       }
     } catch {
-      // Ignore corrupt/unreadable file on load; keep empty in-memory fallback.
+      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
     }
   }
-  const persist = (): void => {
-    if (deps.filePath === undefined) return
-    const tmp = `${deps.filePath}.${randomUUID()}.tmp`
-    try {
-      mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
-      writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, items, corrections }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-      renameSync(tmp, deps.filePath)
-    } catch {
-      try { rmSync(tmp, { force: true }) } catch {}
-    }
+  const persist = (): WriteResult => {
+    if (deps.filePath === undefined) return { ok: true }
+    return writeAtomicJson0600(deps.filePath, { schemaVersion: 1, items, corrections })
   }
   const itemIndex = (actionId: string): number => items.findIndex((entry) => entry.actionId === actionId)
 
@@ -193,7 +191,10 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
         records: [],
       }
       items.push(record)
-      persist()
+      if (!persist().ok) {
+        items.pop()
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'ok', item: viewOf(record) }
     },
 
@@ -202,6 +203,7 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
       if (index === -1) return { state: 'refused', code: 'action-not-found' }
       const record = items[index]!
       if (request.title === undefined && request.note === undefined) return { state: 'refused', code: 'item-update-empty' }
+      const prev = { title: record.title, note: record.note, revision: record.revision, updatedAt: record.updatedAt }
       if (request.title !== undefined) {
         const title = request.title.trim()
         if (title === '' || title.length > MAX_TITLE) return { state: 'refused', code: 'item-title-invalid' }
@@ -215,7 +217,10 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
       // An edit is a new revision: later records will freeze against it, old ones keep theirs.
       record.revision += 1
       record.updatedAt = deps.now()
-      persist()
+      if (!persist().ok) {
+        Object.assign(record, prev)
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'ok', item: viewOf(record) }
     },
 
@@ -226,6 +231,8 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
       // A finished item is a state fact; v1 has no reopen, and a record must not pretend
       // otherwise. (完成≠交付验收, and reopening would need its own decision.)
       if (record.state === 'done') return { state: 'refused', code: 'action-done' }
+      const prevState = record.state
+      const prevUpdated = record.updatedAt
       record.records.push({
         recordNo: record.records.length + 1,
         at: deps.now(),
@@ -233,7 +240,12 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
       })
       record.state = 'in-progress'
       record.updatedAt = deps.now()
-      persist()
+      if (!persist().ok) {
+        record.records.pop()
+        record.state = prevState
+        record.updatedAt = prevUpdated
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'ok', item: viewOf(record) }
     },
 
@@ -242,9 +254,15 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
       if (index === -1) return { state: 'refused', code: 'action-not-found' }
       const record = items[index]!
       // 完成只是一次状态变更：不追加执行记录、不写任何回执、不触达任何其他存储（US-146/147）。
+      const prevState = record.state
+      const prevUpdated = record.updatedAt
       record.state = 'done'
       record.updatedAt = deps.now()
-      persist()
+      if (!persist().ok) {
+        record.state = prevState
+        record.updatedAt = prevUpdated
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'ok', item: viewOf(record) }
     },
 
@@ -277,41 +295,15 @@ export function createActionItems(deps: ActionItemsDeps): ActionItemsStore {
         submittedAt: deps.now(),
         send,
       }
+      const prevCorrections = [...corrections]
       corrections.push(record)
       if (corrections.length > MAX_CORRECTIONS) corrections.shift()
-      persist()
+      if (!persist().ok) {
+        corrections.splice(0, corrections.length, ...prevCorrections)
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'created', correction: correctionView(record) }
     },
   }
 }
 
-export function loadPersistedArray<T>(filePath: string | undefined, key: string): T[] {
-  if (filePath === undefined || !existsSync(filePath)) return []
-  try {
-    const raw = readFileSync(filePath)
-    const text = raw.toString('utf8')
-    if (!Buffer.from(text, 'utf8').equals(raw)) {
-      try { renameSync(filePath, `${filePath}.corrupt-${randomUUID().slice(0, 8)}`) } catch {}
-      return []
-    }
-    const parsed: unknown = JSON.parse(text)
-    if (parsed !== null && typeof parsed === 'object' && Array.isArray((parsed as Record<string, unknown>)[key])) {
-      return (parsed as Record<string, T[]>)[key] ?? []
-    }
-  } catch {
-    try { renameSync(filePath, `${filePath}.corrupt-${randomUUID().slice(0, 8)}`) } catch {}
-  }
-  return []
-}
-
-export function savePersistedArray(filePath: string | undefined, key: string, rows: readonly unknown[]): void {
-  if (filePath === undefined) return
-  const tmp = `${filePath}.${randomUUID()}.tmp`
-  try {
-    mkdirSync(dirname(filePath), { recursive: true, mode: 0o700 })
-    writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, [key]: rows }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
-    renameSync(tmp, filePath)
-  } catch {
-    try { rmSync(tmp, { force: true }) } catch {}
-  }
-}

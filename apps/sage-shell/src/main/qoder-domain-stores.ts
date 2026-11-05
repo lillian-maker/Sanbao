@@ -14,7 +14,7 @@ import { dirname, join } from 'node:path'
 
 import type { SagePaths } from '../profile/paths.js'
 
-import { appendBoundedJsonArray0600 as appendBoundedJsonArray, readJsonArrayWithCorruptBackup, writeAtomicJson0600 as writeAtomicJson } from './atomic-json-store.js'
+import { appendBoundedJsonArray0600 as appendBoundedJsonArray, readJsonArrayWithCorruptBackup, writeAtomicJson0600 as writeAtomicJson, type WriteResult } from './atomic-json-store.js'
 
 export interface SessionBriefRecord {
   readonly briefId: string
@@ -158,14 +158,16 @@ export function persistQoderDomainArtifacts(
     readonly reworkStats?: { readonly total: number; readonly blocked: number; readonly approved: number }
     readonly matterRef?: string | null
   },
-): void {
+): WriteResult {
+  let allOk = true
+  const check = (r: WriteResult): void => { if (!r.ok) allOk = false }
   const now = new Date().toISOString()
   const text = input.combinedText
   const hasAcceptance = /验收|rubric|pass|阈值|红线|标准/iu.test(text)
 
   // Wave 85: sessions/briefs.json (EX-02)
   if (input.sources.length > 0 || text.length >= 20) {
-    appendBoundedJsonArray<SessionBriefRecord>(join(paths.root, 'sessions', 'briefs.json'), {
+    check(appendBoundedJsonArray<SessionBriefRecord>(join(paths.root, 'sessions', 'briefs.json'), {
       briefId: `brf-${randomUUID()}`,
       goal: text.slice(0, 80),
       constraints: '0700/0600 原子落盘 · 零明文凭证',
@@ -173,7 +175,7 @@ export function persistQoderDomainArtifacts(
       hasAcceptanceCriteria: hasAcceptance,
       hasAcceptanceWarning: !hasAcceptance,
       createdAt: now,
-    })
+    }))
   }
 
   for (const decl of input.declarations) {
@@ -183,28 +185,28 @@ export function persistQoderDomainArtifacts(
     // Wave 85: matters/specs.json (UG-03)
     if (tool === 'sage.commerce.spec_contract') {
       const existingSpecs = readJsonArrayWithCorruptBackup<MatterSpecRecord>(join(paths.root, 'matters', 'specs.json'))
-      appendBoundedJsonArray<MatterSpecRecord>(join(paths.root, 'matters', 'specs.json'), {
+      check(appendBoundedJsonArray<MatterSpecRecord>(join(paths.root, 'matters', 'specs.json'), {
         specId: `spc-${randomUUID()}`,
         title,
         version: existingSpecs.length + 1,
         status: 'draft',
         updatedAt: now,
-      })
+      }))
     }
 
     // Wave 86: matters/outcomes.json (CA-05)
     if (tool === 'sage.commerce.outcome_rubric') {
-      appendBoundedJsonArray<MatterOutcomeRecord>(join(paths.root, 'matters', 'outcomes.json'), {
+      check(appendBoundedJsonArray<MatterOutcomeRecord>(join(paths.root, 'matters', 'outcomes.json'), {
         outcomeId: `out-${randomUUID()}`,
         verdict: title,
         maxIterations: 1,
         evaluatedAt: now,
-      })
+      }))
     }
 
     // Wave 86: matters/goals.json (EX-05 / UG-04)
     if (tool === 'sage.commerce.goal_convergence') {
-      appendBoundedJsonArray<MatterGoalRecord>(join(paths.root, 'matters', 'goals.json'), {
+      check(appendBoundedJsonArray<MatterGoalRecord>(join(paths.root, 'matters', 'goals.json'), {
         goalId: `gol-${randomUUID()}`,
         goalTitle: title,
         convergenceStatus: title.includes('CONVERGED') ? 'CONVERGED' : 'ITERATING',
@@ -212,65 +214,65 @@ export function persistQoderDomainArtifacts(
         turnsUsed: 1,
         restartPolicy: 'paused-on-restart',
         updatedAt: now,
-      })
+      }))
     }
 
     // Wave 87: matters/flow-runs.json (QW-03)
     if (tool === 'sage.commerce.waker_flow') {
-      appendBoundedJsonArray<MatterFlowRunRecord>(join(paths.root, 'matters', 'flow-runs.json'), {
+      check(appendBoundedJsonArray<MatterFlowRunRecord>(join(paths.root, 'matters', 'flow-runs.json'), {
         runId: `flr-${randomUUID()}`,
         flowId: 'wf-cross-border-launch-v1',
         ownerExpertIds: ['AGT-015', 'AGT-019', 'AGT-044'],
         handoffContract: 'AGT-015(1688阶梯报价单.csv) -> AGT-019(头程材积重核算表.md) -> AGT-044(欧美站点合规终审回执.md)',
         failurePolicy: 'completed-with-failures',
         recordedAt: now,
-      })
+      }))
     }
 
     // Wave 87: matters/reviews.json (UG-07)
     if (tool === 'sage.commerce.ultra_review') {
-      appendBoundedJsonArray<MatterReviewRecord>(join(paths.root, 'matters', 'reviews.json'), {
+      check(appendBoundedJsonArray<MatterReviewRecord>(join(paths.root, 'matters', 'reviews.json'), {
         reviewId: `rev-${randomUUID()}`,
         verdict: title,
         stale: false,
         reviewedAt: now,
-      })
+      }))
     }
 
     // Wave 87: knowledge/dreams/dreams.json (CA-07)
     if (tool === 'sage.commerce.memory_dream') {
-      appendBoundedJsonArray<KnowledgeDreamCandidateRecord>(join(paths.root, 'knowledge', 'dreams', 'dreams.json'), {
+      check(appendBoundedJsonArray<KnowledgeDreamCandidateRecord>(join(paths.root, 'knowledge', 'dreams', 'dreams.json'), {
         dreamId: `drm-${randomUUID()}`,
         status: 'candidate',
         isolatedFromSource: true,
         summaryTitle: title,
         createdAt: now,
-      })
+      }))
     }
   }
 
   // Wave 85: matters/specs.json (UG-03) when triggered by /spec or Spec header
   if (/【Spec\s*跨境|\/spec/iu.test(text) && !input.declarations.some((d) => d.tool === 'sage.commerce.spec_contract')) {
     const existingSpecs = readJsonArrayWithCorruptBackup<MatterSpecRecord>(join(paths.root, 'matters', 'specs.json'))
-    appendBoundedJsonArray<MatterSpecRecord>(join(paths.root, 'matters', 'specs.json'), {
+    check(appendBoundedJsonArray<MatterSpecRecord>(join(paths.root, 'matters', 'specs.json'), {
       specId: `spc-${randomUUID()}`,
       title: text.slice(0, 60),
       version: existingSpecs.length + 1,
       status: 'draft',
       updatedAt: now,
-    })
+    }))
   }
 
   // Wave 86: automations/schedules.json (EX-07 / CA-04)
   if (/【Loop\s*错峰定时巡检契约】|\/loop/iu.test(text)) {
     const cronMatch = text.match(/`([^`]+\*[^`]+)`/u)
-    appendBoundedJsonArray<AutomationScheduleRecord>(join(paths.root, 'automations', 'schedules.json'), {
+    check(appendBoundedJsonArray<AutomationScheduleRecord>(join(paths.root, 'automations', 'schedules.json'), {
       scheduleId: `sch-${randomUUID()}`,
       cronExpr: cronMatch?.[1] ?? '7 */2 * * *',
       expiresInDays: 7,
       status: 'active',
       createdAt: now,
-    })
+    }))
   }
 
   // Wave 88: audit/audit-log.jsonl (EN-05) & analytics/metrics.json (EN-06 / EX-18)
@@ -331,8 +333,9 @@ export function persistQoderDomainArtifacts(
         },
       ],
     }
-    writeAtomicJson(join(paths.root, 'analytics', 'metrics.json'), metricsSnapshot)
+    check(writeAtomicJson(join(paths.root, 'analytics', 'metrics.json'), metricsSnapshot))
   }
+  return allOk ? { ok: true } : { ok: false, code: 'persistence-unavailable' }
 }
 
 const domainStoreCountsCache = new Map<string, { readonly sig: string; readonly counts: Readonly<Record<string, number>> }>()

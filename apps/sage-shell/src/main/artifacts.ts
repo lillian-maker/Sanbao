@@ -136,18 +136,20 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
         }
       }
     } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${String(Date.now())}`) } catch {}
+      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
     }
   }
-  const persist = (): void => {
-    if (deps.filePath === undefined) return
+  const persist = (): boolean => {
+    if (deps.filePath === undefined) return true
     const tmp = `${deps.filePath}.${randomUUID()}.tmp`
     try {
       mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
       writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, records }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
       renameSync(tmp, deps.filePath)
+      return true
     } catch {
       try { rmSync(tmp, { force: true }) } catch {}
+      return false
     }
   }
 
@@ -166,6 +168,7 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
       }
       const { clues, ready } = cluesOf(frames)
       if (!ready) return { state: 'refused', code: 'artifact-feed-not-ready' }
+      const prevRecords = records.map((entry) => ({ ...entry }))
       let observed = 0
       for (const clue of clues) {
         observed += 1
@@ -239,7 +242,10 @@ export function createArtifacts(deps: ArtifactsStoreDeps): ArtifactsStore {
         }
         upsert('ready', statVersion, statBytes)
       }
-      if (observed > 0) persist()
+      if (observed > 0 && !persist()) {
+        records.splice(0, records.length, ...prevRecords)
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'observed', observed, cards: records.filter((entry) => entry.matterRef === input.matterRef).length }
     },
 

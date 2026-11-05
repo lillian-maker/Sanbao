@@ -84,11 +84,11 @@ export function createMatterGroups(deps: MatterGroupsDeps): MatterGroupsStore {
         }
       }
     } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${String(Date.now())}`) } catch {}
+      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
     }
   }
-  const persist = (): void => {
-    if (deps.filePath === undefined) return
+  const persist = (): boolean => {
+    if (deps.filePath === undefined) return true
     const tmp = `${deps.filePath}.${randomUUID()}.tmp`
     try {
       mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
@@ -101,8 +101,10 @@ export function createMatterGroups(deps: MatterGroupsDeps): MatterGroupsStore {
       }))
       writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, groups: snapshotGroups, trail }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
       renameSync(tmp, deps.filePath)
+      return true
     } catch {
       try { rmSync(tmp, { force: true }) } catch {}
+      return false
     }
   }
 
@@ -167,7 +169,11 @@ export function createMatterGroups(deps: MatterGroupsDeps): MatterGroupsStore {
         const unchangedCount = rows.filter((row) => row.outcome === 'unchanged').length
         lastBatch = { operation: 'add', groupId, rows, okCount, unchangedCount, refusedCount: rows.length - okCount - unchangedCount }
       }
-      persist()
+      if (!persist()) {
+        groups.delete(groupId)
+        trail.pop()
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'created', status: status() }
     },
 
@@ -181,7 +187,7 @@ export function createMatterGroups(deps: MatterGroupsDeps): MatterGroupsStore {
       // 回读值才是生效值：请求字符串绝不冒充生效（US-225）。
       lastRename = { groupId: group.groupId, requested: request.name.trim(), effective: name, at: group.updatedAt }
       note({ at: group.updatedAt, action: 'rename', groupId: group.groupId, name, count: 0 })
-      persist()
+      if (!persist()) return { state: 'refused', code: 'persistence-unavailable' }
       return { state: 'renamed', status: status() }
     },
 
@@ -191,7 +197,7 @@ export function createMatterGroups(deps: MatterGroupsDeps): MatterGroupsStore {
       // 移除的是组织对象本身：事项事实、可见范围与责任不因移除而改变（US-226）。
       groups.delete(group.groupId)
       note({ at: deps.now(), action: 'remove', groupId: group.groupId, name: group.name, count: group.memberIds.size })
-      persist()
+      if (!persist()) return { state: 'refused', code: 'persistence-unavailable' }
       return { state: 'removed', status: status() }
     },
 
@@ -216,7 +222,7 @@ export function createMatterGroups(deps: MatterGroupsDeps): MatterGroupsStore {
           count: okCount,
         })
       }
-      persist()
+      if (!persist()) return { state: 'refused', code: 'persistence-unavailable' }
       return { state: 'batch', status: status() }
     },
   }

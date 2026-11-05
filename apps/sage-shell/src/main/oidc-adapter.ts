@@ -199,6 +199,22 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
         const displayName = typeof claims.name === 'string' ? claims.name
           : typeof claims.username === 'string' ? claims.username : null
         const candidateOrgRefs = extractCandidateOrgRefs(claims)
+        const rawAudience = claims.aud
+        const audience: readonly string[] | null =
+          typeof rawAudience === 'string' ? [rawAudience]
+            : Array.isArray(rawAudience) && rawAudience.every((entry): entry is string => typeof entry === 'string') ? rawAudience
+              : null
+        if (audience === null) return { ok: false, code: 'token-verification-failed' }
+        const verifiedClaims = {
+          issuer: claims.iss,
+          subject: claims.sub,
+          audience,
+          ...(typeof claims.azp === 'string' ? { authorizedParty: claims.azp } : {}),
+          ...(typeof claims.auth_time === 'number' ? { authenticatedAt: claims.auth_time } : {}),
+          ...(typeof claims.nonce === 'string' ? { nonce: claims.nonce } : {}),
+        }
+        const refreshToken = typeof record.refresh_token === 'string' && record.refresh_token !== ''
+          ? record.refresh_token : undefined
         const { identityHandle } = deps.resolveIdentity({ issuer: claims.iss, subject: claims.sub, candidateOrgRefs })
         const applied = vault.signIn(flow, {
           accessToken: typeof record.access_token === 'string' ? record.access_token : '',
@@ -208,6 +224,8 @@ export function createOidcAdapter(deps: OidcAdapterDeps) {
           issuer: claims.iss,
           authenticatedAt: new Date(deps.now() * 1000).toISOString(),
           expiresAt: new Date(claims.exp * 1000).toISOString(),
+          verifiedClaims,
+          ...(refreshToken === undefined ? {} : { refreshToken }),
         })
         if (!applied) return { ok: false, code: 'login-superseded' }
         return { ok: true, displayName }

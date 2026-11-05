@@ -174,7 +174,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
     void selectDesktopMatter(matterId, expectedContextGeneration).then((result) => {
       setSelectingMatter(null)
       if (result.state === 'selected') refresh?.()
-      else setSelectionNote(`事项选择未完成（${result.code}）。`)
+      else setSelectionNote(describeControlRefusal(result.code) ?? `事项选择未完成（${result.code}）。`)
     })
   }
   // P1-T3: one action binds the matter to a workspace, marks that link default and selects the
@@ -186,11 +186,11 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
     setLinkNote('')
     try {
       const linked = await postDesktopMatterLink('link', matterRef, workspaceRef)
-      if (!linked.ok) { setLinkNote(`事项关联未完成（${linked.code}）；可重试。`); return false }
+      if (!linked.ok) { setLinkNote(describeControlRefusal(linked.code) ?? `事项关联未完成（${linked.code}）；可重试。`); return false }
       const defaulted = await postDesktopMatterLink('set-default', matterRef, workspaceRef)
-      if (!defaulted.ok) { setLinkNote(`默认工作区未设置（${defaulted.code}）；可重试。`); return false }
+      if (!defaulted.ok) { setLinkNote(describeControlRefusal(defaulted.code) ?? `默认工作区未设置（${defaulted.code}）；可重试。`); return false }
       const selected = await selectDesktopMatter(matterRef, expectedContextGeneration)
-      if (selected.state !== 'selected') { setLinkNote(`事项选择未完成（${selected.code}）；可重试。`); return false }
+      if (selected.state !== 'selected') { setLinkNote(describeControlRefusal(selected.code) ?? `事项选择未完成（${selected.code}）；可重试。`); return false }
       setLinkNote('执行环境已就绪：默认工作区已绑定，事项已选为当前上下文。')
       refresh?.()
       return true
@@ -518,7 +518,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         setMutateNote('改名未完成（网络或超时）——列表保持原样，正在重新读取。')
         ;(refreshNow ?? retry)()
       } else {
-        setMutateNote(`改名被拒绝（${outcome.code}）——列表未改变。`)
+        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? `改名被拒绝（${outcome.code}）——列表未改变。`) : `改名被拒绝（${outcome.code}）——列表未改变。`)
       }
     } finally { setMutating(null) }
   }
@@ -538,7 +538,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         setMutateNote('移除登记未完成（网络或超时）——列表保持原样，正在重新读取。')
         ;(refreshNow ?? retry)()
       } else {
-        setMutateNote(`移除登记被拒绝（${outcome.code}）——列表未改变。`)
+        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? `移除登记被拒绝（${outcome.code}）——列表未改变。`) : `移除登记被拒绝（${outcome.code}）——列表未改变。`)
       }
     } finally { setMutating(null) }
   }
@@ -554,7 +554,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         setMutateNote('排序未完成（网络或超时）——列表保持原样，正在重新读取。')
         ;(refreshNow ?? retry)()
       } else {
-        setMutateNote(`排序被拒绝（${outcome.code}）——列表未改变。`)
+        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? `排序被拒绝（${outcome.code}）——列表未改变。`) : `排序被拒绝（${outcome.code}）——列表未改变。`)
       }
     } finally { setMutating(null) }
   }
@@ -563,7 +563,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
     setAdoptBusy(true)
     void adoptDesktopWorkspace().then(outcome => {
       setAdoptBusy(false)
-      if (outcome.state === 'refused') setAdoptNotice(`本次未接入（${outcome.code}），没有创建或绑定任何工作区。`)
+      if (outcome.state === 'refused') setAdoptNotice(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? `本次未接入（${outcome.code}），没有创建或绑定任何工作区。`) : `本次未接入（${outcome.code}），没有创建或绑定任何工作区。`)
       else if (outcome.state === 'cancelled') setAdoptNotice('已取消目录选择；没有创建或绑定任何工作区。')
       else {
         setAdoptNotice(`已接入工作区 ${outcome.title}；列表以下一次读取为准。`)
@@ -579,7 +579,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
     setCreateBusy(true)
     void adoptDesktopWorkspace().then(outcome => {
       setCreateBusy(false)
-      if (outcome.state === 'refused') setCreateNote(`本次未接入（${outcome.code}），没有创建或绑定任何工作区。`)
+      if (outcome.state === 'refused') setCreateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? `本次未接入（${outcome.code}），没有创建或绑定任何工作区。`) : `本次未接入（${outcome.code}），没有创建或绑定任何工作区。`)
       else if (outcome.state === 'cancelled') setCreateNote('已取消目录选择；没有创建或绑定任何工作区。')
       else {
         setCreateDir({ title: outcome.title, path: outcome.path })

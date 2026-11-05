@@ -86,18 +86,20 @@ export function createFeedback(deps: FeedbackDeps): FeedbackStore {
         }
       }
     } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${String(Date.now())}`) } catch {}
+      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
     }
   }
-  const persist = (): void => {
-    if (deps.filePath === undefined) return
+  const persist = (): boolean => {
+    if (deps.filePath === undefined) return true
     const tmp = `${deps.filePath}.${randomUUID()}.tmp`
     try {
       mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
       writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, receipts, submissions }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
       renameSync(tmp, deps.filePath)
+      return true
     } catch {
       try { rmSync(tmp, { force: true }) } catch {}
+      return false
     }
   }
   const effectiveSink: FeedbackSink | undefined = deps.sink ?? (deps.filePath === undefined ? undefined : (payload: FeedbackPayload) => {
@@ -139,9 +141,14 @@ export function createFeedback(deps: FeedbackDeps): FeedbackStore {
         failureCode = isRecord(error) && typeof error.code === 'string' ? error.code : 'feedback-sink-failed'
       }
       const receipt: FeedbackReceiptView = { state, requestId, at, code: failureCode }
+      const prevReceipts = [...receipts]
       receipts.push(receipt)
       while (receipts.length > MAX_RECEIPTS) receipts.shift()
-      persist()
+      if (!persist()) {
+        receipts.splice(0, receipts.length, ...prevReceipts)
+        if (deps.sink === undefined) submissions.pop()
+        return { state: 'refused', requestId, at, code: 'persistence-unavailable' }
+      }
       return receipt
     },
 

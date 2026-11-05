@@ -15,7 +15,7 @@
  *   itself never writes the source file.
  */
 import { createHash } from 'node:crypto'
-import { loadPersistedArray, savePersistedArray } from './action-items.js'
+import { loadPersistedArray, savePersistedArray, type WriteResult } from './atomic-json-store.js'
 
 import type { ActionConfirmationFacts, ActionConfirmationStore } from '../appservice/action-confirmations.js'
 import type { SageActionIntentV2 } from '../appservice/command-contracts.js'
@@ -212,9 +212,7 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
       })
     }
   }
-  const persist = (): void => {
-    savePersistedArray(deps.filePath, 'records', records)
-  }
+  const persist = (): WriteResult => savePersistedArray(deps.filePath, 'records', records)
   const indexOf = (draftId: string): number => records.findIndex((entry) => entry.draftId === draftId)
 
   /**
@@ -336,11 +334,14 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
       state: 'prepared',
       commit: () => {
         if (committed) return { state: 'refused', code: 'edit-draft-preparation-consumed' }
-        const outcome: EditDraftCreateOutcome = { state: 'created', draft: view(record) }
         committed = true
         records.push(record)
-        persist()
-        return outcome
+        if (!persist().ok) {
+          records.pop()
+          committed = false
+          return { state: 'refused', code: 'persistence-unavailable' }
+        }
+        return { state: 'created', draft: view(record) }
       },
     }
   }
@@ -383,10 +384,14 @@ export function createEditDrafts(callBridge: BridgeCaller, deps: EditDraftsDeps)
       const record = records[index]!
       // A new proposal is a new action identity: any prepared card for the old bytes is retired.
       retirePrepared(record)
+      const prev = { proposedText: record.proposedText, updatedAt: record.updatedAt, writeback: record.writeback }
       record.proposedText = request.proposedText
       record.updatedAt = deps.now()
       record.writeback = { state: 'none' }
-      persist()
+      if (!persist().ok) {
+        Object.assign(record, prev)
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'updated', draft: view(record) }
     },
 

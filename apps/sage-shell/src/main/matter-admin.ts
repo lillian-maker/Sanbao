@@ -83,18 +83,20 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
         }
       }
     } catch {
-      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${String(Date.now())}`) } catch {}
+      try { renameSync(deps.filePath, `${deps.filePath}.corrupt-${randomUUID()}`) } catch {}
     }
   }
-  const persist = (): void => {
-    if (deps.filePath === undefined) return
+  const persist = (): boolean => {
+    if (deps.filePath === undefined) return true
     const tmp = `${deps.filePath}.${randomUUID()}.tmp`
     try {
       mkdirSync(dirname(deps.filePath), { recursive: true, mode: 0o700 })
       writeFileSync(tmp, JSON.stringify({ schemaVersion: 1, entries: [...entries.values()], trail }, null, 2), { encoding: 'utf8', mode: 0o600, flag: 'wx' })
       renameSync(tmp, deps.filePath)
+      return true
     } catch {
       try { rmSync(tmp, { force: true }) } catch {}
+      return false
     }
   }
 
@@ -132,18 +134,30 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
     isArchived: (matterRef) => entries.has(matterRef),
 
     archive(request) {
-      // 恢复只恢复列表呈现（D-029）；归档本身不结束运行、不解除责任、不扩大读取——这里除了
-      // 自己的记录什么都不写，其他事实由读态逐槽断言保持不变。
+      const prevEntries = new Map(entries)
+      const prevTrail = [...trail]
       const outcome = archiveOne(request.matterRef, request.ground)
       if ('code' in outcome) return { state: 'refused', code: outcome.code }
-      persist()
+      if (!persist()) {
+        entries.clear()
+        for (const [k, v] of prevEntries) entries.set(k, v)
+        trail.splice(0, trail.length, ...prevTrail)
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'ok', status: status() }
     },
 
     restore(request) {
+      const prevEntries = new Map(entries)
+      const prevTrail = [...trail]
       const outcome = restoreOne(request.matterRef)
       if ('code' in outcome) return { state: 'refused', code: outcome.code }
-      persist()
+      if (!persist()) {
+        entries.clear()
+        for (const [k, v] of prevEntries) entries.set(k, v)
+        trail.splice(0, trail.length, ...prevTrail)
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'ok', status: status() }
     },
 
@@ -166,7 +180,9 @@ export function createMatterAdmin(deps: MatterAdminDeps): MatterAdminStore {
       const okCount = rows.filter((row) => row.outcome === 'ok').length
       // Row by row, with counts — never a single “all succeeded” flag (US-153).
       lastBatch = { operation: request.operation, rows, okCount, refusedCount: rows.length - okCount }
-      if (okCount > 0) persist()
+      if (okCount > 0 && !persist()) {
+        return { state: 'refused', code: 'persistence-unavailable' }
+      }
       return { state: 'batch', status: status() }
     },
 
