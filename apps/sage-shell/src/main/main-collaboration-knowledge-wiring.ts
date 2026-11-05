@@ -1,7 +1,7 @@
 import type { CollaborationWriteRequest, KnowledgeBaseCreateRequest } from '../appservice/contracts.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
-import { SKILL_SOP_BRIEFS } from '../product/app/commerce-runtime-contracts.js'
+import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/commerce-runtime-contracts.js'
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from './extensions.js'
 import { appendKnowledgeEntry, createKnowledgeBase } from './knowledge-store.js'
 
@@ -119,7 +119,12 @@ export function buildLocalSkillsRoster(paths: SagePaths) {
   const userSkillRows = extSkills.state === 'read'
     ? extSkills.items.map((s) => ({ name: s.id, description: s.displayName, source: 'user' as const, provider: 'local', userInvocable: true, modelInvocable: true }))
     : []
-  const bundleSkillNames = Object.keys(SKILL_SOP_BRIEFS)
+  const bundleSkillNames = [
+    ...new Set([
+      ...Object.keys(SKILL_SOP_BRIEFS),
+      ...Object.values(EXPERT_PRESET_BUNDLES).flatMap((b) => b.coreSkills),
+    ]),
+  ]
   const bundleRows = bundleSkillNames.map((name) => ({ name, description: SKILL_SOP_BRIEFS[name]?.summary ?? '垂类跨境电商专家核心技能', source: 'preset' as const, provider: 'sage-overseas', userInvocable: true, modelInvocable: true }))
   const seen = new Set(userSkillRows.map((r) => r.name))
   return [...userSkillRows, ...bundleRows.filter((b) => !seen.has(b.name))]

@@ -22,7 +22,7 @@ DSH Desktop 设置页「出海技能」插件：从 Accio 导入的跨境电商�
 | `lib/role-map.js` | **构建产物**：`manifest/role-assignments.json` → 宿主可 import 的归位表，由 `scripts/build_role_map.py` 生成（`--check` 供门禁用） |
 | `lib/layer-icons.js` | **构建产物**：4 面 + 8 责任域的 12 枚头像，由 `scripts/gen-layer-icons.mjs` 从 lute-brand-icons 烘焙；与算法技能页**逐字节相同**（有跨包测试） |
 | `lib/client.js` | settings.section 页面（id `overseas-skills`、order 26）与输入框胶囊（`ovp*`）：四层下钻 + 搜索 + 开关，全部 `dsw-*` 语义 Token |
-| `manifest/role-assignments.json` | **归位判定的唯一事实源**：293 条技能 → 岗位（含 `source` / `confidence` / 逐字证据 / 删除理由） |
+| `manifest/role-assignments.json` | **归位判定的唯一事实源**：443 条技能 → 岗位（含 `source` / `confidence` / 逐字证据 / 删除理由） |
 | `manifest/agent-fullstack-whitelist.json` | 产品 owner 批准的 agent-fullstack 89 项 composition exact set；集合指纹受门禁复算，不代表 DMG/发布授权 |
 | `manifest/skills.json` 等 | 目录的权威映射（name / 中文 title / 场景 / 细分 / toolBadcked） |
 | `scripts/build_role_map.py` | 编译归位表（`--check` 断言 lib 与 manifest 一致） |

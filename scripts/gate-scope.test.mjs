@@ -68,6 +68,8 @@ const REQUIRED_SAGE_CHECKS = [
   'pitfalls-playbook',
   'pitfalls-playbook-selftest',
   'sage-manual-storage-claims',
+  'expert-registry-bundles',
+  'expert-registry-bundles-selftest',
 ]
 
 const FORBIDDEN_IN_SAGE = [

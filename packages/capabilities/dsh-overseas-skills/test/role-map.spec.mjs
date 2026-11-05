@@ -25,7 +25,7 @@ const MANIFEST = join(PKG, "manifest", "role-assignments.json");
 test("归位表：形状合法（岗位 id / source / 无岗必须给分型）", () => {
   const names = Object.keys(ROLE_ASSIGNMENTS);
   assert.ok(names.length >= 250, `技能条数异常：${names.length}`);
-  const sources = new Set(["skill-map", "assigned"]);
+  const sources = new Set(["skill-map", "assigned", "add-on"]);
   const kinds = new Set(["GENERIC_METHOD", "TOOL_ONLY", "OUT_OF_SCOPE", "OTHER"]);
   for (const [name, rec] of Object.entries(ROLE_ASSIGNMENTS)) {
     for (const r of rec.roles) {

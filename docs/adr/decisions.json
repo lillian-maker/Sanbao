@@ -15744,6 +15744,44 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0431",
+      "title": "ADR-0431 · 53 席专家注册表语义字段还原与技能包纯函数派生（CR-SB-003 / CR-SB-004）",
+      "status": "accepted（2026-11-05）",
+      "date": "2026-11-05",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "将 assets/experts/expert-registry.json 与 expert-registry.generated.ts 的 12 处手改语义字段恢复为 AI组织变革 原文，UI kit 改写移入 display_* 字段且严禁进入 persona 或交办提示词；修正 MGT 12 条 sourceRefs 至 docs/04-organization/management/ 并写入含 215 个文件 sha256 的 source_snapshot。",
+          "constraints": [
+            "12 semantic fields match AI-org catalog",
+            "display_* isolated from persona and assignment prompt",
+            "MGT sourceRefs 12/12 under 04-organization/management",
+            "no local absolute paths in source_snapshot"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "从 skill-map.json 重建 role-assignments.json 的 source=skill-map 挂载（251/251 supply 覆盖，50 AGT 共 299 对期望挂载，weighted-scoring 标 OUT_OF_SCOPE），将 158 条非 supply 陈旧挂载与 33 条配额收窄旧挂载转入 dropped 留痕，重编译 lib/role-map.js 并通过 validate_assignments.py J1-J6。",
+          "constraints": [
+            "skill-map supply intersect RA equals 251/251",
+            "158 non-supply stale mounts recorded in dropped",
+            "validate_assignments.py J1-J6 exit 0",
+            "add-on source supported with approved_by and note"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增 scripts/experts/build-skill-bundles.mjs 纯函数生成器（只读 skill-map.json 与 role-assignments.json）生成 expert-skill-bundles.ts（AGT 错配 0/299、悬空 0、MGT coreSkills 为空），并将 expert-registry-bundles 及其反向自测接入 pnpm run gate。",
+          "constraints": [
+            "generator reads only skill-map and role-assignments",
+            "MGT coreSkills empty",
+            "0 out-of-expectation and 0 dangling skill refs",
+            "expert-registry-bundles gate active in SAGE_CHECK_NAMES"
+          ]
+        }
+      ]
     }
   ]
 }

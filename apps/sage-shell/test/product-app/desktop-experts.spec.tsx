@@ -49,7 +49,7 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     expect(container.querySelectorAll('.expert-card[data-role-kind="AGT"]')).toHaveLength(50)
     expect(container.textContent).toContain('内置专家 53')
     expect(container.textContent).toContain('设计目录')
-    expect(container.textContent).toContain('天时')
+    expect(container.textContent).toContain('天時')
     expect(container.textContent).toContain('管理身份 · 首席执行官 CEO')
     expect(container.textContent).toContain('衡远')
     expect(container.textContent).toContain('岗位专家 · 经营目标与资源统筹')
@@ -102,7 +102,7 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     expect(container.querySelector('#expert-create-notice')).toBeNull()
 
     // Click avatar to open profile view
-    click(button(container, '查看天时资料'))
+    click(button(container, '查看天時资料'))
     expect(container.querySelector('.sg-profile-hero')).not.toBeNull()
     expect(container.textContent).toContain('员工资料')
     expect(container.textContent).toContain('负责事项')
@@ -133,11 +133,11 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     // Option B: wired onStartChat callback
     const onStartChat = vi.fn()
     const wiredContainer = mount({ onStartChat })
-    const wiredChatBtn = button(wiredContainer, '与 天时 对话')
+    const wiredChatBtn = button(wiredContainer, '与 天時 对话')
     expect(wiredChatBtn.disabled).toBe(false)
     click(wiredChatBtn)
     expect(onStartChat).toHaveBeenCalledTimes(1)
-    expect(onStartChat.mock.calls[0]?.[0]?.alias).toBe('天时')
-    expect(onStartChat.mock.calls[0]?.[1]).toContain('首席执行官 CEO（天时）')
+    expect(onStartChat.mock.calls[0]?.[0]?.alias).toBe('天時')
+    expect(onStartChat.mock.calls[0]?.[1]).toContain('首席执行官 CEO（天時）')
   })
 })

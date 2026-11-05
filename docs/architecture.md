@@ -38,6 +38,7 @@
 | `gitignore-whitelist` | 是 | 白名单条目必须指向真实路径，禁止幽灵条目（ADR-0013） |
 | `adr-index` | 是 | ADR 编号连续、索引与文件一致（ADR-0015） |
 | `adr-note-links` | 是 | ADR 的「决策记录」链接可达，且 Note 正文回引该 ADR 编号（ADR-0015） |
+| `expert-registry-bundles` | 是 | 53 席专家注册表（12 处语义字段与源一致、MGT 12/12 `sourceRefs`、`display_*` 隔离、`source_snapshot`）与核心技能包纯函数派生（`supply ∩ RA = 251/251`、AGT 错配 0/299、悬空 0、MGT `coreSkills` 为空）一致性校验及反向自测（[ADR-0431](adr/ADR-0431.md)） |
 | `mutation-fixture-selftest` | 是 | mutation test 只在自有临时 `repo/home/profile/tmp` 内写入；prepare/commit、路径 containment 与 cleanup ownership 必须通过反向自测（[ADR-0097](adr/ADR-0097.md)） |
 | `settings-shell-criteria-selftest` | 是 | Settings AX 只用 188px nav 与 28×28px close 独立校准；目标按钮不得参与 scale。合法 zoom、目标尺寸、锚冲突/缺失、错窗、权限和 timeout 由纯函数与 mutation 负控验证（[ADR-0098](adr/ADR-0098.md)） |
 | `exemptions-frozen` | 是 | 豁免条目只减不增、期限不延后、到期即失败（ADR-0014） |

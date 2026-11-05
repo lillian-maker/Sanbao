@@ -125,6 +125,7 @@ import {
 } from './gates/pitfalls-playbook.mjs'
 import { checkDocsLinkIntegrity } from './gates/docs-links.mjs'
 import { checkManualStorageClaims } from './gates/sage-manual-storage-claims.mjs'
+import { checkExpertRegistryAndBundles } from './gates/expert-registry-bundles.mjs'
 import { checkLoopCommandPaths, LIVE_CONTRACT_SCOPE } from './gates/loop-command-paths.mjs'
 import { checkDeadInstrument, REGISTRY_REL_PATH as DEAD_INSTRUMENTS_PATH } from './gates/dead-instrument.mjs'
 import {
@@ -1953,6 +1954,25 @@ const CHECKS = [
     },
   },
   {
+    name: 'expert-registry-bundles',
+    remediation:
+      '运行 node scripts/experts/build-expert-registry.mjs --check 与 node scripts/experts/build-skill-bundles.mjs --check；修复 expert-registry.json（12 处语义字段、MGT 12/12 sourceRefs、display_* 隔离、source_snapshot）或 expert-skill-bundles.ts（supply∩RA=251/251、生成器一致性、MGT coreSkills 为空）（ADR-0431）',
+    run() {
+      return checkExpertRegistryAndBundles()
+    },
+  },
+  {
+    name: 'expert-registry-bundles-selftest',
+    remediation:
+      '跑 node --test scripts/gates/expert-registry-bundles.test.mjs；确保 12 处手改漂移、MGT sourceRefs 越界、display_* 泄露、supply∩RA 缺口与 bundle 手改五类变异都能被门禁拦截（ADR-0431）',
+    run() {
+      return runNodeTestFile(
+        'scripts/gates/expert-registry-bundles.test.mjs',
+        '53 席专家注册表与技能包派生门禁反向自测失败',
+      )
+    },
+  },
+  {
     name: 'pitfalls-playbook-selftest',
     remediation:
       '跑 node --test scripts/gates/pitfalls-playbook.test.mjs 看红在哪条：总账校验必须能说「不」。缺段/空段/跳号/重号/链接不可达/缺入口各有一条反例，重点是「恒真桩突变」——把每条机制换成「有门禁守着」这类永远成立的免责话，校验必须失效；链接那半另有一对用例（行内代码里逐字引用的坏链不得判红、同段里真实的坏链仍必须判红——那条钉子防的是把「跳过行内代码」做成「跳过一切」）；只会判绿的清单校验比没有校验更坏（P-02 / P-03 / P-07）',
@@ -2981,6 +3001,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'pitfalls-playbook',
   'pitfalls-playbook-selftest',
   'sage-manual-storage-claims',
+  'expert-registry-bundles',
+  'expert-registry-bundles-selftest',
 ])
 
 function checksForScope(scope) {
