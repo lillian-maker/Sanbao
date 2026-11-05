@@ -29,6 +29,9 @@ source: human+ai
 - B0-5 只在独立 clone 的 `apps/sage-shell` 执行 frozen install 与 build。仓根没有 build 命令。验收记录必须注明 clone 路径、冻结 commit、退出码与构建前后的干净状态。clone 放在系统临时目录，避免嵌套仓在活动仓中触发 `SNAPSHOT_SCOPE_COLLAPSED`；原始输出保留在仓内 `tmp/outputs/`。
 - 后续源码或打包实现变化必须重新冻结并验收。记录冻结 SHA 的文档提交不修改构建输入，但不能冒充同一个 HEAD。
 
+- B1 的候选身份只在执行计划 §3.2 维护。先用只读挂载读取真实包内元数据，不能用旧安装副本推断当前 DMG。锁定身份不等于验收通过。
+- B1-1 复用既有 CLI、receipt/tree digest 检查与失败回执路径。新增提交比较在树核验后、应用启动前执行；默认在命令启动时取 HEAD，保留显式冻结提交参数。新字段 `expectedSourceCommit` 与 `artifact.sourceCommit` 为后续证据晋升提供来源记录。
+
 ## Alternatives considered
 
 - 复用当前 `node_modules` 与 build：不能证明干净 checkout 可重建，不采用。

@@ -37,19 +37,22 @@ let activeLaunch
 let interruptedSignal
 
 function usage() {
-  return 'usage: node packaging-sage/scripts/accept-dmg.mjs --dmg <release.dmg> --evidence <new staging directory> [--timeout-ms <milliseconds>]'
+  return 'usage: node packaging-sage/scripts/accept-dmg.mjs --dmg <release.dmg> --evidence <new staging directory> [--timeout-ms <milliseconds>] [--expect-source-commit <40-char-commit>]'
 }
 
 export function parseArgs(argv) {
   const options = { timeoutMs: DEFAULT_TIMEOUT_MS }
   for (let index = 0; index < argv.length; index += 1) {
     const argument = argv[index]
-    if (argument === '--dmg' || argument === '--evidence' || argument === '--timeout-ms') {
+    if (argument === '--dmg' || argument === '--evidence' || argument === '--timeout-ms' || argument === '--expect-source-commit') {
       const value = argv[index + 1]
       if (value === undefined || value.startsWith('--')) throw new Error(`${argument} requires a value`)
       if (argument === '--dmg') options.dmg = value
       else if (argument === '--evidence') options.evidence = value
-      else {
+      else if (argument === '--expect-source-commit') {
+        assert.match(value, /^[a-f0-9]{40}$/u, '--expect-source-commit must be 40 lowercase hex characters')
+        options.expectSourceCommit = value
+      } else {
         const timeoutMs = Number(value)
         if (!Number.isSafeInteger(timeoutMs) || timeoutMs < 10_000 || timeoutMs > 300_000) {
           throw new Error('--timeout-ms must be an integer from 10000 through 300000')
@@ -64,6 +67,17 @@ export function parseArgs(argv) {
   }
   if (options.dmg === undefined || options.evidence === undefined) throw new Error(usage())
   return options
+}
+
+export function readInstalledSourceCommit(installedApp, expectedCommit = execFileSync(
+  'git', ['-C', repoRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' },
+).trim()) {
+  assert.match(expectedCommit, /^[a-f0-9]{40}$/u, 'expected source commit must be 40 lowercase hex characters')
+  const metadata = readJson(join(installedApp, 'Contents', 'Resources', 'sage-build.json'))
+  const sourceCommit = metadata?.source?.commit
+  assert.match(sourceCommit ?? '', /^[a-f0-9]{40}$/u, 'installed source.commit must be 40 lowercase hex characters')
+  assert.equal(sourceCommit, expectedCommit, 'source.commit must match the expected source commit')
+  return sourceCommit
 }
 
 function assertFuturePathInside(root, candidate, label) {
@@ -632,6 +646,7 @@ async function accept(options, result) {
     assert.equal(installedTreeSha256, mountedTreeSha256, 'installed app tree digest must match mounted app')
     assert.equal(mountedTreeSha256, dmg.receipt.app.treeSha256, 'mounted app tree digest must match DMG receipt')
     assert.equal(installedTreeSha256, dmg.receipt.app.treeSha256, 'installed app tree digest must match DMG receipt')
+    result.artifact.sourceCommit = readInstalledSourceCommit(installedApp, options.expectSourceCommit)
     const actualVolumeEntries = [
       {
         path: 'Applications',
@@ -914,6 +929,7 @@ async function main() {
       process.stdout.write(`${usage()}\n`)
       return
     }
+    options.expectSourceCommit ??= execFileSync('git', ['-C', repoRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
     options.evidence = prepareEvidence(options.evidence)
   } catch (error) {
     process.stderr.write(`[sage-packaging] ERROR: ${error instanceof Error ? error.message : String(error)}\n`)
@@ -924,6 +940,7 @@ async function main() {
   const result = {
     schemaVersion: 1,
     kind: 'sage.packaged-acceptance.v1',
+    expectedSourceCommit: options.expectSourceCommit,
     passed: false,
     startedAt: new Date().toISOString(),
   }

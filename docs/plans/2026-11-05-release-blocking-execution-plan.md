@@ -65,6 +65,25 @@ description: 把上线前审查的 19 条根因转成可执行批次 B0-B5，含
 - 2026-11-05 的 A-1/A-2 裁决与执行边界见 [ADR-0430](../adr/ADR-0430.md)。
 - A-3 与 A-4 尚未裁决。
 
+### 3.2 A-2 候选身份锁定
+
+2026-11-05 08:28:15 +08:00 从唯一现有 DMG 只读挂载读取。用户授权先锁定候选；该登记只固定验收对象，不确认其可发布。
+
+| 字段 | 锁定值 |
+| --- | --- |
+| 路径 | `packaging-sage/release/Sage-0.1.0-internal-arm64.dmg` |
+| SHA256 | `2973d84efb237c548a0bce71051cc7a7027d041af3f477149efbd09ca04ee2db` |
+| 大小 | 387223158 bytes |
+| 包内 `source.commit` | `b72098e1e33432d51fb216727ecf9c95151cfa4e` |
+| 包内声明 | `distribution=internal`、`trialBuild=true`、`signing.mode=local-self-signed`、`notarized=false` |
+| 候选身份 | 已锁定；用于 B1 拒绝样本与待替换对象 |
+| 发布判定 | 拒绝；来源不等于 §5.4 冻结提交，且缺公开签名与公证证据 |
+
+- 原始观测：`tmp/outputs/tmp-release-b1-candidate-20261105-aro5hloy/candidate-identity.json`；该文件不是 release manifest。
+- `hdiutil verify` / 只读 attach / detach 均 exit 0；包内元数据来自 DMG，不依赖旧安装副本；未启动应用。
+- DMG 文件、receipt 的 SHA256 与字节数相等。每次使用前重新比对本表；变化即失效，不沿用旧结果。
+- B1-5 必须生成新候选并重新登记；保留旧包直到新证据晋升完成。A-1 的公开发布裁决不变。
+
 ## 四、批次划分
 
 六个批次。批次内有并行任务，批次间按依赖串行。
@@ -372,7 +391,8 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 | B0-4 | 已完成 | 冻结 commit 与时间见 §5.4；独立 clone HEAD 一致，安装前无 `node_modules`/`lib` | 2026-11-05T01:46:35+08:00 | sage-7a |
 | B0-5 | 已完成、已验证 | 独立 clone 内 frozen install/build 均 exit 0；构建前无依赖/产物，构建后 `POST_BUILD_STATUS=clean`；工具 pnpm 11.8.0 / Node v22.22.0 | 2026-11-05T01:47:50+08:00 | sage-7a |
 | B0-G | 已完成、已验证 | 定向测试 50/50；提交前 `gate` 53/53；冻结提交完整 `gate:strict` 54/54、exit 0、skipped 0；前两次失败及边界见本轮取证记录 | 2026-11-05T02:15:26+08:00 | sage-7a |
-| B1-1 | 待执行 | | | |
+| A-2 | 已完成、已验证（身份） | 唯一现有候选锁定见 §3.2；只读核对通过，公开发布判定仍拒绝 | 2026-11-05T08:28:15+08:00 | sage-7a |
+| B1-1 | 已完成、已验证 | 参数与元数据 fixture 14/14；旧 DMG 实际 CLI 来源不匹配 exit 1、passed=false、未启动应用；pure 10/10；gate 53/53，exit 0 | 2026-11-05T08:54:32+08:00 | sage-7a |
 | B1-2 | 待执行 | | | |
 | B1-3 | 待执行 | | | |
 | B1-4 | 待执行 | | | |
@@ -454,6 +474,26 @@ B4-1 到 B4-2 必须在 B5 的任何删除之前完成。
 - clone 移动使用同文件系统 rename；主进程、desktop bundle、legacy bundle 三个 SHA256 分别为 `6d77ae406864ec2c306afad5052580b67a621fba867cfa05d9230300caa6f670`、`8af84f2ce3d6eb33412c7d946238f0c898acd81df9708acbb14f23c68ac382c0`、`7f650a51b6e6215235b8fc33c033a146a3d662a01df746d2c11056eeb677066b`，移动前后相等。
 - B0-1 至 B0-5 与 B0-G 完成。D5、D6 尚未满足，不能发版。
 - 未运行：DMG 打包与验收；B1–B5；公开签名与公证；远端 push。
-- B1 未开始。A-2 未锁定。此记录不授予公开发布资格。
+- B0 收口时 B1 未开始、A-2 未锁定；后续候选身份以 §3.2 为准。B0 记录不授予公开发布资格。
 
 **先让「发什么」可验证，再让「看起来能用」变成「真的能用」。** 顺序颠倒时，所有验收都只是在证明工作树，不是在证明出货件。
+
+### 本轮 B1 取证记录（2026-11-05）
+
+- 活动分支：`chore/release-blocking-b1-20261105`；开始提交 `53e46afd`。
+- 现有候选的唯一身份见 §3.2。候选本体与其 receipt 未修改。
+
+| 命令 | 关键输出 | 退出码 | 结论范围 |
+| --- | --- | --- | --- |
+| `hdiutil verify packaging-sage/release/Sage-0.1.0-internal-arm64.dmg`，随后只读 attach、读取 `Sage.app/Contents/Resources/sage-build.json`、detach | `DMG_VERIFY_EXIT=0`；`ATTACH_EXIT=0`；`DETACH_EXIT=0` | 0 | 文件完整性与包内声明，不证明签名、公证或功能 |
+| `node --test --test-reporter=spec packaging-sage/scripts/accept-dmg.test.mjs`（参数实现前） | `pass 12`；`fail 1`；`unknown argument: --expect-source-commit` | 1 | 参数反例初始红灯 |
+| 同一定向测试（提交读取实现前） | `does not provide an export named 'readInstalledSourceCommit'` | 1 | 新 fixture 尚无实现，不是提交拒绝行为证明 |
+| `node --test --test-reporter=spec packaging-sage/scripts/accept-dmg.test.mjs`（实现后） | `tests 14`；`pass 14`；`fail 0`；`B1_ACCEPT_TEST_EXIT=0` | 0 | 完整/缺失/畸形参数，默认 HEAD，相等/不等/缺失/损坏元数据 |
+| `node packaging-sage/scripts/accept-dmg.mjs --dmg packaging-sage/release/Sage-0.1.0-internal-arm64.dmg --evidence packaging-sage/staging/b1-source-mismatch-20261105T083806 --expect-source-commit 8012cccd348e792f09730c1155e77fa651aabc20` | `source.commit must match the expected source commit`；`passed=false`；`B1_MISMATCH_CLI_EXIT=1` | 1 | 修复后预期拒绝；没有 `firstLaunch` 或 runtime 根，DMG 已卸载 |
+| `pnpm run test:packaging-sage` | `pure contract suite: PASS (10/15 executed; platform/input/live not run)`；`B1_PACKAGING_TEST_EXIT=0` | 0 | 仅 pure 层；未执行其余五个入口 |
+| `node scripts/gates/adr-agent-records.mjs` | `PASS`；430 篇 ADR / 1515 条 decision / 豁免 121 篇 | 0 | ADR 派生账本一致 |
+
+- 实际负例结果：`packaging-sage/staging/b1-source-mismatch-20261105T083806/acceptance-result.json`。
+- 独立核对结果：`ACCEPTANCE_PASSED=false`、`APPLICATION_LAUNCHED=false`、`CANDIDATE_HASH_UNCHANGED=true`、`CANDIDATE_MOUNTED=false`。
+- 未运行：新的合格 DMG 正向实机验收、公开签名、公证、重出包。
+- `pnpm run gate`：`ok 53/53 项通过`，`expected=1091, discovered=1091, checked=1091, skipped=0, failed=0`，`B1_GATE_EXIT=0`。B1-1 已完成；B1-2 至 B1-7 尚未完成。

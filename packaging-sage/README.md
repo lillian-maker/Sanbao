@@ -190,8 +190,15 @@ Run real DMG-06 acceptance into a brand-new evidence directory:
 ```bash
 node packaging-sage/scripts/accept-dmg.mjs \
   --dmg packaging-sage/release/Sage-0.1.0-internal-arm64.dmg \
-  --evidence packaging-sage/staging/dmg-06-acceptance-<unique-run>
+  --evidence packaging-sage/staging/dmg-06-acceptance-<unique-run> \
+  --expect-source-commit <full-40-character-frozen-commit>
 ```
+
+Omitting `--expect-source-commit` binds acceptance to repository HEAD at invocation.
+The installed `sage-build.json` must name that exact commit after its tree matches the
+DMG receipt, before signing checks or app launch. A mismatch exits nonzero and writes
+`passed=false`; `expectedSourceCommit` records the target and successful artifact
+validation records `artifact.sourceCommit`. This equality is not public-release approval.
 
 Only `acceptance-result.json` with `kind=sage.packaged-acceptance.v1` and `passed=true`, together
 with the DMG/receipt hash, fresh-root launch, same-root restart, six viewport screenshots, and

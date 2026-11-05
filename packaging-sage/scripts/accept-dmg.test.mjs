@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { createHash } from 'node:crypto'
-import { readFileSync, readdirSync } from 'node:fs'
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import test from 'node:test'
 import { fileURLToPath } from 'node:url'
@@ -12,11 +13,13 @@ import {
   devicesForImage,
   parseArgs,
   parseAttachResult,
+  readInstalledSourceCommit,
   liveProcessRows,
   parseProcessRows,
   waitForOwnedProcessGroup,
 } from './accept-dmg.mjs'
 import { loadConfig } from './lib.mjs'
+import { withMutationFixture } from '../../scripts/lib/mutation-fixture.mjs'
 
 const scriptsRoot = fileURLToPath(new URL('.', import.meta.url))
 
@@ -30,6 +33,36 @@ test('parses the bounded acceptance CLI', () => {
   assert.throws(() => parseArgs(['--dmg', '/release/Sage.dmg']), /usage/u)
   assert.throws(() => parseArgs(['--dmg', '/release/Sage.dmg', '--evidence', '/staging/evidence', '--timeout-ms', '12']), /10000/u)
   assert.throws(() => parseArgs(['--unknown']), /unknown argument/u)
+})
+
+test('accepts an explicit source commit and rejects absent or malformed values', () => {
+  const argv = ['--dmg', '/release/Sage.dmg', '--evidence', '/staging/evidence']
+  const expected = 'a'.repeat(40)
+  assert.equal(parseArgs([...argv, '--expect-source-commit', expected]).expectSourceCommit, expected)
+  for (const value of ['', 'HEAD', 'abc123', 'g'.repeat(40), 'a'.repeat(41)]) {
+    assert.throws(() => parseArgs([...argv, '--expect-source-commit', value]), /40 lowercase hex/u)
+  }
+  assert.throws(() => parseArgs([...argv, '--expect-source-commit']), /requires a value/u)
+})
+
+test('binds installed metadata to the requested commit and defaults to repository HEAD', async () => {
+  await withMutationFixture({ prefix: 'sage-accept-source' }, ({ tmp }) => {
+    const installedApp = join(tmp, 'Sage.app')
+    const resources = join(installedApp, 'Contents', 'Resources')
+    mkdirSync(resources, { recursive: true })
+    const metadata = join(resources, 'sage-build.json')
+    const head = execFileSync('git', ['-C', scriptsRoot, 'rev-parse', 'HEAD'], { encoding: 'utf8' }).trim()
+    writeFileSync(metadata, JSON.stringify({ source: { commit: head } }))
+    assert.equal(readInstalledSourceCommit(installedApp), head)
+    assert.equal(readInstalledSourceCommit(installedApp, head), head)
+    assert.throws(() => readInstalledSourceCommit(installedApp, '0'.repeat(40)), /source.commit must match/u)
+    assert.throws(() => readInstalledSourceCommit(installedApp, 'HEAD'), /40 lowercase hex/u)
+    writeFileSync(metadata, '{}')
+    assert.throws(() => readInstalledSourceCommit(installedApp, head), /source.commit/u)
+    writeFileSync(metadata, '{')
+    assert.throws(() => readInstalledSourceCommit(installedApp, head), SyntaxError)
+    assert.throws(() => readInstalledSourceCommit(join(tmp, 'missing.app'), head), /ENOENT/u)
+  })
 })
 
 test('selects the unique mounted slice instead of the first plist entity', () => {

@@ -15643,7 +15643,7 @@
       "decisions": [
         {
           "id": "D1",
-          "text": "本轮目标为公开发布，候选 DMG 未锁定，B1 保持阻塞。",
+          "text": "本轮目标为公开发布，候选身份以执行计划登记为准；旧内测包只作拒绝样本，不授予公开发布资格。",
           "constraints": [
             "no internal downgrade",
             "no artifact promotion without identity"
@@ -15664,6 +15664,15 @@
             "missing input fails",
             "no worktree",
             "no untracked input reuse"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "B1-1 验收在启动时固定期望提交，安装副本 source.commit 不匹配时在应用启动前拒绝。",
+          "constraints": [
+            "default repository HEAD",
+            "explicit full commit supported",
+            "mismatch keeps passed false"
           ]
         }
       ]
