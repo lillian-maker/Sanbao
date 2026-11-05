@@ -445,6 +445,12 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       return
     }
     if (expandSlashCommand(draft)) { setTemplatesOpen(false); return }
+    if (activeExpert !== undefined && activeExpert !== null && activeExpert.roleKind === 'AGT') {
+      const pid = EXPERT_PRESET_BUNDLES[activeExpert.id]?.presetId
+      if (pid !== undefined && !/(?:推荐挂载专属技能包 \[|\[\s*@(?:preset|expert):)([a-z0-9-]+)\]/iu.test(draft)) {
+        changeDraft(`[@preset:${pid}] ${draft}`)
+      }
+    }
     setTemplatesOpen(false)
     void onAction('send')
   }
@@ -485,7 +491,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         }
       }} onProbeWorkspaceRules={() => { void probeAndInjectWorkspaceRules(); setTemplatesOpen(false); focusInput() }} onPickTemplate={(tplPrompt) => { changeDraft(draft.trim() === '' ? tplPrompt : `${draft}\n${tplPrompt}`); setTemplatesOpen(false); focusInput() }} />}
       {(mode !== null || site || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0) && <div className="composer-chips">
-        {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} onRemove={() => { onClearExpert?.(); focusInput() }} onCreatePlan={() => {
+        {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(activeExpert.roleKind !== 'AGT' || EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} onRemove={() => { onClearExpert?.(); focusInput() }} onCreatePlan={() => {
           const wf = deriveExpertDeliverableWorkflow(activeExpert)
           const tplBlock = `【${wf.planTitle} · 交付物模板 ${wf.deliverableName}】\n${wf.deliverableTemplate}`
           changeDraft(draft.trim() === '' ? tplBlock : `${draft}\n\n${tplBlock}`)

@@ -19,7 +19,7 @@ export function HomeContent({ navigate, suggest, workspace, availableWorkspaces 
   readonly taskMode?: '编程' | '通用'
 }): ReactNode {
   const [tab, setTab] = useState<'会话' | 'Credits'>('会话')
-  const featuredColleagues: readonly ExpertRecord[] = EXPERT_REGISTRY.experts.slice(0, 3)
+  const featuredColleagues: readonly ExpertRecord[] = EXPERT_REGISTRY.experts.filter((e) => e.roleKind === 'AGT').slice(0, 3)
   return <div className="welcome-content" data-task-mode={taskMode}>
     <div className="welcome-heading">
       <TreeStamp />

@@ -1,0 +1,120 @@
+{
+  "schema": "sage.readonly.policy.v1",
+  "version": "1.0.0",
+  "scope": {
+    "flow": "FLOW-02",
+    "scenario": "SCN-002",
+    "stages": [
+      "P1",
+      "P2"
+    ]
+  },
+  "default_decision": "deny",
+  "tools": {
+    "allow": [
+      "evidence_read",
+      "deterministic_validate",
+      "presentation",
+      "artifact_emit"
+    ],
+    "deny": [
+      "action_intent_request",
+      "receipt_query",
+      "write",
+      "edit",
+      "apply_patch",
+      "shell",
+      "bash",
+      "pwsh",
+      "web",
+      "jobs",
+      "workflow",
+      "delegation",
+      "dispatch_to_squad"
+    ]
+  },
+  "fields": {
+    "allowed_by_default": [],
+    "object_classes": {
+      "voc_text": {
+        "allowed": [
+          "review_id",
+          "rating",
+          "review_date",
+          "review_text",
+          "verified_purchase",
+          "locale",
+          "marketplace",
+          "parent_asin",
+          "source_id",
+          "locator"
+        ],
+        "denied": [
+          "reviewer_name",
+          "reviewer_profile_url",
+          "reviewer_id_hash_original",
+          "review_images_raw"
+        ]
+      },
+      "aggregate": {
+        "allowed": [
+          "date",
+          "sku_or_asin",
+          "market",
+          "metric_id",
+          "numerator",
+          "denominator",
+          "value",
+          "window",
+          "source_id"
+        ]
+      }
+    },
+    "denylist_global": [
+      "password",
+      "api_key",
+      "access_token",
+      "refresh_token",
+      "client_secret",
+      "service_identity",
+      "bearer",
+      "session_cookie",
+      "employee_personal_id",
+      "customer_name",
+      "customer_email",
+      "customer_phone",
+      "customer_address",
+      "payment_card",
+      "bank_account"
+    ]
+  },
+  "access": {
+    "max_ttl_hours": 24,
+    "max_rows_per_query": 50000,
+    "max_bytes_per_query": 104857600,
+    "max_sources_per_case": 8,
+    "max_concurrent_reads": 2,
+    "max_lookback_days": 730
+  },
+  "audit": {
+    "mode": "append_only",
+    "required_fields": [
+      "audit_id",
+      "timestamp",
+      "case_id",
+      "correlation_id",
+      "seat_id",
+      "tool",
+      "source_id",
+      "scope",
+      "query_hash",
+      "fields",
+      "row_count",
+      "purpose",
+      "decision",
+      "denial_reason"
+    ],
+    "retention_days": 45,
+    "tamper_evidence": "hash_chain"
+  }
+}

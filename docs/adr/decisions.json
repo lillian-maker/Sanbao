@@ -15825,6 +15825,24 @@
             "conflict-of-interest-check mounted to AGT-005 via source=add-on",
             "expert-skill-bundles AGT refs equals 300"
           ]
+        },
+        {
+          "id": "D5",
+          "text": "修复 generate.mjs 写盘路径（补齐 hideOthers: true、前移 parseDeclaration 至写盘前、回退仓内 53 席受管 WebP 头像），并在 desktop-composer.tsx 注入 [@preset:agt-NNN] 保证删改草稿后缀仍传递 agentPreset，首页推荐位与芯片仅展示 AGT（C-387）。",
+          "constraints": [
+            "generate.mjs pre-validates 50 AGT declarations before writing",
+            "composer preserves agentPreset when template suffix is edited",
+            "MGT excluded from home featured colleagues and presetId chip"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "将四席试点全部 23/23 技能（22 supply + conflict-of-interest-check）入库至 pilot-skills/，在 assets/experts/pilot/ 落盘修正 C-01..C-04 的 seat-runtime-registry.json、read-only-overlay.json 与 read-policy-flow-02.json，创建 NOTICE-paper-to-skills.md（G11），并修复 3 处文档/元数据计数漂移。",
+          "constraints": [
+            "23/23 pilot skills tracked in git",
+            "C-01 to C-04 validated by expert-registry-bundles gate",
+            "G11 NOTICE-paper-to-skills.md present and verified"
+          ]
         }
       ]
     }

@@ -887,5 +887,14 @@ describe('attachments ride the one send path (014)', () => {
     })
     expect(accepted).toMatchObject({ state: 'accepted', sessionId: 'sess-agt-001' })
     expect(createPayloads[1]).toEqual([{ cwd: '/w', agentPreset: 'agt-001' }])
+
+    // Even when user deletes the template suffix, Composer's [@preset:agt-008] tag preserves agentPreset and strips the tag from prompt text
+    const edited = await instance.send({
+      matterRef: 'matter-agt-008-edited',
+      workspaceRoot: '/w',
+      text: '[@preset:agt-008] 仅保留用户自定义问题，已删去模板后缀',
+    })
+    expect(edited).toMatchObject({ state: 'accepted', sessionId: 'sess-agt-001' })
+    expect(createPayloads[2]).toEqual([{ cwd: '/w', agentPreset: 'agt-008' }])
   })
 })

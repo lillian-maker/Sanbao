@@ -5,7 +5,7 @@
     "contract": "pairs.idx 是逐对溯源主键；merge 只动 skill-map supply 与 preset subset（材料侧保留双卡、不删安装）；distinguish 只改安装态 SKILL.md 的 whenToUse（材料源站零改动）；quota 只作用于列出的 L3 entry（均已验证单岗独占）。",
     "lifecycle": "apply → 可随时 --revert；下轮 wire-skill-map.mjs 重跑（只追加）后必须重放本表。",
     "version": 2,
-    "applied_at": null,
+    "applied_at": "2026-09-13T01:57:07+08:00",
     "applied_by": "scripts/apply-skill-map-overrides.mjs"
   },
   "merge": [

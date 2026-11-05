@@ -66,12 +66,21 @@ import {
   extractStandardPlugins,
   rowBlockRange as indentAwareRowBlockRange,
   renderPluginRows,
+  ALLOWED_READONLY_TOOLS,
+  FORBIDDEN_READONLY_PLUGIN_IDS,
   renderDeclaration,
   parseDeclaration,
   renderBundleManifest,
 } from './emitter.mjs'
 const HERE = dirname(fileURLToPath(import.meta.url))
-const MATERIAL_ROOT = process.env.ROLE_MATERIAL_ROOT || '/Users/lute/project/AI组织变革'
+const DEFAULT_SIBLING_AI_ORG = join(HERE, '..', '..', '..', 'AI组织变革')
+const MATERIAL_ROOT =
+  process.env.ROLE_MATERIAL_ROOT ||
+  (existsSync('/Users/lute/project/AI组织变革')
+    ? '/Users/lute/project/AI组织变革'
+    : existsSync(DEFAULT_SIBLING_AI_ORG)
+      ? DEFAULT_SIBLING_AI_ORG
+      : '/Users/lute/project/AI组织变革')
 const DOCS = join(MATERIAL_ROOT, 'docs')
 const OUT_ROOT = process.env.ROLE_PRESET_OUT || join(homedir(), '.dsh', '.agent-presets')
 const SKILLS_ROOT = process.env.ROLE_SKILLS_ROOT || join(homedir(), '.dsh', 'skills')
@@ -575,12 +584,36 @@ function renderComposition(personaText, skills, presetId) {
     // 上面那句「重注册为模型可见」是这一行的原意，也是它被改成 true 时被违背的话。
     // 收尾的「白名单生效性」判据会拦住任何把它翻回 true 却不同时修数据的改动。
     `    respectFileFlags: ${SUBSET_RESPECTS_FILE_FLAGS}`,
+    '    hideOthers: true',
     '',
   ]
   lines.splice(tEnd, 0, ...subsetRow)
 
   const [, pEndAfterSubset] = rowBlockRange(lines, 'skill-subset')
   lines.splice(pEndAfterSubset, 0, ...renderProductRows(presetId))
+
+  if (process.argv.includes('--readonly') || process.env.ROLE_PRESET_READONLY === '1') {
+    for (const badId of FORBIDDEN_READONLY_PLUGIN_IDS) {
+      try {
+        const [bStart, bEnd] = rowBlockRange(lines, badId)
+        lines.splice(bStart, bEnd - bStart)
+      } catch {
+        // Already absent
+      }
+    }
+    lines.push(
+      '- id: sandbox-policy',
+      "  name: '@deepseek-ai/dsh-fs-sandbox'",
+      '  config:',
+      '    mode: read-only',
+      '- id: readonly-policy-gate',
+      "  name: 'dsh-readonly-gate-local'",
+      '  config:',
+      `    presetId: '${presetId}'`,
+      `    allowedTools: [${ALLOWED_READONLY_TOOLS.map((t) => `'${t}'`).join(', ')}]`,
+      '    canEmitActionIntent: false',
+    )
+  }
 
   return lines.join('\n')
 }
@@ -726,6 +759,7 @@ function loadSources() {
  * @returns {Map<string, string>} catalog 条目 id 到内联 SVG 头像的映射。
  */
 function loadIconIndex() {
+  if (!existsSync(ICON_MANIFEST) && existsSync(AVATAR_MANIFEST)) return new Map()
   if (!existsSync(ICON_MANIFEST)) {
     throw new Error(
       `图标索引不存在：${ICON_MANIFEST}\n` +
@@ -750,7 +784,7 @@ function loadManagedAvatarIndex() {
   if (JSON.stringify(mf.entries?.map((entry) => entry.presetId)) !== JSON.stringify(expected)) {
     throw new Error('受管头像必须完整覆盖 agt-001…agt-050，且无重复或额外岗位')
   }
-  return new Map(mf.entries.map((entry) => {
+  const map = new Map(mf.entries.map((entry) => {
     const icons = {}
     for (const colorway of ['dark', 'light']) {
       const rel = entry.assets?.[colorway]?.[AVATAR_CARD_SIZE]
@@ -763,6 +797,16 @@ function loadManagedAvatarIndex() {
     }
     return [entry.presetId, icons]
   }))
+  for (let i = 1; i <= 3; i += 1) {
+    const mgtId = `mgt-${String(i).padStart(3, '0')}`
+    const mgtAvatar = join(HERE, '..', '..', 'assets', 'experts', 'avatars', mgtId, 'light', 'list-64.webp')
+    if (existsSync(mgtAvatar)) {
+      const bytes = readFileSync(mgtAvatar)
+      const uri = `data:image/webp;base64,${bytes.toString('base64')}`
+      map.set(mgtId, { dark: uri, light: uri })
+    }
+  }
+  return map
 }
 
 /** 计算 order：平面基座 + 平面内责任域段 + 域内序号（域段按 AGT 升序首次出现顺序分配）。 */
@@ -1545,8 +1589,21 @@ function main() {
       collab: (role.collaborates_with || []).length,
     })
 
+    const declaration = renderDeclaration({
+      presetId: dirId,
+      name: manifest.name,
+      description: manifest.description,
+      order: manifest.x_lute?.order ?? 1000,
+      pluginsText: composition,
+    })
+    parseDeclaration(declaration, dirId)
+    const bundleManifest = renderBundleManifest({
+      presetId: dirId,
+      version: manifest.role_assets?.preset_blueprint?.version ?? '0.2.0',
+      name: manifest.name,
+    })
     if (DRY_RUN) continue
-    pendingWrites.push({ dir, dirId, presetYml, manifest, composition, t0List: T0_SKILLS })
+    pendingWrites.push({ dir, dirId, presetYml, manifest, composition, declaration, bundleManifest, t0List: T0_SKILLS })
   }
 
   // ── 管理层（MGT）分支（ADR-0129 D1~D5）───────────────────────────────────────
@@ -1852,7 +1909,7 @@ function main() {
   }
 
   // 只有全部岗位（AGT + MGT）完成内存构建后才进入派生输出写盘阶段。
-  for (const { dir, dirId, presetYml, manifest, composition, t0List } of pendingWrites) {
+  for (const { dir, dirId, presetYml, manifest, composition, declaration, bundleManifest, t0List } of pendingWrites) {
     mkdirSync(dir, { recursive: true })
     for (const stale of ['preset.yml', 'manifest.json', 'agent.cordis.yml', 'cordis.patch.yml', 'package.json']) {
       const p = join(dir, stale)
@@ -1861,21 +1918,9 @@ function main() {
     writeFileSync(join(dir, 'preset.yml'), presetYml, 'utf8')
     writeFileSync(join(dir, 'manifest.json'), JSON.stringify(manifest, null, 2) + '\n', 'utf8')
     writeFileSync(join(dir, 'agent.cordis.yml'), composition, 'utf8')
-    if (dirId.startsWith('agt-')) {
-      const decl = renderDeclaration({
-        presetId: dirId,
-        name: manifest.name,
-        description: manifest.description,
-        order: manifest.x_lute?.order ?? 1000,
-        pluginsText: composition,
-      })
-      parseDeclaration(decl, dirId)
-      writeFileSync(join(dir, 'cordis.patch.yml'), decl, 'utf8')
-      writeFileSync(
-        join(dir, 'package.json'),
-        renderBundleManifest({ presetId: dirId, version: manifest.role_assets?.preset_blueprint?.version ?? '0.2.0', name: manifest.name }),
-        'utf8',
-      )
+    if (declaration && bundleManifest) {
+      writeFileSync(join(dir, 'cordis.patch.yml'), declaration, 'utf8')
+      writeFileSync(join(dir, 'package.json'), bundleManifest, 'utf8')
     }
     written++
     // 写盘之后**按真实字节**核对 T0 是否真的落进了这一行，而不是相信上面的意图。

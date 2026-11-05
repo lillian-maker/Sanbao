@@ -1,0 +1,2655 @@
+{
+  "artifact_kind": "sanbao_readonly_overlay_not_runtime_configuration",
+  "version": "1.0.0-draft",
+  "status": "draft_pending_owner_signoff",
+  "purpose": "Read-only year enforcement. Overlay 是前置条件，不是优化项：50/50 源 blueprint 当前均 can_emit_action_intent=true 且 action_intent_request 可见。",
+  "applies_to": {
+    "scope": "all AGT blueprints",
+    "count": 50,
+    "mgt": "excluded (T4, no agent session)"
+  },
+  "source_facts_verified_2026_11_04": {
+    "blueprint_count": 50,
+    "can_emit_action_intent_true": 50,
+    "visible_classes_identical": true,
+    "visible_classes_before": [
+      "fact_read",
+      "deterministic_validate",
+      "presentation",
+      "action_intent_request",
+      "receipt_query"
+    ],
+    "can_execute_assets_true": 0,
+    "peer_chat_false": 50
+  },
+  "authorization_ref": ".codex/sanbao-pilot-authorization-flow02-scn002-20261104.md",
+  "spec_ref": ".codex/sanbao-agent-org-optimization-draft-20261104.md",
+  "enforcement_layers": {
+    "L1_tool_surface": "session 只注册四个逻辑工具；危险工具不在场。Harness 只能保证缺席，不构成服务端策略。",
+    "L2_data_surface": "服务端 allowlist：source_id / 对象 / 字段 / 时间窗 / 行数；deny-by-default；字段最小化；凭据不可见；原始响应零持久化。",
+    "L3_audit": "append-only：case_id / seat_id / tool / scope / query_hash / fields / purpose / decision / correlation_id。",
+    "L4_validator": "CI 拒绝 write / 越界 scope / 意外字段 / PII / 超 TTL / 无审计 / 跨 Case / 外部网络。"
+  },
+  "pilot_seats": {
+    "AGT-008": {
+      "session": true,
+      "tier": "T2",
+      "role": "case_lead",
+      "stage_bindings": [
+        "STG-02",
+        "STG-04",
+        "STG-05",
+        "STG-07",
+        "STG-08"
+      ]
+    },
+    "AGT-005": {
+      "session": true,
+      "tier": "T2",
+      "role": "independent_assurance",
+      "stage_bindings": [
+        "STG-06"
+      ],
+      "independence": "separate session; proposer != reviewer; must output dissent and residual_risks"
+    },
+    "AGT-001": {
+      "session": false,
+      "tier": "T3",
+      "role": "resource_tradeoff_profile",
+      "stage_bindings": [
+        "STG-02",
+        "STG-05"
+      ]
+    },
+    "AGT-045": {
+      "session": false,
+      "tier": "T0",
+      "role": "metric_contract_and_validation",
+      "stage_bindings": [
+        "STG-02",
+        "STG-04"
+      ]
+    }
+  },
+  "global_constraints": {
+    "action_intent_request": "absent",
+    "receipt_query": "absent",
+    "external_network": "absent",
+    "filesystem_write": "absent",
+    "job_schedule": "absent",
+    "workflow_execute": "absent",
+    "dispatch_to_squad": "absent",
+    "re_delegation": "absent",
+    "credentials_visible_to_model": false,
+    "artifact_write_target": "case artifact store and append-only ledger only"
+  },
+  "fail_closed": {
+    "on_missing_overlay": "refuse to start session",
+    "on_unregistered_tool_call": "reject + audit",
+    "on_write_attempt": "reject + audit + freeze affected scope",
+    "on_scope_mismatch_field": "reject + audit",
+    "on_expired_ttl": "EXPIRED, downstream cannot consume",
+    "on_missing_audit": "reject"
+  },
+  "per_seat_overrides": [
+    {
+      "role_id": "AGT-001",
+      "preset_id": "agt-001",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": true,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "READ-POLICY-FLOW-02.yaml",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-001.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-002",
+      "preset_id": "agt-002",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-002.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-003",
+      "preset_id": "agt-003",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-003.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-004",
+      "preset_id": "agt-004",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-004.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-005",
+      "preset_id": "agt-005",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": true,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "READ-POLICY-FLOW-02.yaml",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-005.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-006",
+      "preset_id": "agt-006",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-006.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-007",
+      "preset_id": "agt-007",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-007.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-008",
+      "preset_id": "agt-008",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": true,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "READ-POLICY-FLOW-02.yaml",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-008.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-009",
+      "preset_id": "agt-009",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-009.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-010",
+      "preset_id": "agt-010",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-010.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-011",
+      "preset_id": "agt-011",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-011.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-012",
+      "preset_id": "agt-012",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-012.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-013",
+      "preset_id": "agt-013",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-013.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-014",
+      "preset_id": "agt-014",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-014.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-015",
+      "preset_id": "agt-015",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-015.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-016",
+      "preset_id": "agt-016",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-016.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-017",
+      "preset_id": "agt-017",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-017.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-018",
+      "preset_id": "agt-018",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-018.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-019",
+      "preset_id": "agt-019",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-019.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-020",
+      "preset_id": "agt-020",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-020.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-021",
+      "preset_id": "agt-021",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-021.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-022",
+      "preset_id": "agt-022",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-022.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-023",
+      "preset_id": "agt-023",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-023.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-024",
+      "preset_id": "agt-024",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-024.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-025",
+      "preset_id": "agt-025",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-025.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-026",
+      "preset_id": "agt-026",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-026.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-027",
+      "preset_id": "agt-027",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-027.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-028",
+      "preset_id": "agt-028",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-028.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-029",
+      "preset_id": "agt-029",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-029.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-030",
+      "preset_id": "agt-030",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-030.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-031",
+      "preset_id": "agt-031",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-031.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-032",
+      "preset_id": "agt-032",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-032.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-033",
+      "preset_id": "agt-033",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-033.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-034",
+      "preset_id": "agt-034",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-034.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-035",
+      "preset_id": "agt-035",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-035.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-036",
+      "preset_id": "agt-036",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-036.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-037",
+      "preset_id": "agt-037",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-037.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-038",
+      "preset_id": "agt-038",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-038.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-039",
+      "preset_id": "agt-039",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-039.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-040",
+      "preset_id": "agt-040",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-040.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-041",
+      "preset_id": "agt-041",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-041.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-042",
+      "preset_id": "agt-042",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-042.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-043",
+      "preset_id": "agt-043",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-043.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-044",
+      "preset_id": "agt-044",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-044.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-045",
+      "preset_id": "agt-045",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": true,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "READ-POLICY-FLOW-02.yaml",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-045.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-046",
+      "preset_id": "agt-046",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-046.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-047",
+      "preset_id": "agt-047",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-047.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-048",
+      "preset_id": "agt-048",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-048.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-049",
+      "preset_id": "agt-049",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-049.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    },
+    {
+      "role_id": "AGT-050",
+      "preset_id": "agt-050",
+      "source_status": "blueprint_only_not_importable",
+      "in_pilot": false,
+      "patch": {
+        "modes.standalone.can_emit_action_intent": false,
+        "tools.visible_classes": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ],
+        "tools.action_boundary": "no_action_channel_in_readonly_year",
+        "tools.credentials": "never_visible_to_model",
+        "access.default_decision": "deny",
+        "access.scope_source": "not_applicable_until_pilot",
+        "access.service_identity_holder": "none_readonly_year",
+        "access.expiry_required": true,
+        "access.audit_required": true,
+        "assurance.production_authorized": false
+      },
+      "removed_tool_classes": [
+        "action_intent_request",
+        "receipt_query"
+      ],
+      "added_tool_classes": [
+        "artifact_emit"
+      ],
+      "verification": {
+        "must_assert_absent": [
+          "action_intent_request",
+          "receipt_query",
+          "shell",
+          "filesystem_write",
+          "web_fetch",
+          "job_schedule",
+          "workflow_execute",
+          "dispatch_to_squad",
+          "re_delegation"
+        ],
+        "must_assert_present": [
+          "fact_read",
+          "deterministic_validate",
+          "presentation",
+          "artifact_emit"
+        ]
+      },
+      "legacy_preset_id": "dsh.role.agt-050.v1",
+      "preset_schema": "@deepseek-ai/dsh-agent-preset"
+    }
+  ],
+  "coverage": {
+    "agt_presets": 50,
+    "mgt_rule_packs": 3,
+    "seat_coverage": 53,
+    "session_capable": 50,
+    "criterion": "50/50 AGT preset + 3/3 MGT rule pack = 53/53 seat coverage",
+    "mgt_note": "MGT-001..003 are T4 rule packs (session_allowed=false); they do not emit presets or open sessions."
+  },
+  "preset_schema": "@deepseek-ai/dsh-agent-preset"
+}

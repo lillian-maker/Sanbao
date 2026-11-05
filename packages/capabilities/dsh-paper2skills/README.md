@@ -1,6 +1,6 @@
 # dsh-paper2skills — 论文技能库
 
-把 [paper2skills](https://github.com/zjgulai/paper_to_skills) 语料的 **1338 张技能卡**，按 **LUTE 岗位矩阵的三层分类**（4 面 / 8 责任域 / 151 细分业务）适配为 DSH skill 并安装进 `~/.dsh/skills/`，供 50 个岗位 preset 逐显式装配。
+把 [paper2skills](https://github.com/zjgulai/paper_to_skills) 语料的 **1390 张技能卡**（初始 playbook 1338 张 + 扩展 52 张），按 **LUTE 岗位矩阵的三层分类**（4 面 / 8 责任域 / 151 细分业务）适配为 DSH skill 并安装进 `~/.dsh/skills/`，供 53 个岗位（50 AGT + 3 MGT）preset 逐显式装配。版权与第三方例外见 [NOTICE-paper-to-skills.md](NOTICE-paper-to-skills.md)。
 
 ## 为什么分类维度要和岗位矩阵同构
 
@@ -20,7 +20,7 @@
 
 ```
 data/taxonomy.json          4 面 / 8 责任域 / 151 L3（入库的判据唯一来源）
-data/classification.json    1338 张卡的分类落点（入库）
+data/classification.json    1390 张卡的分类落点（入库，初始 1338 + 扩展 52）
 data/code-availability.json ⑦ 段节选的实测值（入库）：是否顶到源站 60 行上限、能否 ast.parse
 data/code-recovery.json     完整实现的**索引**（入库）：分层 / 行数 / sha256 / 校验方式
 generated/                  派生产物，可重建，不入库

@@ -1,4 +1,4 @@
-# scripts/role-presets · 50 岗位 AI 分身 Preset 生成与保真校验
+# scripts/role-presets · 53 岗位（50 AGT + 3 MGT）AI 分身 Preset 生成与保真校验
 
 把《AI组织变革》材料（`/Users/lute/project/AI组织变革/`）里 50 个逻辑 AI 岗位分身的
 **全部信息**，逐字落成可挂载的 DSH preset，并用机器断言证明「一个字都没少」。
@@ -289,9 +289,9 @@ node scripts/role-presets/install-playbook-skills.mjs             # 装
 
 | 层 | 断言 |
 | --- | --- |
-| L1 覆盖 | 材料 50 个岗位 ↔ 产物 50 个目录一一对应，不多不少 |
+| L1 覆盖 | 材料 53 个岗位（50 AGT + 3 MGT）↔ 产物 53 个目录一一对应，不多不少 |
 | L2 归档与摘要 | 完整岗位卡逐字归档在 `manifest.material.role_card`；persona 只含岗位身份与 Soul 摘要 |
-| L3 小节 | 岗位卡 7 个 `##` 小节逐个逐字出现在 manifest（**350 节**） |
+| L3 小节 | 岗位卡 7 个 `##` 小节逐个逐字出现在 manifest（**371 节**） |
 | L4 字段 | `role-catalog` 记录 deepEqual，且**反向**逐 key 检查无丢字段 |
 | L5 归集 | org / mgmt / lifecycle / collab / flow-catalog / playbooks / roster 逐条 deepEqual；材料声明的每条 `flows` / `playbooks` / `scenarios` 都必须进产物 |
 | L6 哈希 | manifest 记录的源 sha256 与源文件当前哈希一致（快照可追溯） |
@@ -305,10 +305,10 @@ node scripts/role-presets/install-playbook-skills.mjs             # 装
 ### 实测结果（2026-09-17，含 RP-M2 L11–L12）
 
 ```
-岗位数：50 → 目录 50
-岗位卡小节：350（期望 350）
-岗位卡字节：142085
-断言通过：5106
+岗位数：53（50 AGT + 3 MGT）→ 目录 53
+岗位卡小节：371（期望 371）
+岗位卡字节：66130
+断言通过：5404
 ★ 全量保真校验通过：L1 覆盖 / L2 归档与摘要 / L3 小节 / L4 字段 / L5 归集 / L6 哈希 / L7 官方lint / L8 技能引用 / L9 编队契约 / L10 头像 / L11 角色资产 / L12 输入快照 全部闭合
 ```
 
@@ -317,10 +317,10 @@ L10 的效力经**变异测试**确认（不只是「绿」）：
 ```
 抽掉 agt-001 的 icon 行  → exit 1，2 条 L10 红
 换成 agt-002 的头像      → exit 1，1 条 L10 红
-复原                    → exit 0，5106 全绿
+复原                    → exit 0，5404 全绿
 ```
 
 另有独立实测：生成器幂等（重跑前后产物总哈希一致）、26 个行包名全部可解析
 （含 subpath 导出 `@deepseek-ai/dsh-tool-subagent-control/list-agents`）、
-50 个 preset id 全部匹配官方 `PRESET_ID`、技能库 272 项（264 + 8 手册）、
-skill-subset 总 381 条目（每岗 min 2 / max 13 / 平均 7.6，50 岗共用 156 项不同技能）。
+53 个 preset id（50 AGT + 3 MGT）全部匹配官方 `PRESET_ID`、技能库 275 项（251 supply + 16 T0 + 8 手册，另含 add-on）、
+skill-subset 总 1286 条目（原 1285 + AGT-005 conflict-of-interest-check）。

@@ -102,3 +102,31 @@ test('Track B: AGT-005 conflict-of-interest-check add-on is mounted and bundled,
   assert.ok(built.bundles['AGT-005'].coreSkills.includes('conflict-of-interest-check'))
   assert.equal(built.stats.totalAgtSkillRefs, 300)
 })
+
+import { validatePilotConfigs, PILOT_SKILL_NAMES } from './expert-registry-bundles.mjs'
+
+test('Batch 3: verifies all 23 pilot skills are tracked and C-01..C-04 mutations are rejected', () => {
+  assert.equal(PILOT_SKILL_NAMES.length, 23)
+  assert.deepEqual(validatePilotConfigs(), [])
+
+  const tmp = mkdtempSync(join(tmpdir(), 'pilot-cfg-mut-'))
+  try {
+    const sr = JSON.parse(readFileSync(join(repoRoot, 'assets/experts/pilot/seat-runtime-registry.json'), 'utf8'))
+    const ov = JSON.parse(readFileSync(join(repoRoot, 'assets/experts/pilot/read-only-overlay.json'), 'utf8'))
+    const rp = JSON.parse(readFileSync(join(repoRoot, 'assets/experts/pilot/read-policy-flow-02.json'), 'utf8'))
+
+    // Mutate C-02 (set a seat runtime_layer to null) and C-04 (restore legacy dsh.role.agt-001.v1)
+    sr.seats[10].runtime_layer = null
+    sr.seats[10].human_owner_ref = null
+    ov.per_seat_overrides[0].preset_id = 'dsh.role.agt-001.v1'
+    writeFileSync(join(tmp, 'seat-runtime-registry.json'), JSON.stringify(sr), 'utf8')
+    writeFileSync(join(tmp, 'read-only-overlay.json'), JSON.stringify(ov), 'utf8')
+    writeFileSync(join(tmp, 'read-policy-flow-02.json'), JSON.stringify(rp), 'utf8')
+
+    const v = validatePilotConfigs(tmp)
+    assert.ok(v.some((msg) => msg.includes('C-02')))
+    assert.ok(v.some((msg) => msg.includes('C-04')))
+  } finally {
+    rmSync(tmp, { recursive: true, force: true })
+  }
+})

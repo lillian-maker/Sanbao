@@ -548,7 +548,8 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
           return { state: 'deferred', itemId: item.itemId }
         }
       }
-      const inferredPreset = input.agentPreset ?? input.text.match(/推荐挂载专属技能包 \[([a-z0-9-]+)\]/iu)?.[1]
+      const inferredPreset = input.agentPreset ?? input.text.match(/(?:推荐挂载专属技能包 \[|\[\s*@(?:preset|expert):)([a-z0-9-]+)\]/iu)?.[1]
+      const cleanText = input.text.replace(/^\[\s*@(?:preset|expert):[a-z0-9-]+\]\s*/iu, '')
       const session = await ensureSession(input.matterRef, input.workspaceRoot, inferredPreset)
       if (!session.ok) {
         return session.code === 'session-binding-outcome-unknown'
@@ -564,7 +565,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
         requestId,
         sessionId: session.sessionId,
         mode,
-        text: input.text,
+        text: cleanText,
         ...(attachments.length === 0 ? {} : { receipts: attachments.map((attachment) => attachment.receiptId) }),
       }]))
       if (!answer.ok) return { state: 'refused', code: answer.code }
