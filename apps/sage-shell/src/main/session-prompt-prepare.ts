@@ -25,7 +25,11 @@ import type { RequirementBundleLoad } from './publication-bundle.js'
 import { matterStoreFailureOf, type SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
 
 export type SessionPrepareResult =
-  | { readonly state: 'prepared' }
+  /** The written revision id travels with the verdict. A `failed-retry` re-arm enters a NEW
+   *  current revision, so the caller must rebind the active context to it; returning a bare
+   *  'prepared' left the binding pointing at the previous revision and the very next admission
+   *  check refused the send as `protected-effect-stale` (measured 2026-11-06). */
+  | { readonly state: 'prepared'; readonly revisionId: string }
   | { readonly state: 'not-needed' }
   | { readonly state: 'refused'; readonly code: string }
 
@@ -226,7 +230,7 @@ async function writeRunRevision(
   switch (appended.kind) {
     case 'appended':
     case 'replayed':
-      return { state: 'prepared' }
+      return { state: 'prepared', revisionId }
     default:
       return {
         state: 'refused',

@@ -91,7 +91,7 @@ export interface ServiceOptions {
   readonly draftCustodyPorts?: DraftCustodyAdmissionPorts
   /** T05 prepare (ADR-0290): the governed local preparation write before the first send. */
   readonly prepareSessionPrompt?: (request: { readonly matterRef: string, readonly text: string }) => Promise<
-    | { readonly state: 'prepared' }
+    | { readonly state: 'prepared', readonly revisionId: string }
     | { readonly state: 'not-needed' }
     | { readonly state: 'refused'; readonly code: string }
   >

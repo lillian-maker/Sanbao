@@ -9,6 +9,7 @@ import { loadSessionPromptRequirementBundle } from '../src/main/publication-bund
 import {
   createBusinessMatter,
   enterEvidence,
+  failAttempt,
   projectBusinessMatter,
   recordArtifact,
   startAttempt,
@@ -79,12 +80,78 @@ function runner(overrides: {
 describe('the governed prepare runner (ADR-0290)', () => {
   it('prepares a fresh matter: user witness, requirement policies, one revision-entered append', async () => {
     const harness = runner()
-    expect(await harness.run({ matterRef: MATTER_ID, text: 'run' })).toEqual({ state: 'prepared' })
+    const outcome = await harness.run({ matterRef: MATTER_ID, text: 'run' })
+    expect(outcome.state).toBe('prepared')
+    // The written revision id must travel with the verdict: the caller rebinds the active
+    // context to it, or the very next admission check refuses the send as protected-effect-stale.
+    expect(outcome).toEqual({ state: 'prepared', revisionId: expect.stringMatching(/^revision:sage\.[0-9a-f-]{36}$/u) })
     expect(harness.appended).toHaveLength(1)
     const append = harness.appended[0] as { appendId: string, expectedVersion: unknown, events: { eventType: string, matterId: string }[] }
     expect(append.appendId).toMatch(/^session-prepare:[0-9a-f-]{36}$/u)
     expect(append.expectedVersion).toEqual({ kind: 'exact', value: 2 })
     expect(append.events.map((event) => event.eventType)).toEqual(['revision-entered'])
+  })
+
+  it('re-arms a failed-retry matter with a NEW revision id the caller can rebind to', async () => {
+    // Measured defect (2026-11-06): a determinate turn failure moves the matter to
+    // `failed-retry`; the next send enters a new current revision, the active context kept the
+    // old one, and admission refused the send as `protected-effect-stale` while every later
+    // projection read answered `projection-read-stale`. The runner must therefore NAME the new
+    // revision, not just report that it prepared something.
+    const withRevision = enterEvidence(budgetMatter(), {
+      eventId: `${MATTER_ID}:revision-1`,
+      occurredAt: '2026-10-11T23:00:00.000Z',
+      revisionId: REVISION_ID,
+      changeReason: 'x',
+      scope: 'x',
+      permissionBoundary: 'x',
+      dataDestination: 'x',
+      evidence: [{ evidenceId: 'e1', source: 'user-input', observedAt: '2026-10-11T23:00:00.000Z', status: 'supported' }],
+      unknowns: [],
+      options: [],
+      dependencies: [],
+      experienceRefs: [],
+      actionPolicies: [{ actionScope: 'session.prompt', effectClass: 'external-write', requiresDecision: false }],
+    })
+    const started = startAttempt(withRevision, {
+      eventId: `${MATTER_ID}:attempt-started`,
+      occurredAt: '2026-10-11T23:01:00.000Z',
+      attemptId: 'attempt:sage.rearm-1',
+      revisionId: REVISION_ID,
+      actionScopes: ['session.prompt'],
+      decisionIds: [],
+      executionSnapshot: {
+        provider: { identity: 'provider:deepseek-official', version: '1', digest: 'sha256:' + 'a'.repeat(64) },
+        model: { identity: 'model:deepseek-flash', version: '1', digest: 'sha256:' + 'b'.repeat(64) },
+        agent: { identity: 'agent:sage-default', version: '1', digest: 'sha256:' + 'c'.repeat(64) },
+        preset: { identity: 'preset:sage-default', version: '1', digest: 'sha256:' + 'd'.repeat(64) },
+        capabilities: [],
+      },
+      compatibility: { outcome: 'equivalent', matrixId: 'urn:sage:compatibility-matrix:sha256:' + 'e'.repeat(64), reason: 'fixture' },
+      observedTurnEndEdge: null,
+    })
+    const failed = failAttempt(started, {
+      eventId: `${MATTER_ID}:attempt-failed`,
+      occurredAt: '2026-10-11T23:02:00.000Z',
+      attemptId: 'attempt:sage.rearm-1',
+      source: 'runtime',
+      reason: '发送未执行：MISSING_CREDENTIAL',
+      impact: '本次请求没有进入模型；可以发起新的请求。',
+    })
+    expect(projectBusinessMatter(failed).stage).toBe('failed-retry')
+
+    const harness = runner({ matter: failed })
+    const outcome = await harness.run({ matterRef: MATTER_ID, text: 'run again' })
+    expect(outcome).toMatchObject({ state: 'prepared' })
+    const revisionId = (outcome as { revisionId: string }).revisionId
+    expect(revisionId).toMatch(/^revision:sage\.[0-9a-f-]{36}$/u)
+    expect(revisionId).not.toBe(REVISION_ID)
+
+    // The id must be the one the appended event actually installed — a caller rebinding to a
+    // fabricated id would be refused by the kernel's own revision check.
+    const append = harness.appended[0] as { events: { eventType: string, eventId: string }[] }
+    expect(append.events.map((event) => event.eventType)).toEqual(['revision-entered'])
+    expect(append.events[0]!.eventId).toBe(`revision-entered:${revisionId}`)
   })
 
   it('answers not-needed when a revision exists or the matter is unknown, and never calls the ports', async () => {
@@ -189,7 +256,7 @@ describe('the governed prepare runner (ADR-0290)', () => {
       actionPolicies: [],
     })
     const harness = runner({ matter: birth })
-    expect(await harness.run({ matterRef: MATTER_ID, text: 'run' })).toEqual({ state: 'prepared' })
+    expect((await harness.run({ matterRef: MATTER_ID, text: 'run' })).state).toBe('prepared')
     const append = harness.appended[0] as { events: { eventType: string }[] }
     expect(append.events.map((event) => event.eventType)).toEqual(['revision-entered'])
   })

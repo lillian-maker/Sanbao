@@ -1447,7 +1447,7 @@ function createSessionCoreProtectedEffectPorts(
     matchCandidate: candidatePort,
     ...(identityPolicyPort === undefined ? {} : { resolveIdentityPolicy: identityPolicyPort }),
   }
-  const prepareSessionPrompt = options.callerBinding === undefined || options.callerBinding === null
+  const runPrepare = options.callerBinding === undefined || options.callerBinding === null
     || options.authority === undefined
     || options.sessionPromptAttempts === undefined
     || options.requirementBundle === undefined
@@ -1460,6 +1460,55 @@ function createSessionCoreProtectedEffectPorts(
         callerCorrelation: options.callerBinding.correlation,
         now: options.authority.now,
       })
+  /**
+   * The written revision must become the BOUND revision before admission re-reads the context.
+   *
+   * A `failed-retry` matter (the previous turn ended in a determinate failure) makes the prepare
+   * step enter a NEW current revision. Admission then revalidates `snapshot.revisionId` against
+   * the store, and a snapshot still pointing at the previous revision refuses the send as
+   * `protected-effect-stale` — the user sees "状态已变化：请刷新后重试" and every later projection
+   * read answers `projection-read-stale` until they re-select the matter (measured 2026-11-06,
+   * event stream: attempt-failed -> revision-entered -> all reads stale).
+   *
+   * `replace` is the transition that may change the revision while forbidding a matter/workspace/
+   * actor-scope move, so it is exactly the right seam. It is CAS-guarded on all seven expected
+   * fields; a lost race leaves the binding alone and the send fails closed as before.
+   */
+  const prepareSessionPrompt = runPrepare === undefined
+    ? undefined
+    : async (request: { readonly matterRef: string, readonly text: string }) => {
+        const outcome = await runPrepare(request)
+        if (outcome.state !== 'prepared') return outcome
+        const context = options.activeMatterContext
+        const snapshot = context?.snapshot()
+        if (context === undefined || snapshot === undefined || snapshot === null) return outcome
+        if (snapshot.revisionId === outcome.revisionId) return outcome
+        const rebound = context.replace({
+          expected: {
+            contextGeneration: snapshot.contextGeneration,
+            actorScopeRef: snapshot.actorScopeRef,
+            matterId: snapshot.matterId,
+            revisionId: snapshot.revisionId,
+            workspaceRef: snapshot.workspaceRef,
+            sessionRef: snapshot.sessionRef,
+            frameGeneration: snapshot.frameGeneration,
+          },
+          next: {
+            actorScopeRef: snapshot.actorScopeRef,
+            matterId: snapshot.matterId,
+            revisionId: outcome.revisionId,
+            workspaceRef: snapshot.workspaceRef,
+            trustedWorkspaceRoot: snapshot.trustedWorkspaceRoot,
+            sessionRef: snapshot.sessionRef,
+            frameGeneration: snapshot.frameGeneration,
+          },
+        })
+        // A refused rebind is not this seam's verdict: the admission step immediately after will
+        // read the same facts and name the real cause (`protected-effect-stale`), which is the
+        // honest answer. Swallowing it here would hide why the send was refused.
+        if (!rebound.ok) return outcome
+        return outcome
+      }
   const ports: ProtectedEffectAdmissionPorts = {
     ...sessionCorePorts,
     ...(targetPort === undefined ? {} : { resolveTarget: targetPort }),
