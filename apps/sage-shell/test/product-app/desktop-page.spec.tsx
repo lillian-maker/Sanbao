@@ -1413,6 +1413,85 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     matterLinks: { state: 'read', links: [], trail: [] },
   })
 
+  it('cold-start §4.1: surfaces model credential status on home & composer (unconfigured / env read-only / compatible route without DeepSeek key / unavailable) and deep-links to Model Settings', async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/credentials' && body?.action === 'describe') {
+        return Response.json({
+          state: 'read',
+          entries: [{ name: 'DEEPSEEK_API_KEY', configured: false, source: null, writable: true }],
+        })
+      }
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    const readiness = container.querySelector('[aria-label="对话就绪条件"]') as HTMLElement
+    expect(readiness).not.toBeNull()
+    expect(readiness.textContent).toContain('未配置')
+    expect(readiness.textContent).not.toContain('连接成功')
+    expect(readiness.textContent).not.toContain('AI 可用')
+    click(button(readiness, '配置模型凭据'))
+    await settle()
+    expect(container.querySelector('[aria-label="模型"]')).not.toBeNull()
+
+    // Case 2: source='env' (read-only) -> shows 已配置（启动环境变量；只读） and hides 配置模型凭据 button
+    const envFetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/credentials' && body?.action === 'describe') {
+        return Response.json({
+          state: 'read',
+          entries: [{ name: 'DEEPSEEK_API_KEY', configured: true, source: 'env', writable: false }],
+        })
+      }
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', envFetcher)
+    const { container: envContainer } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    const envReadiness = envContainer.querySelector('[aria-label="对话就绪条件"]') as HTMLElement
+    expect(envReadiness.textContent).toContain('模型凭据：已配置（启动环境变量；只读）')
+    expect(envReadiness.textContent).not.toContain('连接成功')
+    expect(envReadiness.querySelector('[aria-label="配置模型凭据"]')).toBeNull()
+
+    // Case 3: credential read failure -> shows 状态未知 (not 未配置)
+    const failFetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      return Response.json({ state: 'refused', code: 'bridge-provider-unavailable' })
+    })
+    vi.stubGlobal('fetch', failFetcher)
+    const { container: failContainer } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    const failReadiness = failContainer.querySelector('[aria-label="对话就绪条件"]') as HTMLElement
+    expect(failReadiness.textContent).toContain('模型凭据：状态未知')
+    expect(failReadiness.textContent).not.toContain('未配置')
+
+    // Case 4: custom compatible route selected as default -> does not require DEEPSEEK_API_KEY
+    const compatCatalogReceipt = Response.json({
+      state: 'catalog',
+      catalog: {
+        default: { provider: 'openai-api-example-com', model: 'qwen-plus' },
+        groups: [{ id: 'openai-api-example-com', name: 'Custom OpenAI', models: [{ id: 'qwen-plus', name: 'Qwen Plus' }] }],
+        failures: [],
+      },
+    })
+    const compatFetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return compatCatalogReceipt.clone()
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', compatFetcher)
+    const { container: compatContainer } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    const compatReadiness = compatContainer.querySelector('[aria-label="对话就绪条件"]') as HTMLElement
+    expect(compatReadiness.textContent).toContain('模型凭据：已配置')
+    expect(compatFetcher.mock.calls.filter(([u]) => u === '/.sage/credentials')).toHaveLength(0)
+  })
+
   it('pre-reads the default model label once the account is signed-in and the desktop reads', async () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))

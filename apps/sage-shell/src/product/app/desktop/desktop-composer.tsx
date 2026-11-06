@@ -27,7 +27,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, siteTemplates, sessionPlanMode, attachments, activeExpert, onClearExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0 }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, siteTemplates, sessionPlanMode, attachments, activeExpert, onClearExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, credentialUnconfigured = false }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -61,6 +61,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly onRefreshState?: () => void
   readonly observedArtifactCount?: number
   readonly acceptedPlanStepCount?: number
+  readonly credentialUnconfigured?: boolean
 }): ReactNode {
   const composing = useRef(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -616,6 +617,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
     <div className="composer-context">
       <button onClick={() => navigate('工作区')}><Icon name="folder" size={13} />{workspaceTitle !== undefined ? workspaceTitle : '工作区待接入'} <Icon name="down" size={11} /></button>
       <button aria-label="运行模式" onClick={() => navigate('运行模式')}><Icon name="monitor" size={13} />{runMode !== undefined ? runMode : '运行模式未知'}</button>
+      {credentialUnconfigured && onConfigureModels !== undefined
+        ? <button type="button" aria-label="配置模型凭据" onClick={onConfigureModels}>模型凭据未配置 · 去设置</button>
+        : null}
     </div>
     <p>
       {contextUsage !== null && contextUsage.pressureTokens !== null && contextUsage.contextWindow !== null

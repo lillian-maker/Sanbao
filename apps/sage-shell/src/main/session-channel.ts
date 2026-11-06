@@ -713,6 +713,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
             executingTurn: pageFold.executingTurn,
             lastTurnEnd: pageFold.lastTurnEnd,
             lastTurnEndEdge: pageFold.lastTurnEndEdge,
+            lastTurnError: pageFold.lastTurnError ?? fold.lastTurnError,
             turnProcess: pageFold.turnProcess,
             toolResults: pageFold.toolResults,
             // Review fix: pending-call names merge instead of being replaced — a result arriving

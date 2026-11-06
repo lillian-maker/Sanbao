@@ -173,6 +173,12 @@ export function DesktopPage({
   // holds a real read AND the account is signed-in — before that the label stays neutral and
   // mount issues no extra request.
   const [catalogDefault, setCatalogDefault] = useState<string | undefined>(undefined)
+  const [credentialStatus, setCredentialStatus] = useState<
+    | { readonly kind: 'configured'; readonly source: string | null; readonly writable: boolean }
+    | { readonly kind: 'unconfigured' }
+    | { readonly kind: 'unavailable' }
+    | undefined
+  >(undefined)
   const catalogPreRead = useRef(false)
   useEffect(() => {
     if (catalogPreRead.current || state.kind !== 'read') return
@@ -180,8 +186,22 @@ export function DesktopPage({
     catalogPreRead.current = true
     void modelRoutesController.catalog().then((outcome) => {
       if (outcome.kind === 'read' && outcome.catalog.default !== null) setCatalogDefault(selectionLabel(outcome.catalog))
+      const defProvider = outcome.kind === 'read' ? outcome.catalog.default?.provider : undefined
+      // Only check DEEPSEEK_API_KEY when the active default is deepseek-official (or unset);
+      // custom compatible routes carry their own credential and do not require DEEPSEEK_API_KEY.
+      if (defProvider !== undefined && defProvider !== 'deepseek-official') {
+        setCredentialStatus({ kind: 'configured', source: 'file', writable: true })
+        return
+      }
+      void credentialController.read().then((cred) => {
+        if (cred.kind === 'read') {
+          setCredentialStatus(cred.configured ? { kind: 'configured', source: cred.source, writable: cred.writable } : { kind: 'unconfigured' })
+        } else {
+          setCredentialStatus({ kind: 'unavailable' })
+        }
+      })
     })
-  }, [state, accountRead, modelRoutesController])
+  }, [state, accountRead, modelRoutesController, credentialController])
   // Settings deep link: 前往模型设置 opens Settings directly on the 模型 pane; ordinary
   // navigation resets the landing pane to 外观与显示.
   const [settingsInitialPane, setSettingsInitialPane] = useState<'appearance' | 'models'>('appearance')
@@ -368,6 +388,8 @@ export function DesktopPage({
           ? (session === undefined ? <HomeContent navigate={navigate} suggest={suggest} workspace={boundWorkspace} taskMode={page === '通用' ? '通用' : '编程'}
               availableWorkspaces={availableWorkspaces}
               {...(boundWorkspaceId === undefined ? {} : { boundWorkspaceId })}
+              {...(credentialStatus === undefined ? {} : { credentialStatus })}
+              onConfigureModels={() => navigate('账号与设置', 'models')}
               onSelectWorkspace={(workspaceId) => { setHomePrefillWorkspaceId(workspaceId); navigate('工作区') }}
               onPickExpert={(expert) => setActiveExpert(expert)}
               resumableMatters={state.kind === 'read' && state.activeContext?.state === 'inactive' && state.matterList?.state === 'read' && state.matterLinks?.state === 'read'
@@ -426,6 +448,7 @@ export function DesktopPage({
                 : {})}
               onOpenExternal={(url) => runOpenExternal(url)}
               onSuggest={suggest}
+              onConfigureModels={() => navigate('账号与设置', 'models')}
               {...archive} />)
           : page === '专家'
             ? <ExpertsPage onStartChat={(expert, promptText) => {
@@ -550,6 +573,7 @@ export function DesktopPage({
           onAction={actOnSession}
           modelRoutesController={modelRoutesController}
           onConfigureModels={() => navigate('账号与设置', 'models')}
+          {...(credentialStatus?.kind === 'unconfigured' ? { credentialUnconfigured: true } : {})}
           {...(catalogDefault !== undefined ? { catalogDefault } : {})}
           {...(state.kind === 'read' && state.inputSelections !== undefined ? { inputSelections: state.inputSelections } : {})}
           {...(state.kind === 'read' && state.siteTemplates !== undefined ? { siteTemplates: state.siteTemplates } : {})}

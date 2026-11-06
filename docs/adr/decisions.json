@@ -15845,6 +15845,42 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0433",
+      "title": "ADR-0433 · Sage 安装后 AI 对话冷启动就绪引导、添加模型默认可写入口与回合失败结果可见性收口",
+      "status": "accepted（2026-11-06）",
+      "date": "2026-11-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "在 settings-models-pane.tsx 按 modelRoutes 是否注入区分默认 provider：无控制器保持 aliyun 只读观察壳，有控制器默认打开可写 deepseek 卡并将 dirty 基准对齐 defaultProvider。",
+          "constraints": [
+            "display-only shell without modelRoutes keeps aliyun default",
+            "wired modelRoutes defaults Add Model to writable deepseek card",
+            "untouched default form closes without dirty confirmation"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在 page.tsx、desktop-home-content.tsx 与 desktop-composer.tsx 接入 signed-in 单次凭据状态读取与就绪条件展示，区分已配置、环境变量只读、未配置与状态未知，compatible 路由不强制要求 DEEPSEEK_API_KEY。",
+          "constraints": [
+            "zero credential request when signed-out",
+            "configured never claims connection success or AI available",
+            "read failure reported as unknown rather than unconfigured",
+            "compatible default route does not require DEEPSEEK_API_KEY"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "在 session-channel.ts 的 pageFold 对账中保留 lastTurnError，并在 session-view.tsx 与 workspace-and-matter-pages.tsx 展示回合失败原因及 MISSING_CREDENTIAL 前往模型设置入口。",
+          "constraints": [
+            "pageFold merges lastTurnError",
+            "WorkspacePage renders turn failure when lastTurnEnd is error",
+            "MISSING_CREDENTIAL offers deep link to model settings"
+          ]
+        }
+      ]
     }
   ]
 }

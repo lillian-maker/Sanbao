@@ -6,7 +6,7 @@ import { Icon, TreeStamp } from './icons.js'
 export type Page = '新任务' | '通用' | '搜索' | '工作区' | '专家' | '知识中心' | '协作' | '站点' | '自动化' | '扩展' | '账号与设置' | '移动端' | '运行模式'
 export type WorkspaceSummaryCard = { readonly bound: true; readonly title: string; readonly path: string } | { readonly bound: false }
 
-export function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], boundWorkspaceId, onSelectWorkspace, resumableMatters = [], onResumeMatter, onPickExpert, taskMode = '编程' }: {
+export function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], boundWorkspaceId, onSelectWorkspace, resumableMatters = [], onResumeMatter, onPickExpert, taskMode = '编程', credentialStatus, onConfigureModels }: {
   readonly navigate: (page: Page) => void
   readonly suggest: (text: string) => void
   readonly workspace: WorkspaceSummaryCard
@@ -17,6 +17,8 @@ export function HomeContent({ navigate, suggest, workspace, availableWorkspaces 
   readonly onResumeMatter?: (matterRef: string) => void
   readonly onPickExpert?: (expert: ExpertRecord) => void
   readonly taskMode?: '编程' | '通用'
+  readonly credentialStatus?: { readonly kind: 'configured'; readonly source: string | null; readonly writable: boolean } | { readonly kind: 'unconfigured' } | { readonly kind: 'unavailable' }
+  readonly onConfigureModels?: () => void
 }): ReactNode {
   const [tab, setTab] = useState<'会话' | 'Credits'>('会话')
   const featuredColleagues: readonly ExpertRecord[] = EXPERT_REGISTRY.experts.filter((e) => e.roleKind === 'AGT').slice(0, 3)
@@ -25,6 +27,21 @@ export function HomeContent({ navigate, suggest, workspace, availableWorkspaces 
       <TreeStamp />
       <p className="sg-task-kicker">{taskMode === '通用' ? '通用办公与跨部门协作模式：整理文档、提炼纪要、生成周报与运营复盘。' : '与数字同事一起，把事情推进。描述目标，补充资料，让每一次交办有清晰的起点。'}</p>
     </div>
+    {credentialStatus !== undefined
+      ? <div className="workspace-chips" aria-label="对话就绪条件">
+        <span>{credentialStatus.kind === 'configured'
+          ? (credentialStatus.source === 'env' ? '模型凭据：已配置（启动环境变量；只读）' : '模型凭据：已配置')
+          : credentialStatus.kind === 'unconfigured'
+            ? '模型凭据：未配置'
+            : '模型凭据：状态未知'}</span>
+        {credentialStatus.kind !== 'configured' && onConfigureModels !== undefined
+          ? <button type="button" className="workspace-chip" aria-label="配置模型凭据" onClick={onConfigureModels}>配置模型凭据</button>
+          : null}
+        {!workspace.bound
+          ? <button type="button" className="workspace-chip" aria-label="前往接入工作区" onClick={() => navigate('工作区')}>{availableWorkspaces.length > 0 ? '关联工作区并选择事项' : '接入工作区'}</button>
+          : null}
+      </div>
+      : null}
     <div className="workspace-summary" role="button" tabIndex={0} aria-label={workspace.bound ? '当前绑定的workspace' : '工作区状态未知'} onClick={() => navigate('工作区')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate('工作区') } }}>
       <span className="workspace-mark"><Icon name="folder" size={14} /></span>
       {workspace.bound

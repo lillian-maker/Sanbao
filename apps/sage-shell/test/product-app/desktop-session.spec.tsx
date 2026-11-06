@@ -68,6 +68,39 @@ beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
 afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals(); vi.useRealTimers() })
 
 describe('default desktop session submission lifecycle', () => {
+  it('cold-start §4.3: surfaces MISSING_CREDENTIAL turn failure and model-settings deep link on SessionView and WorkspacePage', async () => {
+    const failedPayload = {
+      ...desktopSessionPayload(),
+      sessionChannel: {
+        ...desktopSessionPayload().sessionChannel,
+        lastTurnEnd: 'error',
+        reply: {
+          text: null,
+          endKind: 'error',
+          failed: true,
+          actions: [],
+          error: {
+            code: 'MISSING_CREDENTIAL',
+            message: 'llm-deepseek: no API key for provider route "deepseek-official"',
+          },
+        },
+      },
+    }
+    const read = vi.fn(async () => classifyDesktopState(failedPayload))
+    const { container } = await mount(read)
+    const alert = container.querySelector('.turn-failure-note') as HTMLElement
+    expect(alert).not.toBeNull()
+    expect(alert.textContent).toContain('缺少凭证')
+    const cfgBtn = Array.from(alert.querySelectorAll('button')).find((b) => b.textContent?.includes('前往模型设置'))
+    expect(cfgBtn).toBeDefined()
+
+    // Switch to 工作区 page and verify the turn failure is also visible there (not hidden behind inbox notice)
+    await click(control(container, '工作区'))
+    const wsFailure = container.querySelector('[data-workspace-turn-failure="named"]') as HTMLElement
+    expect(wsFailure).not.toBeNull()
+    expect(wsFailure.textContent).toContain('缺少凭证')
+  })
+
   it('offers the real session candidate when the production matter slot is null', async () => {
     const fetcher = vi.fn(async () => ack())
     vi.stubGlobal('fetch', fetcher)

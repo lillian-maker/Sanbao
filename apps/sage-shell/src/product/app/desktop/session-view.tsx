@@ -94,6 +94,7 @@ export interface DesktopSessionViewProps {
   readonly onOpenExternal?: (url: string) => void
   /** QDR.M01.reply.actions: suggestion chips fill the composer draft without overwriting existing text. */
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
+  readonly onConfigureModels?: () => void
 }
 
 export { TerminalSection, SideChatsSection, SessionArchiveSection } from './session-rail-sections.js'
@@ -321,7 +322,7 @@ export function DesktopSessionView({
   onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
   onReadAnchors, onLocateAnchor, onSelectInput, onClearInput,
-  onObserve, observeBusy, observeNote, onOpenExternal, onSuggest,
+  onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onConfigureModels,
 }: DesktopSessionViewProps): ReactNode {
   // ADR-0309 + WP-3e: the four-section right rail is open by default on wide viewports and collapses
   // into a drawer when the viewport is narrow (≤950px); the header button toggles it at any width.
@@ -507,6 +508,10 @@ export function DesktopSessionView({
               <span className="turn-failure-label">{turnFailureLabel(replyError)}</span>
               <span className="turn-failure-summary">{turnFailureSummary(replyError)}</span>
               <span className="turn-failure-raw">{turnFailureRaw(replyError)}</span>
+              {replyError?.code === 'MISSING_CREDENTIAL' && onConfigureModels !== undefined
+                ? <button type="button" className="text-button" aria-label="前往模型设置"
+                  onClick={onConfigureModels}>前往模型设置</button>
+                : null}
               {lastUserPrompt !== null && onSuggest !== undefined
                 ? <button type="button" className="text-button" aria-label="恢复失败回合指令至输入框"
                   onClick={() => onSuggest(lastUserPrompt, true)}>恢复失败指令至输入框</button>

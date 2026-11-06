@@ -64,8 +64,8 @@ const voicePaneSelector = 'section.settings-observed[aria-label="语音"]'
 // loosen the baseline budget.
 const phaseWritePaths = {
   baseline: ['/.sage/search'],
-  voice: ['/.sage/settings', '/.sage/model-config', '/.sage/session/attempt-status'],
-  knowledge: ['/.sage/knowledge/bases', '/.sage/model-config', '/.sage/session/attempt-status'],
+  voice: ['/.sage/settings', '/.sage/model-config', '/.sage/credentials', '/.sage/session/attempt-status'],
+  knowledge: ['/.sage/knowledge/bases', '/.sage/model-config', '/.sage/credentials', '/.sage/session/attempt-status'],
 }
 mkdirSync(out, { recursive: true })
 const pages = await fetch(`http://127.0.0.1:${port}/json/list`, { signal: AbortSignal.timeout(5000) }).then(response => response.json())

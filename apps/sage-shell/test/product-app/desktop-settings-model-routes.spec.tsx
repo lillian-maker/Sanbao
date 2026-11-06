@@ -484,6 +484,18 @@ describe('ADR-0339: the wired models pane', () => {
     return container.querySelector('[role="dialog"]') as HTMLElement
   }
 
+  it('cold-start §4.2: opens Add Model on the writable DeepSeek card by default when modelRoutes is wired, and cancels without dirty prompt when untouched', async () => {
+    const stub = stubController({ catalog: deepseekCatalog })
+    const { container } = await mount(stub.controller)
+    click(button(container, '添加模型'))
+    const dialog = container.querySelector('[role="dialog"]') as HTMLElement
+    expect(dialog.querySelector('[aria-label="供应商"]')!.textContent).toContain('DeepSeek')
+    const keyInput = dialog.querySelector<HTMLInputElement>('input[aria-label="API Key"]')!
+    expect(keyInput.readOnly).toBe(false)
+    click(button(dialog, '取消'))
+    expect(container.querySelector('[role="dialog"]')).toBeNull()
+  })
+
   it('ADR-0344: the DeepSeek card reads the live checklist and saves models + credential', async () => {
     const stub = stubController({ catalog: deepseekCatalog })
     const { container } = await mount(stub.controller)

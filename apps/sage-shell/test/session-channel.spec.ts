@@ -897,4 +897,49 @@ describe('attachments ride the one send path (014)', () => {
     expect(edited).toMatchObject({ state: 'accepted', sessionId: 'sess-agt-001' })
     expect(createPayloads[2]).toEqual([{ cwd: '/w', agentPreset: 'agt-008' }])
   })
+
+  it('preserves lastTurnError (e.g. MISSING_CREDENTIAL) when reconciling from session/page after a broken stream (cold-start §4.3)', async () => {
+    const dir = await mkdtemp(join(tmpdir(), 'sage-session-reconcile-err-'))
+    cleanups.push(() => rm(dir, { recursive: true, force: true }))
+    const bindingsFile = join(dir, 'sessions', 'bindings.json')
+    await mkdir(join(dir, 'sessions'), { recursive: true })
+    await writeFile(bindingsFile, JSON.stringify({ 'matter-1': 'session-1' }), 'utf8')
+    const instance = createSessionChannel(
+      async (endpoint) => {
+        if (endpoint === 'session/page') {
+          return {
+            ok: true,
+            result: {
+              hasMore: false,
+              records: [
+                turnStart(1),
+                turnEndObject(2, {
+                  kind: 'error',
+                  error: { code: 'MISSING_CREDENTIAL', message: 'llm-deepseek: no API key for provider route "deepseek-official"' },
+                }),
+              ],
+            },
+          }
+        }
+        return { ok: false, code: 'unused' }
+      },
+      {
+        bindingsFile,
+        now: () => '2026-11-06T00:00:00.000Z',
+        nextId: () => 'id-err',
+        streamCall: async () => {
+          throw Object.assign(new Error('stream broken'), { code: 'bridge-follow-unavailable' })
+        },
+      },
+    )
+    const status = await instance.read({ matterRef: 'matter-1' })
+    expect(status.state).toBe('read')
+    if (status.state === 'read') {
+      expect(status.lastTurnEnd).toBe('error')
+      expect(status.reply.error).toEqual({
+        code: 'MISSING_CREDENTIAL',
+        message: 'llm-deepseek: no API key for provider route "deepseek-official"',
+      })
+    }
+  })
 })

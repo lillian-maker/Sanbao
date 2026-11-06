@@ -27,7 +27,8 @@ export function ModelsPane({ credential, modelRoutes }: {
   readonly credential?: InstanceCredentialController
   readonly modelRoutes?: ModelRoutesController
 }): ReactNode {
-  const [provider, setProvider] = useState<ModelProviderId>('aliyun')
+  const defaultProvider: ModelProviderId = modelRoutes === undefined ? 'aliyun' : 'deepseek'
+  const [provider, setProvider] = useState<ModelProviderId>(defaultProvider)
   const [panel, setPanel] = useState<ModelsPanel | null>(null)
   const [confirming, setConfirming] = useState(false)
   const [formOpen, setFormOpen] = useState(false)
@@ -76,7 +77,7 @@ export function ModelsPane({ credential, modelRoutes }: {
     return () => { active = false }
   }, [formOpen, provider, credential])
   const draftDirty = endpoint !== '' || modelDraft !== '' || modelIds.length > 0 || keyDraft !== ''
-  const dirty = provider !== 'aliyun' || panel !== null || (wired && draftDirty) || catalogMode
+  const dirty = provider !== defaultProvider || panel !== null || (wired && draftDirty) || (deepseekWired && keyDraft !== '') || catalogMode
   const derived = wired ? deriveRouteFromEndpoint(routeApiFor(provider, apiType), endpoint.trim()) : undefined
   const canSubmit = catalogMode
     ? !busy && keyDraft.trim() !== '' && keyDraft === keyDraft.trim()
@@ -98,7 +99,7 @@ export function ModelsPane({ credential, modelRoutes }: {
     setConfirming(false)
     setFormOpen(false)
     setPanel(null)
-    setProvider('aliyun')
+    setProvider(defaultProvider)
     setCatalogRoute(null)
     setEditRoute(null)
     resetForm()
@@ -408,7 +409,7 @@ export function ModelsPane({ credential, modelRoutes }: {
           : <p>使用自有 API Key 管理自定义模型。自定义模型编辑器尚未接线：不录入、不校验、不保存。</p>}
       </div>
       <button type="button" className="primary-button" aria-label="添加模型"
-        onClick={() => { setProvider('aliyun'); setPanel(null); setNotice(null); setFormOpen(true) }}><Icon name="plus" size={13} />添加模型</button>
+        onClick={() => { setProvider(defaultProvider); setPanel(null); setNotice(null); setFormOpen(true) }}><Icon name="plus" size={13} />添加模型</button>
     </header>
     {credential !== undefined ? <InstanceCredentialCard controller={credential} /> : null}
     {routes !== null && routes.length > 0
@@ -544,7 +545,7 @@ export function ModelsPane({ credential, modelRoutes }: {
                     const selected = catalogId !== undefined
                       ? catalogRoute === catalogId
                       : catalogRoute === null && name === providerName
-                    return <button type="button" role="option" aria-selected={selected}
+                    return <button type="button" role="option" aria-label={name} aria-selected={selected}
                       tabIndex={selected ? 0 : -1} key={name}
                       onClick={() => {
                         if (catalogId !== undefined) {

@@ -10,6 +10,7 @@ import { assignDesktopMatterGroup, createDesktopMatterGroup, removeDesktopMatter
 import { selectDesktopMatter } from './matter-selection.js'
 import { NewMatterPanel } from './new-matter.js'
 import { describeControlRefusal } from './session-controls.js'
+import { explainDesktopTurnFailure } from './session-view.js'
 import type { DesktopReadState } from './session-controller.js'
 import { mutateDesktopWorkspace } from './workspace-mutations.js'
 
@@ -481,7 +482,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
   readonly retry: () => void
   /** Background refresh: the draft section must not unmount on a cancel answer. */
   readonly refreshNow?: () => void
-  readonly navigate: (page: any) => void
+  readonly navigate: (page: any, pane?: 'appearance' | 'models') => void
   /** P1 follow-up: a workspace chip on the home page deep-links here with that id pre-selected. */
   readonly initialPrefillWorkspaceId?: string
 }): ReactNode {
@@ -661,6 +662,19 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
       <h1>工作区</h1>
       <button className="primary-button" aria-label="接入工作区" disabled={adoptBusy} onClick={startAdopt}><Icon name="plus" size={13} />接入工作区</button>
     </div>
+    {state.kind === 'read' && state.session !== undefined && state.session.lastTurnEnd === 'error'
+      ? (() => {
+        const failure = explainDesktopTurnFailure(state.session.replyError)
+        return <p className="turn-failure-note" role="alert" data-workspace-turn-failure="named">
+          <span className="turn-failure-label">{failure.label}</span>
+          <span className="turn-failure-summary">{failure.summary}</span>
+          {state.session.replyError?.code === 'MISSING_CREDENTIAL'
+            ? <button type="button" className="text-button" aria-label="前往模型设置" onClick={() => navigate('账号与设置', 'models')}>前往模型设置</button>
+            : null}
+          <button type="button" className="text-button" aria-label="查看会话详情" onClick={() => navigate('新任务')}>查看会话详情</button>
+        </p>
+      })()
+      : null}
     {state.kind === 'read' && <section className="workspace-create" aria-label="新建工作区">
       <h2>接入已有目录</h2>
       <p className="control-note">选择文件夹后立即接入工作区。名称、图标和颜色仅供预览，尚未保存。</p>
