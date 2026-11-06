@@ -30,6 +30,12 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .edit-draft-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--sage-ink); }
 .sage-desktop .edit-draft-field textarea { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; resize: vertical; }
 .sage-desktop .edit-draft-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+/* ADR-0437 D7: the compliance warning is inserted between the textarea and the action row while
+   the user types, which pushed 保存 / Diff / 准备回写 down by its own height. The slot below the
+   textarea keeps a stable minimum so the action row does not move when the warning appears; the
+   warning itself grows upward inside its own box rather than displacing the buttons. */
+.sage-desktop .edit-draft-compliance-slot { display: flex; flex-direction: column; min-height: 0; }
+.sage-desktop .edit-draft-compliance-slot > .compliance-warning { margin: 0; }
 .sage-desktop .edit-draft-diff-body { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--sage-surface); border: 1px solid var(--sage-border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre-wrap; overflow-x: auto; max-height: 240px; }
 .sage-desktop .plan-write { display: flex; flex-direction: column; gap: 10px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); }
 .sage-desktop .plan-write label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--sage-ink); }
@@ -192,7 +198,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
   margin: 0 32px 16px;
   padding: 16px 20px;
   border: 1px solid var(--sage-border);
-  border-radius: 12px;
+  border-radius: 10px;
   background: var(--sage-surface);
   box-shadow: var(--sage-shadow);
   display: flex;
@@ -330,7 +336,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
   color: var(--sage-action-text);
   font-weight: 500;
 }
-.sage-desktop .side-chats-section, .sage-desktop .control-list, .sage-desktop .terminal-section, .sage-desktop .session-archive {
+.sage-desktop .side-chats-section, .sage-desktop .control-list, .sage-desktop .terminal-section, .sage-desktop .session-archive-section {
   margin: 0 32px 12px;
   padding: 12px 16px;
   border: 1px solid var(--sage-border);
@@ -492,5 +498,13 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 }
 .sage-desktop .tool-result-table th {
   white-space: nowrap;
+}
+
+/* Wave 141: mobile card gutter, placed last so it outranks every unconditional
+   card margin in this file (notably .tool-results-section at line ~191). */
+@media (max-width: 700px) {
+  .sage-desktop .side-chats-section, .sage-desktop .session-archive-section,
+  .sage-desktop .terminal-section, .sage-desktop .tool-results-section,
+  .sage-desktop .control-list, .sage-desktop .conversation > .control-note { margin: 0 13px 12px; }
 }
 `

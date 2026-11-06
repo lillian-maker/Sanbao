@@ -15963,6 +15963,143 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0436",
+      "title": "ADR-0436 · 会话页滚动权属单一化与尾部卡片 gutter/圆角归并",
+      "status": "accepted（2026-11-06）",
+      "date": "2026-11-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": ".conversation 是会话页唯一滚动器；.message-scroll 降级为纯内容块，去掉 overflow/flex/min-height/max-height。",
+          "constraints": [
+            "不移除 .conversation 的 overflow-y",
+            "保留 styles.ts:475 的 counter-reset"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "scroller ref 迁到 .conversation，自动跟随改以转录末尾哨兵为锚，不读容器底部。坐标计算在 ADR-0437 D6 更正为单次 rect 测量。",
+          "constraints": [
+            "ref 与哨兵必须同批落地",
+            "不越过最后一条回复滚到观测卡",
+            "offsetTop 与 scrollTop 原点不同，不得混算"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "role=region、aria-label=会话消息、tabIndex=0 随滚动权迁到 .conversation。",
+          "constraints": [
+            "不留在不再滚动的节点上"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "会话列尾部卡片左缘统一 32px，与 header 和正文同线。",
+          "constraints": [
+            "含 .conversation > .control-note",
+            "不改 .home-page 高度链"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "保留 10px 圆角并修选择器为 .session-archive-section，tool-results 同步为 10px。",
+          "constraints": [
+            "保留 Wave 101-106 视觉决定",
+            "不新增自定义属性",
+            "不改为 13px token"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "窄屏 gutter 覆盖写在 styles-overhaul.ts 文件末尾，位于所有无条件卡片规则之后。",
+          "constraints": [
+            "不放 :84-92",
+            "含 .tool-results-section"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "新增 desktop-session-scroll-ownership.spec.tsx 作为本批唯一验收仪器。",
+          "constraints": [
+            "断言滚动器唯一与 flex-grow:0",
+            "断言五卡左缘全等",
+            "断言尾部块源序位置"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0437",
+      "title": "ADR-0437 · 会话布局与卡片生命周期：状态投影、待处理分区、滚动锚点与同类位移",
+      "status": "accepted（2026-11-06）",
+      "date": "2026-11-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "队列 state 增加 no-session，occurrences 增加生产方给出的 truncated，queue 增加 reason；渲染层不再从 preview 长度推断完整性。",
+          "constraints": [
+            "no-session 不等于读取失败",
+            "null truncated 表示完整性未知",
+            "落盘事件保留而不是丢弃行"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "审批、澄清、模型排队在 unavailable 时渲染具名状态与原因码，并写明不据此断言没有内容；不得 return null。",
+          "constraints": [
+            "不表述为没有待处理",
+            "保留可核对的 code/reason",
+            "只使用已接线的恢复动作"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "ControlItemList 的项增加 removable，编辑与移除分离；截断项与完整性未知项锁定编辑但仍可移除，已消费项保持只读。",
+          "constraints": [
+            "截断预览不得写回",
+            "移除只依赖身份",
+            "已消费项遵守只读契约"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "三类注意力卡移出 .conversation，成为正文滚动区在主列中的兄弟；待处理区可独立滚动并限高 min(32vh,220px,calc(100vh - 560px))。",
+          "constraints": [
+            "正文保持唯一滚动容器",
+            "限高由真机校准",
+            "不整段搬迁历史回执"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "模型排队 ready 只描述自己的回合；窗口内出现更晚 turn/start 时旧回合降为 idle，retry 行保留为历史。",
+          "constraints": [
+            "不把未确认旧结果标成成功或丢弃",
+            "不丢弃 retry 历史"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "跟随判据抽成纯函数；一次 getBoundingClientRect 同时取容器与哨兵底边；anchored 只由用户滚动改写；负距离视为已在末尾；目标 scrollTop 钳制为 0。",
+          "constraints": [
+            "不混用 offsetTop 与 scrollTop",
+            "内容增长不重判跟随意图",
+            "一次增长超过阈值仍跟随",
+            "用户上滑后不被拉回"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "只修三处同类位移：状态文案允许换行、撤销条获得真实布局、市场清空按钮占据保留槽位、合规警告移到操作行之后。",
+          "constraints": [
+            "不统一全站字体与圆角",
+            "不批量清理死 CSS",
+            "不新增通用布局框架"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -5,6 +5,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { DesktopSessionView, TerminalSection, type DesktopSessionViewProps } from '../../src/product/app/desktop/session-view.js'
 import type { DesktopTerminal } from '../../src/product/app/desktop/session.js'
 import { SAGE_DESKTOP_CSS } from '../../src/product/app/desktop/styles.js'
+import { renderSageThemeTokenCss } from '../../src/product/theme-tokens.js'
 
 const mounted: Array<() => void> = []
 afterEach(() => { mounted.splice(0).forEach(dispose => dispose()); vi.unstubAllGlobals() })
@@ -194,6 +195,67 @@ describe('desktop session reads source projections instead of prototype observat
     expect(section).not.toBeNull()
     expect(section?.textContent).toContain('run_shell')
     expect(section?.querySelector('button')).toBeNull()
+  })
+
+  it('names an unreadable approvals slot instead of implying nothing is waiting (ADR-0437 D2)', () => {
+    // Before this, every non-read state returned null: a FAILED read rendered exactly like an
+    // empty one, so the surface silently promised there was nothing to decide.
+    const node = renderSession({
+      approvals: { state: 'unavailable', code: 'approvals-read-failed', pending: [] },
+    })
+    const section = node.querySelector('.approvals-section')
+    expect(section).not.toBeNull()
+    expect(section?.getAttribute('data-approvals-state')).toBe('unavailable')
+    expect(section?.textContent).toContain('approvals-read-failed')
+    expect(section?.textContent).toContain('不据此断言没有待批准的操作')
+  })
+
+  it('names an unreadable clarifications slot instead of implying nothing is pending (ADR-0437 D2)', () => {
+    const node = renderSession({
+      clarifications: { state: 'unavailable', code: 'clarifications-read-failed', pending: [], deferred: [], receipts: [] },
+    })
+    const section = node.querySelector('.clarifications-section')
+    expect(section).not.toBeNull()
+    expect(section?.getAttribute('data-clarifications-state')).toBe('unavailable')
+    expect(section?.textContent).toContain('clarifications-read-failed')
+  })
+
+  it('names an unreadable model-queue slot instead of implying no retry is running (ADR-0437 D2)', () => {
+    const node = renderSession({
+      modelQueue: { state: 'unavailable', verdict: 'idle', retries: [], verifyOnly: false, reason: 'session-bindings-unreadable' },
+    })
+    const section = node.querySelector('.model-queue-card')
+    expect(section).not.toBeNull()
+    expect(section?.getAttribute('data-queue-verdict')).toBe('unavailable')
+    expect(section?.textContent).toContain('session-bindings-unreadable')
+  })
+
+  it('preserves the 3px solid --sage-warning left border on .approvals-section inside .session-pending across light and dark themes (Contract §8.1)', () => {
+    const style = document.createElement('style')
+    style.textContent = `${renderSageThemeTokenCss()}\n${SAGE_DESKTOP_CSS}`
+    document.head.append(style)
+    mounted.push(() => {
+      style.remove()
+      document.documentElement.removeAttribute('data-sage-theme-effective')
+    })
+    const node = renderSession({
+      approvals: { state: 'read', code: null, pending: [{ requestId: 'approval:1', toolName: 'run_shell', reason: '读取配置', withdrawable: true }] },
+    })
+    const section = node.querySelector('.session-pending .approvals-section') as HTMLElement | null
+    expect(section).not.toBeNull()
+    for (const theme of ['light', 'dark'] as const) {
+      document.documentElement.setAttribute('data-sage-theme-effective', theme)
+      const cs = getComputedStyle(section!)
+      expect(cs.borderLeftWidth).toBe('3px')
+      expect(cs.borderLeftStyle).toBe('solid')
+      const probe = document.createElement('div')
+      probe.style.borderLeftColor = 'var(--sage-warning)'
+      node.append(probe)
+      const expectedColor = getComputedStyle(probe).borderLeftColor
+      probe.remove()
+      expect(cs.borderLeftColor).toBe(expectedColor)
+      expect(getComputedStyle(document.documentElement).getPropertyValue('--sage-warning').trim()).toBe(theme === 'dark' ? '#dfc28c' : '#935011')
+    }
   })
 
   it('shows terminal rows and tool results without inventing controls for a display-only consumer (ADR-0314)', () => {

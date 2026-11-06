@@ -1,4 +1,5 @@
 import { ArtifactRail, LiveProcessRow, TurnProcessFooter } from './session-artifact-rail.js'
+import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isAnchoredToEnd, isExplicitSend } from './session-scroll.js'
 export { TurnProcessFooter }
 import { ApprovalsSection, ClarificationsSection, ControlItemList, ModelQueueCard, ToolResultsSection } from './session-control-sections.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
@@ -317,7 +318,7 @@ function UserMessageItem({
 export function DesktopSessionView({
   title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, sessionEdits, replyError, streaming = null,
   turnProcess, artifacts, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
-  approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [] },
+  approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
   terminal = null, toolResults = null, sideChats = null, matterRef, onSideChatChanged,
   onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
@@ -420,15 +421,66 @@ export function DesktopSessionView({
     : undefined
   const railVisible = !railClosed
   // ADR-0298: the viewport follows the output while it grows, as the observed product does.
+  // The scroller is `.conversation` (the single scroll owner since Wave 141); `transcriptEnd`
+  // marks the end of the transcript so following stops at the last message rather than at the
+  // observation cards below it.
   const scroller = useRef<HTMLDivElement | null>(null)
+  const transcriptEnd = useRef<HTMLDivElement | null>(null)
+  /** The reader's intent, captured from their OWN scrolling. Growth never re-decides it. */
+  const anchored = useRef(true)
+  const previousRoles = useRef<string[]>(messages.map((message) => message.role))
+  /** One measuring pass, one coordinate system (ADR-0437 D6). */
+  const measure = (node: HTMLDivElement, end: HTMLElement): { readonly distancePx: number } => {
+    const nodeRect = node.getBoundingClientRect()
+    const endRect = end.getBoundingClientRect()
+    return { distancePx: distanceFromTranscriptEnd({ scrollerBottom: nodeRect.bottom, transcriptEndBottom: endRect.bottom }) }
+  }
+  const followIfAnchored = (node: HTMLDivElement, end: HTMLElement): void => {
+    const { distancePx } = measure(node, end)
+    const decision = followDecision({ anchored: anchored.current, distancePx, scrollTop: node.scrollTop })
+    if (decision.follow) node.scrollTop = decision.targetScrollTop
+  }
+  // The reader's own scroll is the only thing that changes the intent.
   useEffect(() => {
     const node = scroller.current
-    if (node === null || streaming === null || readGeneralToggle('新消息保持在阅读起点', false)) return
-    const distanceFromBottom = node.scrollHeight - node.scrollTop - node.clientHeight
-    if (distanceFromBottom <= 80 || node.scrollHeight === 0) {
-      node.scrollTop = node.scrollHeight
+    if (node === null) return
+    const onScroll = (): void => {
+      const end = transcriptEnd.current
+      if (end === null) return
+      anchored.current = isAnchoredToEnd(measure(node, end).distancePx)
     }
+    node.addEventListener('scroll', onScroll, { passive: true })
+    return () => node.removeEventListener('scroll', onScroll)
+  })
+  // Growth: keep the anchored reader at the end; never pull back a reader who scrolled up.
+  useEffect(() => {
+    const node = scroller.current
+    const end = transcriptEnd.current
+    if (node === null || end === null) return
+    if (streaming === null && readGeneralToggle('新消息保持在阅读起点', false)) return
+    followIfAnchored(node, end)
   }, [streaming, messages.length])
+  // An explicit send always follows; the toggle governs the rest of the turn.
+  useEffect(() => {
+    const node = scroller.current
+    const end = transcriptEnd.current
+    const roles = messages.map((message) => message.role)
+    const sent = isExplicitSend(previousRoles.current.map((role) => ({ role })), roles.map((role) => ({ role })))
+    previousRoles.current = roles
+    if (node === null || end === null || !sent) return
+    anchored.current = true
+    node.scrollTop = followTargetScrollTop({ scrollTop: node.scrollTop, distancePx: measure(node, end).distancePx })
+  }, [messages])
+  // A reopened/preview-resized window keeps the reader where they were.
+  useEffect(() => {
+    const node = scroller.current
+    const end = transcriptEnd.current
+    if (node === null || end === null || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => followIfAnchored(node, end))
+    observer.observe(node)
+    if (end.parentElement !== null) observer.observe(end.parentElement)
+    return () => observer.disconnect()
+  }, [])
   const state = paused ? 'paused'
     : streamBroken ? 'interrupted'
       : execution === 'executing' ? 'executing'
@@ -486,20 +538,25 @@ export function DesktopSessionView({
         aria-pressed={railVisible} onClick={() => setRailClosed((value) => !value)}>侧面板</button>
     </header>
     <div className={`session-layout${artifacts !== undefined && (artifacts.preview.state === 'opening' || artifacts.preview.state === 'ready') ? ' preview-open' : ''}`}>
-      <div className="conversation">
-        {approvals !== null
-          ? <ApprovalsSection approvals={approvals}
-            {...(onApprovalAnswer === undefined ? {} : { onAnswer: onApprovalAnswer })}
-            {...(onApprovalWithdraw === undefined ? {} : { onWithdraw: onApprovalWithdraw })} />
-          : null}
-        {clarifications !== null
-          ? <ClarificationsSection clarifications={clarifications}
-            {...(onClarificationAnswer === undefined ? {} : { onAnswer: onClarificationAnswer })} />
-          : null}
-        {modelQueue !== null
-          ? <ModelQueueCard queue={modelQueue} {...(onVerifyQueue === undefined ? {} : { onVerify: onVerifyQueue })} />
-          : null}
-        <div className="message-scroll" role="region" aria-label="会话消息" tabIndex={0} ref={scroller}>
+      <div className="session-main">
+      <div className="session-pending" aria-label="待处理" data-session-pending="true">
+        <div className="session-pending-scroll">
+          {approvals !== null && (approvals.state === 'unavailable' || approvals.pending.length > 0)
+            ? <ApprovalsSection approvals={approvals}
+              {...(onApprovalAnswer === undefined ? {} : { onAnswer: onApprovalAnswer })}
+              {...(onApprovalWithdraw === undefined ? {} : { onWithdraw: onApprovalWithdraw })} />
+            : null}
+          {clarifications !== null
+            ? <ClarificationsSection clarifications={clarifications}
+              {...(onClarificationAnswer === undefined ? {} : { onAnswer: onClarificationAnswer })} />
+            : null}
+          {modelQueue !== null
+            ? <ModelQueueCard queue={modelQueue} {...(onVerifyQueue === undefined ? {} : { onVerify: onVerifyQueue })} />
+            : null}
+        </div>
+      </div>
+      <div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scroller}>
+        <div className="message-scroll">
           {/* QDR.S12: the failure belongs to the transcript, not to the page chrome — it shares the
               same padding and scrolls with the messages. Before 2026-10-27 it sat outside and touched
               the window edge. */}
@@ -649,7 +706,11 @@ export function DesktopSessionView({
           {turnProcess !== undefined && (lastTurnEnd !== null || (execution === 'executing' && (turnProcess.fileWrites.length > 0 || turnProcess.iterations !== null)))
             ? <TurnProcessFooter lastTurnEnd={lastTurnEnd} turnProcess={turnProcess} />
             : null}
+          <div ref={transcriptEnd} aria-hidden="true" data-transcript-end="true" />
         </div>
+        {approvals !== null && approvals.state === 'read' && approvals.pending.length === 0 && ((approvals.lapsed?.length ?? 0) > 0 || (approvals.receipts?.length ?? 0) > 0 || (approvals.partialWarning ?? null) !== null)
+          ? <ApprovalsSection approvals={approvals} />
+          : null}
         {toolResults !== null
           ? <ToolResultsSection toolResults={toolResults} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} />
           : null}
@@ -659,6 +720,7 @@ export function DesktopSessionView({
             id: item.itemId, text: item.text,
             badge: { pending: '待继续', dispatching: '派发中', submitted: '已提交', consumed: '已消费' }[item.state],
             editable: item.editable,
+            removable: item.state !== 'consumed',
           }))}
           {...(onPendingChange === undefined ? {} : {
             onEdit: (itemId: string, text: string) => onPendingChange({ kind: 'edit', itemId, text }),
@@ -667,16 +729,22 @@ export function DesktopSessionView({
         />
         <ControlItemList label="队列"
           items={queue.occurrences.map((occurrence) => {
-            const truncated = occurrence.preview.length >= 140
+            // Producer-owned fact. null = older payload: integrity unknown, editing off.
+            const integrityUnknown = occurrence.truncated === null
+            const truncated = occurrence.truncated === true
+            const queued = occurrence.position === 'queued'
             return {
               id: occurrence.queueItemId, text: occurrence.preview,
               badge: { queued: '排队', steering: '插队', context: '上下文' }[occurrence.position],
-              editable: occurrence.position === 'queued' && !truncated,
-              ...(occurrence.position !== 'queued'
-                ? { lockNote: '已进入处理，不可修改——以服务快照为准。' }
-                : truncated
-                  ? { lockNote: '消息超过 140 字预览上限，为防截断已锁定编辑，请删除后重发。' }
-                  : {}),
+              editable: queued && !truncated && !integrityUnknown,
+              removable: queued,
+              ...(queued
+                ? truncated
+                  ? { lockNote: '这条排队项的文本超过预览上限，预览不完整；已锁定编辑，需要修改请移除后重发。' }
+                  : integrityUnknown
+                    ? { lockNote: '这条排队项来自旧版本快照，无法确认文本是否完整，已锁定编辑；可按需移除。' }
+                    : {}
+                : { lockNote: '已进入处理，不可修改——以服务快照为准。' }),
             }
           })}
           {...(onQueueChange === undefined ? {} : {
@@ -685,7 +753,9 @@ export function DesktopSessionView({
           })}
         />
         {queue.state === 'unavailable'
-          ? <p className="control-note" role="status">队列快照不可用——以服务恢复后为准。</p>
+          ? <p className="control-note" role="status">
+            队列快照不可用{queue.reason === null ? '' : `（${queue.reason}）`}——不据此断言没有排队项。
+          </p>
           : null}
         {terminal !== null
           ? <TerminalSection terminal={terminal} {...(onTerminalRead === undefined ? {} : { onRead: onTerminalRead })} />
@@ -702,6 +772,7 @@ export function DesktopSessionView({
           {...(onSelectInput === undefined ? {} : { onSelect: onSelectInput })}
           {...(onClearInput === undefined ? {} : { onClear: onClearInput })}
         />
+      </div>
       </div>
       {railVisible
         ? <ArtifactRail

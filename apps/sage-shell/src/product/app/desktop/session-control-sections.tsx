@@ -12,13 +12,34 @@ function formatDelayMs(ms: number): string {
  *  the button posts the real action and echoes the service's receipt verbatim — a recorded but
  *  unconfirmed receipt ('unknown') is named as such, never as a confirmed decision. A button
  *  exists only when its own handler is wired (a display-only consumer gets no dead controls). */
+const APPROVAL_RECEIPT_LABEL: Readonly<Record<'accepted' | 'effective' | 'lapsed' | 'unknown', string>> = {
+  accepted: '已提交（等待服务生效证据，不等于已生效）',
+  effective: '已生效',
+  lapsed: '已失效（需重新发起请求）',
+  unknown: '结果未知（已记录，待核对，不自动重试）',
+}
+const APPROVAL_OUTCOME_LABEL: Readonly<Record<'allowed-once' | 'rejected' | 'withdrawn', string>> = {
+  'allowed-once': '允许一次', rejected: '拒绝', withdrawn: '已撤回',
+}
+
 export function ApprovalsSection({ approvals, onAnswer, onWithdraw }: {
   readonly approvals: DesktopApprovals
   readonly onAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected') => Promise<SessionControlResult>
   readonly onWithdraw?: (requestId: string) => Promise<SessionControlResult>
 }): ReactNode {
   const [note, setNote] = useState('')
-  if (approvals.state !== 'read' || approvals.pending.length === 0) return null
+  if (approvals.state === 'unavailable') {
+    return <section className="approvals-section" aria-label="外部授权等待" data-approvals-state="unavailable">
+      <strong>外部授权等待</strong>
+      <p className="control-note" role="status">
+        等待项读取不可用（{approvals.code ?? 'approvals-unavailable'}）——不据此断言没有待批准的操作。
+      </p>
+    </section>
+  }
+  const lapsed = approvals.lapsed ?? []
+  const receipts = approvals.receipts ?? []
+  const warning = approvals.partialWarning ?? null
+  if (approvals.state !== 'read' || (approvals.pending.length === 0 && lapsed.length === 0 && receipts.length === 0 && warning === null)) return null
   const run = (action: () => Promise<SessionControlResult>, recorded: string) => {
     void action().then((result) => {
       setNote(!result.ok
@@ -29,7 +50,7 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw }: {
     })
   }
   return <section className="approvals-section" aria-label="外部授权等待">
-    <strong>等待授权的操作（{approvals.pending.length}）</strong>
+    {approvals.pending.length > 0 ? <strong>等待授权的操作（{approvals.pending.length}）</strong> : <strong>外部授权记录</strong>}
     {approvals.pending.map((card) => <div className="approval-card" key={card.requestId}>
       <div className="approval-card-head"><span className="approval-tool">{card.toolName}</span></div>
       {card.reason !== null ? <p className="approval-reason">{card.reason}</p> : null}
@@ -48,6 +69,13 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw }: {
           : null}
       </div>
     </div>)}
+    {lapsed.map((item) => <p className="control-note" key={`lapsed:${item.requestId}`} data-approval-lapsed={item.lapse}>
+      {item.toolName}（{item.requestId}）· 已失效（{item.lapse === 'stopped' ? '会话暂停' : '等待已离开'}）
+    </p>)}
+    {receipts.map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-approval-receipt={receipt.state}>
+      {receipt.requestId}{receipt.outcome !== null ? ` · ${APPROVAL_OUTCOME_LABEL[receipt.outcome]}` : ''} · {APPROVAL_RECEIPT_LABEL[receipt.state]}{receipt.code !== null ? `（${receipt.code}）` : ''}
+    </p>)}
+    {warning !== null ? <p className="control-note" role="status" data-approval-warning={warning}>部分回执或失效记录格式异常（{warning}），有效等待项已保留。</p> : null}
     {note !== '' ? <p className="approval-note" role="status">{note}</p> : null}
   </section>
 }
@@ -73,6 +101,14 @@ export function ClarificationsSection({ clarifications, onAnswer }: {
   const [drafts, setDrafts] = useState<Record<string, { readonly selected: readonly string[]; readonly custom: string; readonly customOpen: boolean }>>({})
   const [busyId, setBusyId] = useState<string | null>(null)
   const [notes, setNotes] = useState<Record<string, string>>({})
+  if (clarifications.state === 'unavailable') {
+    return <section className="clarifications-section" aria-label="等待澄清" data-clarifications-state="unavailable">
+      <strong>等待澄清</strong>
+      <p className="control-note" role="status">
+        澄清读取不可用（{clarifications.code ?? 'clarifications-unavailable'}）——不据此断言没有待回答的问题。
+      </p>
+    </section>
+  }
   if (clarifications.state !== 'read'
     || (clarifications.pending.length === 0 && clarifications.deferred.length === 0 && clarifications.receipts.length === 0)) {
     return null
@@ -184,12 +220,21 @@ export function ClarificationsSection({ clarifications, onAnswer }: {
         {cardNote !== undefined && cardNote !== '' ? <p className="control-note" role="status">{cardNote}</p> : null}
       </div>
     })}
+    {clarifications.pending.length === 0 && clarifications.deferred.length > 0 ? <strong>暂缓的澄清（{clarifications.deferred.length}）</strong> : null}
     {clarifications.deferred.map((item) => <p className="control-note" key={`deferred:${item.requestId}`} data-clarification-deferred={item.reason}>
       {item.questions[0]?.question ?? item.requestId} · {item.reason === 'stopped' ? '待继续' : '已中止'}
     </p>)}
-    {clarifications.receipts.map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-clarification-receipt={receipt.state}>
+    {clarifications.receipts.filter((r) => r.state === 'unknown' || r.state === 'aborted').map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-clarification-receipt={receipt.state}>
       {receipt.requestId} · {CLARIFICATION_RECEIPT_LABEL[receipt.state]}
     </p>)}
+    {clarifications.receipts.some((r) => r.state === 'accepted' || r.state === 'effective')
+      ? <details className="clarification-receipts-fold" data-clarification-receipts-fold="true">
+        <summary>已确认的澄清回执（{clarifications.receipts.filter((r) => r.state === 'accepted' || r.state === 'effective').length}）</summary>
+        {clarifications.receipts.filter((r) => r.state === 'accepted' || r.state === 'effective').map((receipt) => <p className="control-note" key={`receipt:${receipt.requestId}`} data-clarification-receipt={receipt.state}>
+          {receipt.requestId} · {CLARIFICATION_RECEIPT_LABEL[receipt.state]}
+        </p>)}
+      </details>
+      : null}
   </section>
 }
 
@@ -199,6 +244,15 @@ export function ModelQueueCard({ queue, onVerify }: {
   readonly queue: DesktopModelQueue
   readonly onVerify?: () => void
 }): ReactNode {
+  if (queue.state === 'unavailable') {
+    return <section className="model-queue-card" aria-label="模型排队" data-queue-verdict="unavailable">
+      <strong>模型排队状态不可用</strong>
+      <p className="queue-reason">读取失败（{queue.reason ?? 'model-queue-unavailable'}）——不据此断言没有排队或重试。</p>
+      {onVerify !== undefined
+        ? <button type="button" className="text-button" aria-label="核对排队状态" onClick={() => onVerify()}>核对</button>
+        : null}
+    </section>
+  }
   if (queue.state !== 'read' || queue.verdict === 'idle') return null
   const label = { waiting: '等待模型就绪', retrying: '正在重试', ready: '模型已就绪', unknown: '排队状态未核验' }[queue.verdict as 'waiting' | 'retrying' | 'ready' | 'unknown']
   return <section className="model-queue-card" aria-label="模型排队" data-queue-verdict={queue.verdict}>
@@ -235,7 +289,18 @@ function controlItemNote(result: SessionControlResult, kind: 'edit' | 'remove'):
  *  handler is wired — never a dead control. */
 export function ControlItemList({ label, items, onEdit, onRemove }: {
   readonly label: string
-  readonly items: readonly { readonly id: string, readonly text: string, readonly badge: string, readonly editable: boolean, readonly lockNote?: string }[]
+  readonly items: readonly {
+    readonly id: string
+    readonly text: string
+    readonly badge: string
+    /** Editing needs the FULL text. A truncated preview must never be written back. */
+    readonly editable: boolean
+    /** Removal only needs the item's identity, so it is its own permission: a truncated row is
+     *  not editable but must still be removable while the queue still holds it. Conflating the
+     *  two is what left "请删除后重发" pointing at a disabled button. */
+    readonly removable: boolean
+    readonly lockNote?: string
+  }[]
   readonly onEdit?: (itemId: string, text: string) => Promise<SessionControlResult>
   readonly onRemove?: (itemId: string) => Promise<SessionControlResult>
 }): ReactNode {
@@ -272,11 +337,11 @@ export function ControlItemList({ label, items, onEdit, onRemove }: {
             ? <button type="button" className="text-button" aria-label={`编辑项 ${item.text}`}
               onClick={() => { setEditingId(item.id); setDraft(item.text) }}>编辑</button>
             : null}
-          {item.editable && onRemove !== undefined
+          {item.removable && onRemove !== undefined
             ? <button type="button" className="text-button" aria-label={`移除项 ${item.text}`}
               onClick={() => remove(item.id)}>移除</button>
             : null}
-          {!item.editable && item.lockNote !== undefined
+          {item.lockNote !== undefined
             ? <small className="control-item-lock">{item.lockNote}</small>
             : null}
         </>}

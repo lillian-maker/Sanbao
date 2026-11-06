@@ -1330,13 +1330,21 @@ export interface SessionChannelStatus {
   /** Ticket 008 (US-028): the still-pending occurrences straight from the authoritative queue
    *  snapshot — never derived from local echoes. `position` mirrors the base's placement. */
   readonly queue: {
-    readonly state: 'read' | 'unavailable'
+    /** `no-session` is a real fact (nothing was ever sent for this matter) and must not be
+     *  rendered as a failed snapshot; `unavailable` means the snapshot could not be read and
+     *  carries its own `reason`. */
+    readonly state: 'read' | 'no-session' | 'unavailable'
     readonly occurrences: readonly {
       readonly queueItemId: string
       readonly position: 'queued' | 'steering' | 'context'
       readonly requestId: string | null
       readonly preview: string
+      /** The producer's own truncation fact. Absent on older payloads: the consumer must treat
+       *  absence as "integrity unknown", never as "complete". */
+      readonly truncated?: boolean
     }[]
+    /** Named cause for a non-read slot. Absent on older payloads. */
+    readonly reason?: string | null
   }
 }
 

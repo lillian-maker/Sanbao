@@ -262,23 +262,25 @@ export interface SessionChannelDeps {
   readonly pending?: PendingInputsStore
 }
 
-/** One queue occurrence as the control baseline reports it (ticket 008 adds the placement and a
- *  bounded text preview — the projection carries only these, never the whole message). */
 interface QueueOccurrence {
   readonly queueItemId: string
   readonly position: 'queued' | 'steering' | 'context'
   readonly requestId?: string
   readonly preview: string
+  /** Produced where the cut happens; a 140-char message and a truncated one look identical. */
+  readonly truncated: boolean
 }
 
 const MAX_QUEUE_PREVIEW = 140
 
-function queuePreview(message: unknown): string {
-  if (!isRecord(message) || !Array.isArray(message.content)) return ''
+function queuePreviewFact(message: unknown): { readonly preview: string, readonly truncated: boolean } {
+  if (!isRecord(message) || !Array.isArray(message.content)) return { preview: '', truncated: false }
   for (const part of message.content) {
-    if (isRecord(part) && part.type === 'text' && typeof part.text === 'string') return part.text.slice(0, MAX_QUEUE_PREVIEW)
+    if (isRecord(part) && part.type === 'text' && typeof part.text === 'string') {
+      return { preview: part.text.slice(0, MAX_QUEUE_PREVIEW), truncated: part.text.length > MAX_QUEUE_PREVIEW }
+    }
   }
-  return ''
+  return { preview: '', truncated: false }
 }
 
 /** Read the authoritative queue snapshot for one session (control stream, bounded window). */
@@ -319,7 +321,7 @@ async function readQueue(deps: SessionChannelDeps, sessionId: string): Promise<{
           queueItemId: item.id,
           position,
           ...(source?.kind === 'user' && typeof source.rpcId === 'string' && source.rpcId !== '' ? { requestId: source.rpcId } : {}),
-          preview: queuePreview(item),
+          ...queuePreviewFact(item),
         })
       }
     }
@@ -331,7 +333,7 @@ async function readQueue(deps: SessionChannelDeps, sessionId: string): Promise<{
         queueItemId: item.id,
         position,
         ...(typeof item.rpcId === 'string' ? { requestId: item.rpcId } : {}),
-        preview: queuePreview(item.message),
+        ...queuePreviewFact(item.message),
       })
     }
   } else {
@@ -598,7 +600,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
           pending: (pendingState?.state === 'read' ? pendingState.items : []).map((item) => ({
             itemId: item.itemId, text: item.text, state: item.state, note: item.note ?? null, editable: item.state === 'pending',
           })),
-          queue: { state: 'unavailable', occurrences: [] },
+          queue: { state: 'no-session', occurrences: [], reason: null },
         }
       }
       const sessionId = binding.bindings[input.matterRef]
@@ -622,7 +624,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
             pending: (pendingState?.state === 'read' ? pendingState.items : []).map((item) => ({
               itemId: item.itemId, text: item.text, state: item.state, note: item.note ?? null, editable: item.state === 'pending',
             })),
-            queue: { state: 'unavailable' as const, occurrences: [] },
+            queue: { state: 'no-session' as const, occurrences: [], reason: null },
           }
         }
         return {
@@ -638,7 +640,7 @@ export function createSessionChannel(callBridge: BridgeCaller, deps: SessionChan
           pending: (pendingState?.state === 'read' ? pendingState.items : []).map((item) => ({
             itemId: item.itemId, text: item.text, state: item.state, note: item.note ?? null, editable: item.state === 'pending',
           })),
-          queue: { state: 'unavailable' as const, occurrences: [] },
+          queue: { state: 'no-session' as const, occurrences: [], reason: null },
         }
       }
       const frames: unknown[] = []

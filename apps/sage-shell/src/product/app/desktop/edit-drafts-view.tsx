@@ -166,6 +166,21 @@ export function EditDraftsSection({ slot, onChanged }: {
             disabled={busy !== null}
             onChange={(event) => setDraftText((previous) => ({ ...previous, [selected.draftId]: event.target.value }))} />
         </label>
+        <div className="edit-draft-actions">
+          <button type="button" className="text-button" aria-label="保存修改稿" disabled={busy !== null}
+            onClick={() => { void save(selected) }}>
+            {busy === `save:${selected.draftId}` ? '保存中…' : '保存修改稿'}
+          </button>
+          <button type="button" className="text-button" aria-label="查看 Diff" disabled={busy !== null}
+            onClick={() => { void showDiff(selected) }}>
+            {busy === `diff:${selected.draftId}` ? '比较中…' : '查看 Diff（按所依据版本）'}
+          </button>
+          <button type="button" className="text-button" aria-label="准备回写" disabled={busy !== null}
+            onClick={() => { void prepare(selected) }}>
+            {busy === `prepare:${selected.draftId}` ? '准备中…' : '准备回写'}
+          </button>
+        </div>
+        <div className="edit-draft-compliance-slot">
         {(() => {
           const curText = draftText[selected.draftId] ?? selected.proposedText
           const scan = scanListingCompliance(curText)
@@ -181,19 +196,6 @@ export function EditDraftsSection({ slot, onChanged }: {
             </div>
             : null
         })()}
-        <div className="edit-draft-actions">
-          <button type="button" className="text-button" aria-label="保存修改稿" disabled={busy !== null}
-            onClick={() => { void save(selected) }}>
-            {busy === `save:${selected.draftId}` ? '保存中…' : '保存修改稿'}
-          </button>
-          <button type="button" className="text-button" aria-label="查看 Diff" disabled={busy !== null}
-            onClick={() => { void showDiff(selected) }}>
-            {busy === `diff:${selected.draftId}` ? '比较中…' : '查看 Diff（按所依据版本）'}
-          </button>
-          <button type="button" className="text-button" aria-label="准备回写" disabled={busy !== null}
-            onClick={() => { void prepare(selected) }}>
-            {busy === `prepare:${selected.draftId}` ? '准备中…' : '准备回写'}
-          </button>
         </div>
       </div>
       : null}

@@ -75,12 +75,15 @@ interface RetryFact {
  *  A1b: recovery is evidence from the retry's OWN run `[turn/start, next turn/start)`. A message
  *  in a later run proves nothing about an earlier retry, and `data.turn`, when both sides carry
  *  it, must agree. */
-function foldWindow(records: readonly SessionPageChainEvent[]): { retries: RetryFact[]; turnOpen: boolean; recovered: boolean } {
+function foldWindow(records: readonly SessionPageChainEvent[]): { retries: RetryFact[]; turnOpen: boolean; recovered: boolean; superseded: boolean } {
   const byId = new Map<string, RetryFact>()
   const order: string[] = []
   const windows = runWindows(records)
   let lastRetrySeq = -1
   let lastRetryTurn: number | null = null
+  // The newest turn anywhere in the window. A retry resolved in an EARLIER turn stops describing
+  // the current state once this moves past it.
+  let latestTurn: number | null = null
   for (const window of windows) {
     for (const event of window.events) {
       if (event.type !== 'llm/retry') continue
@@ -106,6 +109,11 @@ function foldWindow(records: readonly SessionPageChainEvent[]): { retries: Retry
       }
     }
     for (const event of window.events) {
+      if (event.type === 'turn/start') {
+        const data = isRecord(event.data) ? event.data : null
+        const turn = data === null ? null : intOf(data.turn)
+        if (turn !== null && (latestTurn === null || turn > latestTurn)) latestTurn = turn
+      }
       if (event.type !== 'llm/retry-started') continue
       const data = isRecord(event.data) ? event.data : null
       const retryId = data === null ? null : bounded(data.retryId, MAX_ID)
@@ -116,7 +124,7 @@ function foldWindow(records: readonly SessionPageChainEvent[]): { retries: Retry
   const retries = order.slice(-MAX_RETRIES).map((id) => byId.get(id)!)
   const own = windows.find((window) => lastRetrySeq >= window.runSeq
     && window.events.some((event) => event.seq === lastRetrySeq))
-  if (own === undefined) return { retries, turnOpen: false, recovered: false }
+  if (own === undefined) return { retries, turnOpen: false, recovered: false, superseded: false }
   const startSeq = own.events.find((event) => event.type === 'turn/start')?.seq ?? own.runSeq
   const turnOpen = !own.events.some((event) => event.type === 'turn/end' && event.seq > startSeq)
   const recovered = own.events.some((event) => {
@@ -125,7 +133,8 @@ function foldWindow(records: readonly SessionPageChainEvent[]): { retries: Retry
     const turn = data === null ? null : intOf(data.turn)
     return turn === null || lastRetryTurn === null || turn === lastRetryTurn
   })
-  return { retries, turnOpen, recovered }
+  const superseded = latestTurn !== null && lastRetryTurn !== null && latestTurn > lastRetryTurn
+  return { retries, turnOpen, recovered, superseded }
 }
 
 export function createModelQueue(deps: ModelQueueDeps): ModelQueueStore {
@@ -159,6 +168,12 @@ export function createModelQueue(deps: ModelQueueDeps): ModelQueueStore {
       if (retries.length === 0) return idle()
       const last = retries[retries.length - 1]!
       if (last.started && folded.recovered) {
+        // The retry resolved inside its OWN turn. Once a later turn has begun, that resolution is
+        // history, not the current state: reporting `ready` there left a stale "模型已就绪" card
+        // sitting above a turn that never retried. The rows stay readable as history.
+        if (folded.superseded) {
+          return { state: 'read', verdict: 'idle', retries, verifyOnly: false, reason: null, at: null }
+        }
         return { state: 'read', verdict: 'ready', retries, verifyOnly: false, reason: null, at: null }
       }
       if (last.started && folded.turnOpen) {

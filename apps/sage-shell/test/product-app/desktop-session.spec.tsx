@@ -881,9 +881,10 @@ describe('default desktop session submission lifecycle', () => {
       ...payload,
       sessionChannel: {
         ...payload.sessionChannel,
-        queue: { state: 'read', occurrences: [
-          { queueItemId: 'queue:1', position: 'queued', requestId: null, preview: '排队消息' },
-          { queueItemId: 'queue:2', position: 'steering', requestId: null, preview: '插队消息' },
+        // A modern payload states truncation itself; the renderer must not infer it.
+        queue: { state: 'read', reason: null, occurrences: [
+          { queueItemId: 'queue:1', position: 'queued', requestId: null, preview: '排队消息', truncated: false },
+          { queueItemId: 'queue:2', position: 'steering', requestId: null, preview: '插队消息', truncated: false },
         ] },
       },
     })
@@ -894,10 +895,64 @@ describe('default desktop session submission lifecycle', () => {
     expect(first.container.querySelector('button[aria-label="编辑项 排队消息"]')).not.toBeNull()
     const unavailableQueue = classifyDesktopState({
       ...payload,
-      sessionChannel: { ...payload.sessionChannel, queue: { state: 'unavailable', occurrences: [] } },
+      sessionChannel: {
+        ...payload.sessionChannel,
+        queue: { state: 'unavailable', occurrences: [], reason: 'bridge-stream-closed' },
+      },
     })
     const second = await mount(async () => unavailableQueue)
-    expect(second.container.textContent).toContain('队列快照不可用——以服务恢复后为准。')
+    expect(second.container.textContent).toContain('队列快照不可用（bridge-stream-closed）')
+    expect(second.container.textContent).toContain('不据此断言没有排队项')
+  })
+
+  it('keeps a truncated queue row removable while editing stays locked (ADR-0437 D3)', async () => {
+    // The old renderer guessed truncation from `preview.length >= 140`, which mis-handled a
+    // message of exactly 140 characters AND left the "请删除后重发" advice pointing at a
+    // disabled button, because edit and remove shared one `editable` flag.
+    const payload = desktopSessionPayload()
+    const withTruncated = classifyDesktopState({
+      ...payload,
+      sessionChannel: {
+        ...payload.sessionChannel,
+        queue: { state: 'read', reason: null, occurrences: [
+          { queueItemId: 'queue:t', position: 'queued', requestId: null, preview: 'x'.repeat(140), truncated: true },
+          { queueItemId: 'queue:e', position: 'queued', requestId: null, preview: 'y'.repeat(140), truncated: false },
+        ] },
+      },
+    })
+    const { container } = await mount(async () => withTruncated)
+    expect(container.querySelector('button[aria-label="编辑项 ' + 'x'.repeat(140) + '"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="移除项 ' + 'x'.repeat(140) + '"]')).not.toBeNull()
+    // Exactly 140 characters is NOT truncated when the producer says so.
+    expect(container.querySelector('button[aria-label="编辑项 ' + 'y'.repeat(140) + '"]')).not.toBeNull()
+  })
+
+  it('treats a legacy queue payload without `truncated` as unknown integrity, not as complete (ADR-0437 D3)', async () => {
+    // Compat rule: absence is not "complete". Editing off, removal still available, row kept.
+    const payload = desktopSessionPayload()
+    const legacy = classifyDesktopState({
+      ...payload,
+      sessionChannel: {
+        ...payload.sessionChannel,
+        queue: { state: 'read', occurrences: [
+          { queueItemId: 'queue:legacy', position: 'queued', requestId: null, preview: '旧版载荷' },
+        ] },
+      },
+    })
+    const { container } = await mount(async () => legacy)
+    expect(container.querySelector('button[aria-label="编辑项 旧版载荷"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="移除项 旧版载荷"]')).not.toBeNull()
+    expect(container.textContent).toContain('无法确认文本是否完整')
+  })
+
+  it('does not claim a failed queue snapshot for a matter that was never sent (ADR-0437 D2)', async () => {
+    const payload = desktopSessionPayload()
+    const neverSent = classifyDesktopState({
+      ...payload,
+      sessionChannel: { ...payload.sessionChannel, state: 'no-session', sessionId: null, queue: { state: 'no-session', occurrences: [], reason: null } },
+    })
+    const { container } = await mount(async () => neverSent)
+    expect(container.textContent).not.toContain('队列快照不可用')
   })
 
   it('lists terminals, pages the read-only output by the exact body, and names each gap (ADR-0314 M03)', async () => {
@@ -1530,5 +1585,86 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     await click(control(interruptedContainer, '继续会话'))
     expect(interruptedContainer.textContent).toContain('继续生成后三段')
     expect(interruptedContainer.textContent).toContain('已继续完成剩余内容')
+  })
+  it('carries approval lapsed and receipts through classifyDesktopState, moves completed receipts out of .session-pending, and surfaces partial receipt warnings without dropping valid pending cards (Contract §5 A3-A4, §8.1)', async () => {
+    const payload = desktopSessionPayload()
+    // 1. Legacy payload without lapsed/receipts stays valid
+    const legacy = classifyDesktopState({
+      ...payload,
+      sessionApprovals: {
+        state: 'read', code: null,
+        pending: [{ requestId: 'approval:legacy', toolName: 'run_shell', reason: '旧载荷', withdrawable: false }],
+      },
+    })
+    const mLegacy = await mount(async () => legacy)
+    expect(mLegacy.container.querySelector('.session-pending .approvals-section')?.textContent).toContain('run_shell')
+
+    // 2. Malformed receipts/lapsed alongside valid pending card keeps pending card and shows partial warning
+    const malformed = classifyDesktopState({
+      ...payload,
+      sessionApprovals: {
+        state: 'read', code: null,
+        pending: [{ requestId: 'approval:live', toolName: 'write_file', reason: '写入配置', withdrawable: true }],
+        lapsed: [{ requestId: 'bad' }],
+        receipts: 'not-an-array',
+      },
+    })
+    const mMalformed = await mount(async () => malformed)
+    const pendingBox = mMalformed.container.querySelector('.session-pending .approvals-section')
+    expect(pendingBox?.textContent).toContain('write_file')
+    expect(pendingBox?.querySelector('[data-approval-warning]')?.textContent).toContain('部分回执或失效记录格式异常')
+
+    // 3. Once pending is empty and only receipts/lapsed remain, the card moves out of .session-pending into .conversation as read-only (no decision buttons)
+    const settled = classifyDesktopState({
+      ...payload,
+      sessionApprovals: {
+        state: 'read', code: null,
+        pending: [],
+        lapsed: [{ requestId: 'approval:l1', toolName: 'rm_file', reason: null, withdrawable: false, lapse: 'stopped' }],
+        receipts: [
+          { requestId: 'approval:r1', state: 'accepted', outcome: 'allowed-once', submittedAt: '2026-11-06T00:00:00Z', code: null, verifyOnly: false },
+          { requestId: 'approval:r2', state: 'effective', outcome: 'rejected', submittedAt: '2026-11-06T00:00:01Z', code: null, verifyOnly: false },
+        ],
+      },
+    })
+    const mSettled = await mount(async () => settled)
+    expect(mSettled.container.querySelector('.session-pending .approvals-section')).toBeNull()
+    const historyBox = mSettled.container.querySelector('.conversation .approvals-section')
+    expect(historyBox).not.toBeNull()
+    expect(historyBox?.textContent).toContain('外部授权记录')
+    expect(historyBox?.textContent).toContain('已提交（等待服务生效证据，不等于已生效）')
+    expect(historyBox?.textContent).toContain('已生效')
+    expect(historyBox?.textContent).toContain('已失效（会话暂停）')
+    expect(historyBox?.querySelector('button')).toBeNull()
+  })
+
+  it('renders a heading for deferred-only clarifications and folds confirmed receipts while keeping unknown/aborted receipts open (Contract §5 B)', async () => {
+    const payload = desktopSessionPayload()
+    const state = classifyDesktopState({
+      ...payload,
+      sessionClarifications: {
+        state: 'read', code: null,
+        pending: [],
+        deferred: [{
+          requestId: 'clar:def',
+          questions: [{ questionId: 'q1', question: '恢复后请确认部署目录', header: null, detail: null, options: [{ label: '默认', description: null }], multiSelect: false, intentKind: null, approveLabel: null }],
+          run: null, raisedAt: '2026-11-06T00:00:00Z', reason: 'stopped',
+        }],
+        receipts: [
+          { requestId: 'clar:ok', state: 'effective', submittedAt: '2026-11-06T00:00:01Z', code: null, verifyOnly: false },
+          { requestId: 'clar:unk', state: 'unknown', submittedAt: '2026-11-06T00:00:02Z', code: null, verifyOnly: true },
+        ],
+      },
+    })
+    const { container } = await mount(async () => state)
+    const section = container.querySelector('.clarifications-section')
+    expect(section?.textContent).toContain('暂缓的澄清（1）')
+    const fold = section?.querySelector('details[data-clarification-receipts-fold="true"]') as HTMLDetailsElement | null
+    expect(fold).not.toBeNull()
+    expect(fold?.open).toBe(false)
+    expect(fold?.textContent).toContain('clar:ok · 已生效')
+    // Unknown receipt stays outside the fold so it is immediately visible
+    const topUnknown = section?.querySelector(':scope > [data-clarification-receipt="unknown"]')
+    expect(topUnknown?.textContent).toContain('clar:unk · 结果未知')
   })
 })

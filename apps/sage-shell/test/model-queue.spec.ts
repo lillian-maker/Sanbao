@@ -130,6 +130,36 @@ describe('the model-queue store (ticket 042)', () => {
     expect(read.retries[0]).toMatchObject({ retryId: 'r-early', turn: 1, started: true })
   })
 
+  it('does not let a recovered previous turn keep reporting ready into the next turn (ADR-0437 D5)', async () => {
+    // Measured gap: `recovered` was computed by scanning the whole run window, so turn 2's
+    // recovery message kept the verdict at `ready` for as long as that message stayed in the
+    // page — including while turn 3 was already running with no retry of its own.
+    const h = await harness()
+    h.pageResponses.push(page(
+      event(1, 'turn/start', { turn: 2 }),
+      event(2, 'llm/retry', retry({ retryId: 'r-2', turn: 2 })),
+      event(3, 'llm/retry-started', { retryId: 'r-2', turn: 2, step: 1, retry: 1 }),
+      event(4, 'assistant/message', { turn: 2, message: { content: [{ type: 'text', text: 'recovered' }] } }),
+      event(5, 'turn/end', { turn: 2, reason: { kind: 'completed' } }),
+    ))
+    expect(await h.store.read({ matterRef: 'matter:1' })).toMatchObject({ verdict: 'ready' })
+
+    // Turn 3 begins in the same run window: no retry of its own.
+    h.pageResponses.push(page(
+      event(1, 'turn/start', { turn: 2 }),
+      event(2, 'llm/retry', retry({ retryId: 'r-2', turn: 2 })),
+      event(3, 'llm/retry-started', { retryId: 'r-2', turn: 2, step: 1, retry: 1 }),
+      event(4, 'assistant/message', { turn: 2, message: { content: [{ type: 'text', text: 'recovered' }] } }),
+      event(5, 'turn/end', { turn: 2, reason: { kind: 'completed' } }),
+      event(6, 'turn/start', { turn: 3 }),
+    ))
+    const nextTurn = await h.store.read({ matterRef: 'matter:1' })
+    expect(nextTurn.verdict).not.toBe('ready')
+    expect(nextTurn.verdict).toBe('idle')
+    // The earlier turn's retry row is still readable history — it is not discarded.
+    expect(nextTurn.retries.map((row) => row.retryId)).toContain('r-2')
+  })
+
   it('skips malformed retry rows and keeps a refusal a named unavailable', async () => {
     const h = await harness()
     h.pageResponses.push(page(

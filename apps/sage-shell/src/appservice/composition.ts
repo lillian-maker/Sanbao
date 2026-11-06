@@ -798,7 +798,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           reply: { text: null, endKind: null, failed: false, actions: [] },
           transcript: [], reconciled: false, streamBroken: false, code: null, records: 0, unapplied: 0,
           paused: false, pending: [],
-          queue: { state: 'unavailable' as const, occurrences: [] },
+          queue: { state: 'unavailable' as const, occurrences: [], reason: 'session-channel-unavailable' },
         })),
       ])
       const rawReadout = options.readout?.({ lastCommand }) ?? fallbackReadout

@@ -277,7 +277,7 @@ export function createSideChats(deps: SideChatsDeps): SideChats {
       records: fold.records,
       unapplied: fold.unapplied,
       paused: false,
-      queue: { state: 'unavailable' as const, occurrences: [] },
+      queue: { state: 'unavailable' as const, occurrences: [], reason: 'side-chat-queue-unavailable' },
       pending: [],
     }
   }

@@ -2001,3 +2001,24 @@
 - **根因类**：P-02（仪器假绿）的选择器与判据双重过宽分支：逗号选择器把「打开菜单的触发器/容器」与「菜单内的目标项」混成一个查找，且页面走查只断言「页面有字」而不校核该页面独有的语义锚点。
 - **已落地机制**：`gate:sage-shell-quality` 运行 `script:apps/sage-shell/test/all-pages-sweep.spec.ts` 与 `script:apps/sage-shell/test/support/all-pages-sweep-probe.mjs`，将账号与设置点击目标收窄为单选择器 `[aria-label="账号与设置页"]`，从设置页返回时支持 `[aria-label="返回应用"]`，并为 11 个页面逐一绑定页面特有文本锚点（`anchorFound === true`）及 `badPages = []`、`emptyPages = []` 硬断言。
 - **下一版默认动作**：多步 UI 走查禁止在同一个 `querySelector` 里用逗号混写前置容器与目标按钮；每个被走查页面都必须断言至少一个仅在该页面出现的正文锚点，不能用 `innerText.length > 0` 代替页面到达证明。
+
+## P-79 · 几何判据混用两套坐标原点，而仪器只在零几何下取样
+
+- **症状**：ADR-0436 把会话页自动跟随写成 `end.offsetTop - node.scrollTop - node.clientHeight`。
+  `offsetTop` 相对最近的**定位祖先**，`scrollTop` 相对**滚动容器**，两个原点不同。
+  真实窗口下这会产生一个等于祖先链高度的恒定偏差：长转录时判据恒为假，跟随静默失效。
+  这套代码通过了 `pnpm run gate`、通过了当时全部会话页 spec，因为**jsdom 里每个几何值都是 0**，
+  任何坐标混算在 0 上恒等成立。
+- **根因类**：P-02（仪器假绿）。判据本身写在一个只有真机能取到非零读数的面上，
+  但唯一的仪器在那个面上取样不到。与 P-78 同类但更深一层：P-78 是选择器过宽，
+  这条是**被测坐标系的物理性质在测试环境里不存在**。
+- **已落地机制**：跟随判据抽成纯函数模块，由
+  `script:apps/sage-shell/test/product-app/desktop-session-scroll-policy.spec.ts`
+  用**显式非零**的 rect 值钉住（混用原点会算成 `240 + 祖先偏移`，用例直接变红），
+  并由 `gate:sage-shell-quality` 纳入定向跑批。同批另钉一条「内容增长后重算跟随意图」的用例：
+  大段输出把距离推到 2000px 时，捕获的意图仍然要求跟随。
+  真实窗口读数见 [布局修复 Note](notes/implemented/surface/2026-11-06-session-layout-and-card-lifecycle.md)。
+- **下一版默认动作**：凡是判据依赖 `offsetTop` / `offsetParent` / `scrollTop` / `clientHeight` 的
+  相对关系，先问「这几个值是否来自同一个参考系」。做不到同参考系就改用一次
+  `getBoundingClientRect()` 同时取样。并且——若该判据在 jsdom 里恒为 0，
+  **单测通过不构成证据**；必须补一条显式 stub 非零几何的用例，或明确标注「仅真机验证」。

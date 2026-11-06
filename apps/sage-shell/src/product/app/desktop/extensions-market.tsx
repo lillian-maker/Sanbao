@@ -373,7 +373,15 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           onClick={() => setRefreshNote('刷新尚未接通；市场服务可用后会自动更新。')}>刷新市场</button>
         <input aria-label="搜索市场" placeholder="搜索名称/说明/标签" value={query}
           onChange={(event) => setQuery(event.target.value)} />
-        {q !== '' ? <button type="button" className="text-button" aria-label="清空市场搜索" onClick={() => setQuery('')}>清空搜索</button> : null}
+        {/* ADR-0437 D7: the clear control keeps its slot so the toolbar height never changes on
+            the first keystroke; a hidden button is not tabbable, so this adds no dead stop. */}
+        <span className="market-search-slot">
+          <button type="button" className="text-button" aria-label="清空市场搜索"
+            data-hidden={q === '' ? 'true' : 'false'}
+            tabIndex={q === '' ? -1 : 0}
+            aria-hidden={q === '' ? true : undefined}
+            onClick={() => setQuery('')}>清空搜索</button>
+        </span>
         <button type="button" className="market-back" aria-label="已安装" onClick={onBack}>已安装</button>
         <button type="button" className="market-add" aria-label={`添加${kind}`}
           onClick={() => {

@@ -114,9 +114,23 @@ export interface DesktopApprovalCard {
   readonly reason: string | null
   readonly withdrawable: boolean
 }
+export interface DesktopApprovalLapsed extends DesktopApprovalCard {
+  readonly lapse: 'stopped' | 'gone'
+}
+export interface DesktopApprovalReceipt {
+  readonly requestId: string
+  readonly state: 'accepted' | 'effective' | 'lapsed' | 'unknown'
+  readonly outcome: 'allowed-once' | 'rejected' | 'withdrawn' | null
+  readonly submittedAt: string
+  readonly code: string | null
+  readonly verifyOnly: boolean
+}
 export interface DesktopApprovals {
   readonly state: 'read' | 'no-session' | 'unavailable'
   readonly pending: readonly DesktopApprovalCard[]
+  readonly lapsed?: readonly DesktopApprovalLapsed[]
+  readonly receipts?: readonly DesktopApprovalReceipt[]
+  readonly partialWarning?: string | null
   readonly code: string | null
 }
 export interface DesktopClarificationQuestion {
@@ -207,12 +221,19 @@ export interface DesktopQueueOccurrence {
   readonly queueItemId: string
   readonly position: 'queued' | 'steering' | 'context'
   readonly preview: string
+  /** The producer's truncation fact. `null` means the payload predates the field: integrity is
+   *  UNKNOWN, which must disable editing rather than be read as "complete". */
+  readonly truncated: boolean | null
 }
 /** The queue slot keeps its own readability fact: an unavailable snapshot never renders as
  *  "no queued items" (ADR-0313 review). */
 export interface DesktopQueue {
-  readonly state: 'read' | 'unavailable'
+  /** `no-session` is the real "nothing was ever sent for this matter" fact; it is not a failed
+   *  read and must not be rendered as one. */
+  readonly state: 'read' | 'no-session' | 'unavailable'
   readonly occurrences: readonly DesktopQueueOccurrence[]
+  /** Named cause for a non-read slot. `null` when the payload did not carry one. */
+  readonly reason: string | null
 }
 export interface DesktopTerminalSession {
   readonly terminalId: string
@@ -359,7 +380,31 @@ function parseApprovals(input: unknown): DesktopApprovals | null {
       reason: typeof card.reason === 'string' ? card.reason : null, withdrawable: card.withdrawable,
     })
   }
-  return { state: input.state, pending, code: typeof input.code === 'string' ? input.code : null }
+  const lapsed: DesktopApprovalLapsed[] = []
+  const receipts: DesktopApprovalReceipt[] = []
+  const warnings: string[] = []
+  if (input.lapsed !== undefined) {
+    if (!Array.isArray(input.lapsed)) warnings.push('lapsed-malformed')
+    else for (const item of input.lapsed) {
+      if (!isRecord(item) || !reference(item.requestId) || !reference(item.toolName)
+        || (item.reason !== null && item.reason !== undefined && typeof item.reason !== 'string')
+        || typeof item.withdrawable !== 'boolean'
+        || (item.lapse !== 'stopped' && item.lapse !== 'gone')) warnings.push('lapsed-item-malformed')
+      else lapsed.push({ requestId: item.requestId, toolName: item.toolName, reason: typeof item.reason === 'string' ? item.reason : null, withdrawable: item.withdrawable, lapse: item.lapse })
+    }
+  }
+  if (input.receipts !== undefined) {
+    if (!Array.isArray(input.receipts)) warnings.push('receipts-malformed')
+    else for (const item of input.receipts) {
+      if (!isRecord(item) || !reference(item.requestId) || typeof item.submittedAt !== 'string'
+        || (item.state !== 'accepted' && item.state !== 'effective' && item.state !== 'lapsed' && item.state !== 'unknown')
+        || (item.outcome !== null && item.outcome !== undefined && item.outcome !== 'allowed-once' && item.outcome !== 'rejected' && item.outcome !== 'withdrawn')
+        || (item.code !== null && item.code !== undefined && typeof item.code !== 'string')
+        || typeof item.verifyOnly !== 'boolean') warnings.push('receipt-item-malformed')
+      else receipts.push({ requestId: item.requestId, state: item.state, outcome: typeof item.outcome === 'string' ? item.outcome : null, submittedAt: item.submittedAt, code: typeof item.code === 'string' ? item.code : null, verifyOnly: item.verifyOnly })
+    }
+  }
+  return { state: input.state, pending, lapsed, receipts, partialWarning: warnings.length > 0 ? warnings.join(',') : null, code: typeof input.code === 'string' ? input.code : null }
 }
 
 function parseClarificationCard(card: unknown): DesktopClarificationCard | null {
@@ -495,16 +540,31 @@ function parsePending(input: unknown): readonly DesktopPendingItem[] {
 }
 
 function parseQueue(input: unknown): DesktopQueue | null {
-  if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
+  if (!isRecord(input)
+    || (input.state !== 'read' && input.state !== 'no-session' && input.state !== 'unavailable')) return null
   if (!Array.isArray(input.occurrences)) return null
+  if (input.reason !== null && input.reason !== undefined && typeof input.reason !== 'string') return null
   const occurrences: DesktopQueueOccurrence[] = []
   for (const occurrence of input.occurrences) {
     if (!isRecord(occurrence) || !reference(occurrence.queueItemId)
       || (occurrence.position !== 'queued' && occurrence.position !== 'steering' && occurrence.position !== 'context')
       || typeof occurrence.preview !== 'string') continue
-    occurrences.push({ queueItemId: occurrence.queueItemId, position: occurrence.position, preview: occurrence.preview })
+    // Compat: an older payload has no `truncated`. A malformed value is not "complete" either —
+    // both degrade to null (unknown integrity), which disables editing but never drops the row
+    // and never blocks removal.
+    const truncated = typeof occurrence.truncated === 'boolean' ? occurrence.truncated : null
+    occurrences.push({
+      queueItemId: occurrence.queueItemId,
+      position: occurrence.position,
+      preview: occurrence.preview,
+      truncated,
+    })
   }
-  return { state: input.state, occurrences }
+  return {
+    state: input.state,
+    occurrences,
+    reason: typeof input.reason === 'string' ? input.reason : null,
+  }
 }
 
 function parseTerminal(input: unknown): DesktopTerminal | null {
@@ -689,7 +749,7 @@ export function parseDesktopSession(input: unknown, matterList: DesktopMatterLis
     plans: parsePlans(input.plans),
     pending: parsePending(channel.pending),
     // A malformed queue slot degrades to unavailable — absence must not read as "empty queue".
-    queue: parseQueue(channel.queue) ?? { state: 'unavailable', occurrences: [] },
+    queue: parseQueue(channel.queue) ?? { state: 'unavailable', occurrences: [], reason: null },
     terminal: parseTerminal(input.terminal),
     toolResults: parseToolResults(input.toolResults),
     sideChats: parseSideChats(input.sideChats),
