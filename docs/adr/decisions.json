@@ -15881,6 +15881,88 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0434",
+      "title": "ADR-0434 · 候选包对话验证作为独立可重跑入口",
+      "status": "accepted（2026-11-06）",
+      "date": "2026-11-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "新增 packaging-sage/scripts/verify-candidate.mjs 作为候选包对话验证的独立入口，不并入 accept-dmg.mjs；默认阶段不含供应商调用，real-turn 需显式指定。",
+          "constraints": [
+            "installation acceptance stays runnable without a credential",
+            "default phases produce no provider call",
+            "one exit code does not cover both installation and conversation evidence"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "把三条防假绿判定实现为纯函数并配单测：isNewTurnEnd 比较 lastTurnEndEdge 变化，newTranscriptRows 按 role+text 多重集做差，shouldClickSend 只看按钮可点与草稿存在。",
+          "constraints": [
+            "stale idle channel is not a new turn",
+            "transcript diff survives a non-append-only restore",
+            "composer informational note is not a click gate",
+            "each judgment has a case that goes red if it regresses to the naive form"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "真实密钥只从 $SAGE_VERIFY_KEY 环境变量读取，只键入产品凭据输入框，运行结束对证据目录与 tmp 做落盘扫描，命中即失败。",
+          "constraints": [
+            "secret never accepted from argv",
+            "secret never written by this script",
+            "evidence and tmp are scanned after the run",
+            "a hit fails the run instead of only logging"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "候选包只接受 packaging-sage/staging 或 release 下的文件，证据目录必须是 staging 的严格后代且运行前不存在，包内 source.commit 必须等于 --expect-source-commit。",
+          "constraints": [
+            "candidate outside owned roots is refused",
+            "evidence directory must not pre-exist",
+            "source.commit mismatch fails the run"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0435",
+      "title": "ADR-0435 · 失败后重发时把新 revision 绑定回活动上下文",
+      "status": "accepted（2026-11-06）",
+      "date": "2026-11-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "SessionPrepareResult 的 prepared 变体携带 revisionId，writeRunRevision 返回实际写入的 revision id，调用方据此才能把活动上下文绑到正确的修订。",
+          "constraints": [
+            "prepared names the written revision id",
+            "a caller can rebind without re-reading the store",
+            "not-needed and refused keep their existing shapes"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "在 app-service 构造 prepare runner 处，prepared 且快照 revision 不同时用 activeMatterContext.replace 以七字段 CAS 重绑 revision；重绑失配不吞掉，交由紧接的准入步骤报出真实原因。",
+          "constraints": [
+            "rebind is CAS-guarded on all seven expected fields",
+            "a lost race leaves the binding untouched and the send fails closed",
+            "rebind refusal is not rewritten into a different code",
+            "matter, workspace and actor scope are never changed by the rebind"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "不放宽 stale 判据、不在读通道加重试、不改写 prepare 失败码；修复靠让上下文跟着写盘走，而不是把症状藏起来。",
+          "constraints": [
+            "app-service revision check stays strict",
+            "projection read has no new retry path",
+            "prepare failure codes are unchanged"
+          ]
+        }
+      ]
     }
   ]
 }

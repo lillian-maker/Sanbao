@@ -15,13 +15,13 @@ import { nodeCommand } from '../lib/real-node.mjs'
 
 const repoRoot = join(dirname(new URL(import.meta.url).pathname), '..', '..')
 
-test('filesystem packaging test manifest covers exactly sixteen layered entrypoints', () => {
+test('filesystem packaging test manifest covers exactly seventeen layered entrypoints', () => {
   const result = checkSagePackagingContractManifest(repoRoot)
   assert.equal(result.status, 'pass', result.violations.join('\n'))
-  assert.equal(result.expected, 16)
-  assert.equal(result.discovered, 16)
+  assert.equal(result.expected, SAGE_PACKAGING_EXPECTED_TEST_COUNT)
+  assert.equal(result.discovered, SAGE_PACKAGING_EXPECTED_TEST_COUNT)
   assert.deepEqual(inspectSagePackagingTestManifest(repoRoot).layers, {
-    pure: 11,
+    pure: 12,
     platform: 4,
     input: 1,
     live: 0,
@@ -44,7 +44,11 @@ test('a filesystem test added without registration fails closed', () => {
     const unregistered = join(temporary, 'packaging-sage', 'tests', 'unregistered-test.mjs')
     writeFileSync(unregistered, '')
     const inspection = inspectSagePackagingTestManifest(temporary)
-    assert.ok(inspection.issues.includes('discovered-count: expected 16, got 17'))
+    // Derived from the manifest so registering a legitimate entry cannot leave this case
+    // asserting a count that no longer exists. The unregistered file is the +1.
+    assert.ok(inspection.issues.includes(
+      `discovered-count: expected ${SAGE_PACKAGING_EXPECTED_TEST_COUNT}, got ${SAGE_PACKAGING_EXPECTED_TEST_COUNT + 1}`,
+    ))
     assert.ok(inspection.issues.includes('unregistered-test: packaging-sage/tests/unregistered-test.mjs'))
   } finally {
     rmSync(temporary, { recursive: true, force: true })
@@ -90,9 +94,10 @@ test('quick runner lists only pure tests and never selects input, platform or li
   assert.equal(result.status, 0, result.stderr)
   const report = JSON.parse(result.stdout)
   assert.equal(report.registered, SAGE_PACKAGING_EXPECTED_TEST_COUNT)
-  assert.deepEqual(report.layers, { pure: 11, platform: 4, input: 1, live: 0 })
+  assert.deepEqual(report.layers, { pure: 12, platform: 4, input: 1, live: 0 })
   assert.deepEqual(report.selected, [
     'packaging-sage/scripts/accept-dmg.test.mjs',
+    'packaging-sage/scripts/verify-candidate.test.mjs',
     'packaging-sage/tests/dmg-contract-test.mjs',
     'packaging-sage/tests/input-lock-contract-test.mjs',
     'packaging-sage/tests/local-signing-recovery-test.mjs',

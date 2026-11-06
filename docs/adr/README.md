@@ -514,6 +514,8 @@
 # ADR-NNNN · 标题
 
 - 状态：proposed | accepted | rejected | superseded by ADR-XXXX
+| ADR-0434 | 候选包对话验证作为独立可重跑入口。D1 新增 `packaging-sage/scripts/verify-candidate.mjs`（`pnpm run verify:candidate`），不并入 `accept-dmg.mjs`，默认阶段不含供应商调用。D2 三条防假绿判定实现为纯函数并配单测：`isNewTurnEnd` 比较 `lastTurnEndEdge` 变化、`newTranscriptRows` 按 `role+text` 多重集做差、`shouldClickSend` 只看按钮可点与草稿存在。D3 真实密钥只从 `$SAGE_VERIFY_KEY` 读取、只键入产品输入框，运行后对证据目录与 `tmp/` 扫描，命中即失败。D4 候选包只接受 `staging`/`release` 下文件，证据目录须为 `staging` 严格后代且运行前不存在，包内 `source.commit` 必须匹配。 | accepted（2026-11-06） | [Note](../notes/implemented/packaging/2026-11-06-candidate-conversation-verification-entry.md) |
+| ADR-0435 | 失败后重发时把新 revision 绑定回活动上下文。D1 `SessionPrepareResult.prepared` 携带 `revisionId`，`writeRunRevision` 返回实际写入的修订。D2 在 `app-service.ts` 构造 prepare runner 处，`prepared` 且快照 revision 不同时用 `activeMatterContext.replace` 以七字段 CAS 重绑；重绑失配不吞掉，交由紧接的准入步骤报出真实原因。D3 不放宽 stale 判据、不在读通道加重试、不改写 prepare 失败码。 | accepted（2026-11-06） | [Note](../notes/implemented/surface/2026-11-06-failed-retry-context-rebind.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)
