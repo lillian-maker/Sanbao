@@ -19,7 +19,7 @@ import { createActiveMatterContext } from '../src/main/active-matter-context.js'
 import { createSessionPromptAttemptStore } from '../src/main/session-prompt-attempt-store.js'
 import { loadSessionPromptRequirementBundle } from '../src/main/publication-bundle.js'
 import { createBundledCapabilityRegistryProvider } from '../src/security/capability-registry-provider.js'
-import { createBusinessMatter, enterEvidence } from '../src/domain/business-matter.js'
+import { createBusinessMatter, enterEvidence, failAttempt, projectBusinessMatter } from '../src/domain/business-matter.js'
 import { encodeBusinessMatterEvents } from '../src/domain/business-matter-codec.js'
 import { openBusinessMatterEventStore } from '../src/persistence/business-matter-event-store.js'
 import {
@@ -520,5 +520,278 @@ describe('the ten-step chain answers real operations end to end', () => {
     }), { callerBinding, providers })
     expect(await second.json()).toEqual({ state: 'recorded', receipt })
     expect(sessionApprovalAnswer).toHaveBeenCalledTimes(2)
+  })
+  it('re-arms a failed-retry matter on the next POST /.sage/session/send and rebinds activeMatterContext to the new revision (ADR-0435)', async () => {
+    const container = await mkdtemp(join(await realpath(tmpdir()), 'sage-dispatch-rearm-e2e-'))
+    cleanups.push(() => rm(container, { recursive: true, force: true }))
+    const root = join(container, 'Sage')
+    const home = join(container, 'home')
+    await mkdir(home, { mode: 0o700 })
+    await mkdir(join(root, 'data', 'business-matter'), { mode: 0o700, recursive: true })
+    const paths = resolveSagePaths({ home, root, platform: process.platform })
+    await writeFile(paths.organizationPolicyFile, JSON.stringify({
+      schemaVersion: 'sage.organization-policy.v1',
+      organizationId: 'organization:sage',
+      policy: { identity: 'policy:local', version: '1' },
+      validFrom: '2026-10-01T00:00:00Z',
+      expiresAt: '2027-10-01T00:00:00Z',
+      membership: { mode: 'instance-operator', roleRefs: ['role:owner'] },
+      grants: [
+        {
+          roleRef: 'role:owner',
+          operation: 'session.prepare',
+          actionScope: 'session.prepare',
+          effectClass: 'local-write',
+          requiresDecision: false,
+        },
+        {
+          roleRef: 'role:owner',
+          operation: 'session.send',
+          actionScope: 'session.prompt',
+          effectClass: 'external-write',
+          requiresDecision: false,
+        },
+      ],
+    }), 'utf8')
+
+    let clockMs = Date.parse('2026-10-12T00:00:00.000Z')
+    const nextIso = () => {
+      clockMs += 1000
+      return new Date(clockMs).toISOString()
+    }
+
+    const seedStore = openBusinessMatterEventStore({
+      sagePaths: paths,
+      maxStreamEvents: 32,
+      maxPayloadBytes: 64 * 1024,
+      busyTimeoutMs: 75,
+      clock: nextIso,
+    })
+    cleanups.push(() => seedStore.close())
+    const created = createBusinessMatter({
+      matterId: MATTER_ID,
+      eventId: `${MATTER_ID}:created`,
+      occurredAt: '2026-10-10T10:00:00Z',
+      goal: 'Recover from a failed turn and send again.',
+      responsibleParty: { kind: 'human', roleRef: 'role:owner' },
+    })
+    const withRevision = enterEvidence(created, {
+      eventId: `${MATTER_ID}:revision-1`,
+      occurredAt: '2026-10-10T10:01:00Z',
+      revisionId: REVISION_ID,
+      changeReason: 'Initial working revision.',
+      scope: 'One prompt send under the admitted chain.',
+      permissionBoundary: 'No external mutation beyond the session channel.',
+      dataDestination: 'Sage session channel.',
+      evidence: [{
+        evidenceId: 'evidence:rearm-1',
+        source: 'fixture:dispatch',
+        observedAt: '2026-10-10T10:00:30Z',
+        status: 'supported',
+      }],
+      unknowns: [],
+      options: [],
+      dependencies: [],
+      experienceRefs: [],
+      actionPolicies: [{
+        actionScope: 'session.prompt',
+        effectClass: 'external-write',
+        requiresDecision: false,
+      }],
+    })
+    const seedEvents = encodeBusinessMatterEvents(withRevision).map((event) => ({
+      matterId: event.matterId,
+      eventId: event.eventId,
+      eventType: event.eventType,
+      eventSchemaVersion: event.eventSchemaVersion,
+      occurredAt: event.occurredAt,
+      payloadBytes: event.payloadBytes.slice(),
+    }))
+    expect(seedStore.append({
+      matterId: MATTER_ID,
+      expectedVersion: { kind: 'not-exists' },
+      appendId: 'seed:rearm-1',
+      events: seedEvents,
+    }).kind).toBe('appended')
+
+    const attempts = createSessionPromptAttemptStore({ sagePaths: paths })
+    cleanups.push(() => attempts.close())
+    const sessionSend = vi.fn(async (request: { readonly requestId?: string }) => ({
+      state: 'accepted' as const,
+      sessionId: 'session:sage.e2e',
+      requestId: request.requestId ?? '',
+      mode: 'queue' as const,
+    }))
+
+    const activeMatterContext = createActiveMatterContext()
+    expect(activeMatterContext.activate({
+      expectedContextGeneration: 0,
+      next: {
+        actorScopeRef: 'actor:local',
+        matterId: MATTER_ID,
+        revisionId: REVISION_ID,
+        workspaceRef: 'workspace:active',
+        trustedWorkspaceRoot: '/trusted/workspace',
+        sessionRef: 'session:active',
+        frameGeneration: 7,
+      },
+    }).ok).toBe(true)
+
+    const registryLoad = JSON.parse(readFileSync(join(APP_ROOT, 'publications', 'session-prompt.capability-registry.json'), 'utf8')) as {
+      snapshotId: string
+    } & Record<string, unknown>
+    const { snapshotId: _ignored, ...registryBody } = registryLoad
+    void _ignored
+
+    const providers = createSageAppServiceProviders({
+      viewState: async () => ({
+        schemaVersion: 'sage.view-state.v1',
+        service: { reason: 'authenticated', auth: { status: 'signed-in', displayName: 'Local Operator' } },
+        runtime: { status: 'ready', message: 'dsh 0.2.0-rc.2', retryable: true },
+        matter: null,
+      } as never),
+      authorizeProjectionRead: async () => ({
+        state: 'allowed' as const,
+        decisionRef: 'decision:read-state',
+        actorScopeRef: 'actor:local',
+      }),
+      vault: {
+        status: () => 'signed-in' as const,
+        snapshot: () => ({ status: 'signed-in' as const, displayName: 'Local Operator' }),
+        signOut: () => undefined,
+        identitySession: () => ({
+          sessionRef: 'session:active',
+          identityHandle: 'actor:local',
+          issuer: 'https://issuer.invalid',
+          authenticatedAt: '2026-10-01T00:00:00.000Z',
+          expiresAt: '2027-01-01T00:00:00.000Z',
+        }),
+      } as never,
+      adapter: { startLogin: async () => ({ ok: false as const, code: 'probe' }) } as never,
+      callerBinding,
+      activeMatterContext,
+      framePolicySnapshot: () => ({ generation: 7, ready: true, contaminated: false, contaminationReasons: [] }),
+      // Real revision currency check: compares the bound revisionId against the store's currentRevisionId.
+      matterRehydrate: (({ matterId, revisionId }: { readonly matterId: string, readonly revisionId: string }) => {
+        const read = attempts.readMatter(matterId)
+        if (read === undefined || 'denied' in read) return { denied: 'not-found' as const }
+        const proj = projectBusinessMatter(read.matter)
+        return { matter: proj as never, current: proj.currentRevisionId === revisionId }
+      }) as never,
+      matterLinks: () => ({
+        state: 'read',
+        links: [{
+          matterRef: MATTER_ID,
+          workspaceRef: 'workspace:active',
+          workspacePath: '/trusted/workspace',
+          linkedAt: '2026-10-01T00:00:00.000Z',
+          isDefault: true,
+        }],
+        trail: [],
+      }),
+      workspaceList: async () => ({
+        source: 'workspace-follow', state: 'read', reason: null,
+        entries: [{
+          workspaceId: 'workspace:active',
+          path: '/trusted/workspace',
+          title: 'Workspace', sessionCount: 0,
+          createdAt: '2026-10-01T00:00:00.000Z',
+          updatedAt: '2026-10-01T00:00:00.000Z',
+        }],
+        order: ['workspace:active'], archivedSessions: 0, frames: 1, unapplied: 0,
+      }),
+      sessionSend,
+      authority: {
+        policyPath: paths.organizationPolicyFile,
+        readFileBytes: (path: string) => readFileSync(path),
+        now: nextIso,
+      },
+      requirementBundle: loadSessionPromptRequirementBundle(),
+      compatibilityPublication: testPublication(),
+      runtimeInventoryObservation: () => observation,
+      runtimeInventoryReadiness: { snapshot: () => ({ state: 'settled' as const, result: { kind: 'available' as const, descriptor: observation.descriptor, evidence: observation.evidence } }) },
+      capabilityRegistry: createBundledCapabilityRegistryProvider(registryBody as never),
+      runtimeEffective: () => OBSERVED,
+      sessionPromptAttempts: attempts,
+      readSendState: async () => ({ state: 'no-session', execution: 'idle', paused: false, pending: [] }),
+      readObservedTurnEndEdge: async () => null,
+      revisionDigest: (matterId: string, revisionId: string) => attempts.revisionDigest(matterId, revisionId),
+    })
+
+    const post = (text: string) => handleSageServiceRequest(new Request('dsh-app://app/.sage/session/send', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ matterRef: MATTER_ID, workspaceRoot: '/renderer/path', text }),
+    }), { callerBinding, providers })
+
+    // 1. First send succeeds and opens an attempt on REVISION_ID.
+    const first = await (await post('first turn without key')).json()
+    expect(first.state).toBe('accepted')
+
+    // 2. Turn ends with MISSING_CREDENTIAL -> attempt-failed recorded -> stage becomes failed-retry.
+    const afterFirstSend = attempts.readMatter(MATTER_ID)
+    if (afterFirstSend === undefined || 'denied' in afterFirstSend) throw new Error('matter must read')
+    const activeAttemptId = projectBusinessMatter(afterFirstSend.matter).activeAttemptId!
+    expect(activeAttemptId).toBeDefined()
+    const failedMatter = failAttempt(afterFirstSend.matter, {
+      eventId: `attempt-failed:${activeAttemptId}`,
+      occurredAt: nextIso(),
+      attemptId: activeAttemptId,
+      source: 'runtime',
+      reason: 'MISSING_CREDENTIAL',
+      impact: 'no model call made',
+    })
+    const failEvents = encodeBusinessMatterEvents(failedMatter).slice(afterFirstSend.matter.events.length).map((event) => ({
+      matterId: event.matterId,
+      eventId: event.eventId,
+      eventType: event.eventType,
+      eventSchemaVersion: event.eventSchemaVersion,
+      occurredAt: event.occurredAt,
+      payloadBytes: event.payloadBytes.slice(),
+    }))
+    expect(attempts.appendRevision({
+      matterId: MATTER_ID,
+      expectedVersion: { kind: 'exact', value: afterFirstSend.version },
+      appendId: 'close:failed-1',
+      events: failEvents,
+    }).kind).toBe('appended')
+    expect(projectBusinessMatter((attempts.readMatter(MATTER_ID) as { matter: typeof failedMatter }).matter).stage).toBe('failed-retry')
+
+    // 3. Second send after configuring credentials: prepare enters a new revision AND rebinds
+    //    activeMatterContext so admission sees current === true instead of protected-effect-stale.
+    const second = await (await post('second turn after saving key')).json()
+    expect(second).toEqual({
+      state: 'accepted',
+      sessionId: 'session:sage.e2e',
+      requestId: sessionSend.mock.calls[1]?.[0].requestId,
+      mode: 'queue',
+    })
+    expect(sessionSend).toHaveBeenCalledTimes(2)
+    const reboundSnapshot = activeMatterContext.snapshot()
+    expect(reboundSnapshot).not.toBeNull()
+    expect(reboundSnapshot!.revisionId).not.toBe(REVISION_ID)
+    const afterSecondSend = attempts.readMatter(MATTER_ID)
+    if (afterSecondSend === undefined || 'denied' in afterSecondSend) throw new Error('matter must read')
+    expect(reboundSnapshot!.revisionId).toBe(projectBusinessMatter(afterSecondSend.matter).currentRevisionId)
+    expect(reboundSnapshot!.contextGeneration).toBe(2)
+
+    // 4. Subsequent GET /.sage/state succeeds through resolveFreshScope with the rebound revision
+    //    (instead of failing with projection-read-stale at fresh-scope).
+    const stateRes = await handleSageServiceRequest(new Request('dsh-app://app/.sage/state', { method: 'GET' }), {
+      callerBinding,
+      providers,
+    })
+    const stateBody = await stateRes.json() as {
+      readonly state?: string
+      readonly code?: string
+      readonly activeContext?: { readonly state: string, readonly matterId: string, readonly revisionId: string, readonly contextGeneration: number }
+    }
+    expect(stateBody.code).toBeUndefined()
+    expect(stateBody.activeContext).toMatchObject({
+      state: 'active',
+      matterId: MATTER_ID,
+      revisionId: reboundSnapshot!.revisionId,
+      contextGeneration: 2,
+    })
   })
 })
