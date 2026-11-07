@@ -29,6 +29,7 @@ const initial: DevicePreferencesState = {
     terminalTheme: 'follow',
     fileIcons: 'product',
     iconAppearance: 'dark',
+    style: 'sage',
   } satisfies DevicePreferenceValues,
   savedAt: '2026-10-05T08:00:00.000Z',
   effectiveTheme: 'dark',

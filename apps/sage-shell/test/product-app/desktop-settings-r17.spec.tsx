@@ -151,10 +151,10 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  it('renders the full 24-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
+  it('renders the full 30-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     const nav = container.querySelector('[aria-label="设置导航"]')!
-    expect(nav.querySelectorAll('li button')).toHaveLength(24)
+    expect(nav.querySelectorAll('li button')).toHaveLength(30)
     for (const group of ['个人', '集成', '编码', '归档管理', '其他']) {
       expect(nav.textContent).toContain(group)
     }

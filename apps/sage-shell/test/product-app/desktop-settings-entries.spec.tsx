@@ -111,10 +111,11 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     })
   }
 
-  it('lists exactly the twenty-four entries the navigation declares', () => {
+  // ADR-0438 B2 added 通知 and 帮助与诊断 (24 -> 26); B5 added the four 企业管理 panes (26 -> 30).
+  it('lists exactly the thirty entries the navigation declares', () => {
     const container = mount()
     const nav = container.querySelector('[aria-label="设置导航"]') as HTMLElement
-    expect(nav.querySelectorAll('li button')).toHaveLength(24)
+    expect(nav.querySelectorAll('li button')).toHaveLength(30)
   })
 
   it('marks exactly one entry as current at a time', () => {

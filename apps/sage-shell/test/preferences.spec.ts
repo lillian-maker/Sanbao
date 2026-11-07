@@ -47,7 +47,7 @@ describe('the preference record', () => {
     expect(initial.savedAt).toBeNull()
     expect(initial.requested).toEqual({
       theme: 'system', language: 'zh', density: 'comfortable', fontStyle: 'sans',
-      contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system',
+      contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'sage',
     })
     // `system` with no observation is unresolved, not "light".
     expect(initial.effectiveTheme).toBeNull()
@@ -69,7 +69,7 @@ describe('the preference record', () => {
     })
     const written = {
       theme: 'system' as const, language: 'en' as const, density: 'compact' as const, fontStyle: 'serif' as const,
-      contentWidth: 'wide' as const, terminalTheme: 'manual' as const, fileIcons: 'material' as const, iconAppearance: 'dark' as const,
+      contentWidth: 'wide' as const, terminalTheme: 'manual' as const, fileIcons: 'material' as const, iconAppearance: 'dark', style: 'sage',
     }
     expect(first.save(written, false)?.requested).toEqual(written)
 
@@ -166,7 +166,7 @@ describe('the preference record', () => {
 describe('the preferences route', () => {
   const defaults = {
     theme: 'system', language: 'zh', density: 'comfortable', fontStyle: 'sans',
-    contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system',
+    contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'sage',
   } as const
   it('accepts only the eight known keys and their known values, and answers unavailable-first when unwired', async () => {
     const seen: string[] = []
@@ -200,6 +200,33 @@ describe('the preferences route', () => {
     }
     expect(await (await post(JSON.stringify({ iconAppearance: 'dark' }), createUnavailableFirstService(null, {}))).json())
       .toEqual({ state: 'refused', code: 'preferences-unavailable' })
+  })
+
+  it('accepts a style-only patch, so the write half agrees with the read half', async () => {
+    // ADR-0440: the read path and the write path keep separate closed key tables, plus a
+    // `keys.length > 8` ceiling. Shipping only the read half answered 400 on every style save
+    // while GET kept returning the old value — a split no read-only assertion can see.
+    const seen: string[] = []
+    const providers = createUnavailableFirstService(null, {
+      preferences: () => ({ requested: { ...defaults }, savedAt: null, effectiveTheme: null, systemDark: null, applies: 'live' }),
+      preferencesSave: (request) => {
+        seen.push(JSON.stringify(request))
+        return { requested: { ...defaults, ...request }, savedAt: 't', effectiveTheme: 'dark', systemDark: false, applies: 'live' }
+      },
+    })
+    const post = (body: string) => handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/preferences', { method: 'POST', headers: { 'content-type': 'application/json' }, body }),
+      { callerBinding: { correlation: 'c-style' }, providers } as never,
+    )
+    expect(await (await post(JSON.stringify({ style: 'fashion-editorial' }))).json()).toMatchObject({ state: 'saved' })
+    expect(seen).toEqual(['{"style":"fashion-editorial"}'])
+    // Every shipped style is writable, including the one whose literal is shared with `theme`.
+    for (const style of ['sage', 'sharp-electric', 'fashion-editorial', 'comfortable-legible', 'minimal-focus', 'dark']) {
+      expect((await post(JSON.stringify({ style }))).status, style).toBe(200)
+    }
+    // A value outside the six is refused rather than stored.
+    expect((await post(JSON.stringify({ style: 'neon' }))).status).toBe(400)
+    expect((await post(JSON.stringify({ style: 'dark-mode' }))).status).toBe(400)
   })
 
   it('rejects every unparseable body before the write port is called', async () => {
@@ -298,7 +325,7 @@ describe('a record this build does not understand', () => {
     let snapshot = store.snapshot(false)
     expect(snapshot.requested).toEqual({
       theme: 'system', language: 'zh', density: 'comfortable', fontStyle: 'sans',
-      contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system',
+      contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'sage',
     })
     expect(snapshot.savedAt).toBeNull()
 

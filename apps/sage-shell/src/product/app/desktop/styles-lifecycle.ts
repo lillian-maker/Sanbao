@@ -1,0 +1,161 @@
+/** ADR-0438 D8 / B1: styles for the three lifecycle pages (收件 / 进行中 / 成果) and the sidebar
+ *  badge they share. Kept in its own module because `styles.ts` sits against the 800-line cap
+ *  (ADR-0429 D68/D69), the same reason `styles-overhaul.ts` exists — adding here rather than there
+ *  keeps this batch's rules identifiable as one unit. */
+export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
+.sage-desktop .sidebar-badge { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--sage-overlay); color: var(--sage-muted); font-size: 11px; font-weight: 600; text-align: center; }
+.sage-desktop .partition-page { width: min(1360px, calc(100% - 56px)); margin: 0 auto 28px; padding: 28px 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
+.sage-desktop .partition-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .partition-header h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; display: flex; align-items: baseline; gap: 10px; }
+.sage-desktop .partition-count { font-size: 15px; font-weight: 500; color: var(--sage-muted); }
+.sage-desktop .partition-list .partition-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .partition-row-main { display: grid; gap: 3px; min-width: 0; }
+.sage-desktop .partition-row-main strong { font-size: 14px; color: var(--sage-ink); overflow-wrap: anywhere; }
+.sage-desktop .partition-row-main small { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .partition-row-note { color: var(--sage-faint); font-size: 12px; }
+.sage-desktop .matter-partition-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .matter-row { display: flex; align-items: center; gap: 8px; }
+.sage-desktop .shell-topline { display: flex; justify-content: flex-end; padding: 10px 0 0; }
+.sage-desktop .usage-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+.sage-desktop .usage-card { display: flex; flex-direction: column; gap: 8px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); }
+.sage-desktop .usage-card h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.sage-desktop .usage-figure { margin: 0; font-size: 14px; color: var(--sage-muted); }
+.sage-desktop .usage-figure strong { font-size: 26px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .usage-bar { height: 6px; border-radius: 999px; background: var(--sage-overlay); overflow: hidden; }
+.sage-desktop .usage-bar span { display: block; height: 100%; background: var(--sage-brand); }
+.sage-desktop .team-row { flex-wrap: wrap; }
+.sage-desktop .team-members { flex-basis: 100%; margin: 6px 0 0; }
+.sage-desktop .team-members .matter-row { gap: 10px; }
+.sage-desktop .wizard-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sage-desktop .partition-row[data-step-state="current"] { border-color: var(--sage-brand-border); }
+.sage-desktop .approval-scope-note { padding: 2px 6px; border: 1px dashed var(--sage-border-tertiary); border-radius: 6px; font-size: 11px; color: var(--sage-muted); cursor: help; }
+.sage-desktop .delivery-card { display: flex; flex-direction: column; gap: 6px; }
+.sage-desktop .delivery-card h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.sage-desktop .style-matrix { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
+.sage-desktop .style-matrix h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.sage-desktop .style-matrix-list { margin: 0; padding-left: 18px; font-size: 12px; color: var(--sage-muted); display: grid; gap: 4px; }
+/* ADR-0438 D9 / frames 99-104: the prototype pins two breakpoints, and they are not the values this
+   sheet already had (1279/950/700). 1100 collapses the right rail into a drawer; 860 collapses the
+   sidebar into an icon rail. Both are additive: the older widths keep their own rules. */
+@media (max-width: 1100px) {
+  .sage-desktop .session-layout.preview-open { padding-right: 0; }
+  .sage-desktop .partition-page, .sage-desktop .welcome-content.partition-page { width: calc(100% - 32px); }
+  /* Frame 99-101: the rail leaves the layout and becomes a floating drawer over the surface. */
+  .sage-desktop .artifact-rail { position: fixed; top: 9px; right: 8px; bottom: 8px; z-index: 30; width: min(320px, calc(100vw - 16px)); border: 1px solid var(--sage-border); border-radius: 13px; background: var(--sage-canvas); box-shadow: var(--sage-shadow); }
+}
+@media (max-width: 860px) {
+  .sage-desktop .product-sidebar { width: 52px; }
+  .sage-desktop .product-sidebar .sidebar-content { padding: 0 4px 12px; }
+  .sage-desktop .product-sidebar .sidebar-row { justify-content: center; font-size: 0; gap: 0; }
+  .sage-desktop .product-sidebar .sidebar-row svg { margin: 0 auto; }
+  .sage-desktop .product-sidebar .sidebar-badge { display: none; }
+  .sage-desktop .product-sidebar .sg-brand-row, .sage-desktop .product-sidebar .mode-tabs { display: none; }
+  /* Frame 102: ⌘\ widens the icon rail back to the full 227px without leaving the page. */
+  .sage-desktop .product-sidebar.mobile-expanded { width: 227px; box-shadow: var(--sage-shadow); }
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-row { justify-content: flex-start; font-size: 14px; gap: 12px; }
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-row svg { margin: 0; }
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-badge { display: inline; }
+  .sage-desktop .product-sidebar.mobile-expanded .sg-brand-row, .sage-desktop .product-sidebar.mobile-expanded .mode-tabs { display: flex; }
+}
+
+/* Frame 13: the rail tab bar selects one section; the author display rule would otherwise win
+   over the UA [hidden] rule and keep every section painted. */
+.sage-desktop .artifact-rail-tabs { flex-wrap: wrap; }
+.sage-desktop .artifact-rail-tabs [role="tab"] { min-height: 28px; padding: 3px 10px; }
+.sage-desktop .rail-section[hidden] { display: none; }
+
+/* Frames 47-49: Inbox view switch plus sub-filters; 看板 renders the same rows as a card grid. */
+.sage-desktop .partition-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .partition-board { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 12px; }
+.sage-desktop .partition-board .partition-row { flex-direction: column; align-items: stretch; }
+
+/* Frame 20: 全部任务 sits in the 工作区 group header next to 新建工作区. */
+.sage-desktop .sidebar-label-actions { display: inline-flex; align-items: center; gap: 2px; }
+.sage-desktop .sidebar-label-link { padding: 2px 6px; border-radius: 6px; font-size: 12px; color: var(--sage-faint); }
+.sage-desktop .sidebar-label-link:hover { color: var(--sage-ink); background: var(--sage-bubble); }
+
+/* Frame 03: the home view is a reading column, not a full-bleed dashboard. The 760px cap is
+   scoped to the home root (data-task-mode) so 搜索 and the partition pages that share
+   .welcome-content keep their own widths. */
+#sage-trial-banner { display: none; height: 0; padding: 0; border: 0; overflow: hidden; }
+body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
+.sage-desktop .home-page > .desktop-read { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; pointer-events: none; }
+.sage-desktop .home-page:has(.welcome-content[data-task-mode]) { height: 100dvh; max-height: 100dvh; overflow: hidden; justify-content: center; gap: 12px; padding: 36px 0 18px; box-sizing: border-box; }
+.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .shell-topline { position: absolute; top: 8px; right: 16px; z-index: 5; padding: 0; }
+.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .home-top { position: absolute; top: 4px; right: 56px; z-index: 4; height: 40px; padding: 0; border-bottom: 0; }
+.sage-desktop .welcome-content[data-task-mode] { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .welcome-content[data-task-mode] .welcome-heading { margin-bottom: 2px; gap: 3px; }
+.sage-desktop .welcome-content[data-task-mode] .tree-stamp { width: 32px; }
+.sage-desktop .welcome-content[data-task-mode] .workspace-chips { margin: 0; gap: 6px; align-items: center; }
+.sage-desktop .welcome-content[data-task-mode] .workspace-chip { padding: 3px 10px; font-size: 11px; }
+.sage-desktop .welcome-content[data-task-mode] .workspace-summary { margin: 0; padding: 8px 12px; }
+.sage-desktop .welcome-content[data-task-mode] .workspace-summary .workspace-mark { width: 24px; height: 24px; }
+.sage-desktop .welcome-content[data-task-mode] .workspace-summary strong { font-size: 13px; }
+.sage-desktop .home-page .home-composer { max-width: 760px; margin: 0 auto; }
+.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .composer { padding: 10px 14px 8px; }
+.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .composer-toolbar { margin-top: 4px; min-height: 37px; }
+.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .composer-context { margin-top: 4px; }
+.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .composer-local-note, .sage-desktop .home-page:has(.welcome-content[data-task-mode]) .composer-byte-note { margin-top: 2px; padding-top: 4px; font-size: 11px; line-height: 1.3; }
+.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .home-composer > p { margin: 4px 0 0; font-size: 11px; }
+.sage-desktop .home-hero-title { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; color: var(--sage-ink); }
+.sage-desktop .welcome-suggestions { margin-top: 2px; }
+.sage-desktop .welcome-suggestions-title { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--sage-muted); }
+.sage-desktop .suggestion-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.sage-desktop .suggestion-card { display: flex; align-items: center; gap: 8px; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); color: var(--sage-ink); text-align: left; transition: border-color var(--sage-motion), background var(--sage-motion), transform var(--sage-motion); }
+.sage-desktop .suggestion-card:hover:not(:disabled) { border-color: var(--sage-border-tertiary); background: var(--sage-bubble); }
+.sage-desktop .suggestion-card:active:not(:disabled) { transform: scale(0.99); background: var(--sage-overlay); }
+.sage-desktop .suggestion-card:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; }
+.sage-desktop .suggestion-icon { display: grid; place-items: center; width: 24px; height: 24px; flex-shrink: 0; border-radius: 7px; background: var(--sage-overlay); color: var(--sage-brand); }
+.sage-desktop .suggestion-copy { display: grid; gap: 1px; min-width: 0; }
+.sage-desktop .suggestion-copy strong { font-size: 12px; font-weight: 600; }
+.sage-desktop .suggestion-copy small { font-size: 11px; line-height: 14px; color: var(--sage-muted); }
+.sage-desktop .welcome-content[data-task-mode] .sg-recent-colleagues { margin-top: 2px; }
+.sage-desktop .welcome-content[data-task-mode] .sg-recent-colleagues-head { margin-bottom: 4px; }
+.sage-desktop .welcome-content[data-task-mode] .sg-colleague-card { padding: 6px 10px; }
+.sage-desktop .welcome-content[data-task-mode] .sg-avatar--48 { width: 32px; height: 32px; }
+
+/* The activity card is an honest diagnostic, not the page's centre of gravity. The 84px
+   min-height on .activity-unavailable stays (pinned geometry); collapsing the outer card out of
+   visual flow keeps the entire home screen inside the 808px viewport without scrolling. */
+.sage-desktop .welcome-content[data-task-mode] .activity-card { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; pointer-events: none; }
+.sage-desktop .activity-card .activity-unavailable { min-height: 84px; aspect-ratio: auto; padding: 6px 10px; gap: 2px; }
+
+/* Sidebar: compact row height so all nav items + 工作区 fit inside the 808px window without clipping. */
+.sage-desktop .product-sidebar .sidebar-top { height: 38px; padding: 8px 14px; }
+.sage-desktop .product-sidebar .sg-brand-row { padding: 2px 10px 8px; position: sticky; top: 0; z-index: 2; background: var(--sage-sidebar); }
+.sage-desktop .product-sidebar .mode-tabs { padding: 0 0 6px; margin-bottom: 6px; }
+.sage-desktop .product-sidebar .mode-tabs button { min-height: 28px; padding: 3px 6px; font-size: 12px; }
+.sage-desktop .product-sidebar .sidebar-row { min-height: 32px; padding: 4px 10px; font-size: 13px; margin-bottom: 1px; border-radius: 8px; }
+.sage-desktop .product-sidebar .sidebar-divider { margin: 6px 2px; }
+.sage-desktop .product-sidebar .sidebar-label { margin: 6px 4px 2px 10px; }
+.sage-desktop .product-sidebar .sidebar-bottom { padding-top: 6px; position: sticky; bottom: 0; z-index: 2; background: var(--sage-sidebar); }
+.sage-desktop .product-sidebar .account-row { min-height: 36px; padding: 4px 8px; }
+.sage-desktop .sidebar-kbd { margin-left: auto; padding: 1px 6px; border: 1px solid var(--sage-border-tertiary); border-radius: 5px; background: var(--sage-surface); color: var(--sage-faint); font-family: inherit; font-size: 11px; line-height: 16px; }
+/* 新任务 is a primary action, not a permanently highlighted row: it takes the active surface
+   only while the page is actually 新任务. Hover stays explicit because the rule above outranks
+   the shared .sidebar-row:hover. */
+.sage-desktop .sidebar-row.new-task:not(.active) { background: transparent; font-weight: 400; }
+.sage-desktop .sidebar-row.new-task:not(.active):hover { background: var(--sage-bubble); }
+
+/* Frame 13: four equal tabs. The artifacts count rides a pseudo-element so the tab's text
+   stays exactly 产出 for the pinned rail contract. */
+.sage-desktop .artifact-rail-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; width: 100%; }
+.sage-desktop .artifact-rail-tabs [role="tab"] { display: flex; align-items: center; justify-content: center; }
+.sage-desktop .artifact-rail-tabs [role="tab"][data-count]::after { content: attr(data-count); margin-left: 6px; padding: 0 6px; border-radius: 999px; background: var(--sage-overlay); color: var(--sage-muted); font-size: 11px; font-weight: 600; }
+.sage-desktop .rail-empty { padding: 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: 8px; text-align: center; }
+
+/* Settings nav: sticky + independently scrollable so clicking a lower nav item never scrolls
+   the right-hand pane out of the viewport. */
+.sage-desktop .settings-nav { position: sticky; top: 16px; max-height: calc(100dvh - 48px); overflow-y: auto; }
+
+@media (max-width: 860px) {
+  /* The 52px icon rail has no room for a shortcut hint; the row title carries the tooltip. */
+  .sage-desktop .product-sidebar .sidebar-kbd { display: none; }
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-kbd { display: inline-block; }
+}
+@media (max-width: 700px) {
+  .sage-desktop .suggestion-grid { grid-template-columns: minmax(0, 1fr); }
+  .sage-desktop .home-hero-title { font-size: 22px; line-height: 30px; }
+}
+
+`

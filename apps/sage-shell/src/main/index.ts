@@ -80,6 +80,7 @@ import { createToolResults } from './tool-results.js'
 import { createFeedback } from './feedback.js'
 import { createPendingInputs } from './pending-inputs.js'
 import { createPreferences } from './preferences.js'
+import { createPlaybookWiring } from './main-playbook-wiring.js'
 import { createSettings } from './settings.js'
 import { readExtensionsUserLayer } from './extensions.js'
 import type { PreferenceValues } from './preferences.js'
@@ -461,6 +462,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       return preferences.snapshot(observedSystemDark())
     },
   }
+
+  const playbookWiring = createPlaybookWiring(paths)
 
   const settings = createSettings({
     file: join(paths.root, 'preferences', 'settings.v1'),
@@ -1404,6 +1407,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           })
         },
         ...preferenceWiring,
+        ...playbookWiring,
         ...settingsWiring,
         ...knowledgeWiring,
         ...collaborationWiring,

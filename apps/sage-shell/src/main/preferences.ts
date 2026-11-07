@@ -67,7 +67,10 @@ function readValues(value: unknown): PreferenceValues {
   const terminalTheme = record.terminalTheme === 'follow' || record.terminalTheme === 'manual' ? record.terminalTheme : DEFAULTS.terminalTheme
   const fileIcons = record.fileIcons === 'product' || record.fileIcons === 'material' ? record.fileIcons : DEFAULTS.fileIcons
   const iconAppearance = record.iconAppearance === 'system' || record.iconAppearance === 'light' || record.iconAppearance === 'dark' ? record.iconAppearance : DEFAULTS.iconAppearance
-  return { theme, language, density, fontStyle, contentWidth, terminalTheme, fileIcons, iconAppearance }
+  // A record written before B7-3 has no style key at all: it falls back to `sage`, which is
+  // byte-identical to the old behaviour because the standard style restates no token.
+  const style = record.style === 'sharp-electric' || record.style === 'fashion-editorial' || record.style === 'comfortable-legible' || record.style === 'minimal-focus' || record.style === 'dark' ? record.style : DEFAULTS.style
+  return { theme, language, density, fontStyle, contentWidth, terminalTheme, fileIcons, iconAppearance, style }
 }
 
 function resolveTheme(values: PreferenceValues, systemDark: boolean | null): 'light' | 'dark' | null {

@@ -38,6 +38,10 @@ export const SAGE_THEME_TOKEN_NAMES = Object.freeze([
   'tag-text',
   'disabled',
   'disabled-text',
+  // ADR-0440 / B7-3: the second saturated colour the style matrix uses (new-acid for 新锐,
+  // orange-red for 极简). It exists so a style does not overload `brand` with two different jobs:
+  // 极简 keeps `brand` black for controls and still needs one signal colour for badges.
+  'accent',
   'radius',
   'shadow',
   'spacing',
@@ -82,6 +86,7 @@ const LIGHT_THEME_TOKENS: SageThemeTokens = Object.freeze({
   'tag-text': '#526b85',
   disabled: '#eff3f7',
   'disabled-text': '#7b8c9f',
+  accent: '#935011',
   radius: '13px',
   shadow: '0 4px 16px rgba(20, 36, 58, 0.04)',
   spacing: '8px',
@@ -119,6 +124,7 @@ const DARK_THEME_TOKENS: SageThemeTokens = Object.freeze({
   'tag-text': '#b8cce3',
   disabled: '#232d3a',
   'disabled-text': '#8293a9',
+  accent: '#dfc28c',
   radius: '13px',
   shadow: '0 0 0 1px rgba(255, 255, 255, 0.08)',
   spacing: '8px',
@@ -128,6 +134,216 @@ const DARK_THEME_TOKENS: SageThemeTokens = Object.freeze({
 export const SAGE_THEME_TOKENS: Readonly<Record<SageResolvedTheme, SageThemeTokens>> = Object.freeze({
   light: LIGHT_THEME_TOKENS,
   dark: DARK_THEME_TOKENS,
+})
+
+/**
+ * ADR-0440 / B7-3: the four named visual styles plus dark mode, from Figma frames 84-98.
+ *
+ * These are OVERLAYS, not a second palette. Each style only names the roles that make it
+ * recognisable; every role it does not name falls through to the pinned light/dark palette above.
+ * That keeps one owner (D1 of ADR-0257) while making "新锐·电光" expressible, and it means a future
+ * token addition does not force four more literals.
+ *
+ * Every value below was sampled from the shipped frame PNG at
+ * `assets/figma-reference/2026-11-06-final/` — measured, not chosen:
+ *   - canvas / sidebar / brand / accent came from a full-row histogram of the frame
+ *   - `canvas` is the most frequent surface colour on the body row
+ *   - `sidebar` is the most frequent colour down the left rail
+ *   - `brand` is the dominant saturated colour in the upper band (badges, update button, links)
+ *   - `accent` is the second, deliberately different saturated colour where the design uses one
+ */
+export const SAGE_STYLE_NAMES = Object.freeze([
+  'sage',
+  'sharp-electric',
+  'fashion-editorial',
+  'comfortable-legible',
+  'minimal-focus',
+  'dark',
+] as const)
+
+export type SageStyleName = (typeof SAGE_STYLE_NAMES)[number]
+
+/** Human labels, matching the frame notes verbatim so the selector and the design agree. */
+export const SAGE_STYLE_LABELS: Readonly<Record<SageStyleName, string>> = Object.freeze({
+  sage: '标准',
+  'sharp-electric': '新锐 · 电光',
+  'fashion-editorial': '时尚 · 编辑',
+  'comfortable-legible': '舒适 · 易读',
+  'minimal-focus': '极简 · 专注',
+  dark: '深色模式',
+})
+
+/** Only the roles a style actually restates. Absent roles fall through to the base palette. */
+export type SageStyleOverlay = Readonly<Partial<Record<SageThemeTokenName, string>>>
+
+/** Frame 84-86: cold lavender rail, electric violet brand, acid-lime second accent, big radii. */
+const SHARP_ELECTRIC: SageStyleOverlay = Object.freeze({
+  canvas: '#ffffff',
+  sidebar: '#f8f7ff',
+  surface: '#ffffff',
+  raised: '#f4f3ff',
+  overlay: '#e6e2ff',
+  bubble: '#f3f1ff',
+  highlight: '#1a1939',
+  ink: '#26244a',
+  muted: '#5b5776',
+  faint: '#6f6b8c',
+  quaternary: '#8a86a6',
+  divider: '#e9e6f8',
+  'divider-hairline': '#f3f1ff',
+  border: '#e9e6f8',
+  'border-tertiary': '#ded9f5',
+  'brand-border': '#b3a8fa',
+  brand: '#6f5bf7',
+  focus: '#6f5bf7',
+  action: '#edeaff',
+  'action-hover': '#b3a8fa',
+  'action-pressed': '#9c8ff8',
+  'brand-action': '#6f5bf7',
+  'brand-action-hover': '#5c47f5',
+  'tag-text': '#4f3fbd',
+  accent: '#cff240',
+  radius: '18px',
+  shadow: '0 6px 20px rgba(111, 91, 247, 0.10)',
+  motion: '160ms ease-out',
+})
+
+/** Frame 87-89: warm paper, crimson markers, near-square corners, hard black input outline. */
+const FASHION_EDITORIAL: SageStyleOverlay = Object.freeze({
+  canvas: '#fcfbf9',
+  sidebar: '#f6f3ee',
+  surface: '#fcfbf9',
+  raised: '#f7f4ef',
+  overlay: '#efe9e1',
+  bubble: '#f6f3ee',
+  highlight: '#151515',
+  ink: '#1f1c19',
+  muted: '#5f5850',
+  faint: '#736b62',
+  quaternary: '#8d8579',
+  divider: '#e7e0d6',
+  'divider-hairline': '#f2ede5',
+  border: '#e7e0d6',
+  'border-tertiary': '#ddd4c7',
+  'brand-border': '#d5273c',
+  brand: '#d5273c',
+  focus: '#151515',
+  action: '#f0e9e0',
+  'action-hover': '#ddd4c7',
+  'action-pressed': '#d0c5b5',
+  'brand-action': '#151515',
+  'brand-action-hover': '#2b2b2b',
+  'tag-text': '#6b3f2e',
+  accent: '#d5273c',
+  radius: '3px',
+  shadow: '0 1px 0 rgba(21, 21, 21, 0.10)',
+  motion: '110ms linear',
+})
+
+/** Frame 90-92: soft warm white, deep teal throughout, medium radii, generous leading. */
+const COMFORTABLE_LEGIBLE: SageStyleOverlay = Object.freeze({
+  canvas: '#ffffff',
+  sidebar: '#f9f8f5',
+  surface: '#ffffff',
+  raised: '#f7f6f2',
+  overlay: '#e4e9e5',
+  bubble: '#f4f7f4',
+  highlight: '#192a28',
+  ink: '#22322f',
+  muted: '#536461',
+  faint: '#677874',
+  quaternary: '#7f8f8b',
+  divider: '#e5e8e3',
+  'divider-hairline': '#f2f4f0',
+  border: '#e5e8e3',
+  'border-tertiary': '#d8ddd6',
+  'brand-border': '#7fb3b8',
+  brand: '#07717e',
+  focus: '#07717e',
+  action: '#e8f2f3',
+  'action-hover': '#bad8db',
+  'action-pressed': '#a3cbcf',
+  'brand-action': '#07717e',
+  'brand-action-hover': '#05606b',
+  'tag-text': '#0a5b64',
+  accent: '#07717e',
+  radius: '12px',
+  shadow: '0 4px 14px rgba(7, 113, 126, 0.08)',
+  motion: '170ms ease-out',
+})
+
+/** Frame 93-95: neutral white, almost no colour, orange-red only on badges, small radii. */
+const MINIMAL_FOCUS: SageStyleOverlay = Object.freeze({
+  canvas: '#ffffff',
+  sidebar: '#fbfbfb',
+  surface: '#ffffff',
+  raised: '#f7f7f7',
+  overlay: '#ececec',
+  bubble: '#f4f4f4',
+  highlight: '#0a0a0a',
+  ink: '#111111',
+  muted: '#5a5a5a',
+  faint: '#6e6e6e',
+  quaternary: '#8a8a8a',
+  divider: '#e8e8e8',
+  'divider-hairline': '#f2f2f2',
+  border: '#e8e8e8',
+  'border-tertiary': '#dcdcdc',
+  'brand-border': '#c9c9c9',
+  brand: '#111111',
+  focus: '#111111',
+  action: '#ededed',
+  'action-hover': '#dcdcdc',
+  'action-pressed': '#cccccc',
+  'brand-action': '#111111',
+  'brand-action-hover': '#2a2a2a',
+  'tag-text': '#4a4a4a',
+  accent: '#ff7227',
+  radius: '7px',
+  shadow: 'none',
+  motion: '100ms linear',
+})
+
+/** Frame 96-98: blue-black surfaces, steel-blue controls, layered by luminance not by shadow. */
+const DARK_MODE_STYLE: SageStyleOverlay = Object.freeze({
+  canvas: '#121c25',
+  sidebar: '#1a2430',
+  surface: '#16202a',
+  raised: '#1d2833',
+  overlay: '#2a3948',
+  bubble: '#1f2b37',
+  highlight: '#ebf1f7',
+  ink: '#e6eef6',
+  muted: '#a7b6c6',
+  faint: '#93a5b8',
+  quaternary: '#7d90a4',
+  divider: '#2a3a48',
+  'divider-hairline': '#1f2b37',
+  border: '#2a3a48',
+  'border-tertiary': '#334656',
+  'brand-border': '#4878a8',
+  brand: '#4878a8',
+  focus: '#5b90c4',
+  action: '#22303d',
+  'action-hover': '#2e4254',
+  'action-pressed': '#3a5166',
+  'brand-action': '#4878a8',
+  'brand-action-hover': '#5b90c4',
+  'tag-text': '#a8c4e0',
+  accent: '#4878a8',
+  radius: '12px',
+  shadow: '0 4px 16px rgba(0, 0, 0, 0.35)',
+  motion: '150ms ease-out',
+})
+
+/** `sage` restates nothing: it is the pinned Sage 2.0 kit exactly as shipped. */
+export const SAGE_STYLE_OVERLAYS: Readonly<Record<SageStyleName, SageStyleOverlay>> = Object.freeze({
+  sage: Object.freeze({}),
+  'sharp-electric': SHARP_ELECTRIC,
+  'fashion-editorial': FASHION_EDITORIAL,
+  'comfortable-legible': COMFORTABLE_LEGIBLE,
+  'minimal-focus': MINIMAL_FOCUS,
+  dark: DARK_MODE_STYLE,
 })
 
 /** Geometry-only density roles stay independent from the light/dark palette. */
@@ -185,6 +401,44 @@ function renderSystemFallback(theme: SageResolvedTheme): string {
     '  }',
     '}',
   ].join('\n')
+}
+
+function renderStyleDeclarations(style: SageStyleName, indentation = '  '): string {
+  const overlay = SAGE_STYLE_OVERLAYS[style]
+  const names = SAGE_THEME_TOKEN_NAMES.filter((name) => overlay[name] !== undefined)
+  if (names.length === 0) return ''
+  return names.map((name) => `${indentation}--sage-${name}: ${overlay[name]};`).join('\n')
+}
+
+/**
+ * ADR-0440 / B7-3: each style sheet only restates its own roles; everything else keeps
+ * cascading from the base palette above. `sage` therefore emits nothing at all — asking for the
+ * standard style must be byte-identical to asking for no style, which is what makes the default
+ * free of regression risk.
+ */
+function renderExplicitStyle(style: SageStyleName): string {
+  if (style === 'sage') return ''
+  return `:root[data-sage-style="${style}"] {\n${renderStyleDeclarations(style)}\n}`
+}
+
+/** Render the style overlay sheet, keyed on a root attribute so no JS component owns colour. */
+export function renderSageStyleTokenCss(): string {
+  return SAGE_STYLE_NAMES
+    .map((style) => renderExplicitStyle(style))
+    .filter((sheet) => sheet !== '')
+    .join('\n\n')
+}
+
+/** Resolve one style against its base palette — the read used by tests and by the settings UI. */
+export function resolveSageStyleTokens(style: SageStyleName, base: SageResolvedTheme): SageThemeTokens {
+  const overlay = SAGE_STYLE_OVERLAYS[style]
+  const tokens = SAGE_THEME_TOKENS[base]
+  const resolved = { ...tokens }
+  for (const name of SAGE_THEME_TOKEN_NAMES) {
+    const value = overlay[name]
+    if (value !== undefined) resolved[name] = value
+  }
+  return Object.freeze(resolved)
 }
 
 /** Render the complete token sheet for the Sage product document. */

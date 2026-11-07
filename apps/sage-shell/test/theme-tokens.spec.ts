@@ -45,6 +45,8 @@ const COLOR_ROLES = [
   'tag-text',
   'disabled',
   'disabled-text',
+  // ADR-0440 / B7-3: the second saturated colour the style matrix needs.
+  'accent',
 ] as const
 
 const SURFACE_ROLES = ['canvas', 'sidebar', 'surface', 'raised', 'overlay'] as const
@@ -120,7 +122,7 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
       brand: '#396397', focus: '#396397', success: '#246b50', warning: '#935011', danger: '#b44949',
       action: '#e7f1fb', 'action-hover': '#aec8e2', 'action-pressed': '#9fbfde', 'action-text': '#14243a',
       'brand-action': '#aec8e2', 'brand-action-hover': '#9fbfde', 'tag-text': '#526b85',
-      disabled: '#eff3f7', 'disabled-text': '#7b8c9f',
+      disabled: '#eff3f7', 'disabled-text': '#7b8c9f', accent: '#935011',
     }
     const expectedDark: Record<string, string> = {
       canvas: '#000000', sidebar: '#0d0d0f', surface: '#151517', raised: '#121214', overlay: '#2c3d52', bubble: '#28282d', highlight: '#edf3f9',
@@ -128,7 +130,7 @@ describe('the Sage semantic theme token owner (UI-TOKEN-01)', () => {
       brand: '#aec8e2', focus: '#aec8e2', success: '#91c8ab', warning: '#dfc28c', danger: '#f19b9b',
       action: '#aec8e2', 'action-hover': '#bed5eb', 'action-pressed': '#9cbad9', 'action-text': '#14243a',
       'brand-action': '#aec8e2', 'brand-action-hover': '#bed5eb', 'tag-text': '#b8cce3',
-      disabled: '#232d3a', 'disabled-text': '#8293a9',
+      disabled: '#232d3a', 'disabled-text': '#8293a9', accent: '#dfc28c',
     }
     for (const [theme, expected] of [['light', expectedLight], ['dark', expectedDark]] as const) {
       const tokens = SAGE_THEME_TOKENS[theme]

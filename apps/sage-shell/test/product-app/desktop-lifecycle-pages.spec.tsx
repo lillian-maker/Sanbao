@@ -1,0 +1,128 @@
+/** @vitest-environment jsdom */
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DesktopPage } from '../../src/product/app/desktop/page.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
+
+/** B1 (ADR-0438 D1/D8): 收件 / 进行中 / 成果 are three views over ONE `matterList` projection.
+ *  These specs pin the two properties that keep that true: the sidebar badge and the page count
+ *  come from the same `counts`, and each page shows only its own partition. */
+
+const cleanups: Array<() => void> = []
+const unavailableBootstrap = async (): Promise<DesktopBootstrapRead> => ({ kind: 'unavailable', code: null })
+const unavailablePreferences = { kind: 'unavailable' as const, code: null }
+const inertPreferencesController: DevicePreferencesController = {
+  snapshot: () => ({ read: unavailablePreferences, saving: false, lastSave: 'idle' }),
+  subscribe: () => () => undefined,
+  refresh: async () => unavailablePreferences,
+  save: async () => ({ outcome: 'refused', read: unavailablePreferences }),
+}
+const ack = () => Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:one', mode: 'queue' })
+
+async function mount(readState: () => Promise<DesktopRead>) {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  await act(async () => {
+    root.render(createElement(DesktopPage, { readState, readBootstrap: unavailableBootstrap, preferencesController: inertPreferencesController }))
+  })
+  cleanups.push(() => { act(() => root.unmount()); container.remove() })
+  return container
+}
+const control = (container: HTMLElement, label: string) => {
+  const button = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+  expect(button, `control ${label}`).not.toBeNull()
+  return button!
+}
+const click = async (node: HTMLElement) => { await act(async () => { node.click() }) }
+const page = (container: HTMLElement, label: string) => container.querySelector<HTMLElement>(`section[aria-label="${label}"]`)
+
+beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); vi.stubGlobal('fetch', vi.fn(async () => ack())) })
+afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals() })
+
+const item = (id: string, partition: 'action' | 'in-progress' | 'acceptance', extra: Record<string, unknown> = {}) => ({
+  itemId: id, matterRef: `matter:${id}`, title: `事项 ${id}`, partition,
+  triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active' as const,
+  updatedAt: '2026-11-06T00:00:00Z', ...extra,
+})
+
+const THREE_WAY = {
+  state: 'read' as const, code: null,
+  items: [
+    item('a1', 'action', { triggers: [{ kind: 'pending-inputs', ref: 'matter:a1', count: 2 }] }),
+    item('p1', 'in-progress'),
+    item('p2', 'in-progress'),
+    item('c1', 'acceptance', { acceptanceCandidateCount: 3 }),
+  ],
+  counts: { action: 1, inProgress: 2, acceptance: 1 },
+}
+const withList = (list: typeof THREE_WAY) => () => classifyDesktopState({ ...desktopSessionPayload(), matter: null, matterList: list })
+
+describe('lifecycle pages over one matterList projection (ADR-0438 D1/D8)', () => {
+  it('shows each partition on its own page and never leaks another partition in', async () => {
+    const container = await mount(withList(THREE_WAY))
+
+    await click(control(container, '收件'))
+    expect(page(container, '收件')?.textContent).toContain('事项 a1')
+    expect(page(container, '收件')?.textContent).not.toContain('事项 p1')
+    expect(page(container, '收件')?.textContent).not.toContain('事项 c1')
+
+    await click(control(container, '进行中'))
+    expect(page(container, '进行中')?.textContent).toContain('事项 p1')
+    expect(page(container, '进行中')?.textContent).toContain('事项 p2')
+    expect(page(container, '进行中')?.textContent).not.toContain('事项 a1')
+
+    await click(control(container, '成果'))
+    expect(page(container, '成果')?.textContent).toContain('事项 c1')
+    expect(page(container, '成果')?.textContent).not.toContain('事项 p1')
+  })
+
+  it('sources the sidebar badge and the page count from the same counts', async () => {
+    const container = await mount(withList(THREE_WAY))
+    const badgeOf = (label: string) => container.querySelector<HTMLElement>(`button[aria-label="${label}"] .sidebar-badge`)?.textContent
+
+    expect(badgeOf('收件')).toBe('1')
+    expect(badgeOf('进行中')).toBe('2')
+
+    await click(control(container, '收件'))
+    expect(page(container, '收件')?.querySelector('.partition-count')?.textContent).toBe(badgeOf('收件'))
+    await click(control(container, '进行中'))
+    expect(page(container, '进行中')?.querySelector('.partition-count')?.textContent).toBe(badgeOf('进行中'))
+  })
+
+  it('surfaces a trigger and a candidate count without inventing either', async () => {
+    const container = await mount(withList(THREE_WAY))
+    await click(control(container, '收件'))
+    expect(page(container, '收件')?.textContent).toContain('待继续输入')
+    await click(control(container, '成果'))
+    expect(page(container, '成果')?.textContent).toContain('候选成果 3 项')
+  })
+
+  it('keeps a read failure and an empty partition distinguishable', async () => {
+    const unreadable = await mount(withList({ ...THREE_WAY, state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } } as typeof THREE_WAY))
+    await click(control(unreadable, '收件'))
+    expect(page(unreadable, '收件')?.textContent).toContain('事项名册读取不可用')
+    expect(page(unreadable, '收件')?.textContent).not.toContain('当前没有等你处理的事项')
+
+    const empty = await mount(withList({ ...THREE_WAY, items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } }))
+    await click(control(empty, '收件'))
+    expect(page(empty, '收件')?.textContent).toContain('当前没有等你处理的事项')
+    expect(page(empty, '收件')?.textContent).not.toContain('事项名册读取不可用')
+  })
+
+  it('renders no badge at all when the roster was never read', async () => {
+    const container = await mount(() => classifyDesktopState({ ...desktopSessionPayload(), matter: null, matterList: undefined }))
+    expect(container.querySelector('button[aria-label="收件"] .sidebar-badge')).toBeNull()
+    expect(container.querySelector('button[aria-label="进行中"] .sidebar-badge')).toBeNull()
+  })
+
+  it('pins the seven navigation entries in the prototype order', async () => {
+    const container = await mount(withList(THREE_WAY))
+    const labels = [...container.querySelectorAll('nav[aria-label="主导航"] .sidebar-primary .sidebar-row')]
+      .map(node => node.getAttribute('aria-label'))
+    expect(labels).toEqual(['新任务', '搜索', '专家', '知识中心', '扩展', '收件', '成果', '自动化', '进行中', '工作区'])
+  })
+})

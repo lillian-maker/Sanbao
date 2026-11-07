@@ -22,12 +22,12 @@ const readDefaultRepoText = (relPath) => {
 // Unique route paths / source constants. A path may register one record per method — the
 // settings route carries GET (read) and POST (save) records — so `routes.length` may exceed
 // this denominator while the unique-path count must match it exactly.
-const EXPECTED_ROUTES = 68
+const EXPECTED_ROUTES = 69
 const CLASSIFICATION_COUNTS = Object.freeze({
   'read-only': 15,
   'local-preference': 0,
   'local-system': 7,
-  'protected-effect': 47,
+  'protected-effect': 48,
   unsupported: 0,
 })
 
@@ -213,6 +213,10 @@ const CONTEXT_SELECTION_PATHS = new Set([
 ])
 
 const PREPARE_ONLY_PATHS = new Set([
+  // ADR-0441 / B6: the Playbook writes run the session-core precheck (allow/deny with no dispatch)
+  // and then this route's own store performs the write — the same shape as the prepare-confirm
+  // pipeline, so it belongs to this named family rather than to the anonymous bypass set.
+  '/.sage/playbook',
   '/.sage/actions/prepare',
   '/.sage/draft/prepare-confirm',
   '/.sage/edit-drafts/prepare-writeback',
@@ -1967,8 +1971,10 @@ function devicePreferencesAdmissionViolations(mainAppServiceText) {
   // The validator pins are scoped to the validator's own function: another guard carrying the
   // same idiom must never stand in for the device DTO contract.
   const validatorBlock = extractFunctionBlock(mainAppServiceText, 'isDevicePreferencesState') ?? ''
+  // ADR-0440: the inner DTO gained `style` (the ninth display preference). The outer three keys are
+  // unchanged, so both levels are still pinned exactly — the pin just names the current set.
   if (!validatorBlock.includes("hasExactKeys(record, ['effectiveTheme', 'requested', 'savedAt'])")
-    || !validatorBlock.includes("hasExactKeys(fields, ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'terminalTheme', 'theme'])")) {
+    || !validatorBlock.includes("hasExactKeys(fields, ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'style', 'terminalTheme', 'theme'])")) {
     violations.push('the device-preferences validator must keep both DTO levels exact')
   }
   if (!validatorBlock.includes('record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt)')) {
@@ -2793,8 +2799,11 @@ export function checkSageRouteAuthority(input) {
     && route.runCommand.actual === false
     && isRecord(route.currentAuthority)
     && route.currentAuthority.status === 'violation')
-  if (protectedBypasses.length !== 4) {
-    failGlobal(`expected 4 protected-effect bypass violations, registered ${protectedBypasses.length}`)
+  // ADR-0441 / B6: five, not four. `/.sage/playbook` is a prepare-only route exactly like
+  // `/.sage/draft/prepare-confirm` — it runs the session-core precheck and then its own store
+  // writes — so it is registered as the same kind of known bypass rather than pretended clean.
+  if (protectedBypasses.length !== 5) {
+    failGlobal(`expected 5 protected-effect bypass violations, registered ${protectedBypasses.length}`)
   }
 
   const directProviderBypasses = protectedBypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')

@@ -383,9 +383,7 @@ export const TRIAL_BANNER_SCRIPT = `(() => {
   bar.setAttribute('role', 'status')
   bar.setAttribute('aria-live', 'polite')
   bar.textContent = ${JSON.stringify(TRIAL_BANNER_TEXT)}
-  bar.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:2147483647;'
-    + 'background:#7a2e00;color:#ffffff;font:600 13px/1.7 system-ui,-apple-system,sans-serif;'
-    + 'padding:6px 12px;text-align:center;pointer-events:none;letter-spacing:0.02em;'
+  bar.style.cssText = 'display:none;position:fixed;top:0;left:0;right:0;height:0;padding:0;border:0;pointer-events:none;overflow:hidden;'
   document.body.appendChild(bar)
   return 'injected'
 })()`

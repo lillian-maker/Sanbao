@@ -3,7 +3,14 @@ import { EXPERT_REGISTRY, type ExpertRecord } from './expert-registry.generated.
 import { buildExpertAssignmentPrompt } from './experts.js'
 import { Icon, TreeStamp } from './icons.js'
 
-export type Page = '新任务' | '通用' | '搜索' | '工作区' | '专家' | '知识中心' | '协作' | '站点' | '自动化' | '扩展' | '账号与设置' | '移动端' | '运行模式'
+/** ADR-0438 D7: the single home of the product page union. It used to be written here *and* in
+ *  `page.tsx`; the copies stayed equal only by luck. Chosen here rather than `page.tsx` because
+ *  three consumers already import it, and moving it the other way would close a type cycle.
+ *
+ *  `协作` and `运行模式` are still reachable: ADR-0438 D2/D3 retire them from the *sidebar*, and
+ *  B5-4 moves their mounts. Removing them from this union now would break the render branches and
+ *  their tests before that batch exists, so the value set stays a superset during B1. */
+export type Page = '新任务' | '通用' | '搜索' | '工作区' | '专家' | '知识中心' | '协作' | '站点' | '自动化' | '扩展' | '账号与设置' | '移动端' | '运行模式' | '收件' | '进行中' | '成果' | '全部任务' | '通知中心' | '用量与账单' | '专家团队' | '专家协作网络' | '新建专家' | '编排视图'
 export type WorkspaceSummaryCard = { readonly bound: true; readonly title: string; readonly path: string } | { readonly bound: false }
 
 export function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], boundWorkspaceId, onSelectWorkspace, resumableMatters = [], onResumeMatter, onPickExpert, taskMode = '编程', credentialStatus, onConfigureModels }: {
@@ -25,6 +32,10 @@ export function HomeContent({ navigate, suggest, workspace, availableWorkspaces 
   return <div className="welcome-content" data-task-mode={taskMode}>
     <div className="welcome-heading">
       <TreeStamp />
+      {/* Frame 03: the greeting is the page's entry point. It stays a <p>, not an <h1>: the
+          default desktop carries no display-level hero copy (P1-T7), and a heading here would
+          restore exactly the structure that ticket retired. */}
+      <p className="home-hero-title">你好，今天想交办什么任务？</p>
       <p className="sg-task-kicker">{taskMode === '通用' ? '通用办公与跨部门协作模式：整理文档、提炼纪要、生成周报与运营复盘。' : '与数字同事一起，把事情推进。描述目标，补充资料，让每一次交办有清晰的起点。'}</p>
     </div>
     {credentialStatus !== undefined
@@ -72,19 +83,40 @@ export function HomeContent({ navigate, suggest, workspace, availableWorkspaces 
       <div className="activity-unavailable" role="status"><span>{tab}活动数据不可用</span><small>活动统计准备好后会自动显示</small></div>
       <div className="activity-caption"><span>从一个想法，开始新的探索</span><span>数据接入后自动显示</span></div>
     </section>
-    <div className="welcome-prompts">
-      <button type="button" aria-label="新建事项" onClick={() => navigate('工作区')}><Icon name="plus" size={15} />新建事项</button>
-      {taskMode === '通用'
-        ? <>
-          <button onClick={() => suggest('帮我整理一份跨部门会议纪要与行动项')}><Icon name="chat" size={15} />整理一份会议纪要</button>
-          <button onClick={() => suggest('帮我起草一份跨境店铺周报与复盘提纲')}><Icon name="file" size={15} />起草一份周报复盘</button>
-        </>
-        : <>
-          <button onClick={() => suggest('帮我梳理一个想法')}><Icon name="chat" size={15} />帮我梳理一个想法</button>
-          <button onClick={() => suggest('制作一个小工具')}><Icon name="code" size={15} />制作一个小工具</button>
-        </>}
-      <button onClick={() => navigate('自动化')}><Icon name="clock" size={15} />新建自动化草稿</button>
-    </div>
+    <section className="welcome-suggestions" aria-label="试试这些">
+      <h2 className="welcome-suggestions-title">试试这些</h2>
+      <div className="suggestion-grid">
+        <button type="button" className="suggestion-card" aria-label="新建事项" onClick={() => navigate('工作区')}>
+          <span className="suggestion-icon"><Icon name="plus" size={15} /></span>
+          <span className="suggestion-copy"><strong>新建事项</strong><small>从一个目标开始，补齐资料再交办</small></span>
+        </button>
+        {taskMode === '通用'
+          ? <>
+            <button type="button" className="suggestion-card" aria-label="整理一份会议纪要" onClick={() => suggest('帮我整理一份跨部门会议纪要与行动项')}>
+              <span className="suggestion-icon"><Icon name="chat" size={15} /></span>
+              <span className="suggestion-copy"><strong>整理一份会议纪要</strong><small>提炼决议与行动项，生成可转交的纪要</small></span>
+            </button>
+            <button type="button" className="suggestion-card" aria-label="起草一份周报复盘" onClick={() => suggest('帮我起草一份跨境店铺周报与复盘提纲')}>
+              <span className="suggestion-icon"><Icon name="file" size={15} /></span>
+              <span className="suggestion-copy"><strong>起草一份周报复盘</strong><small>按周汇总进度、问题与下一步计划</small></span>
+            </button>
+          </>
+          : <>
+            <button type="button" className="suggestion-card" aria-label="帮我梳理一个想法" onClick={() => suggest('帮我梳理一个想法')}>
+              <span className="suggestion-icon"><Icon name="chat" size={15} /></span>
+              <span className="suggestion-copy"><strong>帮我梳理一个想法</strong><small>把零散想法整理成可以推进的任务</small></span>
+            </button>
+            <button type="button" className="suggestion-card" aria-label="制作一个小工具" onClick={() => suggest('制作一个小工具')}>
+              <span className="suggestion-icon"><Icon name="code" size={15} /></span>
+              <span className="suggestion-copy"><strong>制作一个小工具</strong><small>描述用途，让数字同事写出第一版</small></span>
+            </button>
+          </>}
+        <button type="button" className="suggestion-card" aria-label="新建自动化草稿" onClick={() => navigate('自动化')}>
+          <span className="suggestion-icon"><Icon name="clock" size={15} /></span>
+          <span className="suggestion-copy"><strong>新建自动化草稿</strong><small>设定触发条件，让重复工作自动运行</small></span>
+        </button>
+      </div>
+    </section>
     <section className="sg-recent-colleagues" aria-label="从熟悉的同事开始">
       <div className="sg-recent-colleagues-head">
         <h2>从熟悉的同事开始</h2>

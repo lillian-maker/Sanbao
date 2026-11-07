@@ -41,6 +41,14 @@ const paths = {
   panel: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M9 4v16" /></>,
   bolt: <path d="m13 2-9 12h7l-1 8 10-13h-7Z" />,
   settings: <><circle cx="12" cy="12" r="3" /><path d="m10 2-1 3-3 1-3 1 1 4-1 4 3 2 3 1 1 4h4l1-4 3-1 3-2-1-4 1-4-3-1-3-1-1-3Z" /></>,
+  // Frame 61 / Frame 20: sidebar rows each need their own glyph; a shared icon made 收件, 协作,
+  // 站点, 运行模式 and 用量 indistinguishable in the 52px icon rail.
+  bell: <path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9M13.7 21a2 2 0 0 1-3.4 0" />,
+  team: <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2M9 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75" />,
+  site: <><rect x="3" y="4" width="18" height="16" rx="2" /><path d="M3 9h18M7 6.5h.1M10 6.5h.1" /></>,
+  activity: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
+  chart: <path d="M3 21h18M7 21V10M12 21V4M17 21v-7" />,
+  progress: <><circle cx="12" cy="12" r="9" /><path d="m10 8 6 4-6 4V8Z" /></>,
 } satisfies Record<string, ReactNode>
 
 export type DesktopIconName = keyof typeof paths

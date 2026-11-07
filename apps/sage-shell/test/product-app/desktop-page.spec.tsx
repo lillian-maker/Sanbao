@@ -361,7 +361,7 @@ describe('T01 composer has no business write authority', () => {
     click(button(container, '账号与设置'))
     click(button(container, '账号与设置页'))
     expect(node(container, '.settings-appearance h2').textContent).toBe('外观与显示')
-    expect(container.querySelectorAll('.settings-appearance select')).toHaveLength(8)
+    expect(container.querySelectorAll('.settings-appearance select')).toHaveLength(9)
     expect(node(container, '.settings-appearance').textContent).toContain('其余六项仅保存')
     click(button(container, '新任务'))
     expect(node<HTMLTextAreaElement>(container, 'textarea').value).toBe('未提交的原文')
@@ -419,7 +419,7 @@ describe('T01 desktop entry and token-only geometry', () => {
     expect(getComputedStyle(node(container, '.composer-context')).display).toBe('flex')
     expect(getComputedStyle(node(container, '.activity-unavailable')).minHeight).toBe('84px')
     expect(SAGE_DESKTOP_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|--[\w-]+\s*:|var\([^)]*,/i)
-    const names = ['canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble', 'highlight', 'ink', 'muted', 'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary', 'brand-border', 'brand', 'focus', 'success', 'warning', 'danger', 'action', 'action-hover', 'action-pressed', 'action-text', 'brand-action', 'brand-action-hover', 'tag-text', 'disabled', 'disabled-text', 'radius', 'shadow', 'spacing', 'motion', 'density-nav-item-padding', 'density-main-padding', 'density-card-padding', 'density-row-gap', 'density-control-min-height']
+    const names = ['canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble', 'highlight', 'ink', 'muted', 'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary', 'brand-border', 'brand', 'focus', 'success', 'warning', 'danger', 'action', 'action-hover', 'action-pressed', 'action-text', 'brand-action', 'brand-action-hover', 'tag-text', 'disabled', 'disabled-text', 'accent', 'radius', 'shadow', 'spacing', 'motion', 'density-nav-item-padding', 'density-main-padding', 'density-card-padding', 'density-row-gap', 'density-control-min-height']
     const tokens = Array.from(SAGE_DESKTOP_CSS.matchAll(/var\(--([\w-]+)\)/g), match => match[1])
     expect(tokens.length).toBeGreaterThan(0)
     for (const token of tokens) expect(names.map(name => `sage-${name}`)).toContain(token)
@@ -568,7 +568,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     expect(bootstrapReader.mock.calls.length).toBeGreaterThan(before)
   })
 
-  it('mounts the independent device preference controller at root and opens the eight-item Settings view', async () => {
+  it('mounts the independent device preference controller at root and opens the nine-item Settings view', async () => {
     const preferenceState = {
       requested: {
         theme: 'dark' as const,
@@ -579,6 +579,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
         terminalTheme: 'manual' as const,
         fileIcons: 'material' as const,
         iconAppearance: 'light' as const,
+        style: 'sage' as const,
       },
       savedAt: '2026-10-05T08:00:00.000Z',
       effectiveTheme: 'dark' as const,
@@ -603,7 +604,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     click(button(container, '账号与设置'))
     click(button(container, '账号与设置页'))
     await act(async () => {
-      await vi.waitFor(() => expect(container.querySelectorAll('.settings-appearance select')).toHaveLength(8))
+      await vi.waitFor(() => expect(container.querySelectorAll('.settings-appearance select')).toHaveLength(9))
     })
     expect(node<HTMLSelectElement>(container, 'select[name="theme"]').value).toBe('dark')
     expect(node<HTMLSelectElement>(container, 'select[name="density"]').value).toBe('compact')
@@ -703,7 +704,7 @@ describe('OBS04/P06: the account surface is driven by its compliant local-system
     return {
       requested: {
         theme, language, density: 'comfortable', fontStyle, contentWidth,
-        terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'dark',
+        terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'dark', style: 'sage',
       },
       savedAt: '2026-10-05T08:00:00.000Z',
       effectiveTheme: theme,
@@ -1118,8 +1119,6 @@ describe('P7-O2 composer send readiness', () => {
     const beforeActions = requests.mock.calls.length
     click(button(usageDialog, '刷新用量'))
     expect(usageDialog.textContent).toContain('刷新尚未接通：不会请求任何用量服务。')
-    click(button(usageDialog, '用量详情'))
-    expect(usageDialog.textContent).toContain('详情尚未接通：不会打开外部页面。')
     expect(requests.mock.calls.length).toBe(beforeActions)
     // aria-expanded tracks the open state, and Escape restores focus to the opener.
     const opener = button(container, '用量')
@@ -1128,6 +1127,14 @@ describe('P7-O2 composer send readiness', () => {
     expect(container.querySelector('[role="dialog"][aria-label="用量"]')).toBeNull()
     expect(opener.getAttribute('aria-expanded')).toBe('false')
     expect(document.activeElement).toBe(opener)
+    // B2 (ADR-0438): 详情 navigates to the real 用量与账单 page and closes the popover on the way —
+    // the earlier local "not wired" answer would have left the user on the same screen.
+    click(opener)
+    const reopened = container.querySelector<HTMLElement>('[role="dialog"][aria-label="用量"]')!
+    click(button(reopened, '用量详情'))
+    expect(container.querySelector('[aria-label="用量与账单"]')).not.toBeNull()
+    expect(container.querySelector('[role="dialog"][aria-label="用量"]')).toBeNull()
+    expect(requests.mock.calls.length).toBe(beforeActions)
     // An outside pointerdown closes it as well.
     click(opener)
     expect(container.querySelector('[role="dialog"][aria-label="用量"]')).not.toBeNull()

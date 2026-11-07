@@ -102,7 +102,7 @@ export function InstanceCredentialCard({ controller }: { readonly controller: In
     <div className="settings-models-field">
       <label htmlFor="models-instance-key">API Key（{INSTANCE_CREDENTIAL_NAME}）</label>
       <input id="models-instance-key" type="password" aria-label="实例 API Key 输入"
-        placeholder="粘贴 API Key" value={draft} autoComplete="off" spellCheck={false}
+        placeholder="粘贴 API Key" value={draft} autoComplete="off" spellCheck={false} autoFocus
         onChange={event => setDraft(event.currentTarget.value)} />
     </div>
     <div className="settings-modal-actions">

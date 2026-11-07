@@ -1,5 +1,5 @@
 import { isExactSageAppUrl, SAGE_DOCUMENT_CSP } from '../product/contracts.js'
-import { renderSageDensityTokenCss, renderSageThemeTokenCss } from '../product/theme-tokens.js'
+import { renderSageDensityTokenCss, renderSageStyleTokenCss, renderSageThemeTokenCss } from '../product/theme-tokens.js'
 import { SAGE_DESKTOP_BUNDLE, SAGE_EXPERT_AVATARS } from './desktop-bundle.js'
 
 export function assertDesktopBundleAvailable(): void {
@@ -32,9 +32,9 @@ export function serveDesktopDocument(request: Request): Response | null {
     })
   }
   const document = `<!doctype html>
-<html lang="zh-CN" data-sage-theme-effective="unknown" data-sage-density="unknown">
+<html lang="zh-CN" data-sage-theme-effective="unknown" data-sage-density="unknown" data-sage-style="sage">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sage</title>
-<style>${renderSageThemeTokenCss()}\n${renderSageDensityTokenCss()}\nbody{margin:0;background:var(--sage-canvas);color:var(--sage-ink)}</style></head>
+<style>${renderSageThemeTokenCss()}\n${renderSageDensityTokenCss()}\n${renderSageStyleTokenCss()}\nbody{margin:0;background:var(--sage-canvas);color:var(--sage-ink)}</style></head>
 <body><div id="sage-desktop-root"><p role="status">正在加载 Sage…</p></div><script>${SAGE_DESKTOP_BUNDLE}</script></body></html>`
   return new Response(request.method === 'HEAD' ? null : document, {
     headers: { ...headers, 'content-type': 'text/html; charset=utf-8' },

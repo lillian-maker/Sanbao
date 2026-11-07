@@ -121,7 +121,7 @@ import { createDevicePreferencesController } from '../../src/product/app/desktop
 const PREFS_READ = {
   requested: {
     theme: 'system', language: 'zh', density: 'comfortable', fontStyle: 'sans',
-    contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system',
+    contentWidth: 'standard', terminalTheme: 'follow', fileIcons: 'product', iconAppearance: 'system', style: 'sage',
   },
   savedAt: null,
   effectiveTheme: 'light',

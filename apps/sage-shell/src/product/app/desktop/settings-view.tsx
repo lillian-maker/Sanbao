@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'rea
 
 import { Icon } from './icons.js'
 import type { DesktopReadoutDiagnostics, DesktopReadoutDomainStores, DesktopSettingsLeaf } from './client.js'
+import { EnterprisePane } from './enterprise-pane.js'
 import { LedgerPane } from './ledger-pane.js'
 import {
   DEVICE_PREFERENCE_KEYS,
@@ -73,6 +74,7 @@ const FIELD_LABELS: Readonly<Record<DevicePreferenceKey, string>> = {
   terminalTheme: '终端主题',
   fileIcons: '文件图标',
   iconAppearance: '图标外观',
+  style: '视觉风格',
 }
 
 const FIELD_IDS: Readonly<Record<DevicePreferenceKey, string>> = {
@@ -84,6 +86,24 @@ const FIELD_IDS: Readonly<Record<DevicePreferenceKey, string>> = {
   terminalTheme: 'terminal-theme',
   fileIcons: 'file-icons',
   iconAppearance: 'icon-appearance',
+  style: 'style',
+}
+
+/**
+ * ADR-0440: the style option labels are a separate table on purpose.
+ *
+ * `OPTION_LABELS` is keyed by bare value and shared by every preference, so `dark` already means
+ * 「深色」 for the theme. The style value `dark` means 「深色模式」 — the whole dark surface family
+ * from frames 96-98. One flat table would make one of the two silently wrong, so the ambiguity is
+ * removed by key rather than papered over with a duplicate entry.
+ */
+const STYLE_OPTION_LABELS: Readonly<Record<string, string>> = {
+  sage: '标准（Sage）',
+  'sharp-electric': '新锐 · 电光',
+  'fashion-editorial': '时尚 · 编辑',
+  'comfortable-legible': '舒适 · 易读',
+  'minimal-focus': '极简 · 专注',
+  dark: '深色模式',
 }
 
 const OPTION_LABELS: Readonly<Record<string, string>> = {
@@ -169,7 +189,7 @@ function AppearancePane({ controller: suppliedController, leaves }: {
   return <section className="settings-appearance" aria-labelledby="device-preferences-title">
     <header>
       <h2 id="device-preferences-title">外观与显示</h2>
-      <p>主题与密度在保存并完成权威回读后立即生效；其余六项仅保存，尚未接入产品显示。</p>
+      <p>主题、密度与视觉风格在保存并完成权威回读后立即生效；其余六项仅保存，尚未接入产品显示。</p>
       {snapshot.read.kind === 'read' ? <small className="settings-language-note" data-sage-language={snapshot.read.value.requested.language}>{snapshot.read.value.requested.language === 'en' ? 'Active locale: English (UI bilingual hints enabled)' : '当前界面语言：简体中文（zh-CN）'}</small> : null}
     </header>
     <form onSubmit={save} aria-busy={snapshot.saving}>
@@ -188,7 +208,7 @@ function AppearancePane({ controller: suppliedController, leaves }: {
             >
               {unavailable ? <option value="">未核验</option> : null}
               {DEVICE_PREFERENCE_OPTIONS[key].map(value => <option key={value} value={value}>
-                {OPTION_LABELS[value] ?? value}
+                {(key === 'style' ? STYLE_OPTION_LABELS[value] : OPTION_LABELS[value]) ?? value}
               </option>)}
             </select>
           </label>
@@ -197,6 +217,19 @@ function AppearancePane({ controller: suppliedController, leaves }: {
       </fieldset>
     </form>
     <p role="status" aria-live="polite">{statusText(snapshot)}</p>
+    {/* Frame 80/81 is a design reference sheet, not an App control (its own note says
+        「设计说明（不在 App 中）」). The product's appearance model is parameter-based
+        (theme / density / fontStyle / contentWidth), not a set of named preset styles, so the
+        matrix is shown read-only to explain the difference instead of offering four presets that
+        no code path can render (ADR-0438 D5 defers the style matrix). */}
+    <section className="style-matrix" aria-label="风格矩阵说明">
+      <h3>风格矩阵（设计参考，尚未接入）</h3>
+      <ul className="style-matrix-list">
+        <li>设计稿的四种预置风格：新锐 · 电光 / 时尚 · 编辑 / 舒适 · 易读 / 极简 · 专注，另有深色模式。</li>
+        <li>当前产品用参数组合表达外观：颜色模式（浅色 / 深色 / 系统）、密度（舒适 / 紧凑）、字体风格（无衬线 / 衬线）、内容宽度（标准 / 宽）。</li>
+        <li>两套模型不通用：预置风格需要单独的主题包，本轮不实现。</li>
+      </ul>
+    </section>
     {leaves !== undefined
       ? <section className="settings-leaves" aria-label="本机设置叶">
         <h3>本机设置叶</h3>
@@ -414,14 +447,17 @@ type SettingsPane =
   | 'git' | 'worktrees' | 'workspace-index' | 'connections' | 'security'
   | 'archived-tasks'
   | 'experiments' | 'network' | 'playground' | 'audit-ledger'
+  | 'notifications' | 'diagnostics'
+  | 'enterprise-members' | 'enterprise-quota' | 'enterprise-policy' | 'enterprise-offboarding'
 
 export type { SettingsPane }
 
-type SettingsNavGroup = '个人' | '集成' | '编码' | '归档管理' | '其他'
+type SettingsNavGroup = '个人' | '集成' | '编码' | '企业管理' | '归档管理' | '其他'
 
 const PANES: readonly { readonly pane: SettingsPane, readonly label: string, readonly group: SettingsNavGroup }[] = [
   { pane: 'profile', label: '个人资料', group: '个人' },
   { pane: 'general', label: '常规', group: '个人' },
+  { pane: 'notifications', label: '通知', group: '个人' },
   { pane: 'mode', label: '模式配置', group: '个人' },
   { pane: 'task-monitor', label: '任务监控', group: '个人' },
   { pane: 'shortcuts', label: '快捷键', group: '个人' },
@@ -444,9 +480,14 @@ const PANES: readonly { readonly pane: SettingsPane, readonly label: string, rea
   { pane: 'experiments', label: '实验功能', group: '其他' },
   { pane: 'network', label: '网络', group: '其他' },
   { pane: 'playground', label: 'QQQ 游乐场', group: '其他' },
+  { pane: 'diagnostics', label: '帮助与诊断', group: '其他' },
+  { pane: 'enterprise-members', label: '成员与部门', group: '企业管理' },
+  { pane: 'enterprise-quota', label: '企业额度', group: '企业管理' },
+  { pane: 'enterprise-policy', label: '策略与审计', group: '企业管理' },
+  { pane: 'enterprise-offboarding', label: '办理离职', group: '企业管理' },
 ]
 
-const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '归档管理', '其他']
+const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '企业管理', '归档管理', '其他']
 
 /** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
  *  24 个分组导航项) over the reproduced pages. The default pane stays 外观与显示 so every existing
@@ -531,6 +572,18 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
                         ? <MobilePage onBack={() => setPane('appearance')} {...(settings === undefined ? {} : { settings })} />
                       : pane === 'audit-ledger'
                         ? <LedgerPane {...(domainStores === undefined ? {} : { domainStores })} {...(diagnostics === undefined ? {} : { diagnostics })} />
+                      : pane === 'notifications'
+                        ? <NotificationsPane />
+                      : pane === 'enterprise-members'
+                        ? <EnterprisePane id="members" />
+                      : pane === 'enterprise-quota'
+                        ? <EnterprisePane id="quota" />
+                      : pane === 'enterprise-policy'
+                        ? <EnterprisePane id="policy" />
+                      : pane === 'enterprise-offboarding'
+                        ? <EnterprisePane id="offboarding" />
+                      : pane === 'diagnostics'
+                        ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} {...(onNavigatePage === undefined ? {} : { onNavigatePage })} />
                         : extraPage !== undefined
                           ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
                             {...(settings === undefined ? {} : { settings })}
@@ -539,4 +592,40 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
                           : <VoicePane {...(settings === undefined ? {} : { settings })} />}
     </div>
   </div>
+}
+
+/** Frame 69. The three reminder switches exist today only as static copy (settings-observed); this
+ *  pane names that instead of showing toggles that write nowhere. */
+function NotificationsPane(): ReactNode {
+  return <section className="settings-pane" aria-label="通知设置">
+    <h1>通知</h1>
+    <p className="workspace-note" role="status">
+      轮次完成、权限请求、等待回答三类提醒尚未接通：本机没有通知投递通道，开关不会写任何配置。
+    </p>
+    <ul className="workspace-list" aria-label="通知项">
+      <li className="matter-row partition-row"><div className="partition-row-main"><strong>轮次完成通知</strong><small>Agent 完成一轮后提醒</small></div><span className="control-item-badge">未接通</span></li>
+      <li className="matter-row partition-row"><div className="partition-row-main"><strong>权限请求通知</strong><small>需要授权才能继续时提醒</small></div><span className="control-item-badge">未接通</span></li>
+      <li className="matter-row partition-row"><div className="partition-row-main"><strong>等待回答通知</strong><small>Agent 等待你回答时提醒</small></div><span className="control-item-badge">未接通</span></li>
+    </ul>
+  </section>
+}
+
+/** Frame 79. Diagnostics already has a real read behind it (`readoutDiagnostics`); this pane
+ *  surfaces those values and the route into the run monitor instead of inventing a copy action. */
+function DiagnosticsPane({ diagnostics, onNavigatePage }: {
+  readonly diagnostics?: DesktopReadoutDiagnostics
+  readonly onNavigatePage?: (page: '扩展' | '工作区' | '运行模式') => void
+}): ReactNode {
+  return <section className="settings-pane" aria-label="帮助与诊断">
+    <h1>帮助与诊断</h1>
+    <ul className="workspace-list" aria-label="诊断读数">
+      <li className="matter-row partition-row"><div className="partition-row-main"><strong>Harness 版本</strong><small>{diagnostics?.harnessVersion ?? '尚未读取'}</small></div></li>
+      <li className="matter-row partition-row"><div className="partition-row-main"><strong>Profile 代次</strong><small>{diagnostics?.profileGeneration ?? '尚未读取'}</small></div></li>
+      <li className="matter-row partition-row"><div className="partition-row-main"><strong>清单摘要</strong><small>{diagnostics?.manifestSha256Short ?? '尚未读取'}</small></div></li>
+    </ul>
+    {onNavigatePage === undefined ? null
+      : <p className="workspace-note" role="status">
+        <button type="button" className="text-button" aria-label="查看运行监控" onClick={() => onNavigatePage('运行模式')}>查看运行监控</button>
+      </p>}
+  </section>
 }

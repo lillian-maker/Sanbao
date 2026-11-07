@@ -22,6 +22,7 @@ const stored: DevicePreferenceValues = {
   terminalTheme: 'manual',
   fileIcons: 'material',
   iconAppearance: 'light',
+  style: 'sage',
 }
 const alternate: DevicePreferenceValues = {
   theme: 'light',
@@ -32,6 +33,7 @@ const alternate: DevicePreferenceValues = {
   terminalTheme: 'follow',
   fileIcons: 'product',
   iconAppearance: 'dark',
+  style: 'sage',
 }
 const initial: DevicePreferencesState = {
   requested: stored,
@@ -63,7 +65,39 @@ async function mount(
 }
 
 describe('desktop settings appearance view', () => {
-  it('renders the eight authoritative values once, with native labelled controls and honest scope copy', async () => {
+  it('offers the six frame styles with the frame names, and separates 深色模式 from the theme value', async () => {
+    const controller = createDevicePreferencesController({
+      root: null,
+      createSignal: signal,
+      fetcher: async () => Response.json(initial),
+    })
+    const container = await mount(controller)
+    const style = container.querySelector<HTMLSelectElement>('select[name="style"]')
+    expect(style).not.toBeNull()
+    // Six options: five frame styles plus the pinned standard kit.
+    const labels = [...(style as HTMLSelectElement).options].map(option => option.textContent)
+    expect(labels).toEqual(['标准（Sage）', '新锐 · 电光', '时尚 · 编辑', '舒适 · 易读', '极简 · 专注', '深色模式'])
+    // The theme select keeps 深色 for `dark`; the style select says 深色模式 for the same literal.
+    // One flat label table would make one of the two wrong, so this pins the split.
+    const theme = container.querySelector<HTMLSelectElement>('select[name="theme"]')
+    const themeDark = [...(theme as HTMLSelectElement).options].find(option => option.value === 'dark')
+    expect(themeDark?.textContent).toBe('深色')
+  })
+
+  it('states that the visual style takes effect, because it now does', async () => {
+    const controller = createDevicePreferencesController({
+      root: null,
+      createSignal: signal,
+      fetcher: async () => Response.json(initial),
+    })
+    const container = await mount(controller)
+    // The old copy listed style among the save-only items. That became false the moment the
+    // overlays shipped, so the sentence is pinned to the honest version.
+    expect(container.textContent).toContain('视觉风格在保存并完成权威回读后立即生效')
+    expect(container.textContent).not.toContain('其余六项仅保存，尚未接入产品显示。视觉风格')
+  })
+
+  it('renders the nine authoritative values once, with native labelled controls and honest scope copy', async () => {
     const controller = createDevicePreferencesController({
       root: null,
       createSignal: signal,
@@ -71,14 +105,14 @@ describe('desktop settings appearance view', () => {
     })
     const container = await mount(controller)
     const selects = [...container.querySelectorAll<HTMLSelectElement>('select')]
-    expect(selects).toHaveLength(8)
+    expect(selects).toHaveLength(9)
     expect(selects.map(select => select.name)).toEqual(DEVICE_PREFERENCE_KEYS)
     expect(Object.fromEntries(selects.map(select => [select.name, select.value]))).toEqual(stored)
     for (const select of selects) {
       expect(container.querySelector(`label[for="${select.id}"]`)).not.toBeNull()
       expect(select.disabled).toBe(false)
     }
-    expect(container.textContent).toContain('主题与密度在保存并完成权威回读后立即生效')
+    expect(container.textContent).toContain('主题、密度与视觉风格在保存并完成权威回读后立即生效')
     expect(container.textContent).toContain('其余六项仅保存，尚未接入产品显示')
     expect(container.querySelector('[role="status"]')?.textContent).toContain(initial.savedAt)
   })
@@ -106,7 +140,7 @@ describe('desktop settings appearance view', () => {
     expect(optionsOf('iconAppearance')).toEqual({ values: ['system', 'light', 'dark'], labels: ['跟随系统', '浅色', '深色'] })
   })
 
-  it('submits all eight values, then displays only the GET readback', async () => {
+  it('submits all nine values, then displays only the GET readback', async () => {
     let authority = initial
     const posts: DevicePreferenceValues[] = []
     const controller = createDevicePreferencesController({
@@ -158,7 +192,7 @@ describe('desktop settings appearance view', () => {
     const root = createRoot(container)
     act(() => { root.render(createElement(DesktopSettingsView, { controller })) })
     await act(async () => {
-      await vi.waitFor(() => expect(container.querySelectorAll('select')).toHaveLength(8))
+      await vi.waitFor(() => expect(container.querySelectorAll('select')).toHaveLength(9))
     })
     mounted.push(() => { act(() => root.unmount()); container.remove() })
     for (const select of container.querySelectorAll<HTMLSelectElement>('select')) {

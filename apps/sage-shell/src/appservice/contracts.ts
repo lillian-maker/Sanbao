@@ -873,6 +873,8 @@ export interface DisplayPreferenceValues {
   readonly terminalTheme: 'follow' | 'manual'
   readonly fileIcons: 'product' | 'material'
   readonly iconAppearance: 'system' | 'light' | 'dark'
+  /** ADR-0440 / B7-3: the named visual style. `sage` is the pinned kit and restates nothing. */
+  readonly style: 'sage' | 'sharp-electric' | 'fashion-editorial' | 'comfortable-legible' | 'minimal-focus' | 'dark'
 }
 
 /** ADR-0334: one allowlisted credential's non-secret view — presence, source and writability;
@@ -971,6 +973,7 @@ export const DEFAULT_DISPLAY_PREFERENCE_VALUES: DisplayPreferenceValues = {
   terminalTheme: 'follow',
   fileIcons: 'product',
   iconAppearance: 'system',
+  style: 'sage',
 }
 
 /** Ticket 020 (US-107~113): the display preferences, one authoritative device value. */
@@ -2036,6 +2039,86 @@ export interface MatterListItem {
   readonly updatedAt: string
 }
 
+/**
+ * ADR-0441 / B6: one Playbook — a named orchestration a user saved, and later runs from automation.
+ *
+ * The frame chain is 22 (存为 Playbook, from an accepted delivery) → 59 (自动化编辑 › 运行 Playbook).
+ * A Playbook is deliberately a *reference* to the steps that produced it, not a copy of any matter,
+ * expert or delivery fact: those keep their own owners. What the Playbook owns is the name, the
+ * ordered step list the author approved, and where it came from.
+ */
+export interface PlaybookStep {
+  /** 1-based position as authored; stored so a reorder is visible rather than implied by array order. */
+  readonly ordinal: number
+  /** What this step asks an agent to do. Free text, bounded. */
+  readonly instruction: string
+  /** The expert lane this step belongs to; null when the author did not pin one. */
+  readonly expertRef: string | null
+}
+
+export interface PlaybookRecord {
+  readonly playbookRef: string
+  readonly name: string
+  readonly steps: readonly PlaybookStep[]
+  /** Where it was saved from — frame 22 saves from an accepted delivery. */
+  readonly savedFrom: 'delivery' | 'orchestration'
+  readonly createdAt: string
+}
+
+export interface PlaybookListStatus {
+  readonly state: 'read' | 'unavailable'
+  readonly playbooks: readonly PlaybookRecord[]
+  readonly reason: string | null
+}
+
+/** One run of a Playbook from automation (frame 59). The run is a record, not a promise. */
+export interface PlaybookRunRecord {
+  readonly runRef: string
+  readonly playbookRef: string
+  readonly playbookName: string
+  readonly stepCount: number
+  readonly startedAt: string
+}
+
+/** ADR-0441: what a save or a run actually did. `refused` carries its own reason code. */
+export type PlaybookOutcome =
+  | { readonly state: 'saved', readonly playbook: PlaybookRecord }
+  | { readonly state: 'started', readonly run: PlaybookRunRecord }
+  | { readonly state: 'refused', readonly code: string }
+
+/** ADR-0438 / B2 + ADR-0439: the two usage readings, kept apart on purpose.
+ *
+ *  `plan` is the vendor's quota (remaining / total) — a billing fact this app has no provider for.
+ *  `tokens` is what the local turns actually consumed, read from the same `contextPressure`
+ *  projection the session chip already shows. They answer different questions and must never be
+ *  written into each other: filling `plan.remaining` from a token count would claim a quota that
+ *  was never read, and a 0% bar is how a user ends up believing they have room.
+ *
+ *  Each half carries its own honest state, so "tokens known, quota unknown" is expressible —
+ *  that is exactly the situation a local-only install is in. */
+export type UsageStatus =
+  | {
+    readonly state: 'read'
+    readonly plan: { readonly remaining: number, readonly total: number }
+    readonly resources: { readonly remaining: number, readonly total: number }
+    readonly readAt: string
+  }
+  | { readonly state: 'unavailable', readonly reason: string }
+
+/** ADR-0439: what the turns actually consumed, from `contextPressure`. `state: 'read'` means at
+ *  least one of the two numbers came from the host; a null field is "that one was not sent",
+ *  never zero. */
+export type UsageTokensStatus =
+  | {
+    readonly state: 'read'
+    /** The latest turn's context pressure, in tokens. Null when the host did not send it. */
+    readonly pressureTokens: number | null
+    /** The model's context window, in tokens. Null when the host did not send it. */
+    readonly contextWindow: number | null
+    readonly readAt: string
+  }
+  | { readonly state: 'unavailable', readonly reason: string }
+
 export interface MatterListState {
   readonly state: 'read' | 'unavailable'
   /** unavailable-first: no store, no list — never fixture rows (US-096). */
@@ -2196,6 +2279,22 @@ export interface SageServiceState {
   readonly attachments: AttachmentStatus
   /** Ticket 015: artifact cards from observed file changes + the one side-preview state. */
   readonly artifacts: ArtifactStatus
+  /** ADR-0439: the tokens the local turns consumed, from the same `contextPressure` projection
+   *  the session chip reads. Separate from `usage` because a token count is not a quota. */
+  readonly usageTokens: UsageTokensStatus
+  /** ADR-0441 / B6: the saved Playbooks and the runs they produced. */
+  readonly playbooks: PlaybookListStatus
+  readonly playbookRuns: readonly PlaybookRunRecord[]
+  /** ADR-0438 D8 / B2: the device's plan quota, read once by main from the Host surface.
+   *
+   *  Three states, never a zero stand-in: `read` carries real numbers, `unavailable` names the
+   *  reason the numbers do not exist, and there is no fourth "assume empty". The renderer must not
+   *  derive a budget from anything else — the S12 playbook already records that a quota category
+   *  cannot be explained while its reading is unwired.
+   *
+   *  Only `remaining`/`total` are carried: the Host surface exposes exactly those two, and a
+   *  billing breakdown has no provider at all, so it stays out rather than being invented. */
+  readonly usage: UsageStatus
   /** Ticket 022: the matter list, partitioned by action need (derived in main, never in the view). */
   readonly matterList: MatterListState
   /** Ticket 024: the current matter's side chats, as derived records (US-103). */
@@ -2322,8 +2421,12 @@ export interface ServiceProviders {
   /** Ticket 006: stop (cancel + drain into 待继续) and resume (dispatch in order). */
   readonly stopSession: (request: { readonly matterRef: string }) => Promise<Response>
   readonly resumeSession: (request: { readonly matterRef: string, readonly workspaceRoot: string }) => Promise<Response>
-  /** Ticket 020/047: save one patch of the eight display preferences. */
+  /** Ticket 020/047: save one patch of the NINE display preferences (ADR-0440 added `style`). */
   readonly savePreferences: (request: Partial<DisplayPreferenceValues>) => Promise<Response>
+  /** ADR-0441 / B6: save a Playbook (frame 22). */
+  readonly savePlaybook: (request: unknown) => Promise<Response>
+  /** ADR-0441 / B6: start one run of a saved Playbook (frame 59). */
+  readonly runPlaybook: (request: unknown) => Promise<Response>
   /** ADR-0334: the instance credential surface (`describe` / `set`); values are write-only. */
   readonly credentials: (request: { readonly action: 'describe' | 'set' | 'unset', readonly name: string, readonly value?: string }) => Promise<Response>
   /** ADR-0339: the saved-model-routes surface (`list` / `save-route` / `remove-route` / `test-connection`). */

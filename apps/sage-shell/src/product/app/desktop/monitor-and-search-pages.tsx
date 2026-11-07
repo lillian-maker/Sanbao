@@ -53,12 +53,14 @@ function SearchSessions({ sessions, activeIndex, offset, onSelect, onOpenSession
 // T03-D: every rendered line comes from one real response. Unknown and refused show no rows at
 // all; the two sections are rendered from the same validated read and never borrow each other's
 // wording.
-function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSession }: {
+function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSession, showMatters = true, showSessions = true }: {
   readonly outcome: DesktopSearchOutcome
   readonly activeIndex: number
   readonly onSelect: (index: number) => void
   readonly onOpenMatter?: (matterRef: string) => void
   readonly onOpenSession?: (sessionId: string) => void
+  readonly showMatters?: boolean
+  readonly showSessions?: boolean
 }): ReactNode {
   if (outcome.kind === 'unknown') {
     return <p className="search-note" role="status">结果未知：未能确认搜索是否执行，可以重新尝试；没有显示任何结果。</p>
@@ -66,31 +68,38 @@ function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSess
   if (outcome.kind === 'refused') {
     return <p className="search-note" role="status">搜索不可用（<code>{outcome.code}</code>）；没有返回任何结果。</p>
   }
+  // Frame 26 category pills hide one section at a time; the offset follows the visible rows so
+  // the roving option indices stay contiguous.
+  const offset = showMatters ? outcome.matters.length : 0
   return <>
-    <section className="search-section" aria-label="事项命中">
-      <h2>事项命中</h2>
-      {outcome.matters.length === 0
-        ? <p className="search-note" role="status">没有事项命中。</p>
-        : <ul className="search-hits" role="listbox" aria-label="事项命中列表">
-          {outcome.matters.map((hit, index) => {
-            const selected = index === activeIndex
-            return <li key={`${hit.matterRef}:${index}`} id={`search-option-${String(index)}`}
-              role="option" aria-selected={selected} data-option-index={index}
-              tabIndex={selected ? 0 : -1}
-              className={selected ? 'search-hit search-result-active' : 'search-hit'}
-              onMouseEnter={() => onSelect(index)}
-              onClick={() => onOpenMatter?.(hit.matterRef)}>
-              <strong>{hit.title}</strong>
-              <small>{`命中字段：${SEARCH_MATCHED_FIELD_LABELS[hit.matchedField]}`}</small>
-              <code>{hit.matterRef}</code>
-            </li>
-          })}
-        </ul>}
-    </section>
-    <section className="search-section" aria-label="会话">
-      <h2>会话</h2>
-      <SearchSessions sessions={outcome.sessions} activeIndex={activeIndex} offset={outcome.matters.length} onSelect={onSelect} onOpenSession={(sessionId) => { onSelect(activeIndex); onOpenSession?.(sessionId) }} />
-    </section>
+    {showMatters
+      ? <section className="search-section" aria-label="事项命中">
+        <h2>事项命中</h2>
+        {outcome.matters.length === 0
+          ? <p className="search-note" role="status">没有事项命中。</p>
+          : <ul className="search-hits" role="listbox" aria-label="事项命中列表">
+            {outcome.matters.map((hit, index) => {
+              const selected = index === activeIndex
+              return <li key={`${hit.matterRef}:${index}`} id={`search-option-${String(index)}`}
+                role="option" aria-selected={selected} data-option-index={index}
+                tabIndex={selected ? 0 : -1}
+                className={selected ? 'search-hit search-result-active' : 'search-hit'}
+                onMouseEnter={() => onSelect(index)}
+                onClick={() => onOpenMatter?.(hit.matterRef)}>
+                <strong>{hit.title}</strong>
+                <small>{`命中字段：${SEARCH_MATCHED_FIELD_LABELS[hit.matchedField]}`}</small>
+                <code>{hit.matterRef}</code>
+              </li>
+            })}
+          </ul>}
+      </section>
+      : null}
+    {showSessions
+      ? <section className="search-section" aria-label="会话">
+        <h2>会话</h2>
+        <SearchSessions sessions={outcome.sessions} activeIndex={activeIndex} offset={offset} onSelect={onSelect} onOpenSession={(sessionId) => { onSelect(activeIndex); onOpenSession?.(sessionId) }} />
+      </section>
+      : null}
   </>
 }
 
@@ -582,18 +591,38 @@ export function MonitorPage({ state, session, artifacts, plans, navigate, onPlan
   </section>
 }
 
+/** Frame 26 category pills. Counts are shown only for a read outcome; a section whose engine is
+ *  unavailable carries no count rather than a fabricated zero. */
+type SearchFilter = 'all' | 'matter' | 'session'
+
+const SEARCH_FILTERS: readonly { readonly id: SearchFilter, readonly label: string }[] = [
+  { id: 'all', label: '全部' },
+  { id: 'matter', label: '事项' },
+  { id: 'session', label: '会话' },
+]
+
 export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly navigate: (page: any) => void; readonly restoreFocus?: () => void; readonly onOpenMatter?: (matterRef: string) => void }): ReactNode {
   const [query, setQuery] = useState('')
   const [outcome, setOutcome] = useState<DesktopSearchOutcome | undefined>(undefined)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
   const [activeIndex, setActiveIndex] = useState(0)
+  const [filter, setFilter] = useState<SearchFilter>('all')
   const composing = useRef(false)
   const queryRef = useRef<HTMLTextAreaElement>(null)
   const resultsRef = useRef<HTMLDivElement>(null)
-  const optionCount = outcome?.kind === 'read'
-    ? outcome.matters.length + (outcome.sessions.state === 'available' ? outcome.sessions.items.length : 0)
-    : 0
+  const readOutcome = outcome?.kind === 'read' ? outcome : null
+  const matterCount = readOutcome === null ? null : readOutcome.matters.length
+  const sessionCount = readOutcome !== null && readOutcome.sessions.state === 'available' ? readOutcome.sessions.items.length : null
+  const filterCount = (id: SearchFilter): number | null => id === 'matter'
+    ? matterCount
+    : id === 'session'
+      ? sessionCount
+      : matterCount !== null && sessionCount !== null ? matterCount + sessionCount : null
+  const optionCount = readOutcome === null
+    ? 0
+    : (filter === 'session' ? 0 : readOutcome.matters.length)
+      + (filter !== 'matter' && readOutcome.sessions.state === 'available' ? readOutcome.sessions.items.length : 0)
   useEffect(() => {
     queryRef.current?.focus()
   }, [])
@@ -646,6 +675,17 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
         }} />
       <button className="text-button" aria-label="执行搜索" disabled={busy} onClick={submit}>执行搜索</button>
     </div>
+    <div className="page-tabs" role="tablist" aria-label="搜索分类">
+      {SEARCH_FILTERS.map(entry => {
+        const count = filterCount(entry.id)
+        return <button key={entry.id} type="button" role="tab" aria-label={entry.label}
+          aria-selected={filter === entry.id} className={filter === entry.id ? 'active' : ''}
+          onClick={() => { setFilter(entry.id); setActiveIndex(0) }}>
+          {entry.label}{count === null ? null : <span className="partition-row-note">{` ${String(count)}`}</span>}
+        </button>
+      })}
+    </div>
+    <p className="page-note"><kbd>↑↓</kbd> 选择 · <kbd>Esc</kbd> 返回</p>
     {notice !== '' && <p className="search-note" role="status">{notice}</p>}
     {outcome !== undefined && <div ref={resultsRef} onKeyDown={event => {
       if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return
@@ -658,7 +698,9 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
         moveSelection(event.key, current)
       }
     }}>
-      <SearchResult outcome={outcome} activeIndex={activeIndex} onSelect={setActiveIndex} {...(onOpenMatter === undefined ? {} : { onOpenMatter })} onOpenSession={(sid) => setNotice(`已选中会话命中记录（${shortSessionId(sid)}）。`)} />
+      <SearchResult outcome={outcome} activeIndex={activeIndex} onSelect={setActiveIndex}
+        showMatters={filter !== 'session'} showSessions={filter !== 'matter'}
+        {...(onOpenMatter === undefined ? {} : { onOpenMatter })} onOpenSession={(sid) => setNotice(`已选中会话命中记录（${shortSessionId(sid)}）。`)} />
     </div>}
     <button className="text-button" onClick={() => { navigate('新任务'); restoreFocus?.() }}>返回任务输入</button>
   </section>

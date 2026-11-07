@@ -13,6 +13,8 @@ export interface DevicePreferenceValues {
   readonly terminalTheme: 'follow' | 'manual'
   readonly fileIcons: 'product' | 'material'
   readonly iconAppearance: 'system' | 'light' | 'dark'
+  /** ADR-0440 / B7-3: the named visual style, mirrored onto `data-sage-style`. */
+  readonly style: 'sage' | 'sharp-electric' | 'fashion-editorial' | 'comfortable-legible' | 'minimal-focus' | 'dark'
 }
 
 export type DevicePreferenceKey = keyof DevicePreferenceValues
@@ -56,6 +58,7 @@ export const DEVICE_PREFERENCE_KEYS = [
   'terminalTheme',
   'fileIcons',
   'iconAppearance',
+  'style',
 ] as const satisfies readonly DevicePreferenceKey[]
 
 export const DEVICE_PREFERENCE_OPTIONS = {
@@ -67,6 +70,8 @@ export const DEVICE_PREFERENCE_OPTIONS = {
   terminalTheme: ['follow', 'manual'],
   fileIcons: ['product', 'material'],
   iconAppearance: ['system', 'light', 'dark'],
+  // ADR-0440 / B7-3: the five frames-84..98 styles plus the pinned standard kit.
+  style: ['sage', 'sharp-electric', 'fashion-editorial', 'comfortable-legible', 'minimal-focus', 'dark'],
 } as const satisfies { readonly [Key in DevicePreferenceKey]: readonly DevicePreferenceValues[Key][] }
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -161,11 +166,15 @@ export function applyDevicePreferencesToRoot(
     root.setAttribute('data-sage-theme-requested', 'unknown')
     root.setAttribute('data-sage-theme-effective', 'unknown')
     root.setAttribute('data-sage-density', 'unknown')
+    // ADR-0440: an unread style is `sage`, not `unknown`. The base palette already renders the
+    // standard look, so naming it keeps "we could not read the preference" from blanking the UI.
+    root.setAttribute('data-sage-style', 'sage')
     return
   }
   root.setAttribute('data-sage-theme-requested', read.value.requested.theme)
   root.setAttribute('data-sage-theme-effective', read.value.effectiveTheme ?? 'unknown')
   root.setAttribute('data-sage-density', read.value.requested.density)
+  root.setAttribute('data-sage-style', read.value.requested.style)
 }
 
 function normalizePatch(patch: DevicePreferencePatch): DevicePreferencePatch | null {

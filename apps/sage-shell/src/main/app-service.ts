@@ -10,7 +10,7 @@ import { createSageFixtureViewState, parseSageFixtureStage } from '../product/vi
 import { createUnavailableFirstService, PRODUCTION_FAIL_CLOSED_PORTS } from '../appservice/composition.js'
 import { serviceJson } from '../appservice/errors.js'
 import type { ModelConfigStatus, ServiceProviders, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, ReadoutProvider, DraftCallerScope, DraftConversionRequest, DraftStatus, MatterLinkState, PreferencesStatus, SessionChannelStatus, SessionControlOutcome, SessionSendOutcome, SessionAttemptStatus, QueueItemOutcome, SessionHistoryStatus, ClarificationStatus, ClarificationAnswerOutcome, SessionAnchorsStatus, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionEditsStatus, SessionEditSaveOutcome, SessionEditResendOutcome, SessionEditVerifyOutcome, InputSelectionsStatus, InputSelectionOutcome, SessionPlanModeStatus, PlanModeSwitchReceipt, SiteTemplatesStatus, ApprovalStatus, ApprovalAnswerOutcome, ApprovalWithdrawOutcome, ModelQueueStatus, TerminalStatus, TerminalReadOutcome, FeedbackStatus, FeedbackReceiptView, SessionRunDetailOutcome, SessionRunListOutcome, SettingsFamilies, SettingsLeaf, SettingsStatus, EditDraftStatus, EditDraftUpdateOutcome, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftWritebackOutcome, ActionItemsStatus, ExtensionsEntries, ExtensionsStoreStatus, ActionItemOutcome, CorrectionOutcome, ProjectsStatus, ProjectOutcome, MatterAdminStatus, MatterAdminOutcome, MatterBatchResult, MatterRenameResult, MatterGroupsStatus, MatterGroupsOutcome, RunMonitorView, RunLogOutcome, PlansStatus, PlanOutcome, PlanStepOutcome, PlanStepExecuteOutcome, AttachmentStatus, AttachmentPickOutcome, AttachmentUploadOutcome, AttachmentControlOutcome, ArtifactStatus, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactWindowOutcome, ExternalLinkOutcome, SearchOutcome, MatterListState, SideChatsStatus, SideChatCreateOutcome, SideChatSendOutcome, SideChatReadOutcome, SideChatReturnOutcome, ToolResultsStatus, VoiceSettingsValues, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
-import type { CredentialOutcome, DevicePreferencesState, EditDraftCreatePreparation, ModelConfigOutcome, PreparedEditDraftResponse, ProjectionReadValue } from '../appservice/contracts.js'
+import type { CredentialOutcome, DevicePreferencesState, EditDraftCreatePreparation, ModelConfigOutcome, PlaybookListStatus, PlaybookOutcome, PlaybookRunRecord, PreparedEditDraftResponse, ProjectionReadValue } from '../appservice/contracts.js'
 import { admitDeviceAggregateRead, admitProjectionRead } from '../appservice/projection-read-admission.js'
 import type { ProjectionReadIdentityFailureCode, ProjectionReadOperation, ProjectionReadScope } from '../appservice/projection-read-admission.js'
 import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'
@@ -220,6 +220,11 @@ export interface SageAppServiceOptions {
   /** Ticket 020: the device preferences read + save halves. */
   readonly preferences?: () => PreferencesStatus
   readonly preferencesSave?: (request: Partial<PreferencesStatus['requested']>) => PreferencesStatus | undefined
+  /** ADR-0441 / B6: Playbook read halves and the two write ports (save / run). */
+  readonly playbooks?: () => PlaybookListStatus
+  readonly playbookRuns?: () => readonly PlaybookRunRecord[]
+  readonly playbookSave?: (request: unknown) => PlaybookOutcome
+  readonly playbookRun?: (request: unknown) => PlaybookOutcome
   /** Wave voice: the local settings store halves behind `/.sage/settings`. */
   readonly settings?: () => SettingsStatus
   readonly settingsSave?: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => SettingsStatus | undefined
@@ -1081,7 +1086,10 @@ function isDevicePreferencesState(value: unknown): value is DevicePreferencesSta
   const requested = record.requested
   if (requested === null || typeof requested !== 'object' || Array.isArray(requested)) return false
   const fields = requested as Record<string, unknown>
-  return hasExactKeys(fields, ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'terminalTheme', 'theme'])
+  // ADR-0440: `style` is the ninth item. Omitting it here did not merely hide the new control —
+  // the exact-key test rejected the whole record, so every preference read answered
+  // `device-preferences-unavailable`. A closed key list has to grow with the contract on purpose.
+  return hasExactKeys(fields, ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'style', 'terminalTheme', 'theme'])
     && (fields.theme === 'light' || fields.theme === 'dark' || fields.theme === 'system')
     && (fields.language === 'zh' || fields.language === 'en')
     && (fields.density === 'comfortable' || fields.density === 'compact')
@@ -1090,6 +1098,8 @@ function isDevicePreferencesState(value: unknown): value is DevicePreferencesSta
     && (fields.terminalTheme === 'follow' || fields.terminalTheme === 'manual')
     && (fields.fileIcons === 'product' || fields.fileIcons === 'material')
     && (fields.iconAppearance === 'system' || fields.iconAppearance === 'light' || fields.iconAppearance === 'dark')
+    && (fields.style === 'sage' || fields.style === 'sharp-electric' || fields.style === 'fashion-editorial'
+      || fields.style === 'comfortable-legible' || fields.style === 'minimal-focus' || fields.style === 'dark')
     && (record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt))
     && (record.effectiveTheme === null || record.effectiveTheme === 'light' || record.effectiveTheme === 'dark')
 }
@@ -1775,6 +1785,10 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.settingsLeaves === undefined ? {} : { settingsLeaves: options.settingsLeaves }),
     ...(options.preferences === undefined ? {} : { preferences: options.preferences }),
     ...(options.preferencesSave === undefined ? {} : { preferencesSave: options.preferencesSave }),
+    ...(options.playbooks === undefined ? {} : { playbooks: options.playbooks }),
+    ...(options.playbookRuns === undefined ? {} : { playbookRuns: options.playbookRuns }),
+    ...(options.playbookSave === undefined ? {} : { playbookSave: options.playbookSave }),
+    ...(options.playbookRun === undefined ? {} : { playbookRun: options.playbookRun }),
     ...(options.credentials === undefined ? {} : { credentials: options.credentials }),
     ...(options.modelRoutes === undefined ? {} : { modelRoutes: options.modelRoutes }),
     ...(options.sessionStop === undefined ? {} : { sessionStop: options.sessionStop }),

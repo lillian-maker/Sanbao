@@ -195,6 +195,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'resumeSession',
       'retryArtifact',
       'returnSideChat',
+      'runPlaybook',
+      'savePlaybook',
       'savePreferences',
       'search',
       'selectActiveMatter',

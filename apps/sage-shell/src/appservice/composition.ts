@@ -2,8 +2,8 @@
 import { randomUUID } from 'node:crypto'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
-import type { ActionConfirmationPrepareOutcome, ActionItemOutcome, ActionItemsStatus, ApprovalAnswerOutcome, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CorrectionOutcome, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, CollaborationWriteRequest, KnowledgeBaseCreateRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterGroupsOutcome, MatterGroupsStatus, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, ModelConfigStatus, ModelQueueStatus, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, ProjectOutcome, ProjectsStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, SiteTemplatesStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, VoiceSettingsValues, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
-import { DEFAULT_DISPLAY_PREFERENCE_VALUES } from './contracts.js'
+import type { ActionConfirmationPrepareOutcome, ActionItemOutcome, ActionItemsStatus, ApprovalAnswerOutcome, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CorrectionOutcome, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, CollaborationWriteRequest, KnowledgeBaseCreateRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterGroupsOutcome, MatterGroupsStatus, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, ModelConfigStatus, ModelQueueStatus, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, ProjectOutcome, ProjectsStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, SiteTemplatesStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, UsageTokensStatus, VoiceSettingsValues, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
+import { DEFAULT_DISPLAY_PREFERENCE_VALUES, PlaybookListStatus, PlaybookRunRecord, PlaybookOutcome} from './contracts.js'
 import type {
   EditDraftCreatePreparation,
   ProjectionReadValue,
@@ -141,6 +141,15 @@ export interface ServiceOptions {
   readonly useFileReference?: (request: { readonly referenceId: string }) => Promise<FileReferenceUse>
   /** Ticket 013: the in-process reference records, read for the state projection. */
   readonly fileReferences?: () => readonly FileReferenceRecord[]
+  /** ADR-0438 / B2: the plan quota read. Absent keeps the honest unavailable. */
+  readonly usage?: () => UsageStatus
+  /** ADR-0441 / B6: the saved Playbooks. Absent keeps `unavailable` with its reason. */
+  readonly playbooks?: () => PlaybookListStatus
+  /** ADR-0441 / B6: the runs a Playbook actually started. */
+  readonly playbookRuns?: () => readonly PlaybookRunRecord[]
+  /** ADR-0441 / B6: the two write ports. Absent answers `playbook-store-unavailable`. */
+  readonly playbookSave?: (request: unknown) => PlaybookOutcome
+  readonly playbookRun?: (request: unknown) => PlaybookOutcome
   /** Ticket 026: one main-owned read of the four rear read-only families. */
   readonly readout?: ReadoutProvider
   /** Ticket 002: the device's drafts as main projects them (locked/unlocked included). */
@@ -396,6 +405,11 @@ type SessionCoreProtectedEffectOperation =
   | 'session.approval.answer'
   | 'session.approval.withdraw'
   | 'session.correction.submit'
+  // ADR-0441 / B6: the two Playbook writes. They join the session-core family because they are
+  // business commands over Sage-owned local state with the same caller/context/candidate/identity
+  // chain — not a fourth kind of authority.
+  | 'playbook.save'
+  | 'playbook.run'
   | 'session.attachment.upload'
   | 'session.attachment.cancel'
   // Ticket 024's side chats had no admission at all: the four providers called `options.sideChat*`
@@ -841,6 +855,35 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         terminal,
         feedback: options.feedback?.() ?? { state: 'read' as const, receipts: [] },
         matterList: options.matterList?.() ?? { state: 'unavailable' as const, code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
+        usage: options.usage?.() ?? { state: 'unavailable' as const, reason: 'usage-provider-unavailable' },
+        // ADR-0441 / B6: saved Playbooks and their runs. `unavailable` carries a reason, never
+        // an empty list standing in for "the store could not be read".
+        playbooks: options.playbooks?.() ?? { state: 'unavailable' as const, playbooks: [], reason: 'playbook-store-unavailable' },
+        playbookRuns: options.playbookRuns?.() ?? [],
+        // ADR-0439: tokens come from the very projection the session chip reads, so the chip and
+        // this page can never disagree. `contextUsage === null` means the host sent nothing for
+        // this turn — reported as unavailable with a reason, never as zero tokens.
+        usageTokens: ((): UsageTokensStatus => {
+          // `contextUsage` is a projection read from outside this process: absent, null and
+          // malformed all mean "the host told us nothing". None of them is zero tokens.
+          const usage = sessionChannel.contextUsage as { readonly pressureTokens?: unknown, readonly contextWindow?: unknown } | null | undefined
+          if (usage === null || usage === undefined || typeof usage !== 'object') {
+            return { state: 'unavailable', reason: sessionChannel.state === 'read' ? 'context-usage-unavailable' : 'session-channel-unavailable' }
+          }
+          const count = (value: unknown): number | null =>
+            typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null
+          const pressureTokens = count(usage.pressureTokens)
+          const contextWindow = count(usage.contextWindow)
+          if (pressureTokens === null && contextWindow === null) {
+            return { state: 'unavailable', reason: 'context-usage-unavailable' }
+          }
+          return {
+            state: 'read',
+            pressureTokens,
+            contextWindow,
+            readAt: new Date().toISOString(),
+          }
+        })(),
         sideChats: scopedOr(options.sideChats, { state: 'unavailable' as const, code: 'side-chat-unavailable', items: [] }),
         // Matter-scoped on the same three-way rule as the write gate (`callerScope()`):
         // no-context reads every record (fixture/test wiring), a selected matter reads only its
@@ -1292,6 +1335,38 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         return serviceJson({ state: 'refused', code: 'preferences-unavailable' } satisfies PreferencesSaveOutcome, 200)
       }
       return serviceJson({ state: 'refused', code: protectedEffectFailureCode(await admitSessionCoreProtectedEffect(options, 'preferences.save', { kind: 'active-session' }, { ...request })) } satisfies PreferencesSaveOutcome, 200)
+    },
+    /** ADR-0441 / B6: save a Playbook. Saving grants no execution authority. */
+    async savePlaybook(request): Promise<Response> {
+      const save = options.playbookSave
+      if (save === undefined) return serviceJson({ state: 'refused', code: 'playbook-store-unavailable' }, 200)
+      // ADR-0441 / B6: the precheck half of the session-core admission — it decides allow/deny
+      // without dispatching anything, because this route's own store does the write. The
+      // dispatching helper would run an operation this route does not have, and its accepted state
+      // is `dispatched`, not `allowed`.
+      if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined && options.activeMatterContext?.()?.state === 'active') {
+        const precheck = await admitSessionCorePrecheck({
+          intent: { family: 'session-core', requestId: randomUUID(), operation: 'playbook.save', candidate: { kind: 'active-session' }, payload: request === null ? {} : { ...(request as Record<string, unknown>) } },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state !== 'allowed') return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
+      }
+      return serviceJson(save(request), 200)
+    },
+    /** ADR-0441 / B6: start one run. `started` says the run was recorded, not that it finished. */
+    async runPlaybook(request): Promise<Response> {
+      const run = options.playbookRun
+      if (run === undefined) return serviceJson({ state: 'refused', code: 'playbook-store-unavailable' }, 200)
+      if (options.protectedEffectPorts?.resolveIdentityPolicy !== undefined && options.activeMatterContext?.()?.state === 'active') {
+        const precheck = await admitSessionCorePrecheck({
+          intent: { family: 'session-core', requestId: randomUUID(), operation: 'playbook.run', candidate: { kind: 'active-session' }, payload: request === null ? {} : { ...(request as Record<string, unknown>) } },
+          correlation: options.protectedEffectCorrelation?.() ?? randomUUID(),
+          ports: options.protectedEffectPorts,
+        })
+        if (precheck.state !== 'allowed') return serviceJson({ state: 'refused', code: protectedEffectFailureCode(precheck) } satisfies PlaybookOutcome, 200)
+      }
+      return serviceJson(run(request), 200)
     },
     async modelRoutes(request): Promise<Response> {
       const port = options.modelRoutes

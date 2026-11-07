@@ -16100,6 +16100,299 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0438",
+      "title": "ADR-0438 · Figma 最终版导航契约冻结：7 项定序、Page 单一化与断点固化",
+      "status": "accepted（2026-11-06）",
+      "date": "2026-11-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "工作区从管理页改为事项容器：侧栏为分组标题 + 全部任务链接 + 工作区条目树；管理/成员/规则/名册迁入工作区详情标签页。",
+          "constraints": [
+            "工作区一词只有一个含义",
+            "侧栏不再占单行入口",
+            "管理能力不删除只迁移"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "协作从 Page 联合移除，能力并入全部任务的「我发起的 / 共享给我」筛选。",
+          "constraints": [
+            "帧 20 备注已裁定",
+            "保留旧路径可达",
+            "不删除 collaboration-page.tsx"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "运行模式从 Page 联合移除，MonitorPage 迁入设置 diagnostics pane。",
+          "constraints": [
+            "7 项导航不扩容",
+            "组件保留只改挂载点"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "编程/通用 mode-tabs 从侧栏移除，改为设置内的默认任务模式偏好；通用仍保留为 Page 值。",
+          "constraints": [
+            "新建任务入口无模式前置",
+            "能力不删除"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "4 种风格 + 深色模式（帧 84-98）不在本轮实施。",
+          "constraints": [
+            "风格与导航正交",
+            "帧 80/81 是设计说明不在 App 中"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "企业管理四页只做 pane 骨架与未接入态，不做真实功能。",
+          "constraints": [
+            "仅管理员可见",
+            "无组织数据时不得显示假成员"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "Page 联合类型收敛到单一导出家 desktop-home-content.tsx；page.tsx 改为导入而不本地重写。",
+          "constraints": [
+            "全仓 type Page = 只命中一处",
+            "不得用测试代替单一导出家"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "侧栏 7 项导航定序为 搜索/专家/知识中心/扩展/收件/成果/自动化；新任务在 Logo 下方；进行中在工作区上方；通知中心与额度不在侧栏。",
+          "constraints": [
+            "顺序取自帧 26/27/39/43/47/54/57 的第 N 项",
+            "不新增第 8 项"
+          ]
+        },
+        {
+          "id": "D9",
+          "text": "响应式断点冻结为 1100（右栏收抽屉）与 860（侧栏收图标栏 + ⌘\\ 展开）。",
+          "constraints": [
+            "不沿用 320/1270 旧档",
+            "两档各自独立验证"
+          ]
+        },
+        {
+          "id": "D10",
+          "text": "快捷键契约冻结：⌘N/⌘K/⌘⇧T/⌘⇧G/⌘,/⌘//⌘\\/G I/Esc 共 9 项。",
+          "constraints": [
+            "每个快捷键有可复读触发证据",
+            "冲突时以设计稿为准"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0439",
+      "title": "ADR-0439 · 回合 tokens 作为独立用量读数：与套餐额度分开，缺读数不等于零",
+      "status": "accepted（2026-11-06）",
+      "date": "2026-11-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "新增 UsageTokensStatus（read / unavailable 两态），不扩展 UsageStatus.plan。",
+          "constraints": [
+            "tokens 是已消耗，plan 是还可消耗，不得混用",
+            "tokens 已知而额度未知必须可表达"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "tokens 只取自 sessionChannel.contextUsage，与会话头上下文 chip 同源。",
+          "constraints": [
+            "不引入第二个 token 来源",
+            "不新建 token 计数存储"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "缺读数返回 unavailable 加原因码，不返回 0。",
+          "constraints": [
+            "字段缺失/值为null/形状非法统一归 unavailable",
+            "0 tokens 会让用户误读为无消耗"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "pressureTokens 与 contextWindow 各自可为 null，渲染为未提供；两者皆 null 才降 unavailable。",
+          "constraints": [
+            "单边缺失仍为 read",
+            "缺失的一边不许补零"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "页面文案显式声明该读数不等于套餐额度、不代表账单金额。",
+          "constraints": [
+            "与不显示占位金额并列",
+            "不得呈现为进度条或百分比"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "parseUsageTokens 对非法形状返回 null，null 字段表示宿主未送。",
+          "constraints": [
+            "与 parseUsage 同一纪律",
+            "不为坏形状提供第二套 fallback"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "composition 侧把 contextUsage 当不可信外部投影，undefined/null/非对象一律视为未提供。",
+          "constraints": [
+            "不做 null 单值判断",
+            "按不可信边界修正而不放宽测试断言"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0440",
+      "title": "ADR-0440 · 视觉风格矩阵：五个命名风格作为 token 覆盖层，不是第二套调色板",
+      "status": "accepted（2026-11-06）",
+      "date": "2026-11-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "风格是 token 覆盖层而非独立 palette：只声明可辨识角色，其余从 light/dark 级联。",
+          "constraints": [
+            "类型为 Partial<Record<SageThemeTokenName,string>>",
+            "不产生第二套完整 palette"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "sage 标准风格不声明任何角色，不产出任何 CSS。",
+          "constraints": [
+            "选标准与无风格逐字节等价",
+            "默认值零回归风险由机制保证而非承诺"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增 accent 角色承载第二饱和色，与 brand 语义分开。",
+          "constraints": [
+            "新锐 accent=#cff240",
+            "极简 accent=#ff7227 且 brand=#111111",
+            "不得用 brand 兼作 emphasis"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "风格色值必须来自帧 PNG 实测并在测试钉住。",
+          "constraints": [
+            "整行直方图取表面色",
+            "上部区域取主导饱和色",
+            "漂移即判红"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "风格作为第九项显示偏好持久化，与 theme/density 同记录同写路由。",
+          "constraints": [
+            "旧档无 style 时回落 sage",
+            "不使用独立存储文件"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "style 的 dark 与 theme 的 dark 是两个事实，标签表必须分开。",
+          "constraints": [
+            "使用独立 STYLE_OPTION_LABELS",
+            "不得并入扁平 OPTION_LABELS"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "读写两侧封闭键表必须同时增长。",
+          "constraints": [
+            "publish 侧 PREFERENCE_VALUES 与读取侧 hasExactKeys 同步",
+            "键数上限由表长度推导而非硬编码"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0441",
+      "title": "ADR-0441 · Playbook 是引用型编排对象：存名字与步骤，不复制事项事实，运行只记「已开始」",
+      "status": "accepted（2026-11-06）",
+      "date": "2026-11-06",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "Playbook 只拥有名字、有序步骤与来源，不复制事项/专家/交付事实。",
+          "constraints": [
+            "步骤为 {ordinal, instruction, expertRef}",
+            "不落任何跨域快照"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "ordinal 落盘而非依赖数组位置。",
+          "constraints": [
+            "写入时按序赋值",
+            "重排是可观察事实"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "运行只记 startedAt，不含完成状态或结果。",
+          "constraints": [
+            "记录字段为 runRef/playbookRef/playbookName/stepCount/startedAt",
+            "不得声称完成"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "不写入 automations/schedules.json，也不自动转成 cron。",
+          "constraints": [
+            "帧59 是立即运行",
+            "调度是另一个决定"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "Playbook 与运行记录分文件存储且有各自上限。",
+          "constraints": [
+            "playbooks.json 与 runs.json 分离",
+            "有界历史不得截断清单"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "写路由走 session-core precheck，并如实登记为 protected-effect + prepare-only-bypass violation。",
+          "constraints": [
+            "classification=protected-effect",
+            "policyProfile=prepare-only",
+            "currentAuthority=violation/prepare-only-bypass"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "保存不产生执行权限，运行是独立准入。",
+          "constraints": [
+            "两个 provider 各自准入",
+            "不得复用保存的准入结果"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "main/index.ts 接线外移到独立模块，不抬高行数上限。",
+          "constraints": [
+            "保持 index.ts < 1680",
+            "新增 main-playbook-wiring.ts"
+          ]
+        }
+      ]
     }
   ]
 }

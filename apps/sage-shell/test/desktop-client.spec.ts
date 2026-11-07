@@ -38,6 +38,10 @@ describe('desktop service response classification', () => {
       attachments: { state: 'unavailable', items: [] },
       settingsLeaves: [],
       matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
+      usage: { state: 'unavailable', reason: 'usage-provider-unavailable' },
+      usageTokens: { state: 'unavailable', reason: 'session-channel-unavailable' },
+      playbooks: { state: 'unavailable', reason: 'playbook-store-unavailable' },
+      playbookRuns: [],
       matterAdmin: { state: 'unavailable', entries: [], trail: [], rename: null, batch: null },
       matterGroups: { state: 'unavailable', code: 'matter-groups-unavailable', groups: [], trail: [], rename: null, batch: null },
       // The device draft slot rides the state read. It stays explicit rather than omitted:
@@ -260,6 +264,10 @@ describe('desktop service response classification', () => {
       attachments: { state: 'unavailable', items: [] },
       settingsLeaves: [],
       matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
+      usage: { state: 'unavailable', reason: 'usage-provider-unavailable' },
+      usageTokens: { state: 'unavailable', reason: 'session-channel-unavailable' },
+      playbooks: { state: 'unavailable', reason: 'playbook-store-unavailable' },
+      playbookRuns: [],
       matterAdmin: { state: 'unavailable', entries: [], trail: [], rename: null, batch: null },
       matterGroups: { state: 'unavailable', code: 'matter-groups-unavailable', groups: [], trail: [], rename: null, batch: null },
       // The device draft slot rides the state read. It stays explicit rather than omitted:

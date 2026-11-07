@@ -1,5 +1,5 @@
 export * from './client-readout-parsers.js'
-import { parseArtifacts, parseDrafts, parseMatterAdmin, parseMatterGroups, parseMatterList, parseMonitor, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutDomainStores, parseReadoutKnowledge, parseSettingsLeaves, type DesktopDrafts, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutDomainStores, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
+import { parseArtifacts, parseDrafts, parseMatterAdmin, parseMatterGroups, parseMatterList, parseMonitor, parsePlaybooks, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutDomainStores, parseReadoutKnowledge, parseSettingsLeaves, type DesktopDrafts, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutDomainStores, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { SAGE_BOOTSTRAP_PATH, SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from './session.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from './edit-drafts.js'
@@ -35,6 +35,13 @@ export type DesktopRead =
       readonly settingsLeaves?: readonly DesktopSettingsLeaf[]
       /** ADR-0316 (R16 shell batch): the matter roster and the O04 administration reads. */
       readonly matterList?: DesktopMatterList
+      /** ADR-0438 / B2: the plan quota read; main answers `unavailable` with a reason when unwired. */
+      readonly usage?: DesktopUsage
+      /** ADR-0439: tokens this device's turns consumed, from `contextPressure`. */
+      readonly usageTokens?: DesktopUsageTokens
+      /** ADR-0441 / B6: the saved Playbooks. */
+      readonly playbooks?: DesktopPlaybooks
+      readonly playbookRuns?: readonly { readonly runRef: string, readonly playbookRef: string, readonly playbookName: string, readonly stepCount: number, readonly startedAt: string }[]
       readonly matterAdmin?: DesktopMatterAdmin
       readonly matterGroups?: DesktopMatterGroups
       /** Ticket 003: the device draft slot. Carried so the workspace page can list drafts and
@@ -225,6 +232,35 @@ export interface DesktopMatterListItem {
   readonly lifecycle: 'active' | 'archived'
   readonly updatedAt: string
 }
+/** ADR-0438 / B2: mirror of `UsageStatus`. `unavailable` carries why; there is no zero default. */
+export type DesktopPlaybooks =
+  | { readonly state: 'read', readonly playbooks: readonly DesktopPlaybook[] }
+  | { readonly state: 'unavailable', readonly reason: string }
+
+/** ADR-0441 / B6: one saved Playbook as the renderer reads it.
+ *
+ *  Named differently from the service contract's `PlaybookRecord` on purpose: the boundary gate
+ *  forbids two exported types sharing a name across files, because that is how one fact grows two
+ *  definitions and drifts silently.
+ */
+export interface DesktopPlaybook {
+  readonly playbookRef: string
+  readonly name: string
+  readonly steps: readonly { readonly ordinal: number, readonly instruction: string, readonly expertRef: string | null }[]
+  readonly savedFrom: 'delivery' | 'orchestration'
+  readonly createdAt: string
+}
+
+/** ADR-0439: the tokens local turns consumed. Kept apart from `DesktopUsage.plan` — a token count
+ *  is not a quota. */
+export type DesktopUsageTokens =
+  | { readonly state: 'read', readonly pressureTokens: number | null, readonly contextWindow: number | null, readonly readAt: string }
+  | { readonly state: 'unavailable', readonly reason: string }
+
+export type DesktopUsage =
+  | { readonly state: 'read', readonly plan: { readonly remaining: number, readonly total: number }, readonly resources: { readonly remaining: number, readonly total: number }, readonly readAt: string }
+  | { readonly state: 'unavailable', readonly reason: string }
+
 export interface DesktopMatterList {
   readonly state: 'read' | 'unavailable'
   readonly code: string | null
@@ -545,6 +581,9 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     return { kind: 'unavailable' }
   }
   const matterList = parseMatterList(input.matterList)
+  const usage = parseUsage(input.usage)
+  const usageTokens = parseUsageTokens(input.usageTokens)
+  const playbooks = parsePlaybooks(input.playbooks)
   const session = parseDesktopSession(input, matterList)
   const workspaces = parseWorkspaces(input.workspaces)
   const matterLinks = parseMatterLinks(input.matterLinks)
@@ -584,6 +623,9 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(readoutDiagnostics === null ? {} : { readoutDiagnostics }),
     ...(settingsLeaves === null ? {} : { settingsLeaves }),
     ...(matterList === null ? {} : { matterList }),
+    ...(usage === null ? {} : { usage }),
+    ...(usageTokens === null ? {} : { usageTokens }),
+    ...(playbooks === null ? {} : { playbooks, playbookRuns: Array.isArray(input.playbookRuns) ? input.playbookRuns as readonly { readonly runRef: string, readonly playbookRef: string, readonly playbookName: string, readonly stepCount: number, readonly startedAt: string }[] : [] }),
     ...(matterAdmin === null ? {} : { matterAdmin }),
     ...(matterGroups === null ? {} : { matterGroups }),
     ...(drafts === null ? {} : { drafts }),

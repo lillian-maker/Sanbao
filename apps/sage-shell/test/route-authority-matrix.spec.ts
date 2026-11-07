@@ -37,21 +37,22 @@ interface RouteAuthorityMatrix {
 const matrix = JSON.parse(readFileSync(new URL('../src/appservice/route-authority-matrix.json', import.meta.url), 'utf8')) as RouteAuthorityMatrix
 
 describe('route authority truth matrix', () => {
-  it('pins the full 68-path denominator (69 method records) and five policy classes', () => {
+  it('pins the full 69-path denominator (70 method records) and five policy classes', () => {
     expect(matrix.schemaVersion).toBe(1)
     expect(matrix.sourceCommit).toBe('eeff8967190815c7b5018f7d11b748818d487d37')
     expect(matrix.denominator).toEqual({
-      expected: 68,
+      expected: 69,
       sourcePath: 'apps/sage-shell/src/appservice/route-skeleton.ts',
       constantPattern: '^const SAGE_.*_PATH',
     })
-    expect(matrix.routes).toHaveLength(69)
-    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(68)
-    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(68)
+    // 69 unique paths, 70 method records: the settings route carries GET and POST.
+    expect(matrix.routes).toHaveLength(70)
+    expect(new Set(matrix.routes.map((route) => route.path)).size).toBe(69)
+    expect(new Set(matrix.routes.map((route) => route.sourceConstant)).size).toBe(69)
     expect(Object.fromEntries(['read-only', 'local-preference', 'local-system', 'protected-effect', 'unsupported'].map((classification) => [
       classification,
       matrix.routes.filter((route) => route.classification === classification).length,
-    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 7, 'protected-effect': 47, unsupported: 0 })
+    ]))).toEqual({ 'read-only': 15, 'local-preference': 0, 'local-system': 7, 'protected-effect': 48, unsupported: 0 })
   })
 
   it('records every authority dimension instead of treating route presence as authority', () => {
@@ -88,7 +89,7 @@ describe('route authority truth matrix', () => {
     ])
   })
 
-  it('records two runCommand routes, thirty-three admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 4 remaining bypasses', () => {
+  it('records two runCommand routes, thirty-three admitted protected routes (including two conversion-precheck routes), one source-read-admitted route, one context selection route, and 5 remaining bypasses', () => {
     const protectedRoutes = matrix.routes.filter((route) => route.classification === 'protected-effect')
     const throughRunCommand = protectedRoutes.filter((route) => route.runCommand.actual)
     const throughProtectedAdmission = protectedRoutes.filter((route) => route.protectedAdmission?.actual === true)
@@ -178,7 +179,7 @@ describe('route authority truth matrix', () => {
       !route.runCommand.required
       && route.contextSelection?.required === true
       && route.currentAuthority.mode === 'active-context-selection-unavailable-first')).toBe(true)
-    expect(bypasses).toHaveLength(4)
+    expect(bypasses).toHaveLength(5)
     expect(bypasses.every((route) => route.runCommand.required && route.currentAuthority.status === 'violation')).toBe(true)
     expect(bypasses.filter((route) => route.currentAuthority.mode === 'direct-provider-bypass')).toHaveLength(0)
     expect(matrix.routes.find((route) => route.path === '/.sage/edit-drafts/create')).toMatchObject({

@@ -5,10 +5,16 @@ import { DEVICE_PREFERENCE_OPTIONS, type DevicePreferencePatch, type DevicePrefe
 import { Icon, SageBrandLogo, SageBrandMark, type DesktopIconName } from './icons.js'
 import type { DesktopReadState } from './session-controller.js'
 
+// ADR-0438 D8 pins this order and records why. 新任务 is deliberately absent: it lives under the
+// logo, outside this group.
 const navigation = [
-  { label: '专家', icon: 'expert' }, { label: '知识中心', icon: 'book' },
-  { label: '协作', icon: 'folder' }, { label: '站点', icon: 'globe' },
-  { label: '自动化', icon: 'clock' }, { label: '扩展', icon: 'puzzle' },
+  { label: '搜索', icon: 'search' },
+  { label: '专家', icon: 'expert' },
+  { label: '知识中心', icon: 'book' },
+  { label: '扩展', icon: 'puzzle' },
+  { label: '收件', icon: 'bell' },
+  { label: '成果', icon: 'check' },
+  { label: '自动化', icon: 'clock' },
 ] as const
 
 export function ReadStatus({ state, retry, busy }: { readonly state: DesktopReadState; readonly retry: () => void; readonly busy: boolean }): ReactNode {
@@ -33,7 +39,7 @@ export function ReadStatus({ state, retry, busy }: { readonly state: DesktopRead
 }
 
 
-export function UsageEntry({ page, monitor }: { readonly page?: Page; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } } } = {}): ReactNode {
+export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Page; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } }; readonly onOpenUsage?: () => void } = {}): ReactNode {
   const [open, setOpen] = useState(false)
   const [note, setNote] = useState('')
   const root = useRef<HTMLDivElement>(null)
@@ -60,8 +66,8 @@ export function UsageEntry({ page, monitor }: { readonly page?: Page; readonly m
   const monitorStatus = monitor?.state === 'read' ? `运行监控已读（记录 ${String(monitor.steps.observedRecords)} 条）` : null
   return <div className="usage-root" ref={root}
     onKeyDown={open ? (event) => { if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); close() } } : undefined}>
-    <button type="button" ref={opener} className="sidebar-row" aria-label="用量" aria-haspopup="dialog" aria-expanded={open}
-      onClick={() => { if (open) close(); else setOpen(true) }}><Icon name="monitor" />用量</button>
+    <button type="button" ref={opener} className="sidebar-row" aria-label="用量" title="用量" aria-haspopup="dialog" aria-expanded={open}
+      onClick={() => { if (open) close(); else setOpen(true) }}><Icon name="chart" />用量</button>
     {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-label="用量"
       data-usage-monitor={monitor?.state ?? 'unverified'}>
       <p className="usage-heading">套餐额度</p>
@@ -73,7 +79,8 @@ export function UsageEntry({ page, monitor }: { readonly page?: Page; readonly m
         <button type="button" className="text-button" aria-label="刷新用量"
           onClick={() => setNote('刷新尚未接通：不会请求任何用量服务。')}>刷新</button>
         <button type="button" className="text-button" aria-label="用量详情"
-          onClick={() => setNote('详情尚未接通：不会打开外部页面。')}>详情</button>
+          disabled={onOpenUsage === undefined}
+          onClick={() => { if (onOpenUsage === undefined) { setNote('用量页面尚未接通。'); return } setOpen(false); onOpenUsage() }}>详情</button>
       </div>
       {note !== '' ? <p className="usage-row" role="status">{note}</p> : null}
     </div> : null}
@@ -180,7 +187,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
     : null
   return <div className="account-root" ref={root} onKeyDown={open ? keys : undefined}
     onBlur={event => { if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false) }}>
-    <button className="account-row" ref={opener} aria-label="账号与设置" aria-haspopup="menu"
+    <button className="account-row" ref={opener} aria-label="账号与设置" title="账号与设置" aria-haspopup="menu"
       aria-expanded={open} aria-controls={open ? 'sage-account-menu' : undefined}
       onClick={() => { if (open) close(); else setOpen(true) }}>
       <span className="avatar" aria-hidden="true">S</span><span><strong>账号与设置</strong><small>{identity}</small></span><Icon name="down" size={14} />
@@ -252,16 +259,32 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
   </div>
 }
 
-export function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor, diagnostics }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } }; readonly diagnostics?: { readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null } }): ReactNode {
+export function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, onOpenUsage }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } }; readonly diagnostics?: { readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly onOpenUsage?: () => void }): ReactNode {
   const [collapsed, setCollapsed] = useState(false)
-  const row = (label: Page, icon: DesktopIconName) => <button type="button"
-    className={`sidebar-row ${page === label ? 'active' : ''}`} aria-label={label}
-    aria-current={page === label ? 'page' : undefined} onClick={() => navigate(label)}><Icon name={icon} />{label}</button>
-  return <aside className={`product-sidebar ${collapsed ? 'collapsed' : ''}`} aria-label="桌面侧栏">
+  const [mobileExpanded, setMobileExpanded] = useState(false)
+  // Frame 102: below 860 the sidebar is an icon rail; ⌘\ must widen it back to 227px. The page's
+  // own ⌘\ handler leaves the narrow case to this component (it only clicks when >=860).
+  useEffect(() => {
+    const onNarrowToggle = (event: globalThis.KeyboardEvent) => {
+      if (!(event.metaKey || event.ctrlKey) || event.key !== '\\') return
+      if (window.innerWidth >= 860) return
+      event.preventDefault()
+      setMobileExpanded(value => !value)
+    }
+    window.addEventListener('keydown', onNarrowToggle)
+    return () => window.removeEventListener('keydown', onNarrowToggle)
+  }, [])
+  const row = (label: Page, icon: DesktopIconName, badge: number | null = null, trigger?: RefObject<HTMLButtonElement | null>) => <button type="button"
+    {...(trigger === undefined ? {} : { ref: trigger })}
+    className={`sidebar-row ${page === label ? 'active' : ''}`} aria-label={label} title={label}
+    aria-current={page === label ? 'page' : undefined} onClick={() => navigate(label)}><Icon name={icon} />{label}
+    {label === '搜索' ? <kbd className="sidebar-kbd">⌘K</kbd> : null}
+    {badge === null ? null : <span className="sidebar-badge" aria-label={`${String(badge)} 项`}>{String(badge)}</span>}</button>
+  return <aside className={`product-sidebar ${collapsed ? 'collapsed' : ''} ${mobileExpanded ? 'mobile-expanded' : ''}`} aria-label="桌面侧栏">
     <div className="sidebar-top">
       {/* Reserve source titlebar geometry; native window controls remain main-owned. */}
       <span className="window-dots" aria-hidden="true" />
-      <button className="icon-button" aria-label={collapsed ? '展开侧栏' : '收起侧栏'} aria-expanded={!collapsed}
+      <button className="icon-button" aria-label={collapsed ? '展开侧栏' : '收起侧栏'} title={collapsed ? '展开侧栏' : '收起侧栏'} aria-expanded={!collapsed}
         aria-controls="desktop-sidebar-content" onClick={() => setCollapsed(value => !value)}><Icon name="panel" /></button>
     </div>
     <nav id="desktop-sidebar-content" className="sidebar-content" aria-label="主导航" hidden={collapsed}>
@@ -273,15 +296,23 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
         <button className={page === '通用' ? 'active' : ''} aria-pressed={page === '通用'} onClick={() => navigate('通用')}><Icon name="globe" size={15} />通用</button>
       </div>
       <div className="sidebar-primary">
-        <button className={`sidebar-row new-task ${page === '新任务' ? 'active' : ''}`} aria-label="新任务" aria-current={page === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务</button>
-        <button type="button" ref={searchTrigger} className={`sidebar-row ${page === '搜索' ? 'active' : ''}`} aria-label="搜索"
-          aria-current={page === '搜索' ? 'page' : undefined} onClick={() => navigate('搜索')}><Icon name="search" />搜索</button>
-        <div className="sidebar-label">工作区<button className="icon-button" aria-label="新建工作区" onClick={() => navigate('工作区')}><Icon name="plus" /></button></div>
-        <button className="sidebar-row workspace-row" aria-label="工作区" onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={14} /></span><span>{workspaceTitle !== undefined ? workspaceTitle : '工作区待接入'}</span><Icon name="down" size={12} /></button>
+        <button className={`sidebar-row new-task ${page === '新任务' ? 'active' : ''}`} aria-label="新任务" title="新任务" aria-current={page === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务<kbd className="sidebar-kbd">⌘N</kbd></button>
+        {navigation.map(item => <div key={item.label}>{row(item.label, item.icon,
+          item.label === '收件' && inboxCount !== undefined && inboxCount !== null && inboxCount > 0 ? inboxCount : null,
+          item.label === '搜索' ? searchTrigger : undefined)}</div>)}
+        <div className="sidebar-divider" />
+        {row('进行中', 'progress', inProgressCount !== undefined && inProgressCount !== null && inProgressCount > 0 ? inProgressCount : null)}
+        <div className="sidebar-label">工作区<span className="sidebar-label-actions">
+          <button type="button" className="sidebar-label-link" aria-label="全部任务" onClick={() => navigate('全部任务')}>全部任务</button>
+          <button type="button" className="icon-button" aria-label="新建工作区" onClick={() => navigate('工作区')}><Icon name="plus" /></button>
+        </span></div>
+        <button className="sidebar-row workspace-row" aria-label="工作区" title="工作区" onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={14} /></span><span>{workspaceTitle !== undefined ? workspaceTitle : '工作区待接入'}</span><Icon name="down" size={12} /></button>
       </div>
       <div className="sidebar-bottom">
-        {navigation.map(item => <div key={item.label}>{row(item.label, item.icon)}</div>)}
-        <UsageEntry page={page} {...(monitor === undefined ? {} : { monitor })} />
+        {row('协作', 'team')}
+        {row('站点', 'site')}
+        {row('运行模式', 'activity')}
+        <UsageEntry page={page} {...(monitor === undefined ? {} : { monitor })} {...(onOpenUsage === undefined ? {} : { onOpenUsage })} />
         <div className="sidebar-divider" />
         <AccountEntry account={account} navigate={navigate} preferences={preferences} {...(diagnostics === undefined ? {} : { diagnostics })} />
       </div>

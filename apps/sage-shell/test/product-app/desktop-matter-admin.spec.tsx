@@ -224,7 +224,11 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     await click(control(container, '工作区'))
     const section = container.querySelector('[aria-label="事项"]')
     expect(section).not.toBeNull()
-    expect(section?.textContent).toContain('待我处理 1 · 进行中 1 · 验收 0')
+    // ADR-0438 D8 / B1: the three partitions became their own pages, so this section links to them
+    // instead of repeating their counts. The counts live on those pages, sourced from the same
+    // `matterList.counts` — one home, so the surfaces cannot disagree (P-07).
+    expect(section?.textContent).toContain('三个分区各有独立页面，计数只在那里显示')
+    expect(section?.textContent).not.toContain('待我处理 1 · 进行中 1 · 验收 0')
     expect(section?.textContent).toContain('走查事项')
     expect(section?.textContent).toContain('触发：待继续输入×2')
     expect(section?.textContent).toContain('已归档')
@@ -546,7 +550,8 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
     expect(container.querySelector('[aria-label="当前会话"]')).toBeNull()
     await click(control(container, '工作区'))
     expect(container.querySelectorAll('[aria-label="事项列表"] .matter-row')).toHaveLength(50)
-    expect(container.textContent).toContain('待我处理 0 · 进行中 50 · 验收 0')
+    expect(container.textContent).toContain('三个分区各有独立页面，计数只在那里显示')
+    expect(container.textContent).not.toContain('待我处理 0 · 进行中 50 · 验收 0')
     expect(container.querySelector('button[aria-label^="当前事项"]')).toBeNull()
     // The absent matter's bare ref must never surface as a title.
     expect(container.textContent).not.toContain('matter:one')

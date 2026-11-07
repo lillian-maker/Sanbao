@@ -519,10 +519,13 @@ export function SitesPage({ siteTemplates, onRefresh, onUseTemplate }: {
 
 let cachedLocalAutomations: readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[] = []
 
-export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
+export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks, onRunPlaybook }: {
   readonly onBack: () => void
   readonly workspaces?: readonly KnowledgeWorkspaceOption[]
   readonly onRunAutomation?: (promptText: string) => void
+  /** ADR-0441 / B6 (frame 59): the Playbooks this device can run. */
+  readonly playbooks?: readonly { readonly playbookRef: string, readonly name: string, readonly steps: readonly unknown[] }[]
+  readonly onRunPlaybook?: (playbookRef: string) => Promise<string | null>
 }): ReactNode {
   const [tab, setTab] = useState<'自动化' | '模板' | '执行记录'>('自动化')
   const [scope, setScope] = useState<'全部' | '本地' | '云端'>('全部')
@@ -530,6 +533,8 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
   const [creating, setCreating] = useState(false)
   const [prefillDraft, setPrefillDraft] = useState<{ readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' } | null>(null)
   const [localAutomations, setLocalAutomations] = useState<readonly { readonly name: string; readonly task: string; readonly time: string; readonly mode: '编程' | '通用' }[]>(() => cachedLocalAutomations)
+  const [playbookRef, setPlaybookRef] = useState('')
+  const [runNote, setRunNote] = useState('')
   const visibleAutomations = scope === '云端' ? [] : localAutomations
   return <section className="automation-page" aria-label="自动化"
     data-automation-tab={tab}
@@ -603,6 +608,31 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation }: {
         </li>)}
       </ul>
       : null}
+    <section className="usage-card" aria-label="运行内容">
+      <h2>运行内容 › Playbook</h2>
+      {playbooks === undefined
+        ? <p className="page-note" role="status">Playbook 清单尚未读取，因此不能从这里选。</p>
+        : playbooks.length === 0
+          ? <p className="page-note" role="status">还没有保存过 Playbook：先到编排视图「存为 Playbook」。</p>
+          : <>
+            <label className="workspace-create-field">Playbook
+              <select aria-label="运行内容 Playbook" value={playbookRef} onChange={(event) => setPlaybookRef(event.currentTarget.value)}>
+                <option value="">选择 Playbook</option>
+                {playbooks.map(book => <option key={book.playbookRef} value={book.playbookRef}>{book.name}</option>)}
+              </select>
+            </label>
+            <button type="button" className="text-button" aria-label="运行 Playbook"
+              disabled={playbookRef === '' || onRunPlaybook === undefined}
+              onClick={() => {
+                if (onRunPlaybook === undefined) return
+                setRunNote('')
+                void onRunPlaybook(playbookRef).then((code) => {
+                  setRunNote(code === null ? '已启动一次运行，并记入运行记录。' : `运行被拒绝（${code}）。`)
+                })
+              }}>运行 Playbook</button>
+            {runNote !== '' ? <p className="page-note" role="status">{runNote}</p> : null}
+          </>}
+    </section>
     {workspaces !== undefined
       ? <p className="page-note automation-workspace-status">{`已读取可用工作区：${String(workspaces.length)} 个`}</p>
       : null}

@@ -1,3 +1,4 @@
+import { SAGE_DESKTOP_LIFECYCLE_CSS } from './styles-lifecycle.js'
 import { SAGE_DESKTOP_OVERHAUL_CSS } from './styles-overhaul.js'
 import { SAGE_PREVIEW_PANEL_WIDTH } from '../../contracts.js'
 
@@ -528,7 +529,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .matter-section { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .sage-desktop .matter-section, .sage-desktop .draft-section, .sage-desktop .edit-drafts-section { display: flex; flex-direction: column; gap: 10px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); }
 .sage-desktop .matter-section h2, .sage-desktop .draft-section h2, .sage-desktop .edit-drafts-section h2 { margin: 0; font-size: 16px; font-weight: 600; color: var(--sage-ink); }
-.sage-desktop .matter-row { display: flex; align-items: center; gap: 8px; }
 .sage-desktop .matter-drawer { border: 1px solid var(--sage-border-tertiary); border-radius: 8px; background: var(--sage-surface); padding: 8px 12px; }
 .sage-desktop .matter-drawer > summary { cursor: pointer; font-size: 13px; font-weight: 500; color: var(--sage-muted); padding: 2px 0; }
 .sage-desktop .matter-admin-card, .sage-desktop .matter-groups-card { display: flex; flex-direction: column; gap: 6px; border: 1px solid var(--sage-border); border-radius: 8px; padding: 10px 12px; margin-top: 6px; }
@@ -795,4 +795,4 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .reply-body blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 2px solid var(--sage-border); color: var(--sage-muted); }
 .sage-desktop .reply-body table { border-collapse: collapse; margin: 0 0 10px; }
 .sage-desktop .reply-body th, .sage-desktop .reply-body td { border: 1px solid var(--sage-border); padding: 6px 10px; }
-${SAGE_DESKTOP_OVERHAUL_CSS}`
+${SAGE_DESKTOP_OVERHAUL_CSS}${SAGE_DESKTOP_LIFECYCLE_CSS}`

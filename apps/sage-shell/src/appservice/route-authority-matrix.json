@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 68,
+    "expected": 69,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -1320,6 +1320,34 @@
       "protectedAdmission": {
         "required": true,
         "actual": true
+      }
+    },
+    {
+      "sourceConstant": "SAGE_PLAYBOOK_PATH",
+      "path": "/.sage/playbook",
+      "method": "POST",
+      "classification": "protected-effect",
+      "policyProfile": "prepare-only",
+      "operations": [
+        "save",
+        "run"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local Playbook records; a Playbook references no matter or expert fact and copies none",
+      "providers": [
+        "savePlaybook",
+        "runPlaybook"
+      ],
+      "persistence": "Sage-owned playbooks/playbooks.json and playbooks/runs.json (0600, atomic rename); a run records that it started and never claims completion",
+      "runtimeLevel": "L4 local device state",
+      "runCommand": {
+        "required": true,
+        "actual": false
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "violation",
+        "mode": "prepare-only-bypass"
       }
     },
     {

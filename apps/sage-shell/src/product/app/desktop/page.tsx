@@ -18,7 +18,7 @@ import { createModelRoutesController } from './model-routes.js'
 import { createSettingsController } from './settings-controller.js'
 import { createExtensionsController } from './extensions-controller.js'
 import { selectionLabel } from './model-selector.js'
-import { DesktopSettingsView } from './settings-view.js'
+import { DesktopSettingsView, type SettingsPane } from './settings-view.js'
 import { useDesktopSession } from './session-controller.js'
 import type { DesktopClarificationAnswer } from './session.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
@@ -27,6 +27,12 @@ import type { ExpertRecord } from './expert-registry.generated.js'
 import { MobilePage } from './mobile-page.js'
 import { AutomationPage, KnowledgePage, SitesPage } from './observed-pages.js'
 import { CollaborationPage } from './collaboration-page.js'
+import { MatterPartitionPage } from './matter-partition-page.js'
+import { ExpertNetworkPage, ExpertTeamsPage } from './expert-teams-page.js'
+import { NewExpertWizardPage } from './new-expert-wizard-page.js'
+import { OrchestrationPage } from './orchestration-page.js'
+import { NotificationCenterPage } from './notification-center-page.js'
+import { UsageBillingPage } from './usage-billing-page.js'
 import { DesktopSessionView } from './session-view.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
 import { answerDesktopApproval, answerDesktopClarification, editPendingInput, editQueueItem, removePendingInput, removeQueueItem, withdrawDesktopApproval, type SessionControlResult } from './session-controls.js'
@@ -54,7 +60,7 @@ const ACCOUNT_CONVERGENCE_MAX_ATTEMPTS = 150
 
 // Sanbao b861d04: ProductPages.tsx:31–36,73–75 and Controls.tsx:199–234.
 // Keep the research desktop's structure, not its routes, fixtures or optimistic send/clear behavior.
-type Page = '新任务' | '通用' | '搜索' | '工作区' | '专家' | '知识中心' | '协作' | '站点' | '自动化' | '扩展' | '账号与设置' | '移动端' | '运行模式'
+import type { Page } from './desktop-home-content.js'
 export function DesktopPage({
   readState = readDesktopState,
   readBootstrap = readDesktopBootstrapState,
@@ -204,7 +210,7 @@ export function DesktopPage({
   }, [state, accountRead, modelRoutesController, credentialController])
   // Settings deep link: 前往模型设置 opens Settings directly on the 模型 pane; ordinary
   // navigation resets the landing pane to 外观与显示.
-  const [settingsInitialPane, setSettingsInitialPane] = useState<'appearance' | 'models'>('appearance')
+  const [settingsInitialPane, setSettingsInitialPane] = useState<SettingsPane>('appearance')
   // P1 follow-up: a workspace chip on the home page carries its id into the workspace page's
   // link prefill instead of dropping the user back to an unselected dropdown.
   const [homePrefillWorkspaceId, setHomePrefillWorkspaceId] = useState<string | undefined>(undefined)
@@ -215,9 +221,37 @@ export function DesktopPage({
   }
   useEffect(() => { void refreshAccount() }, [readBootstrap])
   useEffect(() => {
+    // D10 (frames 20/21/99): global shortcuts. G-then-I is modeless, so it must not fire while
+    // the user is typing; 500 ms is the window the settings page documents for the sequence.
+    const isEditable = (target: EventTarget | null): boolean => target instanceof HTMLElement
+      && (target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT' || target.isContentEditable)
+    let gPressedAt = 0
     const onGlobalKey = (ev: globalThis.KeyboardEvent) => {
-      if (!(ev.metaKey || ev.ctrlKey)) return
-      if (ev.key.toLowerCase() === 'k') {
+      const meta = ev.metaKey || ev.ctrlKey
+      if (!meta && !ev.altKey) {
+        if (isEditable(ev.target)) { gPressedAt = 0; return }
+        const key = ev.key.toLowerCase()
+        if (key === 'i' && gPressedAt !== 0 && Date.now() - gPressedAt <= 500) {
+          ev.preventDefault()
+          gPressedAt = 0
+          setPage('收件')
+          return
+        }
+        gPressedAt = key === 'g' ? Date.now() : 0
+        return
+      }
+      if (!meta) return
+      if (ev.shiftKey && ev.key.toLowerCase() === 't') {
+        ev.preventDefault()
+        setPage('全部任务')
+      } else if (ev.shiftKey && ev.key.toLowerCase() === 'g') {
+        ev.preventDefault()
+        setPage('编排视图')
+      } else if (ev.key === '/') {
+        ev.preventDefault()
+        setSettingsInitialPane('shortcuts')
+        setPage('账号与设置')
+      } else if (ev.key.toLowerCase() === 'k') {
         ev.preventDefault()
         setPage('搜索')
       } else if (ev.key === ',') {
@@ -227,6 +261,13 @@ export function DesktopPage({
       } else if (ev.key.toLowerCase() === 'n') {
         ev.preventDefault()
         setPage('新任务')
+      } else if (ev.key === '\\') {
+        ev.preventDefault()
+        // ADR-0438 D9 / frame 102: at >=860 this toggles the sidebar's own collapsed state. Below
+        // 860 the Sidebar component owns ⌘\ and widens the icon rail back to 227px instead.
+        if (window.innerWidth >= 860) {
+          document.querySelector<HTMLButtonElement>('[aria-label="展开侧栏"], [aria-label="收起侧栏"]')?.click()
+        }
       }
     }
     window.addEventListener('keydown', onGlobalKey)
@@ -310,7 +351,7 @@ export function DesktopPage({
       void refreshAccount()
     }
   }
-  const navigate = (next: Page, settingsPane: 'appearance' | 'models' = 'appearance') => {
+  const navigate = (next: Page, settingsPane: SettingsPane = 'appearance') => {
     if (next === '新任务' && draft.length > 0) setNotice('草稿已保留；返回输入不会创建任务，也不会清空已有内容。')
     setSettingsInitialPane(settingsPane)
     setPage(next)
@@ -334,6 +375,18 @@ export function DesktopPage({
         if (outcome.kind === 'read' && outcome.catalog.default !== null) setCatalogDefault(selectionLabel(outcome.catalog))
       })
     }
+  }
+  // The three lifecycle pages (收件 / 进行中 / 成果) share the search page's select-then-navigate
+  // path: a roster row has to become the active matter before the session view can open it. The
+  // generation is the CAS guard — a stale value is refused by the service rather than retried here.
+  const openMatterFromRoster = (matterRef: string): void => {
+    const cas = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
+    if (cas === null) { setNotice('事项上下文尚未就绪，暂不能打开该事项。'); return }
+    void selectDesktopMatter(matterRef, cas).then((res) => {
+      refreshNow()
+      if (res.state === 'selected') setNotice(`已切换到事项 ${matterRef}。`)
+      else setNotice(`事项选择未完成（${res.code}）；可重试。`)
+    })
   }
   const suggest = (text: string, forceAppend = false) => {
     if (draft.length > 0) {
@@ -362,9 +415,17 @@ export function DesktopPage({
   const composerSurface = taskSurface || page === '工作区'
   const prefVals = preferencesSnapshot.read.kind === 'read' ? preferencesSnapshot.read.value.requested : undefined
   return <div className="sage-desktop product-window" data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'}>
-    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} />
+    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} />
     <main className="product-surface" aria-label="Sage 桌面">
       <div className="home-page">
+        {/* Frame 61 puts the bell at the page's top-right, outside the sidebar — the notification
+            centre is not a navigation destination. It stays visible on every page so a pending
+            item is never hidden behind whichever page happens to be open. */}
+        <div className="shell-topline">
+          <button type="button" className="icon-button" aria-label="通知中心"
+            aria-current={page === '通知中心' ? 'page' : undefined}
+            onClick={() => navigate('通知中心')}><Icon name="info" size={16} /></button>
+        </div>
         {taskSurface ? <div className="home-top"><span />
           <div className="home-top-actions">
             <button type="button" className="text-button" aria-label="终端"
@@ -449,9 +510,10 @@ export function DesktopPage({
               onOpenExternal={(url) => runOpenExternal(url)}
               onSuggest={suggest}
               onConfigureModels={() => navigate('账号与设置', 'models')}
+              onOpenOrchestration={() => navigate('编排视图')}
               {...archive} />)
           : page === '专家'
-            ? <ExpertsPage onStartChat={(expert, promptText) => {
+            ? <ExpertsPage onOpenTeams={() => navigate('专家团队')} onOpenNetwork={() => navigate('专家协作网络')} onCreateExpert={() => navigate('新建专家')} onStartChat={(expert, promptText) => {
               setActiveExpert(expert)
               changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`)
               const explicitSkill = /^\[\/skill:([^\]]+)\]/u.exec(promptText)?.[1]
@@ -493,7 +555,73 @@ export function DesktopPage({
               {...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {})}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
+                : {})}
+              />
+          : page === '收件'
+            ? <MatterPartitionPage page="action" title="收件"
+              note="外部渠道里需要处理的消息，会自动整理成待办；此处只呈现已记录的事项，不代表已代为发送任何回复。"
+              list={state.kind === 'read' ? state.matterList : undefined}
+              navigate={navigate}
+              {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
+                ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />
+          : page === '进行中'
+            ? <MatterPartitionPage page="in-progress" title="进行中"
+              note="正在推进、尚未形成待验收成果的事项。"
+              list={state.kind === 'read' ? state.matterList : undefined}
+              navigate={navigate}
+              {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
+                ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
+                : {})} />
+          : page === '成果'
+            ? <MatterPartitionPage page="acceptance" title="成果"
+              note="已有候选成果、等待验收的事项。验收结论由验收动作产生，不以回复结束代替。"
+              list={state.kind === 'read' ? state.matterList : undefined}
+              navigate={navigate}
+              {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
+                ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
+                : {})} />
+          : page === '专家团队'
+            ? <ExpertTeamsPage />
+          : page === '专家协作网络'
+            ? <ExpertNetworkPage />
+          : page === '新建专家'
+            ? <NewExpertWizardPage onBack={() => navigate('专家')} />
+          : page === '编排视图'
+            ? <OrchestrationPage
+              navigate={navigate}
+              {...(state.kind === 'read' && state.playbooks?.state === 'read' ? { playbooks: state.playbooks.playbooks } : {})}
+              onSaved={async (request) => {
+                // ADR-0441: the save goes through the one product route; a refusal carries its code
+                // so the page can say which one rather than "something failed".
+                const response = await fetch('/.sage/playbook', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ action: 'save', name: request.name, steps: request.steps, savedFrom: 'orchestration' }),
+                }).catch(() => null)
+                if (response === null || !response.ok) return 'playbook-request-failed'
+                const outcome = await response.json().catch(() => null) as { state?: string, code?: string } | null
+                if (outcome?.state !== 'saved') return outcome?.code ?? 'playbook-not-saved'
+                refreshNow()
+                return null
+              }}
+            />
+          : page === '全部任务'
+            ? <CollaborationPage
+              onChanged={refreshNow}
+              onCarryToSession={(collabText) => {
+                changeDraft(draft.trim() === '' ? collabText : `${draft}\n${collabText}`)
+                setNotice('已将任务内容填入会话草稿，确认后可发送。')
+                setPage('新任务')
+              }}
+              {...(state.kind === 'read' && state.readoutCollaboration !== undefined ? { readoutCollaboration: state.readoutCollaboration } : {})} />
+          : page === '通知中心'
+            ? <NotificationCenterPage list={state.kind === 'read' ? state.matterList : undefined} navigate={navigate}
+              {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined
+                ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
+                : {})} />
+          : page === '用量与账单'
+            ? <UsageBillingPage usage={state.kind === 'read' ? state.usage : undefined} {...(state.kind === 'read' && state.usageTokens !== undefined ? { tokens: state.usageTokens } : {})} navigate={navigate} />
           : page === '协作'
             ? <CollaborationPage
               onChanged={refreshNow}
@@ -517,7 +645,21 @@ export function DesktopPage({
               onRunAutomation={(promptText) => { changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`); setNotice('已将自动化任务填入会话草稿，确认后可发送。'); setPage('新任务') }}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
-                : {})} />
+                : {})}
+              {...(state.kind === 'read' && state.playbooks?.state === 'read' ? { playbooks: state.playbooks.playbooks } : {})}
+              onRunPlaybook={async (playbookRef: string) => {
+                // Frame 59: one run, recorded. `started` means the run exists, not that it finished.
+                const response = await fetch('/.sage/playbook', {
+                  method: 'POST',
+                  headers: { 'content-type': 'application/json' },
+                  body: JSON.stringify({ action: 'run', playbookRef }),
+                }).catch(() => null)
+                if (response === null || !response.ok) return 'playbook-request-failed'
+                const outcome = await response.json().catch(() => null) as { state?: string, code?: string } | null
+                if (outcome?.state !== 'started') return outcome?.code ?? 'playbook-not-started'
+                refreshNow()
+                return null
+              }} />
           : page === '移动端'
             ? <MobilePage onBack={() => navigate('新任务')} />
           : page === '运行模式'

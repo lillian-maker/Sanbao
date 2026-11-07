@@ -470,7 +470,7 @@ describe('default desktop session submission lifecycle', () => {
     const read = {
       kind: 'read' as const,
       value: {
-        requested: { theme: 'light' as const, language: 'zh' as const, density: 'comfortable' as const, fontStyle: 'sans' as const, contentWidth: 'standard' as const, terminalTheme: 'follow' as const, fileIcons: 'product' as const, iconAppearance: 'system' as const },
+        requested: { theme: 'light' as const, language: 'zh' as const, density: 'comfortable' as const, fontStyle: 'sans' as const, contentWidth: 'standard' as const, terminalTheme: 'follow' as const, fileIcons: 'product' as const, iconAppearance: 'system' as const, style: 'sage' as const },
         savedAt: null, effectiveTheme: 'light' as const,
       },
     }
@@ -1345,7 +1345,7 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     expect(actions).not.toBeNull()
     expect(control(completed, '复制回复')).toBeDefined()
     expect(control(completed, '评价回复')).toBeDefined()
-    expect(control(completed, '从回复分支')).toBeDefined()
+    expect(control(completed, '从回复新建侧聊')).toBeDefined()
     expect(control(completed, '更多回复操作')).toBeDefined()
 
     await click(control(completed, '更多回复操作'))

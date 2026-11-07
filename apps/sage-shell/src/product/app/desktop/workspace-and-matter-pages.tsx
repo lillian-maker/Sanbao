@@ -45,12 +45,13 @@ const MATTER_ADMIN_NOTE = '归档、恢复、批量、重命名与分组均已�
 // been false since Ticket 049 put `assign` on the route; only the client half was missing.
 const GROUPS_UNWIRED_NOTE = '可在此建立、改名、移除分组，并把所选事项加入或移出。'
 
-export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId, onEnterSession }: {
+export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspaceId, onEnterSession, onNavigate }: {
   readonly state: DesktopReadState
   readonly currentMatterRef?: string
   readonly refresh?: () => void
   readonly prefillWorkspaceId?: string
   readonly onEnterSession?: () => void
+  readonly onNavigate?: (page: '收件' | '进行中' | '成果') => void
 }): ReactNode {
   // L1-B (ADR-0321): the group command entries — create / rename / remove. Membership stays a
   // named follow-up (its selection state lands with its own batch).
@@ -211,7 +212,12 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
     {matterList !== undefined && (matterList.state !== 'read'
       ? <p className="workspace-note" role="status">{`事项名册读取不可用（原因码 ${matterList.code ?? 'matter-list-unavailable'}）；不据此断言无事项。`}</p>
       : <div className="matter-roster" aria-label="事项名册">
-        <p className="control-note" role="status">{`待我处理 ${String(matterList.counts.action)} · 进行中 ${String(matterList.counts.inProgress)} · 验收 ${String(matterList.counts.acceptance)}`}</p>
+        <p className="control-note matter-partition-links" role="status">
+          三个分区各有独立页面，计数只在那里显示：
+          <button type="button" className="text-button" onClick={() => onNavigate?.('收件')}>收件</button>
+          <button type="button" className="text-button" onClick={() => onNavigate?.('进行中')}>进行中</button>
+          <button type="button" className="text-button" onClick={() => onNavigate?.('成果')}>成果</button>
+        </p>
         {matterList.items.length === 0
           ? <div className="workspace-note" role="status">
             <span>当前没有事项。</span>
@@ -716,7 +722,8 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
       {...(state.kind === 'read' && state.session !== undefined ? { currentMatterRef: state.session.context.matterRef } : {})}
       {...(prefillWorkspaceId !== undefined ? { prefillWorkspaceId } : {})}
       refresh={refreshNow ?? retry}
-      onEnterSession={() => navigate('新任务')} />
+      onEnterSession={() => navigate('新任务')}
+      onNavigate={(target) => navigate(target)} />
     <DraftSection
       {...(state.kind === 'read' && state.drafts !== undefined ? { drafts: state.drafts } : {})}
       {...(refreshNow === undefined ? {} : { onChanged: refreshNow })} />

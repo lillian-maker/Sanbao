@@ -7,12 +7,23 @@ import { Icon } from './icons.js'
 
 const KIND_LABEL: Record<ExpertRecord['roleKind'], string> = { MGT: '管理身份', AGT: '岗位专家' }
 
+// Frame 28: the profile keeps 资料概览 as the landing tab and puts the registry's group relations
+// on the same page, instead of sending the reader back out to the standalone 协作网络 page.
+const PROFILE_TABS = [
+  { id: 'overview', label: '资料概览' },
+  { id: 'network', label: '协作网络' },
+] as const
+type ProfileTab = (typeof PROFILE_TABS)[number]['id']
+
 export interface ExpertsPageProps {
   /** Option B: clicking 对话 on an expert card or profile view pre-fills the composer draft and
    *  navigates to 新任务, reusing the real session send flow. When omitted (e.g. isolated unit
    *  mounts), the control stays disabled and references #expert-catalogue-note. */
   readonly onStartChat?: (expert: ExpertRecord, promptText: string, agentPreset?: string) => void
   readonly onStartDeliverableWorkflow?: (expert: ExpertRecord, workflow: ExpertDeliverableWorkflow) => void
+  readonly onOpenTeams?: () => void
+  readonly onOpenNetwork?: () => void
+  readonly onCreateExpert?: () => void
 }
 
 function splitTraits(personality: string): readonly string[] {
@@ -31,10 +42,11 @@ export function buildExpertAssignmentPrompt(expert: ExpertRecord): string {
 }
 
 // Catalogue metadata is not an active Preset, organization membership or execution grant.
-export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: ExpertsPageProps = {}): ReactNode {
+export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTeams, onOpenNetwork, onCreateExpert }: ExpertsPageProps = {}): ReactNode {
   const [query, setQuery] = useState('')
   const [kind, setKind] = useState<'all' | ExpertRecord['roleKind']>('all')
   const [selectedExpertId, setSelectedExpertId] = useState<string | null>(null)
+  const [profileTab, setProfileTab] = useState<ProfileTab>('overview')
   const [createNoticeOpen, setCreateNoticeOpen] = useState(false)
   const createRootRef = useRef<HTMLDivElement>(null)
   const createTriggerRef = useRef<HTMLButtonElement>(null)
@@ -84,11 +96,14 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: Experts
   if (selectedExpert !== undefined) {
     const traits = splitTraits(selectedExpert.personality)
     const promptText = buildExpertAssignmentPrompt(selectedExpert)
+    // Same "group relation" the registry declares: peers share an 经营域; MGT seats carry no group.
+    const peers = EXPERT_REGISTRY.experts.filter(peer => peer.id !== selectedExpert.id
+      && (selectedExpert.group === null ? peer.roleKind === 'MGT' : peer.group === selectedExpert.group))
     return <section className="experts-page sg-profile-page" aria-label="专家">
       <header className="sg-pagehead">
         <nav className="sg-breadcrumbs" aria-label="面包屑">
           <button type="button" className="text-button sg-breadcrumb-back" aria-label="返回专家目录"
-            onClick={() => setSelectedExpertId(null)}>
+            onClick={() => { setProfileTab('overview'); setSelectedExpertId(null) }}>
             <Icon name="back" size={15} />专家
           </button>
           <Icon name="right" size={13} />
@@ -96,6 +111,26 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: Experts
         </nav>
       </header>
       <div className="sg-profile-scroll">
+        <div className="page-tabs" role="tablist" aria-label="员工资料视图">
+          {PROFILE_TABS.map(tab => <button key={tab.id} type="button" role="tab" aria-selected={profileTab === tab.id}
+            className={profileTab === tab.id ? 'active' : ''} onClick={() => setProfileTab(tab.id)}>{tab.label}</button>)}
+        </div>
+        {profileTab === 'network'
+          ? <section className="sg-card" aria-label={`${selectedExpert.alias} 协作网络`}>
+            <span className="sg-badge">协作网络</span>
+            <h2>{selectedExpert.group === null ? '管理身份同事' : `${selectedExpert.group} · 同事`}</h2>
+            <p>同组关系来自注册表的分组字段；这不代表运行时协作，也不代表已交办任务。</p>
+            <div className="sg-divider" />
+            <ul className="sg-profile-list" aria-label="协作网络同事">
+              {peers.map((peer, position) => <li key={peer.id}>
+                <span>{String(position + 1).padStart(2, '0')}</span>
+                <div><strong>{peer.title}</strong><p>{`${peer.alias} · ${KIND_LABEL[peer.roleKind]}`}</p></div>
+                <button type="button" className="text-button" aria-label={`切换到 ${peer.alias} 的资料`}
+                  onClick={() => { setProfileTab('overview'); setSelectedExpertId(peer.id) }}>资料</button>
+              </li>)}
+            </ul>
+          </section>
+          : <>
         <section className="sg-profile-hero" aria-label={`${selectedExpert.alias} 资料概览`}>
           <img className="expert-avatar sg-avatar--128" src={selectedExpert.avatar} alt={selectedExpert.alias} width={128} height={128} />
           <div className="sg-profile-identity">
@@ -173,6 +208,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: Experts
             <p id="expert-catalogue-note" className="sg-help">员工形象用于识别身份，实际工作进展以任务和交付物为准。</p>
           </aside>
         </div>
+          </>}
       </div>
     </section>
   }
@@ -185,6 +221,10 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: Experts
       </div>
       <div className="experts-header-actions" ref={createRootRef}>
         <span className="experts-count">内置专家 {total}</span>
+        {onOpenTeams === undefined ? null
+          : <button type="button" className="text-button" aria-label="专家团队" onClick={onOpenTeams}>团队</button>}
+        {onOpenNetwork === undefined ? null
+          : <button type="button" className="text-button" aria-label="专家协作网络" onClick={onOpenNetwork}>协作网络</button>}
         <button ref={createTriggerRef} type="button" className="sg-create"
           aria-label="新建专家" aria-expanded={createNoticeOpen} aria-controls="expert-create-notice"
           aria-describedby="expert-catalogue-note"
@@ -199,8 +239,12 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: Experts
         </button>
         {createNoticeOpen
           ? <section className="sg-popover" id="expert-create-notice" role="status" aria-label="新建专家说明">
-            <strong>暂未开放</strong>
-            <p>可先与内置专家对话。</p>
+            <strong>{onCreateExpert === undefined ? '暂未开放' : '打开七步向导'}</strong>
+            <p>{onCreateExpert === undefined
+              ? '可先与内置专家对话。'
+              : '向导可走查完整流程；内置目录固定为设计目录，最后一步的创建仍不可用。'}</p>
+            {onCreateExpert === undefined ? null
+              : <button type="button" className="text-button" aria-label="前往新建专家向导" onClick={onCreateExpert}>前往向导</button>}
           </section>
           : null}
       </div>
@@ -217,6 +261,10 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: Experts
           value={query} onChange={event => setQuery(event.currentTarget.value)} />
       </label>
     </div>
+    <section className="usage-card" aria-label="Sage 助手 · 默认主责兜底">
+      <h2>Sage 助手 · 默认主责兜底</h2>
+      <p>不确定找谁时交给我：理解需求、拆解任务，再邀请合适的专家</p>
+    </section>
     <p id="expert-catalogue-note" className="expert-catalogue-note sg-directory-note">
       <Icon name="info" size={15} />
       <span>{onStartChat === undefined
@@ -246,13 +294,14 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow }: Experts
             <div className="sg-identity">
               <button type="button" className="sg-avatar sg-avatar--88"
                 aria-label={`查看${expert.alias}资料`}
-                onClick={() => setSelectedExpertId(expert.id)}>
+                onClick={() => { setProfileTab('overview'); setSelectedExpertId(expert.id) }}>
                 <img className="expert-avatar" src={expert.avatar} alt="" width={88} height={88} />
               </button>
               <div className="sg-identity-text">
                 <h2 className="expert-role-heading">{expert.title}</h2>
                 <div className="expert-alias sg-employee-name">{expert.alias}</div>
                 <span className="expert-title sg-sr-only">{KIND_LABEL[expert.roleKind]} · {expert.title}</span>
+                <span className="sg-tag">{expert.group === null ? `管理身份 · 组织` : `经营域 · ${expert.group}`}</span>
               </div>
             </div>
             <p className="expert-mission sg-mission">{expert.mission}</p>

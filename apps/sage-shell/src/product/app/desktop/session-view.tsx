@@ -2,6 +2,7 @@ import { ArtifactRail, LiveProcessRow, TurnProcessFooter } from './session-artif
 import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isAnchoredToEnd, isExplicitSend } from './session-scroll.js'
 export { TurnProcessFooter }
 import { ApprovalsSection, ClarificationsSection, ControlItemList, ModelQueueCard, ToolResultsSection } from './session-control-sections.js'
+import { DeliveryAcceptanceCard } from './delivery-acceptance-card.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { MarkdownText } from '../markdown.js'
@@ -95,10 +96,12 @@ export interface DesktopSessionViewProps {
   readonly onOpenExternal?: (url: string) => void
   /** QDR.M01.reply.actions: suggestion chips fill the composer draft without overwriting existing text. */
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
-  readonly onConfigureModels?: () => void
+  readonly onConfigureModels?: () => void; readonly onOpenOrchestration?: () => void
 }
 
 export { TerminalSection, SideChatsSection, SessionArchiveSection } from './session-rail-sections.js'
+import { SessionHeaderState } from './session-header-actions.js'
+
 import { TerminalSection, SideChatsSection, SessionArchiveSection } from './session-rail-sections.js'
 
 const DESKTOP_LICENSE_AUTH_PATTERN = /\b(?:403|permission|forbidden|license|subscription|seat|entitlement|plan)\b|许可证|权限|订阅|席位/iu
@@ -322,8 +325,7 @@ export function DesktopSessionView({
   terminal = null, toolResults = null, sideChats = null, matterRef, onSideChatChanged,
   onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
-  onReadAnchors, onLocateAnchor, onSelectInput, onClearInput,
-  onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onConfigureModels,
+  onReadAnchors, onLocateAnchor, onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onConfigureModels, onOpenOrchestration,
 }: DesktopSessionViewProps): ReactNode {
   // ADR-0309 + WP-3e: the four-section right rail is open by default on wide viewports and collapses
   // into a drawer when the viewport is narrow (≤950px); the header button toggles it at any width.
@@ -511,7 +513,7 @@ export function DesktopSessionView({
   return <section className="session-page" aria-label="当前会话" data-rail={railVisible ? 'open' : 'closed'}>
     <header className="session-header">
       <strong>{title}</strong>
-      <span className="session-state" data-session-state={state} role="status">{label}</span>
+      <SessionHeaderState state={state} label={label} {...(onOpenOrchestration === undefined ? {} : { onOpenOrchestration })} />
       {messages.length > 0
         ? <div className="message-anchor-wrap">
           <button type="button" className="text-button message-anchor" aria-label="预览最后一轮消息"
@@ -553,6 +555,7 @@ export function DesktopSessionView({
           {modelQueue !== null
             ? <ModelQueueCard queue={modelQueue} {...(onVerifyQueue === undefined ? {} : { onVerify: onVerifyQueue })} />
             : null}
+          <DeliveryAcceptanceCard {...(artifacts === undefined ? {} : { artifacts })} />
         </div>
       </div>
       <div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scroller}>
@@ -614,20 +617,20 @@ export function DesktopSessionView({
                             }
                           })
                         }}><Icon name="chat" size={14} /></button>
-                      <button type="button" className="icon-button" aria-label="从回复分支"
+                      <button type="button" className="icon-button" aria-label="从回复新建侧聊"
                         onClick={() => {
                           if (matterRef === undefined || matterRef.trim() === '') {
-                            setReplyNote('从回复分支尚未接通。')
+                            setReplyNote('从回复新建侧聊尚未接通；分叉为新任务也尚未接通。')
                             return
                           }
                           void createDesktopSideChat(matterRef).then((outcome) => {
                             if (outcome.kind === 'created') {
-                              setReplyNote(`已从当前回复分支新建侧聊 ${outcome.item.sideChatId}（派生自 ${outcome.item.sessionId}）。`)
+                              setReplyNote(`已从当前回复新建侧聊 ${outcome.item.sideChatId}（派生自 ${outcome.item.sessionId}）；分叉为新任务尚未接通。`)
                               onSideChatChanged?.()
                             } else if (outcome.kind === 'unknown') {
-                              setReplyNote('从回复分支新建侧聊结果未知（网络或超时）。')
+                              setReplyNote('从回复新建侧聊结果未知（网络或超时）。')
                             } else {
-                              setReplyNote(`从回复分支未接通（${outcome.code}）。`)
+                              setReplyNote(`从回复新建侧聊未接通（${outcome.code}）。`)
                             }
                           })
                         }}>⑂</button>

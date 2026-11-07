@@ -60,6 +60,7 @@
 - **仓根必须动态发现**：代码、测试和维护命令使用 `git rev-parse --show-toplevel`、`import.meta.url` 或脚本自身位置；禁止新增用户机器绝对仓路径。历史证据和故意验证绝对路径会判红的 fixture 除外。
 - **历史能力默认隔离**：受控浏览器、legacy 门禁、Laya、旧插件与旧 DMG 发布链只有在单独任务明确启用时才进入改动和验证射程；`pnpm run gate` 不运行这些检查，需用 `pnpm run gate:legacy*` 显式进入；accepted ADR 不等于实现已进入当前基线。
 - **Sage 内测打包与 legacy 发布分家**：任何 Sage.app production input、bundle identity、本机签名、DMG 或安装后验收工作，先读 [Sage 内测 DMG 记录](docs/notes/implemented/packaging/2026-10-05-sage-internal-dmg.md) 与 [ADR-0271](docs/adr/ADR-0271.md)，只走 `packaging-sage/`；本机自签/未公证产物仅用于受控内测，不是公开发布证据，也不能提升 Sanbao 206 状态。
+- Use `agent-desktop` to see and operate desktop apps. Before the first use, run `agent-desktop skills get desktop` and `agent-desktop skills get platform`, and follow them.
 - **不明改动不擅自归属**：继续旧任务前核对 branch / status / diff / untracked 和任务记录；不以 reset、清理或放宽判据换取绿灯。
 
 ## 决策与文档

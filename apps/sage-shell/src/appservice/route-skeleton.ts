@@ -86,6 +86,8 @@ const SAGE_SESSION_TERMINAL_READ_PATH = '/.sage/session/terminal-read'
 const SAGE_FEEDBACK_PATH = '/.sage/feedback'
 /** Ticket 020/047: the one write port for the eight display preferences. */
 const SAGE_PREFERENCES_PATH = '/.sage/preferences'
+/** ADR-0441 / B6: one Playbook write — save (frame 22) or run (frame 59). */
+const SAGE_PLAYBOOK_PATH = '/.sage/playbook'
 /** ADR-0334: the instance credential surface (`describe` / `set`); values are write-only. */
 const SAGE_CREDENTIALS_PATH = '/.sage/credentials'
 /** ADR-0339: the saved-model-routes surface (list / save-route / remove-route / test-connection). */
@@ -369,6 +371,21 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-credential-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.credentials(parsed)
+  }
+
+  if (url.pathname === SAGE_PLAYBOOK_PATH) {
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parsePlaybookRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-playbook-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return parsed.action === 'run'
+      ? deps.providers.runPlaybook(parsed.request)
+      : deps.providers.savePlaybook(parsed.request)
   }
 
   if (url.pathname === SAGE_PREFERENCES_PATH) {
@@ -977,7 +994,9 @@ function parseActiveMatterSelection(body: string): { readonly matterId: string; 
   }
 }
 
-/** One patch of the eight display preferences: known keys, known values, nothing else. */
+/** ADR-0440: one patch of the NINE display preferences: known keys, known values, nothing else.
+ *  `style` joined the set with B7-3; the count check below and this table must move together,
+ *  or the write half answers 400 while the read half happily returns the stored value. */
 const PREFERENCE_VALUES: Readonly<Record<string, readonly string[]>> = {
   theme: ['light', 'dark', 'system'],
   language: ['zh', 'en'],
@@ -987,14 +1006,40 @@ const PREFERENCE_VALUES: Readonly<Record<string, readonly string[]>> = {
   terminalTheme: ['follow', 'manual'],
   fileIcons: ['product', 'material'],
   iconAppearance: ['system', 'light', 'dark'],
+  style: ['sage', 'sharp-electric', 'fashion-editorial', 'comfortable-legible', 'minimal-focus', 'dark'],
 }
+const PREFERENCE_KEY_LIMIT = Object.keys(PREFERENCE_VALUES).length
+/**
+ * ADR-0441 / B6: exactly two Playbook actions, and nothing else.
+ *
+ * `save` carries a name, ordered steps and where it came from; `run` carries a ref. The parser
+ * refuses any other shape rather than forwarding an unknown object to the store — the store then
+ * only has to decide outcomes, not shapes.
+ */
+function parsePlaybookRequest(body: string): { readonly action: 'save' | 'run', readonly request: unknown } | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (record.action === 'save') {
+    if (typeof record.name !== 'string' || !Array.isArray(record.steps)) return undefined
+    if (record.savedFrom !== undefined && record.savedFrom !== 'delivery' && record.savedFrom !== 'orchestration') return undefined
+    return { action: 'save', request: { name: record.name, steps: record.steps, savedFrom: record.savedFrom ?? 'delivery' } }
+  }
+  if (record.action === 'run') {
+    if (typeof record.playbookRef !== 'string' || record.playbookRef === '') return undefined
+    return { action: 'run', request: { playbookRef: record.playbookRef } }
+  }
+  return undefined
+}
+
 function parsePreferencesPatch(body: string): Partial<DisplayPreferenceValues> | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
-  if (keys.length === 0 || keys.length > 8) return undefined
+  if (keys.length === 0 || keys.length > PREFERENCE_KEY_LIMIT) return undefined
   for (const key of keys) {
     const allowed = PREFERENCE_VALUES[key]
     const candidate = record[key]
@@ -1009,6 +1054,7 @@ function parsePreferencesPatch(body: string): Partial<DisplayPreferenceValues> |
     ...(record.terminalTheme === undefined ? {} : { terminalTheme: record.terminalTheme as DisplayPreferenceValues['terminalTheme'] }),
     ...(record.fileIcons === undefined ? {} : { fileIcons: record.fileIcons as DisplayPreferenceValues['fileIcons'] }),
     ...(record.iconAppearance === undefined ? {} : { iconAppearance: record.iconAppearance as DisplayPreferenceValues['iconAppearance'] }),
+    ...(record.style === undefined ? {} : { style: record.style as DisplayPreferenceValues['style'] }),
   }
 }
 

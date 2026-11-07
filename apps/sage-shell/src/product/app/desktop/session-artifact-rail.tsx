@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import type { DesktopArtifacts } from './client.js'
 import { Icon } from './icons.js'
 import type { DesktopObserveOutcome } from './run-log.js'
@@ -129,6 +129,18 @@ function bytesLabel(bytes: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
+/** Frame 13: the rail has four named sections; the bar never grows past six tabs. */
+const RAIL_TABS = [
+  { id: 'thread', label: '任务脉络' },
+  { id: 'environment', label: '环境信息' },
+  { id: 'artifacts', label: '产出' },
+  { id: 'sources', label: '来源' },
+] as const
+
+export const ARTIFACT_RAIL_TAB_LIMIT = 6
+
+type RailTabId = (typeof RAIL_TABS)[number]['id']
+
 /** ADR-0300 + WP-3e: the four-section right rail — task thread, environment facts, artifacts, and sources. */
 export function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
   readonly title: string
@@ -149,15 +161,48 @@ export function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtif
   readonly observeNote?: string | null
 }): ReactNode {
   const preview = artifacts?.preview ?? { state: 'closed' as const }
+  const tabs = RAIL_TABS.slice(0, ARTIFACT_RAIL_TAB_LIMIT)
+  // Frame 13: a tab count is a fact only when the artifact slot was actually read; an unread
+  // slot shows no badge rather than a fabricated 0.
+  const artifactCount = artifacts?.state === 'read' ? artifacts.cards.length : undefined
+  const [activeTab, setActiveTab] = useState<RailTabId>('thread')
+  const tabRefs = useRef<Array<HTMLDivElement | null>>([])
+  const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
+    const current = tabs.findIndex((tab) => tab.id === activeTab)
+    const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
+    if (delta === 0 && event.key !== 'Home' && event.key !== 'End') return
+    event.preventDefault()
+    const nextIndex = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (current + delta + tabs.length) % tabs.length
+    const next = tabs[nextIndex]
+    if (next === undefined) return
+    setActiveTab(next.id)
+    tabRefs.current[nextIndex]?.focus()
+  }
   return <aside className="artifact-rail" aria-label="产出物">
-    <section className="rail-section rail-thread" aria-label="任务脉络">
+    <div className="page-tabs artifact-rail-tabs" role="tablist" aria-label="产出物视图" onKeyDown={onTabKeyDown}>
+      {tabs.map((tab, index) => <div key={tab.id} role="tab"
+        id={`artifact-rail-tab-${tab.id}`} aria-selected={activeTab === tab.id}
+        aria-controls={`artifact-rail-panel-${tab.id}`} tabIndex={activeTab === tab.id ? 0 : -1}
+        className={activeTab === tab.id ? 'active' : ''}
+        {...(tab.id === 'artifacts' && artifactCount !== undefined ? { 'data-count': String(artifactCount) } : {})}
+        ref={(node) => { tabRefs.current[index] = node }}
+        onClick={() => setActiveTab(tab.id)}
+        onKeyDown={(event) => {
+          if (event.key !== 'Enter' && event.key !== ' ') return
+          event.preventDefault()
+          setActiveTab(tab.id)
+        }}>{tab.label}</div>)}
+    </div>
+    <section className="rail-section rail-thread" aria-label="任务脉络" role="region"
+      id="artifact-rail-panel-thread" aria-labelledby="artifact-rail-tab-thread" hidden={activeTab !== 'thread'}>
       <h2>任务脉络</h2>
       <p className="rail-thread-title">{title}</p>
       <p className="rail-thread-updated">{turnProcess?.endedAt !== null && turnProcess?.endedAt !== undefined
         ? `更新于 ${new Date(turnProcess.endedAt).toLocaleString('zh-CN', { hour12: false })}`
         : '尚无已结束回合'}</p>
     </section>
-    <section className="rail-section rail-environment" aria-label="环境信息">
+    <section className="rail-section rail-environment" aria-label="环境信息" role="region"
+      id="artifact-rail-panel-environment" aria-labelledby="artifact-rail-tab-environment" hidden={activeTab !== 'environment'}>
       <h2>环境信息</h2>
       {workspace !== undefined
         ? <>
@@ -167,7 +212,8 @@ export function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtif
         : <p className="rail-env-row">工作区待接入</p>}
       <p className="rail-env-row rail-env-unwired">分支与变更读数未接通。</p>
     </section>
-    <section className="rail-section rail-artifacts" aria-label="产出">
+    <section className="rail-section rail-artifacts" aria-label="产出" role="region"
+      id="artifact-rail-panel-artifacts" aria-labelledby="artifact-rail-tab-artifacts" hidden={activeTab !== 'artifacts'}>
       <header className="artifact-rail-header">
         <strong>产出物</strong>
         {onObserve === undefined ? null : <button className="text-button" aria-label="观察本次运行的文件变化"
@@ -177,11 +223,11 @@ export function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtif
       </header>
       {observeNote !== undefined && observeNote !== null ? <p className="artifact-rail-note" role="status">{observeNote}</p> : null}
       {artifacts === undefined
-        ? <p className="artifact-empty">产物尚未读取——不据此断言没有产出物。</p>
+        ? <p className="artifact-empty rail-empty">产物尚未读取</p>
         : artifacts.state !== 'read'
-          ? <p className="artifact-empty">产出物读取不可用——不据此断言没有产出物。</p>
+          ? <p className="artifact-empty rail-empty">产出物读取不可用</p>
           : artifacts.cards.length === 0
-            ? <p className="artifact-empty">尚无观察到产出物</p>
+            ? <p className="artifact-empty rail-empty">尚无观察到产出物</p>
             : artifacts.cards.map((card) => <div className="artifact-card" key={card.artifactId}>
           <div className="artifact-card-title"><span className="artifact-name">{card.name}</span><span className="artifact-kind">{card.kind}</span></div>
           {card.kind === 'office'
@@ -234,7 +280,8 @@ export function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtif
         </div>
         : null}
     </section>
-    <section className="rail-section rail-sources" aria-label="来源">
+    <section className="rail-section rail-sources" aria-label="来源" role="region"
+      id="artifact-rail-panel-sources" aria-labelledby="artifact-rail-tab-sources" hidden={activeTab !== 'sources'}>
       <h2>来源</h2>
       <p className="rail-env-row rail-env-unwired">来源读数未接通。</p>
     </section>

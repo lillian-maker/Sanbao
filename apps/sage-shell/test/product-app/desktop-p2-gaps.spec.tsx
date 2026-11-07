@@ -1,0 +1,221 @@
+/** @vitest-environment jsdom */
+import { act, createElement, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { DesktopPage } from '../../src/product/app/desktop/page.js'
+import { classifyDesktopState, type DesktopBootstrapRead, type DesktopMatterList, type DesktopRead } from '../../src/product/app/desktop/client.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import type { InstanceCredentialController } from '../../src/product/app/desktop/instance-credential.js'
+import { ARTIFACT_RAIL_TAB_LIMIT, ArtifactRail } from '../../src/product/app/desktop/session-artifact-rail.js'
+import { MatterPartitionPage } from '../../src/product/app/desktop/matter-partition-page.js'
+import { InstanceCredentialCard } from '../../src/product/app/desktop/settings-models-controls.js'
+import { SAGE_DESKTOP_LIFECYCLE_CSS } from '../../src/product/app/desktop/styles-lifecycle.js'
+import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
+
+/** P2: the six frontend contract gaps left outside OpenCode's B0-B7 batch. Each describe block
+ *  pins exactly one gap so a later regression names the frame it broke. */
+
+const cleanups: Array<() => void> = []
+const unavailableBootstrap = async (): Promise<DesktopBootstrapRead> => ({ kind: 'unavailable', code: null })
+const unavailablePreferences = { kind: 'unavailable' as const, code: null }
+const inertPreferencesController: DevicePreferencesController = {
+  snapshot: () => ({ read: unavailablePreferences, saving: false, lastSave: 'idle' }),
+  subscribe: () => () => undefined,
+  refresh: async () => unavailablePreferences,
+  save: async () => ({ outcome: 'refused', read: unavailablePreferences }),
+}
+const ack = () => Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:one', mode: 'queue' })
+
+async function mountNode(element: ReactNode): Promise<HTMLElement> {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  await act(async () => { root.render(element) })
+  cleanups.push(() => { act(() => root.unmount()); container.remove() })
+  return container
+}
+
+const readState = (): Promise<DesktopRead> =>
+  Promise.resolve(classifyDesktopState({ ...desktopSessionPayload(), matter: null, matterList: undefined }))
+
+async function mountPage(): Promise<HTMLElement> {
+  return mountNode(createElement(DesktopPage, {
+    readState,
+    readBootstrap: unavailableBootstrap,
+    preferencesController: inertPreferencesController,
+  }))
+}
+
+async function key(target: EventTarget, keyValue: string, options: KeyboardEventInit = {}): Promise<void> {
+  await act(async () => {
+    target.dispatchEvent(new KeyboardEvent('keydown', { key: keyValue, bubbles: true, cancelable: true, ...options }))
+  })
+}
+
+const tabLabels = (root: ParentNode, label: string): string[] =>
+  [...root.querySelectorAll<HTMLElement>(`[role="tablist"][aria-label="${label}"] [role="tab"]`)]
+    .map(tab => tab.textContent ?? '')
+
+beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); vi.stubGlobal('fetch', vi.fn(async () => ack())) })
+afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals() })
+
+describe('gap 1 (D10): global shortcuts', () => {
+  it('maps ⌘⇧T to 全部任务 and ⌘⇧G to 编排视图', async () => {
+    const container = await mountPage()
+    await key(window, 'T', { metaKey: true, shiftKey: true })
+    expect(container.querySelector('section[aria-label="协作"]'), '全部任务').not.toBeNull()
+    await key(window, 'G', { metaKey: true, shiftKey: true })
+    expect(container.querySelector('section[aria-label="编排视图"]'), '编排视图').not.toBeNull()
+  })
+
+  it('maps ⌘/ to the shortcuts pane of 账号与设置', async () => {
+    const container = await mountPage()
+    await key(window, '/', { metaKey: true })
+    expect(container.querySelector('section[aria-label="快捷键"]')).not.toBeNull()
+    expect(container.querySelector('button[aria-label="设置项 快捷键"]')?.getAttribute('aria-current')).toBe('page')
+  })
+
+  it('opens 收件 on G then I within 500 ms and ignores the sequence while typing', async () => {
+    const container = await mountPage()
+    const input = document.createElement('input')
+    document.body.append(input)
+    input.focus()
+    await key(input, 'g')
+    await key(input, 'i')
+    expect(container.querySelector('section[aria-label="收件"]'), 'typing must not navigate').toBeNull()
+    input.remove()
+    await key(window, 'g')
+    await key(window, 'i')
+    expect(container.querySelector('section[aria-label="收件"]'), 'G then I').not.toBeNull()
+  })
+})
+
+describe('gap 2 (frame 13): right-rail tabs', () => {
+  it('renders at most six tabs and keeps every section mounted', async () => {
+    const container = await mountNode(createElement(ArtifactRail, { title: '事项一' }))
+    expect(ARTIFACT_RAIL_TAB_LIMIT).toBe(6)
+    expect(tabLabels(container, '产出物视图')).toEqual(['任务脉络', '环境信息', '产出', '来源'])
+    expect(container.querySelectorAll('section[role="region"]').length).toBe(4)
+    expect(container.querySelector<HTMLElement>('section[aria-label="任务脉络"]')?.hidden).toBe(false)
+    expect(container.querySelector<HTMLElement>('section[aria-label="来源"]')?.hidden).toBe(true)
+  })
+
+  it('switches the visible section on click and on arrow keys', async () => {
+    const container = await mountNode(createElement(ArtifactRail, { title: '事项一' }))
+    const tabs = [...container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="产出物视图"] [role="tab"]')]
+    await act(async () => { tabs[2]?.click() })
+    expect(container.querySelector<HTMLElement>('section[aria-label="产出"]')?.hidden).toBe(false)
+    expect(container.querySelector<HTMLElement>('section[aria-label="任务脉络"]')?.hidden).toBe(true)
+
+    await act(async () => { tabs[2]?.click() })
+    await key(tabs[2] as HTMLElement, 'ArrowRight')
+    expect(tabs[3]?.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(tabs[3])
+    await key(tabs[3] as HTMLElement, 'ArrowLeft')
+    expect(tabs[2]?.getAttribute('aria-selected')).toBe('true')
+  })
+})
+
+describe('gap 3 (frames 99-104): 1100 / 860 breakpoints', () => {
+  it('pins the rail drawer at 1100 and the 227px sidebar expansion at 860', () => {
+    expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('@media (max-width: 1100px)')
+    expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('.sage-desktop .artifact-rail { position: fixed;')
+    expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('@media (max-width: 860px)')
+    expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('.sage-desktop .product-sidebar.mobile-expanded { width: 227px;')
+  })
+
+  it('toggles .mobile-expanded with ⌘\\ below 860px', async () => {
+    const original = window.innerWidth
+    Object.defineProperty(window, 'innerWidth', { configurable: true, value: 700 })
+    try {
+      const container = await mountPage()
+      const sidebar = container.querySelector<HTMLElement>('.product-sidebar')
+      expect(sidebar).not.toBeNull()
+      await key(window, '\\', { metaKey: true })
+      expect(sidebar?.classList.contains('mobile-expanded')).toBe(true)
+      await key(window, '\\', { metaKey: true })
+      expect(sidebar?.classList.contains('mobile-expanded')).toBe(false)
+    } finally {
+      Object.defineProperty(window, 'innerWidth', { configurable: true, value: original })
+    }
+  })
+})
+
+describe('gap 4 (frames 47-49): Inbox board/list and sub-filters', () => {
+  const list: DesktopMatterList = {
+    state: 'read',
+    code: null,
+    items: [
+      { itemId: 'a1', matterRef: 'matter:a1', title: '待决定事项', partition: 'action', triggers: [{ kind: 'pending-inputs', ref: 'matter:a1', count: 1 }], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: '2026-11-06T00:00:00Z' },
+      { itemId: 'a2', matterRef: 'matter:a2', title: '普通事项', partition: 'action', triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: '2026-11-06T00:00:00Z' },
+    ],
+    counts: { action: 2, inProgress: 0, acceptance: 0 },
+  }
+  const mountInbox = () => mountNode(createElement(MatterPartitionPage, {
+    page: 'action', title: '收件', note: '收件说明', list, navigate: () => undefined,
+  }))
+
+  it('renders the 列表 / 看板 switch and the three Inbox filters', async () => {
+    const container = await mountInbox()
+    expect(tabLabels(container, '视图')).toEqual(['列表', '看板'])
+    expect(tabLabels(container, '收件筛选')).toEqual(['全部', '需要我决定', '@ 与指派'])
+  })
+
+  it('filters 需要我决定 by the pending-input trigger and names the unread @ 与指派 state', async () => {
+    const container = await mountInbox()
+    await act(async () => { container.querySelector<HTMLButtonElement>('[aria-label="收件筛选"] [role="tab"]:nth-of-type(2)')?.click() })
+    expect(container.textContent).toContain('待决定事项')
+    expect(container.textContent).not.toContain('普通事项')
+
+    await act(async () => { container.querySelector<HTMLButtonElement>('[aria-label="收件筛选"] [role="tab"]:nth-of-type(3)')?.click() })
+    expect(container.textContent).toContain('指派与提及读数未接通')
+    expect(container.querySelectorAll('li.partition-row').length).toBe(0)
+  })
+
+  it('switches the same rows to a board grid and keeps the filter off non-Inbox pages', async () => {
+    const container = await mountInbox()
+    await act(async () => { container.querySelector<HTMLButtonElement>('[aria-label="视图"] [role="tab"]:nth-of-type(2)')?.click() })
+    const board = container.querySelector<HTMLElement>('ul[data-view="看板"]')
+    expect(board?.classList.contains('partition-board')).toBe(true)
+    expect(board?.querySelectorAll('li.partition-row').length).toBe(2)
+
+    const inProgress = await mountNode(createElement(MatterPartitionPage, {
+      page: 'in-progress', title: '进行中', note: '进行中说明', list, navigate: () => undefined,
+    }))
+    expect(inProgress.querySelector('[aria-label="收件筛选"]')).toBeNull()
+    expect(tabLabels(inProgress, '视图')).toEqual(['列表', '看板'])
+  })
+})
+
+describe('gap 5 (frame 20): 全部任务 in the 工作区 header', () => {
+  it('places 全部任务 beside + without adding a primary sidebar row', async () => {
+    const container = await mountPage()
+    const header = container.querySelector('.sidebar-primary .sidebar-label')
+    expect(header).not.toBeNull()
+    const allTasks = header?.querySelector<HTMLButtonElement>('button[aria-label="全部任务"]')
+    expect(allTasks).not.toBeNull()
+    expect(header?.querySelector('button[aria-label="新建工作区"]')).not.toBeNull()
+    await act(async () => { allTasks?.click() })
+    expect(container.querySelector('section[aria-label="协作"]')).not.toBeNull()
+  })
+
+  it('keeps the pinned primary navigation order unchanged', async () => {
+    const container = await mountPage()
+    const labels = [...container.querySelectorAll('nav[aria-label="主导航"] .sidebar-primary .sidebar-row')]
+      .map(node => node.getAttribute('aria-label'))
+    expect(labels).toEqual(['新任务', '搜索', '专家', '知识中心', '扩展', '收件', '成果', '自动化', '进行中', '工作区'])
+  })
+})
+
+describe('gap 6: credential input autoFocus', () => {
+  it('focuses #models-instance-key when the card opens', async () => {
+    const controller: InstanceCredentialController = {
+      read: async () => ({ kind: 'read', configured: false, source: null, writable: true }),
+      save: async () => ({ kind: 'unreachable' }),
+    }
+    const container = await mountNode(createElement(InstanceCredentialCard, { controller }))
+    const input = container.querySelector<HTMLInputElement>('#models-instance-key')
+    expect(input).not.toBeNull()
+    expect(document.activeElement).toBe(input)
+  })
+})

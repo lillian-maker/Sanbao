@@ -18,6 +18,7 @@ const requested: DevicePreferenceValues = {
   terminalTheme: 'manual',
   fileIcons: 'material',
   iconAppearance: 'light',
+  style: 'sage',
 }
 const state: DevicePreferencesState = {
   requested,
@@ -35,7 +36,7 @@ function rootRecorder() {
 }
 
 describe('device preference DTO classification', () => {
-  it('accepts only the exact eight-value DTO', () => {
+  it('accepts only the exact nine-value DTO', () => {
     expect(classifyDevicePreferences(state)).toEqual({ kind: 'read', value: state })
     expect(classifyDevicePreferences({ ...state, systemDark: false })).toEqual({ kind: 'unavailable', code: null })
     expect(classifyDevicePreferences({ ...state, requested: { ...requested, density: 'spacious' } }))
@@ -78,12 +79,16 @@ describe('device preference controller', () => {
       'data-sage-theme-requested': 'unknown',
       'data-sage-theme-effective': 'unknown',
       'data-sage-density': 'unknown',
+      // ADR-0440: an unread style is the standard kit, not `unknown` — the base palette already
+      // renders it, so naming it cannot blank the UI.
+      'data-sage-style': 'sage',
     })
     await controller.refresh()
     expect(attributes).toEqual({
       'data-sage-theme-requested': 'dark',
       'data-sage-theme-effective': 'dark',
       'data-sage-density': 'compact',
+      'data-sage-style': 'sage',
     })
     payload = { ...state, applies: 'live' }
     await controller.refresh()
@@ -92,6 +97,7 @@ describe('device preference controller', () => {
       'data-sage-theme-requested': 'unknown',
       'data-sage-theme-effective': 'unknown',
       'data-sage-density': 'unknown',
+      'data-sage-style': 'sage',
     })
   })
 

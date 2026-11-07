@@ -563,6 +563,7 @@ try {
       terminalTheme: 'follow',
       fileIcons: 'product',
       iconAppearance: 'system',
+      style: 'sage',
     }
     const savedValues = {
       theme: 'dark',
@@ -573,6 +574,7 @@ try {
       terminalTheme: 'manual',
       fileIcons: 'material',
       iconAppearance: 'dark',
+      style: 'sage',
     }
     assert.deepEqual(evidence.reads.devicePreferences.body.requested, freshDefaults)
     assert.equal(evidence.reads.devicePreferences.body.savedAt, null)

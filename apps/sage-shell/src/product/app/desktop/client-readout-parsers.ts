@@ -1,5 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterGroups, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopRunMonitor, DesktopSettingsLeaf } from './client.js'
+import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterGroups, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopRunMonitor, DesktopPlaybooks, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -503,6 +503,86 @@ export function parseDrafts(input: unknown): DesktopDrafts | null {
     : (typeof input.code === 'string' ? input.code : undefined)
   if (code === undefined) return null
   return { state: input.state, drafts, code }
+}
+
+function quotaOf(input: unknown): { readonly remaining: number, readonly total: number } | null {
+  if (!isRecord(input)) return null
+  const { remaining, total } = input
+  if (typeof remaining !== 'number' || typeof total !== 'number') return null
+  if (!Number.isFinite(remaining) || !Number.isFinite(total)) return null
+  if (remaining < 0 || total < 0 || remaining > total) return null
+  return { remaining, total }
+}
+
+/** ADR-0441 / B6: the saved Playbooks. A malformed list is null (unknown), never an empty list —
+ *  "the store could not be read" and "you have none" draw different screens. */
+export function parsePlaybooks(input: unknown): DesktopPlaybooks | null {
+  if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
+  if (input.state === 'unavailable') {
+    return typeof input.reason === 'string' && input.reason !== ''
+      ? { state: 'unavailable', reason: input.reason }
+      : null
+  }
+  const raw = input.playbooks
+  if (!Array.isArray(raw)) return null
+  const playbooks: { playbookRef: string, name: string, savedFrom: 'delivery' | 'orchestration', createdAt: string, steps: { ordinal: number, instruction: string, expertRef: string | null }[] }[] = []
+  for (const entry of raw) {
+    if (!isRecord(entry)) return null
+    const { playbookRef, name, savedFrom, createdAt, steps } = entry
+    if (typeof playbookRef !== 'string' || playbookRef === '') return null
+    if (typeof name !== 'string' || name === '') return null
+    if (savedFrom !== 'delivery' && savedFrom !== 'orchestration') return null
+    if (typeof createdAt !== 'string') return null
+    if (!Array.isArray(steps)) return null
+    const parsedSteps: { ordinal: number, instruction: string, expertRef: string | null }[] = []
+    for (const step of steps) {
+      if (!isRecord(step)) return null
+      if (typeof step.ordinal !== 'number' || !Number.isSafeInteger(step.ordinal)) return null
+      if (typeof step.instruction !== 'string' || step.instruction === '') return null
+      if (step.expertRef !== null && typeof step.expertRef !== 'string') return null
+      parsedSteps.push({ ordinal: step.ordinal, instruction: step.instruction, expertRef: step.expertRef })
+    }
+    playbooks.push({ playbookRef, name, savedFrom, createdAt, steps: parsedSteps })
+  }
+  return { state: 'read', playbooks }
+}
+
+/** ADR-0439: the tokens local turns consumed. Same discipline as the quota: a malformed payload is
+ *  null (unknown), and a null field means "the host did not send that one", never zero. */
+export function parseUsageTokens(input: unknown): DesktopUsageTokens | null {
+  if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
+  if (input.state === 'unavailable') {
+    return typeof input.reason === 'string' && input.reason !== ''
+      ? { state: 'unavailable', reason: input.reason }
+      : null
+  }
+  const tokenCount = (value: unknown): number | null | undefined => {
+    if (value === null) return null
+    if (typeof value !== 'number' || !Number.isFinite(value) || !Number.isSafeInteger(value) || value < 0) return undefined
+    return value
+  }
+  const pressureTokens = tokenCount(input.pressureTokens)
+  const contextWindow = tokenCount(input.contextWindow)
+  if (pressureTokens === undefined || contextWindow === undefined) return null
+  if (pressureTokens === null && contextWindow === null) return null
+  if (typeof input.readAt !== 'string') return null
+  return { state: 'read', pressureTokens, contextWindow, readAt: input.readAt }
+}
+
+/** ADR-0438 / B2: the plan quota. A malformed payload returns null (unknown), never a zero
+ *  budget — the same discipline the matter list follows: absence of a reading is not an empty
+ *  reading. */
+export function parseUsage(input: unknown): DesktopUsage | null {
+  if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
+  if (input.state === 'unavailable') {
+    return typeof input.reason === 'string' && input.reason !== ''
+      ? { state: 'unavailable', reason: input.reason }
+      : null
+  }
+  const plan = quotaOf(input.plan)
+  const resources = quotaOf(input.resources)
+  if (plan === null || resources === null || typeof input.readAt !== 'string') return null
+  return { state: 'read', plan, resources, readAt: input.readAt }
 }
 
 export function parseMatterList(input: unknown): DesktopMatterList | null {
