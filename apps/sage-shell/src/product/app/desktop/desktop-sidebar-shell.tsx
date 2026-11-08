@@ -300,7 +300,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
         <div className="sidebar-divider" />
         {row('进行中', 'progress', inProgressCount !== undefined && inProgressCount !== null && inProgressCount > 0 ? inProgressCount : null)}
         <div className="sidebar-label">工作区<span className="sidebar-label-actions">
-          <button type="button" className="sidebar-label-link" aria-label="项目与 Issue" onClick={() => navigate('全部任务')}>项目与 Issue</button>
+          <button type="button" className="sidebar-label-link" aria-label="全部任务" onClick={() => navigate('全部任务')}>全部任务</button>
         </span></div>
         <button className="sidebar-row workspace-row" aria-label="工作区" title="工作区" onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={14} /></span><span>{workspaceTitle !== undefined ? workspaceTitle : '工作区待接入'}</span><Icon name="down" size={12} /></button>
       </div>

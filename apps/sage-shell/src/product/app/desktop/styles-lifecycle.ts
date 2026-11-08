@@ -151,4 +151,45 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
   .sage-desktop .home-hero-title { font-size: 22px; line-height: 30px; }
 }
 
+/* R4: 全部任务 is the table view over the same matterList projection. The page shell, header,
+   filters and empty card reuse the partition-page vocabulary; only the table and its count chips
+   are new, so the flat list and the three partition views cannot drift apart visually. */
+.sage-desktop .all-tasks-filters [role="tab"] { display: inline-flex; align-items: center; gap: 6px; }
+.sage-desktop .all-tasks-filter-count { min-width: 18px; padding: 0 6px; border-radius: 999px; background: var(--sage-overlay); color: var(--sage-muted); font-size: 11px; font-weight: 600; text-align: center; }
+.sage-desktop .all-tasks-table { width: 100%; border: 1px solid var(--sage-border); border-radius: 10px; border-collapse: separate; border-spacing: 0; overflow: hidden; background: var(--sage-surface); }
+.sage-desktop .all-tasks-table th, .sage-desktop .all-tasks-table td { padding: 10px 14px; text-align: start; font-size: 13px; border-bottom: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .all-tasks-table th { background: var(--sage-raised); color: var(--sage-muted); font-size: 12px; font-weight: 600; }
+.sage-desktop .all-tasks-table tbody tr:last-child td { border-bottom: 0; }
+.sage-desktop .all-tasks-table tr[data-openable="true"] { cursor: pointer; }
+.sage-desktop .all-tasks-table tr[data-openable="true"]:hover { background: var(--sage-bubble); }
+.sage-desktop .all-tasks-table tr[data-openable="true"]:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: -2px; }
+.sage-desktop .all-tasks-cell-task { display: inline-flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .all-tasks-cell-task strong { font-weight: 600; overflow-wrap: anywhere; }
+.sage-desktop .all-tasks-cell-note, .sage-desktop .all-tasks-workspace-unlinked { color: var(--sage-faint); font-size: 12px; }
+.sage-desktop .all-tasks-footer { display: flex; align-items: center; gap: 8px; }
+
+/* R5 / frame 08: each candidate row carries two verdict actions; the return form spans the row. */
+.sage-desktop .delivery-candidate { flex-wrap: wrap; }
+.sage-desktop .delivery-candidate-name { min-width: 0; overflow-wrap: anywhere; }
+.sage-desktop .delivery-card-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
+.sage-desktop .delivery-card-actions .text-button { min-height: 28px; padding: 3px 8px; font-size: 12px; }
+.sage-desktop .delivery-card-reason { flex-basis: 100%; display: grid; gap: 4px; margin-top: 4px; }
+.sage-desktop .delivery-card-reason textarea { width: 100%; min-height: 48px; padding: 6px 8px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font: inherit; font-size: 12px; resize: vertical; box-sizing: border-box; }
+.sage-desktop .delivery-card-reason .text-button { justify-self: start; min-height: 28px; padding: 3px 10px; font-size: 12px; }
+
+/* R8: the knowledge row is the open control. Its own action buttons sit outside the open button
+   so neither click opens the detail; the open button carries the keyboard path. */
+.sage-desktop .knowledge-base-row { cursor: pointer; }
+.sage-desktop .knowledge-base-row:hover, .sage-desktop .knowledge-base-row:focus-within { border-color: var(--sage-border-tertiary); }
+.sage-desktop .knowledge-base-open { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; width: 100%; padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.sage-desktop .knowledge-base-open:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; }
+.sage-desktop .knowledge-bases[data-layout="列表"] .knowledge-base-open { flex-direction: row; align-items: center; gap: 12px; width: auto; }
+.sage-desktop .knowledge-detail { display: flex; flex-direction: column; gap: 12px; }
+.sage-desktop .knowledge-detail-head { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.sage-desktop .knowledge-detail-head h2 { margin: 0; font-size: 16px; color: var(--sage-ink); overflow-wrap: anywhere; }
+.sage-desktop .knowledge-entries { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .knowledge-entry { display: flex; flex-direction: column; gap: 4px; padding: 12px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .knowledge-entry-title { font-size: 14px; font-weight: 600; color: var(--sage-ink); overflow-wrap: anywhere; }
+.sage-desktop .knowledge-entry-summary { margin: 0; font-size: 13px; color: var(--sage-muted); overflow-wrap: anywhere; }
+
 `

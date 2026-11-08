@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
-import type { ActionConfirmationPrepareOutcome, ActionItemOutcome, ActionItemsStatus, ApprovalAnswerOutcome, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CorrectionOutcome, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, CollaborationWriteRequest, KnowledgeBaseCreateRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterGroupsOutcome, MatterGroupsStatus, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, ModelConfigStatus, ModelQueueStatus, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, ProjectOutcome, ProjectsStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, SiteTemplatesStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
+import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ActionItemOutcome, ActionItemsStatus, ApprovalAnswerOutcome, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CorrectionOutcome, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, CollaborationWriteRequest, KnowledgeBaseCreateRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterGroupsOutcome, MatterGroupsStatus, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, ModelConfigStatus, ModelQueueStatus, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, ProjectOutcome, ProjectsStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, SiteTemplatesStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
 import { DEFAULT_DISPLAY_PREFERENCE_VALUES, PlaybookListStatus, PlaybookRunRecord, PlaybookOutcome} from './contracts.js'
 import type {
   EditDraftCreatePreparation,
@@ -72,6 +72,10 @@ export interface ServiceOptions {
   readonly settingsWrite?: (request: SettingsWriteRequest) => Promise<Response>
   /** T12: the local knowledge-base write half; absent keeps its own named denial. */
   readonly knowledgeWrite?: (request: KnowledgeBaseCreateRequest) => Promise<Response>
+  /** R8: the knowledge detail read; absent keeps the same named denial as its write half. */
+  readonly knowledgeRead?: (request: { readonly baseId: string }) => Promise<Response>
+  /** R5: the acceptance write half; absent keeps the named store denial. */
+  readonly acceptanceDecide?: (request: AcceptanceDecisionRequest) => Promise<Response>
   /** QDR.P07: the collaboration write half; absent keeps its own named denial. */
   readonly collaborationWrite?: (request: CollaborationWriteRequest) => Promise<Response>
   /** P04: the local extensions store read; absent keeps the stable extensions-store denial. */
@@ -143,6 +147,8 @@ export interface ServiceOptions {
   readonly fileReferences?: () => readonly FileReferenceRecord[]
   /** ADR-0438 / B2: the plan quota read. Absent keeps the honest unavailable. */
   readonly usage?: () => UsageStatus
+  /** R5: the device's acceptance decisions and locks. Absent answers the named store unavailable. */
+  readonly acceptance?: () => AcceptanceStatus
   /** ADR-0441 / B6: the saved Playbooks. Absent keeps `unavailable` with its reason. */
   readonly playbooks?: () => PlaybookListStatus
   /** ADR-0441 / B6: the runs a Playbook actually started. */
@@ -743,6 +749,18 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       retryable: true,
       correlation: randomUUID(),
     }, 200)),
+    knowledgeRead: options.knowledgeRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'knowledge-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    acceptanceDecide: options.acceptanceDecide ?? (async (): Promise<Response> => serviceJson({
+      code: 'acceptance-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
     collaborationWrite: options.collaborationWrite ?? (async (): Promise<Response> => serviceJson({
       code: 'collaboration-store-unavailable',
       stage: 'local-system',
@@ -856,6 +874,8 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         feedback: options.feedback?.() ?? { state: 'read' as const, receipts: [] },
         matterList: options.matterList?.() ?? { state: 'unavailable' as const, code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
         usage: options.usage?.() ?? { state: 'unavailable' as const, reason: 'usage-provider-unavailable' },
+        // R5: the acceptance read rides the same state poll as the artifact cards it decides on.
+        acceptance: options.acceptance?.() ?? { state: 'unavailable' as const, reason: 'acceptance-store-unavailable' },
         // ADR-0441 / B6: saved Playbooks and their runs. `unavailable` carries a reason, never
         // an empty list standing in for "the store could not be read".
         playbooks: options.playbooks?.() ?? { state: 'unavailable' as const, playbooks: [], reason: 'playbook-store-unavailable' },

@@ -13,6 +13,7 @@ const baseline = Object.freeze({
   compositionText: read('apps/sage-shell/src/appservice/composition.ts'),
   callerBindingText: read('apps/sage-shell/src/main/appservice-binding.ts'),
   mainAppServiceText: read('apps/sage-shell/src/main/app-service.ts'),
+  localSystemRunnersText: read('apps/sage-shell/src/main/local-system-runners.ts'),
   projectionReadAdmissionText: read('apps/sage-shell/src/appservice/projection-read-admission.ts'),
   hostProcessText: read('apps/sage-shell/src/main/host-process.ts'),
   hostEntryText: read('apps/sage-shell/src/host/index.ts'),
@@ -94,7 +95,7 @@ const cancelCheck = (patch = {}) => checkSageRouteAuthority({
 })
 const expectNamedFailure = (result, needle) => {
   assert.equal(result.status, 'fail', JSON.stringify(result))
-  assert.equal(result.expected, 69)
+  assert.equal(result.expected, 71)
   assert.equal(result.expected, result.checked + result.skipped + result.failed)
   assert.ok(result.violations.some((violation) => violation.includes(needle)), JSON.stringify(result.violations))
 }
@@ -139,14 +140,14 @@ test('missing or false protectedAdmission on the conversion-pipeline routes fail
   }
 })
 
-test('current 69-path registry (70 method records) matches source without claiming product availability', () => {
+test('current 71-path registry (72 method records) matches source without claiming product availability', () => {
   const result = check()
   assert.equal(result.status, 'pass', JSON.stringify(result))
   assert.deepEqual(
     { expected: result.expected, discovered: result.discovered, checked: result.checked, skipped: result.skipped, failed: result.failed },
-    { expected: 69, discovered: 69, checked: 69, skipped: 0, failed: 0 },
+    { expected: 71, discovered: 71, checked: 71, skipped: 0, failed: 0 },
   )
-  assert.match(result.reason, /69 Sage routes match/)
+  assert.match(result.reason, /71 Sage routes match/)
   assert.match(result.note, /15 read-only routes enter projection-read admission/)
   assert.match(result.note, /6 local-system route records enter device-local admission/)
   assert.match(result.note, /39 protected-effect routes enter unavailable-first admission/)
@@ -549,8 +550,8 @@ test('the settings local-system route cannot drift from its exact read/write con
   expectNamedFailure(check({ mainAppServiceText: bypassedRead }), '/.sage/settings')
 
   const bypassedWrite = baseline.mainAppServiceText.replace(
-    "admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general', readonly savedAt: string | null }>({",
-    "bypassLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general', readonly savedAt: string | null }>({",
+    "admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts', readonly savedAt: string | null }>({",
+    "bypassLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts', readonly savedAt: string | null }>({",
   )
   assert.notEqual(bypassedWrite, baseline.mainAppServiceText)
   expectNamedFailure(check({ mainAppServiceText: bypassedWrite }), '/.sage/settings')

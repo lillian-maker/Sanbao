@@ -338,6 +338,8 @@ describe('R17-C: the voice page (QDR.P06.settings.voice)', () => {
       value: {
         correctionWords: ['词汇A', '词汇B'],
         general: GENERAL_SETTINGS_DEFAULTS,
+        // R6: the controller read carries the shortcuts family, so a fake must too.
+        shortcuts: { bindings: [] },
         dictationEnabled: false,
         realtimeShortcut: '',
       },
@@ -397,11 +399,12 @@ describe('R17-C: the voice page (QDR.P06.settings.voice)', () => {
     expect(sw.getAttribute('aria-checked')).toBe('true')
     expect(readGeneralToggle('提示建议', false)).toBe(true)
 
-    // B2-6: unwired observed panes render 0 switches and no 本机保存 copy
-    click(button(container, '设置项 模式配置'))
-    const modePane = container.querySelector('[aria-label="模式配置"]')!
-    expect(modePane.querySelectorAll('[role="switch"]')).toHaveLength(0)
-    expect(modePane.textContent).not.toContain('本机保存')
+    // B2-6: unwired observed panes render 0 switches and no 本机保存 copy. Q3-22 deleted the
+    // 模式配置 pane, so 连接 carries this assertion (it is a leaf read with no writable control).
+    click(button(container, '设置项 连接'))
+    const unwiredPane = container.querySelector('[aria-label="连接"]')!
+    expect(unwiredPane.querySelectorAll('[role="switch"]')).toHaveLength(0)
+    expect(unwiredPane.textContent).not.toContain('本机保存')
 
     click(button(container, '设置项 扩展管理'))
     click(button(container, '前往扩展页'))

@@ -16442,7 +16442,7 @@
         },
         {
           "id": "D6",
-          "text": "「QQQ 游乐场」是零控件的 playground 设置 pane，随 B3 删除并修订 ADR-0317/0332/0337。",
+          "text": "「QQQ 游乐场」是零控件的 playground 设置 pane，随 B3 删除；tracked 矩阵行保留、只把 delivery 改 not-applicable。",
           "constraints": [
             "源码位置 settings-view.tsx:482 与 settings-observed.ts:420-430",
             "不在产品面保留占位"

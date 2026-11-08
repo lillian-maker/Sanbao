@@ -657,3 +657,96 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     expect(negContainer.querySelector('[role="dialog"][aria-label="用量"]')?.getAttribute('data-usage-monitor')).toBe('unavailable')
   })
 })
+
+/** R8: the list row opens the base's own page in place. The detail read is the only source of the
+ *  entries — an unavailable read names its reason and an empty read says 「还没有资料」 without an
+ *  add button, because no add action is wired. */
+describe('R8 knowledge base detail', () => {
+  const BASE = {
+    baseId: 'kb-1',
+    name: '工程手册',
+    scope: 'workspace' as const,
+    workspaceRefs: ['w1'],
+    documentCount: 1,
+    updatedAt: '2026-10-21T00:00:00.000Z',
+    path: '/sage/knowledge/bases/kb-1',
+  }
+  const listSnapshot = () => knowledgeSnapshot({ state: 'read', bases: [BASE], repoWiki: { projects: [] } })
+  const detailFetch = (body: unknown) => vi.fn(async (input: RequestInfo | URL) => {
+    const url = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url
+    return url === '/.sage/knowledge/detail?baseId=kb-1'
+      ? Response.json(body)
+      : Response.json({ state: 'unavailable', code: 'unscripted' })
+  })
+  const openPage = async (): Promise<HTMLElement> => {
+    const container = await mount(async () => listSnapshot())
+    await click(control(container, '知识中心'))
+    return section(container, '知识中心')
+  }
+
+  it('opens from the whole row and renders the base name, entry titles, and each entry\'s own summary', async () => {
+    const content = '部署脚本必须使用 0600 权限并通过原子 rename 落盘。'.repeat(6)
+    const fetcher = detailFetch({
+      state: 'read',
+      base: BASE,
+      entries: [{ entryId: 'entry-1', baseId: 'kb-1', title: '部署约定', content, createdAt: '2026-10-21T00:00:00.000Z', sourceRef: null }],
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const page = await openPage()
+
+    await click(page.querySelector('[data-knowledge-base-id="kb-1"]') as HTMLElement)
+    expect(fetcher).toHaveBeenCalledWith('/.sage/knowledge/detail?baseId=kb-1', expect.anything())
+    expect(page.querySelector('[data-knowledge-detail-id="kb-1"]')).not.toBeNull()
+    expect(page.querySelector('.knowledge-detail-head h2')?.textContent).toBe('工程手册')
+
+    const entries = page.querySelectorAll('[data-knowledge-entry-id]')
+    expect(entries).toHaveLength(1)
+    expect(entries[0]?.textContent).toContain('部署约定')
+    const summary = entries[0]?.querySelector('.knowledge-entry-summary')?.textContent ?? ''
+    expect(summary.endsWith('…')).toBe(true)
+    expect(summary.slice(0, -1)).toBe(content.slice(0, 120))
+    // The full body is not painted as the summary.
+    expect(entries[0]?.textContent).not.toContain(content)
+
+    await click(control(page, '返回知识库列表'))
+    expect(page.querySelector('[data-knowledge-detail-id]')).toBeNull()
+    expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(1)
+  })
+
+  it('says 还没有资料 on a true empty read and offers no add action', async () => {
+    vi.stubGlobal('fetch', detailFetch({ state: 'read', base: BASE, entries: [] }))
+    const page = await openPage()
+    await click(control(page, '打开知识库 工程手册'))
+    expect(page.querySelector('[data-knowledge-detail-id="kb-1"]')).not.toBeNull()
+    expect(page.textContent).toContain('还没有资料')
+    expect(page.querySelectorAll('[data-knowledge-entry-id]')).toHaveLength(0)
+    expect(page.querySelector('[aria-label="知识库条目"]')).toBeNull()
+    expect(page.querySelector('button[aria-label*="添加"]')).toBeNull()
+    expect(page.querySelector('button[aria-label*="上传"]')).toBeNull()
+  })
+
+  it('keeps the named reason when the store cannot be read, and names a vanished base separately', async () => {
+    vi.stubGlobal('fetch', detailFetch({ state: 'unavailable', reason: 'knowledge-store-unavailable' }))
+    const page = await openPage()
+    await click(control(page, '打开知识库 工程手册'))
+    expect(page.textContent).toContain('知识库详情读取不可用（knowledge-store-unavailable）——不据此断言没有资料。')
+    expect(page.textContent).not.toContain('还没有资料')
+  })
+
+  it('names knowledge-base-not-found instead of an empty detail', async () => {
+    vi.stubGlobal('fetch', detailFetch({ state: 'unavailable', reason: 'knowledge-base-not-found' }))
+    const page = await openPage()
+    await click(control(page, '打开知识库 工程手册'))
+    expect(page.textContent).toContain('知识库不存在（knowledge-base-not-found）——请返回列表刷新后重试。')
+    expect(page.textContent).not.toContain('还没有资料')
+  })
+
+  it('the row action buttons keep their own action and do not open the detail', async () => {
+    const fetcher = detailFetch({ state: 'read', base: BASE, entries: [] })
+    vi.stubGlobal('fetch', fetcher)
+    const page = await openPage()
+    await click(control(page, '沉淀知识卡片 工程手册'))
+    expect(page.querySelector('[data-knowledge-detail-id]')).toBeNull()
+    expect(fetcher.mock.calls.some(([input]) => String(input).startsWith('/.sage/knowledge/detail'))).toBe(false)
+  })
+})

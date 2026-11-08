@@ -802,6 +802,7 @@ const CHECKS = [
         compositionText: readRepoText('apps/sage-shell/src/appservice/composition.ts'),
         callerBindingText: readRepoText('apps/sage-shell/src/main/appservice-binding.ts'),
         mainAppServiceText: readRepoText('apps/sage-shell/src/main/app-service.ts'),
+        localSystemRunnersText: readRepoText('apps/sage-shell/src/main/local-system-runners.ts'),
         projectionReadAdmissionText: readRepoText('apps/sage-shell/src/appservice/projection-read-admission.ts'),
         hostProcessText: readRepoText('apps/sage-shell/src/main/host-process.ts'),
         hostEntryText: readRepoText('apps/sage-shell/src/host/index.ts'),

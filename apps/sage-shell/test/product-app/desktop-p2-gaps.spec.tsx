@@ -63,7 +63,7 @@ describe('gap 1 (D10): global shortcuts', () => {
   it('maps ⌘⇧T to 全部任务 and ⌘⇧G to 编排视图', async () => {
     const container = await mountPage()
     await key(window, 'T', { metaKey: true, shiftKey: true })
-    expect(container.querySelector('section[aria-label="协作"]'), '全部任务').not.toBeNull()
+    expect(container.querySelector('section[aria-label="全部任务"]'), '全部任务').not.toBeNull()
     await key(window, 'G', { metaKey: true, shiftKey: true })
     expect(container.querySelector('section[aria-label="编排视图"]'), '编排视图').not.toBeNull()
   })
@@ -184,15 +184,17 @@ describe('gap 4 (frames 47-49): Inbox board/list and sub-filters', () => {
 })
 
 describe('gap 5 (frame 20): 全部任务 in the 工作区 header', () => {
-  it('places 项目与 Issue beside 工作区 without adding a primary sidebar row', async () => {
+  // ADR-0442 Q3-15: the header link now names the destination it opens (全部任务), instead of
+  // borrowing the collaboration page's title.
+  it('places 全部任务 beside 工作区 without adding a primary sidebar row', async () => {
     const container = await mountPage()
     const header = container.querySelector('.sidebar-primary .sidebar-label')
     expect(header).not.toBeNull()
-    const allTasks = header?.querySelector<HTMLButtonElement>('button[aria-label="项目与 Issue"]')
+    const allTasks = header?.querySelector<HTMLButtonElement>('button[aria-label="全部任务"]')
     expect(allTasks).not.toBeNull()
     expect(header?.querySelector('button[aria-label="新建工作区"]')).toBeNull()
     await act(async () => { allTasks?.click() })
-    expect(container.querySelector('section[aria-label="协作"]')).not.toBeNull()
+    expect(container.querySelector('section[aria-label="全部任务"]')).not.toBeNull()
   })
 
   it('keeps the pinned primary navigation order unchanged', async () => {

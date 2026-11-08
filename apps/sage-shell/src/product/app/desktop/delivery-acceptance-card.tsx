@@ -1,30 +1,111 @@
-import type { ReactNode } from 'react'
-import type { DesktopArtifacts } from './client.js'
+import { useState, type ReactNode } from 'react'
+
+import type { DesktopArtifactCard, DesktopArtifacts } from './client.js'
+import { decideDesktopAcceptance, type DesktopAcceptanceDecideOutcome } from './lifecycle-actions.js'
 
 /** 交付验收（帧 08）。
  *
- *  设计稿要求「验收通过锁定版本；退回修改须写原因」。当前**没有验收语义**：
- *  `MatterListItem.acceptanceCandidateCount` 的契约注释写着「Count only — the first release
- *  defines no acceptance semantics (US-094)」，也没有验收写入路由。
- *
- *  所以本卡只做两件真事：列出本轮观测到的候选产物（有则显示，无则不出卡），并写明验收动作
- *  尚未接通。它**不显示「通过 / 退回」按钮**——那会是两个按下去没有任何效果的按钮，而用户会
- *  以为自己已经完成验收。
+ *  验收是显式用户动作：卡片只在「验收通过 / 确认退回」被点击时调用
+ *  `POST /.sage/acceptance/decide`。没有任何 effect——流式结束或回合结束都不会自行写入
+ *  accepted。路由未就绪（unavailable / refused）时显示具名原因，绝不显示成功。
  *
  *  独立成文件是因为 `session-view.tsx` 已贴 800 行上限（ADR-0429 D68/D69）。 */
-export function DeliveryAcceptanceCard({ artifacts }: { readonly artifacts?: DesktopArtifacts }): ReactNode {
+
+type DecisionNote =
+  | { readonly kind: 'accepted'; readonly locked: boolean; readonly version: string }
+  | { readonly kind: 'returned' }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unavailable' }
+  | { readonly kind: 'unbound' }
+
+const REFUSAL_COPY: Record<string, string> = {
+  'acceptance-locked': '该事项的版本已锁定，不能再做验收决定。',
+  'acceptance-reason-required': '退回必须填写原因；未写入任何决定。',
+  'acceptance-invalid': '验收请求不成立（缺少版本或原因）；未写入任何决定。',
+}
+
+function noteText(note: DecisionNote): string {
+  switch (note.kind) {
+    case 'accepted':
+      return note.locked
+        ? `已验收，版本已锁定（版本 ${note.version}）。`
+        : `已验收，版本未锁定（版本 ${note.version}）；后续仍可做验收决定。`
+    case 'returned': return '已退回修改，原因已记录；版本未锁定。'
+    case 'refused': return REFUSAL_COPY[note.code] ?? `验收未受理（${note.code}）；未写入任何决定。`
+    case 'unavailable': return '验收服务不可用（acceptance-store-unavailable）；未写入任何决定。'
+    case 'unbound': return '当前会话未绑定事项，无法记录验收；未写入任何决定。'
+  }
+}
+
+export function DeliveryAcceptanceCard({ artifacts, matterRef }: {
+  readonly artifacts?: DesktopArtifacts
+  readonly matterRef?: string
+}): ReactNode {
+  const [returningFor, setReturningFor] = useState<string | null>(null)
+  const [reason, setReason] = useState('')
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState<DecisionNote | null>(null)
   if (artifacts === undefined || artifacts.state !== 'read' || artifacts.cards.length === 0) return null
+  const boundMatter = matterRef?.trim() ?? ''
+  const unbound = boundMatter === ''
+  const accepted = note?.kind === 'accepted' && note.locked
+  const disabled = busy || accepted || unbound
+
+  const decide = async (card: DesktopArtifactCard, outcome: 'accepted' | 'returned', written: string): Promise<void> => {
+    if (disabled) return
+    setBusy(true)
+    // The card carries no version field (the parser drops the wire's `version`), so the observed
+    // artifact id is the only identifier a lock can name.
+    const result: DesktopAcceptanceDecideOutcome = await decideDesktopAcceptance({
+      matterRef: boundMatter, outcome, reason: written, artifactVersion: card.artifactId,
+      ...(outcome === 'accepted' ? { lock: true } : {}),
+    })
+    setNote(result.kind === 'saved'
+      ? result.outcome === 'accepted'
+        ? { kind: 'accepted', locked: result.locked, version: card.artifactId }
+        : { kind: 'returned' }
+      : result.kind === 'refused' ? { kind: 'refused', code: result.code } : { kind: 'unavailable' })
+    setReturningFor(null)
+    setReason('')
+    setBusy(false)
+  }
+
   return <section className="control-card delivery-card" aria-label="交付验收">
     <h3>交付验收</h3>
-    <p className="control-note">{`本轮观测到 ${String(artifacts.cards.length)} 个候选产物。`}</p>
+    <p className="control-note">{`本轮观测到 ${String(artifacts.cards.length)} 个候选产物。仅在点击验收动作后记录结论。`}</p>
     <ul className="workspace-list" aria-label="候选产物">
-      {artifacts.cards.map(card => <li key={card.artifactId} className="matter-row">
-        <span>{card.name}</span>
+      {artifacts.cards.map(card => <li key={card.artifactId} className="matter-row delivery-candidate">
+        <span className="delivery-candidate-name">{card.name}</span>
         <span className="control-item-badge">{card.state === 'ready' ? '可预览' : card.state === 'absent' ? '已不存在' : '未确认'}</span>
+        <span className="delivery-card-actions">
+          <button type="button" className="text-button" aria-label={`验收通过 ${card.name}`}
+            disabled={disabled} onClick={() => { void decide(card, 'accepted', '') }}>验收通过</button>
+          <button type="button" className="text-button" aria-label={`退回修改 ${card.name}`}
+            disabled={disabled} aria-expanded={returningFor === card.artifactId}
+            onClick={() => {
+              setReturningFor(returningFor === card.artifactId ? null : card.artifactId)
+              setReason('')
+            }}>退回修改</button>
+        </span>
+        {returningFor === card.artifactId
+          ? <div className="delivery-card-reason">
+            <label className="control-note" htmlFor={`delivery-reason-${card.artifactId}`}>退回原因</label>
+            <textarea id={`delivery-reason-${card.artifactId}`} rows={2} value={reason}
+              aria-label={`退回原因 ${card.name}`}
+              onChange={(event) => { setReason(event.target.value) }} />
+            <small className="control-note" role="status">退回必须填写原因；原因为空时不能提交。</small>
+            <button type="button" className="text-button" aria-label={`确认退回 ${card.name}`}
+              disabled={disabled || reason.trim() === ''}
+              onClick={() => { void decide(card, 'returned', reason.trim()) }}>确认退回</button>
+          </div>
+          : null}
       </li>)}
     </ul>
-    <p className="control-note" role="status">
-      验收动作尚未接通：不能标记通过或退回。回复结束不等于验收通过。
-    </p>
+    {note !== null
+      ? <p className="control-note" role="status" data-acceptance-result={note.kind}>{noteText(note)}</p>
+      : null}
+    {unbound
+      ? <p className="control-note" role="status">当前会话未绑定事项：验收按钮已禁用，不会写入任何决定。</p>
+      : null}
   </section>
 }

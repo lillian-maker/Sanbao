@@ -4,7 +4,6 @@ import { buildLocalSkillsRoster, createKnowledgeAndCollaborationWiring } from '.
 import { existsSync, readFileSync } from 'node:fs'
 import { BUILTIN_SITE_TEMPLATES } from '../product/app/commerce-runtime-contracts.js'
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts } from './commerce-session-bridge.js'
-import type { DraftGate } from './draft-store.js'
 import { readSessionBindings } from './session-bindings.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'
 import { readdir, realpath, readFile, stat, access } from 'node:fs/promises'
@@ -18,7 +17,8 @@ import { assertBundledProfileAdmissibleSync, installBundledProfileTemplate } fro
 import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './startup-failure.js'
 import type { SageViewState } from '../product/contracts.js'
-import type { DraftConversionRequest, DraftStatus, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
+import type { DraftConversionRequest, ForkSource, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
+import { toDraftStatus } from './draft-view.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
 import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'
 import { ShellHostProcess, type ShellHostRuntimeSnapshot } from './host-process.js'
@@ -115,6 +115,7 @@ import { projectionReadScope } from './projection-read-scope.js'
 import { SANBAO_SCHEME_REGISTRATION } from './sanbao-surface.js'
 import { assertDesktopBundleAvailable, serveDesktopDocument } from './desktop-document.js'
 import { readKnowledgeBases } from './knowledge-store.js'
+import { createAcceptanceWiring, createKnowledgeReadWiring } from './acceptance-wiring.js'
 import { readCollaboration } from '../persistence/collaboration-store.js'
 
 const SCHEME = 'dsh-app'
@@ -370,33 +371,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     randomKey: () => randomBytes(32),
   })
   const signedIn = (): boolean => vault.status() === 'signed-in'
-  const toDraftStatus = (gate: DraftGate): DraftStatus =>
-    gate.state === 'locked'
-      ? { state: 'locked' as const, drafts: [] }
-      : {
-          state: gate.state === 'unreadable' ? 'unavailable' as const : 'unlocked' as const,
-          ...(gate.state === 'unreadable' ? { code: gate.code } : {}),
-          drafts: gate.drafts.map((draft) => ({
-            draftId: draft.draftId,
-            fields: draft.fields,
-            clarification: draft.clarification,
-            history: draft.history,
-            status: draft.status,
-            matterRef: draft.matterRef,
-            attempt: draft.attempt === undefined ? null : {
-              correlation: draft.attempt.correlation,
-              at: draft.attempt.at,
-              state: draft.attempt.state,
-            },
-            complete: draft.fields.goal.trim() !== '' && draft.fields.deliverable.trim() !== '' && draft.fields.responsibility.trim() !== '',
-            createdAt: draft.createdAt,
-            updatedAt: draft.updatedAt,
-          })),
-        }
   const draftWiring = {
     draftList: () => toDraftStatus(drafts.list(signedIn())),
-    draftCreate: (request: { readonly rawInput: string }) => {
-      const gate = drafts.create(request.rawInput, signedIn())
+    draftCreate: (request: { readonly rawInput: string, readonly forkSource?: ForkSource }) => {
+      const gate = drafts.create(request.rawInput, signedIn(), request.forkSource)
       return gate === undefined ? undefined : toDraftStatus(gate)
     },
     draftUpdate: (request: {
@@ -475,6 +453,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     settingsSave: (request: SettingsWriteRequest) => settings.save(request),
   }
   const { knowledgeWiring, collaborationWiring } = createKnowledgeAndCollaborationWiring(paths)
+  const knowledgeReadWiring = createKnowledgeReadWiring(paths)
+  const acceptanceWiring = createAcceptanceWiring(paths)
   const pendingInputs = createPendingInputs({
     pendingDir: join(paths.root, 'pending-inputs'),
     now: () => new Date().toISOString(),
@@ -1411,6 +1391,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...playbookWiring,
         ...settingsWiring,
         ...knowledgeWiring,
+        ...knowledgeReadWiring,
+        ...acceptanceWiring,
         ...collaborationWiring,
         extensions: () => readExtensionsUserLayer(paths),
         credentials: createCredentials(

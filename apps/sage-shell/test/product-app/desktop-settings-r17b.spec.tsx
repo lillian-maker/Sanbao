@@ -72,9 +72,11 @@ describe('R17-B: the models page (QDR.P06.settings.models)', () => {
     expect(dialog.getAttribute('aria-label')).toBe('添加模型')
     expect(dialog.textContent).toContain('供应商')
     expect(dialog.textContent).toContain('API Key')
-    // The observed default form: aliyun + Token plan, 校验 disabled.
-    expect(dialog.querySelector('[aria-label="供应商"]')!.textContent).toContain('阿里云百炼 - 中国')
-    expect(dialog.querySelector('[aria-label="类型"]')!.textContent).toContain('Token plan')
+    // Q3-20 (ADR-0442): 阿里云百炼 has no writable route and no longer appears in the menu, so
+    // the default form opens on DeepSeek — the one provider with a real route.
+    expect(dialog.querySelector('[aria-label="供应商"]')!.textContent).toContain('DeepSeek')
+    // DeepSeek bills by usage; "Token plan" belongs to the compatible providers only.
+    expect(dialog.querySelector('[aria-label="类型"]')!.textContent).toContain('按量付费')
     expect(button(dialog as HTMLElement, '校验并添加模型').disabled).toBe(true)
     // The API Key field is a read-only always-empty placeholder with the named note.
     const apiKey = dialog.querySelector<HTMLInputElement>('input[aria-label="API Key"]')!
@@ -90,14 +92,20 @@ describe('R17-B: the models page (QDR.P06.settings.models)', () => {
     const dialog = container.querySelector('[role="dialog"]') as HTMLElement
     click(dialog.querySelector<HTMLButtonElement>('[aria-label="供应商"]')!)
     const menu = dialog.querySelector('[role="listbox"][aria-label="供应商"]')!
-    // The observed 3 groups / 17 entries, verbatim order (QB20-03).
-    for (const group of ['推荐', '更多', '自定义']) {
+    // Q3-20 (ADR-0442): only names that map to a writable id or a catalog route survive; the
+    // 推荐 group held nothing but unwired names, so it disappears whole. 6 entries / 2 groups.
+    for (const group of ['更多', '自定义']) {
       expect(menu.querySelector(`[role="group"][aria-label="${group}"]`), group).not.toBeNull()
     }
-    expect(menu.querySelectorAll('[role="option"]')).toHaveLength(17)
-    expect(menu.textContent).toContain('阿里云百炼 - 新加坡')
-    expect(menu.textContent).toContain('OpenRouter')
-    expect(menu.textContent).toContain('OpenAI Compatible')
+    expect(menu.querySelector('[role="group"][aria-label="推荐"]')).toBeNull()
+    expect(menu.querySelectorAll('[role="option"]')).toHaveLength(6)
+    for (const name of ['OpenAI', 'Google', 'OpenRouter', 'DeepSeek', 'OpenAI Compatible', 'Anthropic Compatible']) {
+      expect(menu.textContent, name).toContain(name)
+    }
+    // The unwired names are gone by name, not merely hidden behind a group that vanished.
+    for (const gone of ['阿里云百炼 - 新加坡', '千问AI平台', '智谱', 'Kimi', 'MiniMax', '小米 MIMO']) {
+      expect(menu.textContent, gone).not.toContain(gone)
+    }
     expect(menu.textContent).toContain('Anthropic Compatible')
 
     // Selecting DeepSeek lands on its observed form (QB20-04).
@@ -159,7 +167,9 @@ describe('R17-B: the models page (QDR.P06.settings.models)', () => {
     click(button(container, '添加模型'))
     click(container.querySelector<HTMLButtonElement>('[aria-label="供应商"]')!)
     const menu = container.querySelector('[role="listbox"][aria-label="供应商"]') as HTMLElement
-    click(button(menu, 'DeepSeek'))
+    // DeepSeek is now the default, so picking it would leave the form clean; a dirty form needs
+    // a different provider. OpenAI Compatible switches 类型 to the API-type field as well.
+    click(button(menu, 'OpenAI Compatible'))
     // Dirty form: cancel opens the observed confirm with both outcomes.
     click(button(container, '取消'))
     const confirm = container.querySelector('[role="dialog"][aria-label="放弃未保存的模型配置？"]')!

@@ -27,7 +27,10 @@ export function ModelsPane({ credential, modelRoutes }: {
   readonly credential?: InstanceCredentialController
   readonly modelRoutes?: ModelRoutesController
 }): ReactNode {
-  const defaultProvider: ModelProviderId = modelRoutes === undefined ? 'aliyun' : 'deepseek'
+  // Q3-20: 阿里云百炼 has no writable route, so it is no longer in the menu; the default form
+  // must not open on a provider the list cannot show. DeepSeek is the one real route whose card
+  // also renders in the unwired (display-only) pane.
+  const defaultProvider: ModelProviderId = 'deepseek'
   const [provider, setProvider] = useState<ModelProviderId>(defaultProvider)
   const [panel, setPanel] = useState<ModelsPanel | null>(null)
   const [confirming, setConfirming] = useState(false)
@@ -534,34 +537,42 @@ export function ModelsPane({ credential, modelRoutes }: {
                   }
                 }}
                 onClose={() => setPanel(null)}>
-                {PROVIDER_GROUPS.map(group => <div role="group" aria-label={group.group} key={group.group}>
-                  <h3>{group.group}</h3>
-                  {group.names.map(name => {
-                    const id = (Object.keys(PROVIDER_NAMES) as ModelProviderId[])
-                      .find(key => key !== 'aliyun' && PROVIDER_NAMES[key] === name)
-                    // ADR-0345: the three same-name observed entries enter the key-only catalog
-                    // form; every other unmapped name stays inert (no guessed mapping).
-                    const catalogId = OBSERVED_CATALOG_PROVIDERS[name]
-                    const selected = catalogId !== undefined
-                      ? catalogRoute === catalogId
-                      : catalogRoute === null && name === providerName
-                    return <button type="button" role="option" aria-label={name} aria-selected={selected}
-                      tabIndex={selected ? 0 : -1} key={name}
-                      onClick={() => {
-                        if (catalogId !== undefined) {
-                          setCatalogRoute(catalogId)
+                {PROVIDER_GROUPS.map((group) => {
+                  // Q3-20 (ADR-0442): a name that maps to neither a writable provider id nor a
+                  // catalog route renders an option whose click does nothing. It is dropped from
+                  // the list instead of being shown inert; a group left empty is dropped whole.
+                  const entries = group.names
+                    .map(name => ({
+                      name,
+                      catalogId: OBSERVED_CATALOG_PROVIDERS[name],
+                      id: (Object.keys(PROVIDER_NAMES) as ModelProviderId[]).find(key => key !== 'aliyun' && PROVIDER_NAMES[key] === name),
+                    }))
+                    .filter(entry => entry.catalogId !== undefined || entry.id !== undefined)
+                  if (entries.length === 0) return null
+                  return <div role="group" aria-label={group.group} key={group.group}>
+                    <h3>{group.group}</h3>
+                    {entries.map(({ name, catalogId, id }) => {
+                      const selected = catalogId !== undefined
+                        ? catalogRoute === catalogId
+                        : catalogRoute === null && name === providerName
+                      return <button type="button" role="option" aria-label={name} aria-selected={selected}
+                        tabIndex={selected ? 0 : -1} key={name}
+                        onClick={() => {
+                          if (catalogId !== undefined) {
+                            setCatalogRoute(catalogId)
+                            setPanel(null)
+                            return
+                          }
+                          if (id === undefined) return
+                          setProvider(id)
+                          setCatalogRoute(null)
                           setPanel(null)
-                          return
-                        }
-                        if (id === undefined) return
-                        setProvider(id)
-                        setCatalogRoute(null)
-                        setPanel(null)
-                      }}>
-                      <span>{name}</span>{selected ? <span aria-hidden="true">✓</span> : null}
-                    </button>
-                  })}
-                </div>)}
+                        }}>
+                        <span>{name}</span>{selected ? <span aria-hidden="true">✓</span> : null}
+                      </button>
+                    })}
+                  </div>
+                })}
                 {providersRead !== null && providersRead.kind === 'read' && providersRead.providers.some(entry => !entry.declared)
                   ? <div role="group" aria-label="本机内置目录">
                     <h3>本机内置目录</h3>

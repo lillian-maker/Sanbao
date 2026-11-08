@@ -111,7 +111,7 @@ source: human+ai
 
 | ID | 项 | 删除范围 | 影响文件 |
 | --- | --- | --- | --- |
-| Q3-01 | 设置「QQQ 游乐场」 | 删 `PANES` 的 playground 项与 `settings-observed` 规格；修订 ADR-0317/0332/0337 | `settings-view.tsx`、`settings-observed.ts` |
+| Q3-01 | 设置「QQQ 游乐场」 | 删 `PANES` 的 playground 项与 `settings-observed` 规格；矩阵行 `delivery` 改 `not-applicable` | `settings-view.tsx`、`settings-observed.ts`、`docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json` |
 | Q3-20 | 模型供应商 12 个无动作项 | 删未映射供应商；保留 DeepSeek/OpenAI/Google/OpenRouter/Compatible | `settings-models-pane.tsx` |
 | Q3-21 | 新建专家 7 步表单 | 降为只读目录说明页（**需产品确认**） | `new-expert-wizard-page.tsx`、`experts.tsx` |
 | Q3-22 | 设置·常规 14 行未接线 + 模式配置 pane | 删未接线行与整个模式配置 pane；保留 5 个可切换行 | `settings-view.tsx` |
@@ -202,7 +202,8 @@ source: human+ai
 1. 每批一个提交，附一篇 Note（`docs/notes/implemented/surface/2026-11-08-*.md`）。
 2. 每批完成后按 [进度同步 SOP](../sop/progress-sync.md)：先提交 → 写表 → 推群。
 3. 凭证只从环境变量读，不落仓库、不落提交信息、不落证据文件。
-4. 删除类改动若触及 ADR-0317/0332/0337/0438，须同批修订。
+4. 删除类改动若触及 ADR-0438（导航契约），须同批修订。
+5. tracked 矩阵行被 PIN 摘要钉住：收口方式是改 `delivery`，不是删行（见 Q3-01）。
 
 ## 8. 明确不做（Q5，9 项）
 

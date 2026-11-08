@@ -22,11 +22,11 @@ const readDefaultRepoText = (relPath) => {
 // Unique route paths / source constants. A path may register one record per method — the
 // settings route carries GET (read) and POST (save) records — so `routes.length` may exceed
 // this denominator while the unique-path count must match it exactly.
-const EXPECTED_ROUTES = 69
+const EXPECTED_ROUTES = 71
 const CLASSIFICATION_COUNTS = Object.freeze({
   'read-only': 15,
   'local-preference': 0,
-  'local-system': 7,
+  'local-system': 9,
   'protected-effect': 48,
   unsupported: 0,
 })
@@ -64,6 +64,10 @@ const LOCAL_SYSTEM_PATHS = new Set([
   '/.sage/knowledge/bases',
   // QDR.P07: the collaboration write half — device-local data, no matter/session/external system.
   '/.sage/collaboration',
+  // R5: the acceptance ledger — device-local decisions and locks.
+  '/.sage/acceptance/decide',
+  // R8: the knowledge detail read (the list half rides /.sage/state's readout).
+  '/.sage/knowledge/detail',
 ])
 
 const LOCAL_SYSTEM_ROUTE_FACTS = new Map([
@@ -74,6 +78,8 @@ const LOCAL_SYSTEM_ROUTE_FACTS = new Map([
     { method: 'POST', operations: ['save'], providers: ['settingsWrite'] },
   ]],
   ['/.sage/knowledge/bases', [{ method: 'POST', operations: ['create'], providers: ['knowledgeWrite'] }]],
+  ['/.sage/knowledge/detail', [{ method: 'GET', operations: ['read'], providers: ['knowledgeRead'] }]],
+  ['/.sage/acceptance/decide', [{ method: 'POST', operations: ['decide'], providers: ['acceptanceDecide'] }]],
   ['/.sage/collaboration', [{ method: 'POST', operations: ['create', 'move'], providers: ['collaborationWrite'] }]],
   ['/.sage/extensions', [
     { method: 'GET', operations: ['read'], providers: ['extensionsRead'] },
@@ -2041,7 +2047,7 @@ function settingsAdmissionViolations(mainAppServiceText) {
   }
   const writeBlock = extractFunctionBlock(mainAppServiceText, 'createSettingsWriteRunner')
   if (writeBlock === null) return [...violations, 'createSettingsWriteRunner is missing from the main app-service assembly']
-  if (!writeBlock.includes("admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general', readonly savedAt: string | null }>({")) {
+  if (!writeBlock.includes("admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts', readonly savedAt: string | null }>({")) {
     violations.push('the settings write runner must enter admitLocalSystemWrite with its exact receipt type')
   }
   if (!writeBlock.includes("unavailableCode: 'settings-unavailable'")) {
@@ -2134,7 +2140,7 @@ function extensionsAdmissionViolations(mainAppServiceText) {
 /** T12: the same family for the knowledge-base create. The pins are the ones that would still hold
  *  if the runner were rewired tomorrow: the exact kernel, the route-specific code, the receipt
  *  validator, the two serviceJson exits, and the frame generation re-check after the write. */
-function knowledgeAdmissionViolations(mainAppServiceText) {
+function knowledgeAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
   const violations = []
   if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
     violations.push('the knowledge runner must import the admitted local-system kernels')
@@ -2177,6 +2183,56 @@ function knowledgeAdmissionViolations(mainAppServiceText) {
   }
   if (block.includes('readKnowledgeBases')) {
     violations.push('the knowledge write runner must not read the projection')
+  }
+  // R8: the detail read half has its own runner and its own assembly line; a missing read runner
+  // would leave the GET method answering the write route's denial.
+  const readBlock = extractFunctionBlock(localSystemRunnersText, 'createKnowledgeReadRunner')
+  if (readBlock === null) {
+    violations.push('createKnowledgeReadRunner is missing from the main app-service assembly')
+  } else {
+    if (!mainAppServiceText.includes('knowledgeRead: createKnowledgeReadRunner(options)')) {
+      violations.push('the service assembly must forward knowledgeRead: createKnowledgeReadRunner(options)')
+    }
+    if (!readBlock.includes('admitLocalSystemRead<KnowledgeBaseDetail>({')) {
+      violations.push('the knowledge detail read must enter admitLocalSystemRead with its exact DTO type')
+    }
+    if (!readBlock.includes('validatesReadValue: isKnowledgeBaseDetail')) {
+      violations.push('the knowledge detail read must validate the exact detail DTO')
+    }
+    if (!readBlock.includes('options.knowledgeRead?.(request)')) {
+      violations.push('the knowledge detail read must read through the main-owned port')
+    }
+  }
+  return violations
+}
+
+/** R5: the acceptance decision write. Pinned like the other device-local writes, plus the one
+ *  rule this family exists for: the refusal values (`acceptance-locked`, …) must travel as a
+ *  written outcome, never be folded into the store-unavailable exit. */
+function acceptanceAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
+  const violations = []
+  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
+    violations.push('the acceptance runner must import the admitted local-system kernels')
+  }
+  if (!mainAppServiceText.includes('acceptanceDecide: createAcceptanceDecideRunner(options)')) {
+    violations.push('the service assembly must forward acceptanceDecide: createAcceptanceDecideRunner(options)')
+  }
+  const block = extractFunctionBlock(localSystemRunnersText, 'createAcceptanceDecideRunner')
+  if (block === null) return [...violations, 'createAcceptanceDecideRunner is missing from the main app-service assembly']
+  if (!block.includes('admitLocalSystemWrite<AcceptanceDecideOutcome>({')) {
+    violations.push('the acceptance runner must enter admitLocalSystemWrite with its exact outcome type')
+  }
+  if (!block.includes("unavailableCode: 'acceptance-store-unavailable'")) {
+    violations.push('the acceptance runner must use its route-specific unavailable code')
+  }
+  if (!block.includes('validatesWriteValue: isAcceptanceDecideOutcome')) {
+    violations.push('the acceptance runner must validate the exact decision outcome')
+  }
+  if (!block.includes('const written = options.acceptanceDecide?.(request)')) {
+    violations.push('the acceptance runner must write through the main-owned decision port')
+  }
+  if (block.includes("reason === 'acceptance-locked'")) {
+    violations.push('the acceptance runner must not special-case a refusal; the store outcome travels whole')
   }
   return violations
 }
@@ -2229,13 +2285,14 @@ function collaborationAdmissionViolations(mainAppServiceText) {
   return violations
 }
 
-function localSystemAdmissionViolations(path, mainAppServiceText) {
+function localSystemAdmissionViolations(path, mainAppServiceText, localSystemRunnersText) {
   if (path === '/.sage/bootstrap') return bootstrapLocalSystemAdmissionViolations(mainAppServiceText)
   if (path === '/.sage/device-preferences') return devicePreferencesAdmissionViolations(mainAppServiceText)
   if (path === '/.sage/settings') return settingsAdmissionViolations(mainAppServiceText)
   if (path === '/.sage/extensions') return extensionsAdmissionViolations(mainAppServiceText)
-  if (path === '/.sage/knowledge/bases') return knowledgeAdmissionViolations(mainAppServiceText)
+  if (path === '/.sage/knowledge/bases' || path === '/.sage/knowledge/detail') return knowledgeAdmissionViolations(mainAppServiceText, localSystemRunnersText)
   if (path === '/.sage/collaboration') return collaborationAdmissionViolations(mainAppServiceText)
+  if (path === '/.sage/acceptance/decide') return acceptanceAdmissionViolations(mainAppServiceText, localSystemRunnersText)
   return ['registered local-system route has no exact source contract']
 }
 
@@ -2600,7 +2657,7 @@ export function checkSageRouteAuthority(input) {
       } else {
         if (rawRoute.localSystemAdmission.required !== true) failRoute(path, 'localSystemAdmission.required must be true')
         if (rawRoute.localSystemAdmission.actual !== true) failRoute(path, 'localSystemAdmission.actual must be true')
-        const sourceViolations = localSystemAdmissionViolations(path, input.mainAppServiceText)
+        const sourceViolations = localSystemAdmissionViolations(path, input.mainAppServiceText, input.localSystemRunnersText)
         for (const violation of sourceViolations) failRoute(path, violation)
         const sourceActual = sourceViolations.length === 0
         if (sourceActual !== rawRoute.localSystemAdmission.actual) {

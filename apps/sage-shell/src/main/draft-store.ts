@@ -63,11 +63,14 @@ export interface DraftRecord {
   readonly matterRef: string | null
   /** Monotonic content revision; absent only on records written before prepared claims. */
   readonly contentRevision?: number
+  /** R7: the message this draft was forked from; absent on records written before forks existed
+   *  and on every ordinary draft. */
+  readonly forkSource?: ForkSource
   readonly createdAt: string
   readonly updatedAt: string
 }
 
-import type { DraftConversionRequest } from '../appservice/contracts.js'
+import type { DraftConversionRequest, ForkSource } from '../appservice/contracts.js'
 export type { DraftConversionRequest }
 
 export type DraftGate =
@@ -80,7 +83,7 @@ export type DraftGate =
 export interface DraftStore {
   /** Every draft on this device, oldest first; locked says locked, never "no drafts". */
   readonly list: (allowed: boolean) => DraftGate
-  readonly create: (rawInput: string, allowed: boolean) => DraftGate | undefined
+  readonly create: (rawInput: string, allowed: boolean, forkSource?: ForkSource) => DraftGate | undefined
   readonly update: (draftId: string, patch: { readonly fields?: Partial<DraftFields>, readonly clarification?: string, readonly selectedEntryIds?: readonly string[] }, allowed: boolean) => DraftGate | undefined
   /** Validate the draft and build the custody action; refuses without touching the custody side. */
   readonly prepareConversion: (draftId: string, allowed: boolean) => { readonly state: 'locked' | 'missing' | 'incomplete' | 'already-converted' | 'attempt-pending' | 'attempt-dispatching' | 'attempt-unknown' } | { readonly state: 'unreadable', readonly code: string } | { readonly state: 'ready', readonly request: DraftConversionRequest }
@@ -151,9 +154,19 @@ function parseRecord(value: unknown): DraftRecord | undefined {
       ...(item.intentDigest === undefined ? {} : { intentDigest: item.intentDigest }),
     }
   }
+  let forkSource: ForkSource | undefined
+  if (record.forkSource !== undefined) {
+    const raw = record.forkSource
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+    const item = raw as Record<string, unknown>
+    if (typeof item.sessionId !== 'string' || item.sessionId === '' || item.sessionId.length > 256) return undefined
+    if (!Number.isSafeInteger(item.turn) || (item.turn as number) < 0) return undefined
+    forkSource = { sessionId: item.sessionId, turn: item.turn as number }
+  }
   return {
     draftId: record.draftId,
     ...(attempt === undefined ? {} : { attempt }),
+    ...(forkSource === undefined ? {} : { forkSource }),
     fields: {
       goal: fieldRecord.goal as string,
       deliverable: fieldRecord.deliverable as string,
@@ -324,7 +337,7 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
 
   return {
     list: snapshot,
-    create(rawInput, allowed) {
+    create(rawInput, allowed, forkSource) {
       if (!allowed) return { state: 'locked' }
       const timestamp = deps.now()
       const draftId = `draft-${deps.nextId()}`
@@ -339,6 +352,7 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
         status: 'editing',
         matterRef: null,
         contentRevision: 0,
+        ...(forkSource === undefined ? {} : { forkSource }),
         createdAt: timestamp,
         updatedAt: timestamp,
       }
@@ -393,6 +407,9 @@ export function createDraftStore(deps: DraftStoreDeps): DraftStore {
             ...(draft.fields.projectRef === '' ? {} : { projectRef: draft.fields.projectRef }),
             // US-004: only the user's selected fragments travel; the rest of the history stays here.
             ...(attached.length === 0 ? {} : { attachedFragments: JSON.stringify(attached) }),
+            // R7: the fork source travels with the conversion intent so the created matter names
+            // the message it came from; an ordinary draft adds nothing.
+            ...(draft.forkSource === undefined ? {} : { forkSource: JSON.stringify(draft.forkSource) }),
           },
         },
       }

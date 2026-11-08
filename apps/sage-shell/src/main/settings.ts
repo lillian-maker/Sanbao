@@ -12,6 +12,7 @@ import { join } from 'node:path'
 
 import {
   readGeneralSettingsValues,
+  readShortcutSettingsValues,
   readVoiceSettingsValues,
   type SettingsFamilies,
   type SettingsStatus,
@@ -65,6 +66,7 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
     const defaults: SettingsFamilies = {
       voice: readVoiceSettingsValues(null),
       general: readGeneralSettingsValues(null),
+      shortcuts: readShortcutSettingsValues(null),
     }
     const absent: SettingsSnapshot = { families: defaults, savedAt: null, readState: 'absent', code: null }
     const unreadable = (code: string): SettingsSnapshot => ({ families: defaults, savedAt: null, readState: 'unreadable', code })
@@ -85,6 +87,8 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
         families: {
           voice: readVoiceSettingsValues(families?.voice),
           general: readGeneralSettingsValues(families?.general),
+          // R6: a document written before the shortcuts family existed reads as an empty list.
+          shortcuts: readShortcutSettingsValues(families?.shortcuts),
         },
         savedAt: record.savedAt,
         readState: 'read',
@@ -102,17 +106,26 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
       // D2: refuse over an unreadable record. Merging a patch into defaults and renaming that over
       // the file is silent destruction of everything the patch did not name.
       if (current.readState === 'unreadable') return undefined
-      // Each family merges only its own patch, and the other family is written back untouched:
-      // a general save must never erase the voice section, or the reverse (R2).
+      // Each family merges only its own patch, and the other two are written back untouched:
+      // a general save must never erase the voice or shortcuts section, or the reverse (R2/R6).
       const families: SettingsFamilies = request.family === 'voice'
         ? {
           voice: readVoiceSettingsValues({ ...current.families.voice, ...request.patch }),
           general: current.families.general,
+          shortcuts: current.families.shortcuts,
         }
-        : {
-          voice: current.families.voice,
-          general: readGeneralSettingsValues({ ...current.families.general, ...request.patch }),
-        }
+        : request.family === 'general'
+          ? {
+            voice: current.families.voice,
+            general: readGeneralSettingsValues({ ...current.families.general, ...request.patch }),
+            shortcuts: current.families.shortcuts,
+          }
+          : {
+            voice: current.families.voice,
+            general: current.families.general,
+            // R6: the patch is the complete binding list, so this family replaces wholesale.
+            shortcuts: readShortcutSettingsValues(request.patch),
+          }
       const savedAt = deps.now()
       const temporary = `${deps.file}.${randomUUID()}.tmp`
       try {

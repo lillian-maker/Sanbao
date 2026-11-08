@@ -77,7 +77,7 @@ describe('the general settings pane reads through the real controller', () => {
   it('claims a real read only when the route answers a read', async () => {
     const container = await mountGeneral(stubFetch({
       state: 'read', savedAt: null,
-      families: { voice: { correctionWords: [] }, general: GENERAL },
+      families: { voice: { correctionWords: [] }, general: GENERAL, shortcuts: { bindings: [] } },
     }))
     expect(headerCopy(container)).toContain('本机设置已读取')
     expect(headerCopy(container)).not.toContain('读取不可用')
@@ -203,7 +203,7 @@ describe('the mode, task-monitor, shortcuts and voice-shortcut panes read throug
     const readBody = {
       state: 'read',
       savedAt: '2026-10-25T00:00:00.000Z',
-      families: { voice: { correctionWords: [] }, general: GENERAL },
+      families: { voice: { correctionWords: [] }, general: GENERAL, shortcuts: { bindings: [] } },
     }
     const unavailableBody = {
       code: 'settings-unavailable',
@@ -214,7 +214,6 @@ describe('the mode, task-monitor, shortcuts and voice-shortcut panes read throug
 
     for (const [entryLabel, paneLabel] of [
       ['设置项 常规', '常规'],
-      ['设置项 模式配置', '模式配置'],
       ['设置项 任务监控', '任务监控'],
       ['设置项 快捷键', '快捷键'],
     ] as const) {
@@ -263,7 +262,7 @@ describe('the mode, task-monitor, shortcuts and voice-shortcut panes read throug
     const readBody = {
       state: 'read',
       savedAt: '2026-10-25T00:00:00.000Z',
-      families: { voice: { correctionWords: [] }, general: GENERAL },
+      families: { voice: { correctionWords: [] }, general: GENERAL, shortcuts: { bindings: [] } },
     }
     const unavailableBody = {
       code: 'settings-unavailable',
@@ -271,10 +270,11 @@ describe('the mode, task-monitor, shortcuts and voice-shortcut panes read throug
       retryable: true,
       correlation: 'c-supp',
     }
+    // Q3-23 (ADR-0442) deleted the twelve placeholder panes: 桌面宠物, 记忆, 数据导入, 钩子,
+    // 电脑操控, Git, Worktrees, 实验功能, 网络, 通知, 模式配置 and QQQ 游乐场. What is left are
+    // the panes that own a real leaf read or a real navigation action.
     const supplementalLabels = [
-      '桌面宠物', '记忆', '数据导入', '扩展管理', '钩子', '电脑操控',
-      'Git', 'Worktrees', '工作区索引', '连接', '安全',
-      '已归档', '实验功能', '网络', 'QQQ 游乐场',
+      '扩展管理', '工作区索引', '连接', '安全', '已归档',
     ] as const
 
     for (const label of supplementalLabels) {

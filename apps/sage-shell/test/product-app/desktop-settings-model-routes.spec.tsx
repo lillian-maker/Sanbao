@@ -581,17 +581,20 @@ describe('ADR-0339: the wired models pane', () => {
     expect(container.textContent).toContain('已保存、未测试')
   })
 
-  it('ADR-0345: Google maps to the google route; unmapped observed entries stay inert', async () => {
+  it('Q3-20/ADR-0345: only providers with a real route stay in the menu, and Google maps to google', async () => {
     const stub = stubController()
     const { container } = await mount(stub.controller)
     click(button(container, '添加模型'))
     const dialog = container.querySelector('[role="dialog"]') as HTMLElement
     click(button(dialog, '供应商'))
     const menu = dialog.querySelector('[role="listbox"][aria-label="供应商"]') as HTMLElement
-    // Kimi's catalog mapping is ambiguous — clicking it must not change the form.
-    const before = container.querySelector('[role="dialog"]')!.textContent
-    click(button(menu, 'Kimi'))
-    expect(container.querySelector('[role="dialog"]')!.textContent).toBe(before)
+    // Q3-20: the unmapped observed names (阿里云百炼/千问/智谱/Kimi/MiniMax/小米 MIMO) are gone —
+    // each of them used to render an option whose click changed nothing. 推荐 held only unmapped
+    // names, so its group is gone with them.
+    expect(Array.from(menu.querySelectorAll('[role="group"]')).map(group => group.getAttribute('aria-label')))
+      .toEqual(['更多', '自定义'])
+    expect(Array.from(menu.querySelectorAll('[role="option"]')).map(option => option.getAttribute('aria-label')))
+      .toEqual(['DeepSeek', 'OpenAI', 'Google', 'OpenRouter', 'OpenAI Compatible', 'Anthropic Compatible'])
     // Google enters the key-only form with the google route.
     click(button(menu, 'Google'))
     const form = container.querySelector('[role="dialog"]') as HTMLElement

@@ -1,19 +1,14 @@
 /** R17-A (ADR-0317 之后壳批延续): the observed settings-page structures, reproduced as data.
  *
- * Every label below matches its observation record exactly. Descriptions match too, with eight
- * known differences across four panes, each deliberate and each named here so nobody has to
- * re-derive them:
+ * Q3-22/Q3-23 (ADR-0442): a structure stays only when it has a wired control or a real fact
+ * behind it. 常规 keeps the five rows `GENERAL_TOGGLE_DEFAULTS` can actually toggle; 模式配置 and
+ * the placeholder pages with no path to a fact were deleted together with their `PANES` entries
+ * and their navigation items. The deletion ledger is the batch-2 ticket list
+ * (docs/plans/2026-11-08-sage-mece-cleanup-batch-2-tickets.md).
  *
- * - brand words were removed or replaced (Qoder is not this product): 系统通知设置, 显示菜单栏图标,
- *   and the 设置 / 新建窗口 rows of the shortcut catalogue;
- * - four descriptions were truncated: mode 运行位置入口 dropped "编程默认展示，通用默认收起。",
- *   general 数据共享模式 dropped the privacy-policy tail, task-monitor 任务回顾 dropped the
- *   model-selection and billing sentences and gained "设置入口见右侧按钮。" instead.
- *
- * Records live at docs/research/qoder/batch15-capture.md (QB15-01/QB15-02),
- * batch16-capture.md (QB16-01) and batch17-capture.md (QB17-01). The earlier reference to
- * vendor/sanbao-prototype/dist/research/ was wrong: that directory does not exist, and the
- * records were vendored into this repo on 2026-10-21.
+ * Records for the surviving panes live at docs/research/qoder/batch16-capture.md (QB16-01),
+ * batch17-capture.md (QB17-01) and batch20-capture.md (QB20-*); the records were vendored into
+ * this repo on 2026-10-21.
  *
  * The structures are read-only reproductions: a row with no Sage machinery renders its observed
  * label and description with an honest 未接线 state — no fabricated values, no action entry.
@@ -36,62 +31,20 @@ export interface SettingsObservedGroup {
   readonly rows: readonly SettingsObservedRow[]
 }
 
-/** QB15-01 · 常规默认页. */
+/** QB15-01 · 常规默认页. Q3-22: only the five rows `GENERAL_TOGGLE_DEFAULTS`
+ *  (session-window-bag.ts) can toggle survive; a row whose label is absent there renders no
+ *  switch at all (`generalToggleValue` returns null), so keeping it would be a 未接线 placeholder. */
 export const GENERAL_GROUPS: readonly SettingsObservedGroup[] = [
   {
     group: '任务与工具', icon: 'bolt',
     rows: [
-      { label: '运行中发送方式', note: '设置主输入框和桌面宠物在 Agent 执行期间发送的新输入默认排队或立即插话。' },
-      { label: '问答面板静默跳过', note: '开启后，当前任务前台无人操作 150 秒、后台 90 秒后，以空答案自动跳过未回答的问答；面板内交互会取消自动跳过。' },
-      { label: '产物文件默认打开位置', note: '控制会话流中的产物文件默认在右侧工作区还是新窗口打开。文件菜单仍可选择其他方式。' },
       { label: '提示建议', note: 'Agent 完成回复后显示可继续追问的建议。' },
       { label: '新消息保持在阅读起点', note: '发送后将新一轮定位到视口顶部，内容填满后继续贴底追随；关闭后发送新消息时直接定位到底部。' },
       { label: '显示工具调用次数', note: '在折叠的处理过程前显示这一段里的工具调用数量。' },
       { label: '默认展开工具调用', note: '工具调用卡片默认显示输入与响应详情。' },
       { label: '折叠回复过程', note: '回复成功完成后，将最终正文前的过程文本、思考和工具调用收进活动详情。' },
-      { label: '耗时显示格式', note: '控制会话流和回复结果里的执行耗时精度。' },
-      { label: '思考状态 Loader', note: '选择思考状态文案左侧的加载动效。' },
-      { label: '思考状态文案', note: '同时自定义思考期间轮换显示的中文和英文文案。' },
-      { label: '目标驱动执行', note: '设定最大轮次上限。设置目标后，Qoder 会自动持续推进目标，直到达成或用完轮次。' },
-      { label: '首页小游戏', note: '选择首页游戏，两种工作模式共用。更改从下次入口展示起生效，不影响当前游玩。' },
     ],
   },
-  {
-    group: '通知', icon: 'chat',
-    rows: [
-      { label: '轮次完成通知', note: '设置 Agent 完成一轮后何时通过系统通知提醒你。' },
-      { label: '权限请求通知', note: 'Agent 需要授权才能继续时显示系统通知。' },
-      { label: '等待回答通知', note: 'Agent 等待你回答问题时显示系统通知。' },
-      { label: '系统通知设置', note: '系统已关闭通知。打开系统设置后即可恢复提醒。' },
-    ],
-  },
-  {
-    group: '隐私', icon: 'panel',
-    rows: [
-      { label: '数据共享模式', note: '你的提示词、上下文及使用数据将用于产品改进，以便提供更好的服务。' },
-    ],
-  },
-  {
-    group: '托盘与菜单栏', icon: 'monitor',
-    rows: [
-      { label: '显示菜单栏图标', note: '在 macOS 菜单栏显示应用图标，可快速打开任务或退出应用。' },
-    ],
-  },
-]
-
-/** QB15-02 · 模式配置默认页（编程/通用各六行，行名与说明一致）。 */
-const MODE_ROWS: readonly SettingsObservedRow[] = [
-  { label: '绑定主题', note: '切换到这个模式时使用的主题配色，亮暗模式沿用外观设置。' },
-  { label: '运行位置入口', note: '控制 Local、Worktree、SSH 和分支选择是否展示。' },
-  { label: '输入区运行环境标签', note: '控制任务输入框下方的本地、Worktree、SSH 和 Git 分支标签是否展示，不影响任务监控卡片。' },
-  { label: '任务监控卡片环境信息', note: '控制任务监控卡片中的分支、运行位置和本地服务等工程信息是否展示，不影响输入区标签。' },
-  { label: '浏览器本地服务入口', note: '控制浏览器空白页是否展示本地服务列表。' },
-  { label: '任务文件变更卡片', note: '控制 Agent 完成一轮后，是否在任务流末尾展示文件变更和 Diff 审阅入口。' },
-]
-
-export const MODE_GROUPS: readonly SettingsObservedGroup[] = [
-  { group: '编程', icon: 'grid', rows: MODE_ROWS },
-  { group: '通用', icon: 'grid', rows: MODE_ROWS },
 ]
 
 /** QB16-01 · 任务监控默认页（五组十四行；任务回顾另有设置按钮）。 */
@@ -229,49 +182,6 @@ export interface SettingsMissingPageSpec {
 /** Qoder 0.4.4 其余已观测设置子页（assets/qoder-reference/screenshots/base-20261013/）. */
 export const SETTINGS_MISSING_PAGES: readonly SettingsMissingPageSpec[] = [
   {
-    pane: 'pet',
-    title: '桌面宠物',
-    note: '管理显示在桌面上的宠物。本页只展示结构，不保存任何设置。',
-    groups: [
-      {
-        group: '显示', icon: 'monitor',
-        rows: [
-          { label: '显示桌面宠物', note: '在桌面上显示互动宠物，可快速发起任务或查看状态。' },
-          { label: '当前宠物', note: '切换桌面上展示的宠物形象。' },
-          { label: '显示大小', note: '调整桌面宠物的显示尺寸。' },
-        ],
-      },
-    ],
-  },
-  {
-    pane: 'memory',
-    title: '记忆',
-    note: '查看和管理在本机保存的长期记忆。本页只展示结构，不保存任何设置。',
-    groups: [
-      {
-        group: '记忆行为', icon: 'file',
-        rows: [
-          { label: '全局记忆', note: '跨工作区共享的偏好与长期背景说明。' },
-          { label: '项目记忆', note: '按工作区隔离保存的项目结构与协作约定。' },
-        ],
-      },
-    ],
-  },
-  {
-    pane: 'import',
-    title: '数据导入',
-    note: '从其他开发工具导入配置与历史记录；不建立自动同步，也不改变来源数据。',
-    groups: [
-      {
-        group: '从应用导入', icon: 'file',
-        rows: [
-          { label: 'Qoder IDE（Quest）', note: '导入已有配置、MCP 与会话记录（本机尚未接入读取）。' },
-          { label: 'QoderWork', note: '导入工作区与协作偏好（本机尚未接入读取）。' },
-        ],
-      },
-    ],
-  },
-  {
     pane: 'extensions',
     title: '扩展管理',
     note: '已安装与市场管理位于侧栏「扩展」页；此处只登记设置入口，不重复管理面。',
@@ -280,58 +190,6 @@ export const SETTINGS_MISSING_PAGES: readonly SettingsMissingPageSpec[] = [
         group: '扩展与连接器', icon: 'grid',
         rows: [
           { label: '已安装扩展', note: '管理本机已安装的插件、技能、连接器和智能体。' },
-        ],
-      },
-    ],
-  },
-  {
-    pane: 'hooks',
-    title: '钩子',
-    note: '在关键生命周期节点执行自定义脚本。本页只展示结构，不保存任何设置。',
-    groups: [
-      {
-        group: '生命周期钩子', icon: 'bolt',
-        rows: [
-          { label: '任务前与任务后钩子', note: '配置在工具调用或回合结束前后触发的受控命令。' },
-        ],
-      },
-    ],
-  },
-  {
-    pane: 'computer-control',
-    title: '电脑操控',
-    note: '管理屏幕理解与桌面自动化操作权限。本页只展示结构，不保存任何设置。',
-    groups: [
-      {
-        group: '操控权限', icon: 'monitor',
-        rows: [
-          { label: '允许桌面操控', note: '控制是否允许在受控边界内执行界面点击与键盘输入。' },
-        ],
-      },
-    ],
-  },
-  {
-    pane: 'git',
-    title: 'Git',
-    note: '管理版本控制提交、分支与比较偏好。本页只展示结构，不保存任何设置。',
-    groups: [
-      {
-        group: '提交与分支', icon: 'file',
-        rows: [
-          { label: '提交信息前缀与签名', note: '设置默认分支命名与提交说明格式。' },
-        ],
-      },
-    ],
-  },
-  {
-    pane: 'worktrees',
-    title: 'Worktrees',
-    note: '管理并行任务使用的 Git Worktree 隔离目录。本页只展示结构，不保存任何设置。',
-    groups: [
-      {
-        group: '隔离工作树', icon: 'panel',
-        rows: [
-          { label: '自动清理已合并工作树', note: '控制并行任务结束后隔离目录的保留与清理策略。' },
         ],
       },
     ],
@@ -386,45 +244,6 @@ export const SETTINGS_MISSING_PAGES: readonly SettingsMissingPageSpec[] = [
         group: '归档列表', icon: 'clock',
         rows: [
           { label: '已归档任务记录', note: '已归档事项可在工作区页的「事项管理」抽屉中查看或恢复。' },
-        ],
-      },
-    ],
-  },
-  {
-    pane: 'experiments',
-    title: '实验功能',
-    note: '预览正在验证中的实验性特性。本页只展示结构，不保存任何设置。',
-    groups: [
-      {
-        group: '实验室', icon: 'bolt',
-        rows: [
-          { label: '实验性特性开关', note: '实验功能可能随时调整，默认保持关闭。' },
-        ],
-      },
-    ],
-  },
-  {
-    pane: 'network',
-    title: '网络',
-    note: '配置网络代理与连通性诊断。本页只展示结构，不保存任何设置。',
-    groups: [
-      {
-        group: '代理与连接', icon: 'monitor',
-        rows: [
-          { label: 'HTTP / SOCKS 代理', note: '设置访问外部模型服务与代码托管平台时的代理地址。' },
-        ],
-      },
-    ],
-  },
-  {
-    pane: 'playground',
-    title: 'QQQ 游乐场',
-    note: '体验互动示例与小游戏。本页只展示结构，不保存任何设置。',
-    groups: [
-      {
-        group: '互动体验', icon: 'grid',
-        rows: [
-          { label: '游乐场示例', note: '在独立沙盒中试用提示词与交互原型。' },
         ],
       },
     ],

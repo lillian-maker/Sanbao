@@ -135,6 +135,8 @@ describe('matter projection slot (WT-02D.1)', () => {
     // port must be a deliberate edit here rather than something that rides in silently.
     expect(Object.keys(service).sort()).toEqual([
       'acceptPlan',
+      // R5: the acceptance decision write (the read half rides the state slot).
+      'acceptanceDecide',
       'adoptWorkspace',
       'archiveMatter',
       'artifactWindowClose',
@@ -167,6 +169,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'fullscreenArtifact',
       'inputSelectionsClear',
       'inputSelectionsSelect',
+      // R8: the knowledge detail read (the write half is knowledgeWrite below).
+      'knowledgeRead',
       'knowledgeWrite',
       'linkWorkspace',
       'listFileCandidates',

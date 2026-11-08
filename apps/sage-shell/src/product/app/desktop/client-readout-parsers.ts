@@ -281,7 +281,7 @@ export async function postDesktopCollaboration(
   }
 }
 
-const parseKnowledgeBase = (input: unknown): DesktopKnowledgeBase | null => {
+export const parseKnowledgeBase = (input: unknown): DesktopKnowledgeBase | null => {
   if (!isRecord(input)) return null
   const { baseId, name, scope, workspaceRefs, documentCount, updatedAt, path } = input
   if (typeof baseId !== 'string' || baseId === '') return null
@@ -446,6 +446,8 @@ export interface DesktopDraftView {
   readonly projectRef?: string
   readonly status: 'editing' | 'converted'
   readonly matterRef: string | null
+  /** R7: the message this draft was forked from, when it was forked. */
+  readonly forkSource: { readonly sessionId: string; readonly turn: number } | null
   /** The open creation attempt; `pending` is the only state an explicit cancel may clear. */
   readonly attempt: { readonly correlation: string; readonly at: string; readonly state: 'pending' | 'dispatching' | 'unknown' | 'failed' } | null
   readonly complete: boolean
@@ -474,6 +476,13 @@ function parseDraftView(input: unknown): DesktopDraftView | null {
     if (state !== 'pending' && state !== 'dispatching' && state !== 'unknown' && state !== 'failed') return null
     attempt = { correlation: input.attempt.correlation, at: input.attempt.at, state }
   }
+  let forkSource: DesktopDraftView['forkSource'] = null
+  if (input.forkSource !== null && input.forkSource !== undefined) {
+    if (!isRecord(input.forkSource)
+      || typeof input.forkSource.sessionId !== 'string' || input.forkSource.sessionId === ''
+      || typeof input.forkSource.turn !== 'number' || !Number.isSafeInteger(input.forkSource.turn) || input.forkSource.turn < 0) return null
+    forkSource = { sessionId: input.forkSource.sessionId, turn: input.forkSource.turn }
+  }
   return {
     draftId: input.draftId,
     goal: fields.goal,
@@ -482,6 +491,7 @@ function parseDraftView(input: unknown): DesktopDraftView | null {
     ...(typeof fields.projectRef === 'string' && fields.projectRef !== '' ? { projectRef: fields.projectRef } : {}),
     status: input.status,
     matterRef: input.matterRef,
+    forkSource,
     attempt,
     complete: input.complete,
     updatedAt: input.updatedAt,

@@ -840,6 +840,80 @@ export type ReadoutKnowledge =
   }
   | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' }
 
+/** R8: one notebook entry as the detail read serves it. `sourceRef` is null when the entry was
+ *  written without one — never an empty string standing in for "no source". */
+export interface KnowledgeEntryView {
+  readonly entryId: string
+  readonly baseId: string
+  readonly title: string
+  readonly content: string
+  readonly createdAt: string
+  readonly sourceRef: string | null
+}
+
+/** R8: the detail half of `/.sage/knowledge/bases`. The list half still rides `/.sage/state`'s
+ *  readout; this DTO answers only "open one base". A named base that is not in the index is its
+ *  own reason, not the store-unavailable face — the two must never collapse. */
+export type KnowledgeBaseDetail =
+  | {
+    readonly state: 'read'
+    readonly base: KnowledgeBaseSummary
+    readonly entries: readonly KnowledgeEntryView[]
+  }
+  | { readonly state: 'unavailable'; readonly reason: 'knowledge-store-unavailable' | 'knowledge-base-not-found' }
+
+/** R5: the acceptance vocabulary. A decision is an explicit user act on a delivered artifact
+ *  version; `returned` must carry the reason the user wrote, and nothing in this vocabulary can
+ *  be derived from a turn ending. */
+export type AcceptanceOutcome = 'accepted' | 'returned'
+
+/** R5: one decision as written by the route. `lock` is only meaningful on `accepted`: it turns
+ *  that acceptance into the locked artifact version, after which no further decision is taken. */
+export interface AcceptanceDecisionRequest {
+  readonly matterRef: string
+  readonly outcome: AcceptanceOutcome
+  /** Required non-empty when `outcome` is 'returned'; the route rejects a blank reason with 400. */
+  readonly reason: string
+  /** The artifact version the decision names; null when the decision names no version. */
+  readonly artifactVersion: string | null
+  readonly lock?: boolean
+}
+
+/** R5: the stored decision — the store mints the id and stamps the time, the caller never does. */
+export interface AcceptanceDecision {
+  readonly decisionId: string
+  readonly matterRef: string
+  readonly outcome: AcceptanceOutcome
+  readonly reason: string
+  readonly artifactVersion: string | null
+  readonly decidedAt: string
+}
+
+/** R5: the locked artifact version of one matter. A lock is a fact about the matter, not a flag
+ *  on a decision, so a later read can answer it without replaying the decision list. */
+export interface AcceptanceLock {
+  readonly matterRef: string
+  readonly artifactVersion: string
+  readonly lockedAt: string
+}
+
+/** R5: the read half of the acceptance family. `unavailable` names the store; it is never an
+ *  empty decision list claiming "nothing was decided". */
+export type AcceptanceStatus =
+  | {
+    readonly state: 'read'
+    readonly decisions: readonly AcceptanceDecision[]
+    readonly locks: readonly AcceptanceLock[]
+  }
+  | { readonly state: 'unavailable'; readonly reason: 'acceptance-store-unavailable' }
+
+/** R5: the write outcome. A refusal is a named rule, not a transport error: an already locked
+ *  matter refuses a second decision, and a `returned` without a reason refuses before the store. */
+export type AcceptanceDecideOutcome =
+  | { readonly state: 'saved'; readonly decision: AcceptanceDecision; readonly lock: AcceptanceLock | null }
+  | { readonly state: 'refused'; readonly code: 'acceptance-locked' | 'acceptance-reason-required' | 'acceptance-invalid' }
+  | { readonly state: 'unavailable'; readonly reason: 'acceptance-store-unavailable' }
+
 /** QDR.P07: the collaboration readout — the list half of the write route.
  *
  *  Same honesty rule as the knowledge readout: an absent index is `read` with zero rows, while a
@@ -855,6 +929,13 @@ export type ReadoutCollaboration =
   }
   | { readonly state: 'unavailable'; readonly reason: 'collaboration-store-unavailable' }
 
+/** R7: where a fork draft came from. One message (session + turn) is the whole source reference;
+ *  the draft keeps it so the conversion card and the created matter can name the origin. */
+export interface ForkSource {
+  readonly sessionId: string
+  readonly turn: number
+}
+
 /** Ticket 002 (US-007/009/010): one draft as the surface sees it. `complete` is computed here so
  *  the confirm entry has exactly one source of truth. */
 export interface DraftView {
@@ -865,6 +946,8 @@ export interface DraftView {
   readonly status: 'editing' | 'converted'
   /** Set only from a custody receipt (ADR-0201); never a locally minted id. */
   readonly matterRef: string | null
+  /** R7: the message this draft was forked from; null for an ordinary draft. */
+  readonly forkSource: ForkSource | null
   /** Ticket 003: the open creation attempt, when one exists (pending / unknown / failed). */
   readonly attempt: { readonly correlation: string, readonly at: string, readonly state: 'pending' | 'dispatching' | 'unknown' | 'failed' } | null
   readonly complete: boolean
@@ -1131,12 +1214,69 @@ export function parseGeneralSettingsPatch(value: unknown): Partial<GeneralSettin
   return record as Partial<GeneralSettingsValues>
 }
 
+/** R6: one user-defined shortcut. `command` is the stable command label the pane already shows
+ *  (e.g. 发送消息); `keys` is the key combination the user recorded. */
+export interface ShortcutBinding {
+  readonly command: string
+  readonly keys: string
+}
+
+/** R6: the shortcuts family. `bindings` is the whole list — one command appears once, and two
+ *  commands may not claim the same key combination (the conflict rule is enforced at both the
+ *  wire parser and the store). */
+export interface ShortcutSettingsValues {
+  readonly bindings: readonly ShortcutBinding[]
+}
+
+export const SHORTCUT_SETTINGS_DEFAULTS: ShortcutSettingsValues = { bindings: [] }
+
+const MAX_SHORTCUT_BINDINGS = 64
+
+function isBoundedShortcutText(value: unknown, maxLength: number): value is string {
+  return typeof value === 'string' && value.trim() !== '' && value.length <= maxLength
+}
+
+/** Read side: a malformed element drops the whole list rather than half-adopting it. */
+export function readShortcutSettingsValues(value: unknown): ShortcutSettingsValues {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return SHORTCUT_SETTINGS_DEFAULTS
+  const bindings = (value as Record<string, unknown>).bindings
+  if (!Array.isArray(bindings) || bindings.length > MAX_SHORTCUT_BINDINGS) return SHORTCUT_SETTINGS_DEFAULTS
+  const commands = new Set<string>()
+  const keys = new Set<string>()
+  const out: ShortcutBinding[] = []
+  for (const entry of bindings) {
+    if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return SHORTCUT_SETTINGS_DEFAULTS
+    const record = entry as Record<string, unknown>
+    if (Object.keys(record).length !== 2) return SHORTCUT_SETTINGS_DEFAULTS
+    if (!isBoundedShortcutText(record.command, 120) || !isBoundedShortcutText(record.keys, 80)) return SHORTCUT_SETTINGS_DEFAULTS
+    if (commands.has(record.command) || keys.has(record.keys)) return SHORTCUT_SETTINGS_DEFAULTS
+    commands.add(record.command)
+    keys.add(record.keys)
+    out.push({ command: record.command, keys: record.keys })
+  }
+  return { bindings: out }
+}
+
+/** R6: the closed write grammar. The patch is the complete binding list (not a delta), so a
+ *  cleared shortcut is expressible; empty lists are valid saves that clear every custom binding. */
+export function parseShortcutSettingsPatch(value: unknown): Partial<ShortcutSettingsValues> | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (Object.keys(record).length !== 1 || !Array.isArray(record.bindings)) return undefined
+  const parsed = readShortcutSettingsValues({ bindings: record.bindings })
+  // `readShortcutSettingsValues` folds malformed input to the default; here a malformed list must
+  // be a refusal, so compare the round trip against the input length and key shape.
+  if (parsed.bindings.length !== record.bindings.length) return undefined
+  return { bindings: parsed.bindings }
+}
+
 /** The one closed write request behind `POST /.sage/settings`: a family name plus that family's
  *  own closed patch. The route boundary and the main-owned store share this type, so the wire
  *  and the file cannot drift apart. */
 export type SettingsWriteRequest =
   | { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }
   | { readonly family: 'general', readonly patch: Partial<GeneralSettingsValues> }
+  | { readonly family: 'shortcuts', readonly patch: Partial<ShortcutSettingsValues> }
 
 /** Read side: per-key fallback to `null`, so a stale or hand-edited record never half-adopts. */
 export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues {
@@ -1159,12 +1299,14 @@ export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues
 
 /** The read families of the settings document. Writes are per-family: each family that has a
  *  closed patch parser may be saved; a POST for any other family stays a 400 at the route. */
-export const SETTINGS_FAMILIES = ['voice', 'general'] as const
+export const SETTINGS_FAMILIES = ['voice', 'general', 'shortcuts'] as const
 export type SettingsFamily = (typeof SETTINGS_FAMILIES)[number]
 
 export interface SettingsFamilies {
   readonly voice: VoiceSettingsValues
   readonly general: GeneralSettingsValues
+  /** R6: the user's custom shortcuts. Empty means "no custom binding", never "unread". */
+  readonly shortcuts: ShortcutSettingsValues
 }
 
 /** The store's snapshot and the GET DTO's values half. savedAt is null until the first save. */
@@ -2345,6 +2487,9 @@ export interface SageServiceState {
    *  Only `remaining`/`total` are carried: the Host surface exposes exactly those two, and a
    *  billing breakdown has no provider at all, so it stays out rather than being invented. */
   readonly usage: UsageStatus
+  /** R5: the device's acceptance decisions and locked artifact versions, or the named store
+   *  unavailable. The read rides the state poll; the write is `POST /.sage/acceptance/decide`. */
+  readonly acceptance: AcceptanceStatus
   /** Ticket 022: the matter list, partitioned by action need (derived in main, never in the view). */
   readonly matterList: MatterListState
   /** Ticket 024: the current matter's side chats, as derived records (US-103). */
@@ -2428,6 +2573,11 @@ export interface ServiceProviders {
   readonly settingsWrite: (request: SettingsWriteRequest) => Promise<Response>
   /** T12: the local knowledge-base write half. The read half rides `/.sage/state`'s readout. */
   readonly knowledgeWrite: (request: KnowledgeBaseCreateRequest) => Promise<Response>
+  /** R8: the detail half of the same family — open one base and read its entries. The list half
+   *  stays on the state readout; this port only answers a named base. */
+  readonly knowledgeRead: (request: { readonly baseId: string }) => Promise<Response>
+  /** R5: the acceptance write half. The read half rides `/.sage/state`'s `acceptance` slot. */
+  readonly acceptanceDecide: (request: AcceptanceDecisionRequest) => Promise<Response>
   /** QDR.P07: the collaboration write half (project / issue create + status move). The read half
    *  rides `/.sage/state`'s readout, same split as the knowledge family. */
   readonly collaborationWrite: (request: CollaborationWriteRequest) => Promise<Response>
@@ -2446,8 +2596,9 @@ export interface ServiceProviders {
   readonly createFileReference: (request: { readonly workspaceRoot: string, readonly path: string }) => Promise<Response>
   /** Ticket 013: use a reference — re-stat first, then (only if unchanged) read the content. */
   readonly useFileReference: (request: { readonly referenceId: string }) => Promise<Response>
-  /** Ticket 002: the draft surface — one route per verb, none of them a matter action by itself. */
-  readonly createDraft: (request: { readonly rawInput: string }) => Promise<Response>
+  /** Ticket 002: the draft surface — one route per verb, none of them a matter action by itself.
+   *  R7: a create may name the message it was forked from; the store persists it with the draft. */
+  readonly createDraft: (request: { readonly rawInput: string, readonly forkSource?: ForkSource }) => Promise<Response>
   readonly updateDraft: (request: {
     readonly draftId: string
     readonly fields?: { readonly goal?: string, readonly deliverable?: string, readonly responsibility?: string, readonly projectRef?: string }

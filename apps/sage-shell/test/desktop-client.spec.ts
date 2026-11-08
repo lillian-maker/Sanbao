@@ -1,9 +1,16 @@
 import { randomBytes } from 'node:crypto'
-import { mkdtemp, rm } from 'node:fs/promises'
+import { mkdirSync } from 'node:fs'
+import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { classifyBootstrapState, classifyDesktopState, readDesktopBootstrapState, readDesktopState } from '../src/product/app/desktop/client.js'
+import { classifyBootstrapState, classifyDesktopState, parseAcceptance, parseKnowledgeBaseDetail, readDesktopBootstrapState, readDesktopState } from '../src/product/app/desktop/client.js'
+import { createAcceptanceStore } from '../src/main/acceptance-store.js'
+import { createDraftStore } from '../src/main/draft-store.js'
+import { createMatterCustody } from '../src/main/matter-custody.js'
+import { projectBusinessMatter } from '../src/domain/business-matter.js'
+import { openBusinessMatterEventStore } from '../src/persistence/business-matter-event-store.js'
+import { resolveSagePaths } from '../src/profile/paths.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
 import { createMatterList } from '../src/main/matter-list.js'
@@ -46,6 +53,8 @@ describe('desktop service response classification', () => {
       settingsLeaves: [],
       matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
       usage: { state: 'unavailable', reason: 'usage-provider-unavailable' },
+      // R5: the acceptance slot rides the state read and names its store when unwired.
+      acceptance: { state: 'unavailable', reason: 'acceptance-store-unavailable' },
       usageTokens: { state: 'unavailable', reason: 'session-channel-unavailable' },
       playbooks: { state: 'unavailable', reason: 'playbook-store-unavailable' },
       playbookRuns: [],
@@ -272,6 +281,8 @@ describe('desktop service response classification', () => {
       settingsLeaves: [],
       matterList: { state: 'unavailable', code: 'matter-list-unavailable', items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } },
       usage: { state: 'unavailable', reason: 'usage-provider-unavailable' },
+      // R5: the acceptance slot rides the state read and names its store when unwired.
+      acceptance: { state: 'unavailable', reason: 'acceptance-store-unavailable' },
       usageTokens: { state: 'unavailable', reason: 'session-channel-unavailable' },
       playbooks: { state: 'unavailable', reason: 'playbook-store-unavailable' },
       playbookRuns: [],
@@ -626,5 +637,218 @@ describe('R3 workspace meta store and R4 matter workspace projection', () => {
     expect(await mutateDesktopWorkspace({ kind: 'meta', workspaceId: 'w1', meta: { description: '' } }))
       .toEqual({ state: 'refused', code: 'invalid-workspace-mutation' })
     expect(requests).not.toHaveBeenCalled()
+  })
+})
+
+describe('R5/R7/R8 data-plane contract', () => {
+  const makeAcceptance = async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-acceptance-'))
+    let id = 0
+    const store = createAcceptanceStore({
+      file: join(root, 'acceptance', 'decisions.v1'),
+      now: () => '2026-11-08T00:00:00.000Z',
+      nextId: () => `id-${String(++id)}`,
+      randomKey: () => randomBytes(32),
+    })
+    const post = async (body: unknown): Promise<Response> => {
+      const providers = createUnavailableFirstService(null, {
+        acceptanceDecide: async (request) => Response.json(store.decide(request)),
+      })
+      return handleSageServiceRequest(
+        new Request('dsh-app://app/.sage/acceptance/decide', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+        }),
+        { callerBinding: { correlation: 'r5' }, providers },
+      )
+    }
+    return { root, store, post }
+  }
+
+  it('R5: rejects a returned decision with no reason at the route, before any store write', async () => {
+    const { post, store } = await makeAcceptance()
+    const response = await post({ matterRef: 'm1', outcome: 'returned', artifactVersion: 'v1', reason: '   ' })
+    expect(response.status).toBe(400)
+    expect(await response.json()).toMatchObject({ code: 'invalid-acceptance-decision' })
+    expect(store.snapshot()).toEqual({ state: 'read', decisions: [], locks: [] })
+  })
+
+  it('R5: an accepted decision with lock pins the version, and the locked matter refuses a second decision', async () => {
+    const { post, store } = await makeAcceptance()
+    const accepted = await post({ matterRef: 'm1', outcome: 'accepted', artifactVersion: 'v1', reason: '', lock: true })
+    expect(accepted.status).toBe(200)
+    expect(await accepted.json()).toMatchObject({
+      state: 'saved',
+      decision: { matterRef: 'm1', outcome: 'accepted', artifactVersion: 'v1' },
+      lock: { matterRef: 'm1', artifactVersion: 'v1' },
+    })
+    const returned = await post({ matterRef: 'm1', outcome: 'returned', artifactVersion: 'v1', reason: '还差一节' })
+    expect(returned.status).toBe(200)
+    expect(await returned.json()).toMatchObject({ state: 'refused', code: 'acceptance-locked' })
+    expect(store.snapshot()).toMatchObject({ state: 'read', locks: [{ matterRef: 'm1', artifactVersion: 'v1' }] })
+  })
+
+  it('R5: an accepted decision without lock keeps the matter open', async () => {
+    const { post } = await makeAcceptance()
+    const first = await post({ matterRef: 'm1', outcome: 'accepted', artifactVersion: 'v1', reason: '' })
+    expect(await first.json()).toMatchObject({ state: 'saved', lock: null })
+    const second = await post({ matterRef: 'm1', outcome: 'returned', artifactVersion: 'v1', reason: '重新看了一遍' })
+    expect(await second.json()).toMatchObject({ state: 'saved', decision: { outcome: 'returned', reason: '重新看了一遍' } })
+  })
+
+  it('R5: the state slot parses the decision list and the lock list as real facts', () => {
+    const payload = {
+      service: { status: 'unavailable', reason: 'authenticated', correlation: 'c1', auth: { status: 'signed-in', displayName: null }, command: null },
+      matter: null,
+      runtime: { status: 'ready', message: 'ready', retryable: false },
+      acceptance: {
+        state: 'read',
+        decisions: [{ decisionId: 'acceptance-1', matterRef: 'm1', outcome: 'accepted', reason: '', artifactVersion: 'v1', decidedAt: '2026-11-08T00:00:00.000Z' }],
+        locks: [{ matterRef: 'm1', artifactVersion: 'v1', lockedAt: '2026-11-08T00:00:00.000Z' }],
+      },
+    }
+    const result = classifyDesktopState(payload)
+    expect(result.kind).toBe('read')
+    if (result.kind !== 'read') return
+    expect(result.acceptance).toMatchObject({
+      state: 'read',
+      decisions: [{ outcome: 'accepted', artifactVersion: 'v1' }],
+      locks: [{ matterRef: 'm1', artifactVersion: 'v1' }],
+    })
+    expect(parseAcceptance({ state: 'unavailable', reason: 'acceptance-store-unavailable' }))
+      .toEqual({ state: 'unavailable', reason: 'acceptance-store-unavailable' })
+    expect(parseAcceptance({ state: 'read', decisions: [], locks: [], extra: true })).toEqual({ state: 'read', decisions: [], locks: [] })
+  })
+
+  it('R8: serves one named base detail and rejects a missing baseId before the provider', async () => {
+    const knowledgeRead = vi.fn(async () => Response.json({
+      state: 'read',
+      base: { baseId: 'kb-1', name: '资料库', scope: 'user', workspaceRefs: [], documentCount: 1, updatedAt: '2026-11-08T00:00:00.000Z', path: '/root/knowledge/bases/kb-1' },
+      entries: [{ entryId: 'ke-1', baseId: 'kb-1', title: '第一条', content: '正文', createdAt: '2026-11-08T00:00:00.000Z', sourceRef: null }],
+    }))
+    const providers = createUnavailableFirstService(null, { knowledgeRead })
+    const ok = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/knowledge/detail?baseId=kb-1', { method: 'GET' }),
+      { callerBinding: { correlation: 'r8' }, providers },
+    )
+    expect(ok.status).toBe(200)
+    expect(knowledgeRead).toHaveBeenCalledWith({ baseId: 'kb-1' })
+    const detail = parseKnowledgeBaseDetail(await ok.json())
+    expect(detail).toMatchObject({ state: 'read', entries: [{ entryId: 'ke-1', sourceRef: null }] })
+    const refused = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/knowledge/detail', { method: 'GET' }),
+      { callerBinding: { correlation: 'r8' }, providers },
+    )
+    expect(refused.status).toBe(400)
+    expect(await refused.json()).toMatchObject({ code: 'invalid-knowledge-read' })
+  })
+
+  it('R7: the create grammar accepts one exact fork source and the store carries it into conversion', async () => {
+    const providers = createUnavailableFirstService(null)
+    const post = async (body: unknown): Promise<Response> => handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/draft/create', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      }),
+      { callerBinding: { correlation: 'r7' }, providers },
+    )
+    // The route grammar is the assertion here: the protected-effect admission sits behind it, so
+    // a parsed body still answers the honest unavailable in this assembly. A 400 would mean the
+    // fork source never became a request.
+    expect((await post({ rawInput: '从这里分叉', forkSource: { sessionId: 's1', turn: 3 } })).status).toBe(200)
+    expect((await post({ rawInput: '坏来源', forkSource: { sessionId: 's1', turn: -1 } })).status).toBe(400)
+    expect((await post({ rawInput: '多余成员', forkSource: { sessionId: 's1', turn: 3, extra: true } })).status).toBe(400)
+    expect((await post({ rawInput: '普通草稿' })).status).toBe(200)
+
+    const root = await mkdtemp(join(tmpdir(), 'sage-draft-fork-'))
+    let id = 0
+    const store = createDraftStore({
+      draftsDir: join(root, 'drafts'),
+      now: () => '2026-11-08T00:00:00.000Z',
+      nextId: () => `id-${String(++id)}`,
+      randomKey: () => randomBytes(32),
+    })
+    const created = store.create('从这里分叉', true, { sessionId: 's1', turn: 3 })
+    expect(created?.state).toBe('ready')
+    if (created === undefined || created.state === 'locked') throw new Error('draft not created')
+    const draftId = created.drafts[0]!.draftId
+    expect(created.drafts[0]!.forkSource).toEqual({ sessionId: 's1', turn: 3 })
+    store.update(draftId, { fields: { goal: '目标', deliverable: '交付', responsibility: '负责人' } }, true)
+    const prepared = store.prepareConversion(draftId, true)
+    expect(prepared.state).toBe('ready')
+    if (prepared.state !== 'ready') return
+    expect(JSON.parse(prepared.request.payload.forkSource ?? 'null')).toEqual({ sessionId: 's1', turn: 3 })
+
+    const parsed = classifyDesktopState({
+      service: { status: 'unavailable', reason: 'authenticated', correlation: 'c1', auth: { status: 'signed-in', displayName: null }, command: null },
+      matter: null,
+      runtime: { status: 'ready', message: 'ready', retryable: false },
+      draft: { state: 'unlocked', drafts: [{ draftId: 'draft-1', fields: { goal: '', deliverable: '', responsibility: '', projectRef: '' }, clarification: '', history: [], status: 'editing', matterRef: null, forkSource: { sessionId: 's1', turn: 3 }, attempt: null, complete: false, createdAt: '2026-11-08T00:00:00.000Z', updatedAt: '2026-11-08T00:00:00.000Z' }] },
+    })
+    expect(parsed.kind).toBe('read')
+    if (parsed.kind !== 'read') return
+    expect(parsed.drafts?.drafts[0]?.forkSource).toEqual({ sessionId: 's1', turn: 3 })
+  })
+
+  it('R6: accepts a shortcuts family save and rejects a repeated key combination', async () => {
+    const settingsWrite = vi.fn(async () => Response.json({ state: 'saved', family: 'shortcuts', savedAt: '2026-11-08T00:00:00.000Z' }))
+    const providers = createUnavailableFirstService(null, { settingsWrite })
+    const post = async (patch: unknown): Promise<Response> => handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/settings', {
+        method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ family: 'shortcuts', patch }),
+      }),
+      { callerBinding: { correlation: 'r6' }, providers },
+    )
+    const saved = await post({ bindings: [{ command: '发送消息', keys: '⌘ Enter' }] })
+    expect(saved.status).toBe(200)
+    expect(settingsWrite).toHaveBeenCalledWith({ family: 'shortcuts', patch: { bindings: [{ command: '发送消息', keys: '⌘ Enter' }] } })
+    const conflict = await post({ bindings: [{ command: '发送消息', keys: '⌘ Enter' }, { command: '新对话', keys: '⌘ Enter' }] })
+    expect(conflict.status).toBe(400)
+    expect(await conflict.json()).toMatchObject({ code: 'invalid-settings-write' })
+  })
+})
+
+describe('R7 fork source reaches the created matter', () => {
+  it('folds the message the draft was forked from into the creation scope', async () => {
+    const physical = await realpath(tmpdir())
+    const container = await mkdtemp(join(physical, 'sage-fork-source-'))
+    const home = join(container, 'home')
+    const root = join(container, 'Sage')
+    mkdirSync(home, { mode: 0o700 })
+    mkdirSync(root, { mode: 0o700 })
+    const paths = resolveSagePaths({ home, platform: 'darwin', root })
+    const custody = createMatterCustody({ sagePaths: paths, clock: () => '2026-11-08T00:00:00Z' })
+    const store = openBusinessMatterEventStore({
+      sagePaths: paths, maxStreamEvents: 4096, maxPayloadBytes: 1024 * 1024,
+      busyTimeoutMs: 2000, clock: () => '2026-11-08T00:00:00Z',
+    })
+    try {
+      const intent = {
+        matterId: 'draft:draft-1',
+        revisionId: 'draft-revision:1',
+        actionType: 'create-matter' as const,
+        actionScope: 'revision' as const,
+        payload: {
+          goal: '把首屏做出来',
+          deliverable: '可运行的首屏',
+          responsibleParty: '负责人甲',
+          forkSource: JSON.stringify({ sessionId: 's1', turn: 3 }),
+        },
+        origin: 'renderer-action' as const,
+      }
+      expect(custody.createMatter({ intent, correlation: 'corr-fork' })).toEqual({ receiptRef: 'matter:corr-fork' })
+      const loaded = store.load('matter:corr-fork')
+      expect(loaded.kind).toBe('loaded')
+      if (loaded.kind !== 'loaded') return
+      expect(projectBusinessMatter(loaded.matter).revisions[0]!.scope)
+        .toBe('交付物：可运行的首屏\n来源：会话 s1 第 3 轮分叉')
+      // A malformed source refuses the creation instead of silently dropping the origin.
+      expect(custody.createMatter({
+        intent: { ...intent, matterId: 'draft:draft-2', payload: { ...intent.payload, forkSource: '{' } },
+        correlation: 'corr-fork-bad',
+      })).toEqual({ denied: 'custody-unavailable' })
+    } finally {
+      store.close()
+      custody.close()
+      await rm(container, { recursive: true, force: true })
+    }
   })
 })

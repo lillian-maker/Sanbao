@@ -1,5 +1,6 @@
 /** Pure route skeleton for the main-owned /.sage/* surface (spec §3.1). */
 import type {
+  AcceptanceDecisionRequest,
   DisplayPreferenceValues,
   ProjectionReadCandidate,
   ProjectionReadValue,
@@ -8,7 +9,7 @@ import type {
   WorkspaceMeta,
   WorkspaceMutationRequest,
 } from './contracts.js'
-import { parseGeneralSettingsPatch, parseVoiceSettingsPatch } from './contracts.js'
+import { parseGeneralSettingsPatch, parseShortcutSettingsPatch, parseVoiceSettingsPatch } from './contracts.js'
 import type { KnowledgeBaseCreateRequest, CollaborationWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
@@ -25,6 +26,11 @@ const SAGE_SETTINGS_PATH = '/.sage/settings'
 const SAGE_EXTENSIONS_PATH = '/.sage/extensions'
 /** T12: the local knowledge-base write half. The read half rides `/.sage/state`'s readout. */
 const SAGE_KNOWLEDGE_BASES_PATH = '/.sage/knowledge/bases'
+/** R8: the detail half of the knowledge family — open one named base. The list half rides
+ *  `/.sage/state`'s readout, and the write half is `/.sage/knowledge/bases`. */
+const SAGE_KNOWLEDGE_DETAIL_PATH = '/.sage/knowledge/detail'
+/** R5: the acceptance decision write. The read half rides `/.sage/state`'s acceptance slot. */
+const SAGE_ACCEPTANCE_DECIDE_PATH = '/.sage/acceptance/decide'
 /** QDR.P07: the collaboration write half (project / issue create + status move).
  *  The read half rides `/.sage/state`'s readout, same split as the knowledge family. */
 const SAGE_COLLABORATION_PATH = '/.sage/collaboration'
@@ -240,8 +246,8 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
   }
 
   if (url.pathname === SAGE_KNOWLEDGE_BASES_PATH) {
-    // Write-only. A read half would duplicate what `/.sage/state`'s readout already serves, and
-    // every extra route enlarges the authority surface the gate has to pin.
+    // Write-only. The list half rides `/.sage/state`'s readout and the detail half has its own
+    // path below; a method on this route would widen one resource's authority without a fact.
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
     const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
     if (contentType !== 'application/json') return transportDenial(415)
@@ -252,6 +258,32 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-knowledge-write', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.knowledgeWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_KNOWLEDGE_DETAIL_PATH) {
+    // R8: one named base, read-only. Device-local like its write half, so it rides the same
+    // local-system admission family rather than the matter-scoped projection read.
+    if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
+    const baseId = url.searchParams.get('baseId')
+    if (baseId === null || baseId.trim() === '' || baseId.length > 64) {
+      return serviceJson({ code: 'invalid-knowledge-read', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.knowledgeRead({ baseId })
+  }
+
+  if (url.pathname === SAGE_ACCEPTANCE_DECIDE_PATH) {
+    // R5: write-only. The read half rides `/.sage/state`; a second read route would be a second
+    // home for the same decisions.
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseAcceptanceDecision(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-acceptance-decision', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.acceptanceDecide(parsed)
   }
 
   if (url.pathname === SAGE_COLLABORATION_PATH) {
@@ -929,7 +961,7 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
     if (parsed === undefined) {
       return serviceJson({ code: 'invalid-draft-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
-    if (url.pathname === SAGE_DRAFT_CREATE_PATH) return deps.providers.createDraft(parsed as { rawInput: string })
+    if (url.pathname === SAGE_DRAFT_CREATE_PATH) return deps.providers.createDraft(parsed as { rawInput: string, forkSource?: { readonly sessionId: string, readonly turn: number } })
     if (url.pathname === SAGE_DRAFT_UPDATE_PATH) return deps.providers.updateDraft(parsed as never)
     return deps.providers.convertDraft(parsed as { draftId: string })
   }
@@ -1075,7 +1107,43 @@ function parseSettingsWrite(body: string): SettingsWriteRequest | undefined {
     const patch = parseGeneralSettingsPatch(record.patch)
     return patch === undefined ? undefined : { family: 'general', patch }
   }
+  if (record.family === 'shortcuts') {
+    const patch = parseShortcutSettingsPatch(record.patch)
+    return patch === undefined ? undefined : { family: 'shortcuts', patch }
+  }
   return undefined
+}
+
+/** R5: one closed acceptance decision.
+ *
+ *  The reason rule lives here as well as in the store: a `returned` decision without a reason can
+ *  never become a stored fact, and the route answers 400 before the admission kernel runs. */
+function parseAcceptanceDecision(body: string): AcceptanceDecisionRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (!keys.every((key) => ['matterRef', 'outcome', 'reason', 'artifactVersion', 'lock'].includes(key))) return undefined
+  if (!keys.includes('matterRef') || !keys.includes('outcome')) return undefined
+  const matterRef = record.matterRef
+  if (typeof matterRef !== 'string' || matterRef === '' || matterRef.length > 256) return undefined
+  if (record.outcome !== 'accepted' && record.outcome !== 'returned') return undefined
+  const reason = record.reason === undefined ? '' : record.reason
+  if (typeof reason !== 'string' || reason.length > 2000) return undefined
+  if (record.outcome === 'returned' && reason.trim() === '') return undefined
+  const artifactVersion = record.artifactVersion === undefined ? null : record.artifactVersion
+  if (artifactVersion !== null && (typeof artifactVersion !== 'string' || artifactVersion === '' || artifactVersion.length > 256)) return undefined
+  if (record.lock !== undefined && typeof record.lock !== 'boolean') return undefined
+  if (record.lock === true && record.outcome !== 'accepted') return undefined
+  if (record.lock === true && artifactVersion === null) return undefined
+  return {
+    matterRef,
+    outcome: record.outcome,
+    reason,
+    artifactVersion,
+    ...(record.lock === undefined ? {} : { lock: record.lock }),
+  }
 }
 
 /** One closed knowledge-base create: exact key set `{name, scope, workspaceRefs}`.
@@ -1820,8 +1888,21 @@ function parseDraftRequest(body: string, pathname: string): unknown {
   const record = value as Record<string, unknown>
   const boundedText = (candidate: unknown, max: number): candidate is string => typeof candidate === 'string' && candidate.length <= max
   if (pathname.endsWith('/create')) {
-    if (Object.keys(record).length !== 1 || !boundedText(record.rawInput, 16_384) || record.rawInput.trim() === '') return undefined
-    return { rawInput: record.rawInput }
+    // R7: an ordinary create is `{rawInput}`; a fork adds exactly `{sessionId, turn}`. The source
+    // is part of the create itself, so forking needs no second route and no second store.
+    const keys = Object.keys(record)
+    if (!boundedText(record.rawInput, 16_384) || record.rawInput.trim() === '') return undefined
+    if (keys.length === 1 && keys[0] === 'rawInput') return { rawInput: record.rawInput }
+    if (keys.length === 2 && keys.includes('forkSource')) {
+      const source = record.forkSource
+      if (source === null || typeof source !== 'object' || Array.isArray(source)) return undefined
+      const fork = source as Record<string, unknown>
+      if (Object.keys(fork).length !== 2 || !Object.keys(fork).every((key) => ['sessionId', 'turn'].includes(key))) return undefined
+      if (!boundedText(fork.sessionId, 256) || fork.sessionId.trim() === '') return undefined
+      if (!Number.isSafeInteger(fork.turn) || (fork.turn as number) < 0) return undefined
+      return { rawInput: record.rawInput, forkSource: { sessionId: fork.sessionId, turn: fork.turn as number } }
+    }
+    return undefined
   }
   if (pathname.endsWith('/convert')) {
     // Ticket 025: the convert carries the one-time credential of the prepared card; the body is

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Icon } from './icons.js'
-import { readLocalJsonMap, writeLocalJsonMap } from './session-window-bag.js'
+import { readLocalJsonMap } from './session-window-bag.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
 import { SHORTCUT_GROUPS, VOICE_GROUPS } from './settings-observed.js'
+import type { ShortcutBinding } from '../../../appservice/contracts.js'
 
 function formatKeyCombo(event: React.KeyboardEvent): string | null {
   if (['Meta', 'Control', 'Alt', 'Shift'].includes(event.key)) return null
@@ -129,22 +130,40 @@ function SendShortcutSelect({ value = 'Enter', onChange }: {
 export function ShortcutsPane({ settings }: { readonly settings?: SettingsController } = {}): ReactNode {
   const [query, setQuery] = useState('')
   const [editing, setEditing] = useState<string | null>(null)
+  // R6: the controller's shortcuts family is the source of truth once it exists. The window-name
+  // map stays only as the seam for display-only fakes (settings === undefined).
   const [customShortcuts, setCustomShortcuts] = useState<Record<string, string>>(() =>
     settings === undefined ? {} : readLocalJsonMap<string>('shortcuts'))
+  const [saveNotice, setSaveNotice] = useState<string | null>(null)
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
   useEffect(() => {
     if (settings === undefined) return
     const unsubscribe = settings.subscribe((snapshot) => {
       setReadKind(snapshot.read.kind === 'read' ? 'read' : 'unavailable')
+      if (snapshot.read.kind === 'read') {
+        const saved: Record<string, string> = {}
+        for (const binding of snapshot.read.value.shortcuts.bindings) saved[binding.command] = binding.keys
+        setCustomShortcuts(saved)
+      }
     })
     void settings.refresh()
     return unsubscribe
   }, [settings])
   const saveCustomShortcut = (label: string, shortcut: string): void => {
-    setCustomShortcuts((prev) => {
-      const next = { ...prev, [label]: shortcut }
-      writeLocalJsonMap('shortcuts', next)
-      return next
+    const next = { ...customShortcuts, [label]: shortcut }
+    setCustomShortcuts(next)
+    if (settings === undefined) return
+    if (settings.saveShortcuts === undefined) {
+      // No persistence seam: write nothing and say so, rather than claim a device save.
+      setSaveNotice('这个构建没有接线快捷键保存；改动只在当前窗口内有效。')
+      return
+    }
+    const bindings: ShortcutBinding[] = Object.entries(next)
+      .filter(([, keys]) => keys.trim() !== '')
+      .map(([command, keys]) => ({ command, keys }))
+    void settings.saveShortcuts(bindings).then((result) => {
+      // A duplicate key combination is refused by the wire parser; name the cause, do not drop it.
+      setSaveNotice(result.outcome === 'saved' ? '已保存到本机设置' : '保存未生效：同一按键不能绑定两个命令')
     })
   }
   const headerNote = settings === undefined
@@ -164,6 +183,7 @@ export function ShortcutsPane({ settings }: { readonly settings?: SettingsContro
     <header>
       <h2>快捷键</h2>
       <p>{headerNote}</p>
+      {saveNotice !== null ? <p className="settings-observed-note" role="status">{saveNotice}</p> : null}
     </header>
     <section className="settings-observed-group" aria-label="应用快捷键">
       <h3>应用快捷键</h3>

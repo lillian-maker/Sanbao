@@ -1,11 +1,16 @@
 /** @vitest-environment jsdom */
 /**
- * The remaining settings entries (QDR.P06.settings.*.entry, 21 rows).
+ * The remaining settings entries (QDR.P06.settings.*.entry).
  *
  * Every entry is reached through the real navigation — the same button a user clicks — and each
- * pane must render its observed heading plus an honest state: either a real structure pane, or
- * the supplemental observed-shell with the "不保存任何设置" note. This spec pins per-entry
- * behaviour so the row's evidence is about what the pane does, not about the file existing.
+ * pane must render its observed heading plus an honest state: either a real structure pane, or the
+ * supplemental observed-shell with its own scope sentence. This spec pins per-entry behaviour so
+ * the row's evidence is about what the pane does, not about the file existing.
+ *
+ * Q3-22/Q3-23 (ADR-0442) deleted the placeholder panes and 模式配置; this table is the surviving
+ * set. 模型 is left out on purpose: it legitimately renders an API Key field, so the
+ * no-credential assertion below would be a false negative there. Its own evidence lives in
+ * desktop-settings-model-routes.spec.tsx and desktop-settings-r17b.spec.tsx.
  */
 import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
@@ -62,33 +67,30 @@ function openPane(container: HTMLElement, label: string): HTMLElement {
 /**
  * label -> the heading the pane must render, and the honest statement it must carry.
  *
- * Three panes do not use the generic "不保存任何设置" sentence: 数据导入 and 扩展管理 state
- * their own scope (import does not sync; extensions are managed on the sidebar page), and
- * 已归档's heading is the shorter "已归档". Asserting the generic sentence there would have
- * forced the implementation to change its honest copy to match a test — the wrong direction.
+ * Panes that do not use the generic "不保存任何设置" sentence state their own scope: 扩展管理 is
+ * managed on the sidebar page, 个人资料 shows no credential, 审计与账本 refuses to claim an empty
+ * ledger, and the four 企业管理 panes name the missing organization domain. Asserting the generic
+ * sentence there would have forced the implementation to change its honest copy to match a test.
  */
 const PANES: ReadonlyArray<{ label: string, heading: string, honest: string | null }> = [
+  { label: '个人资料', heading: '个人资料', honest: '不显示凭据' },
   { label: '常规', heading: '常规', honest: '不保存任何设置' },
-  { label: '模式配置', heading: '模式配置', honest: '不保存任何设置' },
   { label: '任务监控', heading: '任务监控', honest: '不保存任何设置' },
   { label: '快捷键', heading: '快捷键', honest: null },
+  { label: '外观与显示', heading: '外观与显示', honest: null },
   { label: '语音', heading: '语音', honest: null },
-  { label: '桌面宠物', heading: '桌面宠物', honest: '不保存任何设置' },
-  { label: '记忆', heading: '记忆', honest: '不保存任何设置' },
-  { label: '数据导入', heading: '数据导入', honest: '不建立自动同步' },
   { label: '扩展管理', heading: '扩展管理', honest: '此处只登记设置入口' },
-  { label: '钩子', heading: '钩子', honest: '不保存任何设置' },
-  { label: '电脑操控', heading: '电脑操控', honest: '不保存任何设置' },
   { label: '移动端', heading: '移动端', honest: null },
-  { label: 'Git', heading: 'Git', honest: '不保存任何设置' },
-  { label: 'Worktrees', heading: 'Worktrees', honest: '不保存任何设置' },
+  { label: '安全', heading: '安全', honest: null },
   { label: '工作区索引', heading: '工作区索引', honest: '不保存任何设置' },
   { label: '连接', heading: '连接', honest: '不保存任何设置' },
-  { label: '安全', heading: '安全', honest: null },
   { label: '已归档', heading: '已归档', honest: '不保存任何设置' },
-  { label: '实验功能', heading: '实验功能', honest: '不保存任何设置' },
-  { label: '网络', heading: '网络', honest: '不保存任何设置' },
-  { label: 'QQQ 游乐场', heading: 'QQQ 游乐场', honest: '不保存任何设置' },
+  { label: '帮助与诊断', heading: '帮助与诊断', honest: null },
+  { label: '审计与账本', heading: '审计与账本', honest: '不据此断言账本为空' },
+  { label: '成员与部门', heading: '成员与部门', honest: '本机没有组织域数据' },
+  { label: '企业额度', heading: '额度', honest: '本机没有组织域数据' },
+  { label: '策略与审计', heading: '策略与审计', honest: '本机没有组织域数据' },
+  { label: '办理离职', heading: '办理离职', honest: '本机没有组织域数据' },
 ]
 
 describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', () => {
@@ -111,11 +113,24 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     })
   }
 
-  // ADR-0438 B2 added 通知 and 帮助与诊断 (24 -> 26); B5 added the four 企业管理 panes (26 -> 30).
-  it('lists exactly the thirty entries the navigation declares', () => {
+  // Q3-22/Q3-23 (ADR-0442) deleted 12 panes; 19 entries remain. The ledger renders in its own
+  // group, so the 18 grouped entries plus that one button must equal the PANES list exactly.
+  it('lists exactly the nineteen entries the navigation declares', () => {
     const container = mount()
     const nav = container.querySelector('[aria-label="设置导航"]') as HTMLElement
-    expect(nav.querySelectorAll('li button')).toHaveLength(30)
+    expect(nav.querySelectorAll('li button')).toHaveLength(18)
+    expect(nav.querySelectorAll('button')).toHaveLength(19)
+  })
+
+  // The deletions are pinned by name: a pane that quietly came back would have no route behind it.
+  it('no longer lists the deleted placeholder panes', () => {
+    const container = mount()
+    for (const label of [
+      'QQQ 游乐场', '模式配置', '通知', '桌面宠物', '记忆', '数据导入', '钩子', '电脑操控',
+      'Git', 'Worktrees', '实验功能', '网络',
+    ]) {
+      expect(container.querySelector(`[aria-label="设置项 ${label}"]`), label).toBeNull()
+    }
   })
 
   it('marks exactly one entry as current at a time', () => {

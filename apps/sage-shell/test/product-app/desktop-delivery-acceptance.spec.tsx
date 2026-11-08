@@ -3,25 +3,41 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DeliveryAcceptanceCard } from '../../src/product/app/desktop/delivery-acceptance-card.js'
+import { DesktopSessionView } from '../../src/product/app/desktop/session-view.js'
 import type { DesktopArtifacts } from '../../src/product/app/desktop/client.js'
 
-/** B4 (ADR-0438): the delivery-acceptance card.
+/** R5 (ADR-0438 frame 08): the delivery-acceptance card is the only place an acceptance is written.
  *
- *  Acceptance semantics are not defined yet (`acceptanceCandidateCount` is documented as
- *  "count only"), so the card must show the observed candidates and say the verdict is unwired —
- *  never render 通过/退回 buttons that would fabricate a completed acceptance. */
+ *  Two rules it must keep: a verdict never comes from a turn ending (mounting / streaming does not
+ *  call the route), and a saved decision is the route's answer — `unavailable` and `refused`
+ *  render their own names instead of a success. */
 
 const cleanups: Array<() => void> = []
-afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()) })
+afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals() })
 beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
 
-function mount(node: ReturnType<typeof createElement>) {
+function renderElement(node: ReturnType<typeof createElement>) {
   const container = document.createElement('div')
   document.body.append(container)
   const root = createRoot(container)
   act(() => { root.render(node) })
   cleanups.push(() => { act(() => root.unmount()); container.remove() })
   return container
+}
+
+function mount(props: { readonly artifacts?: DesktopArtifacts, readonly matterRef?: string }) {
+  return renderElement(createElement(DeliveryAcceptanceCard, props))
+}
+
+const button = (container: HTMLElement, label: string) => {
+  const node = container.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)
+  expect(node, `control ${label}`).not.toBeNull()
+  return node!
+}
+const click = async (node: HTMLElement) => { await act(async () => { node.click() }) }
+const type = async (input: HTMLTextAreaElement, value: string) => {
+  Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, value)
+  await act(async () => { input.dispatchEvent(new Event('input', { bubbles: true })) })
 }
 
 const cards = (count: number): DesktopArtifacts => ({
@@ -36,29 +52,122 @@ const cards = (count: number): DesktopArtifacts => ({
   preview: { state: 'closed' },
 })
 
+const decision = (outcome: 'accepted' | 'returned', reason: string) => ({
+  decisionId: `acceptance-${outcome}`,
+  matterRef: 'matter:one',
+  outcome,
+  reason,
+  artifactVersion: 'artifact:0',
+  decidedAt: '2026-11-08T00:00:00Z',
+})
+const lock = { matterRef: 'matter:one', artifactVersion: 'artifact:0', lockedAt: '2026-11-08T00:00:00Z' }
+
+const requestBody = (fetcher: ReturnType<typeof vi.fn>) => {
+  const [url, init] = fetcher.mock.calls[0] as [string, RequestInit]
+  expect(url).toBe('/.sage/acceptance/decide')
+  return JSON.parse(String(init.body)) as Record<string, unknown>
+}
+
 describe('delivery acceptance card (frame 08)', () => {
-  it('renders nothing when there is no observed candidate', () => {
-    const container = mount(createElement(DeliveryAcceptanceCard, { artifacts: cards(0) }))
-    expect(container.querySelector('[aria-label="交付验收"]')).toBeNull()
+  it('renders nothing when there is no observed candidate or the read is unavailable', () => {
+    const empty = mount({ artifacts: cards(0), matterRef: 'matter:one' })
+    expect(empty.querySelector('[aria-label="交付验收"]')).toBeNull()
+    const unreadable = mount({ artifacts: { state: 'unavailable', cards: [], preview: { state: 'closed' } }, matterRef: 'matter:one' })
+    expect(unreadable.querySelector('[aria-label="交付验收"]')).toBeNull()
   })
 
-  it('renders nothing when the artifact read is unavailable', () => {
-    const container = mount(createElement(DeliveryAcceptanceCard, { artifacts: { state: 'unavailable', cards: [], preview: { state: 'closed' } } }))
-    expect(container.querySelector('[aria-label="交付验收"]')).toBeNull()
-  })
-
-  it('lists the real candidates when the read succeeded', () => {
-    const container = mount(createElement(DeliveryAcceptanceCard, { artifacts: cards(2) }))
+  it('offers 验收通过 and 退回修改 per candidate without writing anything on mount', () => {
+    const fetcher = vi.fn()
+    vi.stubGlobal('fetch', fetcher)
+    const container = mount({ artifacts: cards(2), matterRef: 'matter:one' })
     const section = container.querySelector('[aria-label="交付验收"]')!
     expect(section.textContent).toContain('2 个候选产物')
     expect(section.querySelectorAll('[aria-label="候选产物"] li')).toHaveLength(2)
+    expect(section.querySelectorAll('button')).toHaveLength(4)
+    // A rendered transcript is not an acceptance: only an explicit click may call the route.
+    expect(fetcher).not.toHaveBeenCalled()
   })
 
-  it('never offers a verdict action that would fabricate acceptance', () => {
-    const container = mount(createElement(DeliveryAcceptanceCard, { artifacts: cards(1) }))
-    const section = container.querySelector('[aria-label="交付验收"]')!
-    expect(section.querySelectorAll('button')).toHaveLength(0)
-    expect(section.textContent).toContain('验收动作尚未接通')
-    expect(section.textContent).toContain('回复结束不等于验收通过')
+  it('requires a written reason before a return can be submitted', async () => {
+    const fetcher = vi.fn(async () => Response.json({ state: 'saved', decision: decision('returned', '缺少证据'), lock: null }))
+    vi.stubGlobal('fetch', fetcher)
+    const container = mount({ artifacts: cards(1), matterRef: 'matter:one' })
+    await click(button(container, '退回修改 产物-0.md'))
+    const reason = container.querySelector('textarea')!
+    expect(reason.getAttribute('aria-label')).toBe('退回原因 产物-0.md')
+    expect(container.textContent).toContain('退回必须填写原因')
+    const confirm = button(container, '确认退回 产物-0.md')
+    expect(confirm.disabled).toBe(true)
+    await type(reason, '缺少证据')
+    expect(confirm.disabled).toBe(false)
+    await click(confirm)
+    expect(requestBody(fetcher)).toEqual({
+      matterRef: 'matter:one', outcome: 'returned', reason: '缺少证据', artifactVersion: 'artifact:0',
+    })
+    expect(container.textContent).toContain('已退回修改，原因已记录')
+  })
+
+  it('locks the named version after 验收通过 and disables further verdicts', async () => {
+    const fetcher = vi.fn(async () => Response.json({ state: 'saved', decision: decision('accepted', ''), lock }))
+    vi.stubGlobal('fetch', fetcher)
+    const container = mount({ artifacts: cards(2), matterRef: 'matter:one' })
+    await click(button(container, '验收通过 产物-0.md'))
+    expect(requestBody(fetcher)).toEqual({
+      matterRef: 'matter:one', outcome: 'accepted', reason: '', artifactVersion: 'artifact:0', lock: true,
+    })
+    expect(container.textContent).toContain('已验收，版本已锁定')
+    expect(button(container, '验收通过 产物-1.md').disabled).toBe(true)
+    expect(button(container, '退回修改 产物-1.md').disabled).toBe(true)
+    expect(fetcher).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows the named refusal instead of a success when the ledger refuses', async () => {
+    const fetcher = vi.fn(async () => Response.json({ state: 'refused', code: 'acceptance-locked' }))
+    vi.stubGlobal('fetch', fetcher)
+    const container = mount({ artifacts: cards(1), matterRef: 'matter:one' })
+    await click(button(container, '验收通过 产物-0.md'))
+    expect(container.textContent).toContain('该事项的版本已锁定，不能再做验收决定。')
+    expect(container.textContent).not.toContain('已验收')
+  })
+
+  it('shows the named unavailable instead of a success when the route is not ready', async () => {
+    const fetcher = vi.fn(async () => Response.json({ state: 'unavailable', reason: 'acceptance-store-unavailable' }))
+    vi.stubGlobal('fetch', fetcher)
+    const container = mount({ artifacts: cards(1), matterRef: 'matter:one' })
+    await click(button(container, '验收通过 产物-0.md'))
+    expect(container.textContent).toContain('验收服务不可用（acceptance-store-unavailable）；未写入任何决定。')
+    expect(container.textContent).not.toContain('已验收')
+  })
+
+  it('mounts after the last assistant message instead of the 待处理 strip', () => {
+    const container = renderElement(createElement(DesktopSessionView, {
+      title: '交付回合',
+      execution: 'idle' as const,
+      lastTurnEnd: 'completed',
+      paused: false,
+      streamBroken: false,
+      messages: [
+        { role: 'user' as const, text: '做一份清单' },
+        { role: 'assistant' as const, text: '已完成。' },
+      ],
+      artifacts: cards(1),
+      matterRef: 'matter:one',
+    }))
+    expect(container.querySelector('.session-pending [aria-label="交付验收"]')).toBeNull()
+    const assistant = [...container.querySelectorAll('.assistant-message')].at(-1)!
+    const card = container.querySelector('.message-scroll [aria-label="交付验收"]')!
+    expect(card).not.toBeNull()
+    expect(assistant.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).not.toBe(0)
+  })
+
+  it('disables both actions and writes nothing when the session is not bound to a matter', async () => {
+    const fetcher = vi.fn()
+    vi.stubGlobal('fetch', fetcher)
+    const container = mount({ artifacts: cards(1) })
+    expect(container.textContent).toContain('当前会话未绑定事项')
+    expect(button(container, '验收通过 产物-0.md').disabled).toBe(true)
+    expect(button(container, '退回修改 产物-0.md').disabled).toBe(true)
+    await click(button(container, '验收通过 产物-0.md'))
+    expect(fetcher).not.toHaveBeenCalled()
   })
 })

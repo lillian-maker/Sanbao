@@ -69,6 +69,8 @@ interface CreationInput {
   readonly responsibleParty: string
   readonly projectRef: string | undefined
   readonly fragments: readonly string[]
+  /** R7: the message this matter was forked from, carried in the draft's conversion payload. */
+  readonly forkSource: { readonly sessionId: string; readonly turn: number } | undefined
 }
 
 function boundedText(value: unknown, max = MAX_FIELD_CHARS): string | undefined {
@@ -105,7 +107,24 @@ function readCreationInput(intent: SageDispatchIntent, correlation: string): Cre
     if (!parsed.every((item): item is string => boundedText(item) !== undefined)) return undefined
     fragments = parsed
   }
-  return { draftId, goal, deliverable, responsibleParty, projectRef, fragments }
+  // R7: the fork source rides the payload as one JSON scalar. A malformed value is a caller bug,
+  // so it refuses here instead of silently creating a matter whose origin was dropped.
+  let forkSource: CreationInput['forkSource']
+  if (payload.forkSource !== undefined) {
+    if (typeof payload.forkSource !== 'string' || payload.forkSource.length > 1024) return undefined
+    let parsedFork: unknown
+    try {
+      parsedFork = JSON.parse(payload.forkSource) as unknown
+    } catch {
+      return undefined
+    }
+    if (parsedFork === null || typeof parsedFork !== 'object' || Array.isArray(parsedFork)) return undefined
+    const fork = parsedFork as Record<string, unknown>
+    if (typeof fork.sessionId !== 'string' || fork.sessionId === '' || fork.sessionId.length > 256) return undefined
+    if (!Number.isSafeInteger(fork.turn) || (fork.turn as number) < 0) return undefined
+    forkSource = { sessionId: fork.sessionId, turn: fork.turn as number }
+  }
+  return { draftId, goal, deliverable, responsibleParty, projectRef, fragments, forkSource }
 }
 
 /** What the created revision declares: the deliverable (and project, and the user's selected
@@ -116,6 +135,8 @@ function creationScope(input: CreationInput): string {
   const parts = [`交付物：${input.deliverable}`]
   if (input.projectRef !== undefined) parts.push(`项目：${input.projectRef}`)
   if (input.fragments.length > 0) parts.push(`附带上文：\n${input.fragments.join('\n')}`)
+  // R7: the created matter names the message it was forked from; an ordinary draft adds nothing.
+  if (input.forkSource !== undefined) parts.push(`来源：会话 ${input.forkSource.sessionId} 第 ${String(input.forkSource.turn)} 轮分叉`)
   return parts.join('\n')
 }
 

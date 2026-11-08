@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 69,
+    "expected": 71,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -176,6 +176,36 @@
       }
     },
     {
+      "sourceConstant": "SAGE_ACCEPTANCE_DECIDE_PATH",
+      "path": "/.sage/acceptance/decide",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "decide"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local acceptance ledger; the body's matterRef and artifactVersion are candidates validated by the route grammar, no session, workspace or business-object authority",
+      "providers": [
+        "acceptanceDecide"
+      ],
+      "persistence": "appends one decision (and, on a locked acceptance, one locked artifact version) to the sealed ledger acceptance/decisions.v1 under the data root (0600, atomic rename)",
+      "runtimeLevel": "L4 device-local acceptance write behind the local-system write admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
       "sourceConstant": "SAGE_KNOWLEDGE_BASES_PATH",
       "path": "/.sage/knowledge/bases",
       "method": "POST",
@@ -191,6 +221,36 @@
       ],
       "persistence": "appends one base to the Sage-owned index knowledge/bases/index.json under the data root; the id is minted by the store, never accepted from the caller",
       "runtimeLevel": "L4 device-local knowledge store behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_KNOWLEDGE_DETAIL_PATH",
+      "path": "/.sage/knowledge/detail",
+      "method": "GET",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "read"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local knowledge-base detail read; the baseId query is a candidate resolved against the store's own index, no matter, session, workspace or business object",
+      "providers": [
+        "knowledgeRead"
+      ],
+      "persistence": "reads the Sage-owned index knowledge/bases/index.json and the named base's notebook.json under the data root; this route record performs no write",
+      "runtimeLevel": "L4 device-local knowledge detail behind local-system read admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false

@@ -21,7 +21,6 @@ import type { InstanceCredentialController } from './instance-credential.js'
 import type { ModelRoutesController } from './model-routes.js'
 import {
   GENERAL_GROUPS,
-  MODE_GROUPS,
   SETTINGS_MISSING_PAGES,
   TASK_MONITOR_GROUPS,
   type SettingsObservedGroup,
@@ -246,16 +245,14 @@ function AppearancePane({ controller: suppliedController, leaves }: {
   </section>
 }
 
+/** Q3-22: the five labels `GENERAL_TOGGLE_DEFAULTS` carries. A label outside that table gets no
+ *  switch (`generalToggleValue` → null), so mapping it here would only add a dead entry. */
 const GENERAL_ROW_KEY_MAP: Readonly<Record<string, keyof GeneralSettingsValues>> = {
-  '问答面板静默跳过': 'qaAutoSkip',
   '提示建议': 'promptSuggestions',
   '新消息保持在阅读起点': 'keepReadingAnchor',
   '显示工具调用次数': 'showToolCallCount',
   '默认展开工具调用': 'expandToolCalls',
   '折叠回复过程': 'foldReplyProcess',
-  '权限请求通知': 'notifyPermissionRequest',
-  '等待回答通知': 'notifyWaitingAnswer',
-  '显示菜单栏图标': 'showMenuBarIcon',
 }
 
 import {
@@ -465,46 +462,37 @@ function ProfilePane({ account }: {
 }
 
 type SettingsPane =
-  | 'appearance' | 'profile' | 'general' | 'mode' | 'task-monitor' | 'shortcuts' | 'voice' | 'models'
-  | 'pet' | 'memory' | 'import'
-  | 'extensions' | 'hooks' | 'computer-control' | 'mobile'
-  | 'git' | 'worktrees' | 'workspace-index' | 'connections' | 'security'
+  | 'appearance' | 'profile' | 'general' | 'task-monitor' | 'shortcuts' | 'voice' | 'models'
+  | 'extensions' | 'mobile'
+  | 'workspace-index' | 'connections' | 'security'
   | 'archived-tasks'
-  | 'experiments' | 'network' | 'playground' | 'audit-ledger'
-  | 'notifications' | 'diagnostics'
+  | 'audit-ledger'
+  | 'diagnostics'
   | 'enterprise-members' | 'enterprise-quota' | 'enterprise-policy' | 'enterprise-offboarding'
 
 export type { SettingsPane }
 
 type SettingsNavGroup = '个人' | '集成' | '编码' | '企业管理' | '归档管理' | '其他'
 
+/** Q3-01/Q3-22/Q3-23 (ADR-0442): every entry here renders a pane with a wired control or a real
+ *  fact behind it. The placeholder panes were deleted with their `SETTINGS_MISSING_PAGES` specs;
+ *  the deletion ledger is docs/plans/2026-11-08-sage-mece-cleanup-batch-2-tickets.md. */
 const PANES: readonly { readonly pane: SettingsPane, readonly label: string, readonly group: SettingsNavGroup }[] = [
   { pane: 'profile', label: '个人资料', group: '个人' },
   { pane: 'general', label: '常规', group: '个人' },
-  { pane: 'notifications', label: '通知', group: '个人' },
-  { pane: 'mode', label: '模式配置', group: '个人' },
   { pane: 'task-monitor', label: '任务监控', group: '个人' },
   { pane: 'shortcuts', label: '快捷键', group: '个人' },
   { pane: 'appearance', label: '外观与显示', group: '个人' },
   { pane: 'voice', label: '语音', group: '个人' },
   { pane: 'models', label: '模型', group: '个人' },
-  { pane: 'pet', label: '桌面宠物', group: '个人' },
-  { pane: 'memory', label: '记忆', group: '个人' },
-  { pane: 'import', label: '数据导入', group: '个人' },
   { pane: 'extensions', label: '扩展管理', group: '集成' },
-  { pane: 'hooks', label: '钩子', group: '集成' },
-  { pane: 'computer-control', label: '电脑操控', group: '集成' },
   { pane: 'mobile', label: '移动端', group: '集成' },
-  { pane: 'git', label: 'Git', group: '编码' },
-  { pane: 'worktrees', label: 'Worktrees', group: '编码' },
   { pane: 'workspace-index', label: '工作区索引', group: '编码' },
   { pane: 'connections', label: '连接', group: '编码' },
   { pane: 'security', label: '安全', group: '编码' },
   { pane: 'archived-tasks', label: '已归档', group: '归档管理' },
-  { pane: 'experiments', label: '实验功能', group: '其他' },
-  { pane: 'network', label: '网络', group: '其他' },
-  { pane: 'playground', label: 'QQQ 游乐场', group: '其他' },
   { pane: 'diagnostics', label: '帮助与诊断', group: '其他' },
+  { pane: 'audit-ledger', label: '审计与账本', group: '其他' },
   { pane: 'enterprise-members', label: '成员与部门', group: '企业管理' },
   { pane: 'enterprise-quota', label: '企业额度', group: '企业管理' },
   { pane: 'enterprise-policy', label: '策略与审计', group: '企业管理' },
@@ -514,8 +502,8 @@ const PANES: readonly { readonly pane: SettingsPane, readonly label: string, rea
 const NAV_GROUPS: readonly SettingsNavGroup[] = ['个人', '集成', '编码', '企业管理', '归档管理', '其他']
 
 /** R17-A (wave 1, QDR.P06): the settings surface — the observed navigation (返回应用 / 搜索设置 /
- *  24 个分组导航项) over the reproduced pages. The default pane stays 外观与显示 so every existing
- *  appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
+ *  the grouped entries) over the reproduced pages. The default pane stays 外观与显示 so every
+ *  existing appearance acceptance (walkthrough / DMG-06 / specs) keeps its landing state. */
 export function DesktopSettingsView({ controller, credential, modelRoutes, leaves, account, settings, onBack, onNavigatePage, initialPane, domainStores, diagnostics }: DesktopSettingsViewProps): ReactNode {
   const [pane, setPane] = useState<SettingsPane>('appearance')
   // Deep-link: a caller (ModelSelector → 前往模型设置) may name the opening pane; ordinary
@@ -524,7 +512,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
   const [query, setQuery] = useState('')
   const qTrim = query.trim().toLowerCase()
   const PANE_KEYWORDS: Partial<Record<SettingsPane, string>> = {
-    general: '开机自启 语言 通知 更新',
+    general: '提示建议 阅读起点 工具调用 折叠回复',
     voice: '唤醒词 麦克风 实时语音 播报',
     models: 'api key 中转站 magpie deepseek 路由 endpoint',
     appearance: '主题 深色 浅色 密度 紧凑 字体 宽度',
@@ -532,6 +520,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
     security: '权限 策略 审计 账本',
   }
   const visible = PANES.filter((entry) => entry.label.toLowerCase().includes(qTrim) || (PANE_KEYWORDS[entry.pane]?.includes(qTrim) ?? false))
+  const ledgerEntries = visible.filter((entry) => entry.pane === 'audit-ledger')
   const extraPage = SETTINGS_MISSING_PAGES.find((item) => item.pane === pane)
   return <div className="settings-shell">
     <nav className="settings-nav" aria-label="设置导航">
@@ -547,7 +536,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
         ? <p className="settings-nav-empty">没有匹配的设置项。<button type="button" className="text-button"
           aria-label="清空搜索" onClick={() => setQuery('')}>清空搜索</button></p>
         : NAV_GROUPS.map((group) => {
-          const items = visible.filter((entry) => entry.group === group)
+          const items = visible.filter((entry) => entry.group === group && entry.pane !== 'audit-ledger')
           if (items.length === 0) return null
           return <div className="settings-nav-group" key={group}>
             <p className="settings-nav-group-label">{group}</p>
@@ -559,9 +548,14 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
             </ul>
           </div>
         })}
-      <div className="settings-nav-group" aria-label="本机领域账本">
-        <button type="button" className="text-button" aria-current={pane === 'audit-ledger' ? 'page' : undefined} aria-label="设置项 审计与账本" onClick={() => setPane('audit-ledger')}>审计与账本</button>
-      </div>
+      {/* The ledger keeps its own group heading; the entry itself still comes from PANES so the
+          navigation and PANES cannot drift. The aria-label stays literal because the paper-tiger
+          wave-109 spec pins that exact string in this file's source. */}
+      {ledgerEntries.map((entry) =>
+        <div className="settings-nav-group" aria-label="本机领域账本" key={entry.pane}>
+          <button type="button" className="text-button" aria-current={pane === entry.pane ? 'page' : undefined}
+            aria-label="设置项 审计与账本" onClick={() => setPane(entry.pane)}>{entry.label}</button>
+        </div>)}
     </nav>
     <div className="settings-pane">
       {pane === 'appearance'
@@ -573,65 +567,42 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
               {...(settings === undefined ? {} : { settings })}
               {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
               note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
-            : pane === 'mode'
-              ? <ObservedGroupsPane heading="模式配置" groups={MODE_GROUPS}
+            : pane === 'task-monitor'
+              ? <ObservedGroupsPane heading="任务监控" groups={TASK_MONITOR_GROUPS}
                 {...(settings === undefined ? {} : { settings })}
                 {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
+                extraRows={[{ group: '进度与上下文', label: '任务回顾' }]}
                 note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
-              : pane === 'task-monitor'
-                ? <ObservedGroupsPane heading="任务监控" groups={TASK_MONITOR_GROUPS}
-                  {...(settings === undefined ? {} : { settings })}
-                  {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
-                  extraRows={[{ group: '进度与上下文', label: '任务回顾' }]}
-                  note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
-                : pane === 'shortcuts'
-                  ? <ShortcutsPane {...(settings === undefined ? {} : { settings })} />
-                  : pane === 'models'
-                    ? <ModelsPane
-                        {...(credential === undefined ? {} : { credential })}
-                        {...(modelRoutes === undefined ? {} : { modelRoutes })} />
-                    : pane === 'voice'
-                      ? <VoicePane {...(settings === undefined ? {} : { settings })} />
-                      : pane === 'mobile'
-                        ? <MobilePage onBack={() => setPane('appearance')} {...(settings === undefined ? {} : { settings })} />
+              : pane === 'shortcuts'
+                ? <ShortcutsPane {...(settings === undefined ? {} : { settings })} />
+                : pane === 'models'
+                  ? <ModelsPane
+                      {...(credential === undefined ? {} : { credential })}
+                      {...(modelRoutes === undefined ? {} : { modelRoutes })} />
+                  : pane === 'voice'
+                    ? <VoicePane {...(settings === undefined ? {} : { settings })} />
+                    : pane === 'mobile'
+                      ? <MobilePage onBack={() => setPane('appearance')} {...(settings === undefined ? {} : { settings })} />
                       : pane === 'audit-ledger'
                         ? <LedgerPane {...(domainStores === undefined ? {} : { domainStores })} {...(diagnostics === undefined ? {} : { diagnostics })} />
-                      : pane === 'notifications'
-                        ? <NotificationsPane />
-                      : pane === 'enterprise-members'
-                        ? <EnterprisePane id="members" />
-                      : pane === 'enterprise-quota'
-                        ? <EnterprisePane id="quota" />
-                      : pane === 'enterprise-policy'
-                        ? <EnterprisePane id="policy" />
-                      : pane === 'enterprise-offboarding'
-                        ? <EnterprisePane id="offboarding" />
-                      : pane === 'diagnostics'
-                        ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} {...(onNavigatePage === undefined ? {} : { onNavigatePage })} />
-                        : extraPage !== undefined
-                          ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
-                            {...(settings === undefined ? {} : { settings })}
-                            {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
-                            note={extraPage.note} />
-                          : <VoicePane {...(settings === undefined ? {} : { settings })} />}
+                        : pane === 'enterprise-members'
+                          ? <EnterprisePane id="members" />
+                          : pane === 'enterprise-quota'
+                            ? <EnterprisePane id="quota" />
+                            : pane === 'enterprise-policy'
+                              ? <EnterprisePane id="policy" />
+                              : pane === 'enterprise-offboarding'
+                                ? <EnterprisePane id="offboarding" />
+                                : pane === 'diagnostics'
+                                  ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} {...(onNavigatePage === undefined ? {} : { onNavigatePage })} />
+                                  : extraPage !== undefined
+                                    ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
+                                      {...(settings === undefined ? {} : { settings })}
+                                      {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
+                                      note={extraPage.note} />
+                                    : <VoicePane {...(settings === undefined ? {} : { settings })} />}
     </div>
   </div>
-}
-
-/** Frame 69. The three reminder switches exist today only as static copy (settings-observed); this
- *  pane names that instead of showing toggles that write nowhere. */
-function NotificationsPane(): ReactNode {
-  return <section className="settings-pane" aria-label="通知设置">
-    <h1>通知</h1>
-    <p className="workspace-note" role="status">
-      轮次完成、权限请求、等待回答三类提醒尚未接通：本机没有通知投递通道，开关不会写任何配置。
-    </p>
-    <ul className="workspace-list" aria-label="通知项">
-      <li className="matter-row partition-row"><div className="partition-row-main"><strong>轮次完成通知</strong><small>Agent 完成一轮后提醒</small></div><span className="control-item-badge">未接通</span></li>
-      <li className="matter-row partition-row"><div className="partition-row-main"><strong>权限请求通知</strong><small>需要授权才能继续时提醒</small></div><span className="control-item-badge">未接通</span></li>
-      <li className="matter-row partition-row"><div className="partition-row-main"><strong>等待回答通知</strong><small>Agent 等待你回答时提醒</small></div><span className="control-item-badge">未接通</span></li>
-    </ul>
-  </section>
 }
 
 /** Frame 79. Diagnostics already has a real read behind it (`readoutDiagnostics`); this pane

@@ -3,6 +3,7 @@ import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isAnc
 export { TurnProcessFooter }
 import { ApprovalsSection, ClarificationsSection, ControlItemList, ModelQueueCard, ToolResultsSection } from './session-control-sections.js'
 import { DeliveryAcceptanceCard } from './delivery-acceptance-card.js'
+import { SessionForkMenuItem } from './session-fork-menu-item.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { MarkdownText } from '../markdown.js'
@@ -62,6 +63,7 @@ export interface DesktopSessionViewProps {
   /** ADR-0316 / ADR-0428: the side-chat roster and its active matter ref for create/send/read/return. */
   readonly sideChats?: DesktopSideChats | null
   readonly matterRef?: string
+  readonly sessionId?: string | null // R7: fork source — a matter ref must never stand in for it
   readonly onSideChatChanged?: () => void
   readonly onApprovalAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected') => Promise<SessionControlResult>
   readonly onApprovalWithdraw?: (requestId: string) => Promise<SessionControlResult>
@@ -178,7 +180,6 @@ function turnFailureSummary(error: { readonly code: string, readonly message: st
 function turnFailureRaw(error: { readonly code: string, readonly message: string } | undefined): string {
   return rawTurnFailureLine(error) ?? ''
 }
-
 
 function UserMessageItem({
   text,
@@ -322,7 +323,7 @@ export function DesktopSessionView({
   title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, sessionEdits, replyError, streaming = null,
   turnProcess, artifacts, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
-  terminal = null, toolResults = null, sideChats = null, matterRef, onSideChatChanged,
+  terminal = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged,
   onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
   runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
   onReadAnchors, onLocateAnchor, onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onConfigureModels, onOpenOrchestration,
@@ -555,7 +556,6 @@ export function DesktopSessionView({
           {modelQueue !== null
             ? <ModelQueueCard queue={modelQueue} {...(onVerifyQueue === undefined ? {} : { onVerify: onVerifyQueue })} />
             : null}
-          <DeliveryAcceptanceCard {...(artifacts === undefined ? {} : { artifacts })} />
         </div>
       </div>
       <div className="conversation" role="region" aria-label="会话消息" tabIndex={0} ref={scroller}>
@@ -620,12 +620,12 @@ export function DesktopSessionView({
                       <button type="button" className="icon-button" aria-label="从回复新建侧聊"
                         onClick={() => {
                           if (matterRef === undefined || matterRef.trim() === '') {
-                            setReplyNote('从回复新建侧聊尚未接通；分叉为新任务也尚未接通。')
+                            setReplyNote('从回复新建侧聊尚未接通。')
                             return
                           }
                           void createDesktopSideChat(matterRef).then((outcome) => {
                             if (outcome.kind === 'created') {
-                              setReplyNote(`已从当前回复新建侧聊 ${outcome.item.sideChatId}（派生自 ${outcome.item.sessionId}）；分叉为新任务尚未接通。`)
+                              setReplyNote(`已从当前回复新建侧聊 ${outcome.item.sideChatId}（派生自 ${outcome.item.sessionId}）。`)
                               onSideChatChanged?.()
                             } else if (outcome.kind === 'unknown') {
                               setReplyNote('从回复新建侧聊结果未知（网络或超时）。')
@@ -668,6 +668,7 @@ export function DesktopSessionView({
                               if (onSuggest !== undefined) onSuggest(dreamCmd, true)
                               setReplyNote('已将该条回复带入 /dream 记忆蒸馏草稿。')
                             }}>提炼为知识卡片</button>
+                            <SessionForkMenuItem sessionId={sessionId} turn={index} text={message.text} onNote={setReplyNote} onClose={() => setReplyMenuOpen(false)} />
                           </div>
                           : null}
                       </div>
@@ -698,6 +699,7 @@ export function DesktopSessionView({
                   </>
                   : null}
               </div>)}
+          {messages.length > 0 && lastAssistantIndex === messages.length - 1 ? <DeliveryAcceptanceCard {...(artifacts === undefined ? {} : { artifacts })} {...(matterRef === undefined ? {} : { matterRef })} /> : null}
           {runningWrite !== undefined ? <LiveProcessRow item={runningWrite} key={runningWrite.file ?? runningWrite.name} /> : null}
           {streaming !== null && streaming !== ''
             ? <div className="assistant-message streaming-message" aria-label="正在生成">

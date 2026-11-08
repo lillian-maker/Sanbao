@@ -26,6 +26,7 @@ import { ExpertsPage, buildExpertAssignmentPrompt } from './experts.js'
 import type { ExpertRecord } from './expert-registry.generated.js'
 import { MobilePage } from './mobile-page.js'
 import { AutomationPage, KnowledgePage, SitesPage } from './observed-pages.js'
+import { AllTasksPage } from './all-tasks-page.js'
 import { CollaborationPage } from './collaboration-page.js'
 import { MatterPartitionPage } from './matter-partition-page.js'
 import { ExpertNetworkPage, ExpertTeamsPage } from './expert-teams-page.js'
@@ -474,6 +475,7 @@ export function DesktopPage({
               toolResults={session.toolResults}
               sideChats={session.sideChats}
               matterRef={session.context.matterRef}
+              sessionId={session.context.sessionId}
               onSideChatChanged={() => refreshNow()}
               {...(boundWorkspace.bound ? { workspace: { title: boundWorkspace.title, path: boundWorkspace.path } } : {})}
               onApprovalAnswer={(requestId, outcome) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome))}
@@ -594,14 +596,13 @@ export function DesktopPage({
               }}
             />
           : page === '全部任务'
-            ? <CollaborationPage
-              onChanged={refreshNow}
-              onCarryToSession={(collabText) => {
-                changeDraft(draft.trim() === '' ? collabText : `${draft}\n${collabText}`)
-                setNotice('已将任务内容填入会话草稿，确认后可发送。')
-                setPage('新任务')
-              }}
-              {...(state.kind === 'read' && state.readoutCollaboration !== undefined ? { readoutCollaboration: state.readoutCollaboration } : {})} />
+            ? <AllTasksPage
+              list={state.kind === 'read' ? state.matterList : undefined}
+              navigate={navigate}
+              {...(state.kind === 'read' && state.matterList?.state === 'read'
+                && state.activeContext?.contextGeneration != null
+                ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
+                : {})} />
           : page === '通知中心'
             ? <NotificationCenterPage list={state.kind === 'read' ? state.matterList : undefined} navigate={navigate}
               {...(state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration !== undefined

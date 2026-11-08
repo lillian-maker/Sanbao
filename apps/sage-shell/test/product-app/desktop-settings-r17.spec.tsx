@@ -62,7 +62,7 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     expect(container.querySelector('.settings-appearance h2')?.textContent).toBe('外观与显示')
     const nav = container.querySelector('[aria-label="设置导航"]')!
-    for (const label of ['设置项 个人资料', '设置项 常规', '设置项 模式配置', '设置项 任务监控', '设置项 外观与显示']) {
+    for (const label of ['设置项 个人资料', '设置项 常规', '设置项 任务监控', '设置项 快捷键', '设置项 外观与显示']) {
       expect(button(container, label), label).toBeDefined()
     }
     expect(button(container, '设置项 外观与显示').getAttribute('aria-current')).toBe('page')
@@ -74,25 +74,26 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     click(button(container, '设置项 常规'))
     const pane = container.querySelector('[aria-label="常规"]')!
     expect(pane.querySelector('h2')?.textContent).toBe('常规')
-    for (const group of ['任务与工具', '通知', '隐私', '托盘与菜单栏']) {
-      expect(pane.querySelector(`[aria-label="${group}"]`), group).not.toBeNull()
+    // Q3-22 (ADR-0442): the unwired rows and their three empty groups are gone; the one group
+    // that remains holds exactly the five toggles the session bag can actually flip.
+    expect(pane.querySelector('[aria-label="任务与工具"]')).not.toBeNull()
+    for (const removed of ['通知', '隐私', '托盘与菜单栏']) {
+      expect(pane.querySelector(`[aria-label="${removed}"]`), removed).toBeNull()
     }
-    expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(19)
-    expect(pane.textContent).toContain('运行中发送方式')
-    expect(pane.textContent).toContain('设置主输入框和桌面宠物在 Agent 执行期间发送的新输入默认排队或立即插话。')
+    expect(pane.querySelectorAll('.settings-observed-row')).toHaveLength(5)
+    for (const label of ['提示建议', '新消息保持在阅读起点', '显示工具调用次数', '默认展开工具调用', '折叠回复过程']) {
+      expect(pane.textContent, label).toContain(label)
+    }
     expect(pane.textContent).toContain('未接线')
     // No fabricated controls: the structure reproduces labels and descriptions only.
     expect(pane.querySelectorAll('select, input')).toHaveLength(0)
   })
 
-  it('reproduces the 模式配置 two groups and the 任务监控 five groups', () => {
+  it('drops the 模式配置 pane and keeps the 任务监控 five groups', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
-    click(button(container, '设置项 模式配置'))
-    const mode = container.querySelector('[aria-label="模式配置"]')!
-    expect(mode.querySelector('[aria-label="编程"]')).not.toBeNull()
-    expect(mode.querySelector('[aria-label="通用"]')).not.toBeNull()
-    expect(mode.querySelectorAll('.settings-observed-row')).toHaveLength(12)
-    expect(mode.textContent).toContain('绑定主题')
+    // Q3-22 (ADR-0442): the mode pane had no writable control and no落点, so the navigation no
+    // longer offers it; ADR-0438 D4's default-mode preference needs a new home (tracked there).
+    expect(container.querySelector('[aria-label="设置项 模式配置"]')).toBeNull()
 
     click(button(container, '设置项 任务监控'))
     const monitor = container.querySelector('[aria-label="任务监控"]')!
@@ -135,8 +136,8 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
 
   it('filters the entries by the search box and restores with 清空搜索', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
-    search(container, '模式')
-    expect(container.querySelector('[aria-label="设置项 模式配置"]')).not.toBeNull()
+    search(container, '外观')
+    expect(container.querySelector('[aria-label="设置项 外观与显示"]')).not.toBeNull()
     expect(container.querySelector('[aria-label="设置项 常规"]')).toBeNull()
     search(container, 'sanbao-fixture-no-match')
     expect(container.querySelector('[aria-label="设置导航"]')!.textContent).toContain('没有匹配的设置项')
@@ -151,10 +152,14 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  it('renders the full 30-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
+  // Q3-23 (ADR-0442): PANES 30 -> 19. The twelve placeholder panes and 模式配置 were deleted; every
+  // remaining entry renders a real pane. The count here is `li button` = 18 because 审计与账本 is
+  // rendered in its own group outside the list (its aria-label is pinned by the paper-tiger wave
+  // fixture), so the two numbers differ by design rather than by drift.
+  it('renders the 19-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     const nav = container.querySelector('[aria-label="设置导航"]')!
-    expect(nav.querySelectorAll('li button')).toHaveLength(30)
+    expect(nav.querySelectorAll('li button')).toHaveLength(18)
     for (const group of ['个人', '集成', '编码', '归档管理', '其他']) {
       expect(nav.textContent).toContain(group)
     }

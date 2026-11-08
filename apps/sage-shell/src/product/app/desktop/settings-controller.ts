@@ -8,11 +8,14 @@
  */
 import {
   parseGeneralSettingsPatch,
+  parseShortcutSettingsPatch,
   parseVoiceSettingsPatch,
   readGeneralSettingsValues,
+  readShortcutSettingsValues,
   readVoiceSettingsValues,
   type GeneralSettingsValues,
   type SettingsFamily,
+  type ShortcutSettingsValues,
   type VoiceSettingsValues,
 } from '../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SETTINGS_PATH } from '../../contracts.js'
@@ -20,6 +23,8 @@ import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SETTINGS_PATH } from '../../contracts.js'
 export interface SettingsVoiceState {
   readonly correctionWords: readonly string[]
   readonly general: GeneralSettingsValues
+  /** R6: read back so the pane renders saved bindings, never a window-local guess. */
+  readonly shortcuts: ShortcutSettingsValues
   readonly inputDevice?: string
   readonly dictationEnabled?: boolean
   readonly dictationPolish?: boolean
@@ -56,6 +61,8 @@ export interface SettingsController {
   /** Optional so display-only fakes written before the general save path keep their narrow seam;
    *  the general pane only claims persistence when this method exists. */
   readonly saveGeneral?: (patch: Partial<GeneralSettingsValues>) => Promise<SettingsSaveResult>
+  /** R6: same seam. The shortcuts pane only claims device persistence when this exists. */
+  readonly saveShortcuts?: (bindings: ShortcutSettingsValues['bindings']) => Promise<SettingsSaveResult>
 }
 
 type SettingsFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -107,6 +114,7 @@ export function classifySettingsRead(input: unknown): SettingsRead {
     value: {
       correctionWords: [...words] as string[],
       general: readGeneralSettingsValues(general),
+      shortcuts: readShortcutSettingsValues(isRecord(families) ? families.shortcuts : undefined),
       inputDevice: parsedVoice.inputDevice,
       dictationEnabled: parsedVoice.dictationEnabled,
       dictationPolish: parsedVoice.dictationPolish,
@@ -146,7 +154,7 @@ function normalizePatch(patch: Partial<SettingsVoiceState>): Partial<VoiceSettin
 
 async function postSettingsPatch(
   family: SettingsFamily,
-  patch: Partial<VoiceSettingsValues> | Partial<GeneralSettingsValues>,
+  patch: Partial<VoiceSettingsValues> | Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues>,
   fetcher: SettingsFetch,
   createSignal: () => AbortSignal,
 ): Promise<boolean> {
@@ -229,6 +237,17 @@ export function createSettingsController(options: {
       const confirmed = normalized === undefined
         ? false
         : await postSettingsPatch('general', normalized, fetcher, createSignal)
+      const read = await authoritativeRead()
+      const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
+      publish({ read, saving: false, lastSave: outcome })
+      return { outcome, read }
+    }),
+    saveShortcuts: (bindings) => enqueue(async (): Promise<SettingsSaveResult> => {
+      publish({ ...current, saving: true, lastSave: 'idle' })
+      const normalized = parseShortcutSettingsPatch({ bindings })
+      const confirmed = normalized === undefined
+        ? false
+        : await postSettingsPatch('shortcuts', normalized, fetcher, createSignal)
       const read = await authoritativeRead()
       const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
       publish({ read, saving: false, lastSave: outcome })
