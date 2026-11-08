@@ -5,7 +5,7 @@ module: sage-shell
 topic: mece-gap-cleanup-spec
 status: stable
 created: 2026-11-08
-updated: 2026-11-08
+updated: 2026-11-09
 owner: self
 source: human+ai
 ---
@@ -107,13 +107,13 @@ source: human+ai
 | Q3-27 | 首页「工作区状态未知」整卡 | 删 `role=button` 与点击语义；保留「重新读取」 | `desktop-home-content.tsx` | `desktop-page.spec.tsx` |
 | Q3-29 | 收件「@ 与指派」筛选 | 删筛选项，直到 matterList 提供指派/提及字段 | `matter-partition-page.tsx` | `desktop-page.spec.tsx`、`matter-admin-surface.spec.ts` |
 
-### B3 · 数据源条目删除（5 项，中风险，需修订 ADR）
+### B3 · 数据源条目删除（5 项，中风险，需修订 ADR；Q3-21 已裁决驳回，实际执行 4 项）
 
 | ID | 项 | 删除范围 | 影响文件 |
 | --- | --- | --- | --- |
 | Q3-01 | 设置「QQQ 游乐场」 | 删 `PANES` 的 playground 项与 `settings-observed` 规格；矩阵行 `delivery` 改 `not-applicable` | `settings-view.tsx`、`settings-observed.ts`、`docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json` |
 | Q3-20 | 模型供应商 12 个无动作项 | 删未映射供应商；保留 DeepSeek/OpenAI/Google/OpenRouter/Compatible | `settings-models-pane.tsx` |
-| Q3-21 | 新建专家 7 步表单 | 降为只读目录说明页（**需产品确认**） | `new-expert-wizard-page.tsx`、`experts.tsx` |
+| Q3-21 | 新建专家 7 步表单 | **驳回**——不是假功能（构建期硬约束 `scripts/experts/renderer-assets.mjs:107` 要求 `designStatus === 'design_only'` 且 `productionAuthorized === false`，53 项全部如此），改为文案收口：页头 `role=status` 为唯一说明（`new-expert-wizard-page.tsx:148-149`），入口浮层只说「七步向导可走查完整流程」（`experts.tsx:245`），按钮文案自述禁用（`new-expert-wizard-page.tsx:194`）；收口提交 `0ca4c274` | `new-expert-wizard-page.tsx`、`experts.tsx` |
 | Q3-22 | 设置·常规 14 行未接线 + 模式配置 pane | 删未接线行与整个模式配置 pane；保留 5 个可切换行 | `settings-view.tsx` |
 | Q3-23 | 设置 12 个零控件 pane | 删对应规格与 `PANES` 注册 | `settings-view.tsx`、`settings-observed.ts` |
 

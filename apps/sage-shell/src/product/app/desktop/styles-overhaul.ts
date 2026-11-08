@@ -7,10 +7,6 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .small-menu.reply-more-menu { position: absolute; left: 0; bottom: calc(100% + 8px); min-width: 148px; z-index: 26; }
 .sage-desktop .suggestion-chips { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
 .sage-desktop .suggestion-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid var(--sage-border); border-radius: 999px; background: var(--sage-surface); color: var(--sage-ink); font-size: 12px; }
-.sage-desktop .message-anchor-wrap { position: relative; display: inline-flex; align-items: center; }
-.sage-desktop .message-anchor { padding: 2px 8px; border-radius: 6px; color: var(--sage-muted); font-size: 12px; }
-.sage-desktop .anchor-popover { position: absolute; right: 0; top: calc(100% + 6px); min-width: 240px; max-width: 320px; z-index: 28; display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; background: var(--sage-surface); border: 1px solid var(--sage-border); border-radius: 10px; box-shadow: var(--sage-shadow); font-size: 12px; color: var(--sage-ink); }
-.sage-desktop .anchor-popover p { margin: 0; color: var(--sage-muted); overflow-wrap: anywhere; }
 .sage-desktop .session-empty { color: var(--sage-muted); overflow-wrap: anywhere; }
 /* Complete component class coverage (model-selector, extensions-list, plan-write, draft-list, edit-drafts, workspace-rename, breadcrumbs) */
 .sage-desktop .model-selector { position: relative; display: inline-flex; align-items: center; }
@@ -374,11 +370,6 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .tool-results-section {
   max-height: none;
   overflow-y: visible;
-}
-.sage-desktop .anchor-popover {
-  max-width: 340px;
-  max-height: 220px;
-  overflow-y: auto;
 }
 .sage-desktop .automation-page .workspace-list {
   list-style: none;

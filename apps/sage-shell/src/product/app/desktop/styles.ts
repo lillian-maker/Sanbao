@@ -505,8 +505,8 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .archive-group { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .archive-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-weight: 500; color: var(--sage-ink); }
 .sage-desktop .archive-head .text-button { border: 1px solid var(--sage-border-tertiary); border-radius: 8px; padding: 3px 9px; }
-.sage-desktop .archive-runs, .sage-desktop .archive-anchors, .sage-desktop .archive-selected, .sage-desktop .side-chats-section ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
-.sage-desktop .archive-runs li, .sage-desktop .archive-anchors li, .sage-desktop .archive-selected li, .sage-desktop .side-chats-section li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--sage-raised); }
+.sage-desktop .archive-runs, .sage-desktop .archive-selected, .sage-desktop .side-chats-section ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sage-desktop .archive-runs li, .sage-desktop .archive-selected li, .sage-desktop .side-chats-section li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 8px; background: var(--sage-raised); }
 .sage-desktop .conversation > .control-note { margin: 0 32px 12px; padding: 10px 14px; border: 1px dashed var(--sage-border-tertiary); border-radius: var(--sage-radius); background: var(--sage-raised); }
 .sage-desktop .control-list ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .sage-desktop .control-list li { display: flex; align-items: center; gap: 8px; }
@@ -701,25 +701,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
   .sage-desktop .collaboration-row-main .collaboration-status { justify-self: start; }
   .sage-desktop .collaboration-topbar-tools input { max-width: none; width: 100%; }
 }
-.sage-desktop .repo-wiki-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 300px); gap: var(--sage-density-row-gap); align-items: start; }
-.sage-desktop .repo-wiki-layout[data-wide="true"] { grid-template-columns: minmax(0, 1fr); }
-.sage-desktop .repo-wiki-directory { min-width: 0; display: flex; flex-direction: column; gap: var(--sage-density-row-gap); padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
-.sage-desktop .repo-wiki-directory input { box-sizing: border-box; width: 100%; min-height: 38px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; background: var(--sage-raised); color: var(--sage-ink); font: inherit; }
-.sage-desktop .repo-wiki-directory input::placeholder { color: var(--sage-faint); }
-.sage-desktop .repo-wiki-entries { display: flex; gap: 8px; }
-.sage-desktop .repo-wiki-entries [aria-pressed] { padding: 4px 12px; border: 0; border-radius: 8px; color: var(--sage-muted); font-size: 13px; }
-.sage-desktop .repo-wiki-entries [aria-pressed].active { background: var(--sage-overlay); color: var(--sage-ink); font-weight: 600; }
-.sage-desktop .repo-wiki-projects { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--sage-density-row-gap); }
-.sage-desktop .repo-wiki-project { min-width: 0; display: flex; flex-direction: column; gap: 3px; padding: 10px 12px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-raised); }
-.sage-desktop .repo-wiki-projects[data-layout="列表"] .repo-wiki-project { flex-direction: row; align-items: center; gap: 12px; }
-.sage-desktop .repo-wiki-projects[data-layout="列表"] .repo-wiki-project-title { flex: 1; }
-.sage-desktop .repo-wiki-projects[data-layout="列表"] .repo-wiki-project-state { flex: none; }
-.sage-desktop .repo-wiki-project-title { border: 0; background: none; padding: 0; text-align: left; font: inherit; cursor: pointer; font-size: 14px; font-weight: 500; color: var(--sage-ink); overflow-wrap: anywhere; }
-.sage-desktop .repo-wiki-project-title:hover { text-decoration: underline; }
-.sage-desktop .repo-wiki-project-title:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; border-radius: 4px; }
-.sage-desktop .repo-wiki-project-state { font-size: 12px; color: var(--sage-muted); }
-.sage-desktop .repo-wiki-config { min-width: 0; display: flex; flex-direction: column; gap: var(--sage-density-row-gap); padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); }
-.sage-desktop .repo-wiki-config h2 { margin: 0; font-size: 15px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .appearance-menu { position: static; width: 100%; margin: 4px 0 6px; display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; background: var(--sage-raised); border-radius: 10px; border: 1px solid var(--sage-border); box-shadow: none; }
 .sage-desktop .appearance-field { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--sage-ink); min-width: 0; }
 .sage-desktop .appearance-field select { max-width: 108px; min-width: 0; padding: 4px 6px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); font-size: 12px; }

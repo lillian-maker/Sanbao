@@ -5,7 +5,7 @@ module: sage-shell
 topic: mece-cleanup-batch-2
 status: stable
 created: 2026-11-08
-updated: 2026-11-08
+updated: 2026-11-09
 owner: self
 source: human+ai
 ---
@@ -18,13 +18,13 @@ source: human+ai
 - 基线提交：`66d4becf`
 - 目标：B3 删除 5 项数据源条目（设置导航收口），R5–R9 接线 5 项能力。
 
-## 0. 前置裁决（阻塞 Q3-21）
+## 0. 前置裁决（Q3-21 已裁决：驳回）
 
 | 项 | 问题 | 状态 |
 | --- | --- | --- |
-| Q3-21 | 新建专家 7 步表单降级为只读说明页？降级后用户将无法填写任何专家草稿 | **待产品确认** |
+| Q3-21 | 新建专家 7 步表单降级为只读说明页？降级后用户将无法填写任何专家草稿 | **已裁决：驳回** |
 
-未获确认前，Q3-21 **不在本批执行**，票据保持「待确认」。其余 4 项 B3 与 R5–R9 正常执行。
+驳回理由：向导不是假功能。七步可走、输入进内存、右侧实时预览、上一步/下一步均真实可用。不能保存专家来自构建期硬约束：`scripts/experts/renderer-assets.mjs:107` 要求每条记录 `designStatus === 'design_only'` 且 `productionAuthorized === false`，注册表 53 项全部如此。真正的缺陷是同一事实重复五处（违反 ADR-0442 D2），改为文案收口，已在 `0ca4c274` 完成。其余 4 项 B3 与 R5–R9 正常执行。
 
 ## 1. 执行纪律
 
@@ -60,7 +60,7 @@ source: human+ai
 | --- | --- | --- | --- | --- |
 | B3-01 (Q3-01) | 删设置「QQQ 游乐场」pane 与 `settings-observed` 规格；矩阵行 `delivery` 改 `not-applicable`（**不删行**） | `settings-view.tsx`、`settings-observed.ts`、`docs/specs/2026-09-27-sanbao-to-sage-ui-state-map.json` | 设置导航无该项；`grep -r "QQQ"` 在 src 零命中；门禁 `sage-sanbao-state-matrix` 仍绿 | 待办 |
 | B3-02 (Q3-20) | 模型供应商删未映射的 12 个无动作项，保留 5 个可用 | `settings-models-pane.tsx` | 供应商列表只余可用项；选择后能真实生效或明确不可用 | 待办 |
-| B3-03 (Q3-21) | 新建专家 7 步表单降级为只读说明页 | `new-expert-wizard-page.tsx`、`experts.tsx` | — | **待产品确认** |
+| B3-03 (Q3-21) | 新建专家 7 步表单降级为只读说明页——**驳回**：不是假功能，改为文案收口（`0ca4c274`） | `new-expert-wizard-page.tsx`、`experts.tsx` | 页头 `role=status` 为唯一可见说明；`落盘路径不存在` 在源码零命中（spec 保留负断言） | **已裁决：驳回** |
 | B3-04 (Q3-22) | 设置·常规删 14 行未接线项与「模式配置」pane，保留 5 个可切换行 | `settings-view.tsx`、`settings-observed.ts` | 常规页只剩已接线的 5 行；模式配置 pane 从导航消失 | 待办 |
 | B3-05 (Q3-23) | 删 **15** 个零控件 pane 的 `PANES` 注册与 `SETTINGS_MISSING_PAGES` 规格（原写 12，普查实测 15） | `settings-view.tsx`、`settings-observed.ts` | `PANES` 由 30 降到 15，余下每项都有真实渲染；`SETTINGS_MISSING_PAGES` 常量删除或清空 | 待办 |
 
@@ -129,4 +129,3 @@ node scripts/gate.mjs --scope sage --mode quick
 1. 删除某项会打断已验收状态或 `Page` 联合穷尽性。
 2. 接线需要新领域且超出 M 成本估计。
 3. 门禁判红且修复需要放宽判据。
-4. Q3-21 未获产品确认（本批跳过该项，不等待）。

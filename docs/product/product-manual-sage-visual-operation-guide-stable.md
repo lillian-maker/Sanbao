@@ -5,7 +5,7 @@ module: product
 topic: visual-operation-guide
 status: stable
 created: 2026-11-03
-updated: 2026-11-03
+updated: 2026-11-09
 owner: self
 source: human+ai
 ---
@@ -57,7 +57,7 @@ source: human+ai
 - **界面入口**：启动 Sage.app → 默认进入「新任务」页
 - **前置条件**：本机已启动 Sage.app，顶部显示试用/本机授权状态横幅。
 - **操作步骤**：
-  1. 观察左侧导航栏：包含「新任务」、「搜索 (⌘K)」、「工作区」以及底部「专家」、「知识中心」、「协作」、「站点」、「自动化」、「扩展」、「账号与设置」。
+  1. 观察左侧导航栏：包含「新任务」、「搜索 (⌘K)」、「工作区」（其右侧为「全部任务」）以及「专家」、「知识中心」、「站点」、「自动化」、「扩展」、「账号与设置」。
   2. 观察中央工作台：展示当前绑定的工作区状态卡、继续已有事项快捷入口与精选数字员工卡片。
   3. 观察底部 Composer：支持自适应多行输入、斜杠指令 `/` 唤醒、`＋ 添加上下文` 与模型选择器。
 - **落盘与状态回执**：`$SAGE_ROOT/preferences/display.prefs · $SAGE_ROOT/trial-root.json` · 实测核验：`{"title":"Sage","navCount":14,"hasComposer":true}`
@@ -243,10 +243,10 @@ source: human+ai
 - **界面入口**：左侧栏「知识中心」
 - **前置条件**：应用处于就绪态。
 - **操作步骤**：
-  1. 点击左侧栏「知识中心」，支持切换「知识库」与「Repo Wiki」页签，点击「创建知识库」可新建用户级或工作区级知识库。
+  1. 点击左侧栏「知识中心」。知识中心只有一个「知识库」页签；点击「创建知识库」可新建用户级或工作区级知识库。
   2. 点击知识库卡片上的「沉淀知识卡片」可将跨境核价/合规准则写入 `$SAGE_ROOT/knowledge/bases/<baseId>/notebook.json`（含 `sourceRef` 引用链溯源），并自动递增 `documentCount`。
   3. 点击「带入会话」可将知识库最新卡片正文自动注入当前事项会话上下文。
-- **落盘与状态回执**：`$SAGE_ROOT/knowledge/bases/index.json · $SAGE_ROOT/knowledge/bases/<baseId>/notebook.json` · 实测核验：`{"kbText":"知识库\nRepo Wiki\n刷新\n问题反馈\n知识中心\n全部工作区\n创建知识库\n卡片\n列表\nacceptance-knowledge\n/private/tmp/sage-live-walkthrough-root/knowledge/bases/kb-8dd42078-7621-4"}`
+- **落盘与状态回执**：`$SAGE_ROOT/knowledge/bases/index.json · $SAGE_ROOT/knowledge/bases/<baseId>/notebook.json` · 实测核验：`{"kbText":"知识库\n刷新\n问题反馈\n知识中心\n全部工作区\n创建知识库\n卡片\n列表\nacceptance-knowledge\n/private/tmp/sage-live-walkthrough-root/knowledge/bases/kb-8dd42078-7621-4"}`
 
 - **实测截图资产**：`assets/images/manual-walkthrough/step-13-knowledge-center-and-notebook.png`（Step 13 知识中心与 QMind 知识卡片落盘及一键带入会话，已内嵌于 `reports/Sage-全界面图文操作说明书-20261103.html`）
 
@@ -255,10 +255,10 @@ source: human+ai
 ### Step 14 · 协作中心（项目 / Issue / 讨论 / 我的工作 / 执行记录）
 
 - **检验维度与模块**：`广度 · 协作中心（项目 / Issue / 讨论 / 我的工作 / 执行记录）`
-- **界面入口**：左侧栏「协作」
+- **界面入口**：左侧栏「工作区」右侧「全部任务」→ 页面底部「查看项目与 Issue」
 - **前置条件**：应用处于就绪态。
 - **操作步骤**：
-  1. 点击左侧栏「协作」，在顶部切换「项目与 Issue」、「讨论」、「我的工作」、「执行记录」四个子视图。
+  1. 点击左侧栏「工作区」右侧的「全部任务」，再点击页面底部「查看项目与 Issue」，进入协作中心。在顶部切换「项目与 Issue」、「讨论」、「我的工作」、「执行记录」四个子视图。
   2. 支持点击「新建项目」或创建本地合规排查 Issue，支持按状态（进行中/待排期/待审阅/已完成）过滤、流转状态及一键「带入当前会话」。
 - **落盘与状态回执**：`$SAGE_ROOT/collaboration/store.json（0600 UTF-8 往返校验与原子写）` · 实测核验：`{"collabText":"项目与 Issue\n讨论\n我的工作\n执行记录\n全部\n进行中\n待排期\n待审阅\n已完成\n新建项目\n项目与 Issue\n\n当前筛选下没有本地项目或 Issue。\n\n本地项目 0 条 · 本地 Issue 0 条\n\n重置筛选"}`
 
@@ -398,17 +398,16 @@ source: human+ai
 
 ---
 
-### Step 24 · 右侧边栏四分区（任务脉络/环境信息/产出物/来源）、文件观察回执与消息锚点预览
+### Step 24 · 右侧边栏四分区（任务脉络/环境信息/产出物/来源）与文件观察回执
 
-- **检验维度与模块**：`广度+深度 · 右侧边栏四分区、工作区文件变化观察与消息锚点浮层`
-- **界面入口**：当前会话右侧边栏「观察文件变化」按钮 + 会话头部「预览最后一轮消息」图标按钮
+- **检验维度与模块**：`广度+深度 · 右侧边栏四分区与工作区文件变化观察`
+- **界面入口**：当前会话右侧边栏「观察文件变化」按钮
 - **前置条件**：已在工作区完成文件引用与修改稿回写。
 - **操作步骤**：
   1. 在右侧边栏（含「任务脉络」、「环境信息」、「产出物」、「来源」4 大分区）点击「观察文件变化」，核验回执「已观察 3 条文件变化线索，核验后现有 3 张产物卡。」并展示 `listing-eu-headphone.md` 等产物卡。
-  2. 点击会话顶部标题栏右侧的消息锚点图标按钮，展开紧凑型 `#message-anchor-preview` 浮层，查看已自动剥离注入头的最后一轮干净指令摘要。
-- **落盘与状态回执**：`$SAGE_ROOT/matters/artifacts.json · /.sage/session/anchors` · 实测核验：`{"railSections":4,"artifactCards":3,"previewReady":false,"observeNote":"已观察 3 条文件变化线索，核验后现有 3 张产物卡。","anchorOpen":true}`
+- **落盘与状态回执**：`$SAGE_ROOT/matters/artifacts.json` · 实测核验：`{"railSections":4,"artifactCards":3,"observeNote":"已观察 3 条文件变化线索，核验后现有 3 张产物卡。"}`
 
-- **实测截图资产**：`assets/images/manual-walkthrough/step-24-right-rail-and-anchor-preview.png`（Step 24 右侧边栏四分区、文件观察回执与最后一轮消息锚点预览，已内嵌于 `reports/Sage-全界面图文操作说明书-20261103.html`）
+- **实测截图资产**：`assets/images/manual-walkthrough/step-24-right-rail-and-anchor-preview.png`（Step 24 右侧边栏四分区与文件观察回执，已内嵌于 `reports/Sage-全界面图文操作说明书-20261103.html`）
 
 ---
 

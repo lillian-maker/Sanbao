@@ -5,7 +5,7 @@ module: sage-shell
 topic: mece-cleanup-batch-2
 status: implemented
 created: 2026-11-08
-updated: 2026-11-08
+updated: 2026-11-09
 owner: self
 source: human+ai
 ---
@@ -62,7 +62,7 @@ source: human+ai
 - 正面：新增 2 条路由（`/.sage/acceptance/decide`、`/.sage/knowledge/detail`），route-authority 分母 69→71、方法记录 70→72，`sage-route-authority` 自检 73/73。
 - 负面/代价：删「模式配置」pane 后，ADR-0438 D4 的「设置内默认任务模式偏好」失去落点，需在 ADR-0438 补一句改口或指定后续落点。
 - 负面/代价：ADR-0345 D2「未映射的观测条目保持惰性」措辞失效——现在它们根本不进列表，需同步。
-- 未决：Q3-21（新建专家 7 步表单降级）仍待产品确认，本批未执行。
+- 已裁决：Q3-21 驳回（见 `0ca4c274`）——向导不是假功能：七步可走、输入进内存、右侧实时预览、上一步/下一步均真实可用。不能保存专家来自构建期硬约束（`scripts/experts/renderer-assets.mjs:107` 要求 `designStatus === 'design_only'` 且 `productionAuthorized === false`，注册表 53 项全部如此）。真正的缺陷是同一事实重复五处（违反 ADR-0442 D2），改为文案收口：页头 `role=status` 收为唯一说明，删底部重复句与入口浮层的内部原因复述。
 - 未决：R9 无额度源，保持诚实空态。
 - 未决：ADR-0438 B5 记录的「设置导航 30 项」需改为 19。
 - 已修：`observed-pages.tsx` 曾被并发写入留下三元结构失衡（`</>)}` 提前闭合），本批已修复并通过 tsc。
