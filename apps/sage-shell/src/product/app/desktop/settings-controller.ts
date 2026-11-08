@@ -9,13 +9,16 @@
 import {
   parseGeneralSettingsPatch,
   parseShortcutSettingsPatch,
+  parseUsageThresholdPatch,
   parseVoiceSettingsPatch,
   readGeneralSettingsValues,
   readShortcutSettingsValues,
+  readUsageThresholdValues,
   readVoiceSettingsValues,
   type GeneralSettingsValues,
   type SettingsFamily,
   type ShortcutSettingsValues,
+  type UsageThresholdValues,
   type VoiceSettingsValues,
 } from '../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SETTINGS_PATH } from '../../contracts.js'
@@ -25,6 +28,8 @@ export interface SettingsVoiceState {
   readonly general: GeneralSettingsValues
   /** R6: read back so the pane renders saved bindings, never a window-local guess. */
   readonly shortcuts: ShortcutSettingsValues
+  /** ADR-0446: the saved alert thresholds. `null` per key means "no alert set". */
+  readonly usage: UsageThresholdValues
   readonly inputDevice?: string
   readonly dictationEnabled?: boolean
   readonly dictationPolish?: boolean
@@ -63,6 +68,8 @@ export interface SettingsController {
   readonly saveGeneral?: (patch: Partial<GeneralSettingsValues>) => Promise<SettingsSaveResult>
   /** R6: same seam. The shortcuts pane only claims device persistence when this exists. */
   readonly saveShortcuts?: (bindings: ShortcutSettingsValues['bindings']) => Promise<SettingsSaveResult>
+  /** ADR-0446: same seam. The usage page only claims persistence when this exists. */
+  readonly saveUsageThresholds?: (patch: Partial<UsageThresholdValues>) => Promise<SettingsSaveResult>
 }
 
 type SettingsFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -115,6 +122,7 @@ export function classifySettingsRead(input: unknown): SettingsRead {
       correctionWords: [...words] as string[],
       general: readGeneralSettingsValues(general),
       shortcuts: readShortcutSettingsValues(isRecord(families) ? families.shortcuts : undefined),
+      usage: readUsageThresholdValues(isRecord(families) ? families.usage : undefined),
       inputDevice: parsedVoice.inputDevice,
       dictationEnabled: parsedVoice.dictationEnabled,
       dictationPolish: parsedVoice.dictationPolish,
@@ -154,7 +162,7 @@ function normalizePatch(patch: Partial<SettingsVoiceState>): Partial<VoiceSettin
 
 async function postSettingsPatch(
   family: SettingsFamily,
-  patch: Partial<VoiceSettingsValues> | Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues>,
+  patch: Partial<VoiceSettingsValues> | Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues>,
   fetcher: SettingsFetch,
   createSignal: () => AbortSignal,
 ): Promise<boolean> {
@@ -248,6 +256,19 @@ export function createSettingsController(options: {
       const confirmed = normalized === undefined
         ? false
         : await postSettingsPatch('shortcuts', normalized, fetcher, createSignal)
+      const read = await authoritativeRead()
+      const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
+      publish({ read, saving: false, lastSave: outcome })
+      return { outcome, read }
+    }),
+    saveUsageThresholds: (patch) => enqueue(async (): Promise<SettingsSaveResult> => {
+      publish({ ...current, saving: true, lastSave: 'idle' })
+      const normalized = parseUsageThresholdPatch(patch)
+      const confirmed = normalized === undefined
+        ? false
+        : await postSettingsPatch('usage', normalized, fetcher, createSignal)
+      // The receipt is not the fact: only a fresh GET may publish, so a refused or timed-out save
+      // reverts the field to the stored value instead of leaving the typed number on screen.
       const read = await authoritativeRead()
       const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
       publish({ read, saving: false, lastSave: outcome })

@@ -609,7 +609,7 @@ export function DesktopPage({
                 ? { onOpenMatter: (matterRef: string) => openMatterFromRoster(matterRef) }
                 : {})} />
           : page === '用量与账单'
-            ? <UsageBillingPage usage={state.kind === 'read' ? state.usage : undefined} {...(state.kind === 'read' && state.usageTokens !== undefined ? { tokens: state.usageTokens } : {})} navigate={navigate} />
+            ? <UsageBillingPage usage={state.kind === 'read' ? state.usage : undefined} {...(state.kind === 'read' && state.usageTokens !== undefined ? { tokens: state.usageTokens } : {})} navigate={navigate} settings={settingsController} />
           : page === '协作'
             ? <CollaborationPage
               onChanged={refreshNow}

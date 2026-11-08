@@ -35,6 +35,18 @@ type NotificationItem = {
   readonly createdAt: string
 }
 let records: NotificationItem[] = []
+/** ADR-0446: the stubbed settings store's usage family, so a save is observable on the next GET. */
+let settingsUsage: { planRemainingPercent: number | null, resourcesRemainingPercent: number | null } =
+  { planRemainingPercent: null, resourcesRemainingPercent: null }
+let settingsSavedAt: string | null = null
+/** Forces the settings POST to fail. The controller captures the global `fetch` at mount, so a
+ *  later `vi.stubGlobal` cannot reach it — the refusal has to come from inside this stub. */
+let settingsRefusePost = false
+const GENERAL_DEFAULTS = {
+  qaAutoSkip: null, promptSuggestions: null, keepReadingAnchor: null,
+  showToolCallCount: null, expandToolCalls: null, foldReplyProcess: null,
+  notifyPermissionRequest: null, notifyWaitingAnswer: null, showMenuBarIcon: null,
+}
 let ledger: { readonly state: 'read' } | { readonly state: 'unavailable', readonly reason: string } = { state: 'read' }
 const calls: Array<{ readonly url: string, readonly method: string, readonly body: string | null }> = []
 const notificationItem = (id: string, kind: NotificationItem['kind'], extra: Partial<NotificationItem> = {}): NotificationItem => ({
@@ -53,6 +65,25 @@ const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit): Promise<
   const body = typeof init?.body === 'string' ? init.body : null
   calls.push({ url, method, body })
   if (url === '/.sage/state') return Response.json(statePayload())
+  if (url === '/.sage/settings') {
+    if (init?.method === 'POST') {
+      const request = JSON.parse(body ?? '{}') as { family?: string, patch?: Record<string, number | null> }
+      if (settingsRefusePost) return new Response('{}', { status: 500 })
+      if (request.family !== 'usage') return Response.json({ state: 'refused' }, { status: 400 })
+      settingsUsage = { ...settingsUsage, ...request.patch }
+      return Response.json({ state: 'saved', family: 'usage', savedAt: '2026-11-08T12:00:00Z' })
+    }
+    return Response.json({
+      state: 'read',
+      savedAt: settingsSavedAt,
+      families: {
+        voice: { correctionWords: [] },
+        general: GENERAL_DEFAULTS,
+        shortcuts: { bindings: [] },
+        usage: settingsUsage,
+      },
+    })
+  }
   if (url === '/.sage/notifications') {
     const request = JSON.parse(body ?? '{}') as { operation?: string, notificationId?: string }
     if (request.operation === 'mark-all-read') {
@@ -101,6 +132,9 @@ beforeEach(() => {
   vi.stubGlobal('fetch', vi.fn(fetchImpl))
   records = []
   ledger = { state: 'read' }
+  settingsUsage = { planRemainingPercent: null, resourcesRemainingPercent: null }
+  settingsSavedAt = null
+  settingsRefusePost = false
   calls.splice(0)
 })
 afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals() })
@@ -352,5 +386,67 @@ describe('usage and billing (frames 62-66)', () => {
     const text = section(container, '用量与账单')?.textContent ?? ''
     expect(text).toContain('账单列表、账单详情与发票申请尚未接通')
     expect(text).not.toMatch(/¥|CNY|USD|\$\d/)
+  })
+})
+
+/**
+ * ADR-0446 / ADR-0444: the alert thresholds are editable on the usage page and survive a reload.
+ *
+ * Owner: the page driven through `DesktopPage` against a stubbed `/.sage/settings` route, the same
+ * boundary the quota assertions above use. Three credible regressions, one case each:
+ *  - the save port not wired (control renders, nothing persists) -> "persists" fails;
+ *  - `null` rendered as 0 -> "no alert set" fails on 未设置;
+ *  - a refused save showing the typed number -> "keeps the stored value" fails.
+ */
+describe('usage thresholds (ADR-0446)', () => {
+  const thresholdField = (container: HTMLElement, label: string): HTMLElement => {
+    const found = container.querySelector<HTMLElement>(`[role="spinbutton"][aria-label="${label}"]`)
+    expect(found, `threshold field ${label}`).not.toBeNull()
+    return found!
+  }
+  const typeThreshold = async (container: HTMLElement, label: string, value: string): Promise<void> => {
+    const field = thresholdField(container, label)
+    await act(async () => { field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    const input = container.querySelector<HTMLInputElement>(`input[aria-label="${label}（可输入算式）"]`)
+    expect(input, `threshold editor ${label}`).not.toBeNull()
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, value)
+    await act(async () => { input!.dispatchEvent(new Event('input', { bubbles: true })) })
+    await act(async () => { input!.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await Promise.resolve() })
+  }
+
+  it('shows 未设置 — not 0 — when no alert has been saved', async () => {
+    const container = await mount(withState({ usage: { state: 'unavailable', reason: 'usage-provider-unavailable' } }))
+    await openUsagePage(container)
+    const field = thresholdField(container, '套餐额度告警阈值')
+    expect(field.getAttribute('aria-valuetext')).toBe('未设置')
+    // The `null` vs `0` distinction is the whole contract: no aria-valuenow means "not set".
+    expect(field.getAttribute('aria-valuenow')).toBeNull()
+  })
+
+  it('persists a typed threshold and reads it back from the route', async () => {
+    const container = await mount(withState({ usage: { state: 'unavailable', reason: 'usage-provider-unavailable' } }))
+    await openUsagePage(container)
+    await typeThreshold(container, '套餐额度告警阈值', '25')
+
+    // The write reached the route as the usage family's closed patch.
+    const posted = calls.filter(call => call.url === '/.sage/settings' && call.method === 'POST')
+    expect(posted).toHaveLength(1)
+    expect(JSON.parse(posted[0]!.body ?? '{}')).toEqual({ family: 'usage', patch: { planRemainingPercent: 25 } })
+    // And the page shows the value it read back, not a window-local echo.
+    expect(thresholdField(container, '套餐额度告警阈值').getAttribute('aria-valuetext')).toBe('25 %')
+  })
+
+  it('keeps the stored value when the save is refused', async () => {
+    settingsUsage = { planRemainingPercent: 40, resourcesRemainingPercent: null }
+    settingsSavedAt = '2026-11-08T11:00:00Z'
+    const container = await mount(withState({ usage: { state: 'unavailable', reason: 'usage-provider-unavailable' } }))
+    await openUsagePage(container)
+    expect(thresholdField(container, '套餐额度告警阈值').getAttribute('aria-valuetext')).toBe('40 %')
+
+    settingsRefusePost = true
+    await typeThreshold(container, '套餐额度告警阈值', '5')
+
+    // A refused write must not leave 5 on screen: the authoritative read still says 40.
+    expect(thresholdField(container, '套餐额度告警阈值').getAttribute('aria-valuetext')).toBe('40 %')
   })
 })

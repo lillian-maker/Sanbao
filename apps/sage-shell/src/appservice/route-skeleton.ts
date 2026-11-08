@@ -14,7 +14,7 @@ import type {
   WorkspaceMeta,
   WorkspaceMutationRequest,
 } from './contracts.js'
-import { parseGeneralSettingsPatch, parseShortcutSettingsPatch, parseVoiceSettingsPatch } from './contracts.js'
+import { parseGeneralSettingsPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
 import type { KnowledgeBaseCreateRequest, CollaborationWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
@@ -1178,6 +1178,10 @@ function parseSettingsWrite(body: string): SettingsWriteRequest | undefined {
   if (record.family === 'shortcuts') {
     const patch = parseShortcutSettingsPatch(record.patch)
     return patch === undefined ? undefined : { family: 'shortcuts', patch }
+  }
+  if (record.family === 'usage') {
+    const patch = parseUsageThresholdPatch(record.patch)
+    return patch === undefined ? undefined : { family: 'usage', patch }
   }
   return undefined
 }

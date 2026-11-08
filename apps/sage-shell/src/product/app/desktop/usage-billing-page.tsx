@@ -1,6 +1,8 @@
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import type { DesktopUsage, DesktopUsageTokens } from './client.js'
 import type { Page } from './desktop-home-content.js'
+import { ParameterField } from './parameter-field.js'
+import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
 
 /** 用量与账单（帧 63）。
  *
@@ -12,6 +14,64 @@ import type { Page } from './desktop-home-content.js'
  *  账单列表、账单详情、加购与发票都没有 provider（`/.sage/*` 里没有对应路由，Host 也没有
  *  账单端点），因此「本期消耗明细」只画表头骨架并写明缺什么、缺在哪一层，不填任何金额行。
  *  帧 65 的「跳转官网加购」是外部链接动作，不依赖读数，标为未接通而不是假造一个额度包。 */
+
+/**
+ * ADR-0446: the alert thresholds, edited with the Blender-style field (ADR-0444).
+ *
+ * Why this section exists at all: before it, the usage page could only *look*. A user reading
+ * "remaining 12 / 20" had no way to make Sage speak up before it hit zero — the number was inert.
+ *
+ * The three states stay apart, exactly like the quota cards above:
+ *  - `null` = no alert set. The field shows 未设置, never 0 ("never warn" is a different choice).
+ *  - a number = a saved threshold, read back from the route, not from this component's memory.
+ *  - `settings === undefined` = the controller is absent for this page, so the section says so
+ *    instead of drawing a control that would silently drop every edit.
+ *
+ * A save publishes only after the authoritative re-read, so a refused POST leaves the stored
+ * value on screen rather than the number the user typed.
+ */
+function UsageThresholds({ settings }: { readonly settings?: SettingsController }): ReactNode {
+  const [snapshot, setSnapshot] = useState<SettingsControllerSnapshot | undefined>(() => settings?.snapshot())
+  useEffect(() => {
+    if (settings === undefined) return undefined
+    const unsubscribe = settings.subscribe(setSnapshot)
+    void settings.refresh()
+    return unsubscribe
+  }, [settings])
+
+  if (settings === undefined) {
+    return <p className="workspace-note" role="status">阈值未接通：本页没有设置控制器，不显示可编辑的阈值。</p>
+  }
+  if (snapshot === undefined) return <p className="workspace-note" role="status">阈值尚未读取。</p>
+  if (snapshot.read.kind === 'unavailable') {
+    return <p className="workspace-note" role="status">
+      {`阈值读数不可用（原因码 ${snapshot.read.code ?? '未知'}）；不据此断言当前没有告警。`}
+    </p>
+  }
+
+  const save = settings.saveUsageThresholds
+  const stored = snapshot.read.value.usage
+  const busy = snapshot.saving
+  const note = snapshot.lastSave === 'saved'
+    ? '已保存到本机。'
+    : snapshot.lastSave === 'refused'
+      ? '保存未完成：本机未确认，仍显示上次保存的值。'
+      : undefined
+  return <>
+    <ParameterField label="套餐额度告警阈值" value={stored.planRemainingPercent} min={0} max={100}
+      step={1} snap="integer" unit="%" defaultValue={0} disabled={busy || save === undefined}
+      onChange={(next) => { void settings.saveUsageThresholds?.({ planRemainingPercent: next }) }}
+      {...(note === undefined ? {} : { note })} />
+    <ParameterField label="资源包告警阈值" value={stored.resourcesRemainingPercent} min={0} max={100}
+      step={1} snap="integer" unit="%" defaultValue={0} disabled={busy || save === undefined}
+      onChange={(next) => { void settings.saveUsageThresholds?.({ resourcesRemainingPercent: next }) }} />
+    <p className="workspace-note" role="status">
+      {save === undefined
+        ? '阈值只能读取：本页没有保存端口，编辑不会落盘。'
+        : '剩余比例低于阈值时 Sage 会提示。清空该字段表示暂不告警，与把它设为 0 不是同一件事。'}
+    </p>
+  </>
+}
 
 function percentOf(quota: { readonly remaining: number, readonly total: number }): number | null {
   if (quota.total <= 0) return null
@@ -32,7 +92,7 @@ function QuotaCard({ title, quota }: { readonly title: string, readonly quota: {
   </section>
 }
 
-export function UsageBillingPage({ usage, tokens, navigate }: { readonly usage: DesktopUsage | undefined, readonly tokens?: DesktopUsageTokens, readonly navigate: (page: Page) => void }): ReactNode {
+export function UsageBillingPage({ usage, tokens, navigate, settings }: { readonly usage: DesktopUsage | undefined, readonly tokens?: DesktopUsageTokens, readonly navigate: (page: Page) => void, readonly settings?: SettingsController }): ReactNode {
   return <section className="welcome-content partition-page" aria-label="用量与账单">
     <header className="partition-header">
       <div>
@@ -69,6 +129,10 @@ export function UsageBillingPage({ usage, tokens, navigate }: { readonly usage: 
                 这是模型上下文占用量，来自本机回合投影；它不等于套餐额度，也不代表账单金额。
               </p>
             </>}
+      </section>
+      <section className="usage-card" aria-label="额度告警阈值">
+        <h2>额度告警阈值</h2>
+        <UsageThresholds {...(settings === undefined ? {} : { settings })} />
       </section>
       <section className="usage-card" aria-label="账单与发票">
         <h2>账单与发票</h2>

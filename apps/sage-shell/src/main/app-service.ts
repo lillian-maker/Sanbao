@@ -932,7 +932,7 @@ function createSettingsReadRunner(options: SageAppServiceOptions): () => Promise
 function createSettingsWriteRunner(options: SageAppServiceOptions): (request: SettingsWriteRequest) => Promise<Response> {
   return async (request) => {
     const correlation = options.callerBinding?.correlation ?? randomUUID()
-    const result = await admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts', readonly savedAt: string | null }>({
+    const result = await admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts' | 'usage', readonly savedAt: string | null }>({
       correlation,
       unavailableCode: 'settings-unavailable',
       validatesWriteValue: isSettingsSavedReceipt,
@@ -1165,12 +1165,12 @@ function isKnowledgeBaseSavedReceipt(value: unknown): value is { readonly state:
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }
 
-function isSettingsSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts', readonly savedAt: string | null } {
+function isSettingsSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts' | 'usage', readonly savedAt: string | null } {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   if (!hasExactKeys(record, ['family', 'savedAt', 'state'])) return false
   return record.state === 'saved'
-    && (record.family === 'voice' || record.family === 'general' || record.family === 'shortcuts')
+    && (record.family === 'voice' || record.family === 'general' || record.family === 'shortcuts' || record.family === 'usage')
     && (record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt))
 }
 

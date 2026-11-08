@@ -1441,6 +1441,56 @@ export function parseShortcutSettingsPatch(value: unknown): Partial<ShortcutSett
   return { bindings: parsed.bindings }
 }
 
+/** ADR-0446: the usage alert thresholds — "warn when the remaining share drops below this
+ *  percent". `null` means "no alert set", which is not 0 ("never warn"): a threshold the user
+ *  never chose must not read as a threshold they chose to disable.
+ *
+ *  These live in the settings document rather than the display preferences on purpose: a warning
+ *  threshold decides when the product speaks up, not how a fact is drawn. `DisplayPreferenceValues`
+ *  covers the latter only, and widening it would make its own contract comment false. */
+export interface UsageThresholdValues {
+  readonly planRemainingPercent: number | null
+  readonly resourcesRemainingPercent: number | null
+}
+
+export const USAGE_THRESHOLD_KEYS = ['planRemainingPercent', 'resourcesRemainingPercent'] as const
+
+export const USAGE_THRESHOLD_DEFAULTS: UsageThresholdValues = {
+  planRemainingPercent: null,
+  resourcesRemainingPercent: null,
+}
+
+function isPercentOrNull(value: unknown): value is number | null {
+  return value === null
+    || (typeof value === 'number' && Number.isFinite(value) && value >= 0 && value <= 100)
+}
+
+/** Read side: per-key fallback to `null`, so a hand-edited percent outside 0-100 drops only
+ *  itself instead of half-adopting the pair. */
+export function readUsageThresholdValues(value: unknown): UsageThresholdValues {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return USAGE_THRESHOLD_DEFAULTS
+  const record = value as Record<string, unknown>
+  const pick = (key: keyof UsageThresholdValues): number | null =>
+    isPercentOrNull(record[key]) ? record[key] : null
+  return {
+    planRemainingPercent: pick('planRemainingPercent'),
+    resourcesRemainingPercent: pick('resourcesRemainingPercent'),
+  }
+}
+
+/** The closed write grammar: the two percent keys, nothing else, at least one. An out-of-range
+ *  number is a refusal rather than a clamp — silently rewriting the user's 250 into 100 would hide
+ *  the typo that produced it. */
+export function parseUsageThresholdPatch(value: unknown): Partial<UsageThresholdValues> | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length === 0 || keys.length > USAGE_THRESHOLD_KEYS.length) return undefined
+  if (!keys.every((key) => (USAGE_THRESHOLD_KEYS as readonly string[]).includes(key))) return undefined
+  if (!keys.every((key) => isPercentOrNull(record[key]))) return undefined
+  return record as Partial<UsageThresholdValues>
+}
+
 /** The one closed write request behind `POST /.sage/settings`: a family name plus that family's
  *  own closed patch. The route boundary and the main-owned store share this type, so the wire
  *  and the file cannot drift apart. */
@@ -1448,6 +1498,7 @@ export type SettingsWriteRequest =
   | { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }
   | { readonly family: 'general', readonly patch: Partial<GeneralSettingsValues> }
   | { readonly family: 'shortcuts', readonly patch: Partial<ShortcutSettingsValues> }
+  | { readonly family: 'usage', readonly patch: Partial<UsageThresholdValues> }
 
 /** Read side: per-key fallback to `null`, so a stale or hand-edited record never half-adopts. */
 export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues {
@@ -1470,7 +1521,7 @@ export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues
 
 /** The read families of the settings document. Writes are per-family: each family that has a
  *  closed patch parser may be saved; a POST for any other family stays a 400 at the route. */
-export const SETTINGS_FAMILIES = ['voice', 'general', 'shortcuts'] as const
+export const SETTINGS_FAMILIES = ['voice', 'general', 'shortcuts', 'usage'] as const
 export type SettingsFamily = (typeof SETTINGS_FAMILIES)[number]
 
 export interface SettingsFamilies {
@@ -1478,6 +1529,8 @@ export interface SettingsFamilies {
   readonly general: GeneralSettingsValues
   /** R6: the user's custom shortcuts. Empty means "no custom binding", never "unread". */
   readonly shortcuts: ShortcutSettingsValues
+  /** ADR-0446: the usage alert thresholds. `null` per key means "no alert set". */
+  readonly usage: UsageThresholdValues
 }
 
 /** The store's snapshot and the GET DTO's values half. savedAt is null until the first save. */

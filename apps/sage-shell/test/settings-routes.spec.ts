@@ -370,3 +370,103 @@ describe('settings families — general writes and old files stay readable', () 
     expect(readFileSync(victim, 'utf8')).toBe('untouched')
   })
 })
+
+/**
+ * ADR-0446: the usage alert thresholds are the settings document's fourth family.
+ *
+ * Owner: the route + the sealed store together — the same boundary the voice family is asserted
+ * at, because the failure this guards is a *round trip* failure. Three credible regressions each
+ * have a case here:
+ *  - the family missing from `parseSettingsWrite` → every save is a 400;
+ *  - the family missing from the document read → a saved threshold reads back as `null`;
+ *  - the family missing from one "untouched" slot in the save merge → a usage save silently
+ *    erases another section (the bug the old nested ternaries made easy to write).
+ */
+describe('the usage-threshold family round-trips through /.sage/settings', () => {
+  it('saves both thresholds and reads the same numbers back', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+
+    const saved = await post(providers, { family: 'usage', patch: { planRemainingPercent: 25 } })
+    expect(saved.status).toBe(200)
+    const receipt = await saved.json() as Record<string, unknown>
+    expect(receipt).toMatchObject({ state: 'saved', family: 'usage' })
+
+    expect((await post(providers, { family: 'usage', patch: { resourcesRemainingPercent: 10 } })).status).toBe(200)
+
+    const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
+    // The two saves merge: the second must not clear the first.
+    expect(body.families?.usage).toEqual({ planRemainingPercent: 25, resourcesRemainingPercent: 10 })
+  })
+
+  it('distinguishes "no alert set" (null) from "warn at 0%" (a saved zero)', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+
+    const absent = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(absent.families?.usage).toEqual({ planRemainingPercent: null, resourcesRemainingPercent: null })
+
+    expect((await post(providers, { family: 'usage', patch: { planRemainingPercent: 0 } })).status).toBe(200)
+    const stored = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(stored.families?.usage?.planRemainingPercent).toBe(0)
+    expect(stored.families?.usage?.resourcesRemainingPercent).toBeNull()
+  })
+
+  it('refuses a percent outside 0-100, an unknown key and an empty patch', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    for (const patch of [
+      { planRemainingPercent: 101 },
+      { planRemainingPercent: -1 },
+      { planRemainingPercent: '25' },
+      { sanbaoUnknownKey: 5 },
+      {},
+    ]) {
+      const response = await post(providers, { family: 'usage', patch })
+      expect(response.status, JSON.stringify(patch)).toBe(400)
+    }
+  })
+
+  it('keeps the voice, general and shortcuts sections when a usage save rewrites the document', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    expect((await post(providers, { family: 'voice', patch: VOICE_PATCH })).status).toBe(200)
+    expect((await post(providers, { family: 'general', patch: { promptSuggestions: true } })).status).toBe(200)
+    expect((await post(providers, { family: 'shortcuts', patch: { bindings: [{ command: '发送消息', keys: 'Meta+Enter' }] } })).status).toBe(200)
+
+    expect((await post(providers, { family: 'usage', patch: { planRemainingPercent: 40 } })).status).toBe(200)
+
+    const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
+    // Every expectation names a value that DIFFERS from that family's default. The obvious
+    // `recordingMaxMinutes === 30` passes even when the voice section is dropped, because 30 IS
+    // VOICE_SETTINGS_DEFAULTS.recordingMaxMinutes — measured: it stayed green under a mutation
+    // that reset the section to defaults.
+    expect(body.families?.voice?.correctionWords).toEqual(['sanbao-fixture', 'Sage'])
+    expect(body.families?.voice?.realtimeShortcut).toBe('Meta+Shift+V')
+    expect(body.families?.general?.promptSuggestions).toBe(true)
+    expect(body.families?.shortcuts?.bindings).toEqual([{ command: '发送消息', keys: 'Meta+Enter' }])
+    expect(body.families?.usage?.planRemainingPercent).toBe(40)
+  })
+
+  it('reads an older document with no usage section as "no alert set", not as a read failure', async () => {
+    const root = await freshRoot()
+    seedSettingsDocument(root, {
+      schemaVersion: 'sage.settings.v1',
+      families: { voice: VOICE_PATCH, general: { promptSuggestions: true }, shortcuts: { bindings: [] } },
+      savedAt: '2026-10-21T00:00:00.000Z',
+    })
+
+    const body = await (await call(assembleSettingsProviders(root))).json() as {
+      state?: string
+      savedAt?: string
+      families?: Record<string, Record<string, unknown>>
+    }
+    expect(body.state).toBe('read')
+    expect(body.savedAt).toBe('2026-10-21T00:00:00.000Z')
+    expect(body.families?.usage).toEqual({ planRemainingPercent: null, resourcesRemainingPercent: null })
+  })
+
+  it('persists a threshold across a fresh assembly over the same root', async () => {
+    const root = await freshRoot()
+    expect((await post(assembleSettingsProviders(root), { family: 'usage', patch: { planRemainingPercent: 15 } })).status).toBe(200)
+
+    const body = await (await call(assembleSettingsProviders(root))).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(body.families?.usage?.planRemainingPercent).toBe(15)
+  })
+})

@@ -2061,7 +2061,7 @@ function settingsAdmissionViolations(mainAppServiceText) {
   }
   const writeBlock = extractFunctionBlock(mainAppServiceText, 'createSettingsWriteRunner')
   if (writeBlock === null) return [...violations, 'createSettingsWriteRunner is missing from the main app-service assembly']
-  if (!writeBlock.includes("admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts', readonly savedAt: string | null }>({")) {
+  if (!writeBlock.includes("admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts' | 'usage', readonly savedAt: string | null }>({")) {
     violations.push('the settings write runner must enter admitLocalSystemWrite with its exact receipt type')
   }
   if (!writeBlock.includes("unavailableCode: 'settings-unavailable'")) {
