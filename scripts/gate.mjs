@@ -113,6 +113,7 @@ import {
   readBaselineLedger,
 } from './gates/adr-agent-records.mjs'
 import { checkThemeTokens } from './gates/theme-tokens.mjs'
+import { checkSageIdleRender } from './gates/sage-idle-render.mjs'
 import { checkWorktableFence } from './gates/worktable-fence.mjs'
 import { checkNodeInterpreter } from './gates/node-interpreter.mjs'
 import { checkSkillRuntimePreconditions } from './gates/skill-runtime-preconditions.mjs'
@@ -443,6 +444,24 @@ const CHECKS = [
       '在 apps/sage-shell 依次修复 typecheck、build、test；本项只验证 Sage 壳，不借用会遍历全部 legacy package 的 scripts-runnable。',
     run() {
       return runSageShellQuality()
+    },
+  },
+  {
+    name: 'sage-idle-render',
+    // full-only: the measurement needs a real window left alone for 60 s. That is not the shape of
+    // a pre-commit gate (P-04), so quick mode answers a typed skip with its reason visible.
+    modes: ['full'],
+    remediation:
+      '跑 node apps/sage-shell/test/support/idle-render-probe.mjs <evidence-dir> <cdp-port> --seconds 60。'
+      + '判据只有一条：空闲 60 秒内产品自己发起的 requestAnimationFrame 必须 ≤ 2 次。红了先看读数里的 '
+      + '`productFrameStacks`——它点名前 5 个发起帧的调用栈，那就是轮询的落点。'
+      + '常见三类：① setInterval/setTimeout 递归里调 rAF；② CSS 动画或 transition 未在空闲时停（animation-play-state）；'
+      + '③ 组件用 rAF 自驱状态更新（时钟、进度条、光标闪烁）。'
+      + '`styleDelta`/`layoutDelta`/`taskDeltaMs` 只报告不判红：实测 60 秒四轮里 style 读数为 0/92/85/122，'
+      + 'productFrames 全为 0，说明这些写入被浏览器合并、没有排帧，把它们设成阈值会让门禁在正确的产品上判红。'
+      + '不要为了让本项变绿去调 maxIdleFrames——「空闲无一帧」是不变量，不是可协商的性能目标。',
+    run() {
+      return checkSageIdleRender({ repoRoot })
     },
   },
   {
@@ -2955,6 +2974,7 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-release-evidence',
   'sage-release-evidence-selftest',
   'sage-shell-quality',
+  'sage-idle-render',
   'sage-shell-pin',
   'sage-shell-pin-selftest',
   'sage-product-boundary',

@@ -21,6 +21,7 @@ const REQUIRED_SAGE_CHECKS = [
   'sage-release-evidence',
   'sage-release-evidence-selftest',
   'sage-shell-quality',
+  'sage-idle-render',
   'sage-shell-pin',
   'sage-shell-pin-selftest',
   'sage-product-boundary',
