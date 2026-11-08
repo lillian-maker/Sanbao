@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 71,
+    "expected": 76,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -206,6 +206,71 @@
       }
     },
     {
+      "sourceConstant": "SAGE_NOTIFICATIONS_PATH",
+      "path": "/.sage/notifications",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "mark-read",
+        "mark-all-read",
+        "record"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local notification ledger; notificationId is a candidate matched against the main-owned store, the record kind/title/body are caller text only, and no session, workspace or business-object authority exists",
+      "providers": [
+        "notificationWrite"
+      ],
+      "persistence": "appends or updates records in the sealed ledger notifications/records.v1 under the data root (0600, atomic rename); the newest 500 records by createdAt survive",
+      "runtimeLevel": "L4 device-local notification write behind the local-system write admission; the unread count is computed from the stored records and is never stored as a second fact",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_AUTOMATION_PATH",
+      "path": "/.sage/automation",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "save",
+        "enable",
+        "disable",
+        "run-now"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local automation ledgers; definitionId is a candidate matched against the main-owned store, nextRunAt is owned by the store and never accepted from the caller, and no session, workspace or business-object authority exists",
+      "providers": [
+        "automationWrite"
+      ],
+      "persistence": "upserts definitions in automation/definitions.v1 and appends runs to automation/runs.v1 under the data root (0600, one atomic rename per file); run rows are capped at the newest 500 by startedAt",
+      "runtimeLevel": "L4 device-local automation write behind the local-system write admission; the scheduler runs only in main and records skipped/executor-not-wired until an executor exists",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
       "sourceConstant": "SAGE_KNOWLEDGE_BASES_PATH",
       "path": "/.sage/knowledge/bases",
       "method": "POST",
@@ -251,6 +316,96 @@
       ],
       "persistence": "reads the Sage-owned index knowledge/bases/index.json and the named base's notebook.json under the data root; this route record performs no write",
       "runtimeLevel": "L4 device-local knowledge detail behind local-system read admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_DIAGNOSTICS_EXPORT_PATH",
+      "path": "/.sage/diagnostics/export",
+      "method": "GET",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "read"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local diagnostics bundle; the route accepts no request field and no matter, session, workspace or business authority exists",
+      "providers": [
+        "diagnosticsExport"
+      ],
+      "persistence": "reads no store; the bundle is assembled per request from the Host snapshot, the app version and a data-root existence check",
+      "runtimeLevel": "L4 device-local diagnostics read behind the local-system read admission; the bundle carries versions, platform and three-state checks only, never credentials, tokens, log text, session bodies or unscrubbed machine paths",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_ARTIFACTS_VERSIONS_PATH",
+      "path": "/.sage/artifacts/versions",
+      "method": "GET",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "read"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local artifact observation; artifactId is a candidate matched against the main-owned artifact store, and no matter, session, workspace or business-object authority exists",
+      "providers": [
+        "artifactVersions"
+      ],
+      "persistence": "reads the main-owned artifact store only; this route record performs no write and holds no second version store",
+      "runtimeLevel": "L4 device-local artifact version read behind the local-system read admission; only the one confirmed readable version per artifact is listed",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_ARTIFACTS_DIFF_PATH",
+      "path": "/.sage/artifacts/diff",
+      "method": "GET",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "read"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local artifact observation; artifactId and the from/to versions are candidates matched against the main-owned artifact store, and no content is synthesized",
+      "providers": [
+        "artifactDiff"
+      ],
+      "persistence": "reads the main-owned artifact store only; only a version the store holds can be compared, and this route record performs no write",
+      "runtimeLevel": "L4 device-local artifact diff read behind the local-system read admission; one held version answers an empty hunk list with a stated note, and any other version is named unavailable",
       "runCommand": {
         "required": false,
         "actual": false

@@ -10,7 +10,7 @@ import { Icon, TreeStamp } from './icons.js'
  *  `协作` and `运行模式` are still reachable: ADR-0438 D2/D3 retire them from the *sidebar*, and
  *  B5-4 moves their mounts. Removing them from this union now would break the render branches and
  *  their tests before that batch exists, so the value set stays a superset during B1. */
-export type Page = '新任务' | '通用' | '搜索' | '工作区' | '专家' | '知识中心' | '协作' | '站点' | '自动化' | '扩展' | '账号与设置' | '移动端' | '运行模式' | '收件' | '进行中' | '成果' | '全部任务' | '通知中心' | '用量与账单' | '专家团队' | '专家协作网络' | '新建专家' | '编排视图'
+export type Page = '新任务' | '通用' | '搜索' | '工作区' | '专家' | '知识中心' | '协作' | '站点' | '自动化' | '扩展' | '账号与设置' | '运行模式' | '收件' | '进行中' | '成果' | '全部任务' | '通知中心' | '用量与账单' | '专家团队' | '专家协作网络' | '新建专家' | '编排视图'
 export type WorkspaceSummaryCard = { readonly bound: true; readonly title: string; readonly path: string } | { readonly bound: false }
 
 export function HomeContent({ navigate, suggest, workspace, availableWorkspaces = [], boundWorkspaceId, onSelectWorkspace, resumableMatters = [], onResumeMatter, onPickExpert, taskMode = '编程', credentialStatus, onConfigureModels }: {

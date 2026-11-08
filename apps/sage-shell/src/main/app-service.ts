@@ -10,7 +10,7 @@ import { createSageFixtureViewState, parseSageFixtureStage } from '../product/vi
 import { createUnavailableFirstService, PRODUCTION_FAIL_CLOSED_PORTS } from '../appservice/composition.js'
 import { serviceJson } from '../appservice/errors.js'
 import type { ModelConfigStatus, ServiceProviders, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, ReadoutProvider, DraftCallerScope, DraftConversionRequest, DraftStatus, MatterLinkState, PreferencesStatus, SessionChannelStatus, SessionControlOutcome, SessionSendOutcome, SessionAttemptStatus, QueueItemOutcome, SessionHistoryStatus, ClarificationStatus, ClarificationAnswerOutcome, SessionAnchorsStatus, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionEditsStatus, SessionEditSaveOutcome, SessionEditResendOutcome, SessionEditVerifyOutcome, InputSelectionsStatus, InputSelectionOutcome, SessionPlanModeStatus, PlanModeSwitchReceipt, SiteTemplatesStatus, ApprovalStatus, ApprovalAnswerOutcome, ApprovalWithdrawOutcome, ModelQueueStatus, TerminalStatus, TerminalReadOutcome, FeedbackStatus, FeedbackReceiptView, SessionRunDetailOutcome, SessionRunListOutcome, SettingsFamilies, SettingsLeaf, SettingsStatus, EditDraftStatus, EditDraftUpdateOutcome, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftWritebackOutcome, ActionItemsStatus, ExtensionsEntries, ExtensionsStoreStatus, ActionItemOutcome, CorrectionOutcome, ProjectsStatus, ProjectOutcome, MatterAdminStatus, MatterAdminOutcome, MatterBatchResult, MatterRenameResult, MatterGroupsStatus, MatterGroupsOutcome, RunMonitorView, RunLogOutcome, PlansStatus, PlanOutcome, PlanStepOutcome, PlanStepExecuteOutcome, AttachmentStatus, AttachmentPickOutcome, AttachmentUploadOutcome, AttachmentControlOutcome, ArtifactStatus, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactWindowOutcome, ExternalLinkOutcome, SearchOutcome, MatterListState, SideChatsStatus, SideChatCreateOutcome, SideChatSendOutcome, SideChatReadOutcome, SideChatReturnOutcome, ToolResultsStatus, SettingsWriteRequest, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
-import type { CredentialOutcome, DevicePreferencesState, EditDraftCreatePreparation, ModelConfigOutcome, PlaybookListStatus, PlaybookOutcome, PlaybookRunRecord, PreparedEditDraftResponse, ProjectionReadValue } from '../appservice/contracts.js'
+import type { ArtifactDiff, ArtifactVersionList, CredentialOutcome, DevicePreferencesState, DiagnosticBundle, EditDraftCreatePreparation, ModelConfigOutcome, PlaybookListStatus, PlaybookOutcome, PlaybookRunRecord, PreparedEditDraftResponse, ProjectionReadValue } from '../appservice/contracts.js'
 import { admitDeviceAggregateRead, admitProjectionRead } from '../appservice/projection-read-admission.js'
 import type { ProjectionReadIdentityFailureCode, ProjectionReadOperation, ProjectionReadScope } from '../appservice/projection-read-admission.js'
 import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'
@@ -62,17 +62,23 @@ import type {
   ActiveMatterContextStatus,
   ActiveMatterSelectionOutcome,
   ActiveMatterSelectionRequest,
+  AutomationStatus,
+  AutomationWriteOutcome,
+  AutomationWriteRequest,
   CollaborationWriteReceipt,
   CollaborationWriteRequest,
   KnowledgeBaseCreateRequest,
   KnowledgeBaseDetail,
+  NotificationStatus,
+  NotificationWriteOutcome,
+  NotificationWriteRequest,
 } from '../appservice/contracts.js'
 import type { ProtectedEffectAdmissionPorts } from '../appservice/protected-effect-admission.js'
 import type { ActiveMatterContext } from './active-matter-context.js'
 import type { FramePolicyState } from './frame-policy.js'
 import { projectionReadScope } from './projection-read-scope.js'
 import type { KnowledgeBaseCreate } from './knowledge-store.js'
-import { createAcceptanceDecideRunner, createKnowledgeReadRunner } from './local-system-runners.js'
+import { createAcceptanceDecideRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createKnowledgeReadRunner, createNotificationWriteRunner } from './local-system-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 
 /** WT-02D.1 fixture switch: read once from env. The fixture projection only fills the read-only
@@ -241,6 +247,17 @@ export interface SageAppServiceOptions {
   /** R5: the acceptance read half (the state slot) and the one decision write. */
   readonly acceptance?: () => AcceptanceStatus
   readonly acceptanceDecide?: (request: AcceptanceDecisionRequest) => AcceptanceDecideOutcome
+  /** R10: the notification read half (the state slot) and the one write port. */
+  readonly notifications?: () => NotificationStatus
+  readonly notificationWrite?: (request: NotificationWriteRequest) => NotificationWriteOutcome
+  /** R11: the automation read half (the state slot) and the one write port. */
+  readonly automation?: () => AutomationStatus
+  readonly automationWrite?: (request: AutomationWriteRequest) => AutomationWriteOutcome
+  /** R12: the exportable diagnostics bundle (versions, platform, check tri-states only). */
+  readonly diagnosticsExport?: () => DiagnosticBundle | undefined
+  /** R13: artifact version history and the two-version diff over the one observed version. */
+  readonly artifactVersions?: (request: { readonly artifactId: string }) => ArtifactVersionList | undefined
+  readonly artifactDiff?: (request: { readonly artifactId: string, readonly fromVersion: string, readonly toVersion: string }) => ArtifactDiff | undefined
   /** QDR.P07: the collaboration write port (project / issue create + status move). Absent keeps the
    *  named store denial. A domain refusal is returned as `{state:'rejected'}` so the route can
    *  answer with its own code — never collapsed into the store-unavailable path. */
@@ -1705,6 +1722,11 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     knowledgeWrite: createKnowledgeWriteRunner(options),
     knowledgeRead: createKnowledgeReadRunner(options),
     acceptanceDecide: createAcceptanceDecideRunner(options),
+    notificationWrite: createNotificationWriteRunner(options),
+    automationWrite: createAutomationWriteRunner(options),
+    diagnosticsExport: createDiagnosticsExportRunner(options),
+    artifactVersions: createArtifactVersionsRunner(options),
+    artifactDiff: createArtifactDiffRunner(options),
     collaborationWrite: createCollaborationWriteRunner(options),
     extensionsRead: createExtensionsReadRunner(options),
     protectedEffectPorts: sessionCoreAssembly.ports,

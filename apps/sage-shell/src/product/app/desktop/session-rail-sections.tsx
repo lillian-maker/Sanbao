@@ -1,8 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import type { DesktopSideChats, DesktopTerminal } from './session.js'
 import type {
-  DesktopAnchorLocateOutcome,
-  DesktopAnchorOutcome,
   DesktopRunDetail,
   DesktopRunOutcome,
   DesktopSelectedRef,
@@ -230,7 +228,7 @@ export function SideChatsSection({
           : <ul>{sideChats.items.map((chat) => <li key={chat.sideChatId}>
             <span className="control-item-text">{chat.sideChatId}</span>
             <span className="control-item-badge">{chat.execution === 'executing' ? '执行中' : chat.execution === 'idle' ? '空闲' : '状态未读'}</span>
-            <span className="tool-result-note">派生自 {chat.sessionId}{chat.atSeq === null ? '（整段前缀）' : `（锚点 ${String(chat.atSeq)}）`}</span>
+            <span className="tool-result-note">{chat.atSeq === null ? '派生自整段对话' : `派生自第 ${String(chat.atSeq)} 轮消息`}</span>
             <input
               type="text"
               aria-label={`侧聊输入 ${chat.sideChatId}`}
@@ -261,7 +259,7 @@ export function SideChatsSection({
 }
 
 /**
- * The cold-archive rail: cold runs, message anchors and the per-request input selections.
+ * The cold-archive rail: cold runs and the per-request input selections.
  *
  * Everything here is a read the user explicitly asks for. Nothing is fetched on mount, because
  * a background read would make an unasked question look answered. Each action keeps its own
@@ -269,28 +267,23 @@ export function SideChatsSection({
  * service's code on screen — `runs: []` is only "no runs" under `kind: 'read'`.
  */
 export function SessionArchiveSection({
-  runs, anchors, selected, onReadRuns, onMoreRuns, onReadDetail, onReadAnchors, onLocate, onSelect, onClear,
+  runs, selected, onReadRuns, onMoreRuns, onReadDetail, onSelect, onClear,
 }: {
   readonly runs: DesktopRunOutcome | null
-  readonly anchors: DesktopAnchorOutcome | null
   readonly selected: readonly DesktopSelectedRef[]
   readonly onReadRuns?: () => Promise<DesktopRunOutcome>
   readonly onMoreRuns?: (beforeSeq: number) => Promise<DesktopRunOutcome>
   readonly onReadDetail?: (runSeq: number) => Promise<DesktopRunDetail>
-  readonly onReadAnchors?: () => Promise<DesktopAnchorOutcome>
-  readonly onLocate?: (runSeq: number) => Promise<DesktopAnchorLocateOutcome>
   readonly onSelect?: (kind: 'skill' | 'plugin', ref: string) => Promise<DesktopSelectionOutcome>
   readonly onClear?: (kind: 'skill' | 'plugin', ref?: string) => Promise<DesktopSelectionOutcome>
 }): ReactNode {
   const [busy, setBusy] = useState<string | null>(null)
   const [detail, setDetail] = useState<DesktopRunDetail | null>(null)
-  const [located, setLocated] = useState<DesktopAnchorLocateOutcome | null>(null)
   const [note, setNote] = useState('')
-  // The reads live here rather than in the page: a history/anchor answer is this section's own
-  // fact, and hoisting it would make the page re-render every other pane on each keystroke of
-  // a pagination cursor.
+  // The reads live here rather than in the page: a history answer is this section's own fact,
+  // and hoisting it would make the page re-render every other pane on each keystroke of a
+  // pagination cursor.
   const [runState, setRunState] = useState<DesktopRunOutcome | null>(runs)
-  const [anchorState, setAnchorState] = useState<DesktopAnchorOutcome | null>(anchors)
 
   const guarded = async (key: string, run: () => Promise<void>) => {
     if (busy !== null) return
@@ -333,18 +326,6 @@ export function SessionArchiveSection({
     setDetail(await onReadDetail(runSeq))
   })
 
-  const readAnchors = () => guarded('anchors', async () => {
-    if (onReadAnchors === undefined) return
-    const outcome = await onReadAnchors()
-    setAnchorState(outcome)
-    if (outcome.kind === 'unknown') setNote('锚点读取未完成（网络或超时）。')
-  })
-
-  const locate = (runSeq: number) => guarded(`locate:${String(runSeq)}`, async () => {
-    if (onLocate === undefined) return
-    setLocated(await onLocate(runSeq))
-  })
-
   const toggleSelection = (kind: 'skill' | 'plugin', ref: string) => guarded(`sel:${ref}`, async () => {
     const already = selected.some((entry) => entry.kind === kind && entry.ref === ref)
     const outcome = already
@@ -355,7 +336,7 @@ export function SessionArchiveSection({
     else if (outcome.kind === 'refused') setNote(`选择被拒绝（${outcome.code}）。`)
   })
 
-  const archiveOpen = runState !== null || anchorState !== null || selected.length > 0 || detail !== null
+  const archiveOpen = runState !== null || selected.length > 0 || detail !== null
   return <section className="session-archive-section" aria-label="会话档案">
     <details className="session-drawer" open={archiveOpen}>
       <summary><strong>会话档案</strong></summary>
@@ -401,41 +382,6 @@ export function SessionArchiveSection({
             <RunDetailBody detail={detail} />
           </div>
           : null}
-
-        <div className="archive-group">
-          <div className="archive-head">
-            <span>消息锚点</span>
-            <button type="button" className="text-button" aria-label="读取锚点"
-              disabled={busy !== null || onReadAnchors === undefined} onClick={() => { void readAnchors() }}>
-              {busy === 'anchors' ? '读取中…' : '读取锚点'}
-            </button>
-          </div>
-          {anchors === null
-            ? <p className="control-note">尚未读取。</p>
-            : anchors.kind === 'read'
-              ? (anchors.anchors.length === 0
-                ? <p className="control-note" role="status">没有锚点。</p>
-                : <ul className="archive-anchors">{anchors.anchors.map((anchor) => <li key={anchor.runSeq}>
-                  <span className="control-item-text">运行 @{String(anchor.runSeq)}{anchor.turn === null ? '' : `·第 ${String(anchor.turn)} 轮`}</span>
-                  {anchor.promptPreview !== null ? <span className="tool-result-note">{anchor.promptPreview}</span> : null}
-                  <button type="button" className="text-button" aria-label={`定位 运行 @${String(anchor.runSeq)}`}
-                    disabled={busy !== null || onLocate === undefined}
-                    onClick={() => { void locate(anchor.runSeq) }}>定位到此轮消息</button>
-                </li>)}</ul>)
-              : anchors.kind === 'no-session'
-                ? <p className="control-note" role="status">当前事项还没有会话。</p>
-                : anchors.kind === 'unknown'
-                  ? <p className="control-note" role="status">读取未完成——锚点未核验。</p>
-                  : <p className="control-note" role="status">锚点不可用（{'code' in anchors ? anchors.code : 'unknown'}）——不据此断言没有锚点。</p>}
-          {located !== null
-            ? <p className="control-note" role="status">{located.kind === 'located'
-              ? `已定位到运行 @${String(located.runSeq)}${located.turn === null ? '' : `·第 ${String(located.turn)} 轮`}${located.promptPreview === null ? '' : `：${located.promptPreview}`}`
-              : located.kind === 'missing' ? `该运行读不到（${located.code}）——列表保持原样。`
-                : located.kind === 'no-session' ? '当前事项还没有会话。'
-                  : located.kind === 'unknown' ? '定位未完成（网络或超时）。'
-                    : `定位被拒绝（${located.code}）。`}</p>
-            : null}
-        </div>
 
         <div className="archive-group">
           <div className="archive-head"><span>本次请求的技能与插件</span></div>

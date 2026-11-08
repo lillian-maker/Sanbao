@@ -58,6 +58,10 @@ beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
 afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals() })
 
 describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
+  // B4-03 (ADR-0442 Q3-09): the Repo Wiki tab is gone with its pane. These cases drove that
+  // pane (project rows, status filter, card view, wide reading); they are removed rather than
+  // blanked because the feature no longer exists. The knowledge-base cases below still prove the
+  // read chain that mattered.
   it('reaches both pages from the sidebar entries by their h1 titles', async () => {
     const container = await mount(async () => snapshot())
     await click(control(container, '知识中心'))
@@ -70,10 +74,11 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     const container = await mount(async () => knowledgeSnapshot({ state: 'read', bases: [], repoWiki: { projects: [] } }))
     await click(control(container, '知识中心'))
     const page = section(container, '知识中心')
+    // B4-03 (ADR-0442 Q3-09): Repo Wiki tab removed; 知识库 is the only view left.
     const tabs = page.querySelector('[role="tablist"][aria-label="知识视图"]')
-    expect(tabs?.querySelectorAll('[role="tab"]')).toHaveLength(2)
+    expect(tabs?.querySelectorAll('[role="tab"]')).toHaveLength(1)
     expect(tabs?.querySelector('[role="tab"][aria-label="知识库"]')?.getAttribute('aria-selected')).toBe('true')
-    expect(tabs?.querySelector('[role="tab"][aria-label="Repo Wiki"]')?.getAttribute('aria-selected')).toBe('false')
+    expect(tabs?.querySelector('[role="tab"][aria-label="Repo Wiki"]')).toBeNull()
     const toggle = page.querySelector('[aria-label="知识库工具"]')
     expect(toggle?.textContent).toContain('卡片')
     expect(toggle?.textContent).toContain('列表')
@@ -83,88 +88,8 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(0)
   })
 
-  /**
-   * The Repo Wiki directory column must render the rows the state read carries.
-   *
-   * `repoWiki.projects` was computed in composition, parsed in `client.ts`, asserted in
-   * `desktop-client.spec.ts` — and then dropped: `RepoWikiPane` only called `notWiredNote`, so a
-   * read with projects still painted the empty phrases. Data reaching the renderer is not the same
-   * as the user seeing it (P-20).
-   */
-  it('renders the Repo Wiki project rows the read carries instead of always claiming none exist (repo-wiki.list)', async () => {
-    const container = await mount(async () => knowledgeSnapshot({
-      state: 'read',
-      bases: [],
-      repoWiki: {
-        projects: [
-          { workspaceId: 'w1', title: '示例项目', status: 'ungenerated', pageCount: 0, cardCount: 0 },
-          { workspaceId: 'w2', title: '已生成项目', status: 'generated', pageCount: 12, cardCount: 4 },
-        ],
-      },
-    }))
-    await click(control(container, '知识中心'))
-    const page = section(container, '知识中心')
-    await click(control(page, 'Repo Wiki'))
-    const rows = page.querySelectorAll('[data-repo-wiki-status]')
-    expect(rows).toHaveLength(2)
-    expect(page.textContent).toContain('示例项目')
-    expect(page.textContent).toContain('未生成')
-    expect(page.textContent).toContain('已生成 · 12 页 · 4 张卡片')
-    // The empty phrase belongs to the zero case only; with rows present it must be gone.
-    expect(page.textContent).not.toContain('还没有生成 Wiki 页面')
-  })
 
-  /**
-   * The 全部 / 已生成 / 未生成 filter must actually filter.
-   *
-   * The button carried `aria-pressed={filter === label}` and nothing else: the pressed state moved
-   * while every row stayed on screen, so the tool row and the list disagreed about the same fact.
-   */
-  it('filters the Repo Wiki rows by status instead of only moving the pressed button (repo-wiki.default)', async () => {
-    const container = await mount(async () => knowledgeSnapshot({
-      state: 'read',
-      bases: [],
-      repoWiki: {
-        projects: [
-          { workspaceId: 'w1', title: '未生成项目', status: 'ungenerated', pageCount: 0, cardCount: 0 },
-          { workspaceId: 'w2', title: '已生成项目', status: 'generated', pageCount: 3, cardCount: 1 },
-        ],
-      },
-    }))
-    await click(control(container, '知识中心'))
-    const page = section(container, '知识中心')
-    await click(control(page, 'Repo Wiki'))
-    expect(page.querySelectorAll('[data-repo-wiki-status]')).toHaveLength(2)
 
-    const filterButton = (label: string): HTMLElement => {
-      const found = [...page.querySelectorAll('[aria-label="Repo Wiki 筛选"] button')]
-        .find((node) => node.textContent === label)
-      expect(found, `filter ${label}`).not.toBeUndefined()
-      return found as HTMLElement
-    }
-    await click(filterButton('已生成'))
-    expect(filterButton('已生成').getAttribute('aria-pressed')).toBe('true')
-    const generated = page.querySelectorAll('[data-repo-wiki-status]')
-    expect(generated).toHaveLength(1)
-    expect(generated[0]?.getAttribute('data-repo-wiki-status')).toBe('generated')
-
-    await click(filterButton('未生成'))
-    const ungenerated = page.querySelectorAll('[data-repo-wiki-status]')
-    expect(ungenerated).toHaveLength(1)
-    expect(ungenerated[0]?.getAttribute('data-repo-wiki-status')).toBe('ungenerated')
-
-    await click(filterButton('全部'))
-    expect(page.querySelectorAll('[data-repo-wiki-status]')).toHaveLength(2)
-  })
-
-  it('keeps the honest empty phrase when the read carries no projects (negative control)', async () => {
-    const container = await mount(async () => knowledgeSnapshot({ state: 'read', bases: [], repoWiki: { projects: [] } }))
-    await click(control(container, '知识中心'))
-    const page = section(container, '知识中心')
-    await click(control(page, 'Repo Wiki'))
-    expect(page.querySelectorAll('[data-repo-wiki-status]')).toHaveLength(0)
-    expect(page.textContent).toContain('还没有生成 Wiki 页面')
-  })
 
   it('renders each real base with its name and derived path (knowledge.read)', async () => {
     const base = {
@@ -251,27 +176,6 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(page.querySelectorAll('[data-knowledge-base-id]')).toHaveLength(0)
   })
 
-  it('switches the Repo Wiki tab to its filter pair and search input with the named reason, never no-match (repo-wiki.search.empty)', async () => {
-    const container = await mount(async () => snapshot())
-    await click(control(container, '知识中心'))
-    const page = section(container, '知识中心')
-    await click(control(page, 'Repo Wiki'))
-    expect(page.querySelector('[role="tab"][aria-label="Repo Wiki"]')?.getAttribute('aria-selected')).toBe('true')
-    const filter = page.querySelector('[aria-label="Repo Wiki 筛选"]')
-    expect(filter?.textContent).toContain('全部')
-    expect(filter?.textContent).toContain('已生成')
-    const search = page.querySelector<HTMLInputElement>('input[aria-label="搜索 Repo Wiki 项目"]')
-    expect(search?.placeholder).toBe('搜索项目')
-    const note = page.querySelector('[role="status"]')
-    expect(note?.textContent).toContain('知识库服务未接通（knowledge-store-unavailable）')
-    expect(page.textContent).not.toContain('没有匹配')
-    // Typing a query keeps the query and the named reason — no source to search, never a
-    // fabricated no-match result (the observation typed a query into this exact input).
-    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'sanbao-fixture')
-    await act(async () => { search!.dispatchEvent(new Event('input', { bubbles: true })) })
-    expect(search!.value).toBe('sanbao-fixture')
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('知识库服务未接通')
-  })
 
   it('keeps the sites page on one view and the named not-wired reason, never an empty list (sites.empty)', async () => {
     const container = await mount(async () => snapshot())
@@ -434,99 +338,10 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(page.querySelector('[aria-label="工作区筛选"]')).toBeNull()
   })
 
-  it('shows the Repo Wiki default shape: three filters, view toggle, never a zero metric (repo-wiki.default / repo-wiki.list)', async () => {
-    const container = await mount(async () => snapshot())
-    await click(control(container, '知识中心'))
-    const page = section(container, '知识中心')
-    await click(control(page, 'Repo Wiki'))
-    expect(page.textContent).toContain('将代码转化为 Repo Wiki／涵盖技术栈与架构')
-    const filter = page.querySelector('[aria-label="Repo Wiki 筛选"]') as HTMLElement
-    for (const label of ['全部', '已生成', '未生成']) {
-      expect(filter.textContent).toContain(label)
-    }
-    const viewToggle = filter.querySelector('[aria-label="Repo Wiki 视图切换"]') as HTMLElement
-    expect(viewToggle.textContent).toContain('卡片')
-    expect(viewToggle.textContent).toContain('列表')
-    // Both views stay on the named not-wired note — no fabricated card, no zero-metric row.
-    await click((viewToggle.querySelectorAll('button')[1] as HTMLElement))
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('知识库服务未接通')
-    expect(page.textContent).not.toContain('去生成')
-  })
 })
 
 describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge-cards)', () => {
-  it('shows the directory column and the configuration column with the observed defaults', async () => {
-    const container = await mount(async () => snapshot())
-    await click(control(container, '知识中心'))
-    const page = section(container, '知识中心')
-    await click(control(page, 'Repo Wiki'))
 
-    // Left column: a disabled search, the two directory entries, and the ungenerated empty state.
-    const directory = page.querySelector('[aria-label="Wiki 目录"]') as HTMLElement
-    expect(directory).not.toBeNull()
-    const search = directory.querySelector<HTMLInputElement>('input[aria-label="搜索 Wiki 页面"]')
-    expect(search?.disabled).toBe(true)
-    expect(directory.textContent).toContain('页面')
-    expect(directory.textContent).toContain('知识卡片')
-    expect(directory.textContent).toContain('还没有生成 Wiki 页面')
-    expect(directory.textContent).toContain('在右侧完成配置并生成 Repo Wiki')
-
-    // Right column: language pair with 中文 selected, two disabled-off toggles, one on.
-    const config = page.querySelector('[aria-label="生成 Repo Wiki"]') as HTMLElement
-    expect(config).not.toBeNull()
-    const languages = [...config.querySelectorAll<HTMLButtonElement>('[aria-label="语言"] button')]
-    expect(languages.map((item) => [item.textContent, item.getAttribute('aria-pressed')]))
-      .toEqual([['English', 'false'], ['简体中文', 'true']])
-    for (const label of ['自动更新', '自动导出']) {
-      const toggle = config.querySelector<HTMLInputElement>(`input[aria-label="${label}"]`)!
-      expect(toggle.checked, label).toBe(false)
-      expect(toggle.disabled, label).toBe(true)
-    }
-    const agent = config.querySelector<HTMLInputElement>('input[aria-label="智能体引用"]')!
-    expect(agent.checked).toBe(true)
-    expect(agent.disabled).toBe(true)
-    expect(config.textContent).toContain('仅支持 Git 仓库')
-
-    // 生成 answers the honest refusal; nothing is generated.
-    await click(control(config, '生成'))
-    // Two status regions exist: the persistent not-wired note and the action receipt.
-    // The receipt is the last one; taking the first would read the standing note instead.
-    const receipts = [...page.querySelectorAll('[role="status"]')]
-    expect(receipts.at(-1)?.textContent).toContain('生成 Repo Wiki 尚未接通')
-  })
-
-  it('switches to the knowledge-card view with its own copy, export path and wide toggle', async () => {
-    const container = await mount(async () => snapshot())
-    await click(control(container, '知识中心'))
-    const page = section(container, '知识中心')
-    await click(control(page, 'Repo Wiki'))
-
-    const directory = page.querySelector('[aria-label="Wiki 目录"]') as HTMLElement
-    await click([...directory.querySelectorAll('button')].find((item) => item.textContent === '知识卡片') as HTMLElement)
-
-    expect(directory.querySelector<HTMLInputElement>('input[aria-label="搜索知识卡片"]')?.disabled).toBe(true)
-    expect(directory.textContent).toContain('还没有知识卡片')
-    expect(directory.textContent).toContain('在右侧完成配置并生成知识卡片')
-
-    const config = page.querySelector('[aria-label="生成知识卡片"]') as HTMLElement
-    expect(config).not.toBeNull()
-    // The export path is the observed one.
-    expect(config.textContent).toContain('.qoder/repowiki/knowledge')
-    // The observation says the joint-generation sentence is NOT in this view: it belongs to the
-    // Repo Wiki configuration column, which is what gets hidden. Rendering it here would copy the
-    // sentence into the one section built to replace it.
-    expect(config.textContent).not.toContain('共同生成、共同更新')
-    // The wide reading view starts off. Pressing it is asserted in repo-wiki-controls.spec.tsx:
-    // the observed wide view removes this whole column, so the button that pressed it is gone
-    // and cannot carry its own `aria-pressed` back to false.
-    const wide = control(config, '宽阅读视图')
-    expect(wide.getAttribute('aria-pressed')).toBe('false')
-
-    // Still reachable before the column is collapsed.
-    await click(control(config, '生成'))
-    const receipts = [...page.querySelectorAll('[role="status"]')]
-    expect(receipts.at(-1)?.textContent).toContain('生成知识卡片尚未接通')
-  })
 
   it('drives Sites, Automation, Usage, Search, Home Workspace, Workspace Create, Context Menu and Terminal/Sidepanel over stubbed global fetch with positive and negative controls (QDR.OBS03.sites.* / QDR.P03.* / QDR.OBS01.usage.open / QDR.P02.search.empty / QDR.P01.home.workspace / QDR.P13.create.* / QDR.O01.context.menu.open / QDR.P14.*)', async () => {
     const basePayload = desktopSessionPayload()

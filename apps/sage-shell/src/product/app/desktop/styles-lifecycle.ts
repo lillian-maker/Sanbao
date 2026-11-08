@@ -192,4 +192,30 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .knowledge-entry-title { font-size: 14px; font-weight: 600; color: var(--sage-ink); overflow-wrap: anywhere; }
 .sage-desktop .knowledge-entry-summary { margin: 0; font-size: 13px; color: var(--sage-muted); overflow-wrap: anywhere; }
 
+/* R11: the automation run ledger. Rows reuse .matter-row and .usage-card; only the badge that
+   carries the timer fact and the outcome word need their own rule. */
+.sage-desktop .automation-runs-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+.sage-desktop .automation-runs-head h2 { margin: 0; font-size: 16px; font-weight: 600; }
+.sage-desktop .automation-runs-head .control-item-badge[data-scheduler-state="stopped"] { color: var(--sage-warning); }
+.sage-desktop .automation-definition-row { flex-wrap: wrap; align-items: flex-start; }
+.sage-desktop .automation-definition-main { display: grid; gap: 2px; min-width: 0; }
+.sage-desktop .automation-definition-main small { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .automation-definition-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; flex-wrap: wrap; }
+.sage-desktop .automation-definition-reason { flex-basis: 100%; margin: 0; font-size: 12px; color: var(--sage-warning); }
+.sage-desktop .automation-run-row { flex-wrap: wrap; align-items: baseline; }
+.sage-desktop .automation-run-row time { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .automation-run-definition { font-size: 12px; color: var(--sage-ink); overflow-wrap: anywhere; }
+.sage-desktop .automation-run-outcome { font-size: 13px; font-weight: 600; }
+.sage-desktop .automation-run-outcome[data-outcome="succeeded"] { color: var(--sage-success); }
+.sage-desktop .automation-run-outcome[data-outcome="failed"] { color: var(--sage-danger); }
+.sage-desktop .automation-run-outcome[data-outcome="skipped"] { color: var(--sage-warning); }
+.sage-desktop .automation-run-reason { font-size: 12px; color: var(--sage-muted); }
+
+/* R10: 未读行只用一条边色区分；行内结构与其余分区页共用 partition-row 词汇。 */
+.sage-desktop .partition-row[data-notification-read="false"] { border-color: var(--sage-brand-border); }
+
+/* R12: 诊断包导出是一个按钮加一份结果清单，清单行复用 partition-row；只有容器是新规则。 */
+.sage-desktop .diagnostics-export { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.sage-desktop .diagnostics-export h2 { margin: 0; font-size: 16px; font-weight: 600; }
+
 `

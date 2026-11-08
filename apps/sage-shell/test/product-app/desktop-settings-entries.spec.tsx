@@ -80,7 +80,6 @@ const PANES: ReadonlyArray<{ label: string, heading: string, honest: string | nu
   { label: '外观与显示', heading: '外观与显示', honest: null },
   { label: '语音', heading: '语音', honest: null },
   { label: '扩展管理', heading: '扩展管理', honest: '此处只登记设置入口' },
-  { label: '移动端', heading: '移动端', honest: null },
   { label: '安全', heading: '安全', honest: null },
   { label: '工作区索引', heading: '工作区索引', honest: '不保存任何设置' },
   { label: '连接', heading: '连接', honest: '不保存任何设置' },
@@ -113,13 +112,14 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     })
   }
 
-  // Q3-22/Q3-23 (ADR-0442) deleted 12 panes; 19 entries remain. The ledger renders in its own
-  // group, so the 18 grouped entries plus that one button must equal the PANES list exactly.
-  it('lists exactly the nineteen entries the navigation declares', () => {
+  // Q3-22/Q3-23 deleted 12 panes and B4-02 deleted 移动端; 18 PANES remain. 审计与账本 renders
+  // in its own group outside the list, so 17 list buttons plus that one button equal the PANES
+  // list exactly — the two numbers differ by design, not by drift.
+  it('lists exactly the eighteen entries the navigation declares', () => {
     const container = mount()
     const nav = container.querySelector('[aria-label="设置导航"]') as HTMLElement
-    expect(nav.querySelectorAll('li button')).toHaveLength(18)
-    expect(nav.querySelectorAll('button')).toHaveLength(19)
+    expect(nav.querySelectorAll('li button')).toHaveLength(17)
+    expect(nav.querySelectorAll('button')).toHaveLength(18)
   })
 
   // The deletions are pinned by name: a pane that quietly came back would have no route behind it.

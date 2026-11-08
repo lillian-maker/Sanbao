@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
-import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ActionItemOutcome, ActionItemsStatus, ApprovalAnswerOutcome, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CorrectionOutcome, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, CollaborationWriteRequest, KnowledgeBaseCreateRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterGroupsOutcome, MatterGroupsStatus, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, ModelConfigStatus, ModelQueueStatus, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, ProjectOutcome, ProjectsStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, SiteTemplatesStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
+import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ActionItemOutcome, ActionItemsStatus, ApprovalAnswerOutcome, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CorrectionOutcome, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, CollaborationWriteRequest, KnowledgeBaseCreateRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterGroupsOutcome, MatterGroupsStatus, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, ProjectOutcome, ProjectsStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, SiteTemplatesStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
 import { DEFAULT_DISPLAY_PREFERENCE_VALUES, PlaybookListStatus, PlaybookRunRecord, PlaybookOutcome} from './contracts.js'
 import type {
   EditDraftCreatePreparation,
@@ -76,6 +76,15 @@ export interface ServiceOptions {
   readonly knowledgeRead?: (request: { readonly baseId: string }) => Promise<Response>
   /** R5: the acceptance write half; absent keeps the named store denial. */
   readonly acceptanceDecide?: (request: AcceptanceDecisionRequest) => Promise<Response>
+  /** R10: the notification write half; absent keeps the named store denial. */
+  readonly notificationWrite?: (request: NotificationWriteRequest) => Promise<Response>
+  /** R11: the automation write half; absent keeps the named store denial. */
+  readonly automationWrite?: (request: AutomationWriteRequest) => Promise<Response>
+  /** R12: the exportable diagnostic bundle; absent keeps the named diagnostics denial. */
+  readonly diagnosticsExport?: () => Promise<Response>
+  /** R13: the artifact version history and the two-version diff; absent keeps the named denial. */
+  readonly artifactVersions?: (request: { readonly artifactId: string }) => Promise<Response>
+  readonly artifactDiff?: (request: { readonly artifactId: string, readonly fromVersion: string, readonly toVersion: string }) => Promise<Response>
   /** QDR.P07: the collaboration write half; absent keeps its own named denial. */
   readonly collaborationWrite?: (request: CollaborationWriteRequest) => Promise<Response>
   /** P04: the local extensions store read; absent keeps the stable extensions-store denial. */
@@ -149,6 +158,10 @@ export interface ServiceOptions {
   readonly usage?: () => UsageStatus
   /** R5: the device's acceptance decisions and locks. Absent answers the named store unavailable. */
   readonly acceptance?: () => AcceptanceStatus
+  /** R10: the device's notifications and the unread count computed from them. */
+  readonly notifications?: () => NotificationStatus
+  /** R11: the saved automations, their runs, and main's live scheduler state. */
+  readonly automation?: () => AutomationStatus
   /** ADR-0441 / B6: the saved Playbooks. Absent keeps `unavailable` with its reason. */
   readonly playbooks?: () => PlaybookListStatus
   /** ADR-0441 / B6: the runs a Playbook actually started. */
@@ -761,6 +774,36 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       retryable: true,
       correlation: randomUUID(),
     }, 200)),
+    notificationWrite: options.notificationWrite ?? (async (): Promise<Response> => serviceJson({
+      code: 'notification-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    automationWrite: options.automationWrite ?? (async (): Promise<Response> => serviceJson({
+      code: 'automation-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    diagnosticsExport: options.diagnosticsExport ?? (async (): Promise<Response> => serviceJson({
+      code: 'diagnostics-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    artifactVersions: options.artifactVersions ?? (async (): Promise<Response> => serviceJson({
+      code: 'artifact-versions-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    artifactDiff: options.artifactDiff ?? (async (): Promise<Response> => serviceJson({
+      code: 'artifact-versions-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
     collaborationWrite: options.collaborationWrite ?? (async (): Promise<Response> => serviceJson({
       code: 'collaboration-store-unavailable',
       stage: 'local-system',
@@ -876,6 +919,10 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         usage: options.usage?.() ?? { state: 'unavailable' as const, reason: 'usage-provider-unavailable' },
         // R5: the acceptance read rides the same state poll as the artifact cards it decides on.
         acceptance: options.acceptance?.() ?? { state: 'unavailable' as const, reason: 'acceptance-store-unavailable' },
+        // R10: records and the unread count they imply share one slot, so they cannot disagree.
+        notifications: options.notifications?.() ?? { state: 'unavailable' as const, reason: 'notification-store-unavailable' },
+        // R11: definitions, run ledger and the live timer fact; absent keeps the named store denial.
+        automation: options.automation?.() ?? { state: 'unavailable' as const, reason: 'automation-store-unavailable' },
         // ADR-0441 / B6: saved Playbooks and their runs. `unavailable` carries a reason, never
         // an empty list standing in for "the store could not be read".
         playbooks: options.playbooks?.() ?? { state: 'unavailable' as const, playbooks: [], reason: 'playbook-store-unavailable' },

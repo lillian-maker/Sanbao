@@ -8,11 +8,12 @@ import type { DevicePreferencesController } from '../../src/product/app/desktop/
 import { formatRelativeTime } from '../../src/product/app/desktop/relative-time.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
-/** B2 (ADR-0438): the notification centre and the usage page.
+/** B2 (ADR-0438) + R10: the notification centre reads the device ledger, and the usage page.
  *
- *  The product has no notification event source and no billing endpoint. These specs pin what that
- *  means in practice: the centre lists real matter facts only, the usage page carries the three
- *  honest answers (read / unavailable / not-yet-read) and never a fabricated zero. */
+ *  R10 replaced the matter-roster stand-in with a real notification ledger. These specs pin the
+ *  UI half: four filters whose counts come from the same items the rows come from, per-item and
+ *  bulk read writes that only count when the route answers `saved`, and an empty state that says
+ *  when notifications appear instead of inventing a button. */
 
 const cleanups: Array<() => void> = []
 const unavailableBootstrap = async (): Promise<DesktopBootstrapRead> => ({ kind: 'unavailable', code: null })
@@ -24,6 +25,51 @@ const inertPreferencesController: DevicePreferencesController = {
   save: async () => ({ outcome: 'refused', read: unavailablePreferences }),
 }
 const ack = () => Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:one', mode: 'queue' })
+
+type NotificationItem = {
+  readonly notificationId: string
+  readonly kind: 'task' | 'service' | 'system'
+  readonly title: string
+  readonly body: string
+  readonly readAt: string | null
+  readonly createdAt: string
+}
+let records: NotificationItem[] = []
+let ledger: { readonly state: 'read' } | { readonly state: 'unavailable', readonly reason: string } = { state: 'read' }
+const calls: Array<{ readonly url: string, readonly method: string, readonly body: string | null }> = []
+const notificationItem = (id: string, kind: NotificationItem['kind'], extra: Partial<NotificationItem> = {}): NotificationItem => ({
+  notificationId: id, kind, title: `通知 ${id}`, body: '', readAt: null, createdAt: '2026-11-08T09:00:00Z', ...extra,
+})
+const statePayload = () => ({
+  ...desktopSessionPayload(),
+  matter: null,
+  notifications: ledger.state === 'unavailable'
+    ? { state: 'unavailable', reason: ledger.reason }
+    : { state: 'read', items: records, unread: records.reduce((count, item) => count + (item.readAt === null ? 1 : 0), 0) },
+})
+const fetchImpl = async (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+  const url = typeof input === 'string' ? input : input instanceof URL ? input.href : input.url
+  const method = init?.method ?? 'GET'
+  const body = typeof init?.body === 'string' ? init.body : null
+  calls.push({ url, method, body })
+  if (url === '/.sage/state') return Response.json(statePayload())
+  if (url === '/.sage/notifications') {
+    const request = JSON.parse(body ?? '{}') as { operation?: string, notificationId?: string }
+    if (request.operation === 'mark-all-read') {
+      const changed = records.filter(item => item.readAt === null).length
+      records = records.map(item => item.readAt === null ? { ...item, readAt: '2026-11-08T12:00:00Z' } : item)
+      return Response.json({ state: 'saved', record: null, changed })
+    }
+    if (request.operation === 'mark-read') {
+      const target = records.find(item => item.notificationId === request.notificationId)
+      if (target === undefined) return Response.json({ state: 'refused', code: 'notification-not-found' })
+      records = records.map(item => item.notificationId === request.notificationId ? { ...item, readAt: '2026-11-08T12:00:00Z' } : item)
+      return Response.json({ state: 'saved', record: { ...target, readAt: '2026-11-08T12:00:00Z' }, changed: 1 })
+    }
+    return Response.json({ state: 'refused', code: 'notification-invalid' })
+  }
+  return ack()
+}
 
 async function mount(readState: () => Promise<DesktopRead>) {
   const container = document.createElement('div')
@@ -40,8 +86,9 @@ const button = (container: HTMLElement, label: string) => {
   expect(found, `button ${label}`).not.toBeNull()
   return found!
 }
-const click = async (node: HTMLElement) => { await act(async () => { node.click() }) }
+const click = async (node: HTMLElement) => { await act(async () => { node.click(); await Promise.resolve() }) }
 const section = (container: HTMLElement, label: string) => container.querySelector<HTMLElement>(`section[aria-label="${label}"]`)
+const rows = (container: HTMLElement) => Array.from(section(container, '通知中心')?.querySelectorAll('[data-notification-kind]') ?? [])
 const openUsagePage = async (container: HTMLElement) => {
   await click(button(container, '用量'))
   const dialog = container.querySelector<HTMLElement>('[role="dialog"][aria-label="用量"]')
@@ -49,7 +96,13 @@ const openUsagePage = async (container: HTMLElement) => {
   await click(button(dialog as HTMLElement, '用量详情'))
 }
 
-beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); vi.stubGlobal('fetch', vi.fn(async () => ack())) })
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  vi.stubGlobal('fetch', vi.fn(fetchImpl))
+  records = []
+  ledger = { state: 'read' }
+  calls.splice(0)
+})
 afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals() })
 
 const item = (id: string, partition: 'action' | 'in-progress' | 'acceptance', extra: Record<string, unknown> = {}) => ({
@@ -88,7 +141,7 @@ describe('relative time (Q3-17)', () => {
   })
 })
 
-describe('notification centre (frame 61)', () => {
+describe('notification centre (frame 61 / R10)', () => {
   it('is reachable from the shell bell on every page, not from the sidebar', async () => {
     const container = await mount(withState({ matterList: LIST }))
     expect(container.querySelector('nav[aria-label="主导航"]')?.textContent).not.toContain('通知中心')
@@ -96,29 +149,121 @@ describe('notification centre (frame 61)', () => {
     expect(section(container, '通知中心')).not.toBeNull()
   })
 
-  it('lists real matter facts and says the unread/push half is unwired', async () => {
+  it('counts the four filters from the same items the rows come from', async () => {
+    records = [
+      notificationItem('n1', 'task', { title: '构建完成', createdAt: '2026-11-08T10:00:00Z' }),
+      notificationItem('n2', 'service', { title: '服务恢复', readAt: '2026-11-08T09:30:00Z', createdAt: '2026-11-08T09:30:00Z' }),
+      notificationItem('n3', 'system', { title: '系统更新', createdAt: '2026-11-08T08:00:00Z' }),
+    ]
+    const container = await mount(withState({ matterList: LIST }))
+    await click(button(container, '通知中心'))
+    expect(button(container, '全部').textContent).toContain('3')
+    expect(button(container, '未读').textContent).toContain('2')
+    expect(button(container, '任务进展').textContent).toContain('1')
+    expect(button(container, '服务').textContent).toContain('1')
+    expect(rows(container)).toHaveLength(3)
+  })
+
+  it('filters by unread and by kind without inventing rows', async () => {
+    records = [
+      notificationItem('n1', 'task', { title: '构建完成', createdAt: '2026-11-08T10:00:00Z' }),
+      notificationItem('n2', 'service', { title: '服务恢复', readAt: '2026-11-08T09:30:00Z', createdAt: '2026-11-08T09:30:00Z' }),
+      notificationItem('n3', 'system', { title: '系统更新', createdAt: '2026-11-08T08:00:00Z' }),
+    ]
+    const container = await mount(withState({ matterList: LIST }))
+    await click(button(container, '通知中心'))
+    await click(button(container, '未读'))
+    expect(rows(container).map(row => row.textContent)).toHaveLength(2)
+    expect(section(container, '通知中心')?.textContent).not.toContain('服务恢复')
+    await click(button(container, '任务进展'))
+    expect(rows(container)).toHaveLength(1)
+    expect(section(container, '通知中心')?.textContent).toContain('构建完成')
+    await click(button(container, '服务'))
+    expect(rows(container)).toHaveLength(1)
+    expect(section(container, '通知中心')?.textContent).toContain('服务恢复')
+  })
+
+  it('marks one notification read only after a saved receipt, then re-reads the projection', async () => {
+    records = [
+      notificationItem('n1', 'task', { title: '构建完成', createdAt: '2026-11-08T10:00:00Z' }),
+      notificationItem('n2', 'task', { title: '构建失败', createdAt: '2026-11-08T09:00:00Z' }),
+    ]
+    const container = await mount(withState({ matterList: LIST }))
+    await click(button(container, '通知中心'))
+    await click(button(container, '标记已读 构建完成'))
+    const writes = calls.filter(call => call.url === '/.sage/notifications')
+    expect(writes).toHaveLength(1)
+    expect(JSON.parse(writes[0]?.body ?? '{}')).toEqual({ operation: 'mark-read', notificationId: 'n1' })
+    expect(section(container, '通知中心')?.textContent).toContain('已标记为已读。')
+    expect(button(container, '未读').textContent).toContain('1')
+    expect(rows(container)[0]?.getAttribute('data-notification-read')).toBe('true')
+  })
+
+  it('keeps a row unread when the write is refused, and names the code', async () => {
+    records = [notificationItem('n1', 'task', { title: '构建完成' })]
+    const container = await mount(withState({ matterList: LIST }))
+    await click(button(container, '通知中心'))
+    // The route answers notification-not-found when the ledger no longer holds the id.
+    const target = records[0]
+    records = []
+    await click(button(container, `标记已读 ${target?.title ?? ''}`))
+    expect(section(container, '通知中心')?.textContent).toContain('标记已读被拒绝（notification-not-found）。')
+    expect(button(container, '未读').textContent).toContain('1')
+  })
+
+  it('marks all read from one receipt and disables the button once unread is zero', async () => {
+    records = [
+      notificationItem('n1', 'task', { title: '构建完成', createdAt: '2026-11-08T10:00:00Z' }),
+      notificationItem('n2', 'service', { title: '服务恢复', createdAt: '2026-11-08T09:00:00Z' }),
+    ]
+    const container = await mount(withState({ matterList: LIST }))
+    await click(button(container, '通知中心'))
+    await click(button(container, '全部已读'))
+    expect(section(container, '通知中心')?.textContent).toContain('已标记 2 条为已读。')
+    expect(button(container, '未读').textContent).toContain('0')
+    expect(button(container, '全部已读').disabled).toBe(true)
+  })
+
+  it('reads the same stored read state after a fresh mount — nothing is cached in the view', async () => {
+    records = [notificationItem('n1', 'task', { title: '构建完成' })]
+    const first = await mount(withState({ matterList: LIST }))
+    await click(button(first, '通知中心'))
+    await click(button(first, '标记已读 构建完成'))
+    records = records.map(item => ({ ...item, readAt: '2026-11-08T12:00:00Z' }))
+    const second = await mount(withState({ matterList: LIST }))
+    await click(button(second, '通知中心'))
+    expect(button(second, '未读').textContent).toContain('0')
+    expect(rows(second)[0]?.getAttribute('data-notification-read')).toBe('true')
+  })
+
+  it('says when notifications appear instead of showing a fake action', async () => {
     const container = await mount(withState({ matterList: LIST }))
     await click(button(container, '通知中心'))
     const text = section(container, '通知中心')?.textContent ?? ''
-    expect(text).toContain('事项 a1')
-    expect(text).toContain('待我处理')
-    expect(text).toContain('尝试失败')
-    expect(text).toContain('候选成果 2 项')
-    // The raw ISO lives only in `title`; the visible text is the relative form.
-    const stamp = section(container, '通知中心')?.querySelector('time')
-    expect(stamp?.getAttribute('title')).toBe('2026-11-06T00:00:00Z')
-    expect(stamp?.textContent).not.toContain('2026-11-06T00:00:00Z')
-    expect(stamp?.textContent).toContain('更新于')
-    // No fabricated unread count and no fabricated push state.
-    expect(text).toContain('未读标记与系统推送尚未接通')
-    expect(text).not.toContain('全部已读')
+    expect(text).toContain('还没有通知')
+    expect(text).toContain('任务进展、服务状态变化和系统消息会产生通知')
+    expect(section(container, '通知中心')?.querySelectorAll('button[aria-label^="标记已读"]')).toHaveLength(0)
+    expect(button(container, '全部已读').disabled).toBe(true)
   })
 
-  it('routes an unopenable row to its owning page instead of faking an action', async () => {
-    const container = await mount(withState({ matterList: { ...LIST, items: [{ ...item('c1', 'acceptance'), matterRef: null }] } }))
+  it('renders the named ledger reason and no counts when the store is unavailable', async () => {
+    ledger = { state: 'unavailable', reason: 'notification-store-unavailable' }
+    const container = await mount(withState({ matterList: LIST }))
     await click(button(container, '通知中心'))
-    await click(button(container, '前往成果页'))
-    expect(section(container, '成果')).not.toBeNull()
+    const text = section(container, '通知中心')?.textContent ?? ''
+    expect(text).toContain('通知读取不可用（原因 notification-store-unavailable）')
+    expect(text).toContain('不据此断言没有通知')
+    expect(button(container, '全部').textContent).toBe('全部')
+    expect(button(container, '未读').textContent).toBe('未读')
+  })
+
+  it('routes the pending-actions line to the inbox from the real matter count', async () => {
+    records = [notificationItem('n1', 'task', { title: '构建完成' })]
+    const container = await mount(withState({ matterList: LIST }))
+    await click(button(container, '通知中心'))
+    expect(section(container, '通知中心')?.textContent).toContain('另有 1 项待处理事项。')
+    await click(button(container, '前往收件页'))
+    expect(section(container, '收件')).not.toBeNull()
   })
 })
 

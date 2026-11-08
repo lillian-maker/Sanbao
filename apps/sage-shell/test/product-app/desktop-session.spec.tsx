@@ -1370,60 +1370,24 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     expect(running.querySelector('.suggestion-chips')).toBeNull()
   })
 
-  it('opens the message-anchor float preview, reads/locates via POST /.sage/session/anchors, and closes on Escape or composer click (QDR.P01.anchor.preview)', async () => {
+  it('keeps message-anchor engineering coordinates out of the ordinary session UI (B4-01)', async () => {
     const payload = desktopSessionPayload()
-    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
-      if (url === '/.sage/state') return Response.json(payload)
-      if (url === '/.sage/session/anchors') {
-        const body = JSON.parse(String(init?.body ?? '{}')) as { action?: string; runSeq?: number }
-        if (body.action === 'read') {
-          return Response.json({
-            state: 'read',
-            anchors: [{ runSeq: 1, turn: 1, promptPreview: '请给我三步计划', at: '2026-10-05T00:00:01Z' }],
-          })
-        }
-        return Response.json({
-          state: 'located',
-          runSeq: body.runSeq ?? 1,
-          turn: 1,
-          promptPreview: '请给我三步计划',
-          at: '2026-10-05T00:00:01Z',
-        })
-      }
-      return Response.json({ state: 'unavailable', code: 'w6-stub-unwired' })
-    })
+    const fetcher = vi.fn(async (url: string) => url === '/.sage/state'
+      ? Response.json(payload)
+      : Response.json({ state: 'unavailable', code: 'w6-stub-unwired' }))
     vi.stubGlobal('fetch', fetcher)
 
     const container = await mountProduction()
-    const anchorBtn = control(container, '预览最后一轮消息')
-    expect(anchorBtn.getAttribute('aria-expanded')).toBe('false')
-    expect(container.querySelector('#message-anchor-preview')).toBeNull()
-
-    await click(anchorBtn)
-    expect(anchorBtn.getAttribute('aria-expanded')).toBe('true')
-    const popover = container.querySelector('#message-anchor-preview')
-    expect(popover).not.toBeNull()
-    expect(popover?.textContent).toContain('请给我三步计划')
-    expect(popover?.textContent).toContain('实际回复')
-
-    await click(control(container, '定位到最后一轮消息'))
-    expect(popover?.textContent).toContain('已定位到运行 @1')
-
-    await act(async () => {
-      window.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }))
-    })
-    expect(container.querySelector('#message-anchor-preview')).toBeNull()
-
-    // Negative control: when the transcript is empty, the message-anchor trigger is absent.
-    const emptyPayload = {
-      ...payload,
-      sessionChannel: { ...payload.sessionChannel, transcript: [] },
-    }
-    vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/.sage/state'
-      ? Response.json(emptyPayload)
-      : Response.json({ state: 'unavailable', code: 'w6-stub-unwired' })))
-    const emptyContainer = await mountProduction()
-    expect(emptyContainer.querySelector('.message-anchor')).toBeNull()
+    const session = container.querySelector('.session-page')
+    expect(session).not.toBeNull()
+    // The trigger and its float preview are gone from the ordinary session.
+    expect(session?.querySelector('.message-anchor')).toBeNull()
+    expect(session?.querySelector('#message-anchor-preview')).toBeNull()
+    expect(session?.textContent).not.toContain('锚点')
+    // The transcript itself still renders: the removal targeted coordinates, not messages.
+    expect(session?.querySelector('.user-message')).not.toBeNull()
+    // Nothing on mount asks the service for anchors; the route stays reachable for developer mode.
+    expect(fetcher.mock.calls.filter(([url]) => url === '/.sage/session/anchors')).toHaveLength(0)
   })
 
   it('removes the top-bar terminal entry and keeps the session-area integrated terminal read-only roster (Q3-03, QDR.P14.terminal.entry)', async () => {

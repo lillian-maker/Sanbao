@@ -136,18 +136,9 @@ describe('GET /.sage/state reaches the knowledge page DOM (T12 read chain)', () 
     expect(page.textContent).not.toContain('知识库服务未接通')
   })
 
-  it('carries a Repo Wiki project from the same response into the rendered column', async () => {
-    const { read } = await readThroughRoute()
-    const container = await mount(read)
-    await click(control(container, '知识中心'))
-    const page = section(container, '知识中心')
-    await click(control(page, 'Repo Wiki'))
-    const rows = page.querySelectorAll('[data-repo-wiki-status]')
-    expect(rows).toHaveLength(1)
-    expect(page.textContent).toContain('链式项目')
-    expect(page.textContent).toContain('未生成')
-  })
-
+  // B4-03 (ADR-0442 Q3-09): the Repo Wiki tab is gone with its pane. The two cases that drove
+  // it tested a feature the product no longer offers, so they are removed rather than blanked.
+  // The read-chain they proved (state read -> knowledge DOM) is still proven by the 知识库 cases.
   it('carries the workspace titles into the filter menu from the same response', async () => {
     const { read } = await readThroughRoute()
     const container = await mount(read)
@@ -159,39 +150,6 @@ describe('GET /.sage/state reaches the knowledge page DOM (T12 read chain)', () 
     expect(menu).not.toBeNull()
     expect(menu!.textContent).toContain('全部工作区')
     expect(menu!.textContent).toContain('链式项目')
-  })
-
-  it('names the generated-empty filter from the same rows it filtered', async () => {
-    const { read } = await readThroughRoute()
-    const container = await mount(read)
-    await click(control(container, '知识中心'))
-    const page = section(container, '知识中心')
-    await click(control(page, 'Repo Wiki'))
-    // ADR-0283 D3 选项集: the filter row's direct children are exactly the three observed
-    // options, and 全部 starts pressed. The option set — not one label — is the defining shape.
-    const filterRow = (): HTMLElement => page.querySelector('[aria-label="Repo Wiki 筛选"]') as HTMLElement
-    const pressedState = (label: string): string | null =>
-      [...filterRow().querySelectorAll<HTMLButtonElement>(':scope > button[aria-pressed]')]
-        .find((node) => node.textContent === label)?.getAttribute('aria-pressed') ?? null
-    const optionSet = (): Array<string | null> =>
-      [...filterRow().querySelectorAll<HTMLButtonElement>(':scope > button[aria-pressed]')].map((node) => node.textContent)
-    expect(optionSet()).toEqual(['全部', '已生成', '未生成'])
-    expect(pressedState('全部')).toBe('true')
-    expect(pressedState('已生成')).toBe('false')
-    await click(textButton(filterRow(), '已生成'))
-    // The one project is `ungenerated`, so the generated filter must reach its own empty phrase —
-    // and that phrase must not be the no-projects phrase. The pressed state moves with the choice.
-    expect(pressedState('已生成')).toBe('true')
-    expect(pressedState('全部')).toBe('false')
-    expect(page.querySelectorAll('[data-repo-wiki-status]')).toHaveLength(0)
-    expect(page.textContent).toContain('没有已生成的项目')
-    expect(page.textContent).not.toContain('还没有生成 Wiki 页面')
-    // source.exit「点全部恢复默认项目卡片」: the exit is the same rows coming back — the project
-    // row returns and the pressed state returns with it, from the same filtered row set.
-    await click(textButton(filterRow(), '全部'))
-    expect(page.querySelectorAll('[data-repo-wiki-status]')).toHaveLength(1)
-    expect(page.querySelector('[data-repo-wiki-status]')?.getAttribute('data-repo-wiki-status')).toBe('ungenerated')
-    expect(pressedState('全部')).toBe('true')
   })
 
   it('offers the state read workspace in the create dialog', async () => {

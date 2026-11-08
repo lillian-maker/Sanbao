@@ -22,11 +22,11 @@ const readDefaultRepoText = (relPath) => {
 // Unique route paths / source constants. A path may register one record per method — the
 // settings route carries GET (read) and POST (save) records — so `routes.length` may exceed
 // this denominator while the unique-path count must match it exactly.
-const EXPECTED_ROUTES = 71
+const EXPECTED_ROUTES = 76
 const CLASSIFICATION_COUNTS = Object.freeze({
   'read-only': 15,
   'local-preference': 0,
-  'local-system': 9,
+  'local-system': 14,
   'protected-effect': 48,
   unsupported: 0,
 })
@@ -66,8 +66,17 @@ const LOCAL_SYSTEM_PATHS = new Set([
   '/.sage/collaboration',
   // R5: the acceptance ledger — device-local decisions and locks.
   '/.sage/acceptance/decide',
+  // R10: the notification ledger — device-local records; the unread count is derived.
+  '/.sage/notifications',
+  // R11: the automation ledgers and the main-side scheduler.
+  '/.sage/automation',
   // R8: the knowledge detail read (the list half rides /.sage/state's readout).
   '/.sage/knowledge/detail',
+  // R12: the exportable diagnostics bundle (device-local, scrubbed).
+  '/.sage/diagnostics/export',
+  // R13: the artifact version history and the two-version diff.
+  '/.sage/artifacts/versions',
+  '/.sage/artifacts/diff',
 ])
 
 const LOCAL_SYSTEM_ROUTE_FACTS = new Map([
@@ -80,10 +89,15 @@ const LOCAL_SYSTEM_ROUTE_FACTS = new Map([
   ['/.sage/knowledge/bases', [{ method: 'POST', operations: ['create'], providers: ['knowledgeWrite'] }]],
   ['/.sage/knowledge/detail', [{ method: 'GET', operations: ['read'], providers: ['knowledgeRead'] }]],
   ['/.sage/acceptance/decide', [{ method: 'POST', operations: ['decide'], providers: ['acceptanceDecide'] }]],
+  ['/.sage/notifications', [{ method: 'POST', operations: ['mark-read', 'mark-all-read', 'record'], providers: ['notificationWrite'] }]],
+  ['/.sage/automation', [{ method: 'POST', operations: ['save', 'enable', 'disable', 'run-now'], providers: ['automationWrite'] }]],
   ['/.sage/collaboration', [{ method: 'POST', operations: ['create', 'move'], providers: ['collaborationWrite'] }]],
   ['/.sage/extensions', [
     { method: 'GET', operations: ['read'], providers: ['extensionsRead'] },
   ]],
+  ['/.sage/diagnostics/export', [{ method: 'GET', operations: ['read'], providers: ['diagnosticsExport'] }]],
+  ['/.sage/artifacts/versions', [{ method: 'GET', operations: ['read'], providers: ['artifactVersions'] }]],
+  ['/.sage/artifacts/diff', [{ method: 'GET', operations: ['read'], providers: ['artifactDiff'] }]],
 ])
 
 const RUN_COMMAND_PATHS = new Set([
@@ -2237,6 +2251,61 @@ function acceptanceAdmissionViolations(mainAppServiceText, localSystemRunnersTex
   return violations
 }
 
+/** R10: the notification write family. Pinned exactly like the acceptance family: the same
+ *  admitted kernel, its own unavailable code, a closed receipt validator, and the main-owned
+ *  port as the only writer. */
+function notificationAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
+  const violations = []
+  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
+    violations.push('the notification runner must import the admitted local-system kernels')
+  }
+  if (!mainAppServiceText.includes('notificationWrite: createNotificationWriteRunner(options)')) {
+    violations.push('the service assembly must forward notificationWrite: createNotificationWriteRunner(options)')
+  }
+  const block = extractFunctionBlock(localSystemRunnersText, 'createNotificationWriteRunner')
+  if (block === null) return [...violations, 'createNotificationWriteRunner is missing from the main app-service assembly']
+  if (!block.includes('admitLocalSystemWrite<NotificationWriteOutcome>({')) {
+    violations.push('the notification runner must enter admitLocalSystemWrite with its exact outcome type')
+  }
+  if (!block.includes("unavailableCode: 'notification-store-unavailable'")) {
+    violations.push('the notification runner must use its route-specific unavailable code')
+  }
+  if (!block.includes('validatesWriteValue: isNotificationWriteOutcome')) {
+    violations.push('the notification runner must validate the exact receipt-or-refusal shape')
+  }
+  if (!block.includes('const written = options.notificationWrite?.(request)')) {
+    violations.push('the notification runner must write through the main-owned notification port')
+  }
+  return violations
+}
+
+/** R11: the automation write family. Same pin as the notification family; the scheduler itself is
+ *  verified by its own spec, not by this route matrix. */
+function automationAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
+  const violations = []
+  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
+    violations.push('the automation runner must import the admitted local-system kernels')
+  }
+  if (!mainAppServiceText.includes('automationWrite: createAutomationWriteRunner(options)')) {
+    violations.push('the service assembly must forward automationWrite: createAutomationWriteRunner(options)')
+  }
+  const block = extractFunctionBlock(localSystemRunnersText, 'createAutomationWriteRunner')
+  if (block === null) return [...violations, 'createAutomationWriteRunner is missing from the main app-service assembly']
+  if (!block.includes('admitLocalSystemWrite<AutomationWriteOutcome>({')) {
+    violations.push('the automation runner must enter admitLocalSystemWrite with its exact outcome type')
+  }
+  if (!block.includes("unavailableCode: 'automation-store-unavailable'")) {
+    violations.push('the automation runner must use its route-specific unavailable code')
+  }
+  if (!block.includes('validatesWriteValue: isAutomationWriteOutcome')) {
+    violations.push('the automation runner must validate the exact receipt-or-refusal shape')
+  }
+  if (!block.includes('const written = options.automationWrite?.(request)')) {
+    violations.push('the automation runner must write through the main-owned automation port')
+  }
+  return violations
+}
+
 /** QDR.P07: the collaboration write family. Same shape as the knowledge pins, plus the one thing
  *  that family does not have: a domain refusal must stay distinguishable from an admission
  *  failure, so the runner must accept the refusal as a written value and answer with its own code
@@ -2285,6 +2354,67 @@ function collaborationAdmissionViolations(mainAppServiceText) {
   return violations
 }
 
+/** R12: the diagnostics export read. Same device-local kernel as the knowledge detail read; the
+ *  closed bundle type and its own unavailable code are pinned so the raw readout (which carries
+ *  the machine data root) cannot be returned in its place. */
+function diagnosticsExportAdmissionViolations(mainAppServiceText, localSystemRunnersText = '') {
+  const violations = []
+  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
+    violations.push('the diagnostics runner must import the admitted local-system kernels')
+  }
+  if (!mainAppServiceText.includes('diagnosticsExport: createDiagnosticsExportRunner(options)')) {
+    violations.push('the service assembly must forward diagnosticsExport: createDiagnosticsExportRunner(options)')
+  }
+  const block = extractFunctionBlock(localSystemRunnersText, 'createDiagnosticsExportRunner')
+  if (block === null) return [...violations, 'createDiagnosticsExportRunner is missing from the main app-service assembly']
+  if (!block.includes('admitLocalSystemRead<DiagnosticBundle>({')) {
+    violations.push('the diagnostics runner must enter admitLocalSystemRead with the closed bundle type')
+  }
+  if (!block.includes("unavailableCode: 'diagnostics-unavailable'")) {
+    violations.push('the diagnostics runner must use its route-specific unavailable code')
+  }
+  if (!block.includes('validatesReadValue: isDiagnosticBundle')) {
+    violations.push('the diagnostics runner must validate the closed bundle shape')
+  }
+  if (!block.includes('const bundle = options.diagnosticsExport?.()')) {
+    violations.push('the diagnostics runner must read through the main-owned diagnostics port')
+  }
+  return violations
+}
+
+/** R13: the two artifact reads. Both ride the same device-local kernel; each keeps its own DTO
+ *  validator and the same named unavailable, so neither can answer an empty list as a history. */
+function artifactVersionReadViolations(path, mainAppServiceText, localSystemRunnersText = '') {
+  const diff = path === '/.sage/artifacts/diff'
+  const runner = diff ? 'createArtifactDiffRunner' : 'createArtifactVersionsRunner'
+  const dto = diff ? 'ArtifactDiff' : 'ArtifactVersionList'
+  const validator = diff ? 'isArtifactDiff' : 'isArtifactVersionList'
+  const port = diff ? 'artifactDiff' : 'artifactVersions'
+  const local = diff ? 'diff' : 'versions'
+  const violations = []
+  if (!mainAppServiceText.includes("import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'")) {
+    violations.push(`the ${port} runner must import the admitted local-system kernels`)
+  }
+  if (!mainAppServiceText.includes(`${port}: ${runner}(options)`)) {
+    violations.push(`the service assembly must forward ${port}: ${runner}(options)`)
+  }
+  const block = extractFunctionBlock(localSystemRunnersText, runner)
+  if (block === null) return [...violations, `${runner} is missing from the main app-service assembly`]
+  if (!block.includes(`admitLocalSystemRead<${dto}>({`)) {
+    violations.push(`the ${port} runner must enter admitLocalSystemRead with its exact DTO type`)
+  }
+  if (!block.includes("unavailableCode: 'artifact-versions-unavailable'")) {
+    violations.push(`the ${port} runner must use its route-specific unavailable code`)
+  }
+  if (!block.includes(`validatesReadValue: ${validator}`)) {
+    violations.push(`the ${port} runner must validate its exact DTO shape`)
+  }
+  if (!block.includes(`const ${local} = options.${port}?.(request)`)) {
+    violations.push(`the ${port} runner must read through the main-owned artifact port`)
+  }
+  return violations
+}
+
 function localSystemAdmissionViolations(path, mainAppServiceText, localSystemRunnersText) {
   if (path === '/.sage/bootstrap') return bootstrapLocalSystemAdmissionViolations(mainAppServiceText)
   if (path === '/.sage/device-preferences') return devicePreferencesAdmissionViolations(mainAppServiceText)
@@ -2293,6 +2423,10 @@ function localSystemAdmissionViolations(path, mainAppServiceText, localSystemRun
   if (path === '/.sage/knowledge/bases' || path === '/.sage/knowledge/detail') return knowledgeAdmissionViolations(mainAppServiceText, localSystemRunnersText)
   if (path === '/.sage/collaboration') return collaborationAdmissionViolations(mainAppServiceText)
   if (path === '/.sage/acceptance/decide') return acceptanceAdmissionViolations(mainAppServiceText, localSystemRunnersText)
+  if (path === '/.sage/notifications') return notificationAdmissionViolations(mainAppServiceText, localSystemRunnersText)
+  if (path === '/.sage/automation') return automationAdmissionViolations(mainAppServiceText, localSystemRunnersText)
+  if (path === '/.sage/diagnostics/export') return diagnosticsExportAdmissionViolations(mainAppServiceText, localSystemRunnersText)
+  if (path === '/.sage/artifacts/versions' || path === '/.sage/artifacts/diff') return artifactVersionReadViolations(path, mainAppServiceText, localSystemRunnersText)
   return ['registered local-system route has no exact source contract']
 }
 
@@ -2957,7 +3091,7 @@ export function checkSageRouteAuthority(input) {
       failed: 0,
       typedSkips: [],
       reason: `${EXPECTED_ROUTES} Sage routes match the checked-in authority truth matrix`,
-      note: '15 read-only routes enter projection-read admission; projection reads evaluate the main-owned read policy (identity session + instance-local organization policy grants, local-read only) and stay unavailable without a session, grants or a bound selection; the device state collection rides the active-matter grant (T03/A), file-reference is the only admitted opaque resolver for edit-drafts/create source reads, the edit-draft resolver binds a draft id to the fresh matter and trusted root for the diff read, and search plus other opaque-object reads still need their own main-owned object resolvers. CTX-01C (ADR-0324): while the context is inactive, exactly one read is admitted session-scoped — the device aggregation (`state.read`), how the renderer learns the matter roster and the CAS generation that activate the first matter — gated on the request-scoped caller, a signed-in identity session and a ready, uncontaminated frame, carrying no matter fact and echoing identity/frame after the read; the typed admission failure rides the wire with its real stage instead of the former generic collapse. 6 local-system route records enter device-local admission: bootstrap exposes only the runtime enum, auth status and requested theme/density; device-preferences exposes only the eight requested values, savedAt and observed effectiveTheme; the settings route serves the closed voice family through its read and write halves — GET reads the sealed families document, POST saves one closed family patch through the write-side admission; the extensions route reads the instance-local plugin-declaration layer while the skills, connectors and agents homes still answer their own named unavailable. Each remains unavailable-first without its own main-owned runner. The home-page creation branch rides the real custodian over the Sage-owned authoritative store (T04): appendId idempotent per attempt, formal identity derived from the service-issued correlation, and a receipt only from a proven commit. The session family evaluates the real Identity / Policy step for the registered session.send (T05 first cut): an unregistered operation answers not-ready before any policy read, a missing grant is a denial, and the chain now also passes the real target step over the shipped requirement bundle (T05 mid, ADR-0282) and the real compatibility step over the shipped matrix publication at the last trusted observation instant (T05 mid step 6, ADR-0284) and the real registry step (T05 mid step 7, ADR-0286) — which resolves the approved first-party capability of the operation from the same published-snapshot provider the inventory observed, binding snapshot generation, requirement declaration and approval state — the real preflight step over the live runtime-effective observation of the Host epoch (T05 mid step 8, ADR-0287) and the real persistence step — pre-write re-verification plus the atomic attempt and evaluation-evidence append over the Sage-owned store (T05 mid step 9, ADR-0288) — the real dispatch step — shared re-verification, cheap port re-runs, then the sole channel call with its own outcome detail (T05 mid step 10, ADR-0289) — the governed first-revision prepare over the same front ports (T05 prepare, ADR-0290) — where the selection kernel ensures the runnable revision before its CAS, so the bound context names the revision that runs (ADR-0291) — the turn-end closure that completes the attempt, light `attempt-succeeded` for completed turns and the existing `attempt-failed` for error kinds, keyed on the cursor-edged turn end (ADR-0293), and the send-path reconcile that heals a stuck attempt from the observable fold before the next admission (ADR-0293 alternative C). The admission-visible inventory observation is served only while the live Host snapshot still names the same active epoch (ADR-0294), and the plugin readout lists rows only for that same epoch (ADR-0295). Completed turns on decision-demanding scopes stay open for the review path (ADR-0295). The runtime inventory composition carries the Capability Registry at its kernel-sealed published face (C2D.2A; first-party publication, ADR-0285): a shipped first-party snapshot — admitted only through the kernel parse plus re-seal round trip — supersedes the bundled empty default, releasing the descriptor stage end to end. The first session-prompt target publication (T05 mid): owner-approved policy statements and plan constants compose through the candidate line into a sealed requirement over a freshly re-observed descriptor (strict exact model face), the sealed snapshot ships in the shell-owned publications tree and is kernel-parsed once at startup. 39 protected-effect routes enter unavailable-first admission; 4 protected-effect bypasses remain registered as violations, including 0 direct-provider bypasses and one protected route with an admitted source read. Ticket 024 side chats joined the admission (2026-10-22): the four commands used to call their providers directly, so any frame-bearing caller could create a side chat under any matterRef and address any sideChatId; create now carries its matterRef as a candidate against main-owned active context, send/read/return carry an opaque sideChatId that the main-owned side-chat store resolves to its owning matter, and the candidate step compares that owner with the matter the kernel already bound (ADR-0389), so a foreign id answers unavailable exactly like an unknown one; all four answer unavailable-first because none is registered in ACTION_AUTHORITY_TABLE. Matter link (ADR-0348): link/default writes use an independent matter-read grant, exact local-write grant, formal current Matter, fresh workspace/follow fold and a final main-owned recheck before the durable trail append; link may precede active context selection, but never activates it. L1-A (ADR-0320): the matter-governance family is the second protected-effect family — its five-step profile (caller/context/candidate/identity/dispatch) admits the four matter.admin writes over the real identity policy, the renderer matterRef is only a candidate paired against the active context, and each dispatched receipt carries the provider-owned read-back status. L1-B (ADR-0321): the matter-groups route joins the same family — the four named group commands (create/rename/remove/membership) ride the five-step profile, membership stays row-by-row, and the route pairs each receipt identity before answering. L1-C (ADR-0323/ADR-0351): the draft-custody family is the third — the four custody commands (create/update/cancel/reconcile) ride the same five-step profile over the Sage-owned draft store, the reconcile verdict (settled/failed/unknown) is the custodian-owned determinate answer, and the two confirmation-pipeline routes (prepare-confirm and convert) run the same-source device precheck (admitDraftConversionPrecheck) before touching the store; convert adds the layered creation grant (D2b, ADR-0351). ADR-0370: stop/resume ride the session-family front authority chain (caller/context/candidate/identity) and then the main-injected channel port; they have no published target/registry entry, and the resume cwd comes from the main-owned default link. B batch stage 3 (ADR-0317): the dispatch step serves all seven registered session-control operations through their own real handlers — each success carries a per-operation receipt, the approval receipt is shape-checked and identity-paired across the kernel seam, and an unwired handler keeps exactly its own operation not-dispatched (retryable admission-unavailable). B batch stage 4: a control operation closes its attempt synchronously with the proven outcome — succeeded or failed through the domain kernel, outcome-unknown keeps the durable marker and the attempt stays open fail-closed. ADR-0339 adds the device-local saved-model-routes surface (/.sage/model-config): identity-gated in the main-owned port, path-addressed settings writes into the llm-pi-ai user layer, and a connectivity test that interrogates only the SAVED route (renderer never supplies an endpoint) with no business content — registered as a protected-effect bypass like its credential sibling. ADR-0334 adds the device-local instance credential surface (/.sage/credentials): caller-bound, identity-session-gated, name-allowlisted and value-grammar-checked in the main-owned port before the bridge hop; the value is write-only and the read half cannot carry it — registered as a protected-effect bypass because its bespoke admission is not a member of any registered family. Gate pass is registry/source agreement, not full product availability.',
+      note: '15 read-only routes enter projection-read admission; projection reads evaluate the main-owned read policy (identity session + instance-local organization policy grants, local-read only) and stay unavailable without a session, grants or a bound selection; the device state collection rides the active-matter grant (T03/A), file-reference is the only admitted opaque resolver for edit-drafts/create source reads, the edit-draft resolver binds a draft id to the fresh matter and trusted root for the diff read, and search plus other opaque-object reads still need their own main-owned object resolvers. CTX-01C (ADR-0324): while the context is inactive, exactly one read is admitted session-scoped — the device aggregation (`state.read`), how the renderer learns the matter roster and the CAS generation that activate the first matter — gated on the request-scoped caller, a signed-in identity session and a ready, uncontaminated frame, carrying no matter fact and echoing identity/frame after the read; the typed admission failure rides the wire with its real stage instead of the former generic collapse. 14 local-system route records enter device-local admission: bootstrap exposes only the runtime enum, auth status and requested theme/density; device-preferences exposes only the eight requested values, savedAt and observed effectiveTheme; the settings route serves the closed voice family through its read and write halves — GET reads the sealed families document, POST saves one closed family patch through the write-side admission; the extensions route reads the instance-local plugin-declaration layer while the skills, connectors and agents homes still answer their own named unavailable. R12 adds the exportable diagnostics bundle — versions, platform and three-state checks only, with machine paths scrubbed; R13 adds the artifact version list and the two-version diff over the one confirmed readable version, naming any version it does not hold instead of synthesizing lines. Each remains unavailable-first without its own main-owned runner. The home-page creation branch rides the real custodian over the Sage-owned authoritative store (T04): appendId idempotent per attempt, formal identity derived from the service-issued correlation, and a receipt only from a proven commit. The session family evaluates the real Identity / Policy step for the registered session.send (T05 first cut): an unregistered operation answers not-ready before any policy read, a missing grant is a denial, and the chain now also passes the real target step over the shipped requirement bundle (T05 mid, ADR-0282) and the real compatibility step over the shipped matrix publication at the last trusted observation instant (T05 mid step 6, ADR-0284) and the real registry step (T05 mid step 7, ADR-0286) — which resolves the approved first-party capability of the operation from the same published-snapshot provider the inventory observed, binding snapshot generation, requirement declaration and approval state — the real preflight step over the live runtime-effective observation of the Host epoch (T05 mid step 8, ADR-0287) and the real persistence step — pre-write re-verification plus the atomic attempt and evaluation-evidence append over the Sage-owned store (T05 mid step 9, ADR-0288) — the real dispatch step — shared re-verification, cheap port re-runs, then the sole channel call with its own outcome detail (T05 mid step 10, ADR-0289) — the governed first-revision prepare over the same front ports (T05 prepare, ADR-0290) — where the selection kernel ensures the runnable revision before its CAS, so the bound context names the revision that runs (ADR-0291) — the turn-end closure that completes the attempt, light `attempt-succeeded` for completed turns and the existing `attempt-failed` for error kinds, keyed on the cursor-edged turn end (ADR-0293), and the send-path reconcile that heals a stuck attempt from the observable fold before the next admission (ADR-0293 alternative C). The admission-visible inventory observation is served only while the live Host snapshot still names the same active epoch (ADR-0294), and the plugin readout lists rows only for that same epoch (ADR-0295). Completed turns on decision-demanding scopes stay open for the review path (ADR-0295). The runtime inventory composition carries the Capability Registry at its kernel-sealed published face (C2D.2A; first-party publication, ADR-0285): a shipped first-party snapshot — admitted only through the kernel parse plus re-seal round trip — supersedes the bundled empty default, releasing the descriptor stage end to end. The first session-prompt target publication (T05 mid): owner-approved policy statements and plan constants compose through the candidate line into a sealed requirement over a freshly re-observed descriptor (strict exact model face), the sealed snapshot ships in the shell-owned publications tree and is kernel-parsed once at startup. 39 protected-effect routes enter unavailable-first admission; 4 protected-effect bypasses remain registered as violations, including 0 direct-provider bypasses and one protected route with an admitted source read. Ticket 024 side chats joined the admission (2026-10-22): the four commands used to call their providers directly, so any frame-bearing caller could create a side chat under any matterRef and address any sideChatId; create now carries its matterRef as a candidate against main-owned active context, send/read/return carry an opaque sideChatId that the main-owned side-chat store resolves to its owning matter, and the candidate step compares that owner with the matter the kernel already bound (ADR-0389), so a foreign id answers unavailable exactly like an unknown one; all four answer unavailable-first because none is registered in ACTION_AUTHORITY_TABLE. Matter link (ADR-0348): link/default writes use an independent matter-read grant, exact local-write grant, formal current Matter, fresh workspace/follow fold and a final main-owned recheck before the durable trail append; link may precede active context selection, but never activates it. L1-A (ADR-0320): the matter-governance family is the second protected-effect family — its five-step profile (caller/context/candidate/identity/dispatch) admits the four matter.admin writes over the real identity policy, the renderer matterRef is only a candidate paired against the active context, and each dispatched receipt carries the provider-owned read-back status. L1-B (ADR-0321): the matter-groups route joins the same family — the four named group commands (create/rename/remove/membership) ride the five-step profile, membership stays row-by-row, and the route pairs each receipt identity before answering. L1-C (ADR-0323/ADR-0351): the draft-custody family is the third — the four custody commands (create/update/cancel/reconcile) ride the same five-step profile over the Sage-owned draft store, the reconcile verdict (settled/failed/unknown) is the custodian-owned determinate answer, and the two confirmation-pipeline routes (prepare-confirm and convert) run the same-source device precheck (admitDraftConversionPrecheck) before touching the store; convert adds the layered creation grant (D2b, ADR-0351). ADR-0370: stop/resume ride the session-family front authority chain (caller/context/candidate/identity) and then the main-injected channel port; they have no published target/registry entry, and the resume cwd comes from the main-owned default link. B batch stage 3 (ADR-0317): the dispatch step serves all seven registered session-control operations through their own real handlers — each success carries a per-operation receipt, the approval receipt is shape-checked and identity-paired across the kernel seam, and an unwired handler keeps exactly its own operation not-dispatched (retryable admission-unavailable). B batch stage 4: a control operation closes its attempt synchronously with the proven outcome — succeeded or failed through the domain kernel, outcome-unknown keeps the durable marker and the attempt stays open fail-closed. ADR-0339 adds the device-local saved-model-routes surface (/.sage/model-config): identity-gated in the main-owned port, path-addressed settings writes into the llm-pi-ai user layer, and a connectivity test that interrogates only the SAVED route (renderer never supplies an endpoint) with no business content — registered as a protected-effect bypass like its credential sibling. ADR-0334 adds the device-local instance credential surface (/.sage/credentials): caller-bound, identity-session-gated, name-allowlisted and value-grammar-checked in the main-owned port before the bridge hop; the value is write-only and the read half cannot carry it — registered as a protected-effect bypass because its bespoke admission is not a member of any registered family. Gate pass is registry/source agreement, not full product availability.',
       violations: [],
     }
   }

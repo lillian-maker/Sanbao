@@ -20,6 +20,27 @@ describe('unavailable-first composition', () => {
     const body = await (await createUnavailableFirstService(null).readState()).json() as Record<string, unknown>
     expect(body.runtime).toBeNull()
   })
+  it('R10/R11: 未接线时 state 槽具名 unavailable，注入后原样投影', async () => {
+    const empty = await (await createUnavailableFirstService(null).readState()).json() as Record<string, unknown>
+    expect(empty.notifications).toEqual({ state: 'unavailable', reason: 'notification-store-unavailable' })
+    expect(empty.automation).toEqual({ state: 'unavailable', reason: 'automation-store-unavailable' })
+    const service = createUnavailableFirstService(null, {
+      notifications: () => ({ state: 'read', items: [], unread: 0 }),
+      automation: () => ({ state: 'read', definitions: [], runs: [], schedulerState: 'stopped' }),
+    })
+    const body = await (await service.readState()).json() as Record<string, unknown>
+    expect(body.notifications).toEqual({ state: 'read', items: [], unread: 0 })
+    expect(body.automation).toEqual({ state: 'read', definitions: [], runs: [], schedulerState: 'stopped' })
+  })
+  it('R12/R13: 未接线时三条只读端口给出具名 unavailable', async () => {
+    const providers = createUnavailableFirstService(null)
+    expect(await (await providers.diagnosticsExport()).json())
+      .toMatchObject({ code: 'diagnostics-unavailable', stage: 'local-system', retryable: true })
+    expect(await (await providers.artifactVersions({ artifactId: 'a' })).json())
+      .toMatchObject({ code: 'artifact-versions-unavailable', stage: 'local-system' })
+    expect(await (await providers.artifactDiff({ artifactId: 'a', fromVersion: 'v1', toVersion: 'v1' })).json())
+      .toMatchObject({ code: 'artifact-versions-unavailable', stage: 'local-system' })
+  })
   it('dispatch 200 + typed denial（identity-unavailable，无 stack/message 键）', async () => {
     const r = await createUnavailableFirstService(runtime).dispatch({ type: 'retry' })
     expect(r.status).toBe(200)
@@ -139,10 +160,15 @@ describe('matter projection slot (WT-02D.1)', () => {
       'acceptanceDecide',
       'adoptWorkspace',
       'archiveMatter',
+      // R13: the artifact version list and the two-version diff (both device-local reads).
+      'artifactDiff',
+      'artifactVersions',
       'artifactWindowClose',
       'artifactWindowOpen',
       'assignMatterGroup',
       'assignProject',
+      // R11: the automation write (definitions, run ledger and scheduler ride the state slot).
+      'automationWrite',
       'batchMatters',
       'bootstrapRead',
       'cancelAttachment',
@@ -160,6 +186,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'createSideChat',
     'credentials',
       'devicePreferencesRead',
+      // R12: the exportable diagnostics bundle (versions, platform, check tri-states only).
+      'diagnosticsExport',
       'diffEditDraft',
       'dispatch',
       'executePlanStep',
@@ -178,6 +206,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'logout',
     'modelRoutes',
       'mutateWorkspace',
+      // R10: the notification write (records and the derived unread count ride the state slot).
+      'notificationWrite',
       'observeArtifacts',
       'openArtifact',
       'openExternalLink',

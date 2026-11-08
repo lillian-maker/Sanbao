@@ -196,3 +196,237 @@ export async function forkDesktopDraft(rawInput: string, source: { readonly sess
   }
 }
 
+
+/** R10: one notification as the desktop renders it. `readAt` is null until the user marks it. */
+export interface DesktopNotification {
+  readonly notificationId: string
+  readonly kind: 'task' | 'service' | 'system'
+  readonly title: string
+  readonly body: string
+  readonly readAt: string | null
+  readonly createdAt: string
+}
+
+/** R10: the state slot. `unread` is recomputed here from `items` for the same reason main refuses
+ *  a stored counter: one list, one count, no drift. `unavailable` names the store. */
+export type DesktopNotifications =
+  | { readonly state: 'read'; readonly items: readonly DesktopNotification[]; readonly unread: number }
+  | { readonly state: 'unavailable'; readonly reason: string }
+
+function parseNotificationRecord(input: unknown): DesktopNotification | null {
+  if (!isRecord(input)
+    || typeof input.notificationId !== 'string' || input.notificationId === ''
+    || (input.kind !== 'task' && input.kind !== 'service' && input.kind !== 'system')
+    || typeof input.title !== 'string'
+    || typeof input.body !== 'string'
+    || (input.readAt !== null && (typeof input.readAt !== 'string' || input.readAt === ''))
+    || typeof input.createdAt !== 'string' || input.createdAt === '') return null
+  return {
+    notificationId: input.notificationId,
+    kind: input.kind,
+    title: input.title,
+    body: input.body,
+    readAt: input.readAt,
+    createdAt: input.createdAt,
+  }
+}
+
+export function parseNotifications(input: unknown): DesktopNotifications | null {
+  if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
+  if (input.state === 'unavailable') {
+    return typeof input.reason === 'string' && input.reason !== ''
+      ? { state: 'unavailable', reason: input.reason }
+      : null
+  }
+  if (!Array.isArray(input.items)) return null
+  const items: DesktopNotification[] = []
+  for (const entry of input.items) {
+    const record = parseNotificationRecord(entry)
+    if (record === null) return null
+    items.push(record)
+  }
+  return { state: 'read', items, unread: items.reduce((count, item) => count + (item.readAt === null ? 1 : 0), 0) }
+}
+
+/** R11: one saved automation, mirrored from the wire. */
+export interface DesktopAutomationDefinition {
+  readonly definitionId: string
+  readonly name: string
+  readonly schedule: { readonly kind: 'manual' } | { readonly kind: 'minutes'; readonly everyMinutes: number }
+  readonly playbookRef: string | null
+  readonly enabled: boolean
+  readonly nextRunAt: string | null
+}
+
+/** R11: one run row. `skipped` with `executor-not-wired` is the honest boundary of this batch. */
+export interface DesktopAutomationRun {
+  readonly runId: string
+  readonly definitionId: string
+  readonly startedAt: string
+  readonly endedAt: string | null
+  readonly outcome: 'running' | 'succeeded' | 'failed' | 'skipped'
+  readonly reason: string | null
+}
+
+/** R11: the state slot. `schedulerState` is main's live timer fact. */
+export type DesktopAutomation =
+  | {
+    readonly state: 'read'
+    readonly definitions: readonly DesktopAutomationDefinition[]
+    readonly runs: readonly DesktopAutomationRun[]
+    readonly schedulerState: 'running' | 'stopped'
+  }
+  | { readonly state: 'unavailable'; readonly reason: string }
+
+function parseAutomationSchedule(input: unknown): DesktopAutomationDefinition['schedule'] | null {
+  if (!isRecord(input)) return null
+  if (input.kind === 'manual') return Object.keys(input).length === 1 ? { kind: 'manual' } : null
+  if (input.kind !== 'minutes') return null
+  const everyMinutes = input.everyMinutes
+  if (typeof everyMinutes !== 'number' || !Number.isSafeInteger(everyMinutes) || everyMinutes < 1 || everyMinutes > 10080) return null
+  return { kind: 'minutes', everyMinutes }
+}
+
+function parseAutomationDefinition(input: unknown): DesktopAutomationDefinition | null {
+  if (!isRecord(input)
+    || typeof input.definitionId !== 'string' || input.definitionId === ''
+    || typeof input.name !== 'string' || input.name === ''
+    || (input.playbookRef !== null && (typeof input.playbookRef !== 'string' || input.playbookRef === ''))
+    || typeof input.enabled !== 'boolean'
+    || (input.nextRunAt !== null && (typeof input.nextRunAt !== 'string' || input.nextRunAt === ''))) return null
+  const schedule = parseAutomationSchedule(input.schedule)
+  if (schedule === null) return null
+  return {
+    definitionId: input.definitionId,
+    name: input.name,
+    schedule,
+    playbookRef: input.playbookRef,
+    enabled: input.enabled,
+    nextRunAt: input.nextRunAt,
+  }
+}
+
+function parseAutomationRun(input: unknown): DesktopAutomationRun | null {
+  if (!isRecord(input)
+    || typeof input.runId !== 'string' || input.runId === ''
+    || typeof input.definitionId !== 'string' || input.definitionId === ''
+    || typeof input.startedAt !== 'string' || input.startedAt === ''
+    || (input.endedAt !== null && (typeof input.endedAt !== 'string' || input.endedAt === ''))
+    || (input.outcome !== 'running' && input.outcome !== 'succeeded' && input.outcome !== 'failed' && input.outcome !== 'skipped')
+    || (input.reason !== null && typeof input.reason !== 'string')) return null
+  return {
+    runId: input.runId,
+    definitionId: input.definitionId,
+    startedAt: input.startedAt,
+    endedAt: input.endedAt,
+    outcome: input.outcome,
+    reason: input.reason,
+  }
+}
+
+export function parseAutomation(input: unknown): DesktopAutomation | null {
+  if (!isRecord(input) || (input.state !== 'read' && input.state !== 'unavailable')) return null
+  if (input.state === 'unavailable') {
+    return typeof input.reason === 'string' && input.reason !== ''
+      ? { state: 'unavailable', reason: input.reason }
+      : null
+  }
+  if (!Array.isArray(input.definitions) || !Array.isArray(input.runs)) return null
+  if (input.schedulerState !== 'running' && input.schedulerState !== 'stopped') return null
+  const definitions: DesktopAutomationDefinition[] = []
+  for (const entry of input.definitions) {
+    const definition = parseAutomationDefinition(entry)
+    if (definition === null) return null
+    definitions.push(definition)
+  }
+  const runs: DesktopAutomationRun[] = []
+  for (const entry of input.runs) {
+    const run = parseAutomationRun(entry)
+    if (run === null) return null
+    runs.push(run)
+  }
+  return { state: 'read', definitions, runs, schedulerState: input.schedulerState }
+}
+
+/** R10: the three notification writes share one route. A receipt is not a projection — the
+ *  caller re-reads state for the new list and count. */
+export type DesktopNotificationWriteRequest =
+  | { readonly operation: 'mark-read'; readonly notificationId: string }
+  | { readonly operation: 'mark-all-read' }
+  | { readonly operation: 'record'; readonly kind: 'task' | 'service' | 'system'; readonly title: string; readonly body: string }
+
+export type DesktopNotificationWriteOutcome =
+  | { readonly kind: 'saved'; readonly record: DesktopNotification | null; readonly changed: number }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unavailable' }
+
+export async function writeDesktopNotification(request: DesktopNotificationWriteRequest): Promise<DesktopNotificationWriteOutcome> {
+  try {
+    const response = await fetch('/.sage/notifications', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const result: unknown = await response.json().catch(() => undefined)
+    if (!isRecord(result)) return { kind: 'unavailable' }
+    if (result.state === 'saved' && Number.isSafeInteger(result.changed) && (result.changed as number) >= 0) {
+      const record = result.record === null ? null : parseNotificationRecord(result.record)
+      if (result.record !== null && record === null) return { kind: 'unavailable' }
+      return { kind: 'saved', record, changed: result.changed as number }
+    }
+    if (result.state === 'refused' && typeof result.code === 'string' && result.code !== '') {
+      return { kind: 'refused', code: result.code }
+    }
+    return { kind: 'unavailable' }
+  } catch {
+    return { kind: 'unavailable' }
+  }
+}
+
+/** R11: the four automation writes share one route. */
+export type DesktopAutomationWriteRequest =
+  | {
+    readonly operation: 'save'
+    readonly definition: {
+      readonly definitionId?: string
+      readonly name: string
+      readonly schedule: DesktopAutomationDefinition['schedule']
+      readonly playbookRef: string | null
+      readonly enabled: boolean
+    }
+  }
+  | { readonly operation: 'enable'; readonly definitionId: string }
+  | { readonly operation: 'disable'; readonly definitionId: string }
+  | { readonly operation: 'run-now'; readonly definitionId: string }
+
+export type DesktopAutomationWriteOutcome =
+  | { readonly kind: 'saved'; readonly definition: DesktopAutomationDefinition }
+  | { readonly kind: 'ran'; readonly run: DesktopAutomationRun }
+  | { readonly kind: 'refused'; readonly code: string }
+  | { readonly kind: 'unavailable' }
+
+export async function writeDesktopAutomation(request: DesktopAutomationWriteRequest): Promise<DesktopAutomationWriteOutcome> {
+  try {
+    const response = await fetch('/.sage/automation', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(request),
+      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    const result: unknown = await response.json().catch(() => undefined)
+    if (!isRecord(result)) return { kind: 'unavailable' }
+    if (result.state === 'saved') {
+      const definition = parseAutomationDefinition(result.definition)
+      return definition === null ? { kind: 'unavailable' } : { kind: 'saved', definition }
+    }
+    if (result.state === 'ran') {
+      const run = parseAutomationRun(result.run)
+      return run === null ? { kind: 'unavailable' } : { kind: 'ran', run }
+    }
+    if (result.state === 'refused' && typeof result.code === 'string' && result.code !== '') {
+      return { kind: 'refused', code: result.code }
+    }
+    return { kind: 'unavailable' }
+  } catch {
+    return { kind: 'unavailable' }
+  }
+}

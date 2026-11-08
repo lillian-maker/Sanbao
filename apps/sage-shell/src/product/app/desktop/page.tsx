@@ -24,7 +24,6 @@ import type { DesktopClarificationAnswer } from './session.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import { ExpertsPage, buildExpertAssignmentPrompt } from './experts.js'
 import type { ExpertRecord } from './expert-registry.generated.js'
-import { MobilePage } from './mobile-page.js'
 import { AutomationPage, KnowledgePage, SitesPage } from './observed-pages.js'
 import { AllTasksPage } from './all-tasks-page.js'
 import { CollaborationPage } from './collaboration-page.js'
@@ -425,13 +424,14 @@ export function DesktopPage({
         <div className="shell-topline">
           <button type="button" className="icon-button" aria-label="通知中心"
             aria-current={page === '通知中心' ? 'page' : undefined}
-            onClick={() => navigate('通知中心')}><Icon name="bell" size={16} /></button>
+            onClick={() => navigate('通知中心')}><Icon name="bell" size={16} />
+            {/* R10: the badge is a projection of the same items the page lists — zero unread
+                renders nothing, so the red dot can never promise a notification that is not there. */}
+            {state.kind === 'read' && state.notifications?.state === 'read' && state.notifications.unread > 0
+              ? <span className="sidebar-badge" aria-label={`未读通知 ${String(state.notifications.unread)}`}>{state.notifications.unread}</span>
+              : null}
+          </button>
         </div>
-        {taskSurface ? <div className="home-top"><span />
-          <div className="home-top-actions">
-            <button className="text-button" onClick={() => navigate('移动端')}><Icon name="monitor" size={15} />下载移动端 <Icon name="chevron" size={12} /></button>
-          </div>
-        </div> : null}
         {composerSurface ? <ReadStatus state={state} retry={retry} busy={busy} /> : null}
         {taskSurface
           ? (session === undefined ? <HomeContent navigate={navigate} suggest={suggest} workspace={boundWorkspace} taskMode={page === '通用' ? '通用' : '编程'}
@@ -635,6 +635,8 @@ export function DesktopPage({
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
                 : {})}
               {...(state.kind === 'read' && state.playbooks?.state === 'read' ? { playbooks: state.playbooks.playbooks } : {})}
+              {...(state.kind === 'read' && state.automation !== undefined ? { automation: state.automation } : {})}
+              onAutomationChanged={() => { void refreshNow() }}
               {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: async (playbookRef: string) => {
                 // R1: a run needs a workspace. Frame 59: one run, recorded — `started` means the
                 // run exists, not that it finished.
@@ -649,8 +651,6 @@ export function DesktopPage({
                 refreshNow()
                 return null
               } })} />
-          : page === '移动端'
-            ? <MobilePage onBack={() => navigate('新任务')} />
           : page === '运行模式'
             ? <MonitorPage state={state}
               {...(session === undefined ? {} : { session })}

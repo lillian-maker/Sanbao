@@ -1,91 +1,149 @@
-import { useState, type ReactNode } from 'react'
-import type { DesktopMatterList, DesktopMatterListItem } from './client.js'
+import { useEffect, useState, type ReactNode } from 'react'
+import { readDesktopState, type DesktopMatterList } from './client.js'
 import type { Page } from './desktop-home-content.js'
 import { Icon, type DesktopIconName } from './icons.js'
+import { writeDesktopNotification, type DesktopNotification } from './lifecycle-actions.js'
 import { formatRelativeTime } from './relative-time.js'
 
-/** 通知中心（帧 61）。
+/** 通知中心（帧 61） / R10.
  *
- *  帧 61 的四个分类里只有三个能落到真实事实：待处理事项 / 任务进展与收件共用同一条
- *  `matterList` 投影。**服务状态没有任何服务健康读数来源**，所以它不渲染空列表，而是明说
- *  未接通。未读标记、推送与已读状态同样不存在，不伪造红点和数字。
+ *  这一页只读设备通知台账（`/.sage/state` 的 `notifications` 槽），不再把事项名册伪装成提醒。
+ *  未读数由台账 `readAt` 现算——解析器与 main 一样从同一条列表重算，所以列表和计数不可能漂移。
+ *  `system` 类不属于「任务进展」也不属于「服务」，只在「全部 / 未读」出现；新增分类前不猜它的归属。
  *
- *  设计稿的铃铛入口在页面右上角，不在侧栏（帧 61 备注）。 */
+ *  读是自己发起的：page.tsx 的轮询没有把这个槽传给本页，而本页只在用户打开时读一次。
+ *  shortcut: 每次进入通知中心读一次 `/.sage/state`, 等 page.tsx 把 notifications 传下来就可以删掉这次读。 */
 
-type Kind = 'action' | 'in-progress' | 'acceptance'
-type FilterId = 'all' | 'action' | 'progress' | 'service'
+type FilterId = 'all' | 'unread' | 'task' | 'service'
 
 const FILTERS: readonly { readonly id: FilterId, readonly label: string }[] = [
   { id: 'all', label: '全部' },
-  { id: 'action', label: '待处理事项' },
-  { id: 'progress', label: '任务进展' },
-  { id: 'service', label: '服务状态' },
+  { id: 'unread', label: '未读' },
+  { id: 'task', label: '任务进展' },
+  { id: 'service', label: '服务' },
 ]
 
-const KIND_COPY: Record<Kind, string> = {
-  action: '待我处理',
-  'in-progress': '进行中',
-  acceptance: '待验收',
+const KIND_COPY: Record<DesktopNotification['kind'], string> = {
+  task: '任务进展',
+  service: '服务',
+  system: '系统',
 }
 
-const KIND_ICON: Record<Kind, DesktopIconName> = {
-  action: 'bolt',
-  'in-progress': 'clock',
-  acceptance: 'check',
+const KIND_ICON: Record<DesktopNotification['kind'], DesktopIconName> = {
+  task: 'bolt',
+  service: 'activity',
+  system: 'info',
 }
 
-const TRIGGER_LABEL: Record<string, string> = {
-  'attempt-unknown': '尝试结果未知',
-  'attempt-failed': '尝试失败',
-  'pending-inputs': '待继续输入',
-}
+type Ledger =
+  | { readonly state: 'loading' }
+  | { readonly state: 'read'; readonly items: readonly DesktopNotification[] }
+  | { readonly state: 'unavailable'; readonly reason: string }
 
 export type NotificationCenterPageProps = {
-  readonly list: DesktopMatterList | undefined
+  /** 事项名册只用于「另有待处理事项」这一条真实计数；通知条目一律来自通知台账。
+   *  `onOpenMatter` 由 page.tsx 继续传入，本页不再从名册行发起打开动作。 */
+  readonly list?: DesktopMatterList | undefined
   readonly navigate: (page: Page) => void
   readonly onOpenMatter?: (matterRef: string) => void
 }
 
-function lineOf(item: DesktopMatterListItem): string {
-  const parts = [KIND_COPY[item.partition]]
-  if (item.triggers.length > 0) {
-    parts.push(item.triggers.map(trigger => TRIGGER_LABEL[trigger.kind] ?? trigger.kind).join('、'))
-  }
-  if (item.acceptanceCandidateCount > 0) parts.push(`候选成果 ${String(item.acceptanceCandidateCount)} 项`)
-  return parts.join(' · ')
+function matchesFilter(item: DesktopNotification, filter: FilterId): boolean {
+  if (filter === 'all') return true
+  if (filter === 'unread') return item.readAt === null
+  return item.kind === filter
 }
 
-function matchesFilter(partition: Kind, filter: FilterId): boolean {
-  if (filter === 'action') return partition === 'action'
-  if (filter === 'progress') return partition !== 'action'
-  return filter === 'all'
+function emptyCopy(filter: FilterId): string {
+  if (filter === 'unread') return '没有未读通知。'
+  if (filter === 'task') return '还没有任务进展通知。任务开始、完成或失败时会产生这里的通知。'
+  if (filter === 'service') return '还没有服务通知。服务状态变化时会产生这里的通知。'
+  return '还没有通知。任务进展、服务状态变化和系统消息会产生通知，出现在这里。'
 }
 
-export function NotificationCenterPage({ list, navigate, onOpenMatter }: NotificationCenterPageProps): ReactNode {
+export function NotificationCenterPage({ list, navigate }: NotificationCenterPageProps): ReactNode {
   const [filter, setFilter] = useState<FilterId>('all')
-  const items = list?.state === 'read'
-    ? [...list.items].sort((left, right) => (left.partition === 'action' ? -1 : 0) - (right.partition === 'action' ? -1 : 0))
-    : []
-  const filtered = items.filter(item => matchesFilter(item.partition, filter))
-  const countOf = (id: FilterId): number | null => {
-    if (list?.state !== 'read') return null
-    if (id === 'all') return items.length
-    if (id === 'action') return items.filter(item => item.partition === 'action').length
-    if (id === 'progress') return items.filter(item => item.partition !== 'action').length
-    return null
+  const [ledger, setLedger] = useState<Ledger>({ state: 'loading' })
+  const [busy, setBusy] = useState(false)
+  const [note, setNote] = useState('')
+
+  const load = async (): Promise<void> => {
+    const read = await readDesktopState()
+    if (read.kind !== 'read') {
+      setLedger({ state: 'unavailable', reason: read.kind === 'blocked' ? read.code : 'state-read-unavailable' })
+      return
+    }
+    if (read.notifications === undefined) {
+      setLedger({ state: 'unavailable', reason: 'notification-slot-absent' })
+      return
+    }
+    setLedger(read.notifications.state === 'read'
+      ? { state: 'read', items: read.notifications.items }
+      : { state: 'unavailable', reason: read.notifications.reason })
   }
-  const emptyText = filter === 'action'
-    ? '当前没有待处理事项。'
-    : filter === 'progress'
-      ? '当前没有任务进展。'
-      : '当前没有需要处理的事项。'
+
+  useEffect(() => { void load() }, [])
+
+  const items = ledger.state === 'read' ? [...ledger.items].sort((left, right) => left.createdAt < right.createdAt ? 1 : left.createdAt > right.createdAt ? -1 : 0) : []
+  const unread = items.reduce((count, item) => count + (item.readAt === null ? 1 : 0), 0)
+  const filtered = items.filter(item => matchesFilter(item, filter))
+  // 计数只在台账真读到时出现；未读时没有数字可写，就一个数字都不写。
+  const countOf = (id: FilterId): number | null => {
+    if (ledger.state !== 'read') return null
+    if (id === 'all') return items.length
+    if (id === 'unread') return unread
+    return items.filter(item => item.kind === id).length
+  }
+
+  const markRead = async (notificationId: string): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    setNote('')
+    try {
+      const outcome = await writeDesktopNotification({ operation: 'mark-read', notificationId })
+      if (outcome.kind === 'saved') {
+        await load()
+        setNote('已标记为已读。')
+      } else if (outcome.kind === 'refused') {
+        setNote(`标记已读被拒绝（${outcome.code}）。`)
+      } else {
+        setNote('标记已读未完成：通知写入不可用。')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const markAllRead = async (): Promise<void> => {
+    if (busy) return
+    setBusy(true)
+    setNote('')
+    try {
+      const outcome = await writeDesktopNotification({ operation: 'mark-all-read' })
+      if (outcome.kind === 'saved') {
+        await load()
+        setNote(outcome.changed === 0 ? '没有可标记的通知。' : `已标记 ${String(outcome.changed)} 条为已读。`)
+      } else if (outcome.kind === 'refused') {
+        setNote(`全部已读被拒绝（${outcome.code}）。`)
+      } else {
+        setNote('全部已读未完成：通知写入不可用。')
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const pendingActions = list?.state === 'read' ? list.counts.action : 0
+
   return <section className="welcome-content partition-page" aria-label="通知中心">
     <header className="partition-header">
       <div>
         <h1>通知中心</h1>
-        <p className="page-note">需要你处理的事项会出现在这里；点击条目进入收件或对应页面。</p>
+        <p className="page-note">任务进展、服务状态和系统消息出现在这里；已读状态保存在本设备。</p>
       </div>
       <div className="page-tabs">
+        <button type="button" className="text-button" aria-label="全部已读" disabled={busy || ledger.state !== 'read' || unread === 0}
+          onClick={() => { void markAllRead() }}>全部已读</button>
         <button type="button" className="text-button" aria-label="通知设置" onClick={() => navigate('账号与设置')}>通知设置</button>
         <button type="button" className="text-button" aria-label="返回任务输入" onClick={() => navigate('新任务')}>返回任务输入</button>
       </div>
@@ -100,34 +158,37 @@ export function NotificationCenterPage({ list, navigate, onOpenMatter }: Notific
         </button>
       })}
     </div>
-    <p className="workspace-note" role="status">
-      未读标记与系统推送尚未接通：本页只列已记录的事项事实，不代表全部提醒。
-    </p>
-    {list === undefined || list.state === 'unavailable'
-      ? <p className="workspace-note" role="status">{`事项名册读取不可用（原因码 ${list?.code ?? 'matter-list-unavailable'}）；不据此断言没有提醒。`}</p>
-      : filter === 'service'
-        ? <p className="workspace-note" role="status">服务状态来源尚未接通：本机没有服务健康读数，不显示任何服务状态。</p>
+    {note === '' ? null : <p className="workspace-note" role="status">{note}</p>}
+    {ledger.state === 'loading'
+      ? <p className="workspace-note" role="status">正在读取通知。</p>
+      : ledger.state === 'unavailable'
+        ? <p className="workspace-note" role="status">{`通知读取不可用（原因 ${ledger.reason}）；不据此断言没有通知。`}</p>
         : filtered.length === 0
-          ? <p className="workspace-note" role="status">{emptyText}</p>
+          ? <p className="workspace-note" role="status">{emptyCopy(filter)}</p>
           : <ul className="workspace-list partition-list" aria-label="通知条目">
             {filtered.map(item => {
-              const target: Page = item.partition === 'action' ? '收件' : item.partition === 'in-progress' ? '进行中' : '成果'
-              const openable = onOpenMatter !== undefined && item.matterRef !== null && item.lifecycle === 'active'
-              const updated = formatRelativeTime(item.updatedAt)
-              return <li key={item.itemId} className="matter-row partition-row" data-matter-partition={item.partition}>
-                <span className="partition-row-icon" aria-hidden="true"><Icon name={KIND_ICON[item.partition]} size={16} /></span>
+              const created = formatRelativeTime(item.createdAt)
+              return <li key={item.notificationId} className="matter-row partition-row" data-notification-kind={item.kind}
+                data-notification-read={item.readAt === null ? 'false' : 'true'}>
+                <span className="partition-row-icon" aria-hidden="true"><Icon name={KIND_ICON[item.kind]} size={16} /></span>
                 <div className="partition-row-main">
                   <strong>{item.title}</strong>
-                  <small>{lineOf(item)}</small>
-                  {updated === null
+                  <small>{KIND_COPY[item.kind]}{item.body === '' ? '' : ` · ${item.body}`}</small>
+                  {created === null
                     ? null
-                    : <time className="partition-row-note" dateTime={item.updatedAt} title={item.updatedAt}>{`更新于 ${updated}`}</time>}
+                    : <time className="partition-row-note" dateTime={item.createdAt} title={item.createdAt}>{`创建于 ${created}`}</time>}
                 </div>
-                {openable
-                  ? <button type="button" className="text-button" aria-label={`打开事项 ${item.title}`} onClick={() => onOpenMatter(item.matterRef as string)}>打开事项</button>
-                  : <button type="button" className="text-button" aria-label={`前往${target}页`} onClick={() => navigate(target)}>{`前往${target}页`}</button>}
+                {item.readAt === null
+                  ? <button type="button" className="text-button" aria-label={`标记已读 ${item.title}`} disabled={busy}
+                    onClick={() => { void markRead(item.notificationId) }}>标记已读</button>
+                  : <span className="partition-row-note">已读</span>}
               </li>
             })}
           </ul>}
+    {pendingActions === 0 ? null
+      : <p className="workspace-note" role="status">
+        {`另有 ${String(pendingActions)} 项待处理事项。`}
+        <button type="button" className="text-button" aria-label="前往收件页" onClick={() => navigate('收件')}>前往收件页</button>
+      </p>}
   </section>
 }

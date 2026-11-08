@@ -11,8 +11,17 @@ import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local
 import type {
   AcceptanceDecideOutcome,
   AcceptanceDecisionRequest,
+  ArtifactDiff,
+  ArtifactVersionList,
+  AutomationWriteOutcome,
+  AutomationWriteRequest,
+  DiagnosticBundle,
   KnowledgeBaseDetail,
+  NotificationWriteOutcome,
+  NotificationWriteRequest,
 } from '../appservice/contracts.js'
+import { isArtifactDiff, isArtifactVersionList } from './artifact-versions.js'
+import { isDiagnosticBundle } from './diagnostics-bundle.js'
 import type { FramePolicyState } from './frame-policy.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 
@@ -22,6 +31,15 @@ export interface LocalSystemRunnerOptions {
   readonly framePolicySnapshot?: () => FramePolicyState
   readonly knowledgeRead?: (request: { readonly baseId: string }) => KnowledgeBaseDetail | undefined
   readonly acceptanceDecide?: (request: AcceptanceDecisionRequest) => AcceptanceDecideOutcome
+  readonly notificationWrite?: (request: NotificationWriteRequest) => NotificationWriteOutcome
+  readonly automationWrite?: (request: AutomationWriteRequest) => AutomationWriteOutcome
+  readonly diagnosticsExport?: () => DiagnosticBundle | undefined
+  readonly artifactVersions?: (request: { readonly artifactId: string }) => ArtifactVersionList | undefined
+  readonly artifactDiff?: (request: {
+    readonly artifactId: string
+    readonly fromVersion: string
+    readonly toVersion: string
+  }) => ArtifactDiff | undefined
 }
 
 /** R8: the knowledge detail read. Same local-system kernel as the write half — one named base,
@@ -164,3 +182,290 @@ function isAcceptanceDecideOutcome(value: unknown): value is AcceptanceDecideOut
 
 /** P04: the local extensions store read. Same admission family as the other device-local reads;
  *  the per-category empty-vs-absent distinction rides the DTO, never a synthesized row. */
+
+/** R10: the notification write. Same local-system kernel as the acceptance write: the store's
+ *  named refusal (`notification-not-found`) is a written value, so the post-write freshness check
+ *  still runs and the route reports the refusal with its own code. */
+export function createNotificationWriteRunner(options: LocalSystemRunnerOptions): (request: NotificationWriteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<NotificationWriteOutcome>({
+      correlation,
+      unavailableCode: 'notification-store-unavailable',
+      validatesWriteValue: isNotificationWriteOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = options.notificationWrite?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+/** R11: the automation write. The refusal (`automation-no-playbook`, `automation-not-found`) is
+ *  the store's own named answer and travels whole, exactly like the acceptance family. */
+export function createAutomationWriteRunner(options: LocalSystemRunnerOptions): (request: AutomationWriteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<AutomationWriteOutcome>({
+      correlation,
+      unavailableCode: 'automation-store-unavailable',
+      validatesWriteValue: isAutomationWriteOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = options.automationWrite?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function isNotificationRecord(value: unknown): value is { readonly notificationId: string, readonly kind: 'task' | 'service' | 'system', readonly title: string, readonly body: string, readonly readAt: string | null, readonly createdAt: string } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return hasExactKeys(record, ['body', 'createdAt', 'kind', 'notificationId', 'readAt', 'title'])
+    && typeof record.notificationId === 'string' && record.notificationId !== ''
+    && (record.kind === 'task' || record.kind === 'service' || record.kind === 'system')
+    && typeof record.title === 'string'
+    && typeof record.body === 'string'
+    && (record.readAt === null || (typeof record.readAt === 'string' && isCanonicalIsoTimestamp(record.readAt)))
+    && typeof record.createdAt === 'string' && isCanonicalIsoTimestamp(record.createdAt)
+}
+
+/** R10: the receipt is the store's own value — one saved record (or null after mark-all-read)
+ *  with a real changed count, a named refusal, or the store unavailable. */
+function isNotificationWriteOutcome(value: unknown): value is NotificationWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') {
+    return hasExactKeys(record, ['reason', 'state']) && record.reason === 'notification-store-unavailable'
+  }
+  if (record.state === 'refused') {
+    return hasExactKeys(record, ['code', 'state'])
+      && (record.code === 'notification-not-found' || record.code === 'notification-invalid')
+  }
+  return record.state === 'saved'
+    && hasExactKeys(record, ['changed', 'record', 'state'])
+    && Number.isSafeInteger(record.changed) && (record.changed as number) >= 0
+    && (record.record === null || isNotificationRecord(record.record))
+}
+
+function isAutomationSchedule(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.kind === 'manual') return hasExactKeys(record, ['kind'])
+  return record.kind === 'minutes'
+    && hasExactKeys(record, ['everyMinutes', 'kind'])
+    && Number.isSafeInteger(record.everyMinutes)
+    && (record.everyMinutes as number) >= 1 && (record.everyMinutes as number) <= 10080
+}
+
+function isAutomationDefinition(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return hasExactKeys(record, ['definitionId', 'enabled', 'name', 'nextRunAt', 'playbookRef', 'schedule'])
+    && typeof record.definitionId === 'string' && record.definitionId !== ''
+    && typeof record.name === 'string' && record.name !== ''
+    && isAutomationSchedule(record.schedule)
+    && (record.playbookRef === null || (typeof record.playbookRef === 'string' && record.playbookRef !== ''))
+    && typeof record.enabled === 'boolean'
+    && (record.nextRunAt === null || (typeof record.nextRunAt === 'string' && isCanonicalIsoTimestamp(record.nextRunAt)))
+}
+
+function isAutomationRun(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return hasExactKeys(record, ['definitionId', 'endedAt', 'outcome', 'reason', 'runId', 'startedAt'])
+    && typeof record.runId === 'string' && record.runId !== ''
+    && typeof record.definitionId === 'string' && record.definitionId !== ''
+    && typeof record.startedAt === 'string' && isCanonicalIsoTimestamp(record.startedAt)
+    && (record.endedAt === null || (typeof record.endedAt === 'string' && isCanonicalIsoTimestamp(record.endedAt)))
+    && (record.outcome === 'running' || record.outcome === 'succeeded' || record.outcome === 'failed' || record.outcome === 'skipped')
+    && (record.reason === null || typeof record.reason === 'string')
+}
+
+/** R11: the receipt is a saved definition, one written run, a named refusal, or the store
+ *  unavailable. A run is `skipped`/`executor-not-wired` until an executor exists. */
+function isAutomationWriteOutcome(value: unknown): value is AutomationWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') {
+    return hasExactKeys(record, ['reason', 'state']) && record.reason === 'automation-store-unavailable'
+  }
+  if (record.state === 'refused') {
+    return hasExactKeys(record, ['code', 'state'])
+      && (record.code === 'automation-not-found' || record.code === 'automation-no-playbook' || record.code === 'automation-invalid')
+  }
+  if (record.state === 'saved') {
+    return hasExactKeys(record, ['definition', 'state']) && isAutomationDefinition(record.definition)
+  }
+  return record.state === 'ran' && hasExactKeys(record, ['run', 'state']) && isAutomationRun(record.run)
+}
+
+/** R12: the diagnostics export. Same device-local read kernel as the knowledge detail read; the
+ *  value is the closed bundle, never the raw readout (which carries the machine data root). */
+export function createDiagnosticsExportRunner(options: LocalSystemRunnerOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<DiagnosticBundle>({
+      correlation,
+      unavailableCode: 'diagnostics-unavailable',
+      validatesReadValue: isDiagnosticBundle,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const bundle = options.diagnosticsExport?.()
+          if (bundle === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: bundle }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+/** R13: the artifact version list. Read-only over the artifact store's own record; an unknown
+ *  artifact answers the named unavailable, never an empty history. */
+export function createArtifactVersionsRunner(options: LocalSystemRunnerOptions): (request: { readonly artifactId: string }) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<ArtifactVersionList>({
+      correlation,
+      unavailableCode: 'artifact-versions-unavailable',
+      validatesReadValue: isArtifactVersionList,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const versions = options.artifactVersions?.(request)
+          if (versions === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: versions }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+/** R13: the two-version diff. It compares only versions the store really holds; a version it does
+ *  not hold is named, so a diff can never be invented from a single retained version. */
+export function createArtifactDiffRunner(options: LocalSystemRunnerOptions): (request: {
+  readonly artifactId: string
+  readonly fromVersion: string
+  readonly toVersion: string
+}) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<ArtifactDiff>({
+      correlation,
+      unavailableCode: 'artifact-versions-unavailable',
+      validatesReadValue: isArtifactDiff,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const diff = options.artifactDiff?.(request)
+          if (diff === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: diff }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}

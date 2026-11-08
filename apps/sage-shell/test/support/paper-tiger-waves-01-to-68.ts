@@ -476,7 +476,9 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(svSrc).toContain('aria-label="提炼回复为知识卡片"')
 
     const obsSrc = readFileSync(join(desktopDir, 'observed-pages.tsx'), 'utf8')
-    expect(obsSrc).toContain('aria-label="沉淀项目知识卡片至知识库"')
+    // B4-03 (ADR-0442 Q3-09): 沉淀项目知识卡片至知识库 lived in the Repo Wiki tab, which is gone
+    // with its pane. The /loop contract below is the surviving half of this wave's assertion.
+    expect(obsSrc).not.toContain('沉淀项目知识卡片至知识库')
     expect(obsSrc).toContain('生成 /loop 错峰契约')
   })
 

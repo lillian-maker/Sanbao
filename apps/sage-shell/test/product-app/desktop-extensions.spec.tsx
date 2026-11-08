@@ -144,7 +144,9 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     const tabs = market.querySelector('[role="tablist"][aria-label="扩展类型"]')!
     expect(tabs.querySelectorAll('[role="tab"]')).toHaveLength(3)
     expect(market.querySelector('[role="tab"][aria-label="技能"]')?.getAttribute('aria-selected')).toBe('true')
-    expect(control(market, '刷新市场')).not.toBeNull()
+    // B4-04 (ADR-0442 Q3-10): 「刷新市场」 is gone — it polled no provider and only printed a
+    // refusal note. The absence is asserted below with the rest of the deletions.
+    expect(market.querySelector('[aria-label="刷新市场"]')).toBeNull()
     const search = market.querySelector<HTMLInputElement>('input[aria-label="搜索市场"]')!
     expect(search.placeholder).toBe('搜索名称/说明/标签')
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'deep-research')
@@ -163,9 +165,9 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     // Data area: the named not-wired reason — no entries, no recommendation slots, no install
     // buttons, no fake generate entries; refresh stays local and the note is unchanged.
     expect(statusNote(container, market).textContent).toBe('市场服务未接通（market-provider-unavailable）')
-    await click(control(market, '刷新市场'))
-    // Refresh answers a named refusal (no provider polled); the data area keeps its own note.
-    expect(market.textContent).toContain('刷新尚未接通')
+    // B4-04 (ADR-0442 Q3-10): no refresh control, and no 「刷新尚未接通」 note either — the data
+    // area keeps its own named reason, which is the only honest statement the surface can make.
+    expect(market.textContent).not.toContain('刷新尚未接通')
     expect(market.querySelector('.extensions-empty')?.textContent).toBe('市场服务未接通（market-provider-unavailable）')
     expect(market.querySelectorAll('li')).toHaveLength(0)
     expect(market.textContent).not.toContain('去生成')

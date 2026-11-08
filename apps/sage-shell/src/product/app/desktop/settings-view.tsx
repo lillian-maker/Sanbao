@@ -1,4 +1,5 @@
 import { ShortcutsPane, VoicePane } from './settings-voice-and-shortcuts.js'
+import { DiagnosticsExportSection } from './diagnostics-export-section.js'
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
@@ -25,7 +26,6 @@ import {
   TASK_MONITOR_GROUPS,
   type SettingsObservedGroup,
 } from './settings-observed.js'
-import { MobilePage } from './mobile-page.js'
 import { ModelsPane } from './settings-models-pane.js'
 
 export interface DesktopSettingsViewProps {
@@ -463,7 +463,7 @@ function ProfilePane({ account }: {
 
 type SettingsPane =
   | 'appearance' | 'profile' | 'general' | 'task-monitor' | 'shortcuts' | 'voice' | 'models'
-  | 'extensions' | 'mobile'
+  | 'extensions'
   | 'workspace-index' | 'connections' | 'security'
   | 'archived-tasks'
   | 'audit-ledger'
@@ -486,7 +486,6 @@ const PANES: readonly { readonly pane: SettingsPane, readonly label: string, rea
   { pane: 'voice', label: '语音', group: '个人' },
   { pane: 'models', label: '模型', group: '个人' },
   { pane: 'extensions', label: '扩展管理', group: '集成' },
-  { pane: 'mobile', label: '移动端', group: '集成' },
   { pane: 'workspace-index', label: '工作区索引', group: '编码' },
   { pane: 'connections', label: '连接', group: '编码' },
   { pane: 'security', label: '安全', group: '编码' },
@@ -581,26 +580,24 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
                       {...(modelRoutes === undefined ? {} : { modelRoutes })} />
                   : pane === 'voice'
                     ? <VoicePane {...(settings === undefined ? {} : { settings })} />
-                    : pane === 'mobile'
-                      ? <MobilePage onBack={() => setPane('appearance')} {...(settings === undefined ? {} : { settings })} />
-                      : pane === 'audit-ledger'
-                        ? <LedgerPane {...(domainStores === undefined ? {} : { domainStores })} {...(diagnostics === undefined ? {} : { diagnostics })} />
-                        : pane === 'enterprise-members'
-                          ? <EnterprisePane id="members" />
-                          : pane === 'enterprise-quota'
-                            ? <EnterprisePane id="quota" />
-                            : pane === 'enterprise-policy'
-                              ? <EnterprisePane id="policy" />
-                              : pane === 'enterprise-offboarding'
-                                ? <EnterprisePane id="offboarding" />
-                                : pane === 'diagnostics'
-                                  ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} {...(onNavigatePage === undefined ? {} : { onNavigatePage })} />
-                                  : extraPage !== undefined
-                                    ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
-                                      {...(settings === undefined ? {} : { settings })}
-                                      {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
-                                      note={extraPage.note} />
-                                    : <VoicePane {...(settings === undefined ? {} : { settings })} />}
+                    : pane === 'audit-ledger'
+                      ? <LedgerPane {...(domainStores === undefined ? {} : { domainStores })} {...(diagnostics === undefined ? {} : { diagnostics })} />
+                      : pane === 'enterprise-members'
+                        ? <EnterprisePane id="members" />
+                        : pane === 'enterprise-quota'
+                          ? <EnterprisePane id="quota" />
+                          : pane === 'enterprise-policy'
+                            ? <EnterprisePane id="policy" />
+                            : pane === 'enterprise-offboarding'
+                              ? <EnterprisePane id="offboarding" />
+                              : pane === 'diagnostics'
+                                ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} {...(onNavigatePage === undefined ? {} : { onNavigatePage })} />
+                                : extraPage !== undefined
+                                  ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
+                                    {...(settings === undefined ? {} : { settings })}
+                                    {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
+                                    note={extraPage.note} />
+                                  : <VoicePane {...(settings === undefined ? {} : { settings })} />}
     </div>
   </div>
 }
@@ -618,6 +615,7 @@ function DiagnosticsPane({ diagnostics, onNavigatePage }: {
       <li className="matter-row partition-row"><div className="partition-row-main"><strong>Profile 代次</strong><small>{diagnostics?.profileGeneration ?? '尚未读取'}</small></div></li>
       <li className="matter-row partition-row"><div className="partition-row-main"><strong>清单摘要</strong><small>{diagnostics?.manifestSha256Short ?? '尚未读取'}</small></div></li>
     </ul>
+    <DiagnosticsExportSection />
     {onNavigatePage === undefined ? null
       : <p className="workspace-note" role="status">
         <button type="button" className="text-button" aria-label="查看运行监控" onClick={() => onNavigatePage('运行模式')}>查看运行监控</button>

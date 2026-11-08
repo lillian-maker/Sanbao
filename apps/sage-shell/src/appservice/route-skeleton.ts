@@ -1,7 +1,12 @@
 /** Pure route skeleton for the main-owned /.sage/* surface (spec §3.1). */
 import type {
   AcceptanceDecisionRequest,
+  ApprovalAnswerRequest,
+  ApprovalGrantScope,
+  AutomationSchedule,
+  AutomationWriteRequest,
   DisplayPreferenceValues,
+  NotificationWriteRequest,
   ProjectionReadCandidate,
   ProjectionReadValue,
   ServiceDeps,
@@ -31,6 +36,10 @@ const SAGE_KNOWLEDGE_BASES_PATH = '/.sage/knowledge/bases'
 const SAGE_KNOWLEDGE_DETAIL_PATH = '/.sage/knowledge/detail'
 /** R5: the acceptance decision write. The read half rides `/.sage/state`'s acceptance slot. */
 const SAGE_ACCEPTANCE_DECIDE_PATH = '/.sage/acceptance/decide'
+/** R10: the notification write half. The read half rides `/.sage/state`'s notifications slot. */
+const SAGE_NOTIFICATIONS_PATH = '/.sage/notifications'
+/** R11: the automation write half. The read half rides `/.sage/state`'s automation slot. */
+const SAGE_AUTOMATION_PATH = '/.sage/automation'
 /** QDR.P07: the collaboration write half (project / issue create + status move).
  *  The read half rides `/.sage/state`'s readout, same split as the knowledge family. */
 const SAGE_COLLABORATION_PATH = '/.sage/collaboration'
@@ -107,6 +116,11 @@ const SAGE_ATTACHMENT_CANCEL_PATH = '/.sage/attachments/cancel'
 const SAGE_SEARCH_PATH = '/.sage/search'
 /** Ticket 024: side-chat create / send / read / return-to-main. */
 const SAGE_SIDE_CHAT_PATH = '/.sage/side-chats'
+/** R12: the one exportable diagnostics bundle — versions, platform and check tri-states only. */
+const SAGE_DIAGNOSTICS_EXPORT_PATH = '/.sage/diagnostics/export'
+/** R13: the artifact version history and the two-version diff (read-only observations). */
+const SAGE_ARTIFACTS_VERSIONS_PATH = '/.sage/artifacts/versions'
+const SAGE_ARTIFACTS_DIFF_PATH = '/.sage/artifacts/diff'
 /** Ticket 015: artifact cards (observe) and the one side-preview (open/close/retry). */
 const SAGE_ARTIFACTS_OBSERVE_PATH = '/.sage/artifacts/observe'
 const SAGE_ARTIFACTS_OPEN_PATH = '/.sage/artifacts/open'
@@ -284,6 +298,35 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-acceptance-decision', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.acceptanceDecide(parsed)
+  }
+
+  if (url.pathname === SAGE_NOTIFICATIONS_PATH) {
+    // R10: write-only, same split as the acceptance family. The read half (records + the unread
+    // count computed from them) rides `/.sage/state`'s notifications slot.
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseNotificationWrite(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-notification-write', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.notificationWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_AUTOMATION_PATH) {
+    // R11: write-only. The definitions, run ledger and live scheduler state ride `/.sage/state`.
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseAutomationWrite(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-automation-write', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.automationWrite(parsed)
   }
 
   if (url.pathname === SAGE_COLLABORATION_PATH) {
@@ -708,6 +751,31 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       () => deps.providers.search(parsed),
       () => serviceJson({ state: 'refused', code: 'search-unavailable' }, 200),
     )
+  }
+
+  if (url.pathname === SAGE_DIAGNOSTICS_EXPORT_PATH) {
+    // R12: device-local read. The bundle is built by main from the same diagnostics readout the
+    // state poll serves; the route carries no request field, so it has nothing to validate.
+    if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
+    return deps.providers.diagnosticsExport()
+  }
+
+  if (url.pathname === SAGE_ARTIFACTS_VERSIONS_PATH || url.pathname === SAGE_ARTIFACTS_DIFF_PATH) {
+    // R13: device-local reads over the artifact store's one confirmed version per card. A missing
+    // or over-long identifier is a grammar error; the store decides the named unavailable.
+    if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
+    const artifactId = url.searchParams.get('artifactId')
+    if (artifactId === null || artifactId === '' || artifactId.length > 256) {
+      return serviceJson({ code: 'invalid-artifact-version-read', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    if (url.pathname === SAGE_ARTIFACTS_VERSIONS_PATH) return deps.providers.artifactVersions({ artifactId })
+    const fromVersion = url.searchParams.get('from')
+    const toVersion = url.searchParams.get('to')
+    if (fromVersion === null || fromVersion === '' || fromVersion.length > 256
+      || toVersion === null || toVersion === '' || toVersion.length > 256) {
+      return serviceJson({ code: 'invalid-artifact-version-read', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.artifactDiff({ artifactId, fromVersion, toVersion })
   }
 
   if (url.pathname === SAGE_ARTIFACTS_OBSERVE_PATH || url.pathname === SAGE_ARTIFACTS_OPEN_PATH
@@ -1144,6 +1212,88 @@ function parseAcceptanceDecision(body: string): AcceptanceDecisionRequest | unde
     artifactVersion,
     ...(record.lock === undefined ? {} : { lock: record.lock }),
   }
+}
+
+const sortedKeys = (record: Record<string, unknown>): string => Object.keys(record).sort().join()
+
+/** R10: one closed notification write. Three operations share the route, so the exact key set is
+ *  the operation's own — an extra key is a grammar error, not a field to ignore. */
+function parseNotificationWrite(body: string): NotificationWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (record.operation === 'mark-read') {
+    if (sortedKeys(record) !== 'notificationId,operation') return undefined
+    const notificationId = record.notificationId
+    if (typeof notificationId !== 'string' || notificationId === '' || notificationId.length > 128) return undefined
+    return { operation: 'mark-read', notificationId }
+  }
+  if (record.operation === 'mark-all-read') {
+    return sortedKeys(record) === 'operation' ? { operation: 'mark-all-read' } : undefined
+  }
+  if (record.operation !== 'record') return undefined
+  if (sortedKeys(record) !== 'body,kind,operation,title') return undefined
+  if (record.kind !== 'task' && record.kind !== 'service' && record.kind !== 'system') return undefined
+  const title = record.title
+  if (typeof title !== 'string' || title.trim() === '' || title.length > 200) return undefined
+  const bodyText = record.body
+  if (typeof bodyText !== 'string' || bodyText.length > 2000) return undefined
+  return { operation: 'record', kind: record.kind, title, body: bodyText }
+}
+
+/** R11: the two closed schedule shapes. The minute grain is capped at a week so a typo cannot
+ *  turn into a permanently overdue definition. */
+function parseAutomationScheduleValue(value: unknown): AutomationSchedule | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (record.kind === 'manual') return sortedKeys(record) === 'kind' ? { kind: 'manual' } : undefined
+  if (record.kind !== 'minutes' || sortedKeys(record) !== 'everyMinutes,kind') return undefined
+  const everyMinutes = record.everyMinutes
+  if (!Number.isSafeInteger(everyMinutes) || (everyMinutes as number) < 1 || (everyMinutes as number) > 10080) return undefined
+  return { kind: 'minutes', everyMinutes: everyMinutes as number }
+}
+
+/** R11: one closed automation write. `save` carries the definition without `nextRunAt` — the
+ *  store owns that fact, so a caller cannot post a scheduled time the timer never honours. */
+function parseAutomationWrite(body: string): AutomationWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (record.operation === 'save') {
+    if (sortedKeys(record) !== 'definition,operation') return undefined
+    const raw = record.definition
+    if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) return undefined
+    const definition = raw as Record<string, unknown>
+    const keys = Object.keys(definition)
+    if (!keys.every((key) => ['definitionId', 'name', 'schedule', 'playbookRef', 'enabled'].includes(key))) return undefined
+    if (!keys.includes('name') || !keys.includes('schedule') || !keys.includes('playbookRef') || !keys.includes('enabled')) return undefined
+    const name = definition.name
+    if (typeof name !== 'string' || name.trim() === '' || name.length > 200) return undefined
+    const schedule = parseAutomationScheduleValue(definition.schedule)
+    if (schedule === undefined) return undefined
+    const playbookRef = definition.playbookRef
+    if (playbookRef !== null && (typeof playbookRef !== 'string' || playbookRef === '' || playbookRef.length > 256)) return undefined
+    if (typeof definition.enabled !== 'boolean') return undefined
+    const definitionId = definition.definitionId
+    if (definitionId !== undefined && (typeof definitionId !== 'string' || definitionId === '' || definitionId.length > 128)) return undefined
+    return {
+      operation: 'save',
+      definition: {
+        ...(definitionId === undefined ? {} : { definitionId }),
+        name,
+        schedule,
+        playbookRef,
+        enabled: definition.enabled,
+      },
+    }
+  }
+  if (record.operation !== 'enable' && record.operation !== 'disable' && record.operation !== 'run-now') return undefined
+  if (sortedKeys(record) !== 'definitionId,operation') return undefined
+  const definitionId = record.definitionId
+  if (typeof definitionId !== 'string' || definitionId === '' || definitionId.length > 128) return undefined
+  return { operation: record.operation, definitionId }
 }
 
 /** One closed knowledge-base create: exact key set `{name, scope, workspaceRefs}`.
@@ -1667,19 +1817,58 @@ function parseTerminalReadRequest(body: string): { readonly terminalId: string, 
   }
 }
 
-/** `{matterRef, requestId, outcome}` — exactly the declared members; the decision is one of the
- *  two user words (041). */
-function parseApprovalAnswerRequest(body: string): { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected' } | undefined {
+/** R14: at most this many grant scopes ride one answer. Beyond it the whole list is dropped —
+ *  a truncated grant set would silently award less than the user saw. */
+const MAX_APPROVAL_GRANT_SCOPES = 16
+const CANONICAL_ISO = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/u
+
+/** R14: one grant scope. The key set is exact — all four members, `expiresAt` explicitly null or
+ *  a canonical ISO instant. */
+function parseApprovalGrantScope(value: unknown): ApprovalGrantScope | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  if (Object.keys(record).length !== 4
+    || !Object.keys(record).every((key) => ['scope', 'ref', 'allowedOnce', 'expiresAt'].includes(key))) return undefined
+  if (record.scope !== 'workspace' && record.scope !== 'file' && record.scope !== 'connector') return undefined
+  if (typeof record.ref !== 'string' || record.ref.trim() === '' || record.ref.length > 512) return undefined
+  if (typeof record.allowedOnce !== 'boolean') return undefined
+  const expiresAt = record.expiresAt
+  if (expiresAt !== null && (typeof expiresAt !== 'string' || !CANONICAL_ISO.test(expiresAt))) return undefined
+  return { scope: record.scope, ref: record.ref, allowedOnce: record.allowedOnce, expiresAt }
+}
+
+/** R14: the grant list is all-or-nothing. One bad entry, an over-limit list or a non-array value
+ *  drops the WHOLE list; the answer itself still travels, carrying no grants at all. */
+export function parseApprovalGrantScopes(value: unknown): readonly ApprovalGrantScope[] | undefined {
+  if (!Array.isArray(value) || value.length > MAX_APPROVAL_GRANT_SCOPES) return undefined
+  const scopes: ApprovalGrantScope[] = []
+  for (const entry of value) {
+    const scope = parseApprovalGrantScope(entry)
+    if (scope === undefined) return undefined
+    scopes.push(scope)
+  }
+  return scopes
+}
+
+/** `{matterRef, requestId, outcome, grantScopes?}` — exactly the declared members; the decision
+ *  is one of the two user words (041). R14 adds the optional grant list and nothing else. */
+export function parseApprovalAnswerRequest(body: string): ApprovalAnswerRequest | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   const keys = Object.keys(record)
-  if (keys.length !== 3 || !keys.every((key) => ['matterRef', 'requestId', 'outcome'].includes(key))) return undefined
+  if (keys.length < 3 || keys.length > 4 || !keys.every((key) => ['matterRef', 'requestId', 'outcome', 'grantScopes'].includes(key))) return undefined
   if (typeof record.matterRef !== 'string' || record.matterRef.trim() === '' || record.matterRef.length > 256) return undefined
   if (typeof record.requestId !== 'string' || record.requestId.trim() === '' || record.requestId.length > 128) return undefined
   if (record.outcome !== 'allowed-once' && record.outcome !== 'rejected') return undefined
-  return { matterRef: record.matterRef, requestId: record.requestId, outcome: record.outcome }
+  const grantScopes = record.grantScopes === undefined ? undefined : parseApprovalGrantScopes(record.grantScopes)
+  return {
+    matterRef: record.matterRef,
+    requestId: record.requestId,
+    outcome: record.outcome,
+    ...(grantScopes === undefined ? {} : { grantScopes }),
+  }
 }
 
 /** `{matterRef, requestId}` — exactly the declared members (041). */

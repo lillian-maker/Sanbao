@@ -68,7 +68,8 @@ const PAGES = [
   { label: '工作区', group: 'primary', anchor: '接入工作区' },
   { label: '通用', group: 'mode', anchor: '通用办公与跨部门协作模式' },
   { label: '专家', group: 'navigation', anchor: '岗位专家' },
-  { label: '知识中心', group: 'navigation', anchor: 'Repo Wiki' },
+  // B4-03 (ADR-0442 Q3-09): the Repo Wiki tab is gone; 知识库 is the page's only tab.
+  { label: '知识中心', group: 'navigation', anchor: '知识库' },
   { label: '站点', group: 'navigation', anchor: '站点服务未接通' },
   { label: '自动化', group: 'navigation', anchor: '执行记录' },
   { label: '扩展', group: 'navigation', anchor: '扩展管理' },

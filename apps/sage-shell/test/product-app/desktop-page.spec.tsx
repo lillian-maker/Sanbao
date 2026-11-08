@@ -1091,7 +1091,7 @@ describe('P7-O2 composer send readiness', () => {
     expect(node(noSessionContainer, '.workspace-summary').textContent).not.toContain('尚未读取')
   })
 
-  it('renders the structured AutomationPage, MobilePage, UsageEntry dialog, and hides Composer on non-task surfaces (MECE P1)', async () => {
+  it('renders the structured AutomationPage and UsageEntry dialog, with the mobile page retired (MECE P1)', async () => {
     const { container } = mount(async () => blocked)
     await settle()
     expect(container.querySelector('.home-composer')).not.toBeNull()
@@ -1180,23 +1180,12 @@ describe('P7-O2 composer send readiness', () => {
 
     click(button(container, '返回任务输入'))
     expect(container.querySelector('.home-composer')).not.toBeNull()
-    click(button(container, '下载移动端'))
-    expect(node(container, '.mobile-page h1').textContent).toBe('移动端')
-    expect(node(container, '.mobile-page').textContent).toContain('启用远程控制 · 尚未接通')
-    // P06.settings.mobile.partial: the observed subtitle is reproduced verbatim, and the
-    // download card names its own unwired state instead of showing a QR code or a link.
-    const mobile = node(container, '.mobile-page')
-    expect(mobile.textContent).toContain('随时用手机查看 Agent 进度、处理关键审批并追加指令')
-    const download = node(container, '[aria-label="下载移动端"]')
-    expect(download.textContent).toContain('移动端入口尚未接通。暂时不能打开下载页面或生成扫码配对信息。')
-    // Both remote-control switches are present, named, unchecked and disabled — neither
-    // pretends the device is already reachable.
-    for (const label of ['允许移动端控制此设备', '保持此设备唤醒']) {
-      const toggle = node<HTMLButtonElement>(container, `.mobile-page [role="switch"][aria-label="${label}"]`)
-      expect(toggle.getAttribute('aria-checked'), label).toBe('false')
-      expect(toggle.disabled, label).toBe(true)
-    }
-    expect(container.querySelector('.home-composer')).toBeNull()
+    // B4-02 (ADR-0442 Q3-04): the 下载移动端 entry and the 移动端 page are gone — the product has
+    // no mobile client, so the entry only promised a download that does not exist. The composer
+    // stays on the home surface instead of being hidden behind a page nobody can reach.
+    expect(container.querySelector('[aria-label="下载移动端"]')).toBeNull()
+    expect(container.querySelector('.mobile-page')).toBeNull()
+    expect(container.querySelector('.home-composer')).not.toBeNull()
   })
 
   it('closes the usage dialog automatically when another sidebar page is opened', async () => {

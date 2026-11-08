@@ -192,9 +192,15 @@ describe('the edit-draft routes (ticket 027)', () => {
 describe('the negative space the ticket names (US-142/144/145)', () => {
   it('the service skeleton has no version-control route and the module itself never writes a file', () => {
     // A git/export verb would need a path of its own in the route table; this pins that none exists.
+    // R12 (ADR-0442) added `/.sage/diagnostics/export`: a read of the app's own diagnostic bundle.
+    // It touches no source bytes and produces no artifact, so it is not the version-control verb
+    // this guard bans — the narrow exemption below keeps git/commit/worktree/download fully banned.
     const skeleton = readFileSync(new URL('../src/appservice/route-skeleton.ts', import.meta.url), 'utf8')
     const servicePaths = skeleton.match(/'\/\.sage\/[a-z/-]*/gu) ?? []
-    expect(servicePaths.filter((path) => /git|commit|worktree|export|download/u.test(path))).toEqual([])
+    const versionControlPaths = servicePaths
+      .filter((path) => !path.startsWith("'/.sage/diagnostics"))
+      .filter((path) => /git|commit|worktree|export|download/u.test(path))
+    expect(versionControlPaths).toEqual([])
     // Sage main never touches the source bytes itself: the only write path is the executor port,
     // so the module may not import a filesystem-capable module or spawn anything.
     const module = readFileSync(new URL('../src/main/edit-drafts.ts', import.meta.url), 'utf8')

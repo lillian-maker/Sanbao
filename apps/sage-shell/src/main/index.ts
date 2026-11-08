@@ -116,6 +116,10 @@ import { SANBAO_SCHEME_REGISTRATION } from './sanbao-surface.js'
 import { assertDesktopBundleAvailable, serveDesktopDocument } from './desktop-document.js'
 import { readKnowledgeBases } from './knowledge-store.js'
 import { createAcceptanceWiring, createKnowledgeReadWiring } from './acceptance-wiring.js'
+import { createArtifactVersions } from './artifact-versions.js'
+import { createDiagnosticBundle } from './diagnostics-bundle.js'
+import { createAutomationWiring } from './automation-scheduler.js'
+import { createNotificationWiring } from './notification-wiring.js'
 import { readCollaboration } from '../persistence/collaboration-store.js'
 
 const SCHEME = 'dsh-app'
@@ -455,6 +459,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const { knowledgeWiring, collaborationWiring } = createKnowledgeAndCollaborationWiring(paths)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths)
   const acceptanceWiring = createAcceptanceWiring(paths)
+  const notificationWiring = createNotificationWiring(paths)
+  // R11: the timer runs here, in main. `stop` clears it on app exit; the persisted nextRunAt
+  // stays untouched so the next boot resumes from it.
+  const automationWiring = createAutomationWiring(paths)
+  app.on('will-quit', () => automationWiring.stop())
   const pendingInputs = createPendingInputs({
     pendingDir: join(paths.root, 'pending-inputs'),
     now: () => new Date().toISOString(),
@@ -731,6 +740,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     artifactWindowClose: () => artifactPreview.closeWindow(),
     artifactFullscreen: (request: { readonly on: boolean }) => artifactPreview.setExpanded(request.on),
   }
+  const artifactVersionPorts = createArtifactVersions((artifactId) => artifacts.recordFor(artifactId))
+  // R12: the bundle is built per request from the same snapshot facts the readout serves; the
+  // raw data root is scrubbed inside the builder, never exported as-is.
+  const diagnosticsExport = () => createDiagnosticBundle({ generatedAt: new Date().toISOString(), appVersion: app.getVersion(), platform: process.platform, snapshot: host.readSnapshot(), dataRoot: paths.root })
   const toolResults = createToolResults({
     declarations: () => {
       const mRef = scopedMatterRef()
@@ -1393,6 +1406,10 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...knowledgeWiring,
         ...knowledgeReadWiring,
         ...acceptanceWiring,
+        ...notificationWiring,
+        ...automationWiring.providers,
+        ...artifactVersionPorts,
+        diagnosticsExport,
         ...collaborationWiring,
         extensions: () => readExtensionsUserLayer(paths),
         credentials: createCredentials(

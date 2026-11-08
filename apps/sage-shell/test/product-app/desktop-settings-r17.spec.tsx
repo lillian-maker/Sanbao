@@ -156,10 +156,10 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
   // remaining entry renders a real pane. The count here is `li button` = 18 because 审计与账本 is
   // rendered in its own group outside the list (its aria-label is pinned by the paper-tiger wave
   // fixture), so the two numbers differ by design rather than by drift.
-  it('renders the 19-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
+  it('renders the 18-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     const nav = container.querySelector('[aria-label="设置导航"]')!
-    expect(nav.querySelectorAll('li button')).toHaveLength(18)
+    expect(nav.querySelectorAll('li button')).toHaveLength(17)
     for (const group of ['个人', '集成', '编码', '归档管理', '其他']) {
       expect(nav.textContent).toContain(group)
     }
@@ -169,9 +169,8 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     expect(security.textContent).toContain('静态检查（免费）')
     expect(security.textContent).toContain('未接线')
 
-    click(button(container, '设置项 移动端'))
-    const mobile = container.querySelector('[aria-label="移动端"]')!
-    expect(mobile.querySelector('h1')?.textContent).toBe('移动端')
-    expect(mobile.textContent).toContain('启用远程控制 · 尚未接通')
+    // B4-02 (ADR-0442 Q3-04): the 移动端 entry is gone with its page — the product has no
+    // mobile client, so the pane had no fact to show. The navigation must not offer it.
+    expect(container.querySelector('[aria-label="设置项 移动端"]')).toBeNull()
   })
 })

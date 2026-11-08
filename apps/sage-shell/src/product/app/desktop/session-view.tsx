@@ -11,7 +11,6 @@ import type { DesktopArtifacts } from './client.js'
 import { Icon } from './icons.js'
 import type { DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import type {
-  DesktopAnchor,
   DesktopAnchorLocateOutcome,
   DesktopAnchorOutcome,
   DesktopRunDetail,
@@ -79,13 +78,15 @@ export interface DesktopSessionViewProps {
   readonly onArtifactClose?: () => void
   readonly onArtifactFullscreen?: (on: boolean) => void
   readonly onArtifactWindow?: (action: 'open' | 'close') => void
-  /** The cold archive: history/anchor reads are explicit user actions, never mount effects. */
+  /** The cold archive: history reads are explicit user actions, never mount effects. */
   readonly runs?: DesktopRunOutcome | null
+  /** B4-01: no ordinary-session UI consumer; kept so the developer-mode route stays reachable. */
   readonly anchors?: DesktopAnchorOutcome | null
   readonly selectedInputs?: readonly DesktopSelectedRef[]
   readonly onReadRuns?: () => Promise<DesktopRunOutcome>
   readonly onMoreRuns?: (beforeSeq: number) => Promise<DesktopRunOutcome>
   readonly onReadRunDetail?: (runSeq: number) => Promise<DesktopRunDetail>
+  /** B4-01: no ordinary-session UI consumer; the /.sage/session/anchors route stays reachable. */
   readonly onReadAnchors?: () => Promise<DesktopAnchorOutcome>
   readonly onLocateAnchor?: (runSeq: number) => Promise<DesktopAnchorLocateOutcome>
   readonly onSelectInput?: (kind: 'skill' | 'plugin', ref: string) => Promise<DesktopSelectionOutcome>
@@ -325,8 +326,8 @@ export function DesktopSessionView({
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
   terminal = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged,
   onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
-  runs = null, anchors = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
-  onReadAnchors, onLocateAnchor, onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onConfigureModels, onOpenOrchestration,
+  runs = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
+  onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onConfigureModels, onOpenOrchestration,
 }: DesktopSessionViewProps): ReactNode {
   // ADR-0309 + WP-3e: the four-section right rail is open by default on wide viewports and collapses
   // into a drawer when the viewport is narrow (≤950px); the header button toggles it at any width.
@@ -358,8 +359,6 @@ export function DesktopSessionView({
   }, [replyMenuOpen])
   const [replyNote, setReplyNote] = useState('')
   const [feedbackRequestId, setFeedbackRequestId] = useState<string | null>(null)
-  const [anchorOpen, setAnchorOpen] = useState(false)
-  const [anchorPreviewOutcome, setAnchorPreviewOutcome] = useState<DesktopAnchorOutcome | null>(anchors)
   const previousTurnEnd = useRef(lastTurnEnd)
   useEffect(() => {
     const prev = previousTurnEnd.current
@@ -382,43 +381,6 @@ export function DesktopSessionView({
       }
     }
   }, [lastTurnEnd, replyError, modelQueue])
-  const [anchorLocated, setAnchorLocated] = useState<DesktopAnchorLocateOutcome | null>(null)
-  useEffect(() => {
-    if (anchors !== null) setAnchorPreviewOutcome(anchors)
-  }, [anchors])
-  useEffect(() => {
-    if (!anchorOpen) return
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape' || event.defaultPrevented) return
-      event.preventDefault()
-      setAnchorOpen(false)
-    }
-    const closeOnComposerPointer = (event: PointerEvent) => {
-      if (event.target instanceof Element && event.target.closest('.home-composer, .composer')) {
-        setAnchorOpen(false)
-      }
-    }
-    window.addEventListener('keydown', closeOnEscape)
-    document.addEventListener('pointerdown', closeOnComposerPointer)
-    return () => {
-      window.removeEventListener('keydown', closeOnEscape)
-      document.removeEventListener('pointerdown', closeOnComposerPointer)
-    }
-  }, [anchorOpen])
-  const toggleAnchorPreview = () => {
-    if (anchorOpen) {
-      setAnchorOpen(false)
-      return
-    }
-    setAnchorOpen(true)
-    if (anchorPreviewOutcome === null && onReadAnchors !== undefined) {
-      void onReadAnchors().then((outcome) => setAnchorPreviewOutcome(outcome))
-    }
-  }
-  const locateFromPreview = (runSeq: number) => {
-    if (onLocateAnchor === undefined) return
-    void onLocateAnchor(runSeq).then((outcome) => setAnchorLocated(outcome))
-  }
   const runningWrite = execution === 'executing'
     ? turnProcess?.fileWrites.find((item) => item.state === 'running')
     : undefined
@@ -506,37 +468,11 @@ export function DesktopSessionView({
   const showCompletedReplyActions = execution === 'idle' && !paused && !streamBroken
     && (lastTurnEnd === 'completed' || (lastTurnEnd === null && lastAssistantIndex >= 0))
   const lastUserPrompt = [...messages].reverse().find((item) => item.role === 'user')?.text ?? null
-  const lastAssistantText = lastAssistantIndex >= 0 ? messages[lastAssistantIndex]?.text ?? null : null
-  const latestAnchor: DesktopAnchor | null = anchorPreviewOutcome?.kind === 'read' && anchorPreviewOutcome.anchors.length > 0
-    ? anchorPreviewOutcome.anchors[0] ?? null
-    : null
 
   return <section className="session-page" aria-label="当前会话" data-rail={railVisible ? 'open' : 'closed'}>
     <header className="session-header">
       <strong>{title}</strong>
       <SessionHeaderState state={state} label={label} {...(onOpenOrchestration === undefined ? {} : { onOpenOrchestration })} />
-      {messages.length > 0
-        ? <div className="message-anchor-wrap">
-          <button type="button" className="text-button message-anchor" aria-label="预览最后一轮消息"
-            title="预览最后一轮消息"
-            aria-expanded={anchorOpen} aria-controls={anchorOpen ? 'message-anchor-preview' : undefined}
-            onClick={toggleAnchorPreview}><Icon name="chat" size={14} /></button>
-          {anchorOpen
-            ? <div id="message-anchor-preview" className="anchor-popover" role="dialog" aria-label="会话锚点内容预览">
-              <strong>{(() => { const raw = latestAnchor?.promptPreview ?? lastUserPrompt ?? title; const lines = raw.split('\n').filter(l => !l.trim().startsWith('【EffectiveContext') && !l.trim().startsWith('【已启用扩展技能') && !l.trim().startsWith('【Listing v1.1') && !l.trim().startsWith('【Sage ')); const clean = (lines.join(' ').trim() || raw).slice(0, 96); return clean.length < (lines.join(' ').trim() || raw).length ? `${clean}…` : clean })()}</strong>
-              <p>{lastAssistantText ?? '当前回合尚无助手回复摘要。'}</p>
-              {latestAnchor !== null && onLocateAnchor !== undefined
-                ? <button type="button" className="text-button" aria-label="定位到最后一轮消息"
-                  onClick={() => locateFromPreview(latestAnchor.runSeq)}>定位到此轮消息</button>
-                : null}
-              {anchorLocated !== null && anchorLocated.kind === 'located'
-                ? <small className="control-note" role="status">{`已定位到运行 @${String(anchorLocated.runSeq)}`}</small>
-                : null}
-              <button type="button" className="text-button" aria-label="收起锚点预览" onClick={() => setAnchorOpen(false)}>收起预览</button>
-            </div>
-            : null}
-        </div>
-        : null}
       <button type="button" className="text-button side-panel-toggle" aria-label="侧面板"
         aria-pressed={railVisible} onClick={() => setRailClosed((value) => !value)}>侧面板</button>
     </header>
@@ -766,13 +702,10 @@ export function DesktopSessionView({
           : null}
         <SessionArchiveSection
           runs={runs}
-          anchors={anchors}
           selected={selectedInputs}
           {...(onReadRuns === undefined ? {} : { onReadRuns })}
           {...(onMoreRuns === undefined ? {} : { onMoreRuns })}
           {...(onReadRunDetail === undefined ? {} : { onReadDetail: onReadRunDetail })}
-          {...(onReadAnchors === undefined ? {} : { onReadAnchors })}
-          {...(onLocateAnchor === undefined ? {} : { onLocate: onLocateAnchor })}
           {...(onSelectInput === undefined ? {} : { onSelect: onSelectInput })}
           {...(onClearInput === undefined ? {} : { onClear: onClearInput })}
         />

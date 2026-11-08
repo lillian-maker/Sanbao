@@ -4,15 +4,21 @@ import { mkdtemp, realpath, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { classifyBootstrapState, classifyDesktopState, parseAcceptance, parseKnowledgeBaseDetail, readDesktopBootstrapState, readDesktopState } from '../src/product/app/desktop/client.js'
+import { classifyBootstrapState, classifyDesktopState, parseAcceptance, parseAutomation, parseKnowledgeBaseDetail, parseNotifications, readDesktopBootstrapState, readDesktopState } from '../src/product/app/desktop/client.js'
 import { createAcceptanceStore } from '../src/main/acceptance-store.js'
+import { createAutomationStore } from '../src/main/automation-store.js'
+import { createAutomationScheduler, planAutomationTick } from '../src/main/automation-scheduler.js'
+import { createNotificationStore } from '../src/main/notification-store.js'
+import { createArtifactVersions } from '../src/main/artifact-versions.js'
+import { createDiagnosticBundle } from '../src/main/diagnostics-bundle.js'
+import type { AutomationDefinition, AutomationRun } from '../src/appservice/contracts.js'
 import { createDraftStore } from '../src/main/draft-store.js'
 import { createMatterCustody } from '../src/main/matter-custody.js'
 import { projectBusinessMatter } from '../src/domain/business-matter.js'
 import { openBusinessMatterEventStore } from '../src/persistence/business-matter-event-store.js'
 import { resolveSagePaths } from '../src/profile/paths.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
-import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
+import { handleSageServiceRequest, parseApprovalAnswerRequest, parseApprovalGrantScopes } from '../src/appservice/route-skeleton.js'
 import { createMatterList } from '../src/main/matter-list.js'
 import { createWorkspaceMetaStore, createWorkspaceMutations, withWorkspaceMeta } from '../src/main/workspace-mutations.js'
 import { mutateDesktopWorkspace } from '../src/product/app/desktop/workspace-mutations.js'
@@ -55,6 +61,9 @@ describe('desktop service response classification', () => {
       usage: { state: 'unavailable', reason: 'usage-provider-unavailable' },
       // R5: the acceptance slot rides the state read and names its store when unwired.
       acceptance: { state: 'unavailable', reason: 'acceptance-store-unavailable' },
+      // R10/R11: the notification and automation slots ride the same state read.
+      notifications: { state: 'unavailable', reason: 'notification-store-unavailable' },
+      automation: { state: 'unavailable', reason: 'automation-store-unavailable' },
       usageTokens: { state: 'unavailable', reason: 'session-channel-unavailable' },
       playbooks: { state: 'unavailable', reason: 'playbook-store-unavailable' },
       playbookRuns: [],
@@ -283,6 +292,9 @@ describe('desktop service response classification', () => {
       usage: { state: 'unavailable', reason: 'usage-provider-unavailable' },
       // R5: the acceptance slot rides the state read and names its store when unwired.
       acceptance: { state: 'unavailable', reason: 'acceptance-store-unavailable' },
+      // R10/R11: the notification and automation slots ride the same state read.
+      notifications: { state: 'unavailable', reason: 'notification-store-unavailable' },
+      automation: { state: 'unavailable', reason: 'automation-store-unavailable' },
       usageTokens: { state: 'unavailable', reason: 'session-channel-unavailable' },
       playbooks: { state: 'unavailable', reason: 'playbook-store-unavailable' },
       playbookRuns: [],
@@ -850,5 +862,423 @@ describe('R7 fork source reaches the created matter', () => {
       custody.close()
       await rm(container, { recursive: true, force: true })
     }
+  })
+})
+
+describe('R10/R11 notification and automation data plane', () => {
+  const NOW = '2026-11-08T00:00:00.000Z'
+
+  const makeNotifications = async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-notifications-'))
+    let id = 0
+    const deps = {
+      file: join(root, 'notifications', 'records.v1'),
+      now: () => NOW,
+      nextId: () => `id-${++id}`,
+      randomKey: () => randomBytes(32),
+    }
+    return { deps, store: createNotificationStore(deps) }
+  }
+
+  const makeAutomation = async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-automation-'))
+    let id = 0
+    const deps = {
+      definitionsFile: join(root, 'automation', 'definitions.v1'),
+      runsFile: join(root, 'automation', 'runs.v1'),
+      now: () => NOW,
+      nextId: () => `id-${++id}`,
+      randomKey: () => randomBytes(32),
+    }
+    return { deps, store: createAutomationStore(deps) }
+  }
+
+  it('R10: unread is computed from the records, and mark-read survives a store restart', async () => {
+    const { deps, store } = await makeNotifications()
+    store.write({ operation: 'record', kind: 'task', title: '待办', body: '一条' })
+    store.write({ operation: 'record', kind: 'system', title: '系统', body: '' })
+    expect(store.snapshot()).toMatchObject({ state: 'read', unread: 2 })
+    const first = store.snapshot()
+    if (first.state !== 'read') return
+    const mark = store.write({ operation: 'mark-read', notificationId: first.items[0]!.notificationId })
+    expect(mark).toMatchObject({ state: 'saved', changed: 1, record: { readAt: NOW } })
+    expect(store.snapshot()).toMatchObject({ state: 'read', unread: 1 })
+    const reopened = createNotificationStore({ ...deps, nextId: () => 'other', randomKey: () => randomBytes(32) })
+    expect(reopened.snapshot()).toMatchObject({ state: 'read', unread: 1 })
+    expect(reopened.write({ operation: 'mark-all-read' })).toMatchObject({ state: 'saved', record: null, changed: 1 })
+    expect(reopened.snapshot()).toMatchObject({ state: 'read', unread: 0 })
+  })
+
+  it('R10: marking an unknown id is a named refusal, not a fake receipt', async () => {
+    const { store } = await makeNotifications()
+    expect(store.write({ operation: 'mark-read', notificationId: 'missing' })).toEqual({ state: 'refused', code: 'notification-not-found' })
+    expect(store.snapshot()).toEqual({ state: 'read', items: [], unread: 0 })
+  })
+
+  it('R10: the 500-record cap evicts the oldest createdAt rows', async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-notifications-cap-'))
+    let tick = 0
+    const store = createNotificationStore({
+      file: join(root, 'notifications', 'records.v1'),
+      now: () => new Date(Date.UTC(2026, 10, 8, 0, 0, 0) + (tick++) * 1000).toISOString(),
+      nextId: () => `id-${tick}`,
+      randomKey: () => randomBytes(32),
+    })
+    for (let index = 0; index < 501; index += 1) {
+      store.write({ operation: 'record', kind: 'system', title: `t${index}`, body: '' })
+    }
+    const snapshot = store.snapshot()
+    expect(snapshot.state).toBe('read')
+    if (snapshot.state !== 'read') return
+    expect(snapshot.items).toHaveLength(500)
+    expect(snapshot.items[0]!.title).toBe('t1')
+    expect(snapshot.items.at(-1)!.title).toBe('t500')
+    expect(snapshot.unread).toBe(500)
+  })
+
+  it('R10: the route accepts the three operations and rejects a blank title before the store', async () => {
+    const { store } = await makeNotifications()
+    const post = async (body: unknown): Promise<Response> => {
+      const providers = createUnavailableFirstService(null, {
+        notificationWrite: async (request) => Response.json(store.write(request)),
+      })
+      return handleSageServiceRequest(
+        new Request('dsh-app://app/.sage/notifications', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+        }),
+        { callerBinding: { correlation: 'r10' }, providers },
+      )
+    }
+    expect(await (await post({ operation: 'record', kind: 'task', title: '新通知', body: '正文' })).json())
+      .toMatchObject({ state: 'saved', record: { kind: 'task', readAt: null }, changed: 1 })
+    const markedAll = await post({ operation: 'mark-all-read' })
+    expect(await markedAll.json()).toMatchObject({ state: 'saved', changed: 1 })
+    const markMissing = await post({ operation: 'mark-read', notificationId: 'missing' })
+    expect(await markMissing.json()).toMatchObject({ state: 'refused', code: 'notification-not-found' })
+    const invalid = await post({ operation: 'record', kind: 'task', title: '   ', body: '' })
+    expect(invalid.status).toBe(400)
+    expect(await invalid.json()).toMatchObject({ code: 'invalid-notification-write' })
+    const wrongMethod = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/notifications', { method: 'GET' }),
+      { callerBinding: { correlation: 'r10' }, providers: createUnavailableFirstService(null) },
+    )
+    expect(wrongMethod.status).toBe(405)
+  })
+
+  it('R11: an enabled definition with no Playbook is refused and never scheduled', async () => {
+    const { store } = await makeAutomation()
+    expect(store.writeRequest({ operation: 'save', definition: { name: '无本自动化', schedule: { kind: 'manual' }, playbookRef: null, enabled: true } }))
+      .toEqual({ state: 'refused', code: 'automation-no-playbook' })
+    expect(store.snapshot('running')).toEqual({ state: 'read', definitions: [], runs: [], schedulerState: 'running' })
+    expect(store.writeRequest({ operation: 'enable', definitionId: 'missing' })).toEqual({ state: 'refused', code: 'automation-not-found' })
+    expect(store.writeRequest({ operation: 'disable', definitionId: 'missing' })).toEqual({ state: 'refused', code: 'automation-not-found' })
+    expect(store.writeRequest({ operation: 'run-now', definitionId: 'missing' })).toEqual({ state: 'refused', code: 'automation-not-found' })
+  })
+
+  it('R11: save/enable/disable own nextRunAt, and run-now records the honest skipped boundary', async () => {
+    const { deps, store } = await makeAutomation()
+    const saved = store.writeRequest({
+      operation: 'save',
+      definition: { name: '五分钟巡检', schedule: { kind: 'minutes', everyMinutes: 5 }, playbookRef: 'playbook-1', enabled: true },
+    })
+    expect(saved).toMatchObject({
+      state: 'saved',
+      definition: { definitionId: 'automation-id-1', enabled: true, nextRunAt: '2026-11-08T00:05:00.000Z' },
+    })
+    const disabled = store.writeRequest({ operation: 'disable', definitionId: 'automation-id-1' })
+    expect(disabled).toMatchObject({ state: 'saved', definition: { enabled: false, nextRunAt: null } })
+    expect(store.writeRequest({ operation: 'enable', definitionId: 'automation-id-1' }))
+      .toMatchObject({ state: 'saved', definition: { enabled: true, nextRunAt: '2026-11-08T00:05:00.000Z' } })
+    const ran = store.writeRequest({ operation: 'run-now', definitionId: 'automation-id-1' })
+    expect(ran).toMatchObject({ state: 'ran', run: { outcome: 'skipped', reason: 'executor-not-wired', endedAt: NOW } })
+    // Restart: a fresh store over the same sealed files answers the same facts, not an empty list.
+    const reopened = createAutomationStore({ ...deps, nextId: () => 'other', randomKey: () => randomBytes(32) })
+    expect(reopened.snapshot('stopped')).toMatchObject({
+      state: 'read',
+      definitions: [{ definitionId: 'automation-id-1', enabled: true }],
+      runs: [{ outcome: 'skipped', reason: 'executor-not-wired' }],
+    })
+  })
+
+  it('R11: one tick fires once, advances from now, and never backfills missed ticks', async () => {
+    const definition = {
+      definitionId: 'automation-1',
+      name: '巡检',
+      schedule: { kind: 'minutes' as const, everyMinutes: 5 },
+      playbookRef: 'playbook-1',
+      enabled: true,
+      nextRunAt: '2026-11-08T00:05:00.000Z',
+    }
+    const due = planAutomationTick('2026-11-08T00:05:00.000Z', [definition], () => 'r1')
+    expect(due.runs).toEqual([{
+      runId: 'automation-run-r1', definitionId: 'automation-1',
+      startedAt: '2026-11-08T00:05:00.000Z', endedAt: '2026-11-08T00:05:00.000Z',
+      outcome: 'skipped', reason: 'executor-not-wired',
+    }])
+    expect(due.definitions[0]!.nextRunAt).toBe('2026-11-08T00:10:00.000Z')
+    // 25 minutes late: still exactly one run, and the next tick moves from `now`, not from the
+    // missed slot — four missed ticks are skipped, never replayed.
+    const late = planAutomationTick('2026-11-08T00:30:00.000Z', [definition], () => 'r2')
+    expect(late.runs).toHaveLength(1)
+    expect(late.definitions[0]!.nextRunAt).toBe('2026-11-08T00:35:00.000Z')
+    const early = planAutomationTick('2026-11-08T00:04:00.000Z', [definition], () => 'r3')
+    expect(early.runs).toEqual([])
+    const pausedDefinition = { ...definition, enabled: false }
+    expect(planAutomationTick('2026-11-08T00:30:00.000Z', [pausedDefinition], () => 'r4').runs).toEqual([])
+  })
+
+  it('R11: a persisted enabled definition with no Playbook fails once and is disarmed', async () => {
+    const plan = planAutomationTick(NOW, [{
+      definitionId: 'automation-1',
+      name: '坏定义',
+      schedule: { kind: 'minutes', everyMinutes: 5 },
+      playbookRef: null,
+      enabled: true,
+      nextRunAt: NOW,
+    }], () => 'r1')
+    expect(plan.runs).toEqual([{
+      runId: 'automation-run-r1', definitionId: 'automation-1',
+      startedAt: NOW, endedAt: NOW, outcome: 'failed', reason: 'no-playbook',
+    }])
+    expect(plan.definitions[0]).toMatchObject({ enabled: false, nextRunAt: null })
+  })
+
+  it('R11: pause really stops firing; resume rebases instead of running the missed slot', async () => {
+    let ledger: { definitions: readonly AutomationDefinition[], runs: readonly AutomationRun[] } = {
+      definitions: [{
+        definitionId: 'automation-1',
+        name: '巡检',
+        schedule: { kind: 'minutes', everyMinutes: 5 },
+        playbookRef: 'playbook-1',
+        enabled: true,
+        nextRunAt: '2026-11-08T00:00:00.000Z',
+      }],
+      runs: [],
+    }
+    const scheduler = createAutomationScheduler({
+      ledger: { read: () => ledger, commit: (next) => { ledger = next; return true } },
+      now: () => '2026-11-08T00:07:00.000Z',
+      runId: () => 'r1',
+      intervalMs: 60_000,
+    })
+    scheduler.start()
+    scheduler.pause()
+    scheduler.tick()
+    expect(ledger.runs).toHaveLength(0)
+    scheduler.resume()
+    expect(ledger.definitions[0]!.nextRunAt).toBe('2026-11-08T00:12:00.000Z')
+    scheduler.tick()
+    expect(ledger.runs).toHaveLength(0)
+    scheduler.stop()
+    expect(scheduler.state()).toBe('stopped')
+  })
+
+  it('R11: the route accepts the four operations and rejects an out-of-range schedule', async () => {
+    const { store } = await makeAutomation()
+    const post = async (body: unknown): Promise<Response> => {
+      const providers = createUnavailableFirstService(null, {
+        automationWrite: async (request) => Response.json(store.writeRequest(request)),
+      })
+      return handleSageServiceRequest(
+        new Request('dsh-app://app/.sage/automation', {
+          method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+        }),
+        { callerBinding: { correlation: 'r11' }, providers },
+      )
+    }
+    const saved = await post({
+      operation: 'save',
+      definition: { name: '巡检', schedule: { kind: 'minutes', everyMinutes: 5 }, playbookRef: 'playbook-1', enabled: true },
+    })
+    expect(await saved.json()).toMatchObject({ state: 'saved', definition: { nextRunAt: '2026-11-08T00:05:00.000Z' } })
+    const ran = await post({ operation: 'run-now', definitionId: 'automation-id-1' })
+    expect(await ran.json()).toMatchObject({ state: 'ran', run: { outcome: 'skipped', reason: 'executor-not-wired' } })
+    const invalid = await post({
+      operation: 'save',
+      definition: { name: '巡检', schedule: { kind: 'minutes', everyMinutes: 0 }, playbookRef: 'playbook-1', enabled: true },
+    })
+    expect(invalid.status).toBe(400)
+    expect(await invalid.json()).toMatchObject({ code: 'invalid-automation-write' })
+  })
+
+  it('R10/R11: the state parsers recompute unread and keep the scheduler fact', () => {
+    const payload = {
+      service: { status: 'unavailable', reason: 'authenticated', correlation: 'c1', auth: { status: 'signed-in', displayName: null }, command: null },
+      matter: null,
+      runtime: { status: 'ready', message: 'ready', retryable: false },
+      notifications: {
+        state: 'read',
+        items: [{ notificationId: 'n1', kind: 'task', title: '通知', body: '', readAt: null, createdAt: '2026-11-08T00:00:00.000Z' }],
+        unread: 99,
+      },
+      automation: {
+        state: 'read',
+        definitions: [{
+          definitionId: 'a1', name: '巡检', schedule: { kind: 'minutes', everyMinutes: 5 },
+          playbookRef: 'playbook-1', enabled: true, nextRunAt: '2026-11-08T00:05:00.000Z',
+        }],
+        runs: [{ runId: 'r1', definitionId: 'a1', startedAt: '2026-11-08T00:05:00.000Z', endedAt: '2026-11-08T00:05:00.000Z', outcome: 'skipped', reason: 'executor-not-wired' }],
+        schedulerState: 'running',
+      },
+    }
+    const result = classifyDesktopState(payload)
+    expect(result.kind).toBe('read')
+    if (result.kind !== 'read') return
+    // The wire count is stale on purpose: one unread item must still read as one.
+    expect(result.notifications).toMatchObject({ state: 'read', unread: 1 })
+    expect(result.automation).toMatchObject({ state: 'read', schedulerState: 'running', definitions: [{ nextRunAt: '2026-11-08T00:05:00.000Z' }] })
+    expect(parseNotifications({ state: 'unavailable', reason: 'notification-store-unavailable' }))
+      .toEqual({ state: 'unavailable', reason: 'notification-store-unavailable' })
+    expect(parseAutomation({ state: 'unavailable', reason: 'automation-store-unavailable' }))
+      .toEqual({ state: 'unavailable', reason: 'automation-store-unavailable' })
+    expect(parseAutomation({ state: 'read', definitions: [], runs: [], schedulerState: 'paused' })).toBeNull()
+  })
+})
+
+describe('R12/R13/R14 diagnostics export, artifact versions and grant scopes', () => {
+  const NOW = '2026-11-08T00:00:00.000Z'
+
+  it('R12: the bundle carries no account path and no field outside the closed shape', () => {
+    const bundle = createDiagnosticBundle({
+      generatedAt: NOW,
+      appVersion: '0.1.0',
+      platform: 'darwin',
+      snapshot: {
+        kind: 'active',
+        harnessVersion: '2.0.10',
+        hostProtocolVersion: '1.0.0',
+        manifestSha256: 'a'.repeat(64),
+      },
+      dataRoot: '/Users/alice/Library/Application Support/Sage',
+    })
+    const serialized = JSON.stringify(bundle)
+    expect(serialized).not.toContain('/Users/')
+    expect(serialized).not.toContain('alice')
+    expect(serialized).not.toContain('a'.repeat(64))
+    expect(bundle.checks.find((check) => check.checkId === 'data-root-readable')?.detail).toBe('~/Library/Application Support/Sage')
+    expect(bundle.checks.find((check) => check.checkId === 'harness-version'))
+      .toEqual({ checkId: 'harness-version', label: 'Harness 版本', state: 'pass', detail: '2.0.10' })
+    expect(bundle.checks.every((check) => ['pass', 'fail', 'unknown'].includes(check.state))).toBe(true)
+  })
+
+  it('R12: an unavailable snapshot answers unknown, never a pass', () => {
+    const bundle = createDiagnosticBundle({
+      generatedAt: NOW, appVersion: '0.1.0', platform: 'darwin',
+      snapshot: { kind: 'unavailable' }, dataRoot: '/Users/alice/.sage',
+    })
+    expect(bundle.checks.find((check) => check.checkId === 'harness-version'))
+      .toMatchObject({ state: 'unknown', detail: null })
+    expect(bundle.checks.find((check) => check.checkId === 'manifest-verified'))
+      .toMatchObject({ state: 'unknown' })
+  })
+
+  it('R12: the route is GET-only and the unwired provider keeps the named denial', async () => {
+    const bundle = createDiagnosticBundle({
+      generatedAt: NOW, appVersion: '0.1.0', platform: 'darwin',
+      snapshot: { kind: 'active', harnessVersion: '2.0.10', hostProtocolVersion: '1.0.0', manifestSha256: 'a'.repeat(64) },
+      dataRoot: '/Users/alice/.sage',
+    })
+    const wired = createUnavailableFirstService(null, { diagnosticsExport: async () => Response.json(bundle) })
+    const read = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/diagnostics/export'),
+      { callerBinding: { correlation: 'r12' }, providers: wired },
+    )
+    expect(read.status).toBe(200)
+    expect(JSON.stringify(await read.json())).not.toContain('/Users/')
+    const unwired = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/diagnostics/export'),
+      { callerBinding: { correlation: 'r12' }, providers: createUnavailableFirstService(null) },
+    )
+    expect(await unwired.json()).toMatchObject({ code: 'diagnostics-unavailable', stage: 'local-system' })
+    const wrongMethod = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/diagnostics/export', { method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}' }),
+      { callerBinding: { correlation: 'r12' }, providers: wired },
+    )
+    expect(wrongMethod.status).toBe(405)
+  })
+
+  const record = {
+    artifactId: 'art-1', matterRef: 'm-1', workspaceRoot: '/Users/alice/ws', path: '/Users/alice/ws/out.md',
+    name: 'out.md', kind: 'markdown' as const, version: 'v1', bytes: null, state: 'ready' as const, observedAt: NOW,
+  }
+
+  it('R13: the version list holds the one confirmed version, and an unknown artifact is named', () => {
+    const ports = createArtifactVersions((artifactId) => (artifactId === record.artifactId ? record : undefined))
+    expect(ports.artifactVersions({ artifactId: 'art-1' })).toEqual({
+      state: 'read',
+      versions: [{ artifactId: 'art-1', version: 'v1', savedAt: NOW, size: null }],
+    })
+    expect(ports.artifactVersions({ artifactId: 'missing' })).toEqual({ state: 'unavailable', reason: 'artifact-unknown' })
+  })
+
+  it('R13: a same-version diff is read with empty hunks and a stated note; any other version is named', () => {
+    const ports = createArtifactVersions((artifactId) => (artifactId === record.artifactId ? record : undefined))
+    const same = ports.artifactDiff({ artifactId: 'art-1', fromVersion: 'v1', toVersion: 'v1' })
+    expect(same).toMatchObject({ state: 'read', fromVersion: 'v1', toVersion: 'v1', hunks: [] })
+    if (same.state !== 'read') return
+    expect(same.note).not.toBeNull()
+    expect(ports.artifactDiff({ artifactId: 'art-1', fromVersion: 'v0', toVersion: 'v1' }))
+      .toEqual({ state: 'unavailable', reason: 'artifact-version-unknown' })
+    expect(ports.artifactDiff({ artifactId: 'missing', fromVersion: 'v1', toVersion: 'v1' }))
+      .toEqual({ state: 'unavailable', reason: 'artifact-unknown' })
+  })
+
+  it('R13: the routes validate artifactId and both versions before the port', async () => {
+    const ports = createArtifactVersions((artifactId) => (artifactId === record.artifactId ? record : undefined))
+    const providers = createUnavailableFirstService(null, {
+      artifactVersions: async (request) => Response.json(ports.artifactVersions(request)),
+      artifactDiff: async (request) => Response.json(ports.artifactDiff(request)),
+    })
+    const get = (path: string) => handleSageServiceRequest(
+      new Request(`dsh-app://app${path}`),
+      { callerBinding: { correlation: 'r13' }, providers },
+    )
+    expect(await (await get('/.sage/artifacts/versions?artifactId=art-1')).json())
+      .toMatchObject({ state: 'read', versions: [{ version: 'v1' }] })
+    expect(await (await get('/.sage/artifacts/diff?artifactId=art-1&from=v1&to=v1')).json())
+      .toMatchObject({ state: 'read', hunks: [] })
+    expect((await get('/.sage/artifacts/versions')).status).toBe(400)
+    expect((await get('/.sage/artifacts/diff?artifactId=art-1&from=v1')).status).toBe(400)
+    const wrongMethod = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/artifacts/versions?artifactId=art-1', { method: 'POST' }),
+      { callerBinding: { correlation: 'r13' }, providers },
+    )
+    expect(wrongMethod.status).toBe(405)
+  })
+
+  it('R14: a valid grant list parses whole', () => {
+    const scopes = [
+      { scope: 'workspace', ref: 'ws-1', allowedOnce: true, expiresAt: NOW },
+      { scope: 'file', ref: 'file-1', allowedOnce: false, expiresAt: null },
+    ]
+    const parsed = parseApprovalAnswerRequest(JSON.stringify({
+      matterRef: 'm-1', requestId: 'req-1', outcome: 'allowed-once', grantScopes: scopes,
+    }))
+    expect(parsed?.grantScopes).toEqual(scopes)
+    expect(parsed?.matterRef).toBe('m-1')
+    expect(parseApprovalGrantScopes([])).toEqual([])
+    expect(parseApprovalAnswerRequest(JSON.stringify({ matterRef: 'm-1', requestId: 'req-1', outcome: 'rejected' })))
+      .toEqual({ matterRef: 'm-1', requestId: 'req-1', outcome: 'rejected' })
+  })
+
+  it('R14: an invalid scope value or an over-limit list drops the whole list, never half of it', () => {
+    const answer = (grantScopes: unknown): Record<string, unknown> | undefined => parseApprovalAnswerRequest(JSON.stringify({
+      matterRef: 'm-1', requestId: 'req-1', outcome: 'allowed-once', grantScopes,
+    }))
+    const validThenInvalid = answer([
+      { scope: 'workspace', ref: 'ws-1', allowedOnce: true, expiresAt: null },
+      { scope: 'planet', ref: 'ws-2', allowedOnce: true, expiresAt: null },
+    ])
+    expect(validThenInvalid).not.toHaveProperty('grantScopes')
+    const overLimit = answer(Array.from({ length: 17 }, (_, index) => ({
+      scope: 'file', ref: `f-${index}`, allowedOnce: true, expiresAt: null,
+    })))
+    expect(overLimit).not.toHaveProperty('grantScopes')
+    const extraKey = answer([{ scope: 'file', ref: 'f-1', allowedOnce: true, expiresAt: null, extra: 1 }])
+    expect(extraKey).not.toHaveProperty('grantScopes')
+    // A malformed top-level body is still refused whole, so a dropped list cannot become a pass.
+    expect(parseApprovalAnswerRequest(JSON.stringify({
+      matterRef: 'm-1', requestId: 'req-1', outcome: 'allowed-once', grantedScopes: [],
+    }))).toBeUndefined()
   })
 })

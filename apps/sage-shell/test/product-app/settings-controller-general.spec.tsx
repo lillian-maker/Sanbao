@@ -289,16 +289,9 @@ describe('the mode, task-monitor, shortcuts and voice-shortcut panes read throug
       expect(unavailHeader, `${label} unavailable`).not.toContain('已读取')
     }
 
-    // Mobile entry & mobile.partial
-    const mobileRead = await mountSettingsPane(stubFetch(readBody), '设置项 移动端')
-    const mobileReadPane = mobileRead.querySelector('section[aria-label="移动端"]')!
-    expect(mobileReadPane.textContent).toContain('本机设置已读取；尚未接通远程控制开关的保存与设备授权。')
-    expect(mobileReadPane.textContent).not.toContain('本机设置读取不可用')
-
-    const mobileUnavail = await mountSettingsPane(stubFetch(unavailableBody), '设置项 移动端')
-    const mobileUnavailPane = mobileUnavail.querySelector('section[aria-label="移动端"]')!
-    expect(mobileUnavailPane.textContent).toContain('本机设置读取不可用；尚未接通远程控制开关的保存与设备授权。')
-    expect(mobileUnavailPane.textContent).not.toContain('本机设置已读取')
+    // B4-02 (ADR-0442 Q3-04): mobile.partial retired with the 移动端 pane. The entry must be
+    // absent, so there is no pane to drive — asserting absence is stronger than deleting the case.
+    expect(document.querySelector('[aria-label="设置项 移动端"]')).toBeNull()
   })
 })
 

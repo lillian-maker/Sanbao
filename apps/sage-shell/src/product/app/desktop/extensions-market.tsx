@@ -29,8 +29,6 @@ const MARKET_CATEGORIES: Record<MarketKind, readonly string[]> = {
   连接器: ['全部', '精选', '办公效率', '内容创作', '市场营销', '金融财务', '法律', '代码开发', '安全与测试', '数据库与分析'],
 }
 
-const MARKET_ADD_NOTE = '创建/上传尚未接通：扩展安装治理链未建立；不会创建或安装。'
-
 const SKILLS_DEFAULT: readonly (readonly [string, string])[] = [
   ['深入研究', '围绕研究主题梳理资料与结论。'],
   ['技术图表生成', '将技术思路整理为图表。'],
@@ -303,15 +301,12 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
   const [query, setQuery] = useState('')
   const [sort, setSort] = useState<'热门' | '最新'>('热门')
   const [category, setCategory] = useState<string>('全部')
-  const [refreshNote, setRefreshNote] = useState('')
-  const [addNote, setAddNote] = useState('')
   const [detail, setDetail] = useState<MarketDetailId | null>(null)
   const [superpowersExpanded, setSuperpowersExpanded] = useState(false)
   useEffect(() => {
     setCategory('全部')
     setSort('热门')
     setQuery('')
-    setAddNote('')
     setDetail(null)
     setSuperpowersExpanded(false)
   }, [kind])
@@ -369,8 +364,6 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           onClick={() => onKind(label)}>{label}</button>)}
       </div>
       <div className="market-topbar-actions">
-        <button type="button" className="text-button" aria-label="刷新市场"
-          onClick={() => setRefreshNote('刷新尚未接通；市场服务可用后会自动更新。')}>刷新市场</button>
         <input aria-label="搜索市场" placeholder="搜索名称/说明/标签" value={query}
           onChange={(event) => setQuery(event.target.value)} />
         {/* ADR-0437 D7: the clear control keeps its slot so the toolbar height never changes on
@@ -383,11 +376,10 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
             onClick={() => setQuery('')}>清空搜索</button>
         </span>
         <button type="button" className="market-back" aria-label="已安装" onClick={onBack}>已安装</button>
-        <button type="button" className="market-add" aria-label={`添加${kind}`}
-          onClick={() => {
-            if (kind === '连接器' && onAddConnector !== undefined) onAddConnector()
-            else setAddNote(MARKET_ADD_NOTE)
-          }}>添加{kind}</button>
+        {kind === '连接器' && onAddConnector !== undefined
+          ? <button type="button" className="market-add" aria-label="添加连接器"
+            onClick={onAddConnector}>添加连接器</button>
+          : null}
       </div>
     </div>
     <h1>发现 <span className="market-kind">{enKind}</span></h1>
@@ -404,8 +396,6 @@ export function ExtensionsMarketView({ kind, onKind, onBack, onAddConnector, ins
           onClick={() => setSort(label)}>{label}</button>)}
       </div>
     </div>
-    {refreshNote !== '' ? <p className="page-note" role="status">{refreshNote}</p> : null}
-    {addNote !== '' ? <p className="page-note" role="status">{addNote}</p> : null}
     <div className="extensions-empty" role="status">市场服务未接通（market-provider-unavailable）</div>
     {storeVerified
       ? (filteredCatalog.length === 0

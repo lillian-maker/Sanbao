@@ -1,6 +1,6 @@
 export * from './client-readout-parsers.js'
 export * from './lifecycle-actions.js'
-import { parseAcceptance, type DesktopAcceptance } from './lifecycle-actions.js'
+import { parseAcceptance, parseAutomation, parseNotifications, type DesktopAcceptance, type DesktopAutomation, type DesktopNotifications } from './lifecycle-actions.js'
 import { parseArtifacts, parseDrafts, parseMatterAdmin, parseMatterGroups, parseMatterList, parseMonitor, parsePlaybooks, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutDomainStores, parseReadoutKnowledge, parseSettingsLeaves, type DesktopDrafts, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutDomainStores, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { SAGE_BOOTSTRAP_PATH, SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from './session.js'
@@ -43,6 +43,10 @@ export type DesktopRead =
       readonly usageTokens?: DesktopUsageTokens
       /** R5: the acceptance decisions + locked versions, or the named store unavailable. */
       readonly acceptance?: DesktopAcceptance
+      /** R10: notification records and the unread count derived from them. */
+      readonly notifications?: DesktopNotifications
+      /** R11: saved automations, their run ledger and main's live scheduler state. */
+      readonly automation?: DesktopAutomation
       /** ADR-0441 / B6: the saved Playbooks. */
       readonly playbooks?: DesktopPlaybooks
       readonly playbookRuns?: readonly { readonly runRef: string, readonly playbookRef: string, readonly playbookName: string, readonly stepCount: number, readonly startedAt: string }[]
@@ -605,6 +609,8 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   const usage = parseUsage(input.usage)
   const usageTokens = parseUsageTokens(input.usageTokens)
   const acceptance = parseAcceptance(input.acceptance)
+  const notifications = parseNotifications(input.notifications)
+  const automation = parseAutomation(input.automation)
   const playbooks = parsePlaybooks(input.playbooks)
   const session = parseDesktopSession(input, matterList)
   const workspaces = parseWorkspaces(input.workspaces)
@@ -648,6 +654,8 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(usage === null ? {} : { usage }),
     ...(usageTokens === null ? {} : { usageTokens }),
     ...(acceptance === null ? {} : { acceptance }),
+    ...(notifications === null ? {} : { notifications }),
+    ...(automation === null ? {} : { automation }),
     ...(playbooks === null ? {} : { playbooks, playbookRuns: Array.isArray(input.playbookRuns) ? input.playbookRuns as readonly { readonly runRef: string, readonly playbookRef: string, readonly playbookName: string, readonly stepCount: number, readonly startedAt: string }[] : [] }),
     ...(matterAdmin === null ? {} : { matterAdmin }),
     ...(matterGroups === null ? {} : { matterGroups }),

@@ -102,7 +102,7 @@ describe('the session side-chat roster and actions (ADR-0316 / ADR-0428)', () =>
     expect(section?.textContent).toContain('侧聊（1）')
     expect(section?.textContent).toContain('side:1')
     expect(section?.textContent).toContain('空闲')
-    expect(section?.textContent).toContain('派生自 session:one（锚点 12）')
+    expect(section?.textContent).toContain('派生自第 12 轮消息')
 
     const input = container.querySelector<HTMLInputElement>('input[aria-label="侧聊输入 side:1"]')
     expect(input).not.toBeNull()

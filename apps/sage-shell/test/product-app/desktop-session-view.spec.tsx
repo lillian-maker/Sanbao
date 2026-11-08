@@ -303,7 +303,7 @@ describe('desktop session reads source projections instead of prototype observat
     const otherButtons = [...node.querySelectorAll('button')]
       .filter((button) => button.getAttribute('aria-label') !== '侧面板')
       .map((button) => button.getAttribute('aria-label'))
-    expect(otherButtons).toEqual(['读取历史运行', '读取锚点'])
+    expect(otherButtons).toEqual(['读取历史运行'])
     expect(node.textContent).toContain('尚未读取')
   })
 })

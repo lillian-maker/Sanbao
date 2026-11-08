@@ -16680,7 +16680,7 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/repo-wiki-controls.spec.tsx",
+              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
               "countsAsVerification": true
             },
             {
@@ -16793,7 +16793,7 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/repo-wiki-controls.spec.tsx",
+              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
               "countsAsVerification": true
             },
             {
@@ -20859,7 +20859,7 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/repo-wiki-controls.spec.tsx",
+              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
               "countsAsVerification": true
             },
             {
@@ -20972,7 +20972,7 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/repo-wiki-controls.spec.tsx",
+              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
               "countsAsVerification": true
             },
             {
@@ -21085,7 +21085,7 @@
           "evidenceRefs": [
             {
               "kind": "tracked-test",
-              "ref": "apps/sage-shell/test/product-app/repo-wiki-controls.spec.tsx",
+              "ref": "apps/sage-shell/test/desktop-client.spec.ts",
               "countsAsVerification": true
             },
             {

@@ -914,6 +914,177 @@ export type AcceptanceDecideOutcome =
   | { readonly state: 'refused'; readonly code: 'acceptance-locked' | 'acceptance-reason-required' | 'acceptance-invalid' }
   | { readonly state: 'unavailable'; readonly reason: 'acceptance-store-unavailable' }
 
+/** R10: one device-local notification. `readAt` is the user's own act; nothing derives it from a
+ *  turn ending, and `createdAt` is minted by the store, never accepted from the caller. */
+export interface NotificationRecord {
+  readonly notificationId: string
+  readonly kind: 'task' | 'service' | 'system'
+  readonly title: string
+  readonly body: string
+  readonly readAt: string | null
+  readonly createdAt: string
+}
+
+/** R10: the three named writes share one route. `record` mints a new notification; the two read
+ *  operations only move `readAt`. */
+export type NotificationWriteRequest =
+  | { readonly operation: 'mark-read'; readonly notificationId: string }
+  | { readonly operation: 'mark-all-read' }
+  | { readonly operation: 'record'; readonly kind: 'task' | 'service' | 'system'; readonly title: string; readonly body: string }
+
+/** R10: the read half rides `/.sage/state`'s `notifications` slot. `unread` is computed from
+ *  `items` at read time — it is never stored as a second counter that could drift. */
+export type NotificationStatus =
+  | { readonly state: 'read'; readonly items: readonly NotificationRecord[]; readonly unread: number }
+  | { readonly state: 'unavailable'; readonly reason: 'notification-store-unavailable' }
+
+/** R10: the write receipt. `record` is the created or updated notification; `mark-all-read` has
+ *  no single record, so it answers the number of records it actually changed. */
+export type NotificationWriteOutcome =
+  | { readonly state: 'saved'; readonly record: NotificationRecord | null; readonly changed: number }
+  | { readonly state: 'refused'; readonly code: 'notification-not-found' | 'notification-invalid' }
+  | { readonly state: 'unavailable'; readonly reason: 'notification-store-unavailable' }
+
+/** R11: a definition's trigger. `manual` fires only through `run-now`; `minutes` is the one real
+ *  timer this batch wires. */
+export type AutomationSchedule =
+  | { readonly kind: 'manual' }
+  | { readonly kind: 'minutes'; readonly everyMinutes: number }
+
+/** R11: one saved automation. `nextRunAt` is computed by the store from `schedule` and the
+ *  enable/disable act — the caller never supplies it, so "scheduled" cannot be faked. */
+export interface AutomationDefinition {
+  readonly definitionId: string
+  readonly name: string
+  readonly schedule: AutomationSchedule
+  readonly playbookRef: string | null
+  readonly enabled: boolean
+  readonly nextRunAt: string | null
+}
+
+export type AutomationRunOutcome = 'running' | 'succeeded' | 'failed' | 'skipped'
+
+/** R11: one run of one definition. Every trigger writes one row — including a failure and the
+ *  honest `skipped`/`executor-not-wired` boundary of this batch. */
+export interface AutomationRun {
+  readonly runId: string
+  readonly definitionId: string
+  readonly startedAt: string
+  readonly endedAt: string | null
+  readonly outcome: AutomationRunOutcome
+  readonly reason: string | null
+}
+
+export type AutomationSchedulerState = 'running' | 'stopped'
+
+/** R11: the read half. `schedulerState` is main's live timer fact, not a stored flag. */
+export type AutomationStatus =
+  | {
+    readonly state: 'read'
+    readonly definitions: readonly AutomationDefinition[]
+    readonly runs: readonly AutomationRun[]
+    readonly schedulerState: AutomationSchedulerState
+  }
+  | { readonly state: 'unavailable'; readonly reason: 'automation-store-unavailable' }
+
+/** R11: four named writes share one route. `save` upserts; the store mints `definitionId` when
+ *  absent and owns `nextRunAt` in every case. */
+export type AutomationWriteRequest =
+  | {
+    readonly operation: 'save'
+    readonly definition: {
+      readonly definitionId?: string
+      readonly name: string
+      readonly schedule: AutomationSchedule
+      readonly playbookRef: string | null
+      readonly enabled: boolean
+    }
+  }
+  | { readonly operation: 'enable'; readonly definitionId: string }
+  | { readonly operation: 'disable'; readonly definitionId: string }
+  | { readonly operation: 'run-now'; readonly definitionId: string }
+
+/** R11: the write receipt. A rule refusal is named (`automation-no-playbook` is the one that
+ *  keeps an unwired definition from ever displaying as scheduled). */
+export type AutomationWriteOutcome =
+  | { readonly state: 'saved'; readonly definition: AutomationDefinition }
+  | { readonly state: 'ran'; readonly run: AutomationRun }
+  | { readonly state: 'refused'; readonly code: 'automation-not-found' | 'automation-no-playbook' | 'automation-invalid' }
+  | { readonly state: 'unavailable'; readonly reason: 'automation-store-unavailable' }
+
+/** R12: one diagnostic check. `state` is three-valued on purpose: `unknown` means the fact was
+ *  never observed, so an absent version can never render as a pass. */
+export interface DiagnosticCheck {
+  readonly checkId: string
+  readonly label: string
+  readonly state: 'pass' | 'fail' | 'unknown'
+  readonly detail: string | null
+}
+
+/** R12: the one exportable bundle — versions, the platform and check names with their tri-state.
+ *  It carries no credential, token, log line, session text or unscrubbed machine path. */
+export interface DiagnosticBundle {
+  readonly generatedAt: string
+  readonly appVersion: string
+  readonly platform: string
+  readonly checks: readonly DiagnosticCheck[]
+}
+
+/** R13: one version of one artifact as main observed it. `size` is null when the observation read
+ *  no byte count; zero would be a claim nobody made. */
+export interface ArtifactVersionRecord {
+  readonly artifactId: string
+  readonly version: string
+  readonly savedAt: string
+  readonly size: number | null
+}
+
+/** R13: the version list. `unavailable` names its reason; it never renders as "no versions". */
+export type ArtifactVersionList =
+  | { readonly state: 'read'; readonly versions: readonly ArtifactVersionRecord[] }
+  | { readonly state: 'unavailable'; readonly reason: 'artifact-unknown' | 'artifact-versions-unavailable' }
+
+/** R13: one diff hunk. */
+export interface ArtifactDiffHunk {
+  readonly kind: 'added' | 'removed' | 'unchanged'
+  readonly text: string
+}
+
+/** R13: the two-version diff. `note` states why an empty hunk list is empty instead of letting
+ *  the surface read "no changes" out of "nothing comparable was retained". */
+export type ArtifactDiff =
+  | {
+    readonly state: 'read'
+    readonly artifactId: string
+    readonly fromVersion: string
+    readonly toVersion: string
+    readonly hunks: readonly ArtifactDiffHunk[]
+    readonly note: string | null
+  }
+  | {
+    readonly state: 'unavailable'
+    readonly reason: 'artifact-unknown' | 'artifact-version-unknown' | 'artifact-versions-unavailable'
+  }
+
+/** R14: one grant scope carried by an approval answer. `scope` names what the grant reaches,
+ *  `allowedOnce` mirrors the one-shot decision, and `expiresAt` is null when it has no deadline. */
+export interface ApprovalGrantScope {
+  readonly scope: 'workspace' | 'file' | 'connector'
+  readonly ref: string
+  readonly allowedOnce: boolean
+  readonly expiresAt: string | null
+}
+
+/** Ticket 041 / R14: the one approval answer request. `grantScopes` is protocol only in this
+ *  batch — it is parsed onto the request and travels whole or not at all; no dispatch path
+ *  reads it yet, so answering behaviour is unchanged. */
+export interface ApprovalAnswerRequest {
+  readonly matterRef: string
+  readonly requestId: string
+  readonly outcome: 'allowed-once' | 'rejected'
+  readonly grantScopes?: readonly ApprovalGrantScope[]
+}
+
 /** QDR.P07: the collaboration readout — the list half of the write route.
  *
  *  Same honesty rule as the knowledge readout: an absent index is `read` with zero rows, while a
@@ -2490,6 +2661,10 @@ export interface SageServiceState {
   /** R5: the device's acceptance decisions and locked artifact versions, or the named store
    *  unavailable. The read rides the state poll; the write is `POST /.sage/acceptance/decide`. */
   readonly acceptance: AcceptanceStatus
+  /** R10: the device's notifications, read from one sealed ledger. */
+  readonly notifications: NotificationStatus
+  /** R11: the saved automations, their run ledger, and main's live scheduler state. */
+  readonly automation: AutomationStatus
   /** Ticket 022: the matter list, partitioned by action need (derived in main, never in the view). */
   readonly matterList: MatterListState
   /** Ticket 024: the current matter's side chats, as derived records (US-103). */
@@ -2578,6 +2753,16 @@ export interface ServiceProviders {
   readonly knowledgeRead: (request: { readonly baseId: string }) => Promise<Response>
   /** R5: the acceptance write half. The read half rides `/.sage/state`'s `acceptance` slot. */
   readonly acceptanceDecide: (request: AcceptanceDecisionRequest) => Promise<Response>
+  /** R10: the notification write half. The read half rides `/.sage/state`'s `notifications` slot. */
+  readonly notificationWrite: (request: NotificationWriteRequest) => Promise<Response>
+  /** R11: the automation write half. The read half rides `/.sage/state`'s `automation` slot. */
+  readonly automationWrite: (request: AutomationWriteRequest) => Promise<Response>
+  /** R12: the exportable diagnostic bundle — versions, platform and check tri-states only. */
+  readonly diagnosticsExport: () => Promise<Response>
+  /** R13: the artifact version history and the two-version diff, both over the one confirmed
+   *  version the artifact store observed. */
+  readonly artifactVersions: (request: { readonly artifactId: string }) => Promise<Response>
+  readonly artifactDiff: (request: { readonly artifactId: string, readonly fromVersion: string, readonly toVersion: string }) => Promise<Response>
   /** QDR.P07: the collaboration write half (project / issue create + status move). The read half
    *  rides `/.sage/state`'s readout, same split as the knowledge family. */
   readonly collaborationWrite: (request: CollaborationWriteRequest) => Promise<Response>
@@ -2718,7 +2903,7 @@ export interface ServiceProviders {
   /** Ticket 043: page one terminal's bounded scrollback (read-only; a run observation). */
   readonly terminalRead: (request: { readonly terminalId: string, readonly offset?: number, readonly lines?: number }) => Promise<Response>
   /** Ticket 041: answer one live approval wait (the read rides the state poll). */
-  readonly sessionApprovalAnswer: (request: { readonly matterRef: string, readonly requestId: string, readonly outcome: 'allowed-once' | 'rejected' }) => Promise<Response>
+  readonly sessionApprovalAnswer: (request: ApprovalAnswerRequest) => Promise<Response>
   /** Ticket 041: withdraw one live approval wait (aborts the asker's own signal). */
   readonly sessionApprovalWithdraw: (request: { readonly matterRef: string, readonly requestId: string }) => Promise<Response>
   /** Ticket 032: the plan deliverable + its two-stage step dispatch. */
