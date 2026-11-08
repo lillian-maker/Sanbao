@@ -4,8 +4,8 @@ import { useEffect, useRef, useState, type ReactNode } from 'react'
  *
  *  Every observed state is a form-shape fact (empty form, transport field sets, dynamic rows,
  *  the JSON example, the serverName preview, the discard confirmation). Nothing here saves,
- *  installs, authorizes, previews or executes anything: 添加 MCP / 预览导入 answer the honest
- *  T10 refusal ("capability governance chain not established") and never touch configuration.
+ *  installs, authorizes, previews or executes anything: 登记本机草稿 / 预览导入草稿 answer the
+ *  honest T10 refusal ("capability governance chain not established") and never touch configuration.
  *  Field-state loss across transport switches is NOT asserted — the observation explicitly did
  *  not verify it — the draft keeps its values and leaves that question open.
  */
@@ -63,14 +63,18 @@ export function McpForm({ onClose, onRegisterLocal }: McpFormProps): ReactNode {
   }, [discardOpen])
 
   const requestClose = () => { if (dirty) setDiscardOpen(true); else onClose() }
-  const notWired = (what: string) => {
-    if (onRegisterLocal !== undefined && what === '添加 MCP' && name.trim() !== '' && transport !== '') {
+  const notWired = (what: '登记本机草稿' | '预览导入草稿') => {
+    if (onRegisterLocal !== undefined && what === '登记本机草稿') {
+      if (name.trim() === '' || transport === '') {
+        setNotice('请填写名称并选择传输类型后登记本机草稿；本次修改不会保存或导入。')
+        return
+      }
       const normalizedId = `mcp:${serverNamePreview(name.trim())}`
       onRegisterLocal({ id: normalizedId, displayName: `${name.trim()} (${transport.toUpperCase()})`, version: '1.0.0', origin: 'user', mcpEndpoint: transport === 'stdio' ? command.trim() : url.trim() })
-      setNotice(`${what}尚未接通；已登记本机候选预览「${normalizedId}」，本次修改不会保存或导入。`)
+      setNotice(`已登记本机候选预览「${normalizedId}」；本次修改不会保存或导入。`)
       return
     }
-    if (onRegisterLocal !== undefined && what === '预览导入') {
+    if (onRegisterLocal !== undefined && what === '预览导入草稿') {
       try {
         const parsed = JSON.parse(json) as { mcpServers?: Record<string, { type?: string; url?: string; command?: string }> }
         if (parsed && typeof parsed === 'object' && parsed.mcpServers && typeof parsed.mcpServers === 'object') {
@@ -80,12 +84,12 @@ export function McpForm({ onClose, onRegisterLocal }: McpFormProps): ReactNode {
             const cfg = parsed.mcpServers[k]; onRegisterLocal({ id: normalizedId, displayName: `${k.trim()} (JSON)`, version: '1.0.0', origin: 'user', ...(cfg?.url || cfg?.command ? { mcpEndpoint: cfg.url ?? cfg.command } : {}) })
           }
           if (keys.length > 0) {
-            setNotice(`${what}尚未接通；已识别 ${String(keys.length)} 个 MCP 候选预览，本次修改不会保存或导入。`)
+            setNotice(`已识别 ${String(keys.length)} 个 MCP 候选预览；本次修改不会保存或导入。`)
             return
           }
         }
       } catch {
-        setNotice(`${what}尚未接通；JSON 语法解析失败，本次修改不会保存或导入。`)
+        setNotice('JSON 语法解析失败；本次修改不会保存或导入。')
         return
       }
     }
@@ -192,8 +196,8 @@ export function McpForm({ onClose, onRegisterLocal }: McpFormProps): ReactNode {
     <footer className="mcp-form-footer">
       <button type="button" className="text-button" aria-label="取消" onClick={requestClose}>取消</button>
       {tab === 'form'
-        ? <button type="button" className="send-button" aria-label="添加 MCP" onClick={() => notWired('添加 MCP')}>添加 MCP</button>
-        : <button type="button" className="text-button" aria-label="预览导入" onClick={() => notWired('预览导入')}>预览导入</button>}
+        ? <button type="button" className="text-button" aria-label="登记本机草稿" onClick={() => notWired('登记本机草稿')}>登记本机草稿</button>
+        : <button type="button" className="text-button" aria-label="预览导入草稿" onClick={() => notWired('预览导入草稿')}>预览导入草稿</button>}
     </footer>
     {discardOpen
       ? <div className="mcp-discard" role="alertdialog" aria-label="放弃未保存的修改？">

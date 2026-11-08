@@ -621,11 +621,11 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         ? <button type="button" aria-label="配置模型凭据" onClick={onConfigureModels}>模型凭据未配置 · 去设置</button>
         : null}
     </div>
-    <p>
+    <p role="status">
       {contextUsage !== null && contextUsage.pressureTokens !== null && contextUsage.contextWindow !== null
         ? <span className="context-usage" title={`${contextUsage.pressureTokens} / ${contextUsage.contextWindow} tokens`}>上下文 {Math.round((contextUsage.pressureTokens / contextUsage.contextWindow) * 100)}%</span>
         : null}
-      {uncertain ? '结果未知 · 重新读取不代表允许重发' : hasSession ? '操作结果以服务回执和会话记录为准' : '思考、创作、执行，都从这里开始 · 先接入工作区并创建事项'}
+      {uncertain ? '结果未知 · 重新读取不代表允许重发' : hasSession ? '操作结果以服务回执和会话记录为准' : '工作区未接入：先接入工作区并创建事项，才能发送任务。'}
     </p>
   </div>
 }

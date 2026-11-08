@@ -549,8 +549,8 @@ test('the settings local-system route cannot drift from its exact read/write con
   expectNamedFailure(check({ mainAppServiceText: bypassedRead }), '/.sage/settings')
 
   const bypassedWrite = baseline.mainAppServiceText.replace(
-    "admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice', readonly savedAt: string | null }>({",
-    "bypassLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice', readonly savedAt: string | null }>({",
+    "admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general', readonly savedAt: string | null }>({",
+    "bypassLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general', readonly savedAt: string | null }>({",
   )
   assert.notEqual(bypassedWrite, baseline.mainAppServiceText)
   expectNamedFailure(check({ mainAppServiceText: bypassedWrite }), '/.sage/settings')

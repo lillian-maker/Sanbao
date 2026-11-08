@@ -39,7 +39,7 @@ export function OrchestrationPage({ navigate, playbooks, onSaved }: {
     </p>
     <section className="usage-card" aria-label="存为 Playbook">
       <h2>存为 Playbook</h2>
-      <p className="page-note">把一段编排存下来，之后在自动化编辑里选中并运行（帧 22 → 59）。</p>
+      <p className="page-note">把一段编排存下来，之后在自动化编辑里选中并运行。</p>
       <label className="workspace-create-field">名称
         <input aria-label="Playbook 名称" value={name} disabled={onSaved === undefined || busy}
           placeholder="例如：每晚上架前检查" onChange={event => setName(event.currentTarget.value)} />
@@ -78,7 +78,7 @@ export function OrchestrationPage({ navigate, playbooks, onSaved }: {
       <h2>现在可以做什么</h2>
       <ul className="style-matrix-list">
         <li>在新建任务里用 @ 指定一位专家，交办目标会带入该专家的技能与工作方式。</li>
-        <li>在输入区「编排」菜单里生成 WakerFlow 七要素草稿：那是一段提示词文本，不是可保存的编排对象。</li>
+        <li>在输入区「编排」菜单里生成编排草稿：那是一段提示词文本，不是可保存的编排对象。</li>
         <li>做好的编排如果想留用，目前只能复制文本自行保存。</li>
       </ul>
     </section>

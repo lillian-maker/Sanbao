@@ -194,9 +194,14 @@ describe('CollaborationPage', () => {
     const container = await mount(read([], []), onChanged)
     await click(control(container, '新建项目'))
     expect(control(container, '提交').disabled).toBe(true)
+    // Q3-28: the disabled primary action names its blocker in `title` and inline.
+    expect(control(container, '提交').title).toBe('填写标题后可提交。')
+    expect(byLabel(container, '新建表单')?.querySelector('[role="note"]')?.textContent).toContain('填写标题')
     expect(fetchSpy).not.toHaveBeenCalled()
 
     await typeInto(byLabel(container, '标题') as HTMLInputElement, '新项目')
+    expect(control(container, '提交').title).toBe('')
+    expect(byLabel(container, '新建表单')?.querySelector('[role="note"]')).toBeNull()
     await click(control(container, '提交'))
     expect(fetchSpy).toHaveBeenCalledTimes(1)
     expect(onChanged).toHaveBeenCalledTimes(1)

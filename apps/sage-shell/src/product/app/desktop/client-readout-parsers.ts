@@ -608,8 +608,15 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
         || (trigger.count !== undefined && trigger.count !== null && (typeof trigger.count !== 'number' || !Number.isSafeInteger(trigger.count)))) return null
       triggers.push({ kind: trigger.kind, ref: trigger.ref, count: typeof trigger.count === 'number' ? trigger.count : null })
     }
+    // R4: absent on a payload written before the field existed; present values must be strings.
+    const workspaceRef = item.workspaceRef === undefined ? null : item.workspaceRef
+    const workspaceTitle = item.workspaceTitle === undefined ? null : item.workspaceTitle
+    if (workspaceRef !== null && (typeof workspaceRef !== 'string' || workspaceRef === '')) return null
+    if (workspaceTitle !== null && typeof workspaceTitle !== 'string') return null
     items.push({
-      itemId: item.itemId, matterRef: item.matterRef, title: item.title, partition: item.partition,
+      itemId: item.itemId, matterRef: item.matterRef, title: item.title,
+      workspaceRef, workspaceTitle,
+      partition: item.partition,
       triggers, acceptanceCandidateCount: item.acceptanceCandidateCount, lifecycle: item.lifecycle, updatedAt: item.updatedAt,
     })
   }

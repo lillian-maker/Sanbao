@@ -113,17 +113,17 @@ describe('desktop session reads source projections instead of prototype observat
 
   it('toggles the artifact rail from the side-panel entry (P14.sidepanel.entry)', async () => {
     const node = renderSession()
-    // On wide viewports (or jsdom without matchMedia), the four-section rail is open by default.
+    // On wide viewports (or jsdom without matchMedia), the two-section rail is open by default.
     const rail = node.querySelector('.artifact-rail')
     expect(rail).not.toBeNull()
-    expect(rail?.textContent).toContain('任务脉络')
-    expect(rail?.textContent).toContain('环境信息')
+    // Q3-25: only 任务脉络 and 产出 remain; 环境信息 and 来源 were removed with their panels.
+    expect([...node.querySelectorAll('[role="tablist"][aria-label="产出物视图"] [role="tab"]')].map((tab) => tab.textContent)).toEqual(['任务脉络', '产出'])
+    expect(node.querySelector('section[aria-label="环境信息"], section[aria-label="来源"]')).toBeNull()
     // No `artifacts` prop means the state slot was never read. The rail used to fabricate an
     // empty `read` here and say 尚无观察到产出物, which claims "there are none" from "we did not
     // look". Absence of a read and an empty read are different facts and must read differently.
     expect(rail?.textContent).toContain('产物尚未读取')
     expect(rail?.textContent).not.toContain('尚无观察到产出物')
-    expect(rail?.textContent).toContain('来源读数未接通。')
     const toggle = node.querySelector<HTMLButtonElement>('button[aria-label="侧面板"]')!
     expect(toggle).not.toBeNull()
     expect(toggle.getAttribute('aria-pressed')).toBe('true')

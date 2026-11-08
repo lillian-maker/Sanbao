@@ -21,7 +21,7 @@ import { mutateDesktopWorkspace } from './workspace-mutations.js'
 // notice; an adopted result never inserts a local row — the list stays a pure projection of the
 // last read, refreshed by the ordinary read cycle.
 // Loop-Q R12 line A (QDR.P13.create.empty / QDR.P13.create.ready): the observed icon/colour
-// option labels. Selection is a local draft fact only; nothing posts on selection.
+// option labels. Selection only fills the draft; the explicit save action is the one writer.
 const CREATE_ICON_OPTIONS = ['方格', '闪电', '星标'] as const
 const CREATE_COLOR_OPTIONS = ['绿', '蓝', '橙'] as const
 
@@ -503,11 +503,15 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
   const [prefillWorkspaceId, setPrefillWorkspaceId] = useState<string | undefined>(initialPrefillWorkspaceId)
   // Loop-Q R12 line A: the create form's draft state lives here — above the read-branch render —
   // so a retry()'s transient loading read never discards what the user already picked.
-  const [createDir, setCreateDir] = useState<{ readonly title: string; readonly path: string } | null>(null)
-  const [createIcon, setCreateIcon] = useState<typeof CREATE_ICON_OPTIONS[number]>('方格')
-  const [createColor, setCreateColor] = useState<typeof CREATE_COLOR_OPTIONS[number]>('绿')
+  // R3: `workspaceId` is the save target; the pickers stay a draft until the save action posts them.
+  const [createDir, setCreateDir] = useState<{ readonly workspaceId: string; readonly title: string; readonly path: string } | null>(null)
+  const [createIcon, setCreateIcon] = useState<string>(CREATE_ICON_OPTIONS[0])
+  const [createColor, setCreateColor] = useState<string>(CREATE_COLOR_OPTIONS[0])
+  const [createDescription, setCreateDescription] = useState('')
   const [createNote, setCreateNote] = useState('')
   const [createBusy, setCreateBusy] = useState(false)
+  const [metaSaving, setMetaSaving] = useState(false)
+  const [metaNote, setMetaNote] = useState('')
   /**
    * Rename one workspace registration.
    *
@@ -542,13 +546,13 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
     try {
       const outcome = await mutateDesktopWorkspace({ kind: 'delete', workspaceId: entry.workspaceId })
       if (outcome.state === 'settled') {
-        setMutateNote(`已从列表移除登记「${entry.title}」；磁盘上的目录与其中的文件没有被删除。`)
+        setMutateNote(`已移除工作区「${entry.title}」；磁盘上的目录与其中的文件没有被删除。`)
         retry()
       } else if (outcome.state === 'unknown') {
-        setMutateNote('移除登记未完成（网络或超时）——列表保持原样，正在重新读取。')
+        setMutateNote('移除工作区未完成（网络或超时）——列表保持原样，正在重新读取。')
         ;(refreshNow ?? retry)()
       } else {
-        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? `移除登记被拒绝（${outcome.code}）——列表未改变。`) : `移除登记被拒绝（${outcome.code}）——列表未改变。`)
+        setMutateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? `移除工作区被拒绝（${outcome.code}）——列表未改变。`) : `移除工作区被拒绝（${outcome.code}）——列表未改变。`)
       }
     } finally { setMutating(null) }
   }
@@ -584,6 +588,49 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
       }
     })
   }
+  /** R3: make one registration the save target and echo whatever metadata main already read back. */
+  const selectWorkspaceInfo = (entry: { readonly workspaceId: string; readonly title: string; readonly path: string; readonly icon?: string; readonly color?: string; readonly description?: string }): void => {
+    setCreateDir({ workspaceId: entry.workspaceId, title: entry.title, path: entry.path })
+    setCreateIcon(entry.icon ?? CREATE_ICON_OPTIONS[0])
+    setCreateColor(entry.color ?? CREATE_COLOR_OPTIONS[0])
+    setCreateDescription(entry.description ?? '')
+    setMetaNote('')
+  }
+  /** R3: the one explicit meta write. A blank description is omitted — the store keeps the saved value. */
+  const saveWorkspaceInfo = async (): Promise<void> => {
+    const target = createDir
+    if (target === null || metaSaving) return
+    const description = createDescription.trim()
+    setMetaSaving(true)
+    setMetaNote('')
+    try {
+      const outcome = await mutateDesktopWorkspace({
+        kind: 'meta',
+        workspaceId: target.workspaceId,
+        meta: { icon: createIcon, color: createColor, ...(description === '' ? {} : { description }) },
+      })
+      if (outcome.state === 'settled' && outcome.mutation.kind === 'meta') {
+        const saved = outcome.mutation.meta
+        // Echo the merged record: a cleared field the store kept (patch semantics) shows its real value.
+        setCreateIcon(saved.icon ?? createIcon)
+        setCreateColor(saved.color ?? createColor)
+        setCreateDescription(saved.description ?? '')
+        setMetaNote(`已保存到本机：图标「${saved.icon ?? createIcon}」、颜色「${saved.color ?? createColor}」。`)
+        ;(refreshNow ?? retry)()
+      } else if (outcome.state === 'refused') {
+        setMetaNote(outcome.code === 'persistence-unavailable'
+          ? (describeControlRefusal(outcome.code) ?? `保存工作区信息被拒绝（${outcome.code}）。`)
+          : `保存工作区信息被拒绝（${outcome.code}）。`)
+      } else if (outcome.state === 'unknown') {
+        setMetaNote('保存工作区信息未完成（网络或超时）——列表保持原样，正在重新读取。')
+        ;(refreshNow ?? retry)()
+      } else {
+        // A settled answer about another verb is not a receipt for this call.
+        setMetaNote('保存工作区信息未获确认；正在重新读取。')
+        ;(refreshNow ?? retry)()
+      }
+    } finally { setMetaSaving(false) }
+  }
   const pickCreateFolder = () => {
     if (createBusy) return
     setCreateBusy(true)
@@ -592,8 +639,8 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
       if (outcome.state === 'refused') setCreateNote(outcome.code === 'persistence-unavailable' ? (describeControlRefusal(outcome.code) ?? `本次未接入（${outcome.code}），没有创建或绑定任何工作区。`) : `本次未接入（${outcome.code}），没有创建或绑定任何工作区。`)
       else if (outcome.state === 'cancelled') setCreateNote('已取消目录选择；没有创建或绑定任何工作区。')
       else {
-        setCreateDir({ title: outcome.title, path: outcome.path })
-        setCreateNote(`已接入工作区 ${outcome.title}；列表以下一次读取为准。名称、图标和颜色尚未保存。`)
+        selectWorkspaceInfo({ workspaceId: outcome.workspaceId, title: outcome.title, path: outcome.path })
+        setCreateNote(`已接入工作区 ${outcome.title}；列表以下一次读取为准。`)
         ;(refreshNow ?? retry)()
       }
     })
@@ -614,16 +661,17 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
                 role: 'button',
                 tabIndex: 0,
                 'aria-label': `关联工作区 ${entry.title}`,
-                onClick: () => setPrefillWorkspaceId(entry.workspaceId),
+                onClick: () => { setPrefillWorkspaceId(entry.workspaceId); selectWorkspaceInfo(entry) },
                 onKeyDown: (event: KeyboardEvent<HTMLLIElement>) => {
                   if (event.key === 'Enter' || event.key === ' ') {
                     event.preventDefault()
                     setPrefillWorkspaceId(entry.workspaceId)
+                    selectWorkspaceInfo(entry)
                   }
                 },
               }
               : {})}>
-            <strong>{entry.title}</strong><span>{entry.path}</span><small>{`会话数 ${entry.sessionCount}`}</small>
+            <strong title={entry.path}>{entry.title}</strong><small>{`会话数 ${entry.sessionCount}`}</small>
             {idx > 0
               ? <button type="button" className="text-button" aria-label={`上移工作区 ${entry.title}`}
                 disabled={mutating !== null}
@@ -636,8 +684,8 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
               : null}
             <button type="button" className="text-button" aria-label={`重命名工作区 ${entry.title}`}
               disabled={mutating !== null} onClick={() => { setRenaming(entry.workspaceId); setRenameText(entry.title) }}>重命名</button>
-            <button type="button" className="text-button" aria-label={`移除登记 ${entry.title}`}
-              disabled={mutating !== null} onClick={() => { void removeWorkspace(entry) }}>移除登记</button>
+            <button type="button" className="text-button" aria-label={`移除工作区 ${entry.title}`}
+              disabled={mutating !== null} onClick={() => { void removeWorkspace(entry) }}>移除工作区</button>
             {renaming === entry.workspaceId
               ? <div className="workspace-rename" aria-label="工作区重命名">
                 <input type="text" aria-label="工作区新名称" value={renameText} disabled={mutating !== null}
@@ -683,7 +731,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
       : null}
     {state.kind === 'read' && <section className="workspace-create" aria-label="新建工作区">
       <h2>接入已有目录</h2>
-      <p className="control-note">选择文件夹后立即接入工作区。名称、图标和颜色仅供预览，尚未保存。</p>
+      <p className="control-note">选择文件夹后立即接入工作区。</p>
       <div className="workspace-create-field" aria-label="源文件夹">
         {createDir === null
           ? <><span className="workspace-create-dir-empty">未选择文件夹</span>
@@ -693,8 +741,8 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
               ? <button type="button" className="text-button" aria-label="使用已接入目录" disabled={createBusy}
                 onClick={() => {
                   const first = state.workspaces!.entries[0]!
-                  setCreateDir({ title: first.title, path: first.path })
-                  setCreateNote(`已选用工作区 ${first.title}；名称、图标和颜色尚未保存。`)
+                  selectWorkspaceInfo(first)
+                  setCreateNote(`已选用工作区 ${first.title}。`)
                 }}>使用已接入目录</button>
               : null}</>
           : <p className="workspace-create-dir-row">
@@ -706,15 +754,27 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
         <span>图标</span>
         {CREATE_ICON_OPTIONS.map(option => <button key={option} type="button" aria-label={option}
           aria-pressed={createIcon === option} className={createIcon === option ? 'active' : ''}
-          onClick={() => setCreateIcon(option)}>{option}</button>)}
+          disabled={metaSaving} onClick={() => setCreateIcon(option)}>{option}</button>)}
       </div>
       <div className="workspace-create-field" role="group" aria-label="工作区颜色">
         <span>颜色</span>
         {CREATE_COLOR_OPTIONS.map(option => <button key={option} type="button" aria-label={option}
           aria-pressed={createColor === option} className={createColor === option ? 'active' : ''}
-          onClick={() => setCreateColor(option)}>{option}</button>)}
+          disabled={metaSaving} onClick={() => setCreateColor(option)}>{option}</button>)}
       </div>
+      <label className="workspace-create-field">描述
+        <input type="text" aria-label="工作区描述" value={createDescription} maxLength={500}
+          placeholder="留空则不修改已保存的描述" disabled={metaSaving}
+          onChange={(event) => setCreateDescription(event.currentTarget.value)} />
+      </label>
+      {createDir !== null
+        ? <div className="workspace-create-field" role="group" aria-label="保存工作区信息">
+          <button type="button" className="text-button" aria-label="保存工作区信息"
+            disabled={metaSaving} onClick={() => { void saveWorkspaceInfo() }}>保存工作区信息</button>
+        </div>
+        : null}
       {createNote !== '' && <p className="workspace-create-note" role="status">{createNote}</p>}
+      {metaNote !== '' && <p className="workspace-create-note" role="status">{metaNote}</p>}
     </section>}
     {body}
     {mutateNote !== '' && <p className="workspace-note" role="status">{mutateNote}</p>}

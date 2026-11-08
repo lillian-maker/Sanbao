@@ -443,6 +443,12 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
   // 没有输入就等于每一条都画成「—」，而搜索那一维永远搜不到东西。
   const [draftMeta, setDraftMeta] = useState('')
   const [moveNote, setMoveNote] = useState('')
+  // Q3-28: the disabled submit names its blocker in `title` and on one inline line.
+  const submitBlocked = submit.kind === 'busy'
+    ? '正在提交，请等待本次结果。'
+    : draftTitle.trim() === ''
+      ? '填写标题后可提交。'
+      : null
   const moveProject = (projectId: string, status: 'backlog' | 'active' | 'review' | 'done') => {
     setMoveNote('')
     void postDesktopCollaboration({ kind: 'project-move', projectId, status }).then((res) => {
@@ -647,8 +653,9 @@ export function CollaborationPage({ readoutCollaboration, onChanged, onCarryToSe
         {submit.kind === 'refused'
           ? <p className="page-note" role="status">{`提交被拒绝（${submit.code}）`}</p>
           : null}
+        {submitBlocked !== null ? <p className="page-note" role="note">{submitBlocked}</p> : null}
         <button type="button" className="primary-button" aria-label="提交"
-          disabled={submit.kind === 'busy' || draftTitle.trim() === ''}
+          disabled={submitBlocked !== null} title={submitBlocked ?? undefined}
           onClick={() => { void submitDraft() }}>{submit.kind === 'busy' ? '提交中…' : '提交'}</button>
       </section>
       : section === 'runs'

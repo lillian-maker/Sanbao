@@ -18,6 +18,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
 import { DesktopSettingsView } from '../../src/product/app/desktop/settings-view.js'
 import { createSettingsController } from '../../src/product/app/desktop/settings-controller.js'
+import { writeLocalJsonMap } from '../../src/product/app/desktop/session-window-bag.js'
 
 const cleanups: Array<() => void> = []
 const unavailablePreferences = { kind: 'unavailable' as const, code: null }
@@ -64,7 +65,12 @@ async function mountGeneral(fetcher: typeof fetch): Promise<HTMLElement> {
 const headerCopy = (container: HTMLElement): string =>
   container.querySelector('section[aria-label="常规"] header p')?.textContent ?? ''
 
-beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true) })
+beforeEach(() => {
+  vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true)
+  // The session bag is module state shared by every mount in this file; a flip from one test
+  // must not become another test's starting value.
+  writeLocalJsonMap('observed', {})
+})
 afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals() })
 
 describe('the general settings pane reads through the real controller', () => {
@@ -293,5 +299,115 @@ describe('the mode, task-monitor, shortcuts and voice-shortcut panes read throug
     const mobileUnavailPane = mobileUnavail.querySelector('section[aria-label="移动端"]')!
     expect(mobileUnavailPane.textContent).toContain('本机设置读取不可用；尚未接通远程控制开关的保存与设备授权。')
     expect(mobileUnavailPane.textContent).not.toContain('本机设置已读取')
+  })
+})
+
+/**
+ * R2: the general switches persist through `saveGeneral`.
+ *
+ * Controller-level tests pin the wire shape (family + closed patch) and the POST-then-GET
+ * discipline the general path shares with voice. Pane-level tests pin the three badge states:
+ * idle/未保存 (no claim), success (已保存到本机), refusal (保存未完成, never 已保存).
+ */
+function generalStoreFetcher(
+  initial: Record<string, boolean | null>,
+  options: { readonly failPost?: boolean } = {},
+): { readonly fetcher: typeof fetch, readonly posts: unknown[], readonly methods: string[] } {
+  const posts: unknown[] = []
+  const methods: string[] = []
+  let general = { ...initial }
+  const fetcher = (async (_input: RequestInfo | URL, init?: RequestInit) => {
+    methods.push(init?.method ?? 'GET')
+    if (init?.method === 'POST') {
+      const body = JSON.parse(String(init.body)) as { family: string, patch: Record<string, boolean> }
+      posts.push(body)
+      if (options.failPost === true) return new Response('{}', { status: 500 })
+      general = { ...general, ...body.patch }
+      return Response.json({ state: 'saved' })
+    }
+    return Response.json({
+      state: 'read',
+      savedAt: '2026-11-08T00:00:00.000Z',
+      families: { voice: { correctionWords: [] }, general },
+    })
+  }) as typeof fetch
+  return { fetcher, posts, methods }
+}
+
+const PROMPT_SWITCH = '切换 任务与工具 提示建议'
+
+function switchOf(container: HTMLElement, label: string): HTMLButtonElement {
+  const found = [...container.querySelectorAll<HTMLButtonElement>('button[role="switch"]')]
+    .find(node => node.getAttribute('aria-label') === label)
+  expect(found, label).toBeDefined()
+  return found!
+}
+
+function badgeOf(container: HTMLElement, label: string): string {
+  return switchOf(container, label).closest('li')?.querySelector('.settings-observed-state')?.textContent ?? ''
+}
+
+async function flushSaves(): Promise<void> {
+  await act(async () => { await new Promise(resolve => setTimeout(resolve, 0)) })
+}
+
+describe('saveGeneral posts the general family, then only the fresh read may publish', () => {
+  it('sends one closed general patch and finishes with the authoritative GET', async () => {
+    const store = generalStoreFetcher(GENERAL)
+    const controller = createSettingsController({ fetcher: store.fetcher })
+    const result = await controller.saveGeneral!({ promptSuggestions: false })
+    expect(store.posts).toEqual([{ family: 'general', patch: { promptSuggestions: false } }])
+    expect(store.methods).toEqual(['POST', 'GET'])
+    expect(result.outcome).toBe('saved')
+    expect(controller.snapshot().lastSave).toBe('saved')
+    expect(result.read.kind === 'read' ? result.read.value.general.promptSuggestions : null).toBe(false)
+  })
+
+  it('refuses an empty patch without a POST and still performs the read', async () => {
+    const store = generalStoreFetcher(GENERAL)
+    const controller = createSettingsController({ fetcher: store.fetcher })
+    const result = await controller.saveGeneral!({})
+    expect(store.posts).toEqual([])
+    expect(store.methods).toEqual(['GET'])
+    expect(result.outcome).toBe('refused')
+  })
+
+  it('keeps the voice branch on family voice after the family parameter landed', async () => {
+    const store = generalStoreFetcher(GENERAL)
+    const controller = createSettingsController({ fetcher: store.fetcher })
+    const result = await controller.save({ correctionWords: ['新词'] })
+    expect(store.posts).toEqual([{ family: 'voice', patch: { correctionWords: ['新词'] } }])
+    expect(result.outcome).toBe('saved')
+  })
+})
+
+describe('the general pane switches persist through the real controller', () => {
+  it('posts the switch change and shows 已保存到本机 only after the readback', async () => {
+    const store = generalStoreFetcher(GENERAL)
+    const container = await mountGeneral(store.fetcher)
+    // The store value is null, so the row starts from the session default and the idle badge
+    // claims no save. The expected flip is read from the rendered state so an earlier test's
+    // session-bag flip cannot make this test assert the wrong direction.
+    const before = switchOf(container, PROMPT_SWITCH).getAttribute('aria-checked') === 'true'
+    expect(badgeOf(container, PROMPT_SWITCH)).not.toContain('已保存')
+    await act(async () => { switchOf(container, PROMPT_SWITCH).click() })
+    await flushSaves()
+    expect(store.posts).toEqual([{ family: 'general', patch: { promptSuggestions: !before } }])
+    expect(store.methods).toEqual(['GET', 'POST', 'GET'])
+    expect(switchOf(container, PROMPT_SWITCH).getAttribute('aria-checked')).toBe(String(!before))
+    expect(badgeOf(container, PROMPT_SWITCH)).toContain('已保存到本机')
+  })
+
+  it('marks 保存未完成 and never 已保存 when the write is refused', async () => {
+    const store = generalStoreFetcher(GENERAL, { failPost: true })
+    const container = await mountGeneral(store.fetcher)
+    const before = switchOf(container, PROMPT_SWITCH).getAttribute('aria-checked') === 'true'
+    await act(async () => { switchOf(container, PROMPT_SWITCH).click() })
+    await flushSaves()
+    expect(store.posts).toEqual([{ family: 'general', patch: { promptSuggestions: !before } }])
+    // The refusal still finishes with a read; the row must not keep the optimistic claim.
+    expect(store.methods.filter(method => method === 'GET').length).toBeGreaterThanOrEqual(2)
+    expect(badgeOf(container, PROMPT_SWITCH)).toBe('保存未完成')
+    expect(badgeOf(container, PROMPT_SWITCH)).not.toContain('已保存')
   })
 })

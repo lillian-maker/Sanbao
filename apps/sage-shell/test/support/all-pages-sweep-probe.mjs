@@ -69,7 +69,7 @@ const PAGES = [
   { label: '通用', group: 'mode', anchor: '通用办公与跨部门协作模式' },
   { label: '专家', group: 'navigation', anchor: '岗位专家' },
   { label: '知识中心', group: 'navigation', anchor: 'Repo Wiki' },
-  { label: '站点', group: 'navigation', anchor: '我的站点' },
+  { label: '站点', group: 'navigation', anchor: '站点服务未接通' },
   { label: '自动化', group: 'navigation', anchor: '执行记录' },
   { label: '扩展', group: 'navigation', anchor: '扩展管理' },
   { label: '账号与设置', group: 'account', anchor: '外观与显示' },

@@ -39,6 +39,9 @@ describe('orchestration page (frames 21-22)', () => {
     expect(page.textContent).not.toContain('也没有 Playbook 存储')
     // A lane canvas is still absent, and that has to stay visible rather than implied.
     expect(page.textContent).toContain('泳道编排')
+    // Q3-19: internal frame/feature codenames are gone from the page body.
+    expect(page.textContent).not.toContain('帧 22')
+    expect(page.textContent).not.toContain('WakerFlow 七要素草稿')
   })
 
   it('offers save-as-Playbook only as a real write, and still no fabricated lane canvas', () => {

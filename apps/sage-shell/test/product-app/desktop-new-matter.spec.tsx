@@ -75,6 +75,9 @@ describe('the first-matter creation panel (P1-T2)', () => {
     const { container } = renderPanel()
     const submit = control(container, '生成确认卡')
     expect(submit.disabled).toBe(true)
+    // Q3-28: the disabled primary action names its blocker in `title` and inline.
+    expect(submit.title).toBe('填写目标、交付物、责任人三个必填项后可生成确认卡。')
+    expect(container.querySelector('[role="note"]')?.textContent).toContain('填写目标')
     write(container, '目标', '目标')
     write(container, '交付物', '交付物')
     expect(submit.disabled).toBe(true)
@@ -82,6 +85,8 @@ describe('the first-matter creation panel (P1-T2)', () => {
     expect(submit.disabled).toBe(true)
     write(container, '责任', '责任人')
     expect(submit.disabled).toBe(false)
+    expect(submit.title).toBe('')
+    expect(container.querySelector('[role="note"]')).toBeNull()
   })
 
   it('walks create → update → prepare-confirm in order and converts only after the card is confirmed', async () => {

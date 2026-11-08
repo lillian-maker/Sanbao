@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { DesktopMatterList, DesktopMatterListItem } from './client.js'
 import type { Page } from './desktop-home-content.js'
 import { Icon, type DesktopIconName } from './icons.js'
+import { formatRelativeTime } from './relative-time.js'
 
 /** 通知中心（帧 61）。
  *
@@ -112,12 +113,15 @@ export function NotificationCenterPage({ list, navigate, onOpenMatter }: Notific
             {filtered.map(item => {
               const target: Page = item.partition === 'action' ? '收件' : item.partition === 'in-progress' ? '进行中' : '成果'
               const openable = onOpenMatter !== undefined && item.matterRef !== null && item.lifecycle === 'active'
+              const updated = formatRelativeTime(item.updatedAt)
               return <li key={item.itemId} className="matter-row partition-row" data-matter-partition={item.partition}>
                 <span className="partition-row-icon" aria-hidden="true"><Icon name={KIND_ICON[item.partition]} size={16} /></span>
                 <div className="partition-row-main">
                   <strong>{item.title}</strong>
                   <small>{lineOf(item)}</small>
-                  <time className="partition-row-note" dateTime={item.updatedAt}>{`更新于 ${item.updatedAt}`}</time>
+                  {updated === null
+                    ? null
+                    : <time className="partition-row-note" dateTime={item.updatedAt} title={item.updatedAt}>{`更新于 ${updated}`}</time>}
                 </div>
                 {openable
                   ? <button type="button" className="text-button" aria-label={`打开事项 ${item.title}`} onClick={() => onOpenMatter(item.matterRef as string)}>打开事项</button>

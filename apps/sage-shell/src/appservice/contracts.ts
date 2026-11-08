@@ -133,7 +133,18 @@ export interface WorkspaceListStatus {
   readonly state: 'read' | 'unavailable'
   readonly reason: 'not-read' | 'bridge-host-not-ready' | 'bridge-provider-unavailable' | 'bridge-provider-failed'
     | 'bridge-result-not-plain-data' | 'bridge-stream-overflow' | 'bridge-stream-closed' | 'bridge-answer-unrecognised' | null
-  readonly entries: readonly { readonly workspaceId: string, readonly path: string, readonly title: string, readonly sessionCount: number, readonly createdAt: string, readonly updatedAt: string }[]
+  /** R3: `icon` / `color` / `description` ride only when the main-owned meta store holds them. */
+  readonly entries: readonly {
+    readonly workspaceId: string
+    readonly path: string
+    readonly title: string
+    readonly sessionCount: number
+    readonly createdAt: string
+    readonly updatedAt: string
+    readonly icon?: string
+    readonly color?: string
+    readonly description?: string
+  }[]
   readonly order: readonly string[]
   readonly archivedSessions: number
   /** Frames delivered by the last subscription, and how many of them did not parse. */
@@ -141,11 +152,23 @@ export interface WorkspaceListStatus {
   readonly unapplied: number
 }
 
-/** Ticket 012 (write half): the one mutation request the surface may ask main to run. */
+/** R3: the workspace metadata a user can save. The title is NOT here — it already has one home,
+ *  the base registry's rename command (`workspace/rename`), and a second writer would let the
+ *  list show one title and the registry another. These three facts have no base slot and live
+ *  in the main-owned meta store. At least one member must be named by a request. */
+export interface WorkspaceMeta {
+  readonly icon?: string
+  readonly color?: string
+  readonly description?: string
+}
+
+/** Ticket 012 (write half): the one mutation request the surface may ask main to run.
+ *  R3 adds `meta`: save display metadata; the title still walks the base's rename command. */
 export type WorkspaceMutationRequest =
   | { readonly kind: 'rename', readonly workspaceId: string, readonly title: string }
   | { readonly kind: 'delete', readonly workspaceId: string }
   | { readonly kind: 'reorder', readonly workspaceId: string, readonly beforeWorkspaceId: string | null }
+  | { readonly kind: 'meta', readonly workspaceId: string, readonly meta: WorkspaceMeta }
 
 /**
  * Ticket 012 (write half): the outcome of one mutation.
@@ -156,7 +179,8 @@ export type WorkspaceMutationOutcome =
   | { readonly state: 'settled', readonly kind: 'rename', readonly workspaceId: string, readonly title: string }
   | { readonly state: 'settled', readonly kind: 'delete', readonly workspaceId: string }
   | { readonly state: 'settled', readonly kind: 'reorder', readonly order: readonly string[] }
-  | { readonly state: 'refused', readonly kind: 'rename' | 'delete' | 'reorder', readonly code: string }
+  | { readonly state: 'settled', readonly kind: 'meta', readonly workspaceId: string, readonly meta: WorkspaceMeta }
+  | { readonly state: 'refused', readonly kind: 'rename' | 'delete' | 'reorder' | 'meta', readonly code: string }
 
 /** Ticket 013: one file candidate, workspace-relative — the only shape a reference may name. */
 export interface FileCandidate {
@@ -1053,10 +1077,10 @@ export const VOICE_SETTINGS_DEFAULTS: VoiceSettingsValues = {
 
 /** Wave general (2026-10-21): the second locally stored settings family.
  *
- *  Read-only by design. The general pane has no control and no verified save path, so this family
- *  carries only the observed on/off rows. `null` means "no local choice recorded" — the observed
- *  reference defaults were never captured in this repository, so this contract invents no value.
- *  A write parser lands only when a general row has a behaviour worth persisting. */
+ *  `null` means "no local choice recorded" — the observed reference defaults were never captured
+ *  in this repository, so this contract invents no value. R2 gives the family a closed write
+ *  grammar (`parseGeneralSettingsPatch`) over the nine boolean rows; the general pane switches
+ *  the five that have a live behaviour. */
 export interface GeneralSettingsValues {
   readonly qaAutoSkip: boolean | null
   readonly promptSuggestions: boolean | null
@@ -1093,8 +1117,28 @@ export const GENERAL_SETTINGS_DEFAULTS: GeneralSettingsValues = {
   showMenuBarIcon: null,
 }
 
-/** Read side: per-key fallback to `null`, so a stale or hand-edited record never half-adopts.
- *  This family is never written by the product, so a stored value can only come from a hand edit. */
+/** The general family's closed write grammar: nine boolean keys, nothing else. An empty object
+ *  is not a save, and `null` stays a read-only state (no local choice recorded). */
+export function parseGeneralSettingsPatch(value: unknown): Partial<GeneralSettingsValues> | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length === 0) return undefined
+  for (const key of keys) {
+    if (!(GENERAL_SETTINGS_KEYS as readonly string[]).includes(key)) return undefined
+    if (typeof record[key] !== 'boolean') return undefined
+  }
+  return record as Partial<GeneralSettingsValues>
+}
+
+/** The one closed write request behind `POST /.sage/settings`: a family name plus that family's
+ *  own closed patch. The route boundary and the main-owned store share this type, so the wire
+ *  and the file cannot drift apart. */
+export type SettingsWriteRequest =
+  | { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }
+  | { readonly family: 'general', readonly patch: Partial<GeneralSettingsValues> }
+
+/** Read side: per-key fallback to `null`, so a stale or hand-edited record never half-adopts. */
 export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return GENERAL_SETTINGS_DEFAULTS
   const record = value as Record<string, unknown>
@@ -1113,8 +1157,8 @@ export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues
   }
 }
 
-/** The read families of the settings document. Writes are per-family: only `voice` has a write
- *  parser today, so a POST for any other family stays a 400 at the route boundary. */
+/** The read families of the settings document. Writes are per-family: each family that has a
+ *  closed patch parser may be saved; a POST for any other family stays a 400 at the route. */
 export const SETTINGS_FAMILIES = ['voice', 'general'] as const
 export type SettingsFamily = (typeof SETTINGS_FAMILIES)[number]
 
@@ -2027,6 +2071,12 @@ export interface MatterListItem {
   readonly itemId: string
   readonly matterRef: string | null
   readonly title: string
+  /** R4: the workspace this matter is linked to, from the main-owned link store. Null when the
+   *  matter has no default link — it is never inferred from a path or a title. */
+  readonly workspaceRef: string | null
+  /** R4: the linked workspace's display title, read from the folded workspace list. Null when the
+   *  list has not been read this session or the link is gone; the row still renders. */
+  readonly workspaceTitle: string | null
   readonly partition: MatterListPartition
   /** Non-empty exactly when the partition is `action`; empty otherwise. */
   readonly triggers: readonly MatterListTrigger[]
@@ -2375,7 +2425,7 @@ export interface ServiceProviders {
    *  the local-system read admission; the write half rides the write-side admission; both keep
    *  their own exact DTO and the route-specific settings-unavailable code. */
   readonly settingsRead: () => Promise<Response>
-  readonly settingsWrite: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => Promise<Response>
+  readonly settingsWrite: (request: SettingsWriteRequest) => Promise<Response>
   /** T12: the local knowledge-base write half. The read half rides `/.sage/state`'s readout. */
   readonly knowledgeWrite: (request: KnowledgeBaseCreateRequest) => Promise<Response>
   /** QDR.P07: the collaboration write half (project / issue create + status move). The read half

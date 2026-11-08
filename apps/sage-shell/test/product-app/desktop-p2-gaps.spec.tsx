@@ -94,25 +94,25 @@ describe('gap 2 (frame 13): right-rail tabs', () => {
   it('renders at most six tabs and keeps every section mounted', async () => {
     const container = await mountNode(createElement(ArtifactRail, { title: '事项一' }))
     expect(ARTIFACT_RAIL_TAB_LIMIT).toBe(6)
-    expect(tabLabels(container, '产出物视图')).toEqual(['任务脉络', '环境信息', '产出', '来源'])
-    expect(container.querySelectorAll('section[role="region"]').length).toBe(4)
+    expect(tabLabels(container, '产出物视图')).toEqual(['任务脉络', '产出'])
+    expect(container.querySelectorAll('section[role="region"]').length).toBe(2)
     expect(container.querySelector<HTMLElement>('section[aria-label="任务脉络"]')?.hidden).toBe(false)
-    expect(container.querySelector<HTMLElement>('section[aria-label="来源"]')?.hidden).toBe(true)
+    expect(container.querySelector<HTMLElement>('section[aria-label="产出"]')?.hidden).toBe(true)
   })
 
   it('switches the visible section on click and on arrow keys', async () => {
     const container = await mountNode(createElement(ArtifactRail, { title: '事项一' }))
     const tabs = [...container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="产出物视图"] [role="tab"]')]
-    await act(async () => { tabs[2]?.click() })
+    await act(async () => { tabs[1]?.click() })
     expect(container.querySelector<HTMLElement>('section[aria-label="产出"]')?.hidden).toBe(false)
     expect(container.querySelector<HTMLElement>('section[aria-label="任务脉络"]')?.hidden).toBe(true)
 
-    await act(async () => { tabs[2]?.click() })
-    await key(tabs[2] as HTMLElement, 'ArrowRight')
-    expect(tabs[3]?.getAttribute('aria-selected')).toBe('true')
-    expect(document.activeElement).toBe(tabs[3])
-    await key(tabs[3] as HTMLElement, 'ArrowLeft')
-    expect(tabs[2]?.getAttribute('aria-selected')).toBe('true')
+    await act(async () => { tabs[1]?.click() })
+    await key(tabs[1] as HTMLElement, 'ArrowRight')
+    expect(tabs[0]?.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(tabs[0])
+    await key(tabs[0] as HTMLElement, 'ArrowLeft')
+    expect(tabs[1]?.getAttribute('aria-selected')).toBe('true')
   })
 })
 
@@ -155,21 +155,17 @@ describe('gap 4 (frames 47-49): Inbox board/list and sub-filters', () => {
     page: 'action', title: '收件', note: '收件说明', list, navigate: () => undefined,
   }))
 
-  it('renders the 列表 / 看板 switch and the three Inbox filters', async () => {
+  it('renders the 列表 / 看板 switch and the two Inbox filters', async () => {
     const container = await mountInbox()
     expect(tabLabels(container, '视图')).toEqual(['列表', '看板'])
-    expect(tabLabels(container, '收件筛选')).toEqual(['全部', '需要我决定', '@ 与指派'])
+    expect(tabLabels(container, '收件筛选')).toEqual(['全部', '需要我决定'])
   })
 
-  it('filters 需要我决定 by the pending-input trigger and names the unread @ 与指派 state', async () => {
+  it('filters 需要我决定 by the pending-input trigger', async () => {
     const container = await mountInbox()
     await act(async () => { container.querySelector<HTMLButtonElement>('[aria-label="收件筛选"] [role="tab"]:nth-of-type(2)')?.click() })
     expect(container.textContent).toContain('待决定事项')
     expect(container.textContent).not.toContain('普通事项')
-
-    await act(async () => { container.querySelector<HTMLButtonElement>('[aria-label="收件筛选"] [role="tab"]:nth-of-type(3)')?.click() })
-    expect(container.textContent).toContain('指派与提及读数未接通')
-    expect(container.querySelectorAll('li.partition-row').length).toBe(0)
   })
 
   it('switches the same rows to a board grid and keeps the filter off non-Inbox pages', async () => {
@@ -188,13 +184,13 @@ describe('gap 4 (frames 47-49): Inbox board/list and sub-filters', () => {
 })
 
 describe('gap 5 (frame 20): 全部任务 in the 工作区 header', () => {
-  it('places 全部任务 beside + without adding a primary sidebar row', async () => {
+  it('places 项目与 Issue beside 工作区 without adding a primary sidebar row', async () => {
     const container = await mountPage()
     const header = container.querySelector('.sidebar-primary .sidebar-label')
     expect(header).not.toBeNull()
-    const allTasks = header?.querySelector<HTMLButtonElement>('button[aria-label="全部任务"]')
+    const allTasks = header?.querySelector<HTMLButtonElement>('button[aria-label="项目与 Issue"]')
     expect(allTasks).not.toBeNull()
-    expect(header?.querySelector('button[aria-label="新建工作区"]')).not.toBeNull()
+    expect(header?.querySelector('button[aria-label="新建工作区"]')).toBeNull()
     await act(async () => { allTasks?.click() })
     expect(container.querySelector('section[aria-label="协作"]')).not.toBeNull()
   })

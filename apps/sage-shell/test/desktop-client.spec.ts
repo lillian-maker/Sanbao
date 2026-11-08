@@ -1,7 +1,14 @@
+import { randomBytes } from 'node:crypto'
+import { mkdtemp, rm } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { classifyBootstrapState, classifyDesktopState, readDesktopBootstrapState, readDesktopState } from '../src/product/app/desktop/client.js'
 import { createUnavailableFirstService } from '../src/appservice/composition.js'
 import { handleSageServiceRequest } from '../src/appservice/route-skeleton.js'
+import { createMatterList } from '../src/main/matter-list.js'
+import { createWorkspaceMetaStore, createWorkspaceMutations, withWorkspaceMeta } from '../src/main/workspace-mutations.js'
+import { mutateDesktopWorkspace } from '../src/product/app/desktop/workspace-mutations.js'
 import { desktopSessionPayload } from './support/desktop-session-fixture.js'
 
 const denial = { code: 'projection-read-unavailable', stage: 'read-policy', retryable: true, correlation: 'request-1' }
@@ -431,5 +438,193 @@ describe('T02 local-system bootstrap classification', () => {
     const failed = await readDesktopBootstrapState()
     expect(failed).toEqual({ kind: 'unavailable', code: null })
     expect(JSON.stringify(failed)).not.toContain('private bootstrap path')
+  })
+})
+
+describe('R2/R3/R4 data-plane contract', () => {
+  const envelope = (slots: Record<string, unknown> = {}): unknown => ({
+    service: { status: 'unavailable', reason: 'authenticated', correlation: 'c1', auth: { status: 'signed-in', displayName: null }, command: null },
+    matter: null,
+    runtime: { status: 'ready', message: 'ready', retryable: false },
+    ...slots,
+  })
+
+  it('carries the saved workspace meta and the matter workspace fields', () => {
+    const result = classifyDesktopState(envelope({
+      workspaces: {
+        source: 'workspace-follow', state: 'read', reason: null,
+        entries: [{
+          workspaceId: 'w1', path: '/Users/someone/w1', title: '经营分析', sessionCount: 2,
+          createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+          icon: '闪电', color: '蓝', description: '季度经营复盘',
+        }],
+        order: ['w1'], archivedSessions: 0, frames: 1, unapplied: 0,
+      },
+      matterList: {
+        state: 'read', code: null,
+        items: [{
+          itemId: 'm1', matterRef: 'm1', title: '经营复盘', workspaceRef: 'w1', workspaceTitle: '经营分析',
+          partition: 'in-progress', triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active',
+          updatedAt: '2026-01-01T00:00:00Z',
+        }],
+        counts: { action: 0, inProgress: 1, acceptance: 0 },
+      },
+    }))
+    expect(result.kind).toBe('read')
+    if (result.kind !== 'read') return
+    expect(result.workspaces?.entries[0]).toEqual({
+      workspaceId: 'w1', path: '/Users/someone/w1', title: '经营分析', sessionCount: 2,
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+      icon: '闪电', color: '蓝', description: '季度经营复盘',
+    })
+    expect(result.matterList?.items[0]).toMatchObject({ workspaceRef: 'w1', workspaceTitle: '经营分析' })
+  })
+
+  it('keeps the workspace fields null on a payload that predates them', () => {
+    const result = classifyDesktopState(envelope({
+      matterList: {
+        state: 'read', code: null,
+        items: [{
+          itemId: 'm1', matterRef: 'm1', title: '经营复盘',
+          partition: 'in-progress', triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active',
+          updatedAt: '2026-01-01T00:00:00Z',
+        }],
+        counts: { action: 0, inProgress: 1, acceptance: 0 },
+      },
+    }))
+    expect(result.kind).toBe('read')
+    if (result.kind !== 'read') return
+    expect(result.matterList?.items[0]).toMatchObject({ workspaceRef: null, workspaceTitle: null })
+  })
+
+  it('routes a settings general write to the settings provider', async () => {
+    const settingsWrite = vi.fn(async () => Response.json({ state: 'saved', family: 'general', savedAt: '2026-01-01T00:00:00.000Z' }))
+    const providers = createUnavailableFirstService(null, { settingsWrite })
+    const response = await handleSageServiceRequest(
+      new Request('dsh-app://app/.sage/settings', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ family: 'general', patch: { promptSuggestions: true } }),
+      }),
+      { callerBinding: { correlation: 'r2' }, providers },
+    )
+    expect(response.status).toBe(200)
+    expect(settingsWrite).toHaveBeenCalledWith({ family: 'general', patch: { promptSuggestions: true } })
+    expect(await response.json()).toMatchObject({ state: 'saved', family: 'general' })
+  })
+
+  it('routes a workspace meta action and rejects a title member it does not own', async () => {
+    const mutateWorkspace = vi.fn(async (request: { readonly kind: string, readonly workspaceId: string }) =>
+      ({ state: 'settled' as const, kind: 'meta' as const, workspaceId: request.workspaceId, meta: { icon: '闪电' } }))
+    const providers = createUnavailableFirstService(null, { mutateWorkspace: mutateWorkspace as never })
+    const request = (body: unknown): Request => new Request('dsh-app://app/.sage/workspace/mutate', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    })
+    const accepted = await handleSageServiceRequest(
+      request({ kind: 'meta', workspaceId: 'w1', meta: { icon: '闪电' } }),
+      { callerBinding: { correlation: 'r3' }, providers },
+    )
+    expect(accepted.status).toBe(200)
+    expect(mutateWorkspace).toHaveBeenCalledWith({ kind: 'meta', workspaceId: 'w1', meta: { icon: '闪电' } })
+    // The title rides rename; a meta body that names it is not this grammar.
+    const refused = await handleSageServiceRequest(
+      request({ kind: 'meta', workspaceId: 'w1', meta: { title: '改名' } }),
+      { callerBinding: { correlation: 'r3' }, providers },
+    )
+    expect(refused.status).toBe(400)
+    expect(await refused.json()).toMatchObject({ code: 'invalid-workspace-mutation' })
+  })
+})
+
+describe('R3 workspace meta store and R4 matter workspace projection', () => {
+  const makeStore = async () => {
+    const root = await mkdtemp(join(tmpdir(), 'sage-workspace-meta-'))
+    const file = join(root, 'preferences', 'workspace-meta.v1')
+    const deps = { file, now: () => '2026-01-01T00:00:00.000Z', randomKey: () => randomBytes(32) }
+    return { root, file, deps }
+  }
+
+  it('saves icon / color / description and reads them back after a restart', async () => {
+    const { root, deps } = await makeStore()
+    try {
+      const first = createWorkspaceMetaStore(deps)
+      expect(first.save('w1', { icon: '闪电', color: '蓝' })).toMatchObject([{ workspaceId: 'w1', icon: '闪电', color: '蓝' }])
+      // A fresh store over the same file is the restart: the sealed document must read back.
+      const second = createWorkspaceMetaStore(deps)
+      expect(second.records()).toEqual([{ workspaceId: 'w1', updatedAt: '2026-01-01T00:00:00.000Z', icon: '闪电', color: '蓝' }])
+      expect(second.save('w2', { description: '季度复盘' })).toHaveLength(2)
+      expect(createWorkspaceMetaStore(deps).records().map((record) => record.workspaceId).sort()).toEqual(['w1', 'w2'])
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('decorates only the rows the store names and settles the meta action', async () => {
+    const { root, deps } = await makeStore()
+    try {
+      const store = createWorkspaceMetaStore(deps)
+      store.save('w1', { icon: '闪电' })
+      const status = {
+        source: 'workspace-follow' as const, state: 'read' as const, reason: null,
+        entries: [
+          { workspaceId: 'w1', path: '/w1', title: '示例项目', sessionCount: 0, createdAt: 't', updatedAt: 't' },
+          { workspaceId: 'w2', path: '/w2', title: '另一个', sessionCount: 0, createdAt: 't', updatedAt: 't' },
+        ],
+        order: ['w1', 'w2'], archivedSessions: 0, frames: 0, unapplied: 0,
+      }
+      const merged = withWorkspaceMeta(status, store.records())
+      expect(merged.entries[0]).toMatchObject({ workspaceId: 'w1', icon: '闪电' })
+      expect(merged.entries[1]).not.toHaveProperty('icon')
+
+      const mutate = createWorkspaceMutations(async () => ({ ok: true, result: {} }), store)
+      expect(await mutate({ kind: 'meta', workspaceId: 'w1', meta: { color: '蓝' } }))
+        .toEqual({ state: 'settled', kind: 'meta', workspaceId: 'w1', meta: { icon: '闪电', color: '蓝' } })
+      // Without the store the action is a named refusal, never a silent keep.
+      expect(await createWorkspaceMutations(async () => ({ ok: true, result: {} }))({ kind: 'meta', workspaceId: 'w1', meta: { icon: '星标' } }))
+        .toEqual({ state: 'refused', kind: 'meta', code: 'workspace-meta-store-unavailable' })
+    } finally {
+      await rm(root, { recursive: true, force: true })
+    }
+  })
+
+  it('projects the linked workspace title onto the matter row and leaves it null without a link', () => {
+    const list = createMatterList({
+      listDraftFacts: () => ({
+        state: 'ready' as const,
+        facts: [
+          { draftId: 'd1', matterRef: 'm1', title: '经营复盘', attempt: null, updatedAt: '2026-01-01T00:00:00Z' },
+          { draftId: 'd2', matterRef: 'm2', title: '另一个事项', attempt: null, updatedAt: '2026-01-02T00:00:00Z' },
+        ],
+      }),
+      pendingCount: () => 0,
+      acceptanceCandidateCount: () => 0,
+      workspaceOf: (matterRef) => matterRef === 'm1' ? { workspaceRef: 'w1', title: '经营分析' } : null,
+    })
+    const state = list.derive()
+    const byId = new Map(state.items.map((item) => [item.itemId, item]))
+    expect(byId.get('m1')).toMatchObject({ workspaceRef: 'w1', workspaceTitle: '经营分析' })
+    expect(byId.get('m2')).toMatchObject({ workspaceRef: null, workspaceTitle: null })
+  })
+
+  it('R3 client: posts exactly the meta members and takes the settled echo as the save receipt', async () => {
+    const requests = vi.fn(async () => Response.json({
+      state: 'settled', kind: 'meta', workspaceId: 'w1', meta: { icon: '闪电', color: '蓝', description: '季度复盘' },
+    }))
+    vi.stubGlobal('fetch', requests)
+    expect(await mutateDesktopWorkspace({ kind: 'meta', workspaceId: 'w1', meta: { icon: '闪电', color: '蓝', description: '季度复盘' } }))
+      .toEqual({ state: 'settled', mutation: { kind: 'meta', workspaceId: 'w1', meta: { icon: '闪电', color: '蓝', description: '季度复盘' } } })
+    const [url, init] = requests.mock.calls[0]!
+    expect(url).toBe('/.sage/workspace/mutate')
+    expect(JSON.parse(String((init as RequestInit).body))).toEqual({ kind: 'meta', workspaceId: 'w1', meta: { icon: '闪电', color: '蓝', description: '季度复盘' } })
+  })
+
+  it('R3 client: refuses an empty meta member locally instead of posting it', async () => {
+    const requests = vi.fn()
+    vi.stubGlobal('fetch', requests)
+    expect(await mutateDesktopWorkspace({ kind: 'meta', workspaceId: 'w1', meta: { description: '' } }))
+      .toEqual({ state: 'refused', code: 'invalid-workspace-mutation' })
+    expect(requests).not.toHaveBeenCalled()
   })
 })

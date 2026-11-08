@@ -48,7 +48,10 @@ describe('the add-custom-MCP form (ADR-0306)', () => {
     expect(transport.value).toBe('')
     expect([...transport.options].map((option) => option.textContent)).toEqual(['传输类型', 'STDIO', 'HTTP', 'SSE'])
     expect(control(container, '取消')).not.toBeNull()
-    expect(control(container, '添加 MCP')).not.toBeNull()
+    expect(control(container, '登记本机草稿')).not.toBeNull()
+    // Q3-11: the submit is a secondary action now, not the primary send button.
+    expect(control(container, '登记本机草稿').className).toContain('text-button')
+    expect(control(container, '登记本机草稿').className).not.toContain('send-button')
     expect(control(container, '关闭')).not.toBeNull()
   })
 
@@ -104,8 +107,8 @@ describe('the add-custom-MCP form (ADR-0306)', () => {
     expect(json.value).toContain('"mcpServers"')
     expect(json.value).toContain('"type": "streamable-http"')
     expect(json.value).toContain('"url": "https://example.com/mcp"')
-    expect(control(container, '预览导入')).not.toBeNull()
-    expect(container.querySelector('button[aria-label="添加 MCP"]')).toBeNull()
+    expect(control(container, '预览导入草稿')).not.toBeNull()
+    expect(container.querySelector('button[aria-label="登记本机草稿"]')).toBeNull()
   })
 
   it('confirms before discarding an unsaved draft and never saves (O08.mcp.discard.open)', async () => {
@@ -132,13 +135,13 @@ describe('the add-custom-MCP form (ADR-0306)', () => {
     expect(clean.querySelector('[role="alertdialog"]')).toBeNull()
   })
 
-  it('answers the honest T10 refusal from 添加 MCP and 预览导入, persisting nothing', async () => {
+  it('answers the honest T10 refusal from 登记本机草稿 and 预览导入草稿, persisting nothing', async () => {
     const container = await mount(createElement(McpForm, { onClose: vi.fn() }))
-    await click(control(container, '添加 MCP'))
+    await click(control(container, '登记本机草稿'))
     expect(container.querySelector('.mcp-notice')?.textContent).toContain('尚未接通')
     expect(container.querySelector('.mcp-notice')?.textContent).toContain('不会保存')
     await click(control(container, 'JSON'))
-    await click(control(container, '预览导入'))
+    await click(control(container, '预览导入草稿'))
     expect(container.querySelector('.mcp-notice')?.textContent).toContain('不会保存或导入')
   })
 

@@ -122,6 +122,13 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
     setFields((current) => ({ ...current, [key]: value }))
   }
   const incomplete = fields.goal.trim() === '' || fields.deliverable.trim() === '' || fields.responsibility.trim() === ''
+  // Q3-28: each disabled primary action names its own blocker in `title` and on one inline line.
+  const submitBlocked = busy
+    ? '正在提交，请等待本次结果。'
+    : incomplete
+      ? '填写目标、交付物、责任人三个必填项后可生成确认卡。'
+      : null
+  const confirmBlocked = busy ? '正在提交，请等待本次结果。' : null
 
   const fail = (code: string, stage?: string | null): void => {
     setNote(`未完成（${code}${stage === null || stage === undefined ? '' : ` · ${stage}`}）：${nextStepOf(code)}`)
@@ -236,9 +243,11 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
         <input type="text" value={fields.projectRef} onChange={(event) => patch('projectRef', event.target.value)} />
       </label>
       <div className="new-matter-actions">
-        <button type="button" className="primary-button" aria-label="生成确认卡" disabled={busy || incomplete} onClick={() => { void submit() }}>生成确认卡</button>
+        <button type="button" className="primary-button" aria-label="生成确认卡" disabled={submitBlocked !== null}
+          title={submitBlocked ?? undefined} onClick={() => { void submit() }}>生成确认卡</button>
         <button type="button" className="text-button" aria-label="取消新建事项" disabled={busy} onClick={onCancel}>取消</button>
       </div>
+      {submitBlocked !== null ? <p className="new-matter-note" role="note">{submitBlocked}</p> : null}
     </> : null}
     {step.kind === 'confirm' ? <>
       <div className="new-matter-card" aria-label="创建确认卡">
@@ -249,10 +258,12 @@ export function NewMatterPanel({ initialDraft, onCreated, onCancel }: NewMatterP
         <p>确认只表示允许本次派发，不代表外部效果已发生。</p>
       </div>
       <div className="new-matter-actions">
-        <button type="button" className="primary-button" aria-label="确认创建事项" disabled={busy}
+        <button type="button" className="primary-button" aria-label="确认创建事项" disabled={confirmBlocked !== null}
+          title={confirmBlocked ?? undefined}
           onClick={() => { void confirm(step.draftId, step.card.confirmationId) }}>确认创建</button>
         <button type="button" className="text-button" aria-label="返回修改" disabled={busy} onClick={() => setStep({ kind: 'form' })}>返回修改</button>
       </div>
+      {confirmBlocked !== null ? <p className="new-matter-note" role="note">{confirmBlocked}</p> : null}
     </> : null}
     {step.kind === 'unknown' ? <>
       <p className="new-matter-note" role="status">结果未知：创建可能已生效。只能核对同一操作，严禁重复提交。</p>

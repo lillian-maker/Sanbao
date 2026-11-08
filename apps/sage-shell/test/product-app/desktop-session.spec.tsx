@@ -1426,17 +1426,26 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     expect(emptyContainer.querySelector('.message-anchor')).toBeNull()
   })
 
-  it('renders the workbench terminal entry button in the top bar and reports its boundary on click (QDR.P14.terminal.entry)', async () => {
-    const payload = desktopSessionPayload()
+  it('removes the top-bar terminal entry and keeps the session-area integrated terminal read-only roster (Q3-03, QDR.P14.terminal.entry)', async () => {
+    const payload = {
+      ...desktopSessionPayload(),
+      terminal: {
+        state: 'read',
+        reason: null,
+        terminals: [{ terminalId: 'term:1', name: 'build', type: 'shell', status: { kind: 'running' } }],
+      },
+    }
     vi.stubGlobal('fetch', vi.fn(async (url: string) => url === '/.sage/state'
       ? Response.json(payload)
       : Response.json({ state: 'unavailable', code: 'w6-stub-unwired' })))
 
     const container = await mountProduction()
-    const termBtn = control(container, '终端')
-    expect(termBtn).toBeDefined()
-    await click(termBtn)
-    expect(container.textContent).toContain('工作台独立终端面板尚未接通')
+    expect(container.querySelector('button[aria-label="终端"]')).toBeNull()
+    const terminal = container.querySelector<HTMLElement>('section[aria-label="集成终端"]')
+    expect(terminal).not.toBeNull()
+    expect(terminal?.querySelector<HTMLDetailsElement>('details.session-drawer')?.open).toBe(true)
+    expect(terminal?.textContent).toContain('build · shell')
+    expect(terminal?.textContent).toContain('运行中')
   })
 
   it('drives the real readDesktopState over stubbed global fetch for session running, file writing, completed reply, changes summary, diff review, edit expanded, HTML artifact card, HTML preview, and interrupted/continued turns with negative controls (QDR.S01.session.running / QDR.M01.reply.completed / QDR.M02.file.writing / QDR.A02.output.html / QDR.A01.changes.created / QDR.P14.preview.html / QDR.A01.diff.created / QDR.M02.edit.expanded / QDR.A01.diff.modified / QDR.S08.reply.interrupted / QDR.S08.reply.continued)', async () => {

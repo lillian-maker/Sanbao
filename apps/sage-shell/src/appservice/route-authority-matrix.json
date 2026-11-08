@@ -443,7 +443,8 @@
       "operations": [
         "rename",
         "delete-registration",
-        "reorder"
+        "reorder",
+        "set-meta"
       ],
       "callerBinding": "CB1",
       "activeContext": "workspace mutation body",

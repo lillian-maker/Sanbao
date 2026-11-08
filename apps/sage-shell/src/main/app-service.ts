@@ -9,7 +9,7 @@ import type { SageMatterViewState } from '../product/view-state.js'
 import { createSageFixtureViewState, parseSageFixtureStage } from '../product/view-state.js'
 import { createUnavailableFirstService, PRODUCTION_FAIL_CLOSED_PORTS } from '../appservice/composition.js'
 import { serviceJson } from '../appservice/errors.js'
-import type { ModelConfigStatus, ServiceProviders, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, ReadoutProvider, DraftCallerScope, DraftConversionRequest, DraftStatus, MatterLinkState, PreferencesStatus, SessionChannelStatus, SessionControlOutcome, SessionSendOutcome, SessionAttemptStatus, QueueItemOutcome, SessionHistoryStatus, ClarificationStatus, ClarificationAnswerOutcome, SessionAnchorsStatus, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionEditsStatus, SessionEditSaveOutcome, SessionEditResendOutcome, SessionEditVerifyOutcome, InputSelectionsStatus, InputSelectionOutcome, SessionPlanModeStatus, PlanModeSwitchReceipt, SiteTemplatesStatus, ApprovalStatus, ApprovalAnswerOutcome, ApprovalWithdrawOutcome, ModelQueueStatus, TerminalStatus, TerminalReadOutcome, FeedbackStatus, FeedbackReceiptView, SessionRunDetailOutcome, SessionRunListOutcome, SettingsFamilies, SettingsLeaf, SettingsStatus, EditDraftStatus, EditDraftUpdateOutcome, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftWritebackOutcome, ActionItemsStatus, ExtensionsEntries, ExtensionsStoreStatus, ActionItemOutcome, CorrectionOutcome, ProjectsStatus, ProjectOutcome, MatterAdminStatus, MatterAdminOutcome, MatterBatchResult, MatterRenameResult, MatterGroupsStatus, MatterGroupsOutcome, RunMonitorView, RunLogOutcome, PlansStatus, PlanOutcome, PlanStepOutcome, PlanStepExecuteOutcome, AttachmentStatus, AttachmentPickOutcome, AttachmentUploadOutcome, AttachmentControlOutcome, ArtifactStatus, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactWindowOutcome, ExternalLinkOutcome, SearchOutcome, MatterListState, SideChatsStatus, SideChatCreateOutcome, SideChatSendOutcome, SideChatReadOutcome, SideChatReturnOutcome, ToolResultsStatus, VoiceSettingsValues, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
+import type { ModelConfigStatus, ServiceProviders, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, ReadoutProvider, DraftCallerScope, DraftConversionRequest, DraftStatus, MatterLinkState, PreferencesStatus, SessionChannelStatus, SessionControlOutcome, SessionSendOutcome, SessionAttemptStatus, QueueItemOutcome, SessionHistoryStatus, ClarificationStatus, ClarificationAnswerOutcome, SessionAnchorsStatus, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionEditsStatus, SessionEditSaveOutcome, SessionEditResendOutcome, SessionEditVerifyOutcome, InputSelectionsStatus, InputSelectionOutcome, SessionPlanModeStatus, PlanModeSwitchReceipt, SiteTemplatesStatus, ApprovalStatus, ApprovalAnswerOutcome, ApprovalWithdrawOutcome, ModelQueueStatus, TerminalStatus, TerminalReadOutcome, FeedbackStatus, FeedbackReceiptView, SessionRunDetailOutcome, SessionRunListOutcome, SettingsFamilies, SettingsLeaf, SettingsStatus, EditDraftStatus, EditDraftUpdateOutcome, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftWritebackOutcome, ActionItemsStatus, ExtensionsEntries, ExtensionsStoreStatus, ActionItemOutcome, CorrectionOutcome, ProjectsStatus, ProjectOutcome, MatterAdminStatus, MatterAdminOutcome, MatterBatchResult, MatterRenameResult, MatterGroupsStatus, MatterGroupsOutcome, RunMonitorView, RunLogOutcome, PlansStatus, PlanOutcome, PlanStepOutcome, PlanStepExecuteOutcome, AttachmentStatus, AttachmentPickOutcome, AttachmentUploadOutcome, AttachmentControlOutcome, ArtifactStatus, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactWindowOutcome, ExternalLinkOutcome, SearchOutcome, MatterListState, SideChatsStatus, SideChatCreateOutcome, SideChatSendOutcome, SideChatReadOutcome, SideChatReturnOutcome, ToolResultsStatus, SettingsWriteRequest, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
 import type { CredentialOutcome, DevicePreferencesState, EditDraftCreatePreparation, ModelConfigOutcome, PlaybookListStatus, PlaybookOutcome, PlaybookRunRecord, PreparedEditDraftResponse, ProjectionReadValue } from '../appservice/contracts.js'
 import { admitDeviceAggregateRead, admitProjectionRead } from '../appservice/projection-read-admission.js'
 import type { ProjectionReadIdentityFailureCode, ProjectionReadOperation, ProjectionReadScope } from '../appservice/projection-read-admission.js'
@@ -227,7 +227,7 @@ export interface SageAppServiceOptions {
   readonly playbookRun?: (request: unknown) => PlaybookOutcome
   /** Wave voice: the local settings store halves behind `/.sage/settings`. */
   readonly settings?: () => SettingsStatus
-  readonly settingsSave?: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => SettingsStatus | undefined
+  readonly settingsSave?: (request: SettingsWriteRequest) => SettingsStatus | undefined
   /** T12: the local knowledge-base create port; absent keeps the named store denial. */
   readonly knowledgeCreate?: (request: KnowledgeBaseCreateRequest) => KnowledgeBaseCreate | undefined
   /** QDR.P07: the collaboration write port (project / issue create + status move). Absent keeps the
@@ -899,11 +899,12 @@ function createSettingsReadRunner(options: SageAppServiceOptions): () => Promise
 }
 
 /** The write half of the same family: caller + frame admission, then the main-owned save port,
- *  with the post-write freshness re-check deciding whether the receipt may stand. */
-function createSettingsWriteRunner(options: SageAppServiceOptions): (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => Promise<Response> {
+ *  with the post-write freshness re-check deciding whether the receipt may stand. R2 widens it
+ *  from the voice family to the two families that now have a closed patch parser. */
+function createSettingsWriteRunner(options: SageAppServiceOptions): (request: SettingsWriteRequest) => Promise<Response> {
   return async (request) => {
     const correlation = options.callerBinding?.correlation ?? randomUUID()
-    const result = await admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice', readonly savedAt: string | null }>({
+    const result = await admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general', readonly savedAt: string | null }>({
       correlation,
       unavailableCode: 'settings-unavailable',
       validatesWriteValue: isSettingsSavedReceipt,
@@ -1152,12 +1153,12 @@ function isKnowledgeBaseSavedReceipt(value: unknown): value is { readonly state:
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }
 
-function isSettingsSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly family: 'voice', readonly savedAt: string | null } {
+function isSettingsSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly family: 'voice' | 'general', readonly savedAt: string | null } {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
   if (!hasExactKeys(record, ['family', 'savedAt', 'state'])) return false
   return record.state === 'saved'
-    && record.family === 'voice'
+    && (record.family === 'voice' || record.family === 'general')
     && (record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt))
 }
 

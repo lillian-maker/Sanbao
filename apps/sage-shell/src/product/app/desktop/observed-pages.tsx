@@ -88,7 +88,15 @@ function CreateKnowledgeDialog({ workspaces, onClose, onCreated }: {
   const [menuOpen, setMenuOpen] = useState(false)
   const [notice, setNotice] = useState('')
   const [busy, setBusy] = useState(false)
-  const canCreate = name.trim() !== '' && (scope === 'user' || selected.length > 0) && !busy
+  // Q3-28: every disabled primary action names its own blocker inline and in `title`.
+  const createBlocked = busy
+    ? '正在创建，请等待本次结果。'
+    : scope === 'workspace' && selected.length === 0
+      ? '至少选择一个可以使用此知识库的工作区。'
+      : name.trim() === ''
+        ? '填写知识库名称后可创建。'
+        : null
+  const canCreate = createBlocked === null
   return <div className="knowledge-dialog" role="dialog" aria-label="创建知识库">
     <header className="knowledge-dialog-header">
       <strong>创建知识库</strong>
@@ -122,7 +130,6 @@ function CreateKnowledgeDialog({ workspaces, onClose, onCreated }: {
                   : [...selected, workspace.workspaceId])}>{workspace.title}</button>)}
           </div>
           : null}
-        <p className="page-note">至少选择一个可以使用此知识库的工作区。</p>
         {selected.length > 0
           ? <div className="knowledge-chips" aria-label="已选工作区">
             {selected.map((id) => <span className="knowledge-chip" key={id}>
@@ -132,9 +139,11 @@ function CreateKnowledgeDialog({ workspaces, onClose, onCreated }: {
           : null}
       </div>}
     {notice !== '' ? <p className="page-note knowledge-dialog-notice" role="status">{notice}</p> : null}
+    {createBlocked !== null ? <p className="page-note" role="note">{createBlocked}</p> : null}
     <footer className="mcp-form-footer">
       <button type="button" className="text-button" aria-label="取消" onClick={onClose}>取消</button>
-      <button type="button" className="send-button" aria-label="创建" disabled={!canCreate}
+      <button type="button" className="send-button" aria-label="创建" disabled={createBlocked !== null}
+        title={createBlocked ?? undefined}
         onClick={() => {
           if (!canCreate) return
           setBusy(true)
@@ -445,43 +454,24 @@ function RepoWikiPane({ filter, onFilter, layout, onLayout, query, selected, onS
   </>
 }
 
-export function SitesPage({ siteTemplates, onRefresh, onUseTemplate }: {
+export function SitesPage({ siteTemplates, onUseTemplate }: {
   readonly siteTemplates?: DesktopSiteTemplates
+  /** Accepted for the caller's compatibility; the shared-tab reload it served was removed (Q3-08). */
   readonly onRefresh?: () => Promise<void>
   readonly onUseTemplate?: (prompt: string) => void
 } = {}): ReactNode {
-  const [view, setView] = useState<'我的站点' | '共享给我的'>('我的站点')
   const [layout, setLayout] = useState<'卡片' | '列表'>('卡片')
   const [query, setQuery] = useState('')
-  const [note, setNote] = useState('')
-  const [loading, setLoading] = useState(false)
-  const switchToMySites = () => {
-    const fromShared = view === '共享给我的'
-    setView('我的站点')
-    setNote('')
-    if (fromShared && onRefresh !== undefined) {
-      setLoading(true)
-      void onRefresh().finally(() => setLoading(false))
-    }
-  }
   const siteNeedle = query.trim().toLowerCase()
   const matchedTemplates = siteTemplates !== undefined && siteTemplates.state === 'read'
     ? (siteNeedle === ''
       ? siteTemplates.entries
       : siteTemplates.entries.filter((entry) => entry.name.toLowerCase().includes(siteNeedle) || entry.source.toLowerCase().includes(siteNeedle)))
     : null
-  return <section className="sites-page" aria-label="站点" data-sites-view={view} data-sites-loading={loading ? 'true' : 'false'} data-layout={layout}>
+  return <section className="sites-page" aria-label="站点" data-layout={layout}>
     <div className="sites-topbar">
-      <div className="page-tabs sites-tabs" role="tablist" aria-label="站点视图">
-        <button type="button" role="tab" aria-label="我的站点" aria-selected={view === '我的站点'} className={view === '我的站点' ? 'active' : ''}
-          onClick={switchToMySites}>我的站点</button>
-        <button type="button" role="tab" aria-label="共享给我的" aria-selected={view === '共享给我的'} className={view === '共享给我的' ? 'active' : ''}
-          onClick={() => { setView('共享给我的'); setNote(''); setLoading(false) }}>共享给我的</button>
-      </div>
       <div className="page-tools">
-        <input aria-label="搜索站点" placeholder={view === '共享给我的' ? '搜索共享站点' : '搜索站点'} value={query} onChange={(event) => setQuery(event.target.value)} />
-        <button type="button" className="primary-button" aria-label="添加站点"
-          onClick={() => setNote('添加站点尚未接通：不会新建任何站点。')}><Icon name="plus" size={13} />添加站点</button>
+        <input aria-label="搜索站点" placeholder="搜索站点" value={query} onChange={(event) => setQuery(event.target.value)} />
         <div className="page-tools" role="group" aria-label="站点视图切换">
           {(['卡片', '列表'] as const).map((label) => <button key={label} type="button" aria-pressed={layout === label}
             className={layout === label ? 'active' : ''} onClick={() => setLayout(label)}>{label}</button>)}
@@ -489,12 +479,8 @@ export function SitesPage({ siteTemplates, onRefresh, onUseTemplate }: {
       </div>
     </div>
     <h1>站点</h1>
-    {loading
-      ? <div className="empty-card sites-loading" aria-busy="true"><p className="page-note" role="status">正在加载我的站点…</p></div>
-      : view === '共享给我的'
-        ? <div className="empty-card" data-sites-shared="true"><p className="page-note" role="status">共享给我的站点服务未接通（sites-store-unavailable）· 仅展示团队共享站点，不混入本机起步模板。</p></div>
-        : <div className="empty-card"><p className="page-note" role="status">站点服务未接通（sites-store-unavailable）</p></div>}
-    {view === '我的站点' && matchedTemplates !== null
+    <div className="empty-card"><p className="page-note" role="status">站点服务未接通（sites-store-unavailable）</p></div>
+    {matchedTemplates !== null
       ? <>
         <p className="page-note sites-template-status">{siteNeedle === ''
           ? `起步模板目录已读取（${String(matchedTemplates.length)} 项）`
@@ -513,7 +499,6 @@ export function SitesPage({ siteTemplates, onRefresh, onUseTemplate }: {
           : null}
       </>
       : null}
-    {note !== '' ? <p className="page-note" role="status">{note}</p> : null}
   </section>
 }
 
@@ -551,13 +536,6 @@ export function AutomationPage({ onBack, workspaces, onRunAutomation, playbooks,
         <button type="button" className="text-button" onClick={onBack}>返回任务输入</button>
       </div>
     </header>
-    <div className="automation-banner" role="note">
-      <div>
-        <strong>保持设备唤醒</strong>
-        <span>运行期间阻止系统休眠，避免错过计划或中断任务（尚未接通）。</span>
-      </div>
-      <button type="button" className="switch-pill" role="switch" aria-checked={false} disabled aria-label="保持设备唤醒" />
-    </div>
     <div className="market-filter-row">
       <div className="page-tabs" role="tablist" aria-label="自动化视图">
         {(['自动化', '模板', '执行记录'] as const).map((label) => <button key={label} type="button" role="tab"

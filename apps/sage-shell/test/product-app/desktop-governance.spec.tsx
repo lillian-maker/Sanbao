@@ -184,7 +184,7 @@ describe('DesktopPage matter governance: action items and projects (Ticket 028)'
       },
     })
     const container = await mount(async () => read)
-    await click(control(container, '协作'))
+    await click(control(container, '项目与 Issue'))
 
     const projRow = [...container.querySelectorAll<HTMLButtonElement>('.collaboration-row-main')].find((b) => b.textContent?.includes('协作主项目'))!
     await click(projRow)

@@ -28,7 +28,6 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .team-members .matter-row { gap: 10px; }
 .sage-desktop .wizard-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sage-desktop .partition-row[data-step-state="current"] { border-color: var(--sage-brand-border); }
-.sage-desktop .approval-scope-note { padding: 2px 6px; border: 1px dashed var(--sage-border-tertiary); border-radius: 6px; font-size: 11px; color: var(--sage-muted); cursor: help; }
 .sage-desktop .delivery-card { display: flex; flex-direction: column; gap: 6px; }
 .sage-desktop .delivery-card h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .sage-desktop .style-matrix { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
@@ -114,12 +113,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .welcome-content[data-task-mode] .sg-colleague-card { padding: 6px 10px; }
 .sage-desktop .welcome-content[data-task-mode] .sg-avatar--48 { width: 32px; height: 32px; }
 
-/* The activity card is an honest diagnostic, not the page's centre of gravity. The 84px
-   min-height on .activity-unavailable stays (pinned geometry); collapsing the outer card out of
-   visual flow keeps the entire home screen inside the 808px viewport without scrolling. */
-.sage-desktop .welcome-content[data-task-mode] .activity-card { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; pointer-events: none; }
-.sage-desktop .activity-card .activity-unavailable { min-height: 84px; aspect-ratio: auto; padding: 6px 10px; gap: 2px; }
-
 /* Sidebar: compact row height so all nav items + 工作区 fit inside the 808px window without clipping. */
 .sage-desktop .product-sidebar .sidebar-top { height: 38px; padding: 8px 14px; }
 .sage-desktop .product-sidebar .sg-brand-row { padding: 2px 10px 8px; position: sticky; top: 0; z-index: 2; background: var(--sage-sidebar); }
@@ -137,7 +130,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .sidebar-row.new-task:not(.active) { background: transparent; font-weight: 400; }
 .sage-desktop .sidebar-row.new-task:not(.active):hover { background: var(--sage-bubble); }
 
-/* Frame 13: four equal tabs. The artifacts count rides a pseudo-element so the tab's text
+/* Frame 13: two equal tabs. The artifacts count rides a pseudo-element so the tab's text
    stays exactly 产出 for the pinned rail contract. */
 .sage-desktop .artifact-rail-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px; width: 100%; }
 .sage-desktop .artifact-rail-tabs [role="tab"] { display: flex; align-items: center; justify-content: center; }

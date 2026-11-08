@@ -273,17 +273,14 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(page.querySelector('[role="status"]')?.textContent).toContain('知识库服务未接通')
   })
 
-  it('keeps the sites page on two tabs and the named not-wired reason on both, never an empty list (sites.empty / sites.shared.empty)', async () => {
+  it('keeps the sites page on one view and the named not-wired reason, never an empty list (sites.empty)', async () => {
     const container = await mount(async () => snapshot())
     await click(control(container, '站点'))
     const page = section(container, '站点')
-    const tabs = page.querySelector('[role="tablist"][aria-label="站点视图"]')
-    expect(tabs?.querySelectorAll('[role="tab"]')).toHaveLength(2)
-    expect(tabs?.querySelector('[role="tab"][aria-label="我的站点"]')?.getAttribute('aria-selected')).toBe('true')
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('站点服务未接通（sites-store-unavailable）')
-    expect(page.textContent).not.toContain('还没有站点')
-    await click(control(page, '共享给我的'))
-    expect(page.querySelector('[role="tab"][aria-label="共享给我的"]')?.getAttribute('aria-selected')).toBe('true')
+    // Q3-08: the shared tab and the add-site entry are gone; only the local view remains.
+    expect(page.querySelector('[role="tab"][aria-label="共享给我的"]')).toBeNull()
+    expect(page.querySelector('button[aria-label="添加站点"]')).toBeNull()
+    expect(page.textContent).not.toContain('共享给我的')
     expect(page.querySelector('[role="status"]')?.textContent).toContain('站点服务未接通（sites-store-unavailable）')
     expect(page.textContent).not.toContain('还没有站点')
   })
@@ -575,11 +572,12 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     })
     cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
 
-    // 1. QDR.P14.terminal.entry + QDR.P14.sidepanel.entry + QDR.O01.context.menu.open
-    const termBtn = control(container, '终端')
-    expect(termBtn.getAttribute('data-terminal-state')).toBe('read')
-    await click(termBtn)
-    expect(container.textContent).toContain('当前会话已记录 1 个只读终端输出')
+    // 1. Q3-03 removed the top-bar terminal entry; the session-area integrated terminal stays.
+    // QDR.P14.terminal.entry + QDR.P14.sidepanel.entry + QDR.O01.context.menu.open
+    expect(container.querySelector('button[aria-label="终端"]')).toBeNull()
+    const terminal = section(container, '集成终端')
+    expect(terminal.querySelector<HTMLDetailsElement>('details.session-drawer')?.open).toBe(true)
+    expect(terminal.textContent).toContain('build · shell')
     const sideBtn = control(container, '侧面板')
     expect(sideBtn.getAttribute('aria-pressed')).toBe('true')
     await click(sideBtn)
@@ -588,19 +586,15 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     expect(container.querySelector('[role="menu"][aria-label="上下文类型"]')).not.toBeNull()
     await click(control(container, '添加上下文'))
 
-    // 2. QDR.OBS03.sites.entry / empty / shared.empty / loading
+    // 2. QDR.OBS03.sites.entry / empty: the template catalogue stays, the shared tab and the
+    // add-site entry are removed (Q3-08), and no loading placeholder pretends a reload.
     await click(control(container, '站点'))
     const sitesPage = section(container, '站点')
     expect(sitesPage.textContent).toContain('起步模板目录已读取（1 项）')
-    await click(control(sitesPage, '共享给我的'))
-    expect(sitesPage.querySelector('[role="tab"][aria-label="共享给我的"]')?.getAttribute('aria-selected')).toBe('true')
-    await act(async () => {
-      control(sitesPage, '我的站点').click()
-    })
-    expect(sitesPage.getAttribute('data-sites-loading')).toBe('true')
-    expect(sitesPage.querySelector('.sites-loading')?.textContent).toContain('正在加载我的站点…')
-    await act(async () => { await new Promise((resolve) => setTimeout(resolve, 220)) })
-    expect(sitesPage.getAttribute('data-sites-loading')).toBe('false')
+    expect(sitesPage.querySelector('[role="tab"][aria-label="共享给我的"]')).toBeNull()
+    expect(sitesPage.querySelector('[role="tab"][aria-label="我的站点"]')).toBeNull()
+    expect(sitesPage.querySelector('button[aria-label="添加站点"]')).toBeNull()
+    expect(sitesPage.querySelector('.sites-loading')).toBeNull()
 
     // 3. QDR.P03.list.empty / create.empty
     await click(control(container, '自动化'))

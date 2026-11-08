@@ -2,15 +2,17 @@
  *
  * Same serialized discipline as the device-preferences controller: POST receipts never update
  * the UI — every save, including a refusal or a timeout, finishes with a fresh GET and only
- * that read may publish. This controller reads the voice family's `correctionWords` (the only
- * value the voice pane consumes), reads the general family read-only, and saves one closed voice
- * patch through the family route. The general family has no save path.
+ * that read may publish. This controller reads both families and saves one closed patch per
+ * family through the same family route (voice: `correctionWords`; general: the nine boolean
+ * keys the general pane switches).
  */
 import {
+  parseGeneralSettingsPatch,
   parseVoiceSettingsPatch,
   readGeneralSettingsValues,
   readVoiceSettingsValues,
   type GeneralSettingsValues,
+  type SettingsFamily,
   type VoiceSettingsValues,
 } from '../../../appservice/contracts.js'
 import { SAGE_REQUEST_TIMEOUT_MS, SAGE_SETTINGS_PATH } from '../../contracts.js'
@@ -51,6 +53,9 @@ export interface SettingsController {
   readonly subscribe: (listener: (snapshot: SettingsControllerSnapshot) => void) => () => void
   readonly refresh: () => Promise<SettingsRead>
   readonly save: (patch: Partial<SettingsVoiceState>) => Promise<SettingsSaveResult>
+  /** Optional so display-only fakes written before the general save path keep their narrow seam;
+   *  the general pane only claims persistence when this method exists. */
+  readonly saveGeneral?: (patch: Partial<GeneralSettingsValues>) => Promise<SettingsSaveResult>
 }
 
 type SettingsFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -140,18 +145,17 @@ function normalizePatch(patch: Partial<SettingsVoiceState>): Partial<VoiceSettin
 }
 
 async function postSettingsPatch(
-  patch: Partial<SettingsVoiceState>,
+  family: SettingsFamily,
+  patch: Partial<VoiceSettingsValues> | Partial<GeneralSettingsValues>,
   fetcher: SettingsFetch,
   createSignal: () => AbortSignal,
 ): Promise<boolean> {
-  const normalized = normalizePatch(patch)
-  if (normalized === null) return false
   try {
     const response = await fetcher(SAGE_SETTINGS_PATH, {
       method: 'POST',
       cache: 'no-store',
       headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ family: 'voice', patch: normalized }),
+      body: JSON.stringify({ family, patch }),
       signal: createSignal(),
     })
     if (!response.ok) return false
@@ -203,7 +207,10 @@ export function createSettingsController(options: {
       if (saveInFlight !== null) return saveInFlight
       const operation = enqueue(async (): Promise<SettingsSaveResult> => {
         publish({ ...current, saving: true, lastSave: 'idle' })
-        const confirmed = await postSettingsPatch(patch, fetcher, createSignal)
+        const normalized = normalizePatch(patch)
+        const confirmed = normalized === null
+          ? false
+          : await postSettingsPatch('voice', normalized, fetcher, createSignal)
         const read = await authoritativeRead()
         const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
         publish({ read, saving: false, lastSave: outcome })
@@ -216,5 +223,16 @@ export function createSettingsController(options: {
       void operation.then(clear, clear)
       return operation
     },
+    saveGeneral: (patch) => enqueue(async (): Promise<SettingsSaveResult> => {
+      publish({ ...current, saving: true, lastSave: 'idle' })
+      const normalized = parseGeneralSettingsPatch(patch)
+      const confirmed = normalized === undefined
+        ? false
+        : await postSettingsPatch('general', normalized, fetcher, createSignal)
+      const read = await authoritativeRead()
+      const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
+      publish({ read, saving: false, lastSave: outcome })
+      return { outcome, read }
+    }),
   }
 }

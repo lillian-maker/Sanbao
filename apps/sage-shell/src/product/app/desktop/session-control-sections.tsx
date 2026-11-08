@@ -57,12 +57,8 @@ export function ApprovalsSection({ approvals, onAnswer, onWithdraw }: {
       <div className="approval-actions">
         {onAnswer !== undefined
           ? <>
-            {/* Frame 12 puts a split-arrow beside the primary button to choose a grant scope. The
-                approval contract only carries `allowed-once` / `rejected`, so the scope picker is
-                named as missing rather than rendered as an arrow that opens nothing. */}
             <button type="button" className="primary-button" aria-label={`允许一次 ${card.toolName}`}
               onClick={() => run(() => onAnswer(card.requestId, 'allowed-once'), '已提交并等待服务记录。')}>允许一次</button>
-            <span className="approval-scope-note" role="status" title="授权作用域尚未接通">范围</span>
             <button type="button" className="text-button danger-button" aria-label={`拒绝 ${card.toolName}`}
               onClick={() => run(() => onAnswer(card.requestId, 'rejected'), '已提交并等待服务记录。')}>拒绝</button>
           </>

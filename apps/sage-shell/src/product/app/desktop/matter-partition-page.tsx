@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { DesktopMatterList, DesktopMatterListItem } from './client.js'
 import type { Page } from './desktop-home-content.js'
 import { Icon } from './icons.js'
+import { formatRelativeTime } from './relative-time.js'
 
 /** 收件 / 进行中 / 成果 三页的单一实现家（ADR-0438 D1）。
  *
@@ -41,10 +42,10 @@ const TRIGGER_TONE: Record<string, string> = {
   'pending-inputs': 'settings-models-status-warn',
 }
 
-// Frame 47-49: 收件 narrows the action partition. `@ 与指派` has no projection field yet, so its
-// selection stays an honest unread state instead of rendering a fabricated empty list.
-type InboxFilter = '全部' | '需要我决定' | '@ 与指派'
-const INBOX_FILTERS: readonly InboxFilter[] = ['全部', '需要我决定', '@ 与指派']
+// Frame 47-49: 收件 narrows the action partition. `matterList` carries no assignee/mention field,
+// so an `@ 与指派` tab would be a fabricated filter; only the two real selections are offered.
+type InboxFilter = '全部' | '需要我决定'
+const INBOX_FILTERS: readonly InboxFilter[] = ['全部', '需要我决定']
 
 const VIEWS = ['列表', '看板'] as const
 type PartitionView = (typeof VIEWS)[number]
@@ -58,28 +59,9 @@ export type MatterPartitionPageProps = {
   readonly onOpenMatter?: (matterRef: string) => void
 }
 
-/** 相对时间只在能解析 `updatedAt` 时给出；解析失败就不显示，不再编一个「刚刚」。 */
-function formatUpdatedAt(value: string): string | null {
-  const at = new Date(value)
-  if (Number.isNaN(at.getTime())) return null
-  const elapsed = Date.now() - at.getTime()
-  if (elapsed < 60_000) return '刚刚更新'
-  const minutes = Math.floor(elapsed / 60_000)
-  if (minutes < 60) return `${String(minutes)} 分钟前更新`
-  const hours = Math.floor(minutes / 60)
-  if (hours < 24) return `${String(hours)} 小时前更新`
-  const days = Math.floor(hours / 24)
-  if (days < 7) return `${String(days)} 天前更新`
-  return `${String(at.getFullYear())}-${String(at.getMonth() + 1).padStart(2, '0')}-${String(at.getDate()).padStart(2, '0')} 更新`
-}
-
 function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly onOpen?: () => void }): ReactNode {
   const openable = onOpen !== undefined && item.matterRef !== null && item.lifecycle === 'active'
-  const updated = formatUpdatedAt(item.updatedAt)
-  const meta = [
-    updated,
-    item.acceptanceCandidateCount > 0 ? `候选成果 ${String(item.acceptanceCandidateCount)} 项` : null,
-  ].filter(part => part !== null).join(' · ')
+  const updated = formatRelativeTime(item.updatedAt)
   const body = <>
     <strong>{item.title}</strong>
     <span className="matter-partition-links">
@@ -91,7 +73,13 @@ function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly 
           : `${TRIGGER_LABEL[trigger.kind] ?? trigger.kind}×${String(trigger.count)}`}
       </span>)}
     </span>
-    {meta === null ? null : <small>{meta}</small>}
+    {updated === null && item.acceptanceCandidateCount === 0
+      ? null
+      : <small>
+        {updated === null ? null : <time dateTime={item.updatedAt} title={item.updatedAt}>{`更新于 ${updated}`}</time>}
+        {updated !== null && item.acceptanceCandidateCount > 0 ? ' · ' : null}
+        {item.acceptanceCandidateCount > 0 ? `候选成果 ${String(item.acceptanceCandidateCount)} 项` : null}
+      </small>}
   </>
   return <li className="matter-row partition-row" data-matter-partition={item.partition}>
     {openable
@@ -140,9 +128,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
     </header>
     {list === undefined || list.state === 'unavailable'
       ? <p className="workspace-note" role="status">{`事项名册读取不可用（原因码 ${list?.code ?? 'matter-list-unavailable'}）；不据此断言无事项。`}</p>
-      : page === 'action' && filter === '@ 与指派'
-        ? <p className="workspace-note" role="status">指派与提及读数未接通；不据此断言没有此类事项。</p>
-        : items.length === 0
+      : items.length === 0
           ? <div className="sg-empty" role="status">
             <Icon name="grid" size={32} />
             <h3>{filtered ? '当前筛选下没有事项。' : copy.empty}</h3>

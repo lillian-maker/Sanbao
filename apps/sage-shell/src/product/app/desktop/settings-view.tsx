@@ -16,6 +16,7 @@ import {
   type DevicePreferencesControllerSnapshot,
 } from './device-preferences.js'
 import type { SettingsController } from './settings-controller.js'
+import type { GeneralSettingsValues } from '../../../appservice/contracts.js'
 import type { InstanceCredentialController } from './instance-credential.js'
 import type { ModelRoutesController } from './model-routes.js'
 import {
@@ -245,7 +246,7 @@ function AppearancePane({ controller: suppliedController, leaves }: {
   </section>
 }
 
-const GENERAL_ROW_KEY_MAP: Readonly<Record<string, keyof import('../../../appservice/contracts.js').GeneralSettingsValues>> = {
+const GENERAL_ROW_KEY_MAP: Readonly<Record<string, keyof GeneralSettingsValues>> = {
   '问答面板静默跳过': 'qaAutoSkip',
   '提示建议': 'promptSuggestions',
   '新消息保持在阅读起点': 'keepReadingAnchor',
@@ -292,6 +293,7 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavi
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
   const [routeGeneral, setRouteGeneral] = useState<Partial<Record<string, boolean | null>>>({})
   const [localToggles, setLocalToggles] = useState<Record<string, boolean>>(() => readLocalJsonMap<boolean>('observed'))
+  const [rowSaves, setRowSaves] = useState<Record<string, 'saving' | 'saved' | 'failed'>>({})
   useEffect(() => {
     if (settings === undefined) return
     const unsubscribe = settings.subscribe((snapshot) => {
@@ -313,6 +315,27 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavi
       return next
     })
   }
+  /** R2: the row persists through the general family. The save's own authoritative GET (inside
+   *  `saveGeneral`) republishes the store, so no second refresh is sent here. The session bag
+   *  keeps its in-window feedback, but only this result may claim 已保存到本机. */
+  const saveGeneralRow = (rowId: string, label: string, next: boolean): void => {
+    const key = GENERAL_ROW_KEY_MAP[label]
+    const saveGeneral = settings?.saveGeneral
+    if (key === undefined || saveGeneral === undefined) return
+    setRowSaves(prev => ({ ...prev, [rowId]: 'saving' }))
+    void saveGeneral({ [key]: next }).then((result) => {
+      setRowSaves(prev => ({ ...prev, [rowId]: result.outcome === 'saved' ? 'saved' : 'failed' }))
+    })
+  }
+  const generalBadge = (rowId: string, label: string, enabled: boolean): string => {
+    const phase = rowSaves[rowId]
+    if (phase === 'saving') return '正在保存…'
+    if (phase === 'failed') return '保存未完成'
+    const key = GENERAL_ROW_KEY_MAP[label]
+    const persisted = phase === 'saved' || (key !== undefined && typeof routeGeneral[key] === 'boolean')
+    const value = enabled ? '已启用' : '已关闭'
+    return persisted ? `${value} · 已保存到本机` : value
+  }
   const hasWiredToggles = heading === '常规'
   const copy = settings === undefined
     ? note
@@ -323,8 +346,6 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavi
           ? '设置项与说明来自产品观察记录。本机设置已读取，可在下方直接切换本设备开关。'
           : '设置项与说明来自产品观察记录。本机设置已读取；本页观察项尚未接线，仅展示结构。')
         : '设置项与说明来自产品观察记录。本机设置读取不可用（若本地配置损坏已自动备份至 .corrupt-*）。'
-  void routeGeneral
-  void GENERAL_ROW_KEY_MAP
   return <section className="settings-observed" aria-label={heading}>
     <header>
       <h2>{heading}</h2>
@@ -369,7 +390,10 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavi
                 className={`switch-pill${enabled ? ' active' : ''}`}
                 aria-label={`切换 ${group.group} ${row.label}`}
                 aria-checked={enabled}
-                onClick={() => toggleRow(rowId, enabled)} />
+                onClick={() => {
+                  toggleRow(rowId, enabled)
+                  saveGeneralRow(rowId, row.label, !enabled)
+                }} />
               : null}
             <span className="settings-observed-state">
               {settings === undefined
@@ -377,7 +401,7 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavi
                 : (isJumpExtension || isJumpArchive) && onNavigatePage !== undefined
                   ? '已接通'
                   : isWiredToggle
-                    ? (enabled ? '已启用 · 本机保存' : '已关闭 · 本机保存')
+                    ? generalBadge(rowId, row.label, enabled)
                     : '未接线'}
             </span>
           </li>

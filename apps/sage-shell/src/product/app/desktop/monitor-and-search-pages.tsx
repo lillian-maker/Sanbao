@@ -7,6 +7,7 @@ import { BUILTIN_MCP_TOOL_SCHEMAS } from './overseas-commerce-engine.js'
 import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { acceptDesktopPlan, createDesktopPlan, executeDesktopPlanStep, prepareDesktopPlanStep, type DesktopPlanStepCard, type DesktopPlanStepOutcome } from './plans.js'
 import { readDesktopRunLog, type DesktopRunLogOutcome } from './run-log.js'
+import { formatRelativeTime } from './relative-time.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
 import type { DesktopReadState } from './session-controller.js'
 import { TurnProcessFooter } from './session-view.js'
@@ -516,9 +517,11 @@ export function MonitorPage({ state, session, artifacts, plans, navigate, onPlan
     ? '步骤：不可读（' + (monitor?.steps.reason ?? 'monitor-not-read') + '）'
     : monitor.steps.state === 'running' ? '步骤：执行中' : '步骤：空闲'
   const turnProcess = session?.turnProcess
-  const updated = turnProcess !== undefined && turnProcess.endedAt !== null
-    ? new Date(turnProcess.endedAt).toLocaleString('zh-CN', { hour12: false })
-    : null
+  const endedAt = turnProcess?.endedAt ?? null
+  const endedAtIso = endedAt === null ? null : new Date(endedAt).toISOString()
+  const updated = endedAtIso === null ? null : formatRelativeTime(endedAtIso)
+  const lastStepRun = plans?.lastStepRun ?? null
+  const lastStepRunAt = lastStepRun === null ? null : formatRelativeTime(lastStepRun.at)
   // The roster's copy speaks about accepted plans — drafts are counted, never readiness-judged.
   const acceptedPlans = plans !== undefined && plans !== null ? plans.plans.filter((plan) => plan.state === 'accepted') : []
   const draftPlans = plans !== undefined && plans !== null ? plans.plans.length - acceptedPlans.length : 0
@@ -553,10 +556,11 @@ export function MonitorPage({ state, session, artifacts, plans, navigate, onPlan
         {plans.state === 'read' && draftPlans > 0
           ? <p className="monitor-empty">另有 {draftPlans} 个未接受草稿计划（不判读步骤）。</p>
           : null}
-        {plans.lastStepRun !== undefined && plans.lastStepRun !== null
+        {lastStepRun !== null
           ? <p className="control-note" role="status">
-            最近步骤执行：{plans.lastStepRun.planId} 步骤 {String(plans.lastStepRun.stepNo)} · 状态 {plans.lastStepRun.state}
-            {plans.lastStepRun.code !== null ? `（${plans.lastStepRun.code}）` : ''} · {plans.lastStepRun.at}
+            最近步骤执行：{lastStepRun.planId} 步骤 {String(lastStepRun.stepNo)} · 状态 {lastStepRun.state}
+            {lastStepRun.code !== null ? `（${lastStepRun.code}）` : ''}
+            {lastStepRunAt === null ? null : <> · <time dateTime={lastStepRun.at} title={lastStepRun.at}>{lastStepRunAt}</time></>}
           </p>
           : null}
       </section>
@@ -566,7 +570,9 @@ export function MonitorPage({ state, session, artifacts, plans, navigate, onPlan
       : <article className="review-card" aria-label="本轮回顾">
         <header className="review-card-header">
           <h2>本轮回顾</h2>
-          <span className="review-updated">{updated === null ? '更新时间未知' : `更新于 ${updated}`}</span>
+          <span className="review-updated">{updated === null || endedAtIso === null
+            ? '更新时间未知'
+            : <>更新于 <time dateTime={endedAtIso} title={endedAtIso}>{updated}</time></>}</span>
         </header>
         <TurnProcessFooter lastTurnEnd={session.lastTurnEnd} turnProcess={turnProcess ?? { durationMs: null, endedAt: null, iterations: null, fileWrites: [] }} />
         <div className="review-outputs">

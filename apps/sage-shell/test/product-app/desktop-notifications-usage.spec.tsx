@@ -5,6 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import { formatRelativeTime } from '../../src/product/app/desktop/relative-time.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 /** B2 (ADR-0438): the notification centre and the usage page.
@@ -67,6 +68,26 @@ const LIST = {
 }
 const withState = (patch: Record<string, unknown>) => () => classifyDesktopState({ ...desktopSessionPayload(), matter: null, ...patch })
 
+describe('relative time (Q3-17)', () => {
+  const now = Date.parse('2026-11-08T12:00:00Z')
+
+  it('names the four bands and nothing else', () => {
+    expect(formatRelativeTime('2026-11-08T11:59:30Z', now)).toBe('刚刚')
+    expect(formatRelativeTime('2026-11-08T11:59:00Z', now)).toBe('1 分钟前')
+    expect(formatRelativeTime('2026-11-08T11:01:00Z', now)).toBe('59 分钟前')
+    expect(formatRelativeTime('2026-11-08T11:00:00Z', now)).toBe('1 小时前')
+    expect(formatRelativeTime('2026-11-07T12:00:01Z', now)).toBe('23 小时前')
+  })
+
+  it('drops to a bare calendar date past a day — no 天前, no time of day', () => {
+    expect(formatRelativeTime('2026-11-01T12:00:00Z', now)).toMatch(/^\d{4}-\d{2}-\d{2}$/u)
+  })
+
+  it('returns null for an unparseable stamp instead of inventing 刚刚', () => {
+    expect(formatRelativeTime('not-a-stamp', now)).toBeNull()
+  })
+})
+
 describe('notification centre (frame 61)', () => {
   it('is reachable from the shell bell on every page, not from the sidebar', async () => {
     const container = await mount(withState({ matterList: LIST }))
@@ -83,6 +104,11 @@ describe('notification centre (frame 61)', () => {
     expect(text).toContain('待我处理')
     expect(text).toContain('尝试失败')
     expect(text).toContain('候选成果 2 项')
+    // The raw ISO lives only in `title`; the visible text is the relative form.
+    const stamp = section(container, '通知中心')?.querySelector('time')
+    expect(stamp?.getAttribute('title')).toBe('2026-11-06T00:00:00Z')
+    expect(stamp?.textContent).not.toContain('2026-11-06T00:00:00Z')
+    expect(stamp?.textContent).toContain('更新于')
     // No fabricated unread count and no fabricated push state.
     expect(text).toContain('未读标记与系统推送尚未接通')
     expect(text).not.toContain('全部已读')

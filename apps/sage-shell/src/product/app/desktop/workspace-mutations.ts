@@ -1,5 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import type { WorkspaceMutationRequest } from '../../../appservice/contracts.js'
+import type { WorkspaceMeta, WorkspaceMutationRequest } from '../../../appservice/contracts.js'
 
 /**
  * Ticket 012 (write half): the desktop client for `POST /.sage/workspace/mutate` — rename,
@@ -75,6 +75,9 @@ export type DesktopWorkspaceMutationSettled =
   | { readonly kind: 'rename'; readonly workspaceId: string; readonly title: string }
   | { readonly kind: 'delete'; readonly workspaceId: string }
   | { readonly kind: 'reorder'; readonly order: readonly string[] }
+  /** R3: the saved display metadata for this workspace. The title is not a member — it rides
+   *  `rename`, so the registry keeps the only copy. */
+  | { readonly kind: 'meta'; readonly workspaceId: string; readonly meta: WorkspaceMeta }
 
 /**
  * `code` on `unknown` is the service code that could not be trusted as a determinate refusal
@@ -121,6 +124,18 @@ function isValidRequest(request: WorkspaceMutationRequest): boolean {
       && (request.beforeWorkspaceId === null || isWorkspaceRef(request.beforeWorkspaceId))
       && request.beforeWorkspaceId !== request.workspaceId
   }
+  if (request.kind === 'meta') {
+    if (keys.length !== 3 || !isWorkspaceRef(request.workspaceId)) return false
+    const meta = request.meta
+    if (meta === null || typeof meta !== 'object' || Array.isArray(meta)) return false
+    const fields = Object.keys(meta)
+    if (fields.length === 0) return false
+    if (fields.some((key) => key !== 'icon' && key !== 'color' && key !== 'description')) return false
+    return fields.every((key) => {
+      const value = (meta as Record<string, unknown>)[key]
+      return typeof value === 'string' && value !== '' && value.trim() === value && value.length <= (key === 'description' ? 500 : 40)
+    })
+  }
   return false
 }
 
@@ -130,6 +145,7 @@ function canonicalBody(request: WorkspaceMutationRequest): Record<string, unknow
     return { kind: 'rename', workspaceId: request.workspaceId, title: request.title }
   }
   if (request.kind === 'delete') return { kind: 'delete', workspaceId: request.workspaceId }
+  if (request.kind === 'meta') return { kind: 'meta', workspaceId: request.workspaceId, meta: request.meta }
   return { kind: 'reorder', workspaceId: request.workspaceId, beforeWorkspaceId: request.beforeWorkspaceId }
 }
 
@@ -149,6 +165,19 @@ function parseSettled(
   if (value.kind === 'delete') {
     if (request.kind !== 'delete' || value.workspaceId !== request.workspaceId) return null
     return { kind: 'delete', workspaceId: request.workspaceId }
+  }
+  if (value.kind === 'meta') {
+    if (request.kind !== 'meta' || value.workspaceId !== request.workspaceId) return null
+    if (value.meta === null || typeof value.meta !== 'object' || Array.isArray(value.meta)) return null
+    const fields = value.meta as Record<string, unknown>
+    const meta: Record<string, string> = {}
+    for (const key of ['icon', 'color', 'description'] as const) {
+      const field = fields[key]
+      if (field === undefined) continue
+      if (typeof field !== 'string' || field === '') return null
+      meta[key] = field
+    }
+    return { kind: 'meta', workspaceId: request.workspaceId, meta: meta as WorkspaceMeta }
   }
   if (value.kind !== 'reorder' || request.kind !== 'reorder' || !Array.isArray(value.order)) return null
   const order: string[] = []

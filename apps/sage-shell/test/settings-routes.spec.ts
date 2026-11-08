@@ -191,12 +191,29 @@ describe('the voice family stores and reads back its 12 keys', () => {
     expect(response.status).toBe(400)
   })
 
-  // General is a read family with no write parser. If this ever returns 200 the write face has
-  // been opened without a decision, which is exactly what "read-only" rules out.
-  it('rejects a general write even though general is a read family', async () => {
+  // R2 (ADR-0442): the general family gained its closed write parser for the five rows the
+  // general pane switches. The voice section must survive the save, or a toggle write would
+  // silently reset every voice value.
+  it('round-trips a general write and leaves the voice section untouched', async () => {
     const providers = assembleSettingsProviders(await freshRoot())
-    const response = await post(providers, { family: 'general', patch: { promptSuggestions: true } })
-    expect(response.status).toBe(400)
+    expect((await post(providers, { family: 'voice', patch: VOICE_PATCH })).status).toBe(200)
+
+    const saved = await post(providers, { family: 'general', patch: { promptSuggestions: true, foldReplyProcess: false } })
+    expect(saved.status).toBe(200)
+    const receipt = await saved.json() as Record<string, unknown>
+    expect(receipt.state).toBe('saved')
+    expect(receipt.family).toBe('general')
+
+    const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(body.families?.general).toMatchObject({ promptSuggestions: true, foldReplyProcess: false })
+    expect(body.families?.voice?.recordingMaxMinutes).toBe(30)
+  })
+
+  it('rejects a non-boolean general value, an unknown general key and an empty patch', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    expect((await post(providers, { family: 'general', patch: { promptSuggestions: 'yes' } })).status).toBe(400)
+    expect((await post(providers, { family: 'general', patch: { sanbaoUnknownKey: true } })).status).toBe(400)
+    expect((await post(providers, { family: 'general', patch: {} })).status).toBe(400)
   })
 
   it('rejects an unknown key inside a known family', async () => {
@@ -293,7 +310,7 @@ describe('an unreadable settings document refuses every write (ADR-0392)', () =>
   })
 })
 
-describe('settings families — general is read-only and old files stay readable', () => {
+describe('settings families — general writes and old files stay readable', () => {
   it('reads general defaults from a settings file that only carries voice', async () => {
     const root = await freshRoot()
     seedSettingsDocument(root, {

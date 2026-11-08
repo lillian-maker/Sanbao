@@ -101,11 +101,11 @@ export function AutomationForm({ onClose, workspaces, onCreated, initialDraft }:
     {notice !== '' ? <p className="page-note" role="status">{notice}</p> : null}
     <footer className="mcp-form-footer">
       <button type="button" className="text-button" aria-label="取消" onClick={onClose}>取消</button>
-      <button type="button" className="send-button" aria-label="创建" disabled={!canCreate}
+      <button type="button" className="text-button" aria-label="存为本机草稿" disabled={!canCreate}
         onClick={() => {
           onCreated?.({ name: name.trim(), task: task.trim(), time, mode })
-          setNotice('创建尚未接通：自动化服务未建立；不会创建或安排任何任务（已登记为本机草稿）。')
-        }}>创建</button>
+          setNotice('已登记为本机草稿；自动化服务未建立，不会创建或安排任何任务。')
+        }}>存为本机草稿</button>
     </footer>
   </div>
 }

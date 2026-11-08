@@ -168,7 +168,8 @@ export interface DesktopArtifacts {
   readonly preview: DesktopArtifactPreview
 }
 
-/** T03: one workspace row as folded from the base's `workspace/follow` stream. */
+/** T03: one workspace row as folded from the base's `workspace/follow` stream. R3 adds the three
+ *  saved display facts; they are carried only when the main-owned meta store holds them. */
 export interface DesktopWorkspaceEntry {
   readonly workspaceId: string
   readonly path: string
@@ -176,6 +177,9 @@ export interface DesktopWorkspaceEntry {
   readonly sessionCount: number
   readonly createdAt: string
   readonly updatedAt: string
+  readonly icon?: string
+  readonly color?: string
+  readonly description?: string
 }
 
 export interface DesktopWorkspaceList {
@@ -226,6 +230,9 @@ export interface DesktopMatterListItem {
   readonly itemId: string
   readonly matterRef: string | null
   readonly title: string
+  /** R4: the linked workspace and its display title; null when the projection has none. */
+  readonly workspaceRef: string | null
+  readonly workspaceTitle: string | null
   readonly partition: 'action' | 'in-progress' | 'acceptance'
   readonly triggers: readonly DesktopMatterTrigger[]
   readonly acceptanceCandidateCount: number
@@ -334,10 +341,20 @@ const WORKSPACE_REASONS = new Set([
 function parseWorkspaceEntry(value: unknown): DesktopWorkspaceEntry | null {
   if (!isRecord(value)) return null
   const { workspaceId, path, title, sessionCount, createdAt, updatedAt } = value
+  const optional = (candidate: unknown): string | undefined =>
+    typeof candidate === 'string' && candidate !== '' ? candidate : undefined
+  const icon = optional(value.icon)
+  const color = optional(value.color)
+  const description = optional(value.description)
   return typeof workspaceId === 'string' && workspaceId.length > 0 && typeof path === 'string'
     && typeof title === 'string' && typeof createdAt === 'string' && typeof updatedAt === 'string'
     && safeCount(sessionCount)
-    ? { workspaceId, path, title, sessionCount, createdAt, updatedAt }
+    ? {
+      workspaceId, path, title, sessionCount, createdAt, updatedAt,
+      ...(icon === undefined ? {} : { icon }),
+      ...(color === undefined ? {} : { color }),
+      ...(description === undefined ? {} : { description }),
+    }
     : null
 }
 

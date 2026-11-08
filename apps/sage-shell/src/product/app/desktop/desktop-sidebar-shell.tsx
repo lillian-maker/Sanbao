@@ -76,8 +76,6 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
       <p className="usage-heading">资源包</p>
       <p className="usage-row">资源包读数未接通</p>
       <div className="usage-actions">
-        <button type="button" className="text-button" aria-label="刷新用量"
-          onClick={() => setNote('刷新尚未接通：不会请求任何用量服务。')}>刷新</button>
         <button type="button" className="text-button" aria-label="用量详情"
           disabled={onOpenUsage === undefined}
           onClick={() => { if (onOpenUsage === undefined) { setNote('用量页面尚未接通。'); return } setOpen(false); onOpenUsage() }}>详情</button>
@@ -250,7 +248,6 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
             <dt>构建</dt><dd>{diagnostics?.profileGeneration ?? '—'}</dd>
             <dt>发布日期</dt><dd>{diagnostics?.manifestSha256Short !== undefined && diagnostics.manifestSha256Short !== null ? `manifest:${diagnostics.manifestSha256Short}` : '—'}</dd>
           </dl>
-          <button type="button" className="sg-button" disabled title="版本信息待接入">检查更新</button>
           <div className="sg-divider" />
           <p>Copyright © 2026 Sage</p>
         </div>
@@ -303,13 +300,11 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
         <div className="sidebar-divider" />
         {row('进行中', 'progress', inProgressCount !== undefined && inProgressCount !== null && inProgressCount > 0 ? inProgressCount : null)}
         <div className="sidebar-label">工作区<span className="sidebar-label-actions">
-          <button type="button" className="sidebar-label-link" aria-label="全部任务" onClick={() => navigate('全部任务')}>全部任务</button>
-          <button type="button" className="icon-button" aria-label="新建工作区" onClick={() => navigate('工作区')}><Icon name="plus" /></button>
+          <button type="button" className="sidebar-label-link" aria-label="项目与 Issue" onClick={() => navigate('全部任务')}>项目与 Issue</button>
         </span></div>
         <button className="sidebar-row workspace-row" aria-label="工作区" title="工作区" onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={14} /></span><span>{workspaceTitle !== undefined ? workspaceTitle : '工作区待接入'}</span><Icon name="down" size={12} /></button>
       </div>
       <div className="sidebar-bottom">
-        {row('协作', 'team')}
         {row('站点', 'site')}
         {row('运行模式', 'activity')}
         <UsageEntry page={page} {...(monitor === undefined ? {} : { monitor })} {...(onOpenUsage === undefined ? {} : { onOpenUsage })} />

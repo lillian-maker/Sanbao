@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from 'react'
+import type { ReactNode } from 'react'
 import { EXPERT_REGISTRY, type ExpertRecord } from './expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from './experts.js'
 import { Icon, TreeStamp } from './icons.js'
@@ -27,7 +27,6 @@ export function HomeContent({ navigate, suggest, workspace, availableWorkspaces 
   readonly credentialStatus?: { readonly kind: 'configured'; readonly source: string | null; readonly writable: boolean } | { readonly kind: 'unconfigured' } | { readonly kind: 'unavailable' }
   readonly onConfigureModels?: () => void
 }): ReactNode {
-  const [tab, setTab] = useState<'会话' | 'Credits'>('会话')
   const featuredColleagues: readonly ExpertRecord[] = EXPERT_REGISTRY.experts.filter((e) => e.roleKind === 'AGT').slice(0, 3)
   return <div className="welcome-content" data-task-mode={taskMode}>
     <div className="welcome-heading">
@@ -53,11 +52,11 @@ export function HomeContent({ navigate, suggest, workspace, availableWorkspaces 
           : null}
       </div>
       : null}
-    <div className="workspace-summary" role="button" tabIndex={0} aria-label={workspace.bound ? '当前绑定的workspace' : '工作区状态未知'} onClick={() => navigate('工作区')} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); navigate('工作区') } }}>
+    <div className="workspace-summary" aria-label={workspace.bound ? '当前绑定的workspace' : '工作区状态未知'}>
       <span className="workspace-mark"><Icon name="folder" size={14} /></span>
       {workspace.bound
         ? <><div><strong>{workspace.title}</strong><span>{workspace.path}</span></div><small>已绑定</small></>
-        : <><div><strong>工作区待接入</strong><span>绑定状态未知</span></div><small>尚未读取</small></>}
+        : <><div><strong>工作区待接入</strong><span>绑定状态未知</span></div></>}
     </div>
     {availableWorkspaces.length > 0
       ? <div className="workspace-chips" aria-label="可用工作区">
@@ -74,15 +73,6 @@ export function HomeContent({ navigate, suggest, workspace, availableWorkspaces 
           onClick={() => onResumeMatter(item.matterRef)}><Icon name="chat" size={12} />继续：{item.title}</button>)}
       </div>
       : null}
-    <section className="activity-card" aria-label="活动概览">
-      <div className="activity-heading"><div className="activity-tabs" aria-label="活动类型">
-        {(['会话', 'Credits'] as const).map(label => <button key={label} className={tab === label ? 'active' : ''}
-          aria-pressed={tab === label} onClick={() => setTab(label)}>{label}</button>)}
-      </div></div>
-      {/* Keep the heatmap footprint, never synthesize contribution cells or zero counts. */}
-      <div className="activity-unavailable" role="status"><span>{tab}活动数据不可用</span><small>活动统计准备好后会自动显示</small></div>
-      <div className="activity-caption"><span>从一个想法，开始新的探索</span><span>数据接入后自动显示</span></div>
-    </section>
     <section className="welcome-suggestions" aria-label="试试这些">
       <h2 className="welcome-suggestions-title">试试这些</h2>
       <div className="suggestion-grid">

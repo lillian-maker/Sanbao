@@ -424,23 +424,10 @@ export function DesktopPage({
         <div className="shell-topline">
           <button type="button" className="icon-button" aria-label="通知中心"
             aria-current={page === '通知中心' ? 'page' : undefined}
-            onClick={() => navigate('通知中心')}><Icon name="info" size={16} /></button>
+            onClick={() => navigate('通知中心')}><Icon name="bell" size={16} /></button>
         </div>
         {taskSurface ? <div className="home-top"><span />
           <div className="home-top-actions">
-            <button type="button" className="text-button" aria-label="终端"
-              data-terminal-state={session?.terminal?.state ?? 'unverified'}
-              onClick={() => {
-                const termSection = typeof document !== 'undefined' ? document.querySelector<HTMLElement>('[aria-label="集成终端"]') : null
-                const details = termSection?.querySelector<HTMLDetailsElement>('details.session-drawer') ?? null
-                if (details !== null) details.open = true
-                if (typeof termSection?.scrollIntoView === 'function') termSection.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
-                setNotice(session?.terminal?.state === 'read'
-                  ? `工作台独立终端面板尚未接通；已展开集成终端区（当前会话已记录 ${String(session.terminal.terminals.length)} 个只读终端输出）。`
-                  : '工作台独立终端面板尚未接通；会话内只读终端输出见当前会话的集成终端区。')
-              }}>
-              <Icon name="monitor" size={14} />终端
-            </button>
             <button className="text-button" onClick={() => navigate('移动端')}><Icon name="monitor" size={15} />下载移动端 <Icon name="chevron" size={12} /></button>
           </div>
         </div> : null}
@@ -647,8 +634,9 @@ export function DesktopPage({
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
                 : {})}
               {...(state.kind === 'read' && state.playbooks?.state === 'read' ? { playbooks: state.playbooks.playbooks } : {})}
-              onRunPlaybook={async (playbookRef: string) => {
-                // Frame 59: one run, recorded. `started` means the run exists, not that it finished.
+              {...(availableWorkspaces.length === 0 ? {} : { onRunPlaybook: async (playbookRef: string) => {
+                // R1: a run needs a workspace. Frame 59: one run, recorded — `started` means the
+                // run exists, not that it finished.
                 const response = await fetch('/.sage/playbook', {
                   method: 'POST',
                   headers: { 'content-type': 'application/json' },
@@ -659,7 +647,7 @@ export function DesktopPage({
                 if (outcome?.state !== 'started') return outcome?.code ?? 'playbook-not-started'
                 refreshNow()
                 return null
-              }} />
+              } })} />
           : page === '移动端'
             ? <MobilePage onBack={() => navigate('新任务')} />
           : page === '运行模式'

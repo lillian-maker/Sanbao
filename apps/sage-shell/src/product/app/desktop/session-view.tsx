@@ -640,7 +640,6 @@ export function DesktopSessionView({
                           onClick={() => setReplyMenuOpen((value) => !value)}>⋯</button>
                         {replyMenuOpen
                           ? <div className="small-menu reply-more-menu" role="menu" aria-label="更多回复操作菜单">
-                            <button type="button" role="menuitem" onClick={() => { setReplyMenuOpen(false); setReplyNote('回复操作 · 待采集') }}>回复操作 · 待采集</button>
                             <button type="button" role="menuitem" onClick={() => {
                               setReplyMenuOpen(false)
                               void submitDesktopFeedback({ text: `反馈回复：${message.text.slice(0, 120) || '空回复'}` }).then((outcome) => {
@@ -781,7 +780,6 @@ export function DesktopSessionView({
         ? <ArtifactRail
           title={title}
           {...(turnProcess === undefined ? {} : { turnProcess })}
-          {...(workspace === undefined ? {} : { workspace })}
           {...(artifacts === undefined ? {} : { artifacts })}
           {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })}
           {...(onArtifactRetry === undefined ? {} : { onArtifactRetry })}

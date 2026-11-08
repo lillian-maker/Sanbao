@@ -15,7 +15,7 @@ import {
   readVoiceSettingsValues,
   type SettingsFamilies,
   type SettingsStatus,
-  type VoiceSettingsValues,
+  type SettingsWriteRequest,
 } from '../appservice/contracts.js'
 
 import { createDeviceSealer } from './draft-store.js'
@@ -38,11 +38,6 @@ export interface SettingsStoreDeps {
   readonly file: string
   readonly now: () => string
   readonly randomKey: () => Buffer
-}
-
-export interface SettingsWriteRequest {
-  readonly family: 'voice'
-  readonly patch: Partial<VoiceSettingsValues>
 }
 
 export interface SettingsStore {
@@ -107,18 +102,24 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
       // D2: refuse over an unreadable record. Merging a patch into defaults and renaming that over
       // the file is silent destruction of everything the patch did not name.
       if (current.readState === 'unreadable') return undefined
-      const values = readVoiceSettingsValues({
-        ...current.families.voice,
-        ...request.patch,
-      })
+      // Each family merges only its own patch, and the other family is written back untouched:
+      // a general save must never erase the voice section, or the reverse (R2).
+      const families: SettingsFamilies = request.family === 'voice'
+        ? {
+          voice: readVoiceSettingsValues({ ...current.families.voice, ...request.patch }),
+          general: current.families.general,
+        }
+        : {
+          voice: current.families.voice,
+          general: readGeneralSettingsValues({ ...current.families.general, ...request.patch }),
+        }
       const savedAt = deps.now()
       const temporary = `${deps.file}.${randomUUID()}.tmp`
       try {
         mkdirSync(join(deps.file, '..'), { recursive: true, mode: 0o700 })
         writeFileSync(temporary, sealer.seal({
           schemaVersion: FILE_VERSION,
-          // A voice save must not erase a general section it did not write.
-          families: { voice: values, general: current.families.general },
+          families,
           savedAt,
         }), { mode: 0o600, flag: 'wx' })
         renameSync(temporary, deps.file)
@@ -127,7 +128,7 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
       } finally {
         try { rmSync(temporary, { force: true }) } catch { /* best-effort cleanup */ }
       }
-      return { families: { voice: values, general: current.families.general }, savedAt, readState: 'read', code: null }
+      return { families, savedAt, readState: 'read', code: null }
     },
   }
 }

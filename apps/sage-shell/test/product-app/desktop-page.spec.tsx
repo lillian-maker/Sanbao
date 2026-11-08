@@ -166,19 +166,7 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     expect(requests).not.toHaveBeenCalled()
   })
 
-  it('changes activity categories without inventing counts and keeps the draft', async () => {
-    const { container } = mount(async () => blocked)
-    await settle()
-    const input = write(container, '切换统计仍保留')
-    click(button(container, 'Credits'))
-    expect(node(container, '.activity-unavailable').textContent).toContain('Credits活动数据不可用')
-    expect(button(container, 'Credits').getAttribute('aria-pressed')).toBe('true')
-    expect(node(container, '.activity-card').textContent).not.toMatch(/\d+/)
-    expect(input.value).toBe('切换统计仍保留')
-    expect(requests).not.toHaveBeenCalled()
-  })
-
-  it('keeps the full sidebar, home, activity area and composer while the initial read is pending', async () => {
+  it('keeps the full sidebar, home area and composer while the initial read is pending', async () => {
     const pending = deferred<DesktopRead>()
     const { container } = mount(() => pending.promise)
     await settle()
@@ -191,7 +179,7 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     expect(container.querySelector('.welcome-heading h1')).toBeNull()
     expect(container.textContent).not.toContain('不止于编程')
     expect(container.textContent).not.toContain('你好，欢迎来到 Sage。')
-    expect(container.querySelector('.welcome-content .activity-card')).not.toBeNull()
+    expect(container.querySelector('.welcome-content .activity-card')).toBeNull()
     expect(container.querySelector('.home-composer .composer textarea')).not.toBeNull()
     expect(container.querySelector('.composer-toolbar .composer-tools')).not.toBeNull()
     expect(container.querySelector('.composer-context')).not.toBeNull()
@@ -222,7 +210,6 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     expect(node(container, '#desktop-read-status').textContent).toContain('projection-read-unavailable')
     expect(container.textContent).not.toMatch(/未登录|请先登录|模型已就绪|没有会话|已发送/)
     expect(input.value).toBe('不要丢失的草稿')
-    expect(node(container, '.activity-card').textContent).toContain('活动数据不可用')
   })
 
   it('names the recoverable action for projection-read-stale instead of only echoing the code', async () => {
@@ -267,7 +254,6 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     expect(container.querySelector('[data-desktop-read="read"]')).not.toBeNull()
     expect(node(container, '#desktop-read-status').textContent).toContain(`安全状态：${status}`)
     expect(container.textContent).not.toMatch(/发送成功|模型已就绪/)
-    expect(node(container, '.activity-card').textContent).toContain('活动数据不可用')
   })
 
   it('contains a rejected read without leaking its exception or erasing input', async () => {
@@ -417,7 +403,6 @@ describe('T01 desktop entry and token-only geometry', () => {
     expect(getComputedStyle(node(container, '.composer textarea')).height).toBe('64px')
     expect(getComputedStyle(node(container, '.composer-toolbar')).minHeight).toBe('37px')
     expect(getComputedStyle(node(container, '.composer-context')).display).toBe('flex')
-    expect(getComputedStyle(node(container, '.activity-unavailable')).minHeight).toBe('84px')
     expect(SAGE_DESKTOP_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|--[\w-]+\s*:|var\([^)]*,/i)
     const names = ['canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble', 'highlight', 'ink', 'muted', 'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary', 'brand-border', 'brand', 'focus', 'success', 'warning', 'danger', 'action', 'action-hover', 'action-pressed', 'action-text', 'brand-action', 'brand-action-hover', 'tag-text', 'disabled', 'disabled-text', 'accent', 'radius', 'shadow', 'spacing', 'motion', 'density-nav-item-padding', 'density-main-padding', 'density-card-padding', 'density-row-gap', 'density-control-min-height']
     const tokens = Array.from(SAGE_DESKTOP_CSS.matchAll(/var\(--([\w-]+)\)/g), match => match[1])
@@ -843,8 +828,7 @@ describe('T03 workspace page consumes the real projection', () => {
     const container = await openWorkspacePage(async () => readWith({ workspaces: list({ order: ['w2', 'ghost', 'w1'] }) }))
     const rows = Array.from(container.querySelectorAll('.workspace-entry'))
     expect(rows.map(row => row.querySelector('strong')?.textContent)).toEqual(['二号工作区', '一号工作区'])
-    expect(container.textContent).toContain('/controlled/w2')
-    expect(container.textContent).toContain('/controlled/w1')
+    expect(rows.map(row => row.querySelector('strong')?.getAttribute('title'))).toEqual(['/controlled/w2', '/controlled/w1'])
     expect(container.textContent).toContain('会话数 2')
     expect(container.textContent).toContain('会话数 0')
     expect(container.textContent).not.toContain('ghost')
@@ -916,7 +900,7 @@ describe('T03 home workspace summary consumes the real binding', () => {
     const card = node(container, '.workspace-summary')
     expect(card.textContent).toContain('工作区待接入')
     expect(card.textContent).toContain('绑定状态未知')
-    expect(card.textContent).toContain('尚未读取')
+    expect(card.textContent).not.toContain('尚未读取')
     expect(card.textContent).not.toContain('一号工作区')
   })
 
@@ -1101,6 +1085,10 @@ describe('P7-O2 composer send readiness', () => {
     expect(noSessionSend.disabled).toBe(true)
     expect(noSessionSend.getAttribute('data-send-readiness')).toBe('先接入工作区并创建事项')
     expect(noSessionContainer.querySelector('.home-composer')?.getAttribute('data-send-readiness')).toBe('先接入工作区并创建事项')
+    // Q3-24: the reason lives once, in the composer's own status line — not in the home card.
+    const reason = node(noSessionContainer, '.home-composer > p[role="status"]')
+    expect(reason.textContent).toContain('工作区未接入')
+    expect(node(noSessionContainer, '.workspace-summary').textContent).not.toContain('尚未读取')
   })
 
   it('renders the structured AutomationPage, MobilePage, UsageEntry dialog, and hides Composer on non-task surfaces (MECE P1)', async () => {
@@ -1115,11 +1103,8 @@ describe('P7-O2 composer send readiness', () => {
     // Sub-row: the resource-pack group is named as unread too, not silently omitted.
     expect(usageDialog.textContent).toContain('资源包')
     expect(usageDialog.textContent).toContain('资源包读数未接通')
-    // The two actions exist and each answers locally — no service is asked.
+    // 详情 is the only action; it navigates and asks no service.
     const beforeActions = requests.mock.calls.length
-    click(button(usageDialog, '刷新用量'))
-    expect(usageDialog.textContent).toContain('刷新尚未接通：不会请求任何用量服务。')
-    expect(requests.mock.calls.length).toBe(beforeActions)
     // aria-expanded tracks the open state, and Escape restores focus to the opener.
     const opener = button(container, '用量')
     expect(opener.getAttribute('aria-expanded')).toBe('true')
@@ -1149,10 +1134,6 @@ describe('P7-O2 composer send readiness', () => {
     const emptyCard = node(container, '.automation-page .outstanding-feature[role="status"]')
     expect(emptyCard.textContent).toBe('自动化尚未接通。暂时不能安排任务或启动定时运行。')
     expect(container.querySelector('.automation-page li')).toBeNull()
-    // The keep-awake switch is present, named, unchecked and disabled — it cannot pretend to work.
-    const keepAwake = node<HTMLButtonElement>(container, '[role="switch"][aria-label="保持设备唤醒"]')
-    expect(keepAwake.getAttribute('aria-checked')).toBe('false')
-    expect(keepAwake.disabled).toBe(true)
     // Filters default to 全部 and switch one at a time.
     const filters = node(container, '[role="group"][aria-label="自动化筛选"]')
     const filterButtons = [...filters.querySelectorAll<HTMLButtonElement>('button')]
@@ -1171,14 +1152,14 @@ describe('P7-O2 composer send readiness', () => {
 
     // QDR.P03.create.empty: the observed two-column default form. Every control the
     // observation recorded is present, the two defaults it recorded are the ones shown, and
-    // 创建 stays disabled until both required fields carry text.
+    // 存为本机草稿 stays disabled until both required fields carry text.
     click(button(container, '新建自动化'))
     const form = node(container, '[role="dialog"][aria-label="新建自动化"]')
     for (const label of ['自动化名称', '任务内容', '上下文', '工作区', '模型', '每天', '时区']) {
       expect(form.querySelector(`[aria-label="${label}"]`), label).not.toBeNull()
     }
     expect(form.querySelector<HTMLInputElement>('[aria-label="每天"]')!.value).toBe('09:00')
-    expect(node<HTMLButtonElement>(form, 'button[aria-label="创建"]').disabled).toBe(true)
+    expect(node<HTMLButtonElement>(form, 'button[aria-label="存为本机草稿"]').disabled).toBe(true)
     // 执行授权 defaults on; 到期日 is off (the observation recorded it closed).
     expect(node<HTMLInputElement>(form, 'input[aria-label="执行授权"]').checked).toBe(true)
     expect(node<HTMLInputElement>(form, 'input[aria-label="到期日"]').checked).toBe(false)
@@ -1187,12 +1168,12 @@ describe('P7-O2 composer send readiness', () => {
     const modes = [...form.querySelectorAll<HTMLButtonElement>('[aria-label="任务模式"] button')]
     expect(modes.map((item) => [item.textContent, item.getAttribute('aria-pressed')]))
       .toEqual([['编程', 'true'], ['通用', 'false']])
-    // Filling both required fields enables 创建; pressing it answers the honest refusal.
+    // Filling both required fields enables 存为本机草稿; pressing it answers the honest refusal.
     writeInto(form, '自动化名称', '每日依赖检查')
     writeInto(form, '任务内容', '检查依赖并报告')
-    expect(node<HTMLButtonElement>(form, 'button[aria-label="创建"]').disabled).toBe(false)
-    click(button(form, '创建'))
-    expect(form.textContent).toContain('创建尚未接通')
+    expect(node<HTMLButtonElement>(form, 'button[aria-label="存为本机草稿"]').disabled).toBe(false)
+    click(button(form, '存为本机草稿'))
+    expect(form.textContent).toContain('已登记为本机草稿')
     // 取消 closes without creating anything.
     click(button(form, '取消'))
     expect(container.querySelector('[role="dialog"][aria-label="新建自动化"]')).toBeNull()
@@ -1597,5 +1578,44 @@ describe('P1-T21 MatterSection keeps a stable hook order across read-state chang
     expect(container.querySelector('.matter-section')).toBeNull()
     act(() => { root.render(createElement(MatterSection, { state: readState })) })
     expect(container.querySelector('.matter-section')).not.toBeNull()
+  })
+})
+
+describe('R1 Playbook run enablement follows the workspace read', () => {
+  const workspaceEntry = { workspaceId: 'w1', path: '/controlled/w1', title: '一号工作区', sessionCount: 1, createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-02T00:00:00Z' }
+  const withWorkspaces = (entries: DesktopWorkspaceList['entries']): DesktopRead => ({
+    ...ready,
+    workspaces: {
+      source: 'workspace-follow', state: 'read', reason: null,
+      entries, order: entries.map(entry => entry.workspaceId), archivedSessions: 0, frames: 0, unapplied: 0,
+    },
+    playbooks: { state: 'read', playbooks: [{ playbookRef: 'pb-1', name: '巡检', steps: [] }] },
+  })
+  const pickPlaybook = (container: HTMLElement, playbookRef: string): void => {
+    const select = node<HTMLSelectElement>(container, 'select[aria-label="运行内容 Playbook"]')
+    Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')!.set!.call(select, playbookRef)
+    act(() => { select.dispatchEvent(new Event('change', { bubbles: true })) })
+  }
+
+  it('enables the run when a playbook and a workspace are both present, and posts one run', async () => {
+    const { container } = mount(async () => withWorkspaces([workspaceEntry]))
+    await settle()
+    click(button(container, '自动化'))
+    pickPlaybook(container, 'pb-1')
+    const run = button(container, '运行 Playbook')
+    expect(run.disabled).toBe(false)
+    requests.mockResolvedValueOnce(Response.json({ state: 'started' }))
+    click(run)
+    await settle()
+    expect(requests.mock.calls.at(-1)?.[0]).toBe('/.sage/playbook')
+    expect(container.textContent).toContain('已启动一次运行')
+  })
+
+  it('keeps the run disabled when no workspace is connected', async () => {
+    const { container } = mount(async () => withWorkspaces([]))
+    await settle()
+    click(button(container, '自动化'))
+    pickPlaybook(container, 'pb-1')
+    expect(button(container, '运行 Playbook').disabled).toBe(true)
   })
 })

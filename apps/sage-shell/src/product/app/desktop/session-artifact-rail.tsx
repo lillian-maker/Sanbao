@@ -129,23 +129,21 @@ function bytesLabel(bytes: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-/** Frame 13: the rail has four named sections; the bar never grows past six tabs. */
+/** Q3-25: the rail keeps two named sections — task thread and artifacts. */
 const RAIL_TABS = [
   { id: 'thread', label: '任务脉络' },
-  { id: 'environment', label: '环境信息' },
   { id: 'artifacts', label: '产出' },
-  { id: 'sources', label: '来源' },
 ] as const
 
+/** Frame 13: the tab bar never grows past six tabs. */
 export const ARTIFACT_RAIL_TAB_LIMIT = 6
 
 type RailTabId = (typeof RAIL_TABS)[number]['id']
 
-/** ADR-0300 + WP-3e: the four-section right rail — task thread, environment facts, artifacts, and sources. */
-export function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
+/** ADR-0300 + WP-3e: the two-section right rail — task thread and artifacts. */
+export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
   readonly title: string
   readonly turnProcess?: DesktopTurnProcess
-  readonly workspace?: { readonly title: string; readonly path: string }
   /** Absent means the state slot was never read — NOT that there are no artifacts. The two
    *  must never be drawn the same way: an empty list under `read` is a fact, an absent slot
    *  is an open question. */
@@ -200,17 +198,6 @@ export function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtif
       <p className="rail-thread-updated">{turnProcess?.endedAt !== null && turnProcess?.endedAt !== undefined
         ? `更新于 ${new Date(turnProcess.endedAt).toLocaleString('zh-CN', { hour12: false })}`
         : '尚无已结束回合'}</p>
-    </section>
-    <section className="rail-section rail-environment" aria-label="环境信息" role="region"
-      id="artifact-rail-panel-environment" aria-labelledby="artifact-rail-tab-environment" hidden={activeTab !== 'environment'}>
-      <h2>环境信息</h2>
-      {workspace !== undefined
-        ? <>
-          <p className="rail-env-row">工作区：{workspace.title}</p>
-          <p className="rail-env-row">路径：{workspace.path}</p>
-        </>
-        : <p className="rail-env-row">工作区待接入</p>}
-      <p className="rail-env-row rail-env-unwired">分支与变更读数未接通。</p>
     </section>
     <section className="rail-section rail-artifacts" aria-label="产出" role="region"
       id="artifact-rail-panel-artifacts" aria-labelledby="artifact-rail-tab-artifacts" hidden={activeTab !== 'artifacts'}>
@@ -279,11 +266,6 @@ export function ArtifactRail({ title, turnProcess, workspace, artifacts, onArtif
           {preview.retryable ? <button className="text-button" aria-label="重试打开" onClick={() => onArtifactRetry?.()}>重试</button> : null}
         </div>
         : null}
-    </section>
-    <section className="rail-section rail-sources" aria-label="来源" role="region"
-      id="artifact-rail-panel-sources" aria-labelledby="artifact-rail-tab-sources" hidden={activeTab !== 'sources'}>
-      <h2>来源</h2>
-      <p className="rail-env-row rail-env-unwired">来源读数未接通。</p>
     </section>
   </aside>
 }

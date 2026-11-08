@@ -16,7 +16,7 @@
  * the stores, so a fact change moves the item — no UI cache pins it (US-093). With the local record
  * gate unreadable the whole list is `unavailable` (US-096), never a fixture stand-in.
  */
-import type { MatterListItem, MatterListState, MatterListTrigger, MatterListPartition } from '../appservice/contracts.js'
+import type { MatterListItem, MatterListState, MatterListTrigger, MatterListPartition, WorkspaceListStatus } from '../appservice/contracts.js'
 
 /** One converted draft's facts (or a draft still forming its matter). */
 export interface MatterListDraftFact {
@@ -39,6 +39,11 @@ export interface MatterListDeps {
   /** Ticket 029: the archive store's fact for this matterRef. Absent keeps every item active —
    *  the archive state is presentation membership, never the pause fact or a hide preference. */
   readonly archivedOf?: (matterRef: string) => boolean
+  /** R4: the main-owned default workspace link for one matter plus that workspace's folded
+   *  display title. Null when no link exists or the workspace list has not been read — the row
+   *  still lists; it just carries no workspace. This is a read of two real projections, never a
+   *  path-derived guess. */
+  readonly workspaceOf?: (matterRef: string) => { readonly workspaceRef: string, readonly title: string | null } | null
 }
 
 export interface MatterList {
@@ -103,10 +108,13 @@ export function createMatterList(deps: MatterListDeps): MatterList {
         const pending = fact.matterRef === null ? 0 : deps.pendingCount(fact.matterRef)
         const candidates = fact.matterRef === null ? 0 : deps.acceptanceCandidateCount(fact.matterRef)
         const triggers = triggersOf(merged, pending)
+        const workspace = fact.matterRef === null ? null : deps.workspaceOf?.(fact.matterRef) ?? null
         items.push({
           itemId: fact.matterRef ?? `draft:${fact.draftId}`,
           matterRef: fact.matterRef,
           title: fact.title,
+          workspaceRef: workspace?.workspaceRef ?? null,
+          workspaceTitle: workspace?.title ?? null,
           partition: partitionOf(triggers, candidates),
           triggers,
           acceptanceCandidateCount: candidates,
@@ -149,4 +157,20 @@ export function createMatterList(deps: MatterListDeps): MatterList {
 /** The empty-but-honest default before any provider is wired. */
 export function unavailableMatterList(code: string): MatterListState {
   return { state: 'unavailable', code, items: [], counts: { action: 0, inProgress: 0, acceptance: 0 } }
+}
+
+/** R4 wiring: the row's workspace lookup, built from the main-owned link store and the folded
+ *  workspace list. Lives here so main/index.ts keeps its line budget; the closure reads the
+ *  latest fold on every derive, so a re-read moves the title with it. */
+export function matterWorkspaceOf(
+  defaultOf: (matterRef: string) => { readonly state: 'read', readonly workspaceRef: string | undefined } | { readonly state: 'unavailable', readonly code: string },
+  folded: () => WorkspaceListStatus | undefined,
+): (matterRef: string) => { readonly workspaceRef: string, readonly title: string | null } | null {
+  return (matterRef) => {
+    const link = defaultOf(matterRef)
+    if (link.state !== 'read' || link.workspaceRef === undefined) return null
+    const fold = folded()
+    const entry = fold?.state === 'read' ? fold.entries.find((row) => row.workspaceId === link.workspaceRef) : undefined
+    return { workspaceRef: link.workspaceRef, title: entry?.title ?? null }
+  }
 }

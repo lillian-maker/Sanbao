@@ -4,10 +4,11 @@ import type {
   ProjectionReadCandidate,
   ProjectionReadValue,
   ServiceDeps,
-  VoiceSettingsValues,
+  SettingsWriteRequest,
+  WorkspaceMeta,
   WorkspaceMutationRequest,
 } from './contracts.js'
-import { parseVoiceSettingsPatch } from './contracts.js'
+import { parseGeneralSettingsPatch, parseVoiceSettingsPatch } from './contracts.js'
 import type { KnowledgeBaseCreateRequest, CollaborationWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
@@ -1060,16 +1061,21 @@ function parsePreferencesPatch(body: string): Partial<DisplayPreferenceValues> |
 
 /** One closed settings write: `{family, patch}` — the family whitelist plus the family's own
  *  closed parser; unknown keys and out-of-range values are rejected whole at this boundary. */
-function parseSettingsWrite(body: string): { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> } | undefined {
+function parseSettingsWrite(body: string): SettingsWriteRequest | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
   const record = value as Record<string, unknown>
   if (Object.keys(record).sort().join() !== 'family,patch') return undefined
-  if (record.family !== 'voice') return undefined
-  const patch = parseVoiceSettingsPatch(record.patch)
-  if (patch === undefined) return undefined
-  return { family: 'voice', patch }
+  if (record.family === 'voice') {
+    const patch = parseVoiceSettingsPatch(record.patch)
+    return patch === undefined ? undefined : { family: 'voice', patch }
+  }
+  if (record.family === 'general') {
+    const patch = parseGeneralSettingsPatch(record.patch)
+    return patch === undefined ? undefined : { family: 'general', patch }
+  }
+  return undefined
 }
 
 /** One closed knowledge-base create: exact key set `{name, scope, workspaceRefs}`.
@@ -1895,6 +1901,28 @@ function parseWorkspaceMutation(body: string): WorkspaceMutationRequest | undefi
     if (record.beforeWorkspaceId !== null && !isRef(record.beforeWorkspaceId)) return undefined
     if (record.beforeWorkspaceId === record.workspaceId) return undefined
     return { kind: 'reorder', workspaceId: record.workspaceId, beforeWorkspaceId: record.beforeWorkspaceId }
+  }
+  if (record.kind === 'meta') {
+    if (Object.keys(record).length !== 3 || !isRef(record.workspaceId)) return undefined
+    const meta = record.meta
+    if (meta === null || typeof meta !== 'object' || Array.isArray(meta)) return undefined
+    const fields = meta as Record<string, unknown>
+    const keys = Object.keys(fields)
+    // A meta request that names nothing would be a save of no fact. The title is not a member:
+    // it rides the rename command, which owns it.
+    if (keys.length === 0) return undefined
+    for (const key of keys) {
+      if (key !== 'icon' && key !== 'color' && key !== 'description') return undefined
+    }
+    for (const key of ['icon', 'color'] as const) {
+      const value = fields[key]
+      if (value === undefined) continue
+      if (typeof value !== 'string' || value.trim() === '' || value !== value.trim() || value.length > 40) return undefined
+    }
+    if (fields.description !== undefined) {
+      if (typeof fields.description !== 'string' || fields.description !== fields.description.trim() || fields.description.length > 500) return undefined
+    }
+    return { kind: 'meta', workspaceId: record.workspaceId, meta: fields as WorkspaceMeta }
   }
   return undefined
 }

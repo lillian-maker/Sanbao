@@ -18,7 +18,7 @@ import { assertBundledProfileAdmissibleSync, installBundledProfileTemplate } fro
 import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './startup-failure.js'
 import type { SageViewState } from '../product/contracts.js'
-import type { DraftConversionRequest, DraftStatus, VoiceSettingsValues, WorkspaceListStatus } from '../appservice/contracts.js'
+import type { DraftConversionRequest, DraftStatus, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
 import type { SageActionIntentV2, SageDispatchIntent } from '../appservice/command-contracts.js'
 import { handleSageServiceRequest, isSageServicePath } from '../appservice/route-skeleton.js'
 import { ShellHostProcess, type ShellHostRuntimeSnapshot } from './host-process.js'
@@ -45,14 +45,14 @@ import { createSageAuthorityRuntime } from './authority-runtime.js'
 import { assembleSessionCoreAuthorizationRequest } from './authorization-assembly.js'
 import { loadOrganizationPolicy } from './organization-policy.js'
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
-import { createWorkspaceMutations } from './workspace-mutations.js'
+import { createWorkspaceMetaWiring, createWorkspaceMutations } from './workspace-mutations.js'
 import { createFileCandidates, createFileReferences } from './workspace-files.js'
 import { createDraftStore } from './draft-store.js'
 import { createSessionChannel, type SessionAttachmentInput } from './session-channel.js'
 import { createAttachments } from './attachments.js'
 import { createArtifacts } from './artifacts.js'
 import { createSearch } from './search.js'
-import { createMatterList } from './matter-list.js'
+import { createMatterList, matterWorkspaceOf } from './matter-list.js'
 import { createSideChats } from './side-chats.js'
 import { createActionConfirmationStore } from '../appservice/action-confirmations.js'
 import { createEditDrafts } from './edit-drafts.js'
@@ -472,7 +472,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   })
   const settingsWiring = {
     settings: () => settings.snapshot(),
-    settingsSave: (request: { readonly family: 'voice', readonly patch: Partial<VoiceSettingsValues> }) => settings.save(request),
+    settingsSave: (request: SettingsWriteRequest) => settings.save(request),
   }
   const { knowledgeWiring, collaborationWiring } = createKnowledgeAndCollaborationWiring(paths)
   const pendingInputs = createPendingInputs({
@@ -680,6 +680,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       }
       return { state: 'ready' as const, facts }
     },
+    workspaceOf: matterWorkspaceOf((matterRef) => matterLinks.defaultOf(matterRef), () => lastWorkspaceFold),
     pendingCount: (matterRef) => pendingInputs.snapshot(matterRef).items.filter((item) => item.state === 'pending').length,
     acceptanceCandidateCount: (matterRef) => artifacts.cardsFor(matterRef).length,
     archivedOf: (matterRef) => matterAdmin.isArchived(matterRef),
@@ -860,11 +861,11 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
   }
 
+  const workspaceMeta = createWorkspaceMetaWiring(paths.root)
   let lastWorkspaceFold: WorkspaceListStatus | undefined
   const foldWorkspaces = async (): Promise<WorkspaceListStatus> => {
-    const status = await readWorkspaceList((endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame))
-    lastWorkspaceFold = status
-    return status
+    lastWorkspaceFold = workspaceMeta.decorate(await readWorkspaceList((endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame)))
+    return lastWorkspaceFold
   }
   const workspaceAuthority = () => createSageAuthorityRuntime({
     vault,
@@ -1386,7 +1387,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         adoptWorkspace,
         workspaceList: () => foldWorkspaces(),
         mutateWorkspace: async (request) => {
-          const outcome = await createWorkspaceMutations((endpoint, payload) => host.bridgeCall(endpoint, payload))(request)
+          const outcome = await createWorkspaceMutations((endpoint, payload) => host.bridgeCall(endpoint, payload), workspaceMeta.store)(request)
           const active = activeMatterContext.snapshot()
           if (
             outcome.state === 'settled'
