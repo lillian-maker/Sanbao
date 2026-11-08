@@ -242,7 +242,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
             <strong>{onCreateExpert === undefined ? '暂未开放' : '打开七步向导'}</strong>
             <p>{onCreateExpert === undefined
               ? '可先与内置专家对话。'
-              : '向导可走查完整流程；内置目录固定为设计目录，最后一步的创建仍不可用。'}</p>
+              : '七步向导可走查完整流程。'}</p>
             {onCreateExpert === undefined ? null
               : <button type="button" className="text-button" aria-label="前往新建专家向导" onClick={onCreateExpert}>前往向导</button>}
           </section>

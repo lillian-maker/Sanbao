@@ -1,5 +1,4 @@
 import { useState, type ReactNode } from 'react'
-import { Icon } from './icons.js'
 
 /** 新建专家向导骨架（帧 32-38 的七步）。
  *
@@ -147,7 +146,7 @@ export function NewExpertWizardPage({ onBack }: { readonly onBack?: () => void }
         : <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>}
     </header>
     <p className="workspace-note" role="status">
-      本向导不会创建专家：内置目录由构建脚本固定为设计目录（design_only，未授权生产使用），写入能力尚未开放。
+      可在这里走完七步并预览专家草稿；保存能力尚未开放，因此最后一步的提交按钮保持禁用。内置目录由构建脚本固定为设计目录（design_only，未授权生产使用）。
     </p>
     <div className="sg-profile-layout">
       <div className="sg-card">
@@ -195,10 +194,6 @@ export function NewExpertWizardPage({ onBack }: { readonly onBack?: () => void }
         ? <button type="button" className="text-button" aria-label="创建专家" disabled>创建专家（尚未开放）</button>
         : <button type="button" className="text-button" aria-label="下一步"
           onClick={() => setIndex(value => Math.min(STEPS.length - 1, value + 1))}>下一步</button>}
-      <span className="partition-row-note">
-        <Icon name="info" size={13} />
-        {' 最后一步的提交按钮保持禁用，因为落盘路径不存在。'}
-      </span>
     </div>
   </section>
 }

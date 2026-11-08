@@ -112,7 +112,12 @@ describe('new expert wizard (frames 32-38)', () => {
 
     const submit = button(container, '创建专家')
     expect(submit.hasAttribute('disabled')).toBe(true)
-    expect(section(container, '新建专家')?.textContent).toContain('不会创建专家')
+    // 文案收口后：页头 role=status 是唯一说明，同时写清「能做什么」与「为什么不能保存」。
+    const note = section(container, '新建专家')?.querySelector('[role="status"]')?.textContent ?? ''
+    expect(note).toContain('走完七步')
+    expect(note).toContain('保存能力尚未开放')
+    // 同一事实不再重复：底部那条旧说明已删除。
+    expect(section(container, '新建专家')?.textContent).not.toContain('落盘路径不存在')
   })
 
   it('keeps the registry untouched — the counts the catalogue shows never move', async () => {
