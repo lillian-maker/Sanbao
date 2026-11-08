@@ -218,4 +218,27 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .diagnostics-export { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
 .sage-desktop .diagnostics-export h2 { margin: 0; font-size: 16px; font-weight: 600; }
 
+/* ADR-0444: the parameter field (Blender's number-field semantics). Kept here rather than in
+   styles.ts, which is against the 800-line cap. cursor: none during a drag is what makes the
+   scrub feel unbounded — the value keeps moving while the pointer stops at the screen edge. */
+.sage-desktop .parameter-field { display: flex; flex-direction: column; gap: 4px; padding: 8px 10px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-surface); cursor: ew-resize; user-select: none; touch-action: none; }
+.sage-desktop .parameter-field:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 1px; }
+.sage-desktop .parameter-field[aria-disabled="true"] { cursor: default; opacity: .6; }
+.sage-desktop .parameter-field[data-dragging="true"] { cursor: none; border-color: var(--sage-brand); }
+.sage-desktop .parameter-field-label { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .parameter-field-value { font-size: 15px; font-weight: 600; font-variant-numeric: tabular-nums; color: var(--sage-ink); }
+.sage-desktop .parameter-field-value[data-empty="true"] { color: var(--sage-faint); font-weight: 500; }
+.sage-desktop .parameter-field-input { font: inherit; font-size: 15px; font-variant-numeric: tabular-nums; padding: 2px 4px; border: 1px solid var(--sage-brand); border-radius: 4px; background: var(--sage-canvas); color: var(--sage-ink); }
+.sage-desktop .parameter-field-error { font-size: 11px; color: var(--sage-danger); }
+.sage-desktop .parameter-field-note { font-size: 11px; color: var(--sage-faint); }
+
+/* ADR-0445: the search page's navigation channel. It sits above the data results when the query
+   can name a page, so ⌘K + typing reaches a destination without waiting for a main-process read. */
+.sage-desktop .search-pages { display: flex; flex-direction: column; gap: 4px; margin: 8px 0; }
+.sage-desktop .search-pages ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; }
+.sage-desktop .search-page-hit { display: flex; align-items: baseline; gap: 8px; padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+.sage-desktop .search-page-hit:hover { background: var(--sage-raised); }
+.sage-desktop .search-page-hit[aria-selected="true"] { background: var(--sage-bubble); outline: 1px solid var(--sage-brand-border); }
+.sage-desktop .search-pages-empty { margin: 0; font-size: 12px; color: var(--sage-faint); }
+
 `

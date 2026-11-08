@@ -290,3 +290,65 @@ describe('T03-D search page consumes the real search route', () => {
     expect(document.activeElement).toBe(button(container, '搜索'))
   })
 })
+
+/**
+ * ADR-0445 / BUI-II-2: the navigation channel inside the search page.
+ *
+ * ⌘K already opened this page, so the page channel lives here rather than in a second palette.
+ * What it adds is reaching a page by pinyin initials — the thing a data search cannot do.
+ */
+describe('T03-E the search page navigates to a page by pinyin initials', () => {
+  it('finds 知识中心 from `zszx` without asking the main process', async () => {
+    const container = await openSearch()
+    click(button(container, '页面'))
+    writeQuery(container, 'zszx')
+    await settle()
+    const hits = container.querySelectorAll('.search-page-hit')
+    expect(hits.length).toBeGreaterThan(0)
+    expect(hits[0]!.textContent).toContain('知识中心')
+    // The navigation channel is local: no search request went out for it.
+    expect(requests).not.toHaveBeenCalled()
+  })
+
+  it('finds the same page by its Chinese name', async () => {
+    const container = await openSearch()
+    click(button(container, '页面'))
+    writeQuery(container, '知识中心')
+    await settle()
+    expect(container.querySelector('.search-page-hit')?.textContent).toContain('知识中心')
+  })
+
+  it('opens the top hit on Enter instead of running a search', async () => {
+    const container = await openSearch()
+    click(button(container, '页面'))
+    const input = writeQuery(container, 'zszx')
+    await settle()
+    const before = requests.mock.calls.length
+    key(input, 'Enter')
+    await settle()
+    // It navigated (the search page is gone) and did not issue a search.
+    expect(container.querySelector('section[aria-label="搜索"]')).toBeNull()
+    expect(requests.mock.calls.length).toBe(before)
+  })
+
+  it('says so when nothing matches, and suggests the initials trick', async () => {
+    const container = await openSearch()
+    click(button(container, '页面'))
+    writeQuery(container, '完全不存在的东西')
+    await settle()
+    expect(container.querySelector('.search-pages-empty')?.textContent).toContain('没有匹配的页面')
+    expect(container.querySelector('.search-pages-empty')?.textContent).toContain('zszx')
+  })
+
+  it('keeps the refusal status line as the page status, not the navigation one', async () => {
+    // The navigation channel must not steal `.search-note`: that selector is the page's own
+    // outcome line, and every reader of it (including these tests) depends on that meaning.
+    const container = await openSearch()
+    requests.mockResolvedValueOnce(Response.json({ state: 'refused', code: 'search-unavailable' }))
+    writeQuery(container, '运行时状态')
+    await settle()
+    key(node<HTMLTextAreaElement>(container, 'textarea[aria-label="搜索查询"]'), 'Enter')
+    await settle()
+    expect(node(container, '.search-note').textContent).toContain('搜索不可用')
+  })
+})

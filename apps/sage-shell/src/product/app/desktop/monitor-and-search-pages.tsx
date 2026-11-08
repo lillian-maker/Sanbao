@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { COMMAND_CANDIDATES, rankCommands, type CommandCandidate } from './command-score.js'
 import { createDesktopKnowledgeBase, type DesktopArtifacts } from './client.js'
 import type { ExtensionsController, ExtensionsControllerSnapshot } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
@@ -599,12 +600,21 @@ export function MonitorPage({ state, session, artifacts, plans, navigate, onPlan
 
 /** Frame 26 category pills. Counts are shown only for a read outcome; a section whose engine is
  *  unavailable carries no count rather than a fabricated zero. */
-type SearchFilter = 'all' | 'matter' | 'session'
+type SearchFilter = 'all' | 'matter' | 'session' | 'page'
 
+/**
+ * ADR-0445 / BUI-II-2: the fourth channel is NAVIGATION, not another data search.
+ *
+ * `matter` and `session` ask the main process a question; `page` answers from a constant table and
+ * jumps. Keeping them in one input is deliberate: ⌘K already opened this page, so a second palette
+ * would be a second place to type the same word. What the page channel adds is the thing typing
+ * cannot do — reaching a page whose name you cannot remember, by pinyin initials.
+ */
 const SEARCH_FILTERS: readonly { readonly id: SearchFilter, readonly label: string }[] = [
   { id: 'all', label: '全部' },
   { id: 'matter', label: '事项' },
   { id: 'session', label: '会话' },
+  { id: 'page', label: '页面' },
 ]
 
 export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly navigate: (page: any) => void; readonly restoreFocus?: () => void; readonly onOpenMatter?: (matterRef: string) => void }): ReactNode {
@@ -620,11 +630,16 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
   const readOutcome = outcome?.kind === 'read' ? outcome : null
   const matterCount = readOutcome === null ? null : readOutcome.matters.length
   const sessionCount = readOutcome !== null && readOutcome.sessions.state === 'available' ? readOutcome.sessions.items.length : null
-  const filterCount = (id: SearchFilter): number | null => id === 'matter'
-    ? matterCount
-    : id === 'session'
-      ? sessionCount
-      : matterCount !== null && sessionCount !== null ? matterCount + sessionCount : null
+  // The page channel is computed locally from the constant table: it needs no main-process read,
+  // so it answers while the query is still being typed and never shows an "unavailable".
+  const pageHits = rankCommands(query, COMMAND_CANDIDATES)
+  const filterCount = (id: SearchFilter): number | null => id === 'page'
+    ? pageHits.length
+    : id === 'matter'
+      ? matterCount
+      : id === 'session'
+        ? sessionCount
+        : matterCount !== null && sessionCount !== null ? matterCount + sessionCount : null
   const optionCount = readOutcome === null
     ? 0
     : (filter === 'session' ? 0 : readOutcome.matters.length)
@@ -641,9 +656,22 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
     setActiveIndex(nextIndex)
     resultsRef.current?.querySelector<HTMLElement>(`[data-option-index="${String(nextIndex)}"]`)?.focus()
   }
+  const openPage = (candidate: CommandCandidate) => {
+    if (candidate.page === undefined) return
+    navigate(candidate.page)
+    restoreFocus?.()
+  }
   const submit = () => {
     if (busy) return
     if (query.trim() === '') { setOutcome(undefined); setNotice('请输入查询内容。'); return }
+    // In the page channel, Enter means "go", not "search": there is nothing to ask the main
+    // process, so waiting for a round trip would be a spinner with no work behind it.
+    if (filter === 'page') {
+      const top = pageHits[0]
+      if (top === undefined) { setNotice('没有匹配的页面。'); return }
+      openPage(top.candidate)
+      return
+    }
     setOutcome(undefined)
     setNotice('')
     setBusy(true)
@@ -693,7 +721,23 @@ export function SearchPage({ navigate, restoreFocus, onOpenMatter }: { readonly 
     </div>
     <p className="page-note"><kbd>↑↓</kbd> 选择 · <kbd>Esc</kbd> 返回</p>
     {notice !== '' && <p className="search-note" role="status">{notice}</p>}
-    {outcome !== undefined && <div ref={resultsRef} onKeyDown={event => {
+    {/* Shown only in the page channel. Rendering it in `all` would put two lists with one
+        `activeIndex` on screen at once, so ArrowDown would move a highlight that belongs to the
+        other list — the arrow keys would appear broken in exactly the mode that shows most. */}
+    {filter === 'page' && query.trim() !== '' && <div className="search-pages" aria-label="页面命中">
+      {pageHits.length === 0
+        ? <p className="search-pages-empty" role="status">没有匹配的页面。可以试拼音首字母，例如 <code>zszx</code> 找「知识中心」。</p>
+        : <ul role="listbox" aria-label="页面命中列表">
+          {pageHits.slice(0, 8).map((hit, index) => <li key={hit.candidate.id}
+            id={`search-page-${String(index)}`} role="option" aria-selected={index === activeIndex}
+            tabIndex={index === activeIndex ? 0 : -1} className="search-page-hit"
+            onClick={() => openPage(hit.candidate)}>
+            {hit.candidate.label}
+            <span className="partition-row-note">{` ${hit.reason}`}</span>
+          </li>)}
+        </ul>}
+    </div>}
+    {filter !== 'page' && outcome !== undefined && <div ref={resultsRef} onKeyDown={event => {
       if (event.nativeEvent.isComposing || composing.current || event.keyCode === 229) return
       if (event.key === 'ArrowDown' || event.key === 'ArrowUp' || event.key === 'Home' || event.key === 'End') {
         if (optionCount === 0) return
