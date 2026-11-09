@@ -241,4 +241,9 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .search-page-hit[aria-selected="true"] { background: var(--sage-bubble); outline: 1px solid var(--sage-brand-border); }
 .sage-desktop .search-pages-empty { margin: 0; font-size: 12px; color: var(--sage-faint); }
 
+/* ADR-0447: the usage alert. It sits inside the threshold card and must read as a statement about
+   the reading, not as a decoration on the field, so it gets a left rule and no shadow. */
+.sage-desktop .usage-alert { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 0; padding: 6px 10px; border-left: 3px solid var(--sage-danger); border-radius: 4px; background: var(--sage-raised); }
+.sage-desktop .usage-alert-line { margin: 0; font-size: 12px; color: var(--sage-ink); }
+
 `

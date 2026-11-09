@@ -450,3 +450,82 @@ describe('usage thresholds (ADR-0446)', () => {
     expect(thresholdField(container, '套餐额度告警阈值').getAttribute('aria-valuetext')).toBe('40 %')
   })
 })
+
+/**
+ * ADR-0447: the threshold actually drives a visible prompt.
+ *
+ * Owner: the usage page through `DesktopPage`, against the stubbed settings route. Before this,
+ * the page's own copy promised a prompt that no code produced. The four cases below are the four
+ * answers, and each would be wrong in a way a user would believe:
+ *  - a crossing quota shows the sentence with its numbers;
+ *  - a quota above the line shows the "checked, nothing crossed" answer;
+ *  - an unreadable reading says so instead of implying the quota is fine;
+ *  - no threshold shows "no line set" instead of "no alert".
+ */
+describe('usage alert verdict (ADR-0447)', () => {
+  const alertRegion = (container: HTMLElement) => container.querySelector('[aria-label="额度告警"]')
+  const thresholdCard = (container: HTMLElement) => container.querySelector('section[aria-label="额度告警阈值"]')
+
+  it('names the quota, the reading and the line when the remaining share crosses it', async () => {
+    settingsUsage = { planRemainingPercent: 25, resourcesRemainingPercent: null }
+    const container = await mount(withState({
+      usage: { state: 'read', plan: { remaining: 10, total: 100 }, resources: { remaining: 90, total: 100 }, readAt: '2026-11-09T00:00:00Z' },
+    }))
+    await openUsagePage(container)
+
+    const region = alertRegion(container)
+    expect(region, 'alert region').not.toBeNull()
+    expect(region!.textContent).toBe('套餐额度剩余 10%，已达到你设置的 25% 告警线。')
+  })
+
+  it('says the check ran and nothing crossed when the quota is above the line', async () => {
+    settingsUsage = { planRemainingPercent: 5, resourcesRemainingPercent: null }
+    const container = await mount(withState({
+      usage: { state: 'read', plan: { remaining: 90, total: 100 }, resources: { remaining: 90, total: 100 }, readAt: '2026-11-09T00:00:00Z' },
+    }))
+    await openUsagePage(container)
+    expect(alertRegion(container)).toBeNull()
+    expect(thresholdCard(container)?.textContent).toContain('当前剩余比例高于告警线，没有告警')
+  })
+
+  it('refuses to call an unreadable reading safe', async () => {
+    settingsUsage = { planRemainingPercent: 25, resourcesRemainingPercent: null }
+    const container = await mount(withState({ usage: { state: 'unavailable', reason: 'usage-provider-unavailable' } }))
+    await openUsagePage(container)
+
+    expect(alertRegion(container)).toBeNull()
+    const text = thresholdCard(container)?.textContent ?? ''
+    expect(text).toContain('告警线已设置，但读数不可用')
+    expect(text).toContain('usage-provider-unavailable')
+    expect(text).not.toContain('没有告警')
+  })
+
+  it('distinguishes "no line set" from "no alert"', async () => {
+    settingsUsage = { planRemainingPercent: null, resourcesRemainingPercent: null }
+    const container = await mount(withState({
+      usage: { state: 'read', plan: { remaining: 1, total: 100 }, resources: { remaining: 1, total: 100 }, readAt: '2026-11-09T00:00:00Z' },
+    }))
+    await openUsagePage(container)
+    const text = thresholdCard(container)?.textContent ?? ''
+    expect(text).toContain('还没有设置告警线，因此不会提示')
+    expect(text).not.toContain('没有告警')
+  })
+
+  it('updates the verdict from the value it read back after a save', async () => {
+    // The whole point of the wiring: the alert is not a separate fact, it follows the saved line.
+    const container = await mount(withState({
+      usage: { state: 'read', plan: { remaining: 10, total: 100 }, resources: { remaining: 90, total: 100 }, readAt: '2026-11-09T00:00:00Z' },
+    }))
+    await openUsagePage(container)
+    expect(alertRegion(container)).toBeNull()
+
+    const field = container.querySelector<HTMLElement>('[role="spinbutton"][aria-label="套餐额度告警阈值"]')!
+    await act(async () => { field.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })) })
+    const input = container.querySelector<HTMLInputElement>('input[aria-label="套餐额度告警阈值（可输入算式）"]')!
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(input, '25')
+    await act(async () => { input.dispatchEvent(new Event('input', { bubbles: true })) })
+    await act(async () => { input.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true })); await Promise.resolve() })
+
+    expect(alertRegion(container)?.textContent).toBe('套餐额度剩余 10%，已达到你设置的 25% 告警线。')
+  })
+})

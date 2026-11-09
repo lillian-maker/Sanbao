@@ -3,6 +3,7 @@ import type { DesktopUsage, DesktopUsageTokens } from './client.js'
 import type { Page } from './desktop-home-content.js'
 import { ParameterField } from './parameter-field.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
+import { decideUsageAlert, usageAlertSentence } from './usage-alert.js'
 
 /** 用量与账单（帧 63）。
  *
@@ -30,7 +31,7 @@ import type { SettingsController, SettingsControllerSnapshot } from './settings-
  * A save publishes only after the authoritative re-read, so a refused POST leaves the stored
  * value on screen rather than the number the user typed.
  */
-function UsageThresholds({ settings }: { readonly settings?: SettingsController }): ReactNode {
+function UsageThresholds({ settings, usage }: { readonly settings?: SettingsController, readonly usage: DesktopUsage | undefined }): ReactNode {
   const [snapshot, setSnapshot] = useState<SettingsControllerSnapshot | undefined>(() => settings?.snapshot())
   useEffect(() => {
     if (settings === undefined) return undefined
@@ -68,9 +69,48 @@ function UsageThresholds({ settings }: { readonly settings?: SettingsController 
     <p className="workspace-note" role="status">
       {save === undefined
         ? '阈值只能读取：本页没有保存端口，编辑不会落盘。'
-        : '剩余比例低于阈值时 Sage 会提示。清空该字段表示暂不告警，与把它设为 0 不是同一件事。'}
+        : '清空该字段表示暂不告警，与把它设为 0 不是同一件事。'}
     </p>
+    <UsageAlertVerdict usage={usage} thresholds={{
+      state: 'read',
+      planRemainingPercent: stored.planRemainingPercent,
+      resourcesRemainingPercent: stored.resourcesRemainingPercent,
+    }} />
   </>
+}
+
+/**
+ * ADR-0447: the verdict, computed from the reading and the threshold the route just returned.
+ *
+ * Four answers, each with its own sentence so none can be mistaken for another:
+ *  - `alerting` names the quota, the reading and the line;
+ *  - `clear`    says the check ran and nothing crossed — only when both sides were read;
+ *  - `unknown`  names what could not be read (a missing reading is never "you are fine");
+ *  - no line    says no threshold is set, which is not "no alert".
+ * Nothing is stored: this is a decision over facts the page already holds, so re-reading cannot
+ * accumulate duplicate alerts the way a notification record would.
+ */
+function UsageAlertVerdict({ usage, thresholds }: {
+  readonly usage: DesktopUsage | undefined
+  readonly thresholds: { readonly state: 'read', readonly planRemainingPercent: number | null, readonly resourcesRemainingPercent: number | null }
+}): ReactNode {
+  if (thresholds.planRemainingPercent === null && thresholds.resourcesRemainingPercent === null) {
+    return <p className="workspace-note" role="status">还没有设置告警线，因此不会提示。</p>
+  }
+  if (usage === undefined) return <p className="workspace-note" role="status">用量尚未读取，暂不判定告警。</p>
+
+  const decision = decideUsageAlert({ usage, thresholds })
+  if (decision.state === 'alerting') {
+    return <div className="usage-alert" role="alert" aria-label="额度告警">
+      {decision.alerts.map((alert) => <p key={alert.quota} className="usage-alert-line">{usageAlertSentence(alert)}</p>)}
+    </div>
+  }
+  if (decision.state === 'unknown') {
+    return <p className="workspace-note" role="status">
+      {`告警线已设置，但读数不可用（原因码 ${decision.reasons.join('、')}）；不据此断言额度充足。`}
+    </p>
+  }
+  return <p className="workspace-note" role="status">当前剩余比例高于告警线，没有告警。</p>
 }
 
 function percentOf(quota: { readonly remaining: number, readonly total: number }): number | null {
@@ -132,7 +172,7 @@ export function UsageBillingPage({ usage, tokens, navigate, settings }: { readon
       </section>
       <section className="usage-card" aria-label="额度告警阈值">
         <h2>额度告警阈值</h2>
-        <UsageThresholds {...(settings === undefined ? {} : { settings })} />
+        <UsageThresholds {...(settings === undefined ? {} : { settings })} usage={usage} />
       </section>
       <section className="usage-card" aria-label="账单与发票">
         <h2>账单与发票</h2>
