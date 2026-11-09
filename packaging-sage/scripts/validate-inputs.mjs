@@ -53,7 +53,7 @@ function validateRuntime(input) {
   const manifest = readJson(join(root, 'package.json'), 'app runtime package')
   if (manifest.productName !== config.productName || manifest.version !== config.version
     || manifest.type !== 'module' || manifest.main !== 'lib/main/index.js') {
-    throw new Error('app runtime package identity must match Sage 0.1.0 with main lib/main/index.js')
+    throw new Error('app runtime package identity must match the configured Sage version with main lib/main/index.js')
   }
   if (manifest.scripts !== undefined || manifest.devDependencies !== undefined) {
     throw new Error('app runtime package must not carry scripts or development dependencies')

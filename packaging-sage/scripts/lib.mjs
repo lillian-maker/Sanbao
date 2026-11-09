@@ -97,7 +97,7 @@ export function loadConfig() {
   if (typeof value.trialBuild !== 'boolean') throw new Error('trialBuild must be a boolean')
   if (value.productName !== 'Sage') throw new Error('productName is fixed to Sage for this packaging namespace')
   if (value.bundleId !== 'com.lute.sage') throw new Error('bundleId is fixed to com.lute.sage')
-  if (value.version !== '0.1.0' || value.build !== '1') throw new Error('version/build are fixed to 0.1.0/1')
+  if (value.version !== '0.1.1' || value.build !== '1') throw new Error('version/build are fixed to 0.1.1/1')
   if (value.arch !== 'arm64' || value.distribution !== 'internal') throw new Error('this batch is arm64 internal only')
   if (signing.mode !== 'local-self-signed' || signing.identityCommonName !== 'Sage Local Code Signing') {
     throw new Error('this batch requires the Sage-specific local self-signed identity')
