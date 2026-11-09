@@ -25,7 +25,7 @@
  *
  * Exit code: 0 only when every page is `ok`. Any other outcome exits 1.
  */
-import { appendFileSync, mkdirSync, writeFileSync } from 'node:fs'
+import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { app, BrowserWindow } from 'electron'
@@ -54,28 +54,38 @@ const WATCHDOG_MS = 240_000
 const PAGE_SETTLE_MS = 900
 
 /**
- * The navigable pages, in the order the sidebar exposes them. Each entry is the exact
- * `aria-label` the sidebar row carries (page.tsx Sidebar `row()` and the mode tabs), so the
- * walk drives the same control a user would click — never a synthetic route change.
+ * The navigable pages come from the Figma surface contract, never from the implementation
+ * (ADR-0448). Until 2026-11-09 this list was copied from the sidebar as shipped, so it could only
+ * prove that the shipped pages render — it kept 通用 / 站点 / 运行模式 green for three cleanup
+ * batches after ADR-0438 had retired them. The contract is the one home of "which pages exist";
+ * this file only knows how to reach each one and what text proves it rendered.
  *
- * The list is intentionally explicit rather than derived from the `Page` union: a new page
- * added to the union without a sidebar entry is a real product state this probe must not
- * silently skip.
+ * `ANCHORS` is keyed by the contract label. A contract page with no anchor is a loud failure at
+ * startup, not a silent skip: a page the sweep cannot verify tells us nothing.
  */
-const PAGES = [
-  { label: '新任务', group: 'primary', anchor: '与数字同事一起，把事情推进。' },
-  { label: '搜索', group: 'primary', anchor: '执行搜索' },
-  { label: '工作区', group: 'primary', anchor: '接入工作区' },
-  { label: '通用', group: 'mode', anchor: '通用办公与跨部门协作模式' },
-  { label: '专家', group: 'navigation', anchor: '岗位专家' },
+const contract = JSON.parse(
+  readFileSync(new URL('../../../../docs/specs/2026-11-09-figma-final-surface-contract.json', import.meta.url), 'utf8'),
+)
+const ANCHORS = {
+  '新任务': { group: 'primary', anchor: '与数字同事一起，把事情推进。' },
+  '搜索': { group: 'primary', anchor: '执行搜索' },
+  '专家': { group: 'navigation', anchor: '岗位专家' },
   // B4-03 (ADR-0442 Q3-09): the Repo Wiki tab is gone; 知识库 is the page's only tab.
-  { label: '知识中心', group: 'navigation', anchor: '知识库' },
-  { label: '站点', group: 'navigation', anchor: '站点服务未接通' },
-  { label: '自动化', group: 'navigation', anchor: '执行记录' },
-  { label: '扩展', group: 'navigation', anchor: '扩展管理' },
-  { label: '账号与设置', group: 'account', anchor: '外观与显示' },
-  { label: '运行模式', group: 'settings-section', anchor: '尚无已结束的回合可供回顾。' },
-]
+  '知识中心': { group: 'navigation', anchor: '知识库' },
+  '扩展': { group: 'navigation', anchor: '扩展管理' },
+  '收件': { group: 'navigation', anchor: '外部渠道里需要处理的消息' },
+  '成果': { group: 'navigation', anchor: '已有候选成果、等待验收的事项' },
+  '自动化': { group: 'navigation', anchor: '执行记录' },
+  '进行中': { group: 'navigation', anchor: '正在推进、尚未形成待验收成果的事项' },
+  '工作区': { group: 'primary', anchor: '接入工作区' },
+  '全部任务': { group: 'navigation', anchor: '事项名册的全部入口' },
+  '账号与设置': { group: 'account', anchor: '外观与显示' },
+}
+const PAGES = contract.sweepPages.map((label) => {
+  const reach = ANCHORS[label]
+  if (reach === undefined) throw new Error(`contract page "${label}" has no anchor in all-pages-sweep-probe.mjs — add one; do not drop the page`)
+  return { label, ...reach }
+})
 
 const evidence = {
   startedAt: new Date().toISOString(),
@@ -222,23 +232,10 @@ async function visit(page) {
   const selector = page.group === 'account'
     ? '[aria-label="账号与设置页"]'
     : `[aria-label="${page.label}"]`
+  const finder = `document.querySelector(${JSON.stringify(selector)})`
   /**
-   * The two mode tabs carry no `aria-label`: their accessible name is their text content
-   * ("编程" / "通用"), which is valid HTML. A label-only lookup found nothing and the sweep
-   * called a working page `unreached`. Match them by trimmed text inside `.mode-tabs` instead.
-   */
-  const finder = page.group === 'mode'
-    ? `[...document.querySelectorAll('.mode-tabs button')].find((node) => node.textContent?.trim() === ${JSON.stringify(page.label)}) ?? null`
-    : `document.querySelector(${JSON.stringify(selector)})`
-  /**
-   * Pages reached from *inside* another surface need that surface open first.
-   *
-   *   - 账号与设置 lives in the account menu, which only exists after the account entry opens.
-   *   - 运行模式 is a button in the composer toolbar (`page.tsx:1937`), and the composer only
-   *     renders on 新任务 / 通用 / 工作区. Arriving here after the settings page means the
-   *     composer is already unmounted, so go back to a page that carries it.
-   *
-   * Both were reported as `unreached` — a working page called broken because the sweep clicked
+   * 账号与设置 lives in the account menu, which only exists after the account entry opens. It
+   * was reported as `unreached` once — a working page called broken because the sweep clicked
    * before the control could exist.
    */
   if (page.group === 'account') {
@@ -253,19 +250,6 @@ async function visit(page) {
       'open-account-menu',
     ).catch(() => false)
     await new Promise((resolve) => setTimeout(resolve, 300))
-  }
-  if (page.group === 'settings-section') {
-    await withTimeout(
-      window.webContents.executeJavaScript(`(() => {
-        const back = document.querySelector('[aria-label="返回应用"]') ?? document.querySelector('[aria-label="新任务"]')
-        if (back === null) return false
-        back.click()
-        return true
-      })()`),
-      15_000,
-      'return-to-composer',
-    ).catch(() => false)
-    await new Promise((resolve) => setTimeout(resolve, 500))
   }
   // Click, then settle **here** rather than inside the page. Electron throttles timers in a
   // window that is not visible, so `await setTimeout(900)` inside the renderer can stretch to a

@@ -119,6 +119,7 @@ import { checkNodeInterpreter } from './gates/node-interpreter.mjs'
 import { checkSkillRuntimePreconditions } from './gates/skill-runtime-preconditions.mjs'
 import { checkSkillLines } from './gates/skill-lines.mjs'
 import { checkSidebarRowAxis } from './gates/sidebar-row-axis.mjs'
+import { checkFigmaSurfaceAlignment } from './gates/figma-surface-alignment.mjs'
 import {
   checkPitfallsPlaybook,
   PLAYBOOK_BACKLINK_PATHS,
@@ -2830,6 +2831,30 @@ const CHECKS = [
     },
   },
   {
+    name: 'figma-surface-alignment',
+    remediation:
+      '桌面壳层（desktop-sidebar-shell / desktop-home-content / desktop-composer / page）必须与 '
+      + 'docs/specs/2026-11-09-figma-final-surface-contract.json 一致：侧栏 navigation 定序逐项相同，'
+      + 'forbidden 词（编程/通用 mode-tabs、站点、运行模式、工作区待接入、运行模式未知、模型凭据、对话就绪条件、从熟悉的同事开始）'
+      + '不得出现在非注释源码，Page 联合不得含禁止值，首页必须含契约里的必备词。'
+      + '红了就删渲染分支、退役 Page 值、改钉住这些文字的测试——不得把词加回契约换绿'
+      + '（ADR-0438 D3/D4、ADR-0448；期望值只来自契约，不从实现生成，否则回到 all-pages-sweep 从实现抄清单的假绿形态，P-02）',
+    run() {
+      return checkFigmaSurfaceAlignment({ repoRoot })
+    },
+  },
+  {
+    name: 'figma-surface-alignment-selftest',
+    remediation:
+      '跑 node --test scripts/gates/figma-surface-alignment.test.mjs 看红在哪条：本项必须能说「不」——'
+      + '侧栏多出 mode-tabs 必须判红、composer 多一枚「工作区待接入」chip 必须判红并点名行号、Page 联合多一个禁止值必须判红、'
+      + '定序颠倒必须判红、缺契约入口必须判红、首页缺必备词必须判红、契约混进 figmaHits≠0 的禁止词必须判红（契约自洽）、'
+      + '契约或壳层文件消失必须判红而不是报通过（P-02）、禁止词只在注释里不得误报（P-03）',
+    run() {
+      return runNodeTestFile('scripts/gates/figma-surface-alignment.test.mjs', 'Figma 壳层对齐判据的反向自测失败')
+    },
+  },
+  {
     name: 'theme-tokens',
     modes: ['full'],
     remediation: '改用真实 token（官方主题包或 dsh-theme-local 供给的名字）；存量违规登记在 scripts/gates/theme-tokens-baseline.json，该文件只减不增、条目失效即拒绝（ADR-0014、ADR-0028 的 C2 验收）——「只减不增」由 theme-tokens-baseline-frozen 判据守着，不是靠这句话。若被引用的是一个**组件自有的局部自定义属性**（声明它的文件与引用它的文件同属一个包），那是假红而不是违规——见 theme-tokens-selftest',
@@ -3024,6 +3049,8 @@ const SAGE_CHECK_NAMES = Object.freeze([
   'sage-manual-storage-claims',
   'expert-registry-bundles',
   'expert-registry-bundles-selftest',
+  'figma-surface-alignment',
+  'figma-surface-alignment-selftest',
 ])
 
 function checksForScope(scope) {

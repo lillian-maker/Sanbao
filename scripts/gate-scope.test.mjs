@@ -71,6 +71,8 @@ const REQUIRED_SAGE_CHECKS = [
   'sage-manual-storage-claims',
   'expert-registry-bundles',
   'expert-registry-bundles-selftest',
+  'figma-surface-alignment',
+  'figma-surface-alignment-selftest',
 ]
 
 const FORBIDDEN_IN_SAGE = [

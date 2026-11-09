@@ -57,11 +57,15 @@ interface SweepResult {
   readonly watchdog?: boolean
 }
 
-/** The sidebar entries the shipped page exposes, mirroring `PAGES` in the probe. */
-const EXPECTED_PAGES = [
-  '新任务', '搜索', '工作区', '通用', '专家', '知识中心', '站点', '自动化', '扩展',
-  '账号与设置', '运行模式',
-]
+/**
+ * The pages the sweep must visit, read from the Figma surface contract (ADR-0448). The probe reads
+ * the same file, so the two cannot drift; and neither of them is allowed to derive the list from
+ * the sidebar as shipped — that is how 通用 / 站点 / 运行模式 stayed green after ADR-0438 retired them.
+ */
+const surfaceContract = JSON.parse(
+  readFileSync(new URL('../../../docs/specs/2026-11-09-figma-final-surface-contract.json', import.meta.url), 'utf8'),
+) as { readonly sweepPages: readonly string[] }
+const EXPECTED_PAGES = surfaceContract.sweepPages
 
 async function freshRoot(label: string): Promise<string> {
   const parent = realpathSync(tmpdir())

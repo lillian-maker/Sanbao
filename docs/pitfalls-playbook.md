@@ -2022,3 +2022,21 @@
   相对关系，先问「这几个值是否来自同一个参考系」。做不到同参考系就改用一次
   `getBoundingClientRect()` 同时取样。并且——若该判据在 jsdom 里恒为 0，
   **单测通过不构成证据**；必须补一条显式 stub 非零几何的用例，或明确标注「仅真机验证」。
+
+## P-80 · 测试把缺陷钉成契约 + 仪器从实现抄期望值：决策写进 ADR 三轮后代码原样
+
+- **症状**：ADR-0438 D3/D4（2026-11-06）批准移除侧栏 mode-tabs 与「运行模式」入口。ADR-0442 之后做了三批 MECE 收敛。
+  2026-11-09 复核 HEAD：`desktop-sidebar-shell.tsx:291-309` 仍渲染「编程 / 通用 / 站点 / 运行模式」，
+  `desktop-composer.tsx:617-622` 与 `desktop-home-content.tsx:40-60` 仍渲染「工作区待接入 / 运行模式未知 / 模型凭据未配置」。
+  这些文字在 Figma 最终版 104 帧中 0 命中。`git log -S mode-tabs` 没有删除提交。门禁全绿。
+- **根因类**：P-02（仪器假绿）与 P-08（用纪律守只有机制能守住的东西）的叠加，具体是两条：
+  ① `desktop-page.spec.tsx:175/901/914/933/1402-1480` 把这些文字写成**正向断言**，删除先让 `sage-shell-quality` 红，于是缺陷获得回归保护；
+  ② `all-pages-sweep` 的页面清单从侧栏实现抄（注释原文 mirroring `PAGES` in the probe），它只能证「能渲染」不能证「应该有」；
+  全仓 `scripts/` 对 figma 0 命中，没有任何机制拿设计稿当期望值。决策写进 ADR 即被当作完成（ADR-0438 票据 B5-4 范围改写后标「完成」）。
+- **已落地机制**：`gate:figma-surface-alignment` 读 `docs/specs/2026-11-09-figma-final-surface-contract.json`（期望值的唯一家，每条禁止词带 Figma 命中数且必须为 0）做双向断言：
+  侧栏 navigation 定序逐项相同、禁止词不得出现在壳层非注释源码、Page 联合不得含禁止值、首页必备词在位；
+  `gate:figma-surface-alignment-selftest` 钉住「多一行 / 多一枚 chip / 多一个 Page 值 / 契约混进非 0 命中词 / 契约消失」都必须红。
+  `script:apps/sage-shell/test/support/all-pages-sweep-probe.mjs` 与 `script:apps/sage-shell/test/all-pages-sweep.spec.ts` 的页面清单改从同一契约读；
+  `script:apps/sage-shell/test/product-app/desktop-page.spec.tsx` 的 5 条正向断言改为反向断言。批 0 提交时门禁**必须红**，红项全部是批 1 删除项（[ADR-0448](adr/ADR-0448.md) D10）。
+- **下一版默认动作**：决策要求「删除 X」时，同一提交里先把钉 X 的正向断言改成反向断言，再建一条从**设计稿或契约**读期望值的门禁，确认它红，然后才删 X。
+  任何「页面清单 / 导航集合 / 文案集合」类的测试期望，禁止从实现生成；凡注释里写着 mirroring 实现的期望表，视为 P-02 复发点。

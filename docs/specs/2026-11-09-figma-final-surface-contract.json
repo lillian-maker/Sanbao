@@ -1,0 +1,53 @@
+{
+  "title": "Figma 最终版 · 桌面壳层界面契约（机器可读）",
+  "status": "frozen",
+  "frozenAt": "2026-11-09",
+  "figma": {
+    "fileVersion": "2418744910092471861",
+    "designFrames": 104,
+    "frameTextsEvidence": "tmp/debug/figma-20261109/frame-texts.json（104 设计帧 + 104 备注帧全文；不入库，按需重拉）"
+  },
+  "authority": [
+    "docs/specs/2026-11-06-figma-final-navigation-contract.md（D8 导航定序）",
+    "docs/adr/ADR-0438.md（D3/D4 移除 运行模式 入口与 mode-tabs）",
+    "docs/adr/ADR-0448.md（Q1–Q7 裁决：Figma 没有的壳层面删除，不迁移）"
+  ],
+  "why": [
+    "期望值只来自本文件，不从当前实现生成。all-pages-sweep 过去从实现抄页面清单，只能证明「能渲染」不能证明「应该有」。",
+    "每条 forbidden 都记录 Figma 命中数。命中数为 0 是它被禁止的唯一依据；命中数不为 0 的词不得进本表。",
+    "门禁 figma-surface-alignment 读本文件做双向断言：required 缺失判红，forbidden 出现判红。"
+  ],
+  "sidebar": {
+    "brandRow": ["新任务"],
+    "navigation": ["搜索", "专家", "知识中心", "扩展", "收件", "成果", "自动化"],
+    "belowDivider": ["进行中", "工作区", "全部任务"],
+    "accountEntry": "账号与设置",
+    "figmaHits": {
+      "新任务": 93, "搜索": 93, "专家": 99, "知识中心": 92, "扩展": 92, "收件": 92, "成果": 96,
+      "自动化": 92, "进行中": 95, "工作区": 97, "全部任务": 94
+    }
+  },
+  "forbidden": [
+    { "token": "编程", "where": "侧栏 mode-tabs", "figmaHits": 0, "decision": "ADR-0438 D4 + ADR-0448 Q1-A" },
+    { "token": "'通用'", "where": "Page 联合值 / mode-tabs / taskMode 分支", "figmaHits": 0, "decision": "ADR-0448 Q1-A（帧 82 的「通用组件」是标题，不是页面）" },
+    { "token": "'站点'", "where": "Page 联合值 / 侧栏底部行", "figmaHits": 0, "decision": "ADR-0448 Q1-A" },
+    { "token": "'运行模式'", "where": "Page 联合值 / 侧栏底部行 / composer chip", "figmaHits": 0, "decision": "ADR-0438 D3 + ADR-0448 Q1-A" },
+    { "token": "工作区待接入", "where": "侧栏工作区行 / 首页摘要卡 / composer chip", "figmaHits": 0, "decision": "ADR-0448 Q3-A（未读出不渲染）" },
+    { "token": "绑定状态未知", "where": "首页摘要卡", "figmaHits": 0, "decision": "ADR-0448 Q3-A" },
+    { "token": "运行模式未知", "where": "composer chip", "figmaHits": 0, "decision": "ADR-0448 Q3-A" },
+    { "token": "模型凭据", "where": "首页就绪条件条 / composer chip", "figmaHits": 0, "decision": "ADR-0448 Q2-A（凭据缺失在会话内报错）" },
+    { "token": "对话就绪条件", "where": "首页就绪条件条 aria-label", "figmaHits": 0, "decision": "ADR-0448 Q2-A" },
+    { "token": "从熟悉的同事开始", "where": "首页专家入口块", "figmaHits": 0, "decision": "ADR-0448 Q1-A" }
+  ],
+  "requiredHomeTokens": [
+    { "token": "试试这些", "frame": "03 新建任务", "figmaHits": 8 }
+  ],
+  "shellFiles": [
+    "apps/sage-shell/src/product/app/desktop/desktop-sidebar-shell.tsx",
+    "apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx",
+    "apps/sage-shell/src/product/app/desktop/desktop-composer.tsx",
+    "apps/sage-shell/src/product/app/desktop/page.tsx"
+  ],
+  "pageUnionFile": "apps/sage-shell/src/product/app/desktop/desktop-home-content.tsx",
+  "sweepPages": ["新任务", "搜索", "专家", "知识中心", "扩展", "收件", "成果", "自动化", "进行中", "工作区", "全部任务", "账号与设置"]
+}

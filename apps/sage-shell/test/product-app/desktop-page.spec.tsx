@@ -172,9 +172,16 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     await settle()
     expect(container.textContent).toContain('正在读取服务状态')
     expect(container.querySelector('[data-desktop-read="loading"]')).not.toBeNull()
-    for (const label of ['编程', '通用', '新任务', '搜索', '工作区', '知识中心', '站点', '自动化', '扩展', '账号与设置']) {
+    for (const label of ['新任务', '搜索', '工作区', '知识中心', '自动化', '扩展', '账号与设置']) {
       expect(node(container, 'aside').textContent).toContain(label)
     }
+    // ADR-0438 D3/D4 + ADR-0448 Q1-A: the mode tabs and the 站点 / 运行模式 rows are not in the
+    // Figma final (0 hits in 104 frames). Until 2026-11-09 this test pinned them as REQUIRED, which is
+    // why three cleanup batches could not remove them — a deletion went red here first.
+    for (const retired of ['编程', '通用', '站点', '运行模式']) {
+      expect(node(container, 'aside').textContent, retired).not.toContain(retired)
+    }
+    expect(container.querySelector('.mode-tabs')).toBeNull()
     // P1-T7: the default desktop carries no hero copy; the observed brand line is retired here.
     expect(container.querySelector('.welcome-heading h1')).toBeNull()
     expect(container.textContent).not.toContain('不止于编程')
@@ -890,28 +897,30 @@ describe('T03 home workspace summary consumes the real binding', () => {
     expect(card.textContent).not.toContain('工作区待接入')
   })
 
-  it('falls back to the non-default link and keeps the honest default copy', async () => {
+  // ADR-0448 Q3-A: a binding that is not read renders NOTHING — no fixed fallback copy. The two
+  // tests below used to REQUIRE 「工作区待接入 / 绑定状态未知」 (ADR-0356/0359 "honest fallback"),
+  // which turned a not-yet-read state into permanent on-screen text on every fresh install.
+  it('renders no fallback copy when the link is not the default', async () => {
     const notDefault: DesktopRead = {
       ...boundRead,
       matterLinks: { state: 'read', links: [{ matterRef: 'm1', workspaceRef: 'w1', workspacePath: '/controlled/w1', linkedAt: '2026-01-01T00:00:00Z', isDefault: false }] },
     }
     const { container } = mount(async () => notDefault)
     await settle()
-    const card = node(container, '.workspace-summary')
-    expect(card.textContent).toContain('工作区待接入')
-    expect(card.textContent).toContain('绑定状态未知')
-    expect(card.textContent).not.toContain('尚未读取')
-    expect(card.textContent).not.toContain('一号工作区')
+    expect(container.textContent).not.toContain('工作区待接入')
+    expect(container.textContent).not.toContain('绑定状态未知')
+    expect(container.textContent).not.toContain('尚未读取')
   })
 
-  it('keeps the honest default copy when the bound workspace is absent from the list', async () => {
+  it('renders no fallback copy when the bound workspace is absent from the list', async () => {
     const missing: DesktopRead = {
       ...boundRead,
       workspaces: { ...boundRead.workspaces!, entries: [], order: [] },
     }
     const { container } = mount(async () => missing)
     await settle()
-    expect(node(container, '.workspace-summary').textContent).toContain('工作区待接入')
+    expect(container.textContent).not.toContain('工作区待接入')
+    expect(container.textContent).not.toContain('绑定状态未知')
   })
 
   // P7-O3: before this ticket the sidebar workspace row was a hard-coded literal — it showed
@@ -926,12 +935,12 @@ describe('T03 home workspace summary consumes the real binding', () => {
     expect(row.textContent).not.toContain('工作区待接入')
   })
 
-  it('P7-O3: the sidebar workspace row keeps the honest fallback when the binding is not read', async () => {
+  it('P7-O3 / ADR-0448 Q3-A: the sidebar shows no fallback copy when the binding is not read', async () => {
     const { container } = mount(async () => ready)
     await settle()
-    const row = node(container, '.sidebar-row.workspace-row')
-    expect(row.textContent).toContain('工作区待接入')
-    expect(row.textContent).not.toContain('一号工作区')
+    const aside = node(container, 'aside')
+    expect(aside.textContent).not.toContain('工作区待接入')
+    expect(aside.textContent).not.toContain('一号工作区')
   })
 
   it('P7-O3: the sidebar row and the home card agree on the same binding (one home, not two reads)', async () => {
@@ -1390,7 +1399,11 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     matterLinks: { state: 'read', links: [], trail: [] },
   })
 
-  it('cold-start §4.1: surfaces model credential status on home & composer (unconfigured / env read-only / compatible route without DeepSeek key / unavailable) and deep-links to Model Settings', async () => {
+  // ADR-0448 Q2-A: the home surface carries NO credential chip. Figma frame 03 has no
+  // 「模型凭据」 anywhere (0 hits in 104 frames); a missing key is reported inside the session when
+  // the turn ends with MISSING_CREDENTIAL, with 「前往模型设置」 there. The previous version of this
+  // test (cold-start §4.1, ADR-0433) pinned four variants of the chip copy as REQUIRED.
+  it('ADR-0448 Q2-A: renders no credential chip on home or composer, whatever the credential read says', async () => {
     const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
       const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
       if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
@@ -1405,68 +1418,11 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     vi.stubGlobal('fetch', fetcher)
     const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
     await settle()
-    const readiness = container.querySelector('[aria-label="对话就绪条件"]') as HTMLElement
-    expect(readiness).not.toBeNull()
-    expect(readiness.textContent).toContain('未配置')
-    expect(readiness.textContent).not.toContain('连接成功')
-    expect(readiness.textContent).not.toContain('AI 可用')
-    click(button(readiness, '配置模型凭据'))
-    await settle()
-    expect(container.querySelector('[aria-label="模型"]')).not.toBeNull()
-
-    // Case 2: source='env' (read-only) -> shows 已配置（启动环境变量；只读） and hides 配置模型凭据 button
-    const envFetcher = vi.fn(async (url: string, init?: RequestInit) => {
-      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
-      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
-      if (url === '/.sage/credentials' && body?.action === 'describe') {
-        return Response.json({
-          state: 'read',
-          entries: [{ name: 'DEEPSEEK_API_KEY', configured: true, source: 'env', writable: false }],
-        })
-      }
-      return Response.json({ state: 'refused', code: 'unavailable' })
-    })
-    vi.stubGlobal('fetch', envFetcher)
-    const { container: envContainer } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
-    await settle()
-    const envReadiness = envContainer.querySelector('[aria-label="对话就绪条件"]') as HTMLElement
-    expect(envReadiness.textContent).toContain('模型凭据：已配置（启动环境变量；只读）')
-    expect(envReadiness.textContent).not.toContain('连接成功')
-    expect(envReadiness.querySelector('[aria-label="配置模型凭据"]')).toBeNull()
-
-    // Case 3: credential read failure -> shows 状态未知 (not 未配置)
-    const failFetcher = vi.fn(async (url: string, init?: RequestInit) => {
-      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
-      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
-      return Response.json({ state: 'refused', code: 'bridge-provider-unavailable' })
-    })
-    vi.stubGlobal('fetch', failFetcher)
-    const { container: failContainer } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
-    await settle()
-    const failReadiness = failContainer.querySelector('[aria-label="对话就绪条件"]') as HTMLElement
-    expect(failReadiness.textContent).toContain('模型凭据：状态未知')
-    expect(failReadiness.textContent).not.toContain('未配置')
-
-    // Case 4: custom compatible route selected as default -> does not require DEEPSEEK_API_KEY
-    const compatCatalogReceipt = Response.json({
-      state: 'catalog',
-      catalog: {
-        default: { provider: 'openai-api-example-com', model: 'qwen-plus' },
-        groups: [{ id: 'openai-api-example-com', name: 'Custom OpenAI', models: [{ id: 'qwen-plus', name: 'Qwen Plus' }] }],
-        failures: [],
-      },
-    })
-    const compatFetcher = vi.fn(async (url: string, init?: RequestInit) => {
-      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
-      if (url === '/.sage/model-config' && body?.action === 'catalog') return compatCatalogReceipt.clone()
-      return Response.json({ state: 'refused', code: 'unavailable' })
-    })
-    vi.stubGlobal('fetch', compatFetcher)
-    const { container: compatContainer } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
-    await settle()
-    const compatReadiness = compatContainer.querySelector('[aria-label="对话就绪条件"]') as HTMLElement
-    expect(compatReadiness.textContent).toContain('模型凭据：已配置')
-    expect(compatFetcher.mock.calls.filter(([u]) => u === '/.sage/credentials')).toHaveLength(0)
+    expect(container.querySelector('[aria-label="对话就绪条件"]')).toBeNull()
+    expect(container.querySelector('[aria-label="配置模型凭据"]')).toBeNull()
+    expect(container.textContent).not.toContain('模型凭据')
+    expect(container.textContent).not.toContain('运行模式未知')
+    expect(container.textContent).not.toContain('工作区待接入')
   })
 
   it('pre-reads the default model label once the account is signed-in and the desktop reads', async () => {

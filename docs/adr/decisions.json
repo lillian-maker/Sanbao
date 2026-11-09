@@ -16854,6 +16854,90 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0448",
+      "title": "ADR-0448 · Figma 最终版对齐：壳层期望值只来自契约，Figma 没有的壳层面删除不迁移",
+      "status": "accepted（2026-11-09）",
+      "date": "2026-11-09",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "壳层期望值只有一个家：docs/specs/2026-11-09-figma-final-surface-contract.json；测试与探针不得从实现生成期望值。",
+          "constraints": [
+            "侧栏集合与定序、禁止词、必备词、sweep 页面清单全部从契约读",
+            "门禁 figma-surface-alignment 双向断言"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "每条禁止词必须带 Figma 命中数且为 0；契约自洽由门禁判红。",
+          "constraints": [
+            "命中数不为 0 的词不得进禁止表"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "Q1-A：站点 / 运行模式 / 编程-通用 从壳层删除，不迁入设置；修订 ADR-0438 D3/D4。",
+          "constraints": [
+            "删 Page 值、组件、页面与测试",
+            "MonitorPage 未迁入 diagnostics 的内容先列清单再删"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Q2-A：首页不渲染凭据 chip；凭据缺失在会话内随 MISSING_CREDENTIAL 报告并给前往模型设置。",
+          "constraints": [
+            "撤销 ADR-0433 首页入口"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "Q3-A：未读出的投影不渲染，不用固定 fallback 文案，不用骨架屏。",
+          "constraints": [
+            "修订 ADR-0356/0359 的具名 fallback 口径",
+            "fallback 文字只能出现在测试的反向断言里"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "Q4-A：扩展·技能以 251 个预置技能为内容，按 8 个业务组分类，显示用于 N 位专家；数据源只认 EXPERT_PRESET_BUNDLES + role-assignments。",
+          "constraints": [
+            "其余 6 处技能目录登记为派生",
+            "详情页无结构化数据的字段不渲染"
+          ]
+        },
+        {
+          "id": "D7",
+          "text": "Q5-A：插件 / 智能体保持空并写原因；连接器展示 4 个内置 MCP schema 且固定未配置。",
+          "constraints": [
+            "不把声明当安装",
+            "不显示使用次数/官方/版本"
+          ]
+        },
+        {
+          "id": "D8",
+          "text": "Q6-A：允许无工作区直接发送，首页输入即开会话；读写契约在批 2 另立 ADR。",
+          "constraints": [
+            "default-workspace 前置改为可选"
+          ]
+        },
+        {
+          "id": "D9",
+          "text": "Q7-A：MGT 不展示技能。",
+          "constraints": [
+            "沿用 build-skill-bundles 的拒绝"
+          ]
+        },
+        {
+          "id": "D10",
+          "text": "批 0 先拆仪器与判据；批 0 提交后 pnpm run gate 必须红，红项必须全部是批 1 删除项。",
+          "constraints": [
+            "红是仪器生效的证据",
+            "批 0 到批 1 之间不得发版"
+          ]
+        }
+      ]
     }
   ]
 }
