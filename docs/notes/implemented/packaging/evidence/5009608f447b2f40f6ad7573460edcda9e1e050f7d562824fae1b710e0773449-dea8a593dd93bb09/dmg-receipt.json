@@ -1,0 +1,50 @@
+{
+  "schemaVersion": "sage.dmg-receipt.v1",
+  "phase": "dmg",
+  "product": "Sage",
+  "bundleId": "com.lute.sage",
+  "version": "0.1.1",
+  "build": "1",
+  "architecture": "arm64",
+  "distribution": "internal",
+  "artifact": {
+    "type": "file",
+    "name": "Sage-0.1.1-internal-arm64.dmg",
+    "bytes": 388771595,
+    "sha256": "5009608f447b2f40f6ad7573460edcda9e1e050f7d562824fae1b710e0773449"
+  },
+  "app": {
+    "name": "Sage.app",
+    "treeSha256": "b4cfea42da03b2474fcb5ad4049ee52b398a5817de95f03b675d5aefe9995ae5"
+  },
+  "signing": {
+    "mode": "local-self-signed",
+    "identityCommonName": "Sage Local Code Signing",
+    "certificateSha256": "94025126e010fa804205aed4d9c5d10aea4efc5043e27b7b45e22ddd901d0711",
+    "certificateSha1": "3dd69c1d49c6e058269a5d052d9a72de1e8db803",
+    "timestamp": "none",
+    "hardenedRuntime": false,
+    "appSandbox": false,
+    "notarized": false
+  },
+  "volume": {
+    "format": "UDZO",
+    "name": "Sage 0.1.1 Internal",
+    "readOnly": true,
+    "entries": [
+      {
+        "path": "Applications",
+        "type": "symlink",
+        "mode": "755",
+        "target": "/Applications"
+      },
+      {
+        "path": "Sage.app",
+        "type": "directory",
+        "mode": "755",
+        "treeSha256": "b4cfea42da03b2474fcb5ad4049ee52b398a5817de95f03b675d5aefe9995ae5"
+      }
+    ],
+    "treeSha256": "ac8b8b308de1512ababb23290dd2f3f37adc98f20ad8541ae5ef99a10831fadf"
+  }
+}
