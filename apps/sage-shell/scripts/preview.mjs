@@ -3,6 +3,7 @@
  */
 
 import { spawn } from 'node:child_process'
+import { mkdir } from 'node:fs/promises'
 import { fileURLToPath } from 'node:url'
 import { basename, resolve } from 'node:path'
 import { ensureSageDirectories, resolveSagePaths } from '../lib/profile/paths.js'
@@ -16,6 +17,10 @@ const home = resolve(root, '..', `${basename(root)}-home`)
 const paths = resolveSagePaths({ home, root })
 const port = process.env.SAGE_CDP_PORT ?? '9463'
 
+// The matter store requires HOME to resolve to an existing physical directory (business-matter-event-store
+// `invalid-config`); a fake HOME that only exists on paper turns every draft/convert into
+// `matter-store-invalid-config` (measured 2026-11-09 on the batch 2a preview).
+await mkdir(home, { recursive: true })
 await ensureSageDirectories(paths)
 const profile = await materializeProfile({ seedDir: `${shellRoot}seed`, shellRoot, paths })
 
