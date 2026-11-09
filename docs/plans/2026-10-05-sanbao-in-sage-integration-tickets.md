@@ -1,7 +1,7 @@
 # Sanbao → Sage 集成票据
 
 - 日期：2026-10-05
-- 最近回写：2026-10-29（判定索引见「判定回写」节）
+- 最近回写：2026-10-31（判定索引见「判定回写」节）
 - 状态：执行基线
 - 规格：[206 状态集成规格](../specs/2026-10-05-sanbao-in-sage-integration-spec.md)
 - 权威进度：[tracked state matrix](../specs/2026-09-27-sanbao-to-sage-ui-state-map.json)
@@ -176,7 +176,7 @@ T03..T06 + T13-A ──┴─> DMG-06 内测安装包验收
 
 DMG-00–05 可以与全量矩阵并行；DMG-06 必须等待上述核心主链真实可用。任何内部 DMG 都必须在清单里报告当时矩阵的真实 `integrated / required` 读数，不得用“已经能打包”暗示全部组内叶已集成。x64/universal、Developer ID、hardened runtime、公证、staple、Gatekeeper 公开分发与更新器均不属于本轮。
 
-## 判定回写（2026-10-20 → 2026-10-29）
+## 判定回写（2026-10-20 → 2026-10-31）
 
 本节是**索引**，不是新决策。每条的事实家是它引用的 ADR 或 tracked matrix 的逐行字段；本节只登记改变了范围、依赖或验收判据的判定，不复述理由。
 
