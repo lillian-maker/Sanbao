@@ -4120,7 +4120,7 @@ async function runAttestation(target, mode, json, scope, requireNoSkip) {
 }
 
 /** 程序入口：解析参数、跑校验、按失败数设置退出码。 */
-function main() {
+async function main() {
   const { mode, scope, list, json, requireNoSkip, attest, error } = parseArgs(process.argv.slice(2))
   if (error) {
     process.stderr.write(`${error}\n`)
@@ -4192,7 +4192,7 @@ function main() {
       packages: collectManifests().filter((entry) => entry.dir !== '.'),
     })
   }
-  const report = runGateChecks(active, { requireNoSkip, notCovered })
+  const report = await runGateChecks(active, { requireNoSkip, notCovered })
   if (json) {
     process.stdout.write(`${JSON.stringify({
       schemaVersion: 1,
@@ -4231,4 +4231,9 @@ function main() {
   process.exitCode = report.exitCode
 }
 
-main()
+main().catch((failure) => {
+  // An awaited check can reject outside the per-check try/catch (e.g. the runner itself throws).
+  // Exit non-zero: a gate that could not run must never read as a pass (P-01).
+  process.stderr.write(`门禁运行失败：${failure?.message ?? String(failure)}\n`)
+  process.exitCode = 2
+})

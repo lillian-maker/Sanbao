@@ -149,9 +149,9 @@ test('非法返回值 fail-closed 且不回显原始对象', () => {
   assert.deepEqual(result.typedSkips, [])
 })
 
-test('runGateChecks 逐项记录精确 durationMs，包含 throw 与非法 checker', () => {
+test('runGateChecks 逐项记录精确 durationMs，包含 throw 与非法 checker', async () => {
   const ticks = [10, 11.25, 20, 22.5, 30, 30, 40, 44.75, 50, 51, 60, 60.5]
-  const run = runGateChecks([
+  const run = await runGateChecks([
     { name: 'pass', run: () => PASS },
     { name: 'skip', run: () => ({ passed: true, skipped: true, violations: [], note: 'optional fixture absent' }) },
     { name: 'fail', run: () => ({ passed: false, violations: ['fixture failure'] }) },
@@ -171,7 +171,7 @@ test('runGateChecks 逐项记录精确 durationMs，包含 throw 与非法 check
   assert.equal(run.exitCode, 1)
 })
 
-test('durationMs 不改变判词、计数、摘要或退出码，默认调用仍兼容', () => {
+test('durationMs 不改变判词、计数、摘要或退出码，默认调用仍兼容', async () => {
   const pass = { name: 'pass', run: () => PASS }
   const skip = { name: 'skip', run: () => ({ passed: true, skipped: true, violations: [], note: 'optional fixture absent' }) }
   const fail = { name: 'fail', run: () => ({ passed: false, violations: ['fixture failure'] }) }
@@ -181,17 +181,17 @@ test('durationMs 不改变判词、计数、摘要或退出码，默认调用仍
   })
 
   for (const checks of [[], [pass], [pass, skip], [pass, skip, fail]]) {
-    const defaultRun = runGateChecks(checks)
+    const defaultRun = await runGateChecks(checks)
     for (const result of defaultRun.results) {
       assert.equal(typeof result.durationMs, 'number')
       assert.ok(Number.isFinite(result.durationMs))
     }
-    assert.deepEqual(withoutTiming(defaultRun), withoutTiming(runGateChecks(checks, { now: () => 0 })))
+    assert.deepEqual(withoutTiming(defaultRun), withoutTiming(await runGateChecks(checks, { now: () => 0 })))
     for (const requireNoSkip of [false, true]) {
       const options = { requireNoSkip, notCovered: ['scripts-runnable'] }
       let clock = 100
-      const fast = runGateChecks(checks, { ...options, now: () => 0 })
-      const slow = runGateChecks(checks, { ...options, now: () => (clock += 250) })
+      const fast = await runGateChecks(checks, { ...options, now: () => 0 })
+      const slow = await runGateChecks(checks, { ...options, now: () => (clock += 250) })
       assert.deepEqual(withoutTiming(slow), withoutTiming(fast))
       assert.deepEqual(
         renderGateSummary(slow.summary, { mode: 'quick', otherModes: 'full' }),
@@ -201,7 +201,7 @@ test('durationMs 不改变判词、计数、摘要或退出码，默认调用仍
   }
 })
 
-test('wanzh-host-contract 的实际 quick 注册项调用指定 leaf 并传播失败', () => {
+test('wanzh-host-contract 的实际 quick 注册项调用指定 leaf 并传播失败', async () => {
   // 只执行真实注册项，避免导入 gate.mjs 触发整个门禁；本测试补充而不替代真实 leaf 测试。
   const source = readFileSync(new URL('../gate.mjs', import.meta.url), 'utf8')
   const registry = source.match(/^const CHECKS = \[([\s\S]*?)^\]/m)
@@ -217,7 +217,7 @@ test('wanzh-host-contract 的实际 quick 注册项调用指定 leaf 并传播�
       calls.push(args)
       return { passed, violations }
     })
-    const report = runGateChecks([check].filter((entry) => isCheckActive(entry, 'quick')))
+    const report = await runGateChecks([check].filter((entry) => isCheckActive(entry, 'quick')))
     assert.deepEqual(calls.map(([file]) => file), ['packages/capabilities/dsh-wanzh-hulian/test/wanzh-hulian.spec.mjs'])
     assert.equal(report.results.length, 1)
     assert.equal(report.results[0].status, passed ? 'pass' : 'fail')
@@ -228,8 +228,8 @@ test('wanzh-host-contract 的实际 quick 注册项调用指定 leaf 并传播�
   }
 })
 
-test('runGateChecks 捕获 checker throw 并返回可追溯 fail', () => {
-  const run = runGateChecks([
+test('runGateChecks 捕获 checker throw 并返回可追溯 fail', async () => {
+  const run = await runGateChecks([
     {
       name: 'throwing-check',
       run() {
@@ -246,13 +246,13 @@ test('runGateChecks 捕获 checker throw 并返回可追溯 fail', () => {
   assert.equal(run.exitCode, 1)
 })
 
-test('runGateChecks 汇总 pass/fail/skip，skip 不计入 pass', () => {
+test('runGateChecks 汇总 pass/fail/skip，skip 不计入 pass', async () => {
   const checks = [
     { name: 'pass', run: () => PASS },
     { name: 'skip', run: () => ({ passed: true, skipped: true, violations: [], note: '可选环境不存在' }) },
     { name: 'fail', run: () => ({ passed: false, violations: ['fixture failure'] }) },
   ]
-  const run = runGateChecks(checks)
+  const run = await runGateChecks(checks)
 
   assert.deepEqual(
     {
@@ -270,13 +270,13 @@ test('runGateChecks 汇总 pass/fail/skip，skip 不计入 pass', () => {
   assert.equal(run.exitCode, 1)
 })
 
-test('requireNoSkip 令纯 skip 汇总非零退出', () => {
+test('requireNoSkip 令纯 skip 汇总非零退出', async () => {
   const checks = [
     { name: 'pass', run: () => PASS },
     { name: 'skip', run: () => ({ passed: true, skipped: true, violations: [], note: '可选环境不存在' }) },
   ]
-  const normal = runGateChecks(checks)
-  const strict = runGateChecks(checks, { requireNoSkip: true })
+  const normal = await runGateChecks(checks)
+  const strict = await runGateChecks(checks, { requireNoSkip: true })
 
   assert.equal(normal.summary.status, 'skip')
   assert.equal(normal.exitCode, 0)
@@ -318,8 +318,8 @@ test('summarizeGateResults 记录未覆盖的射程，且不因此改变退出�
   assert.equal(covered.status, 'pass')
 })
 
-test('runGateChecks 把 notCovered 透传进摘要', () => {
-  const report = runGateChecks(
+test('runGateChecks 把 notCovered 透传进摘要', async () => {
+  const report = await runGateChecks(
     [{ name: 'fixture-check', run: () => PASS }],
     { notCovered: ['release-published', 'theme-tokens'] },
   )

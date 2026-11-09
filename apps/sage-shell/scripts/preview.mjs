@@ -23,7 +23,13 @@ process.stdout.write(`sage shell preview: profile ${profile.profileDir}\n`)
 process.stdout.write(`sage shell preview: CDP http://127.0.0.1:${port}; validate the Sage state/retry surface in the isolated profile\n`)
 
 const environment = Object.fromEntries(
-  Object.entries(process.env).filter(([name]) => name !== 'DSH_HOME' && !name.startsWith('LUTE_SHELL_')),
+  Object.entries(process.env).filter(([name]) => name !== 'DSH_HOME'
+    && !name.startsWith('LUTE_SHELL_')
+    // This file's whole job is to launch real Electron (a GUI app). Under a pnpm lifecycle script
+    // the parent is Electron-as-node and `nodeCommand()` hands that down as ELECTRON_RUN_AS_NODE;
+    // inherited here, Electron starts as node and cannot export BrowserWindow — the window never
+    // appears and every CDP wait times out (measured 2026-11-09 via gate sage-idle-render).
+    && name !== 'ELECTRON_RUN_AS_NODE'),
 )
 
 const child = spawn(resolve(shellRoot, 'node_modules/.bin/electron'), [

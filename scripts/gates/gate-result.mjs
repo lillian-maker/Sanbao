@@ -179,9 +179,12 @@ export function normalizeGateResult(raw, { name = 'unnamed-check' } = {}) {
  * @param {{requireNoSkip?: boolean, notCovered?: string[], now?: () => number}} [options]
  * @returns {{results: Array<GateResult & {name: string, durationMs: number, remediation?: string}>, summary: ReturnType<typeof summarizeGateResults>, exitCode: number}}
  */
-export function runGateChecks(checks, { requireNoSkip = false, notCovered = [], now = () => performance.now() } = {}) {
+export async function runGateChecks(checks, { requireNoSkip = false, notCovered = [], now = () => performance.now() } = {}) {
   const safeChecks = Array.isArray(checks) ? checks : []
-  const results = safeChecks.map((check, index) => {
+  const results = []
+  // Sequential on purpose: two checks must never measure each other's side effects (a preview
+  // window on a port, a temp root), so this awaits each one before starting the next.
+  for (const [index, check] of safeChecks.entries()) {
     const startedAt = now()
     const name = typeof check?.name === 'string' && check.name.trim() !== '' ? check.name : `unnamed-check-${index + 1}`
     let result
@@ -189,19 +192,23 @@ export function runGateChecks(checks, { requireNoSkip = false, notCovered = [], 
       result = invalidResult(name, ['checker run must be a function'])
     } else {
       try {
-        result = normalizeGateResult(check.run(), { name })
+        // `await` here is what lets a check that really must wait (a 60s idle window) return a
+        // verdict instead of a Promise. Without it the Promise reached normalizeGateResult and
+        // every such check read as a schema failure — the 2026-09-19 incident, then again on
+        // 2026-11-09 for sage-idle-render.
+        result = normalizeGateResult(await check.run(), { name })
       } catch (error) {
         result = thrownResult(name, error)
       }
     }
 
-    return {
+    results.push({
       name,
       ...result,
       durationMs: now() - startedAt,
       ...(typeof check?.remediation === 'string' ? { remediation: check.remediation } : {}),
-    }
-  })
+    })
+  }
   const summary = summarizeGateResults(results, { requireNoSkip, notCovered })
   return { results, summary, exitCode: summary.exitCode }
 }
