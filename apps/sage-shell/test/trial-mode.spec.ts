@@ -27,6 +27,7 @@ import {
   trialSessionFacts,
   type TrialPolicyTemplate,
   type TrialRootMarker,
+  describeTrialRefusal,
 } from '../src/main/trial-mode.js'
 import {
   TRIAL_ROOT_MARKER_FILE,
@@ -750,5 +751,20 @@ describe('a legacy trial policy migrates out of the production path', () => {
     const hostStartInMain = mainFn.indexOf('await host.start()')
     expect(claimInMain).toBeGreaterThan(-1)
     expect(claimInMain).toBeLessThan(hostStartInMain)
+  })
+})
+
+describe('describeTrialRefusal (ADR-0450 D1 / 桌面审计 F-001)', () => {
+  it('tells the person what happened, where the data lives and what to do; the code is only a trailing reference', () => {
+    const text = describeTrialRefusal('foreign-policy-present', '/Users/x/Library/Application Support/Sage/trial-organization-policy.json')
+    expect(text).toContain('正式版的组织策略')
+    expect(text).toContain('/Users/x/Library/Application Support/Sage/trial-organization-policy.json')
+    expect(text).toContain('处理方式')
+    expect(text.indexOf('foreign-policy-present')).toBeGreaterThan(text.indexOf('处理方式'))
+    expect(text.startsWith('sage shell:')).toBe(false)
+  })
+  it('names expiry and the unknown marker states without leaking a bare code first', () => {
+    expect(describeTrialRefusal('trial-policy-expired', '/p')).toContain('已过期')
+    expect(describeTrialRefusal('trial-root-marker-invalid', '/p')).toContain('无法确认')
   })
 })

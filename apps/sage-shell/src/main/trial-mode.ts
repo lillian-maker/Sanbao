@@ -514,3 +514,14 @@ export function prepareTrialRoot(input: {
   }
   return { state: 'ready' }
 }
+
+/** F-001 (ADR-0450 D1): the startup refusal must tell the person what happened and what to do; the reason
+ *  code stays as a trailing reference (it is also in the startup log). */
+export function describeTrialRefusal(reason: string, policyFile: string): string {
+  const why = reason === 'foreign-policy-present'
+    ? `这台 Mac 的 Sage 数据目录已有正式版的组织策略，内测版不能复用它。\n\n数据目录：${policyFile}\n\n处理方式：把该目录移到别处（或设置 SAGE_ROOT 指向一个空目录）后重新打开 Sage。`
+    : reason === 'trial-policy-expired'
+      ? `内测策略已过期，请安装新的内测版本。\n\n数据目录：${policyFile}`
+      : `内测数据目录的状态无法确认，内测版不能继续使用它。\n\n数据目录：${policyFile}\n\n处理方式：把该目录移到别处（或设置 SAGE_ROOT 指向一个空目录）后重新打开 Sage。`
+  return `${why}\n\n（原因码 ${reason} 已写入启动日志）`
+}

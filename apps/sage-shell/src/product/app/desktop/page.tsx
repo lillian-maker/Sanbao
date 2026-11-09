@@ -215,8 +215,13 @@ export function DesktopPage({
   const [accountRead, setAccountRead] = useState<DesktopBootstrapRead | { readonly kind: 'loading' }>({ kind: 'loading' })
   // ADR-0449: quick start only when the account is signed in and there is genuinely no active matter;
   // blocked / malformed / signed-out reads keep the session controller's own named refusals.
-  const canQuickStart = state.kind === 'read' && state.activeContext?.state === 'inactive'
+  // F-002 (2026-11-10 desktop audit): the sidebar「新任务」must always open the task composer, even when a
+  // matter is active. `composeNew` holds that intent until a (new) session is selected.
+  const [composeNew, setComposeNew] = useState(false)
+  const canQuickStart = state.kind === 'read' && (state.activeContext?.state === 'inactive' || composeNew)
     && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in'
+  const sessionKey = session?.context.matterRef ?? null
+  useEffect(() => { setComposeNew(false) }, [sessionKey])
   const [accountBusy, setAccountBusy] = useState(false)
   const [loginConverging, setLoginConverging] = useState(false)
   // P7-O4: the composer's first-screen model label. One catalog read, only once the desktop
@@ -283,7 +288,7 @@ export function DesktopPage({
         setPage('账号与设置')
       } else if (ev.key.toLowerCase() === 'n') {
         ev.preventDefault()
-        setPage('新任务')
+        { setComposeNew(false); setPage('新任务') }
       } else if (ev.key === '\\') {
         ev.preventDefault()
         // ADR-0438 D9 / frame 102: at >=860 this toggles the sidebar's own collapsed state. Below
@@ -376,6 +381,7 @@ export function DesktopPage({
   }
   const navigate = (next: Page, settingsPane: SettingsPane = 'appearance') => {
     if (next === '新任务' && draft.length > 0) setNotice('草稿已保留；返回输入不会创建任务，也不会清空已有内容。')
+    if (next === '新任务') setComposeNew(true)
     setSettingsInitialPane(settingsPane)
     setPage(next)
     if (typeof document !== 'undefined') {
@@ -454,7 +460,7 @@ export function DesktopPage({
         </div>
         {composerSurface ? <ReadStatus state={state} retry={retry} busy={busy} /> : null}
         {taskSurface
-          ? (session === undefined ? <HomeContent suggest={suggest} {...(quickStartView === undefined ? {} : { quickStart: quickStartView })}
+          ? (session === undefined || composeNew ? <HomeContent suggest={suggest} {...(quickStartView === undefined ? {} : { quickStart: quickStartView })}
               resumableMatters={state.kind === 'read' && state.activeContext?.state === 'inactive' && state.matterList?.state === 'read' && state.matterLinks?.state === 'read'
                 ? state.matterList.items
                     .filter((item) => item.lifecycle === 'active' && item.matterRef !== null && item.matterRef !== '' && state.matterLinks!.links.some((l) => l.matterRef === item.matterRef && l.isDefault))
@@ -526,7 +532,7 @@ export function DesktopPage({
                 void selectDesktopInput({ kind: 'skill', ref: targetSkill }).then(() => refreshNow())
               }
               setNotice(`已选择专家「${expert.alias}（${expert.title}）」，交办目标已填入草稿，确认后可发送。`)
-              setPage('新任务')
+              { setComposeNew(false); setPage('新任务') }
             }}
             onStartDeliverableWorkflow={(expert, wf) => {
               setActiveExpert(expert)
@@ -540,7 +546,7 @@ export function DesktopPage({
                 void createDesktopPlan({ matterRef: session.context.matterRef, title: wf.planTitle, steps: [...wf.planSteps] }).then(() => refreshNow())
               }
               setNotice(`已加载专家「${expert.alias}」的三步交付计划与标准产物模板「${wf.deliverableName}」。`)
-              setPage('新任务')
+              { setComposeNew(false); setPage('新任务') }
             }} />
           : page === '扩展'
             ? <ExtensionsPage controller={extensionsController} />
@@ -553,7 +559,7 @@ export function DesktopPage({
                 const tag = `【关联知识库：${base.name}（路径：${base.path}）】${noteSuffix}`
                 changeDraft(draft.trim() === '' ? tag : `${tag}\n${draft}`)
                 setNotice(`已将知识库「${base.name}」带入会话草稿（已注入 ${String(injectedCount)} 张（共 ${String(injectedCount)} 张））。`)
-                setPage('新任务')
+                { setComposeNew(false); setPage('新任务') }
               }}
               {...(state.kind === 'read' && state.readoutKnowledge !== undefined ? { readoutKnowledge: state.readoutKnowledge } : {})}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
@@ -630,12 +636,12 @@ export function DesktopPage({
               onCarryToSession={(collabText) => {
                 changeDraft(draft.trim() === '' ? collabText : `${draft}\n${collabText}`)
                 setNotice('已将协作项填入会话草稿，确认后可发送。')
-                setPage('新任务')
+                { setComposeNew(false); setPage('新任务') }
               }}
               {...(state.kind === 'read' && state.readoutCollaboration !== undefined ? { readoutCollaboration: state.readoutCollaboration } : {})} />
           : page === '自动化'
             ? <AutomationPage onBack={() => navigate('新任务')}
-              onRunAutomation={(promptText) => { changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`); setNotice('已将自动化任务填入会话草稿，确认后可发送。'); setPage('新任务') }}
+              onRunAutomation={(promptText) => { changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`); setNotice('已将自动化任务填入会话草稿，确认后可发送。'); { setComposeNew(false); setPage('新任务') } }}
               {...(state.kind === 'read' && state.workspaces !== undefined && state.workspaces.state === 'read'
                 ? { workspaces: state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title })) }
                 : {})}
@@ -685,10 +691,10 @@ export function DesktopPage({
                 : <section className="welcome-content outstanding-feature"><h1>{page}</h1><p>本页尚未接通。</p>
                   <button className="text-button" onClick={() => navigate('新任务')}>返回任务输入</button></section>}
         {composerSurface ? <Composer draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
-          busy={busy} uncertain={uncertain} hasSession={session !== undefined}
+          busy={busy} uncertain={uncertain} hasSession={session !== undefined && !composeNew}
           {...(session === undefined ? {} : { canSubmit: session.canSubmit, submitBlocked: session.submitBlocked ?? null })}
           executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} workspaceRoot={session?.context.workspaceRoot}
-          onAction={(kind) => kind === 'send' && session === undefined && canQuickStart ? beginQuickStart(draft) : actOnSession(kind)}
+          onAction={(kind) => kind === 'send' && (session === undefined || composeNew) && canQuickStart ? beginQuickStart(draft) : actOnSession(kind)}
           modelRoutesController={modelRoutesController}
           onConfigureModels={() => navigate('账号与设置', 'models')}
           {...(catalogDefault !== undefined ? { catalogDefault } : {})}

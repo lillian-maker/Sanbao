@@ -16991,6 +16991,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0450",
+      "title": "ADR-0450 · 桌面端审计 P1：启动拒绝给出处理路径、「新任务」始终开新任务、原始错误码退出界面正文",
+      "status": "accepted（2026-11-10）",
+      "date": "2026-11-10",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "启动拒绝对话框给出原因、数据目录路径与处理方式；原因码只作末行参考并写入启动日志。",
+          "constraints": [
+            "fail-closed 不变",
+            "不改数据根语义"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "侧栏「新任务」始终打开任务输入：page.tsx 单一状态 composeNew；打开既有会话或 session.context.matterRef 变化时清零；composeNew 下发送走快速开工链。",
+          "constraints": [
+            "不新增 Page 值",
+            "不调用 context/select 取消活动事项"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "原始错误码与开发者文案退出界面正文；诊断需要的原因码放 data-reason 属性；正文保留「不据此断言…」。",
+          "constraints": [
+            "帧 83：错误码只在帮助与诊断",
+            "测试断言改为正文不含码 + data-reason 存在"
+          ]
+        }
+      ]
     }
   ]
 }

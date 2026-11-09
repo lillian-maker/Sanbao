@@ -71,7 +71,7 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
     {open ? <div className="small-menu usage-menu" ref={dialog} tabIndex={-1} role="dialog" aria-label="用量"
       data-usage-monitor={monitor?.state ?? 'unverified'}>
       <p className="usage-heading">套餐额度</p>
-      <p className="usage-row" role="status">用量读数未接通（usage-provider-unavailable）</p>
+      <p className="usage-row" role="status" data-reason="usage-provider-unavailable">用量读数未接通</p>
       {monitorStatus !== null ? <p className="usage-row">{monitorStatus}</p> : null}
       <p className="usage-heading">资源包</p>
       <p className="usage-row">资源包读数未接通</p>

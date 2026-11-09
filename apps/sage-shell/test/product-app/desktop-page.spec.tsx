@@ -1108,7 +1108,8 @@ describe('P7-O2 composer send readiness', () => {
     click(button(container, '用量'))
     const usageDialog = node(container, '[role="dialog"][aria-label="用量"]')
     expect(usageDialog.textContent).toContain('套餐额度')
-    expect(usageDialog.textContent).toContain('用量读数未接通（usage-provider-unavailable）')
+    expect(usageDialog.textContent).toContain('用量读数未接通')
+    expect(usageDialog.textContent).not.toContain('usage-provider-unavailable')  // F-003
     // Sub-row: the resource-pack group is named as unread too, not silently omitted.
     expect(usageDialog.textContent).toContain('资源包')
     expect(usageDialog.textContent).toContain('资源包读数未接通')

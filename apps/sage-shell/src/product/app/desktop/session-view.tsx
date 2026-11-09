@@ -29,7 +29,7 @@ import {
   type DesktopSessionEditVersion,
 } from './session-edits.js'
 import { createDesktopSideChat } from './side-chats.js'
-import { explainTurnFailure, rawTurnFailureLine } from '../turn-failure.js'
+import { explainTurnFailure } from '../turn-failure.js'
 import { submitDesktopFeedback, verifyDesktopFeedback } from './governance.js'
 import { recordRelayFailure } from './relay-hub-engine.js'
 import { readGeneralToggle } from './settings-view.js'
@@ -178,10 +178,6 @@ function turnFailureSummary(error: { readonly code: string, readonly message: st
   const explained = explainDesktopTurnFailure(error)
   return explained.nextStep === null ? explained.summary : `${explained.summary} ${explained.nextStep}`
 }
-function turnFailureRaw(error: { readonly code: string, readonly message: string } | undefined): string {
-  return rawTurnFailureLine(error) ?? ''
-}
-
 function UserMessageItem({
   text,
   messageRef,
@@ -289,7 +285,7 @@ function UserMessageItem({
     <span>{displayUserText}</span>
     {ecHash !== null
       ? <div className="effective-context-chip" aria-label={`有效上下文指纹 ${ecHash}`} data-context-hash={ecHash}>
-        <strong>EffectiveContext</strong> · <code>sha256:{ecHash}</code> · {String(ecSources.length)} 项来源（{ecSources.slice(0, 3).join(', ')}{ecSources.length > 3 ? '…' : ''}）
+        上下文来源 {String(ecSources.length)} 项（{ecSources.slice(0, 3).join(', ')}{ecSources.length > 3 ? '…' : ''}）
       </div>
       : null}
     {messageRef !== null && !editing
@@ -503,7 +499,7 @@ export function DesktopSessionView({
             ? <p className="turn-failure-note" role="alert" data-turn-failure="named">
               <span className="turn-failure-label">{turnFailureLabel(replyError)}</span>
               <span className="turn-failure-summary">{turnFailureSummary(replyError)}</span>
-              <span className="turn-failure-raw">{turnFailureRaw(replyError)}</span>
+              {/* F-003 (2026-11-10 audit): the raw code/provider line belongs to 帮助与诊断 (Figma 83), not the card. */}
               {replyError?.code === 'MISSING_CREDENTIAL' && onConfigureModels !== undefined
                 ? <button type="button" className="text-button" aria-label="前往模型设置"
                   onClick={onConfigureModels}>前往模型设置</button>

@@ -46,7 +46,7 @@ function UsageThresholds({ settings, usage }: { readonly settings?: SettingsCont
   if (snapshot === undefined) return <p className="workspace-note" role="status">阈值尚未读取。</p>
   if (snapshot.read.kind === 'unavailable') {
     return <p className="workspace-note" role="status">
-      {`阈值读数不可用（原因码 ${snapshot.read.code ?? '未知'}）；不据此断言当前没有告警。`}
+      {'阈值读数不可用；不据此断言当前没有告警。'}
     </p>
   }
 
@@ -107,7 +107,7 @@ function UsageAlertVerdict({ usage, thresholds }: {
   }
   if (decision.state === 'unknown') {
     return <p className="workspace-note" role="status">
-      {`告警线已设置，但读数不可用（原因码 ${decision.reasons.join('、')}）；不据此断言额度充足。`}
+      {'告警线已设置，但读数不可用；不据此断言额度充足。'}
     </p>
   }
   return <p className="workspace-note" role="status">当前剩余比例高于告警线，没有告警。</p>
@@ -147,7 +147,7 @@ export function UsageBillingPage({ usage, tokens, navigate, settings }: { readon
         {usage === undefined
           ? <p className="workspace-note" role="status">用量尚未读取。</p>
           : usage.state === 'unavailable'
-            ? <p className="workspace-note" role="status">{`用量读数不可用（原因码 ${usage.reason}）；不据此断言额度充足或耗尽。`}</p>
+            ? <p className="workspace-note" role="status" data-reason={usage.reason}>{'用量读数不可用；不据此断言额度充足或耗尽。'}</p>
             : <>
               <QuotaCard title="套餐额度" quota={usage.plan} />
               <QuotaCard title="资源包" quota={usage.resources} />
@@ -159,7 +159,7 @@ export function UsageBillingPage({ usage, tokens, navigate, settings }: { readon
         {tokens === undefined
           ? <p className="workspace-note" role="status">本回合消耗尚未读取。</p>
           : tokens.state === 'unavailable'
-            ? <p className="workspace-note" role="status">{`本回合消耗不可用（原因码 ${tokens.reason}）；不据此断言没有消耗。`}</p>
+            ? <p className="workspace-note" role="status" data-reason={tokens.reason}>{'本回合消耗不可用；不据此断言没有消耗。'}</p>
             : <>
               <p className="usage-figure">
                 <strong>{tokens.pressureTokens === null ? '未提供' : String(tokens.pressureTokens)}</strong>

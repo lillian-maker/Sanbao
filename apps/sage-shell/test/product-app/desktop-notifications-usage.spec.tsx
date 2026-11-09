@@ -285,7 +285,9 @@ describe('notification centre (frame 61 / R10)', () => {
     const container = await mount(withState({ matterList: LIST }))
     await click(button(container, '通知中心'))
     const text = section(container, '通知中心')?.textContent ?? ''
-    expect(text).toContain('通知读取不可用（原因 notification-store-unavailable）')
+    expect(text).toContain('通知读取不可用')
+    expect(text).not.toContain('notification-store-unavailable')  // F-003: 原因码只进 data-reason，不进正文
+    expect(container.querySelector('[data-reason="notification-store-unavailable"]')).not.toBeNull()
     expect(text).toContain('不据此断言没有通知')
     expect(button(container, '全部').textContent).toBe('全部')
     expect(button(container, '未读').textContent).toBe('未读')
@@ -318,7 +320,8 @@ describe('usage and billing (frames 62-66)', () => {
     await openUsagePage(container)
     const text = section(container, '用量与账单')?.textContent ?? ''
     expect(text).toContain('用量读数不可用')
-    expect(text).toContain('usage-provider-unavailable')
+    expect(text).not.toContain('usage-provider-unavailable')  // F-003
+    expect(container.querySelector('[data-reason="usage-provider-unavailable"]')).not.toBeNull()
     expect(text).toContain('不据此断言额度充足或耗尽')
     expect(text).not.toContain('0%')
   })
@@ -357,7 +360,8 @@ describe('usage and billing (frames 62-66)', () => {
     const container = await mount(withState({ usageTokens: { state: 'unavailable', reason: 'context-usage-unavailable' } }))
     await openUsagePage(container)
     const text = section(container, '本回合消耗')?.textContent ?? ''
-    expect(text).toContain('context-usage-unavailable')
+    expect(text).not.toContain('context-usage-unavailable')  // F-003
+    expect(container.querySelector('[data-reason="context-usage-unavailable"]')).not.toBeNull()
     expect(text).toContain('不据此断言没有消耗')
     expect(text).not.toContain('0 tokens')
   })
@@ -496,7 +500,7 @@ describe('usage alert verdict (ADR-0447)', () => {
     expect(alertRegion(container)).toBeNull()
     const text = thresholdCard(container)?.textContent ?? ''
     expect(text).toContain('告警线已设置，但读数不可用')
-    expect(text).toContain('usage-provider-unavailable')
+    expect(text).not.toContain('usage-provider-unavailable')  // F-003: 原因码不进正文
     expect(text).not.toContain('没有告警')
   })
 

@@ -162,7 +162,7 @@ export function NotificationCenterPage({ list, navigate }: NotificationCenterPag
     {ledger.state === 'loading'
       ? <p className="workspace-note" role="status">正在读取通知。</p>
       : ledger.state === 'unavailable'
-        ? <p className="workspace-note" role="status">{`通知读取不可用（原因 ${ledger.reason}）；不据此断言没有通知。`}</p>
+        ? <p className="workspace-note" role="status" data-reason={ledger.reason}>{'通知读取不可用；不据此断言没有通知。'}</p>
         : filtered.length === 0
           ? <p className="workspace-note" role="status">{emptyCopy(filter)}</p>
           : <ul className="workspace-list partition-list" aria-label="通知条目">

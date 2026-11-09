@@ -100,7 +100,7 @@ import { fileURLToPath } from 'node:url'
 import { createProductionAdapter } from './oidc-runtime.js'
 import { createTokenVault } from './token-vault.js'
 import { createIdentitySessionManager } from './identity-session-manager.js'
-import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, prepareTrialRoot, provisionTrialPolicy, readTrialPolicyTemplate, readTrialRootFacts, readArtifactTrialBuild, decideTrialWorkspace, resolveTrialScope, trialPolicyTemplatePath, trialSessionFacts, type TrialScope } from './trial-mode.js'
+import { TRIAL_BANNER_SCRIPT, TRIAL_MODE_ENV, decideTrialRoot, prepareTrialRoot, provisionTrialPolicy, readTrialPolicyTemplate, readTrialRootFacts, readArtifactTrialBuild, decideTrialWorkspace, resolveTrialScope, trialPolicyTemplatePath, trialSessionFacts, type TrialScope, describeTrialRefusal } from './trial-mode.js'
 import { shouldGateIdentity } from '../appservice/identity-route-gate.js'
 import { createIdentityRegistry } from './identity-registry.js'
 import { createSageAppServiceProviders, resolveFixtureProjection } from './app-service.js'
@@ -154,7 +154,7 @@ function claimAndProvisionTrialRootSync(paths: SagePaths, startedAt: Date): void
   }))
   const prepared = prepareTrialRoot({ paths, template, now: startedAt })
   if (prepared.state === 'refused') {
-    throw new Error(`sage shell: trial mode refused — ${prepared.reason}`)
+    throw new Error(describeTrialRefusal(prepared.reason, paths.trialOrganizationPolicyFile))
   }
   const provisioned = provisionTrialPolicy({ paths, template, now: startedAt })
   if (provisioned.state === 'refused') {
