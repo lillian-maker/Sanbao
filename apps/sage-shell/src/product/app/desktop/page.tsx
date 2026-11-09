@@ -5,7 +5,8 @@ export { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
 import { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
 import { ReadStatus, Sidebar, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
 export type { DesktopAccountState }
-import { HomeContent } from './desktop-home-content.js'
+import { HomeContent, type QuickStartView } from './desktop-home-content.js'
+import { prepareQuickStart, startQuickMatter, type QuickStartPrepared } from './quick-start.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
@@ -83,6 +84,45 @@ export function DesktopPage({
   // P04: the extensions store controller behind the installed-plugins tab.
   const [extensionsController] = useState(() => createExtensionsController())
   const { state, session, draft, changeDraft, notice, setNotice, busy, uncertain, streamingText, refreshNow, retry, withdraw, actOnSession } = useDesktopSession(readState)
+  // ADR-0449 quick start (frame 03 → 04): the first message with no session prepares a matter draft
+  // and shows the 开工确认卡; 开始执行 converts, adopts 「未关联工作区」, links, selects, then sends.
+  const [quickStart, setQuickStart] = useState<{ readonly phase: 'preparing' } | { readonly phase: 'confirm', readonly prepared: QuickStartPrepared } | { readonly phase: 'starting' } | null>(null)
+  const quickSendPending = useRef(false)
+  useEffect(() => {
+    if (!quickSendPending.current || session === undefined) return
+    quickSendPending.current = false
+    setQuickStart(null)
+    void actOnSession('send')
+  }, [session, actOnSession])
+  const beginQuickStart = async (text: string): Promise<void> => {
+    if (quickStart !== null) return
+    setQuickStart({ phase: 'preparing' })
+    const prepared = await prepareQuickStart(text)
+    if (prepared.state === 'refused') {
+      setQuickStart(null)
+      setNotice(`未能生成开工确认卡（${prepared.step}：${prepared.code}）；草稿已保留。`)
+      return
+    }
+    setQuickStart({ phase: 'confirm', prepared: prepared.value })
+  }
+  const confirmQuickStart = async (): Promise<void> => {
+    if (quickStart === null || quickStart.phase !== 'confirm') return
+    const gen = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
+    if (gen === null) { setNotice('当前上下文代次未读到，暂不能开始；请稍后重试。'); return }
+    setQuickStart({ phase: 'starting' })
+    const started = await startQuickMatter(quickStart.prepared, gen)
+    if (started.state === 'refused') {
+      setQuickStart(null)
+      setNotice(`开工未受理（${started.step}：${started.code}）；草稿已保留。`)
+      return
+    }
+    quickSendPending.current = true
+    refreshNow()
+  }
+  const quickStartView: QuickStartView | undefined = quickStart === null ? undefined
+    : quickStart.phase === 'confirm'
+      ? { phase: 'confirm', goal: quickStart.prepared.goal, onStart: () => { void confirmQuickStart() }, onCancel: () => setQuickStart(null) }
+      : { phase: quickStart.phase }
   // ADR-0300: one action path for the artifact rail — the route answers, then the projection
   // is re-read; a refusal leaves the surface as-is (the card state still tells the truth).
   const runArtifactAction = (action: () => Promise<boolean>): Promise<boolean> => action().then((ok) => { refreshNow(); return ok })
@@ -173,6 +213,10 @@ export function DesktopPage({
     })
   }
   const [accountRead, setAccountRead] = useState<DesktopBootstrapRead | { readonly kind: 'loading' }>({ kind: 'loading' })
+  // ADR-0449: quick start only when the account is signed in and there is genuinely no active matter;
+  // blocked / malformed / signed-out reads keep the session controller's own named refusals.
+  const canQuickStart = state.kind === 'read' && state.activeContext?.state === 'inactive'
+    && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in'
   const [accountBusy, setAccountBusy] = useState(false)
   const [loginConverging, setLoginConverging] = useState(false)
   // P7-O4: the composer's first-screen model label. One catalog read, only once the desktop
@@ -410,7 +454,7 @@ export function DesktopPage({
         </div>
         {composerSurface ? <ReadStatus state={state} retry={retry} busy={busy} /> : null}
         {taskSurface
-          ? (session === undefined ? <HomeContent suggest={suggest}
+          ? (session === undefined ? <HomeContent suggest={suggest} {...(quickStartView === undefined ? {} : { quickStart: quickStartView })}
               resumableMatters={state.kind === 'read' && state.activeContext?.state === 'inactive' && state.matterList?.state === 'read' && state.matterLinks?.state === 'read'
                 ? state.matterList.items
                     .filter((item) => item.lifecycle === 'active' && item.matterRef !== null && item.matterRef !== '' && state.matterLinks!.links.some((l) => l.matterRef === item.matterRef && l.isDefault))
@@ -644,7 +688,7 @@ export function DesktopPage({
           busy={busy} uncertain={uncertain} hasSession={session !== undefined}
           {...(session === undefined ? {} : { canSubmit: session.canSubmit, submitBlocked: session.submitBlocked ?? null })}
           executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} workspaceRoot={session?.context.workspaceRoot}
-          onAction={actOnSession}
+          onAction={(kind) => kind === 'send' && session === undefined && canQuickStart ? beginQuickStart(draft) : actOnSession(kind)}
           modelRoutesController={modelRoutesController}
           onConfigureModels={() => navigate('账号与设置', 'models')}
           {...(catalogDefault !== undefined ? { catalogDefault } : {})}

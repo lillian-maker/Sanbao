@@ -1087,15 +1087,16 @@ describe('P7-O2 composer send readiness', () => {
     expect(send.disabled).toBe(true)
     expect(send.getAttribute('data-send-readiness')).toBeNull()
 
+    // ADR-0449: with no session the empty draft still disables send, but there is no 「先接入工作区」
+    // reason any more — the first message starts a matter through the 开工确认卡 instead.
     const { container: noSessionContainer } = mount(async () => ready)
     await settle()
     const noSessionSend = sendButton(noSessionContainer)
     expect(noSessionSend.disabled).toBe(true)
-    expect(noSessionSend.getAttribute('data-send-readiness')).toBe('先接入工作区并创建事项')
-    expect(noSessionContainer.querySelector('.home-composer')?.getAttribute('data-send-readiness')).toBe('先接入工作区并创建事项')
-    // Q3-24: the reason lives once, in the composer's own status line — not in the home card.
+    expect(noSessionSend.getAttribute('data-send-readiness')).toBeNull()
     const reason = node(noSessionContainer, '.home-composer > p[role="status"]')
-    expect(reason.textContent).toContain('工作区未接入')
+    expect(reason.textContent).toContain('开工确认卡')
+    expect(noSessionContainer.textContent).not.toContain('先接入工作区并创建事项')
     expect(noSessionContainer.querySelector('.workspace-summary')).toBeNull()
   })
 
@@ -1422,6 +1423,64 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     expect(container.textContent).not.toContain('模型凭据')
     expect(container.textContent).not.toContain('运行模式未知')
     expect(container.textContent).not.toContain('工作区待接入')
+  })
+
+  it('ADR-0449 quick start: the first message with no session prepares the 开工确认卡 and 开始执行 walks convert → adopt(unassigned) → link → set-default → select', async () => {
+    const calls: Array<{ readonly url: string, readonly body: Record<string, unknown> | undefined }> = []
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body)) as Record<string, unknown>
+      calls.push({ url, body })
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/draft/create') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
+      if (url === '/.sage/draft/update') return Response.json({ state: 'unlocked', drafts: [{ draftId: 'd1' }] })
+      if (url === '/.sage/draft/prepare-confirm') return Response.json({ state: 'prepared', draftId: 'd1', card: { confirmationId: 'c1' } })
+      if (url === '/.sage/draft/convert') return Response.json({ state: 'converted', draftId: 'd1', matterRef: 'm1' })
+      if (url === '/.sage/workspace/adopt') return Response.json({ state: 'adopted', workspaceId: 'w-unassigned', path: '/docs/Sage/未关联工作区', title: '未关联工作区' })
+      if (url === '/.sage/matter/link') return Response.json({ state: 'read', links: [], trail: [] })
+      if (url === '/.sage/context/select') return Response.json({ state: 'selected', context: { state: 'active', contextGeneration: 4, matterId: 'm1' } })
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    write(container, '帮我评估德国市场的进入机会')
+    click(button(container, '发送任务'))
+    await settle()
+    const card = node(container, '[aria-label="开工确认卡"]')
+    expect(card.textContent).toContain('帮我评估德国市场的进入机会')
+    expect(card.textContent).toContain('Sage 助手（自动）')
+    expect(calls.map((c) => c.url).filter((u) => u.startsWith('/.sage/draft'))).toEqual(['/.sage/draft/create', '/.sage/draft/update', '/.sage/draft/prepare-confirm'])
+    expect(calls.find((c) => c.url === '/.sage/draft/update')?.body).toEqual({ draftId: 'd1', fields: { goal: '帮我评估德国市场的进入机会', deliverable: '会话产出', responsibility: 'Sage 助手（自动）' } })
+    // No send and no convert before the card is confirmed (Ticket 025).
+    expect(calls.some((c) => c.url === '/.sage/draft/convert' || c.url === '/.sage/session/send')).toBe(false)
+    click(button(card, '开始执行'))
+    await settle()
+    const chain = calls.map((c) => c.url).filter((u) => ['/.sage/draft/convert', '/.sage/workspace/adopt', '/.sage/matter/link', '/.sage/context/select'].includes(u))
+    expect(chain).toEqual(['/.sage/draft/convert', '/.sage/workspace/adopt', '/.sage/matter/link', '/.sage/matter/link', '/.sage/context/select'])
+    expect(calls.find((c) => c.url === '/.sage/draft/convert')?.body).toEqual({ draftId: 'd1', confirmationId: 'c1' })
+    expect(calls.find((c) => c.url === '/.sage/workspace/adopt')?.body).toEqual({ mode: 'unassigned' })
+    expect(calls.filter((c) => c.url === '/.sage/matter/link').map((c) => c.body?.action)).toEqual(['link', 'set-default'])
+    expect(calls.find((c) => c.url === '/.sage/context/select')?.body).toEqual({ matterId: 'm1', expectedContextGeneration: 3 })
+    // The draft stays in the composer until the session read arrives and the send goes out.
+    expect(node<HTMLTextAreaElement>(container, 'textarea').value).toBe('帮我评估德国市场的进入机会')
+  })
+
+  it('ADR-0449 quick start refuses by step and keeps the draft when the chain breaks', async () => {
+    const fetcher = vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body))
+      if (url === '/.sage/model-config' && body?.action === 'catalog') return catalogReceipt.clone()
+      if (url === '/.sage/draft/create') return Response.json({ state: 'unavailable', drafts: [], code: 'draft-custody-unavailable' })
+      return Response.json({ state: 'refused', code: 'unavailable' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const { container } = mount(async () => homeRead(['ws-1']), signedInBootstrap)
+    await settle()
+    write(container, '一句话任务')
+    click(button(container, '发送任务'))
+    await settle()
+    expect(container.querySelector('[aria-label="开工确认卡"]')).toBeNull()
+    expect(container.textContent).toContain('未能生成开工确认卡（draft/create：draft-custody-unavailable）')
+    expect(node<HTMLTextAreaElement>(container, 'textarea').value).toBe('一句话任务')
   })
 
   it('pre-reads the default model label once the account is signed-in and the desktop reads', async () => {

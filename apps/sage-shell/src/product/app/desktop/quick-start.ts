@@ -1,0 +1,75 @@
+/** ADR-0449 (frame 03 → 04): start a matter from the home composer's first message.
+ *
+ * Two phases, because matter creation requires a human-visible confirmation card (Ticket 025):
+ *   prepare(text)  → draft/create → draft/update(goal/deliverable/responsibility) → draft/prepare-confirm
+ *   start(prepared) → draft/convert(card) → workspace/adopt{mode:'unassigned'} → matter/link + set-default → context/select
+ *
+ * Every step is an existing audited route; this module holds no authority and invents no id. A
+ * refusal stops the chain and is reported by its own code. The implicit workspace is Sage's own
+ * 「未关联工作区」 directory (frame 03 names that group in the sidebar). */
+import type { ActionConfirmationCard } from '../../../appservice/action-confirmations.js'
+import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
+
+export const QUICK_START_FIELDS = {
+  deliverable: '会话产出',
+  responsibility: 'Sage 助手（自动）',
+} as const
+
+export type QuickStartPrepared = { readonly draftId: string, readonly goal: string, readonly card: ActionConfirmationCard }
+export type QuickStartOutcome<T> = { readonly state: 'ok', readonly value: T } | { readonly state: 'refused', readonly step: string, readonly code: string }
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return value !== null && typeof value === 'object' && !Array.isArray(value)
+}
+
+async function post(path: string, body: Record<string, unknown>): Promise<unknown> {
+  try {
+    const response = await fetch(path, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body),
+      cache: 'no-store', signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
+    })
+    return await response.json().catch(() => undefined)
+  } catch {
+    return undefined
+  }
+}
+
+function codeOf(value: unknown, fallback: string): string {
+  return isRecord(value) && typeof value.code === 'string' && value.code !== '' ? value.code : fallback
+}
+
+export async function prepareQuickStart(text: string): Promise<QuickStartOutcome<QuickStartPrepared>> {
+  const goal = text.trim()
+  const created = await post('/.sage/draft/create', { rawInput: goal })
+  const latest = isRecord(created) && created.state === 'unlocked' && Array.isArray(created.drafts) ? created.drafts.at(-1) : undefined
+  const draftId = isRecord(latest) && typeof latest.draftId === 'string' && latest.draftId !== '' ? latest.draftId : null
+  if (draftId === null) return { state: 'refused', step: 'draft/create', code: codeOf(created, 'draft-unavailable') }
+  const updated = await post('/.sage/draft/update', { draftId, fields: { goal, ...QUICK_START_FIELDS } })
+  if (!isRecord(updated) || updated.state !== 'unlocked') return { state: 'refused', step: 'draft/update', code: codeOf(updated, 'draft-unavailable') }
+  const prepared = await post('/.sage/draft/prepare-confirm', { draftId })
+  if (!isRecord(prepared) || prepared.state !== 'prepared' || !isRecord(prepared.card)
+    || typeof prepared.card.confirmationId !== 'string' || prepared.card.confirmationId === '') {
+    return { state: 'refused', step: 'draft/prepare-confirm', code: codeOf(prepared, 'confirmation-unavailable') }
+  }
+  return { state: 'ok', value: { draftId, goal, card: prepared.card as unknown as ActionConfirmationCard } }
+}
+
+export async function startQuickMatter(prepared: QuickStartPrepared, expectedContextGeneration: number): Promise<QuickStartOutcome<{ readonly matterRef: string }>> {
+  const converted = await post('/.sage/draft/convert', { draftId: prepared.draftId, confirmationId: prepared.card.confirmationId })
+  if (!isRecord(converted) || converted.state !== 'converted' || typeof converted.matterRef !== 'string' || converted.matterRef === '') {
+    return { state: 'refused', step: 'draft/convert', code: codeOf(converted, 'draft-unavailable') }
+  }
+  const matterRef = converted.matterRef
+  const adopted = await post('/.sage/workspace/adopt', { mode: 'unassigned' })
+  if (!isRecord(adopted) || adopted.state !== 'adopted' || typeof adopted.workspaceId !== 'string') {
+    return { state: 'refused', step: 'workspace/adopt', code: codeOf(adopted, 'workspace-adoption-unavailable') }
+  }
+  const workspaceRef = adopted.workspaceId
+  for (const action of ['link', 'set-default'] as const) {
+    const linked = await post('/.sage/matter/link', { action, matterRef, workspaceRef })
+    if (!isRecord(linked) || linked.state !== 'read') return { state: 'refused', step: `matter/link:${action}`, code: codeOf(linked, 'matter-link-unavailable') }
+  }
+  const selected = await post('/.sage/context/select', { matterId: matterRef, expectedContextGeneration })
+  if (!isRecord(selected) || selected.state !== 'selected') return { state: 'refused', step: 'context/select', code: codeOf(selected, 'active-context-unavailable') }
+  return { state: 'ok', value: { matterRef } }
+}

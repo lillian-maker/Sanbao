@@ -27,8 +27,15 @@ function greeting(now: Date): string {
   return part
 }
 
-export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date() }: {
+/** Frame 04 「开工确认卡」 as the home surface renders it (ADR-0449). The card is the draft chain's
+ *  own confirmation (Ticket 025), surfaced here instead of behind the 新建事项 panel. */
+export type QuickStartView =
+  | { readonly phase: 'preparing' | 'starting' }
+  | { readonly phase: 'confirm', readonly goal: string, readonly onStart: () => void, readonly onCancel: () => void }
+
+export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date(), quickStart }: {
   readonly suggest: (text: string) => void
+  readonly quickStart?: QuickStartView
   readonly resumableMatters?: readonly { readonly matterRef: string; readonly title: string }[]
   readonly onResumeMatter?: (matterRef: string) => void
   readonly now?: Date
@@ -41,6 +48,20 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
       <p className="home-hero-title">{greeting(now)}</p>
       <p className="sg-task-kicker">今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。</p>
     </div>
+    {quickStart === undefined ? null
+      : <section className="sg-kickoff-card" aria-label="开工确认卡" role="dialog" aria-busy={quickStart.phase !== 'confirm'}>
+        <h2>开工确认卡</h2>
+        {quickStart.phase === 'confirm'
+          ? <>
+            <p className="sg-kickoff-goal">{quickStart.goal}</p>
+            <p className="page-note">主责：Sage 助手（自动） · 工作区：未关联工作区</p>
+            <div className="sg-kickoff-actions">
+              <button type="button" className="text-button" aria-label="取消开工" onClick={quickStart.onCancel}>取消</button>
+              <button type="button" className="send-button" aria-label="开始执行" onClick={quickStart.onStart}>开始执行</button>
+            </div>
+          </>
+          : <p className="page-note" role="status">{quickStart.phase === 'preparing' ? '正在生成开工确认卡…' : '正在创建事项并开始会话…'}</p>}
+      </section>}
     {resumableMatters.length > 0 && onResumeMatter !== undefined
       ? <div className="workspace-chips" aria-label="继续已有事项">
         {resumableMatters.map((item) => <button key={item.matterRef} type="button" className="workspace-chip"

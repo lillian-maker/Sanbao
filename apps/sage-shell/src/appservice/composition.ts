@@ -141,7 +141,7 @@ export interface ServiceOptions {
   /** Ticket 017: main-owned classified settings read; absent keeps the model view unread. */
   readonly modelConfig?: () => ModelConfigStatus | Promise<ModelConfigStatus>
   /** Ticket 010: main-owned adoption over the bridge; absent reports the workspace custodian as unwired. */
-  readonly adoptWorkspace?: () => Promise<WorkspaceAdoptOutcome>
+  readonly adoptWorkspace?: (mode?: 'unassigned') => Promise<WorkspaceAdoptOutcome>
   /** Ticket 012: main-owned read of the folded workspace list; absent reports it unread. */
   readonly workspaceList?: () => Promise<WorkspaceListStatus>
   /** Ticket 012 (write half): main-owned rename / delete-registration / reorder; absent refuses with its own code. */
@@ -986,7 +986,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           }))
       return serviceJson(outcome, 200)
     },
-    async adoptWorkspace(): Promise<Response> {
+    async adoptWorkspace(request?: { readonly mode: 'unassigned' }): Promise<Response> {
       const adopt = options.adoptWorkspace
       if (adopt === undefined && options.protectedEffectPorts?.resolveIdentityPolicy !== undefined) {
         const outcome: WorkspaceAdoptOutcome = {
@@ -1001,7 +1001,7 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
         : { state: 'refused', code: 'workspace-adoption-failed' }
       if (adopt !== undefined) {
         try {
-          outcome = await adopt()
+          outcome = await adopt(request?.mode)
         } catch {
           outcome = { state: 'refused', code: 'workspace-adoption-failed' }
         }

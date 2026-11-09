@@ -626,10 +626,11 @@
       "classification": "protected-effect",
       "policyProfile": "business-command",
       "operations": [
-        "adopt"
+        "adopt",
+        "adopt-unassigned"
       ],
       "callerBinding": "CB1",
-      "activeContext": "interactive workspace picker result",
+      "activeContext": "interactive workspace picker result; `{ mode: 'unassigned' }` (ADR-0449) adopts Sage's own 未关联工作区 directory under Documents without a dialog, same admission and overlap checks",
       "providers": [
         "adoptWorkspace"
       ],

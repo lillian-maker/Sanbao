@@ -2824,8 +2824,9 @@ export interface ServiceProviders {
   readonly extensionsRead: () => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
   readonly selectActiveMatter: (request: ActiveMatterSelectionRequest) => Promise<Response>
-  /** Ticket 010: pick an existing directory and adopt it; never creates a directory. */
-  readonly adoptWorkspace: () => Promise<Response>
+  /** Ticket 010: pick an existing directory and adopt it; never creates a directory.
+   *  ADR-0449: `{ mode: 'unassigned' }` adopts Sage's own 「未关联工作区」 directory without a dialog. */
+  readonly adoptWorkspace: (request?: { readonly mode: 'unassigned' }) => Promise<Response>
   /** Ticket 012 (write half): rename / delete-registration / reorder, each over the bridge. */
   readonly mutateWorkspace: (request: WorkspaceMutationRequest) => Promise<Response>
   /** Ticket 013: list candidates inside one adopted workspace. */

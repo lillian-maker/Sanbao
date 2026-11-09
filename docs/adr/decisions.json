@@ -16938,6 +16938,59 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0449",
+      "title": "ADR-0449 · 首页首条消息即开事项：渲染层走既有七条路由 + 隐式「未关联工作区」，不新增路由",
+      "status": "accepted（2026-11-09）",
+      "date": "2026-11-09",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "不新增路由；渲染层按序调用既有七条审计路由完成快速开工；编排下沉留给 2b。",
+          "constraints": [
+            "渲染层不持有权威",
+            "每步拒绝即停并报 code"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "prepare-confirm 的卡在首页内联显示为帧 04 开工确认卡；开始执行才 convert。",
+          "constraints": [
+            "Ticket 025 不变量保持"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "/.sage/workspace/adopt 接受 { mode: 'unassigned' }：取 <Documents>/Sage/未关联工作区，走与手选目录相同的 adoption 判据。",
+          "constraints": [
+            "不在 SAGE_ROOT 下（ADR-0371 D7）",
+            "已登记则幂等复用"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "快速开工事项字段：goal=输入全文，responsibility=Sage 助手（自动），deliverable=会话产出。",
+          "constraints": [
+            "不放宽 draft 完成判据"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "快速开工只在已登录且上下文 inactive 时触发；其余状态沿用 session-controller 的具名拒绝且不发请求。",
+          "constraints": [
+            "未登录零请求",
+            "blocked 零请求"
+          ]
+        },
+        {
+          "id": "D6",
+          "text": "无会话且草稿非空时发送按钮可用；select 成功后会话出现即发送原草稿。",
+          "constraints": [
+            "草稿在链路失败时保留"
+          ]
+        }
+      ]
     }
   ]
 }

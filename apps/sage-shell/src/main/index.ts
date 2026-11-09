@@ -6,7 +6,7 @@ import { BUILTIN_SITE_TEMPLATES } from '../product/app/commerce-runtime-contract
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readQoderDomainStoreCounts } from './commerce-session-bridge.js'
 import { readSessionBindings } from './session-bindings.js'
 import { createProjectionReadPolicy, type ProjectionReadPolicy } from './projection-read-policy.js'
-import { readdir, realpath, readFile, stat, access } from 'node:fs/promises'
+import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promises'
 import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
@@ -40,7 +40,7 @@ import { createSessionCoreIdentityPort } from './session-core-identity.js'
 import { loadSessionPromptCapabilityRegistry, loadSessionPromptCompatibilityPublication, loadSessionPromptRequirementBundle } from './publication-bundle.js'
 import { createBundledCapabilityRegistryProvider } from '../security/capability-registry-provider.js'
 import { classifySettingsDescribeAnswer, classifySettingsDescribeFailure } from './settings-readout.js'
-import { createWorkspaceAdoption } from './workspace-adoption.js'
+import { createWorkspaceAdoption, pickUnassignedWorkspace } from './workspace-adoption.js'
 import { createSageAuthorityRuntime } from './authority-runtime.js'
 import { assembleSessionCoreAuthorizationRequest } from './authorization-assembly.js'
 import { loadOrganizationPolicy } from './organization-policy.js'
@@ -888,7 +888,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     }
   }
   const adoptWorkspace = createWorkspaceAdoption((endpoint, payload) => host.bridgeCall(endpoint, payload), {
-    pickDirectory: async () => {
+    pickDirectory: async (mode) => {
+      if (mode === 'unassigned') return pickUnassignedWorkspace(app.getPath('documents'), mkdir)
       const trialWorkspace = await decideTrialWorkspace({
         trialActive: trialScope.mode === 'active',
         env: process.env,

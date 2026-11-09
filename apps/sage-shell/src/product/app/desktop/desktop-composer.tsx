@@ -459,7 +459,8 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const sendBlocked: string | null =
     executing ? '执行中' :
     uncertain ? '结果未知' :
-    !hasSession ? '先接入工作区并创建事项' :
+    // ADR-0449: with no session the first message starts a matter (quick start) instead of being refused.
+    !hasSession ? (busy ? '正在处理' : null) :
     !draft.trim() ? null :
     busy ? '正在处理' :
     canSubmit === false ? SUBMIT_GATE_LABEL[submitBlocked ?? 'matter-not-ready'] :
@@ -602,7 +603,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {executing && <button className="text-button composer-stop-button" aria-label="停止生成" disabled={busy || uncertain} onClick={() => { void onAction('stop') }}>停止生成</button>}
         {paused && <button className="text-button" aria-label="继续会话" disabled={busy || uncertain} onClick={() => { void onAction('resume') }}>继续会话</button>}
         {/* P7-O2: show named readiness on the send button's data attribute so tests and tools can see the reason without changing the accessible label. `disabled` consumes the same conditions `submit` refuses on, plus the session's submit gate (`canSubmit === false`) — previously it omitted `executing`, so a running turn left the button enabled and the click round-tripped to a backend `session-send-not-idle` refusal. */}
-        <button className="send-button" aria-label="发送任务" title={sendBlocked ?? '发送任务'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} disabled={!hasSession || !draft.trim() || busy || uncertain || executing || canSubmit === false} onClick={submit}><Icon name="arrow" size={18} /></button>
+        <button className="send-button" aria-label="发送任务" title={sendBlocked ?? '发送任务'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} disabled={!draft.trim() || busy || uncertain || executing || (hasSession && canSubmit === false)} onClick={submit}><Icon name="arrow" size={18} /></button>
       </div>
       {draftBytes > DRAFT_BYTE_NOTICE_AT && <p className="composer-byte-note" role="note" title="发送请求总上限含事项与工作区字段">
         草稿当前 {draftBytes} 字节；单次发送上限 4096 字节，超出会被本地拒绝，草稿保留。
@@ -614,7 +615,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       {contextUsage !== null && contextUsage.pressureTokens !== null && contextUsage.contextWindow !== null
         ? <span className="context-usage" title={`${contextUsage.pressureTokens} / ${contextUsage.contextWindow} tokens`}>上下文 {Math.round((contextUsage.pressureTokens / contextUsage.contextWindow) * 100)}%</span>
         : null}
-      {uncertain ? '结果未知 · 重新读取不代表允许重发' : hasSession ? '操作结果以服务回执和会话记录为准' : '工作区未接入：先接入工作区并创建事项，才能发送任务。'}
+      {uncertain ? '结果未知 · 重新读取不代表允许重发' : hasSession ? '操作结果以服务回执和会话记录为准' : '发送后会先生成开工确认卡；确认后创建事项并开始会话。'}
     </p>
   </div>
 }

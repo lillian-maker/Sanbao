@@ -404,7 +404,18 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
 
   if (url.pathname === SAGE_WORKSPACE_ADOPT_PATH) {
     if (request.method !== 'POST') return transportDenial(405, { allow: 'POST' })
-    return deps.providers.adoptWorkspace()
+    // ADR-0449: an empty body keeps the interactive picker; `{ "mode": "unassigned" }` asks for Sage's
+    // own 「未关联工作区」 directory. Any other body is a malformed intent, not a silent default.
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType === undefined) return deps.providers.adoptWorkspace()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const mode = parseWorkspaceAdoptMode(body)
+    if (mode === undefined) {
+      return serviceJson({ code: 'invalid-adopt-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.adoptWorkspace(mode === null ? undefined : { mode })
   }
 
   if (url.pathname === SAGE_WORKSPACE_MUTATE_PATH) {
@@ -1078,6 +1089,17 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
 }
 
 /** CTX-01B accepts only a matter candidate and the caller's last observed CAS generation. */
+/** `{}` keeps the picker (null); `{ mode: 'unassigned' }` selects the implicit workspace; anything else is malformed. */
+function parseWorkspaceAdoptMode(body: string): 'unassigned' | null | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const keys = Object.keys(value as Record<string, unknown>)
+  if (keys.length === 0) return null
+  if (keys.length !== 1 || keys[0] !== 'mode') return undefined
+  return (value as { mode: unknown }).mode === 'unassigned' ? 'unassigned' : undefined
+}
+
 function parseActiveMatterSelection(body: string): { readonly matterId: string; readonly expectedContextGeneration: number } | undefined {
   let value: unknown
   try { value = JSON.parse(body) } catch { return undefined }

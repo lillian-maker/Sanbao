@@ -1,7 +1,7 @@
 /** P0-3: main-owned picker and authorization, with the Host registry as the only write owner.
  * A cancelled native selection never reaches Host. A write is reported as adopted only after
  * the next fresh workspace/follow fold confirms the exact canonical path and workspace id. */
-import { isAbsolute } from 'node:path'
+import { isAbsolute, join } from 'node:path'
 
 import type { WorkspaceAdoptOutcome, WorkspaceListStatus } from '../appservice/contracts.js'
 import { overlapsDataRoot } from './trial-mode.js'
@@ -17,12 +17,28 @@ export type BridgeCaller = (endpoint: string, payload?: readonly unknown[]) => P
  * adoption flow cannot infer — a path-shaped string would otherwise be re-judged as a malformed
  * path and lose the real cause.
  */
+export type WorkspaceAdoptMode = 'unassigned'
+
+/** ADR-0449 (frame 03 「未关联工作区」): a matter started from the home composer needs a working
+ *  directory without a dialog. It lives under the user's Documents, never under the data root —
+ *  the adoption flow refuses any path that overlaps SAGE_ROOT (ADR-0371 D7). */
+export async function pickUnassignedWorkspace(documentsDir: string, mkdir: (path: string, options: { recursive: true }) => Promise<unknown>): Promise<PickedDirectory> {
+  const unassigned = join(documentsDir, 'Sage', '未关联工作区')
+  try {
+    await mkdir(unassigned, { recursive: true })
+  } catch {
+    return { state: 'refused', code: 'unassigned-workspace-unavailable' }
+  }
+  return { state: 'picked', path: unassigned }
+}
+
 export type PickedDirectory =
   | { readonly state: 'picked', readonly path: string | null }
   | { readonly state: 'refused', readonly code: string }
 
 export interface WorkspaceAdoptionPorts {
-  readonly pickDirectory: () => Promise<PickedDirectory>
+  /** `unassigned` (ADR-0449): the picker answers Sage's own 「未关联工作区」 directory without a dialog. */
+  readonly pickDirectory: (mode?: WorkspaceAdoptMode) => Promise<PickedDirectory>
   readonly realpath: (path: string) => Promise<string>
   readonly stat: (path: string) => Promise<{ isDirectory(): boolean }>
   readonly access: (path: string) => Promise<void>
@@ -55,16 +71,16 @@ function readString(value: unknown, key: string): string | undefined {
 export function createWorkspaceAdoption(
   callBridge: BridgeCaller,
   ports: WorkspaceAdoptionPorts,
-): () => Promise<WorkspaceAdoptOutcome> {
+): (mode?: WorkspaceAdoptMode) => Promise<WorkspaceAdoptOutcome> {
   let pending: Promise<WorkspaceAdoptOutcome> | null = null
-  return () => {
+  return (mode?: WorkspaceAdoptMode) => {
     if (pending !== null) return pending
     pending = (async () => {
       const initial = await ports.authorize()
       if (initial.state === 'refused') return { state: 'refused', code: initial.code }
       let picked: PickedDirectory
       try {
-        picked = await ports.pickDirectory()
+        picked = await ports.pickDirectory(mode)
       } catch {
         return { state: 'refused', code: 'workspace-picker-unavailable' }
       }
