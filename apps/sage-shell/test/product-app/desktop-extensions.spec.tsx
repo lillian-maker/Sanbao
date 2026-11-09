@@ -7,6 +7,7 @@ import { act, createElement } from 'react'
 import { createRoot } from 'react-dom/client'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
+import { presetSkillCatalog } from '../../src/product/app/desktop/preset-skills.js'
 import { ExtensionsPage } from '../../src/product/app/desktop/page.js'
 import { createExtensionsController, classifyExtensionsRead } from '../../src/product/app/desktop/extensions-controller.js'
 import type { ExtensionsController, ExtensionsRead } from '../../src/product/app/desktop/extensions-controller.js'
@@ -59,13 +60,19 @@ describe('the extension-management page and market shell (Loop-Q R11 line A)', (
     Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')!.set!.call(search, 'sanbao-fixture')
     await act(async () => { search.dispatchEvent(new Event('input', { bubbles: true })) })
     expect(search.value).toBe('sanbao-fixture')
-    // Four tabs, 插件 selected, every count shows "—" (never 0).
+    // Four tabs, 插件 selected. ADR-0448 D6/D7: 技能 counts the preset catalogue and 连接器 the built-in
+    // MCP schemas; 插件 / 智能体 keep the honest dash (never 0) because no install chain exists.
     const tablist = container.querySelector('[role="tablist"][aria-label="扩展类型"]')!
     expect(tablist.querySelectorAll('[role="tab"]')).toHaveLength(4)
-    for (const label of ['插件', '技能', '连接器', '智能体']) {
+    for (const label of ['插件', '智能体']) {
       expect(tab(container, label).textContent).toContain('—')
       expect(tab(container, label).textContent).not.toContain('0')
     }
+    const catalog = presetSkillCatalog()
+    expect(catalog.total).toBeGreaterThan(200)
+    expect(catalog.groups).toHaveLength(8)
+    expect(tab(container, '技能').textContent).toContain(String(catalog.total))
+    expect(tab(container, '连接器').textContent).toContain('4')
     expect(tab(container, '插件').getAttribute('aria-selected')).toBe('true')
     expect(statusNote(container).textContent).toBe('扩展服务未接通（extensions-store-unavailable）')
     // Each tab keeps the same named not-wired area; counts never become numbers.
@@ -289,8 +296,8 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     expect(refresh).toHaveBeenCalledTimes(1)
     // The plugins tab carries the real count; the other three keep the honest dash.
     expect(tab(container, '插件').textContent).toContain('0')
-    expect(tab(container, '技能').textContent).toContain('—')
-    expect(tab(container, '连接器').textContent).toContain('—')
+    expect(tab(container, '技能').textContent).toContain(String(presetSkillCatalog().total))
+    expect(tab(container, '连接器').textContent).toContain('4')
     expect(tab(container, '智能体').textContent).toContain('—')
     // The observed empty wording from QDR.P04.installed.plugins.empty (source.notes).
     expect(container.textContent).toContain('暂无已安装扩展')
@@ -425,7 +432,12 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
 
     // 2. QDR.P04.installed.skills.empty + QDR.P04.installed.skills.add.open over real controller
     await click(tab(container, '技能'))
-    expect(tab(container, '技能').textContent).toContain('—')
+    expect(tab(container, '技能').textContent).toContain(String(presetSkillCatalog().total))
+    // Frame 43/45: preset skills grouped by business group, each card says 用于 N 位专家.
+    const preset = container.querySelector('[aria-label="预置技能"]')!
+    expect(preset.querySelectorAll('.preset-skills-group')).toHaveLength(8)
+    expect(preset.textContent).toContain('用于 ')
+    expect(preset.textContent).toContain('位专家')
     expect(statusNote(container).textContent).toBe('这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败')
     await click(control(container, '添加技能'))
     const skillMenu = container.querySelector('[role="menu"][aria-label="技能添加菜单"]')
@@ -435,7 +447,7 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
 
     // 3. QDR.P04.installed.connectors.empty over real controller
     await click(tab(container, '连接器'))
-    expect(tab(container, '连接器').textContent).toContain('—')
+    expect(tab(container, '连接器').textContent).toContain('4')
     expect(statusNote(container).textContent).toBe('这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败')
 
     // 4. QDR.P04.installed.agents.empty over real controller

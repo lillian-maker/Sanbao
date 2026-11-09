@@ -4,6 +4,8 @@ import { createDesktopKnowledgeBase } from './client.js'
 import type { ExtensionsController, ExtensionsControllerSnapshot } from './extensions-controller.js'
 import { ExtensionsMarketView } from './extensions-market.js'
 import { McpForm } from './mcp-form.js'
+import { presetSkillCatalog } from './preset-skills.js'
+import { PresetSkillsSection } from './preset-skills-view.js'
 import { BUILTIN_MCP_TOOL_SCHEMAS } from './overseas-commerce-engine.js'
 import { readSessionWindowBag, writeSessionWindowBag } from './settings-view.js'
 import { searchDesktop, SEARCH_MATCHED_FIELD_LABELS, type DesktopSearchOutcome, type DesktopSearchSessions } from './search.js'
@@ -244,11 +246,14 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
           <span className="extensions-count">{(() => {
             const cat = snapshot !== null && snapshot.read.kind === 'read' ? snapshot.read.categories[EXTENSION_CATEGORY_KEY[label]] : null
             const locals = localItems[label]
+            // ADR-0448 D6/D7: 技能 counts the preset catalogue, 连接器 the built-in MCP schemas (未配置);
+            // 插件 / 智能体 stay an honest dash until a real install chain exists.
+            const preset = label === '技能' ? presetSkillCatalog().total : label === '连接器' ? Object.keys(BUILTIN_MCP_TOOL_SCHEMAS).length : 0
             if (cat?.state === 'read') {
               const extra = locals.filter((l) => !cat.items.some((b) => b.id === l.id)).length
-              return String((cat.count ?? cat.items.length) + extra)
+              return String((cat.count ?? cat.items.length) + extra + preset)
             }
-            if (locals.length > 0) return String(locals.length)
+            if (locals.length > 0 || preset > 0) return String(locals.length + preset)
             return '—'
           })()}</span></button>)}
       </div>
@@ -276,7 +281,23 @@ export function ExtensionsPage({ controller }: { readonly controller?: Extension
         </div>}
       </div>
     </div>
-    <p className="page-note extensions-section-label">已安装项</p>
+    {kind === '技能' ? <PresetSkillsSection query={query} /> : null}
+    {kind === '连接器'
+      ? <section className="preset-skills" aria-label="内置连接器">
+        <p className="page-note extensions-section-label">内置连接器 · {String(Object.keys(BUILTIN_MCP_TOOL_SCHEMAS).length)} 项 · 均未配置</p>
+        <ul className="extensions-list" aria-label="内置 MCP 连接器">
+          {Object.entries(BUILTIN_MCP_TOOL_SCHEMAS).map(([id, tools]) => <li key={id} className="extensions-row" data-extension-id={id}>
+            <span className="extensions-row-name">{id}</span>
+            <span className="extensions-row-origin">未配置</span>
+            <small className="control-item-badge" title={tools.map((t) => `${t.name}: ${t.description}`).join(' | ')}>MCP 工具：{tools.map((t) => t.name).join(', ')}</small>
+          </li>)}
+        </ul>
+      </section>
+      : null}
+    <p className="page-note extensions-section-label">{kind === '技能' || kind === '连接器' ? '本机安装项' : '已安装项'}</p>
+    {kind === '插件' || kind === '智能体'
+      ? <p className="page-note" role="note">{kind === '插件' ? '插件安装链（落盘、校验、装载）尚未建立，因此没有预置项；这里只会显示真实安装的插件。' : '智能体的运行时契约尚未建立，因此没有预置项；53 位数字员工在「专家」页。'}</p>
+      : null}
     {addNote !== '' && <p className="extensions-note" role="status">{addNote}</p>}
     {activeCategory?.state === 'read' || localItems[kind].length > 0
       ? (() => {

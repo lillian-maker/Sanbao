@@ -682,10 +682,14 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     const ripSrc = readFileSync(ripPath, 'utf8')
     expect(ripSrc).not.toContain("from '../host/composition.js'")
 
-    // 4. Desktop bundle file size budget (< 1.8 MB after 128x128 WebP avatar optimization, down from 3.32 MB)
+    // 4. Desktop bundle file size budget (< 1.8 MB after 128x128 WebP avatar optimization, down from 3.32 MB).
+    //    ADR-0448 batch 3 (2026-11-09): the 扩展 → 技能 page now renders SKILL_SOP_BRIEFS (202 briefs,
+    //    ~118 KB source) that esbuild previously tree-shook as dead; measured 2,305,924 B. Budget moves
+    //    to 2.4 MB for that one live constant — not for headroom. Follow-up: ship titles + summaries
+    //    only and keep SOP bodies out of the renderer bundle.
     const bundlePath = fileURLToPath(new URL('../../lib/main/desktop-bundle.js', import.meta.url))
     const bundleBytes = readFileSync(bundlePath).byteLength
-    expect(bundleBytes).toBeLessThan(2_200_000)
+    expect(bundleBytes).toBeLessThan(2_400_000)
   })
 
   it('Wave 55-58 (Countdown Pre-Launch Closure: 4-Scope Working Revision for Approvals/Queue, Golden-Path Dual Tables, Sample-Value Honesty, 53/53 Expert Bundles & 0700 Root Auto-Heal): verifies end-to-end production invariants', async () => {
