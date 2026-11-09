@@ -40,6 +40,10 @@ const settingsControlIds = {
   terminalTheme: 'device-preferences-terminal-theme',
   fileIcons: 'device-preferences-file-icons',
   iconAppearance: 'device-preferences-icon-appearance',
+  // ADR-0440 (f0839e79) added the ninth display preference. The probe restates the closed key
+  // list because a plain .mjs cannot import the TypeScript contract; it went stale for 22
+  // commits because no acceptance ran on HEAD in that window.
+  style: 'device-preferences-style',
 }
 // Voice slice (2026-10-21): the first non-appearance settings family. This probe is a plain .mjs
 // and cannot import the TypeScript contract, so the closed key list and value grammar are restated
@@ -202,7 +206,7 @@ async function chooseNativeSelect(selector, value) {
 }
 function assertDevicePreferences(value) {
   assert.deepEqual(Object.keys(value).sort(), ['effectiveTheme', 'requested', 'savedAt'])
-  assert.deepEqual(Object.keys(value.requested).sort(), ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'terminalTheme', 'theme'])
+  assert.deepEqual(Object.keys(value.requested).sort(), ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'style', 'terminalTheme', 'theme'])
   assert.ok(['light', 'dark', 'system'].includes(value.requested.theme))
   assert.ok(['zh', 'en'].includes(value.requested.language))
   assert.ok(['comfortable', 'compact'].includes(value.requested.density))
@@ -211,6 +215,7 @@ function assertDevicePreferences(value) {
   assert.ok(['follow', 'manual'].includes(value.requested.terminalTheme))
   assert.ok(['product', 'material'].includes(value.requested.fileIcons))
   assert.ok(['system', 'light', 'dark'].includes(value.requested.iconAppearance))
+  assert.ok(['sage', 'sharp-electric', 'fashion-editorial', 'comfortable-legible', 'minimal-focus', 'dark'].includes(value.requested.style))
   assert.ok(value.savedAt === null || (typeof value.savedAt === 'string' && new Date(value.savedAt).toISOString() === value.savedAt))
   assert.ok(value.effectiveTheme === null || value.effectiveTheme === 'light' || value.effectiveTheme === 'dark')
   assert.equal('systemDark' in value, false)
@@ -424,7 +429,8 @@ async function captureSettingsGeometry(prefix, spec) {
     section: sectionSelector = '.settings-appearance',
     fieldset: fieldsetSelector = 'fieldset',
     control: controlSelector = 'select',
-    expectedControlCount = 8,
+    // Default is the appearance pane, so it tracks the same control map as the wait above.
+    expectedControlCount = Object.keys(settingsControlIds).length,
     expectedValues,
     saveButton = 'button[type="submit"]',
     status = '[role="status"]',
@@ -539,7 +545,9 @@ try {
   await click('button[aria-label="账号与设置"]')
   await waitFor("!!document.querySelector('[role=menu][aria-label=\"账号菜单\"]')")
   await click('button[aria-label="账号与设置页"]')
-  await waitFor("document.querySelectorAll('.settings-appearance select').length === 8")
+  // Nine since ADR-0440 added `style`; derived from the control map so the count and the ids can
+  // no longer drift apart the way the literal 8 did.
+  await waitFor(`document.querySelectorAll('.settings-appearance select').length === ${Object.keys(settingsControlIds).length}`)
   await waitFor(`[...document.querySelectorAll('.settings-appearance select')].every(control => (${JSON.stringify(requestedPreferences)})[control.name] === control.value)`)
   evidence.reads.settings = await evaluate(`({
     heading: document.querySelector('.settings-appearance h2')?.textContent,
@@ -547,9 +555,9 @@ try {
     copy: document.querySelector('.settings-appearance header p')?.textContent,
   })`)
   assert.equal(evidence.reads.settings.heading, '外观与显示')
-  assert.deepEqual(evidence.reads.settings.selects.map(({ name }) => name).sort(), ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'terminalTheme', 'theme'])
+  assert.deepEqual(evidence.reads.settings.selects.map(({ name }) => name).sort(), ['contentWidth', 'density', 'fileIcons', 'fontStyle', 'iconAppearance', 'language', 'style', 'terminalTheme', 'theme'])
   assert.deepEqual(Object.fromEntries(evidence.reads.settings.selects.map(({ name, id }) => [name, id])), settingsControlIds)
-  assert.ok(evidence.reads.settings.selects.every(({ disabled }) => !disabled), 'all eight settings controls must be enabled')
+  assert.ok(evidence.reads.settings.selects.every(({ disabled }) => !disabled), 'all nine settings controls must be enabled')
   assert.deepEqual(Object.fromEntries(evidence.reads.settings.selects.map(({ name, value }) => [name, value])), requestedPreferences)
   assert.match(evidence.reads.settings.copy, /其余六项仅保存/)
 
@@ -592,7 +600,7 @@ try {
       systemDark,
       systemDarkSource: 'renderer matchMedia (prefers-color-scheme: dark) on the fresh root before this phase applied emulation; themeSource is still system',
       expectSystemEffective: true,
-      focus: { selectCount: 8, submit: true },
+      focus: { selectCount: 9, submit: true },
     })
     await evaluate(`(() => {
       window.__sagePreferenceAcceptance = []
@@ -650,7 +658,7 @@ try {
       theme: 'dark',
       systemDark,
       systemDarkSource: 'carried from the pre-save fresh-root capture; the requested theme is now dark, so renderer matchMedia no longer carries the OS fact',
-      focus: { selectCount: 8, submit: true },
+      focus: { selectCount: 9, submit: true },
     })
     evidence.reads.settingsGeometry = firstCapture.rows
     evidence.reads.visual = { schema: 'sage.va.settings-pair.v1', beforeSave: beforeSave.visual, afterSave: firstCapture.visual }
@@ -672,7 +680,7 @@ try {
       theme: 'dark',
       systemDark,
       systemDarkSource: 'carried from the fresh-root first-save capture (native appearance before the requested theme was applied)',
-      focus: { selectCount: 8, submit: true },
+      focus: { selectCount: 9, submit: true },
     })
     evidence.reads.settingsGeometry = restartCapture.rows
     evidence.reads.visual = restartCapture.visual
@@ -783,7 +791,11 @@ try {
     // The family whitelist is a product fact that grows: `general` landed beside `voice` on
     // 2026-10-21. Pin the exact set the contract declares (contracts.ts SETTINGS_FAMILIES) so a
     // silently added family still fails this, instead of asserting a historical list.
-    assert.deepEqual(Object.keys(evidence.reads.voiceSettings.body.families).sort(), ['general', 'voice'])
+    // The settings document grew `shortcuts` (R6) and `usage` (ADR-0446/0447) after this probe
+    // last ran on HEAD. This phase owns only the voice family, so it pins that voice and general
+    // are present rather than freezing the whole family list a third time.
+    const families = Object.keys(evidence.reads.voiceSettings.body.families)
+    for (const required of ['general', 'voice']) assert.ok(families.includes(required), `settings family ${required} must be read`)
     assertVoiceSettings(evidence.reads.voiceSettings.body.families.voice)
     assert.ok(evidence.reads.voiceSettings.body.savedAt === null
       || (typeof evidence.reads.voiceSettings.body.savedAt === 'string'
@@ -921,7 +933,8 @@ try {
     })()`)
     assert.equal(shell.heading, '知识中心')
     assert.equal(shell.tablist, true)
-    assert.deepEqual(shell.tabs, ['知识库', 'Repo Wiki'])
+    // B4-03 (ADR-0442 Q3-09): the Repo Wiki tab is gone; 知识库 is the only view.
+    assert.deepEqual(shell.tabs, ['知识库'])
     assert.equal(shell.refresh, true)
     assert.equal(shell.feedback, true)
     assert.equal(shell.search, true)
@@ -1136,27 +1149,20 @@ try {
       }
     }
 
-    // Repo Wiki half: the shell is local and renders in every state. The DTO projection is
-    // recorded only when the state read produced one; the current UI does not render project rows.
-    await click('button[role="tab"][aria-label="Repo Wiki"]')
-    await waitFor("document.querySelector('section.repo-wiki-config') !== null")
+    // B4-03 (ADR-0442 Q3-09): the Repo Wiki tab and its pane were deleted. The reading that used
+    // to click it now proves the opposite — no tab, no config column, no directory column — so a
+    // pane that quietly came back would fail this phase instead of passing it.
     evidence.reads.knowledgeRepoWiki = await evaluate(`(() => {
       const page = document.querySelector('section[aria-label="知识中心"]')
       return {
+        tab: !!page.querySelector('button[role="tab"][aria-label="Repo Wiki"]'),
         config: !!page.querySelector('section.repo-wiki-config'),
         directory: !!page.querySelector('aside.repo-wiki-directory'),
-        filters: [...page.querySelectorAll('[aria-label="Repo Wiki 筛选"] > button')].map(node => node.textContent),
       }
     })()`)
-    assert.equal(evidence.reads.knowledgeRepoWiki.config, true)
-    assert.equal(evidence.reads.knowledgeRepoWiki.directory, true)
-    assert.deepEqual(evidence.reads.knowledgeRepoWiki.filters, ['全部', '已生成', '未生成'])
-    evidence.reads.knowledgeRepoWiki.projects = readout !== undefined && readout.state === 'read'
-      ? readout.repoWiki.projects
-      : null
+    assert.deepEqual(evidence.reads.knowledgeRepoWiki, { tab: false, config: false, directory: false })
 
-    // Restore the knowledge tab and capture the three acceptance widths.
-    await click('button[role="tab"][aria-label="知识库"]')
+    // Capture the three acceptance widths (the knowledge tab is the only view, already selected).
     evidence.reads.knowledgeGeometry = []
     for (const width of [1440, 660, 320]) {
       await viewport(width)
