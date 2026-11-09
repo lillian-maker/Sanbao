@@ -48,13 +48,13 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
   .sage-desktop .product-sidebar .sidebar-row { justify-content: center; font-size: 0; gap: 0; }
   .sage-desktop .product-sidebar .sidebar-row svg { margin: 0 auto; }
   .sage-desktop .product-sidebar .sidebar-badge { display: none; }
-  .sage-desktop .product-sidebar .sg-brand-row, .sage-desktop .product-sidebar .mode-tabs { display: none; }
+  .sage-desktop .product-sidebar .sg-brand-row { display: none; }
   /* Frame 102: ⌘\ widens the icon rail back to the full 227px without leaving the page. */
   .sage-desktop .product-sidebar.mobile-expanded { width: 227px; box-shadow: var(--sage-shadow); }
   .sage-desktop .product-sidebar.mobile-expanded .sidebar-row { justify-content: flex-start; font-size: 14px; gap: 12px; }
   .sage-desktop .product-sidebar.mobile-expanded .sidebar-row svg { margin: 0; }
   .sage-desktop .product-sidebar.mobile-expanded .sidebar-badge { display: inline; }
-  .sage-desktop .product-sidebar.mobile-expanded .sg-brand-row, .sage-desktop .product-sidebar.mobile-expanded .mode-tabs { display: flex; }
+  .sage-desktop .product-sidebar.mobile-expanded .sg-brand-row { display: flex; }
 }
 
 /* Frame 13: the rail tab bar selects one section; the author display rule would otherwise win
@@ -74,28 +74,24 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .sidebar-label-link:hover { color: var(--sage-ink); background: var(--sage-bubble); }
 
 /* Frame 03: the home view is a reading column, not a full-bleed dashboard. The 760px cap is
-   scoped to the home root (data-task-mode) so 搜索 and the partition pages that share
+   scoped to the home root (.sg-home) so 搜索 and the partition pages that share
    .welcome-content keep their own widths. */
 #sage-trial-banner { display: none; height: 0; padding: 0; border: 0; overflow: hidden; }
 body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .home-page > .desktop-read { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; border: 0; pointer-events: none; }
-.sage-desktop .home-page:has(.welcome-content[data-task-mode]) { height: 100dvh; max-height: 100dvh; overflow: hidden; justify-content: center; gap: 12px; padding: 36px 0 18px; box-sizing: border-box; }
-.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .shell-topline { position: absolute; top: 8px; right: 16px; z-index: 5; padding: 0; }
-.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .home-top { position: absolute; top: 4px; right: 56px; z-index: 4; height: 40px; padding: 0; border-bottom: 0; }
-.sage-desktop .welcome-content[data-task-mode] { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
-.sage-desktop .welcome-content[data-task-mode] .welcome-heading { margin-bottom: 2px; gap: 3px; }
-.sage-desktop .welcome-content[data-task-mode] .tree-stamp { width: 32px; }
-.sage-desktop .welcome-content[data-task-mode] .workspace-chips { margin: 0; gap: 6px; align-items: center; }
-.sage-desktop .welcome-content[data-task-mode] .workspace-chip { padding: 3px 10px; font-size: 11px; }
-.sage-desktop .welcome-content[data-task-mode] .workspace-summary { margin: 0; padding: 8px 12px; }
-.sage-desktop .welcome-content[data-task-mode] .workspace-summary .workspace-mark { width: 24px; height: 24px; }
-.sage-desktop .welcome-content[data-task-mode] .workspace-summary strong { font-size: 13px; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) { height: 100dvh; max-height: 100dvh; overflow: hidden; justify-content: center; gap: 12px; padding: 36px 0 18px; box-sizing: border-box; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) .shell-topline { position: absolute; top: 8px; right: 16px; z-index: 5; padding: 0; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) .home-top { position: absolute; top: 4px; right: 56px; z-index: 4; height: 40px; padding: 0; border-bottom: 0; }
+.sage-desktop .welcome-content.sg-home { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .welcome-content.sg-home .welcome-heading { margin-bottom: 2px; gap: 3px; }
+.sage-desktop .welcome-content.sg-home .tree-stamp { width: 32px; }
+.sage-desktop .welcome-content.sg-home .workspace-chips { margin: 0; gap: 6px; align-items: center; }
+.sage-desktop .welcome-content.sg-home .workspace-chip { padding: 3px 10px; font-size: 11px; }
 .sage-desktop .home-page .home-composer { max-width: 760px; margin: 0 auto; }
-.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .composer { padding: 10px 14px 8px; }
-.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .composer-toolbar { margin-top: 4px; min-height: 37px; }
-.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .composer-context { margin-top: 4px; }
-.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .composer-local-note, .sage-desktop .home-page:has(.welcome-content[data-task-mode]) .composer-byte-note { margin-top: 2px; padding-top: 4px; font-size: 11px; line-height: 1.3; }
-.sage-desktop .home-page:has(.welcome-content[data-task-mode]) .home-composer > p { margin: 4px 0 0; font-size: 11px; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) .composer { padding: 10px 14px 8px; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) .composer-toolbar { margin-top: 4px; min-height: 37px; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) .composer-local-note, .sage-desktop .home-page:has(.welcome-content.sg-home) .composer-byte-note { margin-top: 2px; padding-top: 4px; font-size: 11px; line-height: 1.3; }
+.sage-desktop .home-page:has(.welcome-content.sg-home) .home-composer > p { margin: 4px 0 0; font-size: 11px; }
 .sage-desktop .home-hero-title { margin: 0; font-size: 22px; line-height: 28px; font-weight: 600; letter-spacing: -0.01em; color: var(--sage-ink); }
 .sage-desktop .welcome-suggestions { margin-top: 2px; }
 .sage-desktop .welcome-suggestions-title { margin: 0 0 6px; font-size: 12px; font-weight: 600; color: var(--sage-muted); }
@@ -108,16 +104,11 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .suggestion-copy { display: grid; gap: 1px; min-width: 0; }
 .sage-desktop .suggestion-copy strong { font-size: 12px; font-weight: 600; }
 .sage-desktop .suggestion-copy small { font-size: 11px; line-height: 14px; color: var(--sage-muted); }
-.sage-desktop .welcome-content[data-task-mode] .sg-recent-colleagues { margin-top: 2px; }
-.sage-desktop .welcome-content[data-task-mode] .sg-recent-colleagues-head { margin-bottom: 4px; }
-.sage-desktop .welcome-content[data-task-mode] .sg-colleague-card { padding: 6px 10px; }
-.sage-desktop .welcome-content[data-task-mode] .sg-avatar--48 { width: 32px; height: 32px; }
+.sage-desktop .welcome-content.sg-home .sg-avatar--48 { width: 32px; height: 32px; }
 
 /* Sidebar: compact row height so all nav items + 工作区 fit inside the 808px window without clipping. */
 .sage-desktop .product-sidebar .sidebar-top { height: 38px; padding: 8px 14px; }
 .sage-desktop .product-sidebar .sg-brand-row { padding: 2px 10px 8px; position: sticky; top: 0; z-index: 2; background: var(--sage-sidebar); }
-.sage-desktop .product-sidebar .mode-tabs { padding: 0 0 6px; margin-bottom: 6px; }
-.sage-desktop .product-sidebar .mode-tabs button { min-height: 28px; padding: 3px 6px; font-size: 12px; }
 .sage-desktop .product-sidebar .sidebar-row { min-height: 32px; padding: 4px 10px; font-size: 13px; margin-bottom: 1px; border-radius: 8px; }
 .sage-desktop .product-sidebar .sidebar-divider { margin: 6px 2px; }
 .sage-desktop .product-sidebar .sidebar-label { margin: 6px 4px 2px 10px; }

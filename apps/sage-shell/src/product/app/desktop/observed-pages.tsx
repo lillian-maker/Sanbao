@@ -10,7 +10,7 @@ import { submitDesktopFeedback } from './governance.js'
 import { useRef, useState, type ReactNode } from 'react'
 
 import { Icon } from './icons.js'
-import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge, type DesktopSiteTemplates } from './client.js'
+import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge } from './client.js'
 import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry } from './lifecycle-actions.js'
 import { AutomationRunsPanel } from './automation-runs-panel.js'
 import { buildCrossBorderLoopSchedule } from './overseas-commerce-engine.js'
@@ -328,54 +328,6 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
         {creating ? <div className="settings-modal-backdrop" role="presentation"><CreateKnowledgeDialog workspaces={workspaces} onClose={() => setCreating(false)}
           {...(onKnowledgeChanged === undefined ? {} : { onCreated: onKnowledgeChanged })} /></div> : null}
       </>)}
-  </section>
-}
-
-export function SitesPage({ siteTemplates, onUseTemplate }: {
-  readonly siteTemplates?: DesktopSiteTemplates
-  /** Accepted for the caller's compatibility; the shared-tab reload it served was removed (Q3-08). */
-  readonly onRefresh?: () => Promise<void>
-  readonly onUseTemplate?: (prompt: string) => void
-} = {}): ReactNode {
-  const [layout, setLayout] = useState<'卡片' | '列表'>('卡片')
-  const [query, setQuery] = useState('')
-  const siteNeedle = query.trim().toLowerCase()
-  const matchedTemplates = siteTemplates !== undefined && siteTemplates.state === 'read'
-    ? (siteNeedle === ''
-      ? siteTemplates.entries
-      : siteTemplates.entries.filter((entry) => entry.name.toLowerCase().includes(siteNeedle) || entry.source.toLowerCase().includes(siteNeedle)))
-    : null
-  return <section className="sites-page" aria-label="站点" data-layout={layout}>
-    <div className="sites-topbar">
-      <div className="page-tools">
-        <input aria-label="搜索站点" placeholder="搜索站点" value={query} onChange={(event) => setQuery(event.target.value)} />
-        <div className="page-tools" role="group" aria-label="站点视图切换">
-          {(['卡片', '列表'] as const).map((label) => <button key={label} type="button" aria-pressed={layout === label}
-            className={layout === label ? 'active' : ''} onClick={() => setLayout(label)}>{label}</button>)}
-        </div>
-      </div>
-    </div>
-    <h1>站点</h1>
-    <div className="empty-card"><p className="page-note" role="status">站点服务未接通（sites-store-unavailable）</p></div>
-    {matchedTemplates !== null
-      ? <>
-        <p className="page-note sites-template-status">{siteNeedle === ''
-          ? `起步模板目录已读取（${String(matchedTemplates.length)} 项）`
-          : `起步模板目录已读取（匹配 ${String(matchedTemplates.length)} / ${String(siteTemplates!.entries.length)} 项）`}</p>
-        {matchedTemplates.length > 0
-          ? <ul className="workspace-list" aria-label="站点起步模板列表">
-            {matchedTemplates.map((tpl) => <li key={tpl.templateId} className="matter-row">
-              <strong>{tpl.name}</strong>
-              <span className="control-item-badge">{tpl.source} · {tpl.version}</span>
-              {tpl.prompt !== null && onUseTemplate !== undefined
-                ? <button type="button" className="text-button" aria-label={`用模板建站 ${tpl.name}`}
-                  onClick={() => onUseTemplate(tpl.prompt!)}>使用此模板建站</button>
-                : null}
-            </li>)}
-          </ul>
-          : null}
-      </>
-      : null}
   </section>
 }
 

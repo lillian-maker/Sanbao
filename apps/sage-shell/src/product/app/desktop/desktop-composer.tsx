@@ -27,7 +27,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, workspaceTitle, runMode, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, siteTemplates, sessionPlanMode, attachments, activeExpert, onClearExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, credentialUnconfigured = false }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, siteTemplates, sessionPlanMode, attachments, activeExpert, onClearExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0 }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -35,9 +35,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly contextUsage: { readonly pressureTokens: number | null, readonly contextWindow: number | null } | null
   readonly workspaceRoot: string | undefined
   /** P7-O3: real workspace title from the active context link; undefined = not yet bound. */
-  readonly workspaceTitle: string | undefined
   /** P7-O3: real run-mode label from the active context; undefined = not yet read. */
-  readonly runMode: string | undefined
   readonly onAction: (kind: 'send' | 'stop' | 'resume') => Promise<void>
   /** ADR-0340: the composer model selector's catalog/default port. */
   readonly modelRoutesController: ModelRoutesController
@@ -61,7 +59,6 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly onRefreshState?: () => void
   readonly observedArtifactCount?: number
   readonly acceptedPlanStepCount?: number
-  readonly credentialUnconfigured?: boolean
 }): ReactNode {
   const composing = useRef(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -612,14 +609,6 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
       </p>}
       {pickNote !== '' && pickNote !== 'picking' && !notice && <p className="composer-local-note" role="status">{pickNote}</p>}
       {notice && <p className="composer-local-note" role="status">{notice}</p>}
-    </div>
-    {/* P7-O3: workspace and run-mode chips bound to real state */}
-    <div className="composer-context">
-      <button onClick={() => navigate('工作区')}><Icon name="folder" size={13} />{workspaceTitle !== undefined ? workspaceTitle : '工作区待接入'} <Icon name="down" size={11} /></button>
-      <button aria-label="运行模式" onClick={() => navigate('运行模式')}><Icon name="monitor" size={13} />{runMode !== undefined ? runMode : '运行模式未知'}</button>
-      {credentialUnconfigured && onConfigureModels !== undefined
-        ? <button type="button" aria-label="配置模型凭据" onClick={onConfigureModels}>模型凭据未配置 · 去设置</button>
-        : null}
     </div>
     <p role="status">
       {contextUsage !== null && contextUsage.pressureTokens !== null && contextUsage.contextWindow !== null

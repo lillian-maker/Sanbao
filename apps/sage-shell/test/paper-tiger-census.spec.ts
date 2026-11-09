@@ -220,7 +220,8 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const homeLines = readFileSync(join(desktopDir, 'desktop-home-content.tsx'), 'utf8').split('\n').length
     expect(rawPageLines).toBeLessThan(1500)
     expect(ctxMenuLines).toBeGreaterThan(350)
-    expect(homeLines).toBeGreaterThan(70)
+    // ADR-0448 batch 1 cut the home surface to frame 03's content (greeting + 试试这些); the split itself holds.
+    expect(homeLines).toBeGreaterThan(40)
   })
 
   it('Wave 127 (AUD-24 Session View Modular Split — session-control-sections.tsx): verifies session-view.tsx line count reduction by >350 lines', () => {

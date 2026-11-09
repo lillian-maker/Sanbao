@@ -103,21 +103,7 @@ beforeEach(() => { vi.stubGlobal('IS_REACT_ACT_ENVIRONMENT', true); vi.stubGloba
 afterEach(() => { cleanups.splice(0).reverse().forEach(dispose => dispose()); vi.unstubAllGlobals() })
 
 describe('DesktopPage plan accept, step confirmation card preparation, and batch matter administration', () => {
-  it('accepts a draft plan and prepares a confirmation card for a ready step without offering an execute button', async () => {
-    const read = classifyDesktopState({ ...desktopSessionPayload(), ...PLANS_PAYLOAD })
-    const container = await mount(async () => read)
-    await click(control(container, '运行模式'))
-
-    await click(control(container, '接受方案 plan:draft-1'))
-    expect(container.textContent).toContain('已接受计划（plan:draft-1）；接受只记回执，不等于执行。')
-
-    await click(control(container, '准备执行确认卡 plan:accepted-1 步骤 1'))
-    expect(container.textContent).toContain('已生成步骤 1 的确认卡（尚未发生，不自动派发）。')
-    const card = container.querySelector('[aria-label="步骤确认卡"]')
-    expect(card).not.toBeNull()
-    expect(card?.textContent).toContain('步骤 1 的确认卡')
-    expect(card?.textContent).toContain('此卡只表示「尚未发生」；点击下方「确认派发此步骤」后才将步骤发送至当前会话。')
-  })
+  // ADR-0448 Q1-A: the plan accept / step confirmation card UI lived on the 运行模式 page (0 Figma hits), retired with it. The plans routes keep their main-process coverage; the renderer surface is re-assigned in batch 4 against frame 04 开工确认卡.
 
   it('batches matter archive/restore and restores archived rows from the matter administration drawer', async () => {
     const read = classifyDesktopState({

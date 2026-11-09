@@ -288,10 +288,6 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
       <div className="sg-brand-row">
         <SageBrandLogo width={112} height={49} />
       </div>
-      <div className="mode-tabs" aria-label="任务模式">
-        <button className={page !== '通用' ? 'active' : ''} aria-pressed={page !== '通用'} onClick={() => navigate('新任务')}><Icon name="code" size={15} />编程</button>
-        <button className={page === '通用' ? 'active' : ''} aria-pressed={page === '通用'} onClick={() => navigate('通用')}><Icon name="globe" size={15} />通用</button>
-      </div>
       <div className="sidebar-primary">
         <button className={`sidebar-row new-task ${page === '新任务' ? 'active' : ''}`} aria-label="新任务" title="新任务" aria-current={page === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务<kbd className="sidebar-kbd">⌘N</kbd></button>
         {navigation.map(item => <div key={item.label}>{row(item.label, item.icon,
@@ -299,14 +295,16 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
           item.label === '搜索' ? searchTrigger : undefined)}</div>)}
         <div className="sidebar-divider" />
         {row('进行中', 'progress', inProgressCount !== undefined && inProgressCount !== null && inProgressCount > 0 ? inProgressCount : null)}
-        <div className="sidebar-label">工作区<span className="sidebar-label-actions">
+        <div className="sidebar-label"><button type="button" className="sidebar-label-link" aria-label="工作区" title="工作区" aria-current={page === '工作区' ? 'page' : undefined} onClick={() => navigate('工作区')}>工作区</button><span className="sidebar-label-actions">
           <button type="button" className="sidebar-label-link" aria-label="全部任务" onClick={() => navigate('全部任务')}>全部任务</button>
         </span></div>
-        <button className="sidebar-row workspace-row" aria-label="工作区" title="工作区" onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={14} /></span><span>{workspaceTitle !== undefined ? workspaceTitle : '工作区待接入'}</span><Icon name="down" size={12} /></button>
+        {/* ADR-0448 D5: an unread binding renders no row text — frame 03's workspace tree has no
+            placeholder entry, and the old fixed copy stayed on screen for every fresh install. */}
+        {workspaceTitle === undefined
+          ? null
+          : <button className="sidebar-row workspace-row" aria-label={`工作区 ${workspaceTitle}`} title={workspaceTitle} onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={14} /></span><span>{workspaceTitle}</span><Icon name="down" size={12} /></button>}
       </div>
       <div className="sidebar-bottom">
-        {row('站点', 'site')}
-        {row('运行模式', 'activity')}
         <UsageEntry page={page} {...(monitor === undefined ? {} : { monitor })} {...(onOpenUsage === undefined ? {} : { onOpenUsage })} />
         <div className="sidebar-divider" />
         <AccountEntry account={account} navigate={navigate} preferences={preferences} {...(diagnostics === undefined ? {} : { diagnostics })} />

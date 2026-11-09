@@ -67,7 +67,8 @@ const contract = JSON.parse(
   readFileSync(new URL('../../../../docs/specs/2026-11-09-figma-final-surface-contract.json', import.meta.url), 'utf8'),
 )
 const ANCHORS = {
-  '新任务': { group: 'primary', anchor: '与数字同事一起，把事情推进。' },
+  // Frame 03 copy (ADR-0448 batch 1 replaced the mode-dependent kicker).
+  '新任务': { group: 'primary', anchor: '今天先推进最重要的一件事。' },
   '搜索': { group: 'primary', anchor: '执行搜索' },
   '专家': { group: 'navigation', anchor: '岗位专家' },
   // B4-03 (ADR-0442 Q3-09): the Repo Wiki tab is gone; 知识库 is the page's only tab.

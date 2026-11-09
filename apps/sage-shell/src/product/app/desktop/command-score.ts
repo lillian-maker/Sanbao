@@ -161,17 +161,14 @@ export function rankCommands(
  */
 export const COMMAND_CANDIDATES: readonly CommandCandidate[] = Object.freeze([
   { id: 'page-新任务', label: '新任务', pinyin: 'xinrenwu', initials: 'xrw', keywords: ['new task', 'compose'], page: '新任务' },
-  { id: 'page-通用', label: '通用', pinyin: 'tongyong', initials: 'ty', keywords: ['general'], page: '通用' },
   { id: 'page-搜索', label: '搜索', pinyin: 'sousuo', initials: 'ss', keywords: ['search', 'find'], page: '搜索' },
   { id: 'page-工作区', label: '工作区', pinyin: 'gongzuoqu', initials: 'gzq', keywords: ['workspace'], page: '工作区' },
   { id: 'page-专家', label: '专家', pinyin: 'zhuanjia', initials: 'zj', keywords: ['expert'], page: '专家' },
   { id: 'page-知识中心', label: '知识中心', pinyin: 'zhishizhongxin', initials: 'zszx', keywords: ['knowledge'], page: '知识中心' },
   { id: 'page-协作', label: '协作', pinyin: 'xiezuo', initials: 'xz', keywords: ['collaboration'], page: '协作' },
-  { id: 'page-站点', label: '站点', pinyin: 'zhandian', initials: 'zd', keywords: ['site'], page: '站点' },
   { id: 'page-自动化', label: '自动化', pinyin: 'zidonghua', initials: 'zdh', keywords: ['automation'], page: '自动化' },
   { id: 'page-扩展', label: '扩展', pinyin: 'kuozhan', initials: 'kz', keywords: ['extension', 'plugin'], page: '扩展' },
   { id: 'page-账号与设置', label: '账号与设置', pinyin: 'zhanghaoyushezhi', initials: 'zhysz', keywords: ['settings', 'account'], page: '账号与设置' },
-  { id: 'page-运行模式', label: '运行模式', pinyin: 'yunxingmoshi', initials: 'yxms', keywords: ['monitor', 'runtime'], page: '运行模式' },
   { id: 'page-收件', label: '收件', pinyin: 'shoujian', initials: 'sj', keywords: ['inbox'], page: '收件' },
   { id: 'page-进行中', label: '进行中', pinyin: 'jinxingzhong', initials: 'jxz', keywords: ['in progress'], page: '进行中' },
   { id: 'page-成果', label: '成果', pinyin: 'chengguo', initials: 'cg', keywords: ['outcome'], page: '成果' },

@@ -194,7 +194,7 @@ describe('Stage 4 creation and observation loops (draft resume, workspace reorde
     expect(fetcher.mock.calls.some(([url]) => String(url).endsWith('/.sage/draft/convert'))).toBe(true)
   })
 
-  it('reads paginated workspace run-logs on MonitorPage and creates an edit-draft from a file reference in ContextMenu', async () => {
+  it('creates an edit-draft from a file reference in ContextMenu; the MonitorPage run-log surface is retired', async () => {
     const read = classifyDesktopState(desktopSessionPayload())
     const container = await mount(async () => read)
 
@@ -205,11 +205,9 @@ describe('Stage 4 creation and observation loops (draft resume, workspace reorde
     await click(control(container, '生成修改稿 README.md'))
     expect(container.textContent).toContain('已生成修改稿 edraft:1')
 
-    // 2. Read run-log on MonitorPage
-    await click(control(container, '运行模式'))
-    await click(control(container, '读取运行日志'))
-    expect(container.textContent).toContain('1: booting worker')
-    expect(container.textContent).toContain('2: ready on port 3000')
-    expect(control(container, '继续读取后续日志')).not.toBeNull()
+    // 2. The run-log panel lived on the 运行模式 page, retired by ADR-0448 Q1-A (0 Figma hits). The
+    //    /.sage/run-log route keeps its own coverage; there is no renderer surface for it until batch 4
+    //    assigns one against frame 05/13.
+    expect(container.querySelector('nav[aria-label="主导航"] button[aria-label="运行模式"]')).toBeNull()
   })
 })

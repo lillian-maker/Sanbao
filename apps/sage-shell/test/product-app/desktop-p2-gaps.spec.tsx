@@ -199,9 +199,14 @@ describe('gap 5 (frame 20): 全部任务 in the 工作区 header', () => {
 
   it('keeps the pinned primary navigation order unchanged', async () => {
     const container = await mountPage()
-    const labels = [...container.querySelectorAll('nav[aria-label="主导航"] .sidebar-primary .sidebar-row')]
+    // Bound workspaces render as tree rows (.workspace-row) under the 工作区 header; they are data,
+    // not navigation, so the pinned order excludes them.
+    const labels = [...container.querySelectorAll('nav[aria-label="主导航"] .sidebar-primary .sidebar-row:not(.workspace-row)')]
       .map(node => node.getAttribute('aria-label'))
-    expect(labels).toEqual(['新任务', '搜索', '专家', '知识中心', '扩展', '收件', '成果', '自动化', '进行中', '工作区'])
+    expect(labels).toEqual(['新任务', '搜索', '专家', '知识中心', '扩展', '收件', '成果', '自动化', '进行中'])
+    // Frame 16/20: 工作区 is the group header (with 全部任务 beside it), not a navigation row; the
+    // header is the entry when no workspace is bound, and bound workspaces list under it as tree rows.
+    expect(container.querySelector('nav[aria-label="主导航"] .sidebar-label button[aria-label="工作区"]')).not.toBeNull()
   })
 })
 

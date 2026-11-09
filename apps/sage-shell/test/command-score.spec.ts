@@ -110,9 +110,10 @@ describe('the command scorer', () => {
   })
 
   it('covers every navigable page, and every candidate is reachable by its own name', () => {
-    // 22 `Page` values. The count is asserted so adding a page fails here until it is registered —
-    // a palette that silently misses a page is worse than one that is obviously incomplete.
-    expect(COMMAND_CANDIDATES).toHaveLength(22)
+    // 19 `Page` values (ADR-0448 Q1-A retired 通用 / 站点 / 运行模式). The count is asserted so adding a
+    // page fails here until it is registered — a palette that silently misses a page is worse than
+    // one that is obviously incomplete.
+    expect(COMMAND_CANDIDATES).toHaveLength(19)
     for (const candidate of COMMAND_CANDIDATES) {
       expect(scoreOf(candidate.label, candidate), candidate.label).toBeGreaterThan(0)
       expect(candidate.page, candidate.label).toBeDefined()

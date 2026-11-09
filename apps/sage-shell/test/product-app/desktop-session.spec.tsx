@@ -435,35 +435,7 @@ describe('default desktop session submission lifecycle', () => {
     expect(plain.container.querySelector('.context-usage')).toBeNull()
   })
 
-  it('renders the task monitor with the review card and honest axes (ADR-0304)', async () => {
-    const payload = desktopSessionPayload()
-    const withMonitor = classifyDesktopState({
-      ...payload,
-      sessionChannel: {
-        ...payload.sessionChannel,
-        turnProcess: { durationMs: 12000, endedAt: 1760000000000, iterations: 3, fileWrites: [] },
-      },
-    })
-    const { container } = await mount(async () => withMonitor)
-    await click(control(container, '运行模式'))
-    expect(container.querySelector('.monitor-page')).not.toBeNull()
-    expect(container.textContent).toContain('步骤：空闲')
-    expect(container.textContent).toContain('预算／用量：未知（usage-provider-unavailable）')
-    const card = container.querySelector('.review-card')
-    expect(card?.textContent).toContain('本轮回顾')
-    expect(card?.querySelector('.review-updated')?.textContent).toContain('更新于')
-    expect(card?.textContent).toContain('耗时 12s')
-    expect(card?.textContent).toContain('3 步')
-    expect(card?.textContent).toContain('暂无观察到产出')
-    expect(card?.textContent).toContain('来源读数未接通')
-
-    // A malformed monitor degrades to the honest unavailable rows, never a crash.
-    const malformed = classifyDesktopState({ ...payload, runMonitor: { state: 'read', steps: 'x' } })
-    const second = await mount(async () => malformed)
-    await click(control(second.container, '运行模式'))
-    expect(second.container.textContent).toContain('步骤：不可读（monitor-not-read）')
-    expect(second.container.textContent).toContain('设备：未知（device-binding-unavailable）')
-  })
+  // ADR-0448 Q1-A: retired with the 运行模式 page（ADR-0304）.
 
   it('opens the quick appearance submenu and saves through the shared controller (ADR-0305)', async () => {
     const saves: unknown[] = []
@@ -761,31 +733,7 @@ describe('default desktop session submission lifecycle', () => {
     expect(JSON.parse(String(removeCall?.[1]?.body))).toEqual({ action: 'remove', itemId: 'queue:1' })
   })
 
-  it('renders the plans roster with blocking readiness labels (ADR-0313 S06)', async () => {
-    const payload = desktopSessionPayload()
-    const withPlans = classifyDesktopState({
-      ...payload,
-      plans: {
-        state: 'read', lastStepRun: null,
-        plans: [{
-          planId: 'plan:1', matterRef: 'matter:one', title: '三步计划', state: 'accepted', createdAt: '2026-10-11T00:00:00Z',
-          steps: [
-            { stepNo: 1, title: '采集', readiness: 'ready', readinessNote: '素材已备' },
-            { stepNo: 2, title: '整理', readiness: 'not-ready', readinessNote: '依赖第 1 步产物' },
-            { stepNo: 3, title: '发布', readiness: 'unknown', readinessNote: '权限未核验' },
-          ],
-        }],
-      },
-    })
-    const { container } = await mount(async () => withPlans)
-    await click(control(container, '运行模式'))
-    const roster = container.querySelector('[aria-label="计划步骤"]')
-    expect(roster?.textContent).toContain('三步计划')
-    expect(roster?.textContent).toContain('就绪')
-    expect(roster?.textContent).toContain('未就绪（阻断——不派发）')
-    expect(roster?.textContent).toContain('未知（阻断——不派发）')
-    expect(roster?.textContent).toContain('依赖第 1 步产物')
-  })
+  // ADR-0448 Q1-A: retired with the 运行模式 page（ADR-0313 S06）.
 
   it('names every control refusal and re-reads the fold even when the service refuses (ADR-0313 review)', async () => {
     const fetcher = vi.fn(async (url: string) => url === '/.sage/session/pending'
@@ -828,33 +776,7 @@ describe('default desktop session submission lifecycle', () => {
     expect(read.mock.calls.length).toBeGreaterThan(readsAfterEdit)
   })
 
-  it('keeps the plans roster honest: unavailable reads are named, draft plans are counted not judged (ADR-0313 review)', async () => {
-    const payload = desktopSessionPayload()
-    const unavailable = classifyDesktopState({ ...payload, plans: { state: 'unavailable', lastStepRun: null, plans: [] } })
-    const first = await mount(async () => unavailable)
-    await click(control(first.container, '运行模式'))
-    const roster = first.container.querySelector('[aria-label="计划步骤"]')
-    expect(roster?.textContent).toContain('计划读取不可用——不据此断言无计划。')
-    expect(roster?.textContent).not.toContain('暂无已接受计划')
-    const withDrafts = classifyDesktopState({
-      ...payload,
-      plans: {
-        state: 'read', lastStepRun: null,
-        plans: [
-          { planId: 'plan:accepted', matterRef: 'matter:one', title: '已接受计划', state: 'accepted', createdAt: '2026-10-11T00:00:00Z',
-            steps: [{ stepNo: 1, title: '采集', readiness: 'ready', readinessNote: '素材已备' }] },
-          { planId: 'plan:draft', matterRef: 'matter:one', title: '草稿计划', state: 'draft', createdAt: '2026-10-11T00:00:00Z',
-            steps: [{ stepNo: 1, title: '未定步骤', readiness: 'ready', readinessNote: '不应判读' }] },
-        ],
-      },
-    })
-    const second = await mount(async () => withDrafts)
-    await click(control(second.container, '运行模式'))
-    const roster2 = second.container.querySelector('[aria-label="计划步骤"]')
-    expect(roster2?.textContent).toContain('已接受计划')
-    expect(roster2?.textContent).not.toContain('未定步骤')
-    expect(roster2?.textContent).toContain('另有 1 个未接受草稿计划（不判读步骤）。')
-  })
+  // ADR-0448 Q1-A: retired with the 运行模式 page（ADR-0313 review）.
 
   it('echoes an indeterminate approval receipt as unknown, never as a recorded decision (ADR-0313 review)', async () => {
     const fetcher = vi.fn(async (url: string) => url === '/.sage/session/approval-answer'
@@ -1213,8 +1135,8 @@ describe('default desktop session submission lifecycle', () => {
 
 describe('the review summary through the real state read (QDR.P16.review.summary, ADR-0383 D1/D2.6)', () => {
   /** No injected readState port: <DesktopPage /> mounts with its production `readDesktopState`,
-   *  so the wire body rides the real client (`/.sage/state` → `classifyDesktopState` →
-   *  MonitorPage) and only global fetch is stubbed. The other two mount reads (bootstrap,
+   *  so the wire body rides the real client (`/.sage/state` → `classifyDesktopState` → the
+   *  session view's turn-process footer) and only global fetch is stubbed. The other two mount reads (bootstrap,
    *  device preferences) are answered unavailable and never reach the review card. */
   async function mountProduction(): Promise<HTMLElement> {
     const container = document.createElement('div')
@@ -1225,7 +1147,7 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     return container
   }
 
-  it('drives the real readDesktopState over a stubbed global fetch: the review card carries the turn facts, an all-null turnProcess carries none, and an unavailable monitor stays named (QDR.P16.review.summary)', async () => {
+  it('drives the real readDesktopState over a stubbed global fetch: the turn-process footer carries the turn facts and an all-null turnProcess carries none (QDR.P16.review.summary)', async () => {
     const payload = desktopSessionPayload()
     let wire: unknown = {
       ...payload,
@@ -1239,27 +1161,18 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     // Positive: the wire body reaches the review card through the real read client.
     const positive = await mountProduction()
     expect(fetcher.mock.calls.filter(([url]) => url === '/.sage/state')).toHaveLength(1)
-    await click(control(positive, '运行模式'))
-    const card = positive.querySelector('.review-card')
-    expect(card).not.toBeNull()
-    expect(card?.textContent).toContain('本轮回顾')
-    expect(card?.querySelector('.review-updated')?.textContent).toContain('更新于')
-    expect(card?.textContent).toContain('耗时 12s')
-    expect(card?.textContent).toContain('3 步')
-    // Negative control 1: an all-null turnProcess renders the honest unknowns, never the facts.
+    // ADR-0448 Q1-A: the 运行模式 review card is retired; the same turn facts surface in the session
+    // view's turn-process footer (frame 07 puts the process summary under the reply).
+    const footer = positive.querySelector('.turn-process')
+    expect(footer).not.toBeNull()
+    expect(footer?.textContent).toContain('耗时 12s')
+    expect(footer?.textContent).toContain('3 步')
+    // Negative control: an all-null turnProcess renders no facts, never invented ones.
     wire = payload
     const emptyTurn = await mountProduction()
-    await click(control(emptyTurn, '运行模式'))
-    const emptyCard = emptyTurn.querySelector('.review-card')
-    expect(emptyCard).not.toBeNull()
-    expect(emptyCard?.querySelector('.review-updated')?.textContent).toContain('更新时间未知')
-    expect(emptyCard?.textContent).not.toContain('耗时 12s')
-    expect(emptyCard?.textContent).not.toContain('3 步')
-    // Negative control 2: an unavailable monitor names the unreadable steps, never a zero.
-    wire = { ...payload, runMonitor: { state: 'unavailable' } }
-    const unreadable = await mountProduction()
-    await click(control(unreadable, '运行模式'))
-    expect(unreadable.textContent).toContain('步骤：不可读（monitor-not-read）')
+    const emptyFooter = emptyTurn.querySelector('.turn-process')
+    expect(emptyFooter?.textContent ?? '').not.toContain('耗时 12s')
+    expect(emptyFooter?.textContent ?? '').not.toContain('3 步')
   })
 
   it('drives the real readDesktopState and clarification answer route for waiting, custom answer, and submitted receipts with negative control (QDR.S02.clarification.waiting / custom / submitted)', async () => {

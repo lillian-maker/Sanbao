@@ -56,8 +56,8 @@ export interface DesktopSettingsViewProps {
   }
   /** R17-A: the observed 返回应用 navigation. Absent = no back control (display-only consumers). */
   readonly onBack?: () => void
-  /** Cross-page navigation from settings entries that point to top-level desktop pages (扩展 / 工作区 / 运行模式). */
-  readonly onNavigatePage?: (page: '扩展' | '工作区' | '运行模式') => void
+  /** Cross-page navigation from settings entries that point to top-level desktop pages (扩展 / 工作区). */
+  readonly onNavigatePage?: (page: '扩展' | '工作区') => void
   /** Deep-link pane: the ModelSelector's 前往模型设置 entry opens Settings directly on 模型;
    *  absent keeps the observed default landing pane (外观与显示). */
   readonly initialPane?: SettingsPane
@@ -278,15 +278,13 @@ export {
  *  label and description verbatim; when `settings` is absent (display-only specs), a row answers
  *  the honest 未接线 state and offers no action entry. When `settings` is supplied, rows expose
  *  real local toggles and cross-page navigation actions. */
-function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavigatePage }: {
+function ObservedGroupsPane({ heading, note, groups, settings, onNavigatePage }: {
   readonly heading: string
   readonly note: string
   readonly groups: readonly SettingsObservedGroup[]
-  readonly extraRows?: readonly { readonly group: string, readonly label: string }[]
   readonly settings?: SettingsController
-  readonly onNavigatePage?: (page: '扩展' | '工作区' | '运行模式') => void
+  readonly onNavigatePage?: (page: '扩展' | '工作区') => void
 }): ReactNode {
-  const extras = extraRows ?? []
   const [readKind, setReadKind] = useState<'pending' | 'read' | 'unavailable'>(settings === undefined ? 'unavailable' : 'pending')
   const [routeGeneral, setRouteGeneral] = useState<Partial<Record<string, boolean | null>>>({})
   const [localToggles, setLocalToggles] = useState<Record<string, boolean>>(() => readLocalJsonMap<boolean>('observed'))
@@ -358,22 +356,12 @@ function ObservedGroupsPane({ heading, note, groups, extraRows, settings, onNavi
           const enabled = localToggles[rowId] ?? (wiredVal ?? false)
           const isJumpExtension = heading === '扩展管理' && row.label === '已安装扩展'
           const isJumpArchive = heading === '已归档' && row.label === '已归档任务记录'
-          const hasExtraButton = extras.some((extra) => extra.group === group.group && extra.label === row.label)
           return <li className="settings-observed-row" key={row.label}>
             <span className="settings-row-tile" aria-hidden="true"><Icon name={group.icon} size={14} /></span>
             <span className="settings-row-text">
               <strong>{row.label}</strong>
               <small>{row.note}</small>
             </span>
-            {hasExtraButton
-              ? <button type="button" className="text-button"
-                disabled={settings === undefined}
-                aria-label={`设置${row.label}`}
-                onClick={() => {
-                  if (onNavigatePage !== undefined) onNavigatePage('运行模式')
-                  else toggleRow(rowId, enabled)
-                }}>设置</button>
-              : null}
             {isJumpExtension && onNavigatePage !== undefined
               ? <button type="button" className="text-button" aria-label="前往扩展页"
                 onClick={() => onNavigatePage('扩展')}>前往扩展页</button>
@@ -570,7 +558,6 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
               ? <ObservedGroupsPane heading="任务监控" groups={TASK_MONITOR_GROUPS}
                 {...(settings === undefined ? {} : { settings })}
                 {...(onNavigatePage === undefined ? {} : { onNavigatePage })}
-                extraRows={[{ group: '进度与上下文', label: '任务回顾' }]}
                 note="设置项与说明来自产品观察记录。本页只展示结构，不保存任何设置。" />
               : pane === 'shortcuts'
                 ? <ShortcutsPane {...(settings === undefined ? {} : { settings })} />
@@ -591,7 +578,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
                             : pane === 'enterprise-offboarding'
                               ? <EnterprisePane id="offboarding" />
                               : pane === 'diagnostics'
-                                ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} {...(onNavigatePage === undefined ? {} : { onNavigatePage })} />
+                                ? <DiagnosticsPane {...(diagnostics === undefined ? {} : { diagnostics })} />
                                 : extraPage !== undefined
                                   ? <ObservedGroupsPane heading={extraPage.title} groups={extraPage.groups}
                                     {...(settings === undefined ? {} : { settings })}
@@ -604,9 +591,8 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
 
 /** Frame 79. Diagnostics already has a real read behind it (`readoutDiagnostics`); this pane
  *  surfaces those values and the route into the run monitor instead of inventing a copy action. */
-function DiagnosticsPane({ diagnostics, onNavigatePage }: {
+function DiagnosticsPane({ diagnostics }: {
   readonly diagnostics?: DesktopReadoutDiagnostics
-  readonly onNavigatePage?: (page: '扩展' | '工作区' | '运行模式') => void
 }): ReactNode {
   return <section className="settings-pane" aria-label="帮助与诊断">
     <h1>帮助与诊断</h1>
@@ -616,9 +602,5 @@ function DiagnosticsPane({ diagnostics, onNavigatePage }: {
       <li className="matter-row partition-row"><div className="partition-row-main"><strong>清单摘要</strong><small>{diagnostics?.manifestSha256Short ?? '尚未读取'}</small></div></li>
     </ul>
     <DiagnosticsExportSection />
-    {onNavigatePage === undefined ? null
-      : <p className="workspace-note" role="status">
-        <button type="button" className="text-button" aria-label="查看运行监控" onClick={() => onNavigatePage('运行模式')}>查看运行监控</button>
-      </p>}
   </section>
 }

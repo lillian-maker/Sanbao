@@ -62,12 +62,11 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
   // pane (project rows, status filter, card view, wide reading); they are removed rather than
   // blanked because the feature no longer exists. The knowledge-base cases below still prove the
   // read chain that mattered.
-  it('reaches both pages from the sidebar entries by their h1 titles', async () => {
+  it('reaches the knowledge page from the sidebar entry by its h1 title; 站点 is no longer a sidebar entry (ADR-0448 Q1-A)', async () => {
     const container = await mount(async () => snapshot())
     await click(control(container, '知识中心'))
     expect(container.querySelector('h1')?.textContent).toBe('知识中心')
-    await click(control(container, '站点'))
-    expect(container.querySelector('h1')?.textContent).toBe('站点')
+    expect(container.querySelector('nav[aria-label="主导航"] button[aria-label="站点"]')).toBeNull()
   })
 
   it('renders the honest empty knowledge list when the read is empty (knowledge.empty)', async () => {
@@ -177,18 +176,6 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
   })
 
 
-  it('keeps the sites page on one view and the named not-wired reason, never an empty list (sites.empty)', async () => {
-    const container = await mount(async () => snapshot())
-    await click(control(container, '站点'))
-    const page = section(container, '站点')
-    // Q3-08: the shared tab and the add-site entry are gone; only the local view remains.
-    expect(page.querySelector('[role="tab"][aria-label="共享给我的"]')).toBeNull()
-    expect(page.querySelector('button[aria-label="添加站点"]')).toBeNull()
-    expect(page.textContent).not.toContain('共享给我的')
-    expect(page.querySelector('[role="status"]')?.textContent).toContain('站点服务未接通（sites-store-unavailable）')
-    expect(page.textContent).not.toContain('还没有站点')
-  })
-
   it('falls back to the default named reason when the read carries no readoutKnowledge slot', async () => {
     const read = classifyDesktopState(desktopSessionPayload())
     expect(read.kind === 'read' && 'readoutKnowledge' in read).toBe(false)
@@ -217,11 +204,6 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
     expect(knowledge.querySelector('[role="dialog"]')).not.toBeNull()
     await click(control(knowledge, '取消'))
     expect(knowledge.querySelector('[role="dialog"]')).toBeNull()
-    await click(control(container, '站点'))
-    const sites = section(container, '站点')
-    expect(sites.querySelector('button[type="submit"]')).toBeNull()
-    expect(sites.textContent).not.toContain('创建站点')
-    expect(sites.textContent).not.toContain('生成')
   })
 
   it('opens the create dialog with the observed shape and fail-closed create (knowledge.create.open)', async () => {
@@ -343,7 +325,7 @@ describe('knowledge-centre and sites page shells (Loop-Q R9)', () => {
 describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge-cards)', () => {
 
 
-  it('drives Sites, Automation, Usage, Search, Home Workspace, Workspace Create, Context Menu and Terminal/Sidepanel over stubbed global fetch with positive and negative controls (QDR.OBS03.sites.* / QDR.P03.* / QDR.OBS01.usage.open / QDR.P02.search.empty / QDR.P01.home.workspace / QDR.P13.create.* / QDR.O01.context.menu.open / QDR.P14.*)', async () => {
+  it('drives Automation, Usage, Search, Home Workspace, Workspace Create, Context Menu and Terminal/Sidepanel over stubbed global fetch with positive and negative controls (QDR.OBS03.sites.* / QDR.P03.* / QDR.OBS01.usage.open / QDR.P02.search.empty / QDR.P01.home.workspace / QDR.P13.create.* / QDR.O01.context.menu.open / QDR.P14.*)', async () => {
     const basePayload = desktopSessionPayload()
     let wire: unknown = {
       ...basePayload,
@@ -401,15 +383,9 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     expect(container.querySelector('[role="menu"][aria-label="上下文类型"]')).not.toBeNull()
     await click(control(container, '添加上下文'))
 
-    // 2. QDR.OBS03.sites.entry / empty: the template catalogue stays, the shared tab and the
-    // add-site entry are removed (Q3-08), and no loading placeholder pretends a reload.
-    await click(control(container, '站点'))
-    const sitesPage = section(container, '站点')
-    expect(sitesPage.textContent).toContain('起步模板目录已读取（1 项）')
-    expect(sitesPage.querySelector('[role="tab"][aria-label="共享给我的"]')).toBeNull()
-    expect(sitesPage.querySelector('[role="tab"][aria-label="我的站点"]')).toBeNull()
-    expect(sitesPage.querySelector('button[aria-label="添加站点"]')).toBeNull()
-    expect(sitesPage.querySelector('.sites-loading')).toBeNull()
+    // 2. QDR.OBS03.sites.*: the 站点 page is retired (ADR-0448 Q1-A, 0 Figma hits); the composer's
+    // own 站点 context chip is a separate surface and keeps its coverage in desktop-context-menu.spec.
+    expect(container.querySelector('nav[aria-label="主导航"] button[aria-label="站点"]')).toBeNull()
 
     // 3. QDR.P03.list.empty / create.empty
     await click(control(container, '自动化'))
@@ -463,9 +439,10 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
       }))
     })
     cleanups.push(() => { act(() => { negRoot.unmount() }); negContainer.remove() })
-    expect(negContainer.querySelector('[aria-label="工作区状态未知"]')).not.toBeNull()
-    await click(control(negContainer, '站点'))
-    expect(negContainer.textContent).not.toContain('起步模板目录已读取')
+    // ADR-0448 D5: an unread binding renders nothing — no 「工作区状态未知」 card, no 站点 row.
+    expect(negContainer.querySelector('[aria-label="工作区状态未知"]')).toBeNull()
+    expect(negContainer.textContent).not.toContain('工作区待接入')
+    expect(negContainer.querySelector('nav[aria-label="主导航"] button[aria-label="站点"]')).toBeNull()
     await click(control(negContainer, '自动化'))
     expect(negContainer.querySelector('section[aria-label="自动化"]')?.getAttribute('data-automation-workspaces')).toBe('unverified')
     await click(control(negContainer, '用量'))

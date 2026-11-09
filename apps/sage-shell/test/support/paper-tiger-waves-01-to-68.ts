@@ -938,9 +938,10 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     expect(pageSrc).toContain('技能挂载未生效')
     expect(pageSrc).toContain('插件挂载未生效')
 
-    // 3. Wave 67 (AUD-30): MonitorPage distinguishes artifacts.state === "unavailable" from empty cards
+    // 3. Wave 67 (AUD-30) pinned MonitorPage's unavailable/empty distinction. ADR-0448 Q1-A removed the
+    //    运行模式 page (0 Figma hits); the census now pins that it stays removed.
     const mspSrc = readFileSync(join(desktopDir, 'monitor-and-search-pages.tsx'), 'utf8')
-    expect(mspSrc).toContain('产出读取不可用。')
+    expect(mspSrc).not.toContain('export function MonitorPage')
   })
 
 }

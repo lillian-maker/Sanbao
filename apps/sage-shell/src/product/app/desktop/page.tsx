@@ -1,8 +1,8 @@
 import { Composer, receiptCode } from './desktop-composer.js'
 export { MatterSection, WorkspacePage } from './workspace-and-matter-pages.js'
 import { WorkspacePage } from './workspace-and-matter-pages.js'
-export { ExtensionsPage, MonitorPage, SearchPage } from './monitor-and-search-pages.js'
-import { ExtensionsPage, MonitorPage, SearchPage } from './monitor-and-search-pages.js'
+export { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
+import { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
 import { ReadStatus, Sidebar, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
 export type { DesktopAccountState }
 import { HomeContent } from './desktop-home-content.js'
@@ -24,7 +24,7 @@ import type { DesktopClarificationAnswer } from './session.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import { ExpertsPage, buildExpertAssignmentPrompt } from './experts.js'
 import type { ExpertRecord } from './expert-registry.generated.js'
-import { AutomationPage, KnowledgePage, SitesPage } from './observed-pages.js'
+import { AutomationPage, KnowledgePage } from './observed-pages.js'
 import { AllTasksPage } from './all-tasks-page.js'
 import { CollaborationPage } from './collaboration-page.js'
 import { MatterPartitionPage } from './matter-partition-page.js'
@@ -39,7 +39,7 @@ import { answerDesktopApproval, answerDesktopClarification, editPendingInput, ed
 import { readDesktopTerminal } from './terminal.js'
 import { observeDesktopArtifacts, type DesktopObserveOutcome } from './run-log.js'
 import { openDesktopExternalLink } from './governance.js'
-import { createDesktopPlan, prepareDesktopPlanStep } from './plans.js'
+import { createDesktopPlan } from './plans.js'
 import {
   clearDesktopInput,
   locateDesktopAnchor,
@@ -179,41 +179,20 @@ export function DesktopPage({
   // holds a real read AND the account is signed-in — before that the label stays neutral and
   // mount issues no extra request.
   const [catalogDefault, setCatalogDefault] = useState<string | undefined>(undefined)
-  const [credentialStatus, setCredentialStatus] = useState<
-    | { readonly kind: 'configured'; readonly source: string | null; readonly writable: boolean }
-    | { readonly kind: 'unconfigured' }
-    | { readonly kind: 'unavailable' }
-    | undefined
-  >(undefined)
   const catalogPreRead = useRef(false)
   useEffect(() => {
     if (catalogPreRead.current || state.kind !== 'read') return
     if (accountRead.kind !== 'read' || accountRead.state.auth !== 'signed-in') return
     catalogPreRead.current = true
+    // ADR-0448 D4: no credential pre-read here any more — the home surface shows no credential
+    // chip. A missing key is reported inside the session when the turn ends with MISSING_CREDENTIAL.
     void modelRoutesController.catalog().then((outcome) => {
       if (outcome.kind === 'read' && outcome.catalog.default !== null) setCatalogDefault(selectionLabel(outcome.catalog))
-      const defProvider = outcome.kind === 'read' ? outcome.catalog.default?.provider : undefined
-      // Only check DEEPSEEK_API_KEY when the active default is deepseek-official (or unset);
-      // custom compatible routes carry their own credential and do not require DEEPSEEK_API_KEY.
-      if (defProvider !== undefined && defProvider !== 'deepseek-official') {
-        setCredentialStatus({ kind: 'configured', source: 'file', writable: true })
-        return
-      }
-      void credentialController.read().then((cred) => {
-        if (cred.kind === 'read') {
-          setCredentialStatus(cred.configured ? { kind: 'configured', source: cred.source, writable: cred.writable } : { kind: 'unconfigured' })
-        } else {
-          setCredentialStatus({ kind: 'unavailable' })
-        }
-      })
     })
-  }, [state, accountRead, modelRoutesController, credentialController])
+  }, [state, accountRead, modelRoutesController])
   // Settings deep link: 前往模型设置 opens Settings directly on the 模型 pane; ordinary
   // navigation resets the landing pane to 外观与显示.
   const [settingsInitialPane, setSettingsInitialPane] = useState<SettingsPane>('appearance')
-  // P1 follow-up: a workspace chip on the home page carries its id into the workspace page's
-  // link prefill instead of dropping the user back to an unselected dropdown.
-  const [homePrefillWorkspaceId, setHomePrefillWorkspaceId] = useState<string | undefined>(undefined)
   const refreshAccount = async () => {
     setAccountRead({ kind: 'loading' })
     const next = await readBootstrap().catch((): DesktopBootstrapRead => ({ kind: 'unavailable', code: null }))
@@ -369,7 +348,7 @@ export function DesktopPage({
     // navigation, and several existing specs pin the exact read count around a navigate-then-act
     // sequence; widening the seam to satisfy them would be changing the instrument to fit the
     // measurement. Only the pages whose whole content is a device-local read pay for it.
-    if (next === '协作' || next === '知识中心' || next === '站点') refreshNow()
+    if (next === '协作' || next === '知识中心') refreshNow()
     if (next === '新任务' && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in') {
       void modelRoutesController.catalog().then((outcome) => {
         if (outcome.kind === 'read' && outcome.catalog.default !== null) setCatalogDefault(selectionLabel(outcome.catalog))
@@ -408,10 +387,7 @@ export function DesktopPage({
   const availableWorkspaces = state.kind === 'read' && state.workspaces?.state === 'read'
     ? state.workspaces.entries.map((entry) => ({ workspaceId: entry.workspaceId, title: entry.title }))
     : []
-  const boundWorkspaceId = state.kind === 'read' && state.workspaces?.state === 'read' && boundWorkspace.bound
-    ? state.workspaces.entries.find((entry) => entry.title === boundWorkspace.title && entry.path === boundWorkspace.path)?.workspaceId
-    : undefined
-  const taskSurface = page === '新任务' || page === '通用'
+  const taskSurface = page === '新任务'
   const composerSurface = taskSurface || page === '工作区'
   const prefVals = preferencesSnapshot.read.kind === 'read' ? preferencesSnapshot.read.value.requested : undefined
   return <div className="sage-desktop product-window" data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'}>
@@ -434,13 +410,7 @@ export function DesktopPage({
         </div>
         {composerSurface ? <ReadStatus state={state} retry={retry} busy={busy} /> : null}
         {taskSurface
-          ? (session === undefined ? <HomeContent navigate={navigate} suggest={suggest} workspace={boundWorkspace} taskMode={page === '通用' ? '通用' : '编程'}
-              availableWorkspaces={availableWorkspaces}
-              {...(boundWorkspaceId === undefined ? {} : { boundWorkspaceId })}
-              {...(credentialStatus === undefined ? {} : { credentialStatus })}
-              onConfigureModels={() => navigate('账号与设置', 'models')}
-              onSelectWorkspace={(workspaceId) => { setHomePrefillWorkspaceId(workspaceId); navigate('工作区') }}
-              onPickExpert={(expert) => setActiveExpert(expert)}
+          ? (session === undefined ? <HomeContent suggest={suggest}
               resumableMatters={state.kind === 'read' && state.activeContext?.state === 'inactive' && state.matterList?.state === 'read' && state.matterLinks?.state === 'read'
                 ? state.matterList.items
                     .filter((item) => item.lifecycle === 'active' && item.matterRef !== null && item.matterRef !== '' && state.matterLinks!.links.some((l) => l.matterRef === item.matterRef && l.isDefault))
@@ -619,15 +589,6 @@ export function DesktopPage({
                 setPage('新任务')
               }}
               {...(state.kind === 'read' && state.readoutCollaboration !== undefined ? { readoutCollaboration: state.readoutCollaboration } : {})} />
-          : page === '站点'
-            ? <SitesPage
-              {...(state.kind === 'read' && state.siteTemplates !== undefined ? { siteTemplates: state.siteTemplates } : {})}
-              onUseTemplate={(tplPrompt) => {
-                changeDraft(draft.trim() === '' ? tplPrompt : `${draft}\n${tplPrompt}`)
-                setNotice('已将站点起步模板填入会话草稿，确认后可发送。')
-                setPage('新任务')
-              }}
-              onRefresh={async () => { refreshNow(); await new Promise((resolve) => setTimeout(resolve, 180)) }} />
           : page === '自动化'
             ? <AutomationPage onBack={() => navigate('新任务')}
               onRunAutomation={(promptText) => { changeDraft(draft.trim() === '' ? promptText : `${draft}\n${promptText}`); setNotice('已将自动化任务填入会话草稿，确认后可发送。'); setPage('新任务') }}
@@ -651,17 +612,8 @@ export function DesktopPage({
                 refreshNow()
                 return null
               } })} />
-          : page === '运行模式'
-            ? <MonitorPage state={state}
-              {...(session === undefined ? {} : { session })}
-              plans={session?.plans ?? null}
-              {...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {})}
-              onPlansChanged={refreshNow}
-              onPrepareStep={prepareDesktopPlanStep}
-              navigate={navigate} />
           : page === '工作区'
-            ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate}
-              {...(homePrefillWorkspaceId === undefined ? {} : { initialPrefillWorkspaceId: homePrefillWorkspaceId })} />
+            ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate} />
             : page === '搜索'
               ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => {
                 const cas = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
@@ -692,19 +644,9 @@ export function DesktopPage({
           busy={busy} uncertain={uncertain} hasSession={session !== undefined}
           {...(session === undefined ? {} : { canSubmit: session.canSubmit, submitBlocked: session.submitBlocked ?? null })}
           executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} workspaceRoot={session?.context.workspaceRoot}
-          workspaceTitle={boundWorkspaceTitle}
-          runMode={(() => {
-            // P7-O3: show real run-mode from the run monitor when available
-            if (state.kind !== 'read') return undefined
-            const monitor = state.monitor
-            if (monitor === undefined || monitor.state !== 'read') return undefined
-            const steps = monitor.steps
-            return steps.state === 'running' ? '运行中' : steps.state === 'idle' ? '空闲' : undefined
-          })()}
           onAction={actOnSession}
           modelRoutesController={modelRoutesController}
           onConfigureModels={() => navigate('账号与设置', 'models')}
-          {...(credentialStatus?.kind === 'unconfigured' ? { credentialUnconfigured: true } : {})}
           {...(catalogDefault !== undefined ? { catalogDefault } : {})}
           {...(state.kind === 'read' && state.inputSelections !== undefined ? { inputSelections: state.inputSelections } : {})}
           {...(state.kind === 'read' && state.siteTemplates !== undefined ? { siteTemplates: state.siteTemplates } : {})}

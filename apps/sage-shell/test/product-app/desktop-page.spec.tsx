@@ -157,10 +157,10 @@ describe('T01 complete desktop visual structure and honest read states', () => {
   it('keeps suggestions local and does not replace a nonempty draft', async () => {
     const { container } = mount(async () => blocked)
     await settle()
-    click(button(container, '帮我梳理一个想法'))
-    expect(node<HTMLTextAreaElement>(container, 'textarea').value).toBe('帮我梳理一个想法')
+    click(button(container, '评估一个新市场的进入机会'))
+    expect(node<HTMLTextAreaElement>(container, 'textarea').value).toContain('帮我评估一个新市场的进入机会')
     write(container, '自己的版本')
-    click(button(container, '制作一个小工具'))
+    click(button(container, '归纳竞品近 3 个月的差评'))
     expect(node<HTMLTextAreaElement>(container, 'textarea').value).toBe('自己的版本')
     expect(node(container, '.composer-local-note').textContent).toContain('不会覆盖')
     expect(requests).not.toHaveBeenCalled()
@@ -189,7 +189,8 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     expect(container.querySelector('.welcome-content .activity-card')).toBeNull()
     expect(container.querySelector('.home-composer .composer textarea')).not.toBeNull()
     expect(container.querySelector('.composer-toolbar .composer-tools')).not.toBeNull()
-    expect(container.querySelector('.composer-context')).not.toBeNull()
+    // ADR-0448 D4/D5: the composer carries no context chip row (工作区待接入 / 运行模式 / 模型凭据).
+    expect(container.querySelector('.composer-context')).toBeNull()
     expect(container.querySelector('.heatmap span, .sidebar-task, [data-observation]')).toBeNull()
     expect(container.textContent).not.toMatch(/paper-plane|292 Credits|原型虚构账号|三宝设计团队|UI 原型规划|demo\.html/)
     expect(document.documentElement.dataset.sageThemeEffective).toBe('unknown')
@@ -409,7 +410,6 @@ describe('T01 desktop entry and token-only geometry', () => {
     expect(getComputedStyle(node(container, '.product-sidebar')).width).toBe('227px')
     expect(getComputedStyle(node(container, '.composer textarea')).height).toBe('64px')
     expect(getComputedStyle(node(container, '.composer-toolbar')).minHeight).toBe('37px')
-    expect(getComputedStyle(node(container, '.composer-context')).display).toBe('flex')
     expect(SAGE_DESKTOP_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|--[\w-]+\s*:|var\([^)]*,/i)
     const names = ['canvas', 'sidebar', 'surface', 'raised', 'overlay', 'bubble', 'highlight', 'ink', 'muted', 'faint', 'quaternary', 'divider', 'divider-hairline', 'border', 'border-tertiary', 'brand-border', 'brand', 'focus', 'success', 'warning', 'danger', 'action', 'action-hover', 'action-pressed', 'action-text', 'brand-action', 'brand-action-hover', 'tag-text', 'disabled', 'disabled-text', 'accent', 'radius', 'shadow', 'spacing', 'motion', 'density-nav-item-padding', 'density-main-padding', 'density-card-padding', 'density-row-gap', 'density-control-min-height']
     const tokens = Array.from(SAGE_DESKTOP_CSS.matchAll(/var\(--([\w-]+)\)/g), match => match[1])
@@ -887,14 +887,16 @@ describe('T03 home workspace summary consumes the real binding', () => {
     matterLinks: { state: 'read', links: [{ matterRef: 'm1', workspaceRef: 'w1', workspacePath: '/controlled/w1', linkedAt: '2026-01-01T00:00:00Z', isDefault: true }] },
   }
 
-  it('shows the real workspace title and path when the active matter has a default bound workspace', async () => {
+  it('shows the real workspace title in the sidebar tree when the active matter has a default bound workspace', async () => {
     const { container } = mount(async () => boundRead)
     await settle()
-    const card = node(container, '.workspace-summary')
-    expect(card.textContent).toContain('一号工作区')
-    expect(card.textContent).toContain('/controlled/w1')
-    expect(card.textContent).not.toContain('绑定状态未知')
-    expect(card.textContent).not.toContain('工作区待接入')
+    // ADR-0448 batch 1: the home 「workspace-summary」 card is gone (0 Figma hits); frame 03 lists the
+    // bound workspace under the sidebar 工作区 group instead.
+    expect(container.querySelector('.workspace-summary')).toBeNull()
+    const row = node(container, '.sidebar-row.workspace-row')
+    expect(row.textContent).toContain('一号工作区')
+    expect(container.textContent).not.toContain('绑定状态未知')
+    expect(container.textContent).not.toContain('工作区待接入')
   })
 
   // ADR-0448 Q3-A: a binding that is not read renders NOTHING — no fixed fallback copy. The two
@@ -943,16 +945,13 @@ describe('T03 home workspace summary consumes the real binding', () => {
     expect(aside.textContent).not.toContain('一号工作区')
   })
 
-  it('P7-O3: the sidebar row and the home card agree on the same binding (one home, not two reads)', async () => {
+  it('P7-O3: the binding has one home — the sidebar tree row; no second card or chip repeats it', async () => {
     const { container } = mount(async () => boundRead)
     await settle()
     const row = node(container, '.sidebar-row.workspace-row')
-    const card = node(container, '.workspace-summary')
     expect(row.textContent).toContain('一号工作区')
-    expect(card.textContent).toContain('一号工作区')
-    const chips = node(container, '.workspace-chips')
-    const activeChip = chips.querySelector('button[aria-label="打开工作区 一号工作区"]')
-    expect(activeChip?.getAttribute('aria-current')).toBe('true')
+    expect(container.querySelector('.workspace-summary')).toBeNull()
+    expect(container.querySelector('[aria-label="可用工作区"]')).toBeNull()
   })
 })
 
@@ -1097,7 +1096,7 @@ describe('P7-O2 composer send readiness', () => {
     // Q3-24: the reason lives once, in the composer's own status line — not in the home card.
     const reason = node(noSessionContainer, '.home-composer > p[role="status"]')
     expect(reason.textContent).toContain('工作区未接入')
-    expect(node(noSessionContainer, '.workspace-summary').textContent).not.toContain('尚未读取')
+    expect(noSessionContainer.querySelector('.workspace-summary')).toBeNull()
   })
 
   it('renders the structured AutomationPage and UsageEntry dialog, with the mobile page retired (MECE P1)', async () => {
@@ -1474,14 +1473,8 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     expect(container.querySelector('[aria-label="模型"]')).toBeNull()
   })
 
-  it('carries a workspace chip id into the workspace page link prefill', async () => {
-    const { container } = mount(async () => homeRead(['workspace:one', 'workspace:two']))
-    await settle()
-    click(button(container, '打开工作区 工作区2'))
-    await settle()
-    const workspace = node<HTMLSelectElement>(container, 'select[aria-label="关联工作区"]')
-    expect(workspace.value).toBe('workspace:two')
-  })
+  // ADR-0448 batch 1: the home workspace chips (可用工作区) are gone with the card; the link prefill
+  // now only arrives through 接入工作区 (next test).
 
   it('pre-selects the adopted workspace in the link select right after 接入工作区', async () => {
     // The adopt outcome never inserts a local row; the prefill lands once the post-adopt

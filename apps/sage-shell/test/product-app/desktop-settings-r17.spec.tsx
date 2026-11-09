@@ -101,9 +101,8 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
       expect(monitor.querySelector(`[aria-label="${group}"]`), group).not.toBeNull()
     }
     expect(monitor.querySelectorAll('.settings-observed-row')).toHaveLength(14)
-    const reviewButton = Array.from(monitor.querySelectorAll('button')).find(item =>
-      item.getAttribute('aria-label') === '设置任务回顾')!
-    expect(reviewButton.disabled).toBe(true)
+    // ADR-0448 Q1-A: 任务回顾's 「设置」 button jumped to the retired 运行模式 page; it is gone with the page.
+    expect(monitor.querySelector('button[aria-label="设置任务回顾"]')).toBeNull()
   })
 
   it('keeps the profile pane on real identity facts and the real login/logout act', () => {
