@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 76,
+    "expected": 78,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -2380,6 +2380,130 @@
       "protectedAdmission": {
         "required": true,
         "actual": true
+      }
+    },
+    {
+      "sourceConstant": "SAGE_EXPERTS_PATH",
+      "path": "/.sage/experts",
+      "method": "GET",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "read"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local expert directory (user-created experts, USR- ids); no matter, session, workspace or external expert system",
+      "providers": [
+        "expertsRead"
+      ],
+      "persistence": "reads $SAGE_ROOT/experts/custom-experts.json; this route performs no write",
+      "runtimeLevel": "L4 device-local expert directory store behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_EXPERTS_PATH",
+      "path": "/.sage/experts",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "create",
+        "update",
+        "remove"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local expert directory (user-created experts, USR- ids); no matter, session, workspace or external expert system",
+      "providers": [
+        "expertsWrite"
+      ],
+      "persistence": "creates, updates or removes one record in the Sage-owned store experts/custom-experts.json under the data root; the store stamps createdAt/updatedAt and mints USR- ids",
+      "runtimeLevel": "L4 device-local expert directory store behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_EXPERT_TEAMS_PATH",
+      "path": "/.sage/teams",
+      "method": "GET",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "read"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local expert directory (user-created teams over built-in + USR- members); no matter, session, workspace or external expert system",
+      "providers": [
+        "teamsRead"
+      ],
+      "persistence": "reads $SAGE_ROOT/experts/teams.json; this route performs no write",
+      "runtimeLevel": "L4 device-local expert directory store behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_EXPERT_TEAMS_PATH",
+      "path": "/.sage/teams",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "create",
+        "update",
+        "remove"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local expert directory (user-created teams over built-in + USR- members); no matter, session, workspace or external expert system",
+      "providers": [
+        "teamsWrite"
+      ],
+      "persistence": "creates, updates or removes one record in the Sage-owned store experts/teams.json under the data root; member refs are validated against the built-in registry and USR- experts; the store stamps createdAt/updatedAt and mints TEAM- ids",
+      "runtimeLevel": "L4 device-local expert directory store behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
       }
     }
   ]

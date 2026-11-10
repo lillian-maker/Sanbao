@@ -789,6 +789,44 @@ export type CollaborationWriteRequest =
     readonly meta?: string
   }
 
+/** Figma expert directory domain (S027/S030/S032): user-created experts (`USR-` ids) and
+ *  user-created teams that may mix built-in registry ids and `USR-` ids. Device-local
+ *  catalogue data — a custom expert is a directory entry and never a runtime grant, and the
+ *  generated registry stays the only source of built-in experts. The caller never supplies
+ *  timestamps; the store stamps them. */
+export type ExpertWriteRequest =
+  | {
+    readonly kind: 'expert-create'
+    readonly name: string
+    readonly role: string
+    readonly duty: string
+    readonly style?: string
+    readonly skills?: readonly string[]
+    readonly tools?: readonly string[]
+    readonly knowledge?: string
+    readonly group?: string | null
+  }
+  | {
+    readonly kind: 'expert-update'
+    readonly expertId: string
+    readonly name?: string
+    readonly role?: string
+    readonly duty?: string
+    readonly style?: string
+    readonly skills?: readonly string[]
+    readonly tools?: readonly string[]
+    readonly knowledge?: string
+    readonly group?: string | null
+  }
+  | { readonly kind: 'expert-remove'; readonly expertId: string }
+
+export type TeamWriteRequest =
+  | { readonly kind: 'team-create'; readonly name: string; readonly memberRefs: readonly string[] }
+  | { readonly kind: 'team-update'; readonly teamId: string; readonly name?: string; readonly memberRefs?: readonly string[] }
+  | { readonly kind: 'team-remove'; readonly teamId: string }
+
+export type ExpertDirectoryWriteRequest = ExpertWriteRequest | TeamWriteRequest
+
 /** The receipt a committed collaboration write returns. It is a receipt, not a projection: the
  *  renderer must re-read `/.sage/state` for the new list rather than paint this as the list. */
 /** The receipt reports exactly what the store committed — it never translates vocabularies.
@@ -2822,6 +2860,13 @@ export interface ServiceProviders {
   /** P04: the local extensions store read — the user-layer plugin declarations as a closed
    *  per-category state; categories without a home answer their own named unavailable. */
   readonly extensionsRead: () => Promise<Response>
+  /** Figma expert directory: custom experts (`USR-`) and user teams, device-local catalogue
+   *  data behind local-system admission. Reads answer the store's own rows; writes are the
+   *  six named acts above. */
+  readonly expertsRead: () => Promise<Response>
+  readonly expertsWrite: (request: ExpertWriteRequest) => Promise<Response>
+  readonly teamsRead: () => Promise<Response>
+  readonly teamsWrite: (request: TeamWriteRequest) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
   readonly selectActiveMatter: (request: ActiveMatterSelectionRequest) => Promise<Response>
   /** Ticket 010: pick an existing directory and adopt it; never creates a directory.

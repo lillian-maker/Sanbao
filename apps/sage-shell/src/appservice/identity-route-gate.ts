@@ -28,6 +28,10 @@ export const IDENTITY_EXEMPT_PATHS: ReadonlySet<string> = new Set([
   // QDR.P07: a project/issue write is device-local collaboration data; same exemption class as the
   // knowledge write — no matter, session or external project system is claimed by the request.
   '/.sage/collaboration',
+  // Figma expert directory: custom experts and user teams are device-local catalogue data in the
+  // same class — no matter, session, workspace or external expert system is claimed.
+  '/.sage/experts',
+  '/.sage/teams',
 ])
 
 export function shouldGateIdentity(pathname: string): boolean {

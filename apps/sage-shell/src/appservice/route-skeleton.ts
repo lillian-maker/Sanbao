@@ -15,7 +15,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { parseGeneralSettingsPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
-import type { KnowledgeBaseCreateRequest, CollaborationWriteRequest } from './contracts.js'
+import type { KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, TeamWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -149,6 +149,9 @@ const SAGE_MATTER_GROUPS_PATH = '/.sage/matter-groups'
 const SAGE_RUN_LOG_PATH = '/.sage/run-log'
 /** Ticket 032: the plan deliverable + the two-stage step dispatch. */
 const SAGE_PLANS_PATH = '/.sage/plans'
+/** Figma expert directory (S027/S030/S032): user-created experts and teams, device-local. */
+const SAGE_EXPERTS_PATH = '/.sage/experts'
+const SAGE_EXPERT_TEAMS_PATH = '/.sage/teams'
 
 /** WT-02D.1 routing predicate: every /.sage/* pathname is terminated by the main-owned app service (single owner). */
 export function isSageServicePath(pathname: string): boolean {
@@ -346,6 +349,34 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
   if (url.pathname === SAGE_EXTENSIONS_PATH) {
     if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
     return deps.providers.extensionsRead()
+  }
+
+  if (url.pathname === SAGE_EXPERTS_PATH) {
+    if (request.method === 'GET') return deps.providers.expertsRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseExpertWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-expert-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.expertsWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_EXPERT_TEAMS_PATH) {
+    if (request.method === 'GET') return deps.providers.teamsRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseTeamWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-team-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.teamsWrite(parsed)
   }
 
   if (url.pathname === SAGE_CONTEXT_SELECT_PATH) {
@@ -2469,6 +2500,123 @@ function parseMatterGroupsRequest(body: string):
     if (record.operation !== 'add' && record.operation !== 'remove') return undefined
     if (!boundedTargets(record.targets)) return undefined
     return { action: 'assign', groupId: record.groupId, operation: record.operation, targets: record.targets }
+  }
+  return undefined
+}
+
+/** Figma expert directory: one route per object, named actions, exact members per act. */
+function parseExpertWriteRequest(body: string): ExpertWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  const boundedList = (candidate: unknown): candidate is string[] =>
+    Array.isArray(candidate) && candidate.length <= 20
+    && candidate.every((item) => typeof item === 'string' && item.trim() !== '' && item.length <= 60)
+  const fieldKeys = ['action', 'expertId', 'name', 'role', 'duty', 'style', 'skills', 'tools', 'knowledge', 'group']
+  if (!keys.every((key) => fieldKeys.includes(key))) return undefined
+  const collectOptional = (): {
+    readonly style?: string
+    readonly skills?: readonly string[]
+    readonly tools?: readonly string[]
+    readonly knowledge?: string
+    readonly group?: string | null
+  } | undefined => {
+    const out: {
+      style?: string
+      skills?: readonly string[]
+      tools?: readonly string[]
+      knowledge?: string
+      group?: string | null
+    } = {}
+    if (record.style !== undefined) {
+      if (typeof record.style !== 'string' || record.style.length > 2000) return undefined
+      out.style = record.style
+    }
+    if (record.skills !== undefined) {
+      if (!boundedList(record.skills)) return undefined
+      out.skills = record.skills
+    }
+    if (record.tools !== undefined) {
+      if (!boundedList(record.tools)) return undefined
+      out.tools = record.tools
+    }
+    if (record.knowledge !== undefined) {
+      if (typeof record.knowledge !== 'string' || record.knowledge.length > 2000) return undefined
+      out.knowledge = record.knowledge
+    }
+    if (record.group !== undefined) {
+      if (!(record.group === null || (typeof record.group === 'string' && record.group.length <= 60))) return undefined
+      out.group = record.group
+    }
+    return out
+  }
+  if (record.action === 'create') {
+    if (!boundedText(record.name, 60) || !boundedText(record.role, 120) || !boundedText(record.duty, 2000)) return undefined
+    if (record.expertId !== undefined) return undefined
+    const optional = collectOptional()
+    if (optional === undefined) return undefined
+    return { kind: 'expert-create', name: record.name, role: record.role, duty: record.duty, ...optional }
+  }
+  if (record.action === 'update') {
+    if (typeof record.expertId !== 'string' || !/^USR-[A-Za-z0-9]{8}$/u.test(record.expertId)) return undefined
+    const hasField = ['name', 'role', 'duty', 'style', 'skills', 'tools', 'knowledge', 'group'].some((key) => record[key] !== undefined)
+    if (!hasField) return undefined
+    if (record.name !== undefined && !boundedText(record.name, 60)) return undefined
+    if (record.role !== undefined && !boundedText(record.role, 120)) return undefined
+    if (record.duty !== undefined && !boundedText(record.duty, 2000)) return undefined
+    const optional = collectOptional()
+    if (optional === undefined) return undefined
+    return {
+      kind: 'expert-update',
+      expertId: record.expertId,
+      ...(record.name === undefined ? {} : { name: record.name as string }),
+      ...(record.role === undefined ? {} : { role: record.role as string }),
+      ...(record.duty === undefined ? {} : { duty: record.duty as string }),
+      ...optional,
+    }
+  }
+  if (record.action === 'remove') {
+    if (keys.length !== 2 || typeof record.expertId !== 'string' || !/^USR-[A-Za-z0-9]{8}$/u.test(record.expertId)) return undefined
+    return { kind: 'expert-remove', expertId: record.expertId }
+  }
+  return undefined
+}
+
+function parseTeamWriteRequest(body: string): TeamWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedRefs = (candidate: unknown): candidate is string[] =>
+    Array.isArray(candidate) && candidate.length > 0 && candidate.length <= 64
+    && candidate.every((ref) => typeof ref === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(ref))
+  if (record.action === 'create') {
+    if (keys.length !== 3 || !keys.every((key) => ['action', 'name', 'memberRefs'].includes(key))) return undefined
+    if (typeof record.name !== 'string' || record.name.trim() === '' || record.name.length > 60) return undefined
+    if (!boundedRefs(record.memberRefs)) return undefined
+    return { kind: 'team-create', name: record.name, memberRefs: record.memberRefs }
+  }
+  if (record.action === 'update') {
+    if (keys.length < 3 || keys.length > 4 || !keys.every((key) => ['action', 'teamId', 'name', 'memberRefs'].includes(key))) return undefined
+    if (typeof record.teamId !== 'string' || !/^TEAM-[A-Za-z0-9]{8}$/u.test(record.teamId)) return undefined
+    if (record.name === undefined && record.memberRefs === undefined) return undefined
+    if (record.name !== undefined && (typeof record.name !== 'string' || record.name.trim() === '' || record.name.length > 60)) return undefined
+    if (record.memberRefs !== undefined && !boundedRefs(record.memberRefs)) return undefined
+    return {
+      kind: 'team-update',
+      teamId: record.teamId,
+      ...(record.name === undefined ? {} : { name: record.name as string }),
+      ...(record.memberRefs === undefined ? {} : { memberRefs: record.memberRefs as string[] }),
+    }
+  }
+  if (record.action === 'remove') {
+    if (keys.length !== 2 || typeof record.teamId !== 'string' || !/^TEAM-[A-Za-z0-9]{8}$/u.test(record.teamId)) return undefined
+    return { kind: 'team-remove', teamId: record.teamId }
   }
   return undefined
 }

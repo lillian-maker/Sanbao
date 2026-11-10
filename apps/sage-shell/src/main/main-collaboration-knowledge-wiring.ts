@@ -1,8 +1,10 @@
-import type { CollaborationWriteRequest, KnowledgeBaseCreateRequest } from '../appservice/contracts.js'
+import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, KnowledgeBaseCreateRequest } from '../appservice/contracts.js'
+import { EXPERT_REGISTRY } from '../product/app/desktop/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/commerce-runtime-contracts.js'
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from './extensions.js'
+import { readExpertDirectory, mutateExpertDirectory } from './expert-directory-store.js'
 import { appendKnowledgeEntry, createKnowledgeBase } from './knowledge-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
@@ -111,7 +113,28 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
-  return { knowledgeWiring, collaborationWiring }
+  /** Figma expert directory (S027/S030/S032): custom experts + user teams. Same device-local
+   *  family as the collaboration write — the store needs the data root, which only main holds.
+   *  Built-in membership is checked against the generated registry (the only built-in source);
+   *  a store `unavailable` collapses to the port's own absent-verdict so the kernel answers its
+   *  named denial instead of a fabricated body. */
+  const expertDirectoryWiring = {
+    expertDirectoryRead: () => {
+      const directory = readExpertDirectory(paths.root)
+      if (directory.state !== 'read') return undefined
+      return { experts: directory.experts, teams: directory.teams, capturedAt: new Date().toISOString() }
+    },
+    expertDirectoryWrite: (request: ExpertDirectoryWriteRequest) => {
+      const outcome = mutateExpertDirectory(
+        paths.root,
+        request,
+        (ref) => EXPERT_REGISTRY.experts.some((expert) => expert.id === ref),
+      )
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
+  }
+
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {

@@ -67,6 +67,7 @@ import type {
   AutomationWriteRequest,
   CollaborationWriteReceipt,
   CollaborationWriteRequest,
+  ExpertDirectoryWriteRequest,
   KnowledgeBaseCreateRequest,
   KnowledgeBaseDetail,
   NotificationStatus,
@@ -78,6 +79,7 @@ import type { ActiveMatterContext } from './active-matter-context.js'
 import type { FramePolicyState } from './frame-policy.js'
 import { projectionReadScope } from './projection-read-scope.js'
 import type { KnowledgeBaseCreate } from './knowledge-store.js'
+import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
 import { createAcceptanceDecideRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createKnowledgeReadRunner, createNotificationWriteRunner } from './local-system-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 
@@ -264,6 +266,15 @@ export interface SageAppServiceOptions {
   readonly collaborationWrite?: (request: CollaborationWriteRequest) => CollaborationWriteOutcome | undefined
   /** P04: the local extensions store read behind `/.sage/extensions`. */
   readonly extensions?: () => ExtensionsStoreStatus
+  /** Figma expert directory: custom experts + user teams under the data root. Absent keeps the
+   *  named store denial. Same local-system family as the collaboration write — device-local
+   *  catalogue data that binds no matter, session or external system. */
+  readonly expertDirectoryRead?: () => {
+    readonly experts: readonly CustomExpertRecord[]
+    readonly teams: readonly ExpertTeamRecord[]
+    readonly capturedAt: string
+  } | undefined
+  readonly expertDirectoryWrite?: (request: ExpertDirectoryWriteRequest) => ExpertDirectoryWriteOutcome | undefined
   /** ADR-0334: the instance credential port (`describe` / `set` / `unset`); values are write-only. */
   readonly credentials?: (request: { readonly action: 'describe' | 'set' | 'unset', readonly name: string, readonly value?: string }) => Promise<CredentialOutcome>
   /** ADR-0339: the saved-model-routes port (list / save-route / remove-route / test-connection). */
@@ -1215,6 +1226,125 @@ function createExtensionsReadRunner(options: SageAppServiceOptions): () => Promi
   }
 }
 
+/** Figma expert directory read half — the same local-system family as the extensions read:
+ *  caller, ready frame, the store read, then post-read freshness. Each route slices its own
+ *  collection out of the one directory snapshot. */
+function createExpertDirectorySliceRunner(
+  options: SageAppServiceOptions,
+  slice: 'experts' | 'teams',
+): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<
+      | { readonly state: 'read', readonly capturedAt: string, readonly experts: readonly CustomExpertRecord[] }
+      | { readonly state: 'read', readonly capturedAt: string, readonly teams: readonly ExpertTeamRecord[] }
+    >({
+      correlation,
+      unavailableCode: 'expert-directory-store-unavailable',
+      validatesReadValue: isExpertDirectorySliceRead,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const beforeStatus = options.vault.status()
+          const directory = options.expertDirectoryRead?.()
+          if (directory === undefined || options.vault.status() !== beforeStatus) {
+            return { state: 'unavailable' as const }
+          }
+          const value = slice === 'experts'
+            ? { state: 'read' as const, capturedAt: directory.capturedAt, experts: directory.experts }
+            : { state: 'read' as const, capturedAt: directory.capturedAt, teams: directory.teams }
+          return { state: 'allowed' as const, value }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+/** Figma expert directory write half — same local-system kernel as the collaboration write.
+ *  The store's own verdict (saved / rejected / unavailable) is the admitted value, so a domain
+ *  refusal keeps its code and message instead of collapsing into store-unavailable. */
+function createExpertDirectoryWriteRunner(options: SageAppServiceOptions): (request: ExpertDirectoryWriteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<ExpertDirectoryWriteOutcome>({
+      correlation,
+      unavailableCode: 'expert-directory-store-unavailable',
+      validatesWriteValue: isExpertDirectoryWriteOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = options.expertDirectoryWrite?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+type ExpertDirectorySliceRead =
+  | { readonly state: 'read', readonly capturedAt: string, readonly experts: readonly CustomExpertRecord[] }
+  | { readonly state: 'read', readonly capturedAt: string, readonly teams: readonly ExpertTeamRecord[] }
+
+function isExpertDirectorySliceRead(value: unknown): value is ExpertDirectorySliceRead {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state !== 'read' || typeof record.capturedAt !== 'string' || !isCanonicalIsoTimestamp(record.capturedAt)) return false
+  if (Object.keys(record).length === 3 && Array.isArray(record.experts)) return true
+  return Object.keys(record).length === 3 && Array.isArray(record.teams)
+}
+
+function isExpertDirectoryWriteOutcome(value: unknown): value is ExpertDirectoryWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && (record.entity === 'expert' || record.entity === 'team')
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+
 function isExtensionEntry(value: unknown): boolean {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
@@ -1729,6 +1859,10 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     artifactDiff: createArtifactDiffRunner(options),
     collaborationWrite: createCollaborationWriteRunner(options),
     extensionsRead: createExtensionsReadRunner(options),
+    expertsRead: createExpertDirectorySliceRunner(options, 'experts'),
+    expertsWrite: createExpertDirectoryWriteRunner(options),
+    teamsRead: createExpertDirectorySliceRunner(options, 'teams'),
+    teamsWrite: createExpertDirectoryWriteRunner(options),
     protectedEffectPorts: sessionCoreAssembly.ports,
     matterGovernancePorts: sessionCoreAssembly.matterPorts,
     draftCustodyPorts: sessionCoreAssembly.draftPorts,
