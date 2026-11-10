@@ -281,3 +281,22 @@ export function createDevicePreferencesController(options: {
     },
   }
 }
+
+/** 原生 select 的中文选项文案——一个家（F-004：侧栏快捷设置曾直接渲染 light/dark/system 原值）。 */
+export const DEVICE_PREFERENCE_OPTION_LABELS: Readonly<Record<string, string>> = {
+  light: '浅色',
+  dark: '深色',
+  system: '跟随系统',
+  zh: '中文',
+  en: 'English',
+  comfortable: '舒适',
+  compact: '紧凑',
+  sans: '无衬线',
+  serif: '衬线',
+  standard: '标准',
+  wide: '宽',
+  follow: '跟随应用',
+  manual: '手动',
+  product: 'Sage',
+  material: 'Material',
+}

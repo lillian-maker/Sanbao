@@ -281,7 +281,9 @@ function UserMessageItem({
   const ecHash = ecMatch !== null ? ecMatch[1]! : null
   const ecSources = ecMatch !== null && ecMatch[2]!.trim() !== '' ? ecMatch[2]!.split(',') : []
 
-  return <div className="user-message">
+  // F-008 (2026-11-10 audit): accessible names carry a short excerpt of the message, never the request id.
+  const excerpt = displayUserText.length > 12 ? `${displayUserText.slice(0, 12)}…` : displayUserText
+  return <div className="user-message" {...(messageRef === null ? {} : { 'data-message-ref': messageRef })}>
     <span>{displayUserText}</span>
     {ecHash !== null
       ? <div className="effective-context-chip" aria-label={`有效上下文指纹 ${ecHash}`} data-context-hash={ecHash}>
@@ -289,25 +291,25 @@ function UserMessageItem({
       </div>
       : null}
     {messageRef !== null && !editing
-      ? <button type="button" className="text-button" aria-label={`编辑消息 ${messageRef}`} disabled={busy} onClick={() => { setDraft(latestVersion?.text ?? text); setEditing(true) }}>编辑</button>
+      ? <button type="button" className="text-button" aria-label={`编辑消息「${excerpt}」`} disabled={busy} onClick={() => { setDraft(latestVersion?.text ?? text); setEditing(true) }}>编辑</button>
       : null}
     {editing
-      ? <div className="user-message-edit" aria-label={`编辑消息面板 ${messageRef ?? ''}`}>
+      ? <div className="user-message-edit" aria-label={`编辑消息面板「${excerpt}」`}>
         <input
           type="text"
-          aria-label={`编辑消息输入 ${messageRef ?? ''}`}
+          aria-label={`编辑消息输入「${excerpt}」`}
           value={draft}
           onChange={(event) => setDraft(event.target.value)}
         />
-        <button type="button" className="text-button" aria-label={`保存消息编辑 ${messageRef ?? ''}`} disabled={busy} onClick={() => { void runSave() }}>保存版本</button>
-        <button type="button" className="text-button" aria-label={`取消消息编辑 ${messageRef ?? ''}`} disabled={busy} onClick={() => setEditing(false)}>取消</button>
+        <button type="button" className="text-button" aria-label={`保存消息编辑「${excerpt}」`} disabled={busy} onClick={() => { void runSave() }}>保存版本</button>
+        <button type="button" className="text-button" aria-label={`取消消息编辑「${excerpt}」`} disabled={busy} onClick={() => setEditing(false)}>取消</button>
       </div>
       : null}
     {record !== null
       ? <div className="user-message-versions" aria-label={`消息编辑版本 ${record.editId}`}>
         <span className="control-item-badge">版本 v{String(latestVersion?.version ?? record.activeVersion)} · {latestVersion?.submission ?? 'unsent'}</span>
         {latestVersion?.submission !== 'unknown'
-          ? <button type="button" className="text-button" aria-label={`重发编辑版本 ${record.editId}`} disabled={busy} onClick={() => { void runResend() }}>重发此版本</button>
+          ? <button type="button" className="text-button" aria-label={`重发编辑版本 v${String(record.activeVersion)}`} data-edit-id={record.editId} disabled={busy} onClick={() => { void runResend() }}>重发此版本</button>
           : null}
         <button type="button" className="text-button" aria-label={`核对编辑版本 ${record.editId}`} disabled={busy} onClick={() => { void runVerify() }}>核对重发状态</button>
       </div>

@@ -769,6 +769,9 @@ describe('OBS04/P06: the account surface is driven by its compliant local-system
       expect(node<HTMLSelectElement>(quick, `select[aria-label="${label}"]`).value, label).toBe(expected)
     }
     expect(quick.querySelector('.appearance-note')).toBeNull()
+    // 桌面审计 F-004：原生 select 的选项文案是中文，不是 light/dark/system 原值（VoiceOver 读的是选项文本）。
+    const themeOptions = Array.from(node<HTMLSelectElement>(quick, 'select[aria-label="明暗模式"]').options).map(option => option.textContent)
+    expect(themeOptions).toEqual(['浅色', '深色', '跟随系统'])
   })
 
   it('names the preference read unavailable instead of rendering selects when the route refuses', async () => {
@@ -1333,6 +1336,38 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
     await settle()
     // The panel opened: its own fields are the proof the entry still works, not just renders.
     expect(container.textContent).toContain('目标')
+  })
+
+  it('opens the session when a roster row is chosen on 进行中 — selecting alone looked dead (桌面审计 F-018)', async () => {
+    // Measured on the installed dmg 2026-11-10: 「打开事项」selected the matter and set a notice, but the
+    // page stayed on 进行中 with nothing else changing. A successful select must open the task surface.
+    const calls: Array<{ readonly url: string, readonly body: unknown }> = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body)) as { matterId?: string }
+      calls.push({ url, body })
+      if (url === '/.sage/context/select') return Response.json({ state: 'selected', context: { state: 'active', matterId: body?.matterId, contextGeneration: 4 } })
+      return Response.json({ code: 'unexpected-request' }, { status: 404 })
+    }))
+    const payload = workspacePayload(['workspace:one'])
+    const withRoster = {
+      ...payload,
+      matterList: {
+        state: 'read' as const, code: null,
+        items: [{ itemId: 'matter:one', matterRef: 'matter:one', title: '进行中的事项', partition: 'in-progress' as const, triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active' as const, updatedAt: '2026-10-05T00:00:00Z' }],
+        counts: { action: 0, inProgress: 1, acceptance: 0 },
+      },
+    }
+    const { container } = mount(async () => classifyDesktopState(withRoster as never))
+    await settle()
+    await act(async () => { button(container, '进行中').click() })
+    await settle()
+    await act(async () => { button(container, '打开事项 进行中的事项').click() })
+    await settle()
+    await settle()
+    expect(calls.map(call => call.url)).toContain('/.sage/context/select')
+    expect(button(container, '新任务').getAttribute('aria-current')).toBe('page')
+    expect(container.textContent).toContain('已打开事项')
+    expect(container.textContent).not.toContain('已切换到事项 matter:one')
   })
 
   it('does not bind when no workspace exists and says what to do next', async () => {

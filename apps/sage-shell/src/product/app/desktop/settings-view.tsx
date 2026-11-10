@@ -14,8 +14,7 @@ import {
   type DevicePreferenceKey,
   type DevicePreferenceValues,
   type DevicePreferencesController,
-  type DevicePreferencesControllerSnapshot,
-} from './device-preferences.js'
+  type DevicePreferencesControllerSnapshot, DEVICE_PREFERENCE_OPTION_LABELS } from './device-preferences.js'
 import type { SettingsController } from './settings-controller.js'
 import type { GeneralSettingsValues } from '../../../appservice/contracts.js'
 import type { InstanceCredentialController } from './instance-credential.js'
@@ -106,23 +105,7 @@ const STYLE_OPTION_LABELS: Readonly<Record<string, string>> = {
   dark: '深色模式',
 }
 
-const OPTION_LABELS: Readonly<Record<string, string>> = {
-  light: '浅色',
-  dark: '深色',
-  system: '跟随系统',
-  zh: '中文',
-  en: 'English',
-  comfortable: '舒适',
-  compact: '紧凑',
-  sans: '无衬线',
-  serif: '衬线',
-  standard: '标准',
-  wide: '宽',
-  follow: '跟随应用',
-  manual: '手动',
-  product: 'Sage',
-  material: 'Material',
-}
+const OPTION_LABELS = DEVICE_PREFERENCE_OPTION_LABELS
 
 function draftFrom(snapshot: DevicePreferencesControllerSnapshot): DevicePreferenceValues | null {
   return snapshot.read.kind === 'read' ? { ...snapshot.read.value.requested } : null

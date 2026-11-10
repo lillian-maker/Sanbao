@@ -21,6 +21,7 @@ import { createExtensionsController } from './extensions-controller.js'
 import { selectionLabel } from './model-selector.js'
 import { DesktopSettingsView, type SettingsPane } from './settings-view.js'
 import { useDesktopSession } from './session-controller.js'
+import { describeControlRefusal } from './session-controls.js'
 import type { DesktopClarificationAnswer } from './session.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import { ExpertsPage, buildExpertAssignmentPrompt } from './experts.js'
@@ -416,13 +417,15 @@ export function DesktopPage({
   // The three lifecycle pages (收件 / 进行中 / 成果) share the search page's select-then-navigate
   // path: a roster row has to become the active matter before the session view can open it. The
   // generation is the CAS guard — a stale value is refused by the service rather than retried here.
+  // F-018 (2026-11-10 desktop audit): selecting alone left the roster page unchanged, so「打开事项」
+  // looked dead. A successful select now opens the task surface, which renders the session.
   const openMatterFromRoster = (matterRef: string): void => {
     const cas = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
     if (cas === null) { setNotice('事项上下文尚未就绪，暂不能打开该事项。'); return }
     void selectDesktopMatter(matterRef, cas).then((res) => {
       refreshNow()
-      if (res.state === 'selected') setNotice(`已切换到事项 ${matterRef}。`)
-      else setNotice(`事项选择未完成（${res.code}）；可重试。`)
+      if (res.state === 'selected') { setNotice('已打开事项。'); setComposeNew(false); setPage('新任务') }
+      else setNotice(describeControlRefusal(res.code) ?? '事项选择未完成，可重试。')
     })
   }
   const suggest = (text: string, forceAppend = false) => {

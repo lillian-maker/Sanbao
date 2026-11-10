@@ -532,6 +532,7 @@
 | ADR-0449 | 首页首条消息即开事项：渲染层走既有七条路由 + 隐式「未关联工作区」，不新增路由。D1 不新增路由，渲染层按序调用既有审计路由，编排下沉留 2b。D2 prepare-confirm 的卡内联为帧 04 开工确认卡，开始执行才 convert（Ticket 025 保持）。D3 adopt 接受 `{ mode: 'unassigned' }`，取 `<Documents>/Sage/未关联工作区`，同一 adoption 判据，不在 SAGE_ROOT 下。D4 字段 goal=输入全文 / 主责=Sage 助手（自动）/ 交付物=会话产出。D5 只在已登录且上下文 inactive 时触发。D6 无会话且草稿非空时可发送，select 成功后会话出现即发送。 | accepted（2026-11-09） | [批 2a Note](../notes/implemented/surface/2026-11-09-figma-alignment-batch-2a-quick-start.md) |
 | ADR-0450 | 桌面端审计 P1：启动拒绝给出处理路径（D1）、「新任务」始终开新任务，单一状态 `composeNew`（D2）、原始错误码退出界面正文、诊断用 `data-reason`（D3）。 | [审计 P1 修复 Note](../notes/implemented/surface/2026-11-10-desktop-audit-p1-fixes.md) |
 | ADR-0451 | 桌面审计 P2-1：中文应用菜单（D1）、菜单项回放渲染层快捷键而不新增 IPC（D2）、安装在 window.ts（D3）、composeNew 只在新任务页生效（D4）。 | [P2-1 应用菜单 Note](../notes/implemented/surface/2026-11-10-desktop-audit-p2-app-menu.md) |
+| ADR-0452 | 桌面审计：列表「打开事项」进入会话且不直出 ref/code（D1）、控件无障碍名不含机器标识（D2）、原生 select 中文选项单一家（D3）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-f018-a11y-names.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

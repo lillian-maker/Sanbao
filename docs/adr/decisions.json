@@ -17061,6 +17061,35 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0452",
+      "title": "ADR-0452 · 桌面审计：列表「打开事项」进入会话；控件无障碍名不含机器标识；原生 select 中文选项单一家",
+      "status": "accepted（2026-11-10）",
+      "date": "2026-11-10",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "收件/进行中/成果的「打开事项」在 context/select 成功后 setComposeNew(false)+setPage('新任务') 进入会话；失败走 describeControlRefusal，不直出 ref/code。",
+          "constraints": [
+            "搜索页打开事项仍到工作区，待统一"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "用户消息编辑/保存/取消/输入/重发控件的无障碍名用正文摘录或版本号；请求 id 与 editId 放 data-message-ref / data-edit-id。",
+          "constraints": [
+            "aria-label 不含 req-sage./request: 等标识"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "设备偏好 select 的中文选项文案只有一个家 device-preferences.ts#DEVICE_PREFERENCE_OPTION_LABELS，设置页与侧栏共用。",
+          "constraints": [
+            "不新增第二份文案表"
+          ]
+        }
+      ]
     }
   ]
 }

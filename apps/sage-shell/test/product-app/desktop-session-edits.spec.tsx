@@ -99,22 +99,32 @@ describe('desktop sent-message edit save -> resend -> verify lifecycle (Ticket 0
     const read = classifyDesktopState(desktopSessionPayload())
     const container = await mount(async () => read)
 
-    await click(control(container, '编辑消息 request:old'))
-    const input = container.querySelector<HTMLInputElement>('input[aria-label="编辑消息输入 request:old"]')
+    await click(container.querySelector<HTMLButtonElement>('[data-message-ref="request:old"] button[aria-label^="编辑消息「"]')!)
+    const input = container.querySelector<HTMLInputElement>('[data-message-ref="request:old"] input[aria-label^="编辑消息输入「"]')
     expect(input).not.toBeNull()
     await act(async () => {
       const setter = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value')?.set
       setter?.call(input, '修订后的问题')
       input!.dispatchEvent(new Event('input', { bubbles: true }))
     })
-    await click(control(container, '保存消息编辑 request:old'))
+    await click(container.querySelector<HTMLButtonElement>('[data-message-ref="request:old"] button[aria-label^="保存消息编辑「"]')!)
     expect(container.textContent).toContain('实际问题')
     expect(container.textContent).toContain('已保存编辑版本 v1（原消息保持不变）。')
 
-    await click(control(container, '重发编辑版本 edit-1'))
+    await click(container.querySelector<HTMLButtonElement>('button[data-edit-id="edit-1"]')!)
     expect(container.textContent).toContain('编辑版本 v1 已重发（回执 req:edit-v1）。')
 
     await click(control(container, '核对编辑版本 edit-1'))
     expect(container.textContent).toContain('核对完成：版本 v1 状态为 effective')
+  })
+})
+
+describe('user message accessible names (桌面审计 F-008)', () => {
+  it('never exposes the request id in a control name', async () => {
+    const read = classifyDesktopState(desktopSessionPayload())
+    const container = await mount(async () => read)
+    const names = Array.from(container.querySelectorAll('[aria-label]')).map(el => el.getAttribute('aria-label') ?? '')
+    expect(names.some(name => name.includes('request:old') || /req-sage\./.test(name))).toBe(false)
+    expect(container.querySelector('[data-message-ref="request:old"]')).not.toBeNull()
   })
 })

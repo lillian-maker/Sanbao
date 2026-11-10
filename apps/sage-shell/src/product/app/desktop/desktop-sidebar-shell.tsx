@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
 import type { DesktopBootstrapRead } from './client.js'
 import type { Page } from './desktop-home-content.js'
-import { DEVICE_PREFERENCE_OPTIONS, type DevicePreferencePatch, type DevicePreferencesController } from './device-preferences.js'
+import { DEVICE_PREFERENCE_OPTIONS, DEVICE_PREFERENCE_OPTION_LABELS, type DevicePreferencePatch, type DevicePreferencesController } from './device-preferences.js'
 import { Icon, SageBrandLogo, SageBrandMark, type DesktopIconName } from './icons.js'
 import type { DesktopReadState } from './session-controller.js'
 
@@ -227,7 +227,7 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
               disabled={preferenceState.saving}
               onChange={(event) => { void preferences.save({ [field.key]: event.target.value } as DevicePreferencePatch) }}
             >
-              {(DEVICE_PREFERENCE_OPTIONS[field.key] as readonly string[]).map((option) => <option key={option} value={option}>{option}</option>)}
+              {(DEVICE_PREFERENCE_OPTIONS[field.key] as readonly string[]).map((option) => <option key={option} value={option}>{DEVICE_PREFERENCE_OPTION_LABELS[option] ?? option}</option>)}
             </select>
           </label>)}
       </div>}
