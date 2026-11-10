@@ -705,7 +705,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
     }
   } else {
     const waiting = state.kind === 'blocked'
-      ? `状态读取被拒绝（${state.code}）；工作区列表暂不能显示，可以重新读取。`
+      ? '状态读取被拒绝；工作区列表暂不能显示，可以重新读取。'
       : state.kind === 'loading'
         ? '正在读取服务状态；工作区列表以本次读取结果为准。'
         : '未能取得可用读数；工作区列表暂不能显示，可以重新读取。'

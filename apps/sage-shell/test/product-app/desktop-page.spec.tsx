@@ -124,7 +124,9 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     cleanups.push(() => { act(() => root.unmount()); container.remove() })
     await act(async () => { root.render(createElement(DesktopPage)) })
     expect(container.querySelector('[data-desktop-read="blocked"]')).not.toBeNull()
-    expect(node(container, '#desktop-read-status').textContent).toContain('projection-read-unavailable')
+    // 桌面审计 F-003 族：原始码不进正文，留在 data-reason 供诊断。
+    expect(node(container, '#desktop-read-status').textContent).not.toContain('projection-read-unavailable')
+    expect(node(container, '#desktop-read-status').querySelector('[data-reason="projection-read-unavailable"]')).not.toBeNull()
     write(container, '保持本地')
     click(button(container, '发送任务'))
     expect(node<HTMLTextAreaElement>(container, 'textarea').value).toBe('保持本地')
@@ -215,7 +217,9 @@ describe('T01 complete desktop visual structure and honest read states', () => {
     await act(async () => { read.resolve(blocked) })
     expect(container.querySelector('[data-desktop-read="blocked"]')).not.toBeNull()
     expect(node(container, '#desktop-read-status').textContent).toContain('读取被拒绝')
-    expect(node(container, '#desktop-read-status').textContent).toContain('projection-read-unavailable')
+    // 桌面审计 F-003 族：原始码不进正文，留在 data-reason 供诊断。
+    expect(node(container, '#desktop-read-status').textContent).not.toContain('projection-read-unavailable')
+    expect(node(container, '#desktop-read-status').querySelector('[data-reason="projection-read-unavailable"]')).not.toBeNull()
     expect(container.textContent).not.toMatch(/未登录|请先登录|模型已就绪|没有会话|已发送/)
     expect(input.value).toBe('不要丢失的草稿')
   })

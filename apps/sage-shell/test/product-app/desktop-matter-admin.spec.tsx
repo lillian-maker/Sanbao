@@ -581,7 +581,12 @@ describe('the matter send-candidate boundary (P0-1/P0-2 negative cases)', () => 
 
     const cBlocked = await mount(async () => ({ kind: 'blocked', code: 'projection-read-unavailable' }))
     await sendDraft(cBlocked, '阻断态草稿')
-    expect(cBlocked.textContent).toContain('发送尚未接通：状态读取被拒绝（projection-read-unavailable），本次未发送，草稿已保留。')
+    // 桌面审计 F-014：拒绝文案不直出原始码，给出查看路径。
+    expect(cBlocked.textContent).toContain('发送尚未接通：状态读取被拒绝，本次未发送，草稿已保留。可在「帮助与诊断」查看原因。')
+    expect(cBlocked.textContent).not.toContain('状态读取被拒绝（projection-read-unavailable）')
+    const cSignedOut = await mount(async () => ({ kind: 'blocked', code: 'identity-refresh-unavailable' }))
+    await sendDraft(cSignedOut, '签出态草稿')
+    expect(cSignedOut.textContent).toContain('发送尚未接通：尚未登录或登录状态未就绪，打开「账号与设置」完成登录后重新发送')
   })
 
   it('refuses a selected receipt that does not advance the generation without switching locally', async () => {
