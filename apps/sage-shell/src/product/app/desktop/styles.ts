@@ -317,6 +317,12 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .settings-modal h3 { margin: 0; font-size: 18px; font-weight: 600; }
 .sage-desktop .settings-modal p { margin: 0; color: var(--sage-muted); font-size: 14px; overflow-wrap: anywhere; }
 .sage-desktop .settings-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
+.sage-desktop .settings-memory-group h3 { color: var(--sage-ink); font-size: 14px; font-weight: 600; }
+.sage-desktop .settings-memory-item { display: grid; gap: 8px; }
+.sage-desktop .settings-memory-content { margin: 0; font-size: 14px; font-weight: 600; color: var(--sage-ink); overflow-wrap: anywhere; }
+.sage-desktop .settings-memory-actions { padding: 0; gap: 8px; }
+.sage-desktop .settings-memory-actions small { color: var(--sage-muted); font-size: 12px; }
+.sage-desktop .settings-memory-edit input { min-width: 0; flex: 1 1 auto; width: 100%; min-height: 38px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; padding: 6px 10px; background: var(--sage-surface); font-size: 13px; }
 
 /* Sage 2.0 UI Kit Account Menu & About Dialog */
 .sage-desktop .account-root { position: relative; }

@@ -36,6 +36,10 @@ export interface SettingsLeafFacts {
   readonly workspaceCount: number
   /** Whether that fold was actually read (an unread fold is `unavailable`, not zero). */
   readonly workspaceFoldRead: boolean
+  /** The memory store observation (S070): absent or unreadable stays `unavailable`. */
+  readonly memory?:
+    | { readonly state: 'read'; readonly itemCount: number; readonly autoMemory: boolean }
+    | { readonly state: 'unavailable' }
 }
 
 const TITLES: Readonly<Record<SettingsLeafId, string>> = {
@@ -53,7 +57,7 @@ const TITLES: Readonly<Record<SettingsLeafId, string>> = {
 }
 
 /**
- * Build the eleven rows. Only three leaves have a real source today (连接/安全/工作区索引); the
+ * Build the eleven rows. Four leaves have a real source today (连接/安全/工作区索引/记忆); the
  * rest are `unavailable` with `provider-not-wired` — say unwired, never "disabled".
  */
 export function listSettingsLeaves(facts: SettingsLeafFacts): readonly SettingsLeaf[] {
@@ -73,6 +77,12 @@ export function listSettingsLeaves(facts: SettingsLeafFacts): readonly SettingsL
       return facts.workspaceFoldRead
         ? { leafId, title, state: 'read', source: '工作区登记观察（follow 折叠）', note: `登记里有 ${String(facts.workspaceCount)} 个工作区；本页只读这一份观察，不触发全量扫描。`, writeEntry: null }
         : { leafId, title, state: 'unavailable', source: '工作区登记观察（follow 折叠）', note: '未核验：还没有读到工作区登记观察。', writeEntry: null }
+    }
+    if (leafId === 'memory') {
+      const memory = facts.memory
+      return memory?.state === 'read'
+        ? { leafId, title, state: 'read', source: '本机记忆存储', note: `已保存 ${String(memory.itemCount)} 条记忆；自动记忆${memory.autoMemory ? '已开启' : '已关闭'}；条目的增删改在设置 › 记忆页。`, writeEntry: null }
+        : { leafId, title, state: 'unavailable', source: '本机记忆存储', note: '未核验：本机记忆存储还没有读到（文件缺失或损坏时不编造条目）。', writeEntry: null }
     }
     return {
       leafId,

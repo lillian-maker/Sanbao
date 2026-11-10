@@ -26,7 +26,7 @@ const NAV = {
   '通知中心': `[...document.querySelectorAll('button')].find(b=>(b.getAttribute('aria-label')||'').includes('通知'))?.click()`,
 }
 const SETTINGS_PANES = ['profile','appearance','shortcuts','models','extensions','security','diagnostics','enterprise-members','enterprise-quota','enterprise-policy','enterprise-offboarding']
-const PANE_LABEL = { profile:'个人资料', appearance:'外观与显示', shortcuts:'快捷键', models:'模型', extensions:'扩展管理', security:'安全', diagnostics:'帮助与诊断', 'enterprise-members':'成员与部门', 'enterprise-quota':'企业额度', 'enterprise-policy':'策略与审计', 'enterprise-offboarding':'办理离职' }
+const PANE_LABEL = { profile:'个人资料', appearance:'外观与显示', shortcuts:'快捷键', models:'模型', extensions:'扩展管理', security:'安全', diagnostics:'帮助与诊断', 'enterprise-members':'成员与部门', 'enterprise-quota':'企业额度', 'enterprise-policy':'策略与审计', 'enterprise-offboarding':'办理离职', memory:'记忆' }
 
 // 目标清单：[shotName, page_key, pane?]
 const TARGETS = [
@@ -34,9 +34,9 @@ const TARGETS = [
   ['S021','编排视图'], ['S026','搜索'], ['S027','专家'], ['S029','专家协作网络'],
   ['S030','专家团队'], ['S032','新建专家'], ['S039','知识中心'], ['S043','扩展'],
   ['S047','收件'], ['S054','成果'], ['S057','自动化'], ['S061','通知中心'],
-  ['S063','用量与账单'],
+  ['S063','用量与账单'], ['S070','账号与设置','memory'],
   ...SETTINGS_PANES.map((p) => [`settings-${p}`, '账号与设置', p]),
-]
+].filter(([name]) => process.env.ONLY === undefined || process.env.ONLY.split(',').includes(name))
 
 const list = await fetch(`http://127.0.0.1:${PORT}/json/list`).then((r) => r.json())
 const target = list.find((t) => t.type === 'page')

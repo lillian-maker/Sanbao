@@ -1,0 +1,175 @@
+import { useEffect, useState, type ReactNode } from 'react'
+
+import {
+  MEMORY_CATEGORY_LABELS,
+  fetchMemory,
+  postMemory,
+  type MemoryCategory,
+  type MemoryItemEntry,
+  type MemoryReadResult,
+} from './memory-directory.js'
+
+/** S070 (Figma 设置 › 记忆): the personal-memory pane over `/.sage/memory`.
+ *  Every row is a real store record — items grouped by the three Figma categories with
+ *  修改/忘掉, the 自动记忆 switch and the 提炼模型 field writing through the same route.
+ *  Writes re-read the route afterwards; the write receipt is never painted as the list. */
+
+const CATEGORY_ORDER: readonly MemoryCategory[] = ['about-me', 'recent-projects', 'lessons']
+
+function distillModelLabel(value: string): string {
+  return value === 'sage-standard' ? 'Sage 标准' : value
+}
+
+function sourceLine(item: MemoryItemEntry): string {
+  const date = new Date(item.createdAt)
+  const now = new Date()
+  const sameDay = date.toDateString() === now.toDateString()
+  const yesterday = new Date(now.getTime() - 24 * 60 * 60 * 1000).toDateString() === date.toDateString()
+  const when = sameDay ? '今天' : yesterday ? '昨天' : `${String(date.getMonth() + 1)}月${String(date.getDate())}日`
+  return `${item.source.label === '' ? item.source.kind : item.source.label} · ${when}`
+}
+
+export function MemoryPane(): ReactNode {
+  const [snapshot, setSnapshot] = useState<MemoryReadResult | 'loading'>('loading')
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [editingId, setEditingId] = useState<string | null>(null)
+  const [editDraft, setEditDraft] = useState('')
+  const [modelDraft, setModelDraft] = useState<string | null>(null)
+
+  const reload = () => {
+    void fetchMemory().then(setSnapshot)
+  }
+  useEffect(reload, [])
+
+  const write = async (body: Record<string, unknown>) => {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const result = await postMemory(body)
+      if (result.state === 'saved') {
+        reload()
+      } else {
+        setNotice(result.message ?? `写入未保存（${result.code ?? result.state}）`)
+      }
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  if (snapshot === 'loading') {
+    return <section className="settings-observed settings-memory" aria-label="记忆">
+      <header><h2>记忆</h2></header>
+      <p className="settings-observed-note">正在读取本机记忆…</p>
+    </section>
+  }
+  if (snapshot.state !== 'read') {
+    return <section className="settings-observed settings-memory" aria-label="记忆">
+      <header><h2>记忆</h2></header>
+      <p className="settings-observed-note">本机记忆存储暂不可用（{snapshot.code ?? snapshot.state}）；不显示估算内容。</p>
+    </section>
+  }
+
+  const { items, settings } = snapshot
+  const groups = CATEGORY_ORDER.map((category) => ({
+    category,
+    label: MEMORY_CATEGORY_LABELS[category],
+    rows: items.filter((item) => item.category === category),
+  }))
+
+  return <section className="settings-observed settings-memory" aria-label="记忆">
+    <header>
+      <h2>记忆</h2>
+      <span className="settings-observed-state">已保存</span>
+    </header>
+
+    <section className="settings-observed-group settings-observed-card" aria-label="自动记忆">
+      <div className="settings-observed-row">
+        <span className="settings-row-text">
+          <strong>自动记忆</strong>
+          <small>任务结束后提炼值得记住的稳定信息；一次性的细节不会记</small>
+        </span>
+        <button type="button" role="switch"
+          className={`switch-pill${settings.autoMemory ? ' active' : ''}`}
+          aria-label="切换 自动记忆"
+          aria-checked={settings.autoMemory}
+          disabled={busy}
+          onClick={() => { void write({ action: 'settings-update', autoMemory: !settings.autoMemory }) }} />
+      </div>
+    </section>
+
+    <section className="settings-observed-group settings-observed-card" aria-label="记忆提炼模型">
+      <div className="settings-observed-row">
+        <span className="settings-row-text">
+          <strong>记忆提炼使用的模型</strong>
+          <small>建议用响应快、成本低的模型</small>
+        </span>
+        {modelDraft === null
+          ? <button type="button" className="text-button" disabled={busy}
+            aria-label="修改 记忆提炼使用的模型"
+            onClick={() => setModelDraft(settings.distillModel)}>
+            {distillModelLabel(settings.distillModel)}
+          </button>
+          : <label className="settings-inline-input">
+            <input type="text" value={modelDraft} aria-label="记忆提炼模型"
+              onChange={(event) => setModelDraft(event.currentTarget.value)} />
+            <button type="button" className="text-button" disabled={busy || modelDraft.trim() === ''}
+              aria-label="保存记忆提炼模型"
+              onClick={() => {
+                const value = modelDraft.trim() === 'Sage 标准' ? 'sage-standard' : modelDraft.trim()
+                void write({ action: 'settings-update', distillModel: value }).then(() => setModelDraft(null))
+              }}>
+              保存
+            </button>
+            <button type="button" className="text-button" disabled={busy}
+              aria-label="取消修改记忆提炼模型" onClick={() => setModelDraft(null)}>
+              取消
+            </button>
+          </label>}
+      </div>
+    </section>
+
+    {groups.map((group) => <section className="settings-observed-group settings-memory-group" key={group.category}
+      aria-label={group.label}>
+      <h3>{group.label} · {group.rows.length}</h3>
+      {group.rows.map((item) => <div className="settings-observed-card settings-memory-item" key={item.memoryId}>
+        {editingId === item.memoryId
+          ? <label className="settings-inline-input settings-memory-edit">
+            <input type="text" value={editDraft} aria-label={`修改记忆 ${item.memoryId}`}
+              onChange={(event) => setEditDraft(event.currentTarget.value)} />
+            <button type="button" className="text-button" disabled={busy || editDraft.trim() === ''}
+              aria-label="保存记忆修改"
+              onClick={() => { void write({ action: 'item-update', memoryId: item.memoryId, content: editDraft.trim() }).then(() => { setEditingId(null); setEditDraft('') }) }}>
+              保存
+            </button>
+            <button type="button" className="text-button" disabled={busy}
+              aria-label="取消记忆修改" onClick={() => { setEditingId(null); setEditDraft('') }}>
+              取消
+            </button>
+          </label>
+          : <>
+            <p className="settings-memory-content">{item.content}</p>
+            <div className="settings-observed-row settings-memory-actions">
+              <small>{sourceLine(item)}</small>
+              <button type="button" className="text-button" disabled={busy}
+                aria-label={`修改记忆 ${item.memoryId}`}
+                onClick={() => { setEditingId(item.memoryId); setEditDraft(item.content) }}>
+                修改
+              </button>
+              <button type="button" className="text-button danger-button" disabled={busy}
+                aria-label={`忘掉记忆 ${item.memoryId}`}
+                onClick={() => { void write({ action: 'item-remove', memoryId: item.memoryId }) }}>
+                忘掉
+              </button>
+            </div>
+          </>}
+      </div>)}
+      {group.rows.length === 0
+        ? <p className="settings-observed-note">这一组还没有记忆。</p>
+        : null}
+    </section>)}
+
+    {notice !== null ? <p className="settings-observed-note" role="alert">{notice}</p> : null}
+    <p className="settings-observed-note">工作区专属的约定写在工作区规则里，不进入个人记忆。企业账号下，个人记忆只有本人可见。在对话中说“记住……”或“忘掉……”会立即生效。</p>
+  </section>
+}

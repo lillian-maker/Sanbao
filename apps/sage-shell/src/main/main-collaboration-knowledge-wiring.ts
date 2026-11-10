@@ -1,10 +1,11 @@
-import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, KnowledgeBaseCreateRequest } from '../appservice/contracts.js'
+import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest } from '../appservice/contracts.js'
 import { EXPERT_REGISTRY } from '../product/app/desktop/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/commerce-runtime-contracts.js'
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from './extensions.js'
 import { readExpertDirectory, mutateExpertDirectory } from './expert-directory-store.js'
+import { mutateMemoryStore, readMemoryStore } from './memory-store.js'
 import { appendKnowledgeEntry, createKnowledgeBase } from './knowledge-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
@@ -134,7 +135,23 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
-  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring }
+  /** Figma memory domain (S070): personal memory items + auto-memory settings. Same
+   *  device-local family as the expert directory — the store needs the data root, which
+   *  only main holds. A store `unavailable` collapses to the port's own absent-verdict so
+   *  the kernel answers its named denial instead of a fabricated body. */
+  const memoryWiring = {
+    memoryStoreRead: () => {
+      const store = readMemoryStore(paths.root)
+      if (store.state !== 'read') return undefined
+      return { items: store.items, settings: store.settings, capturedAt: new Date().toISOString() }
+    },
+    memoryStoreWrite: (request: MemoryWriteRequest) => {
+      const outcome = mutateMemoryStore(paths.root, request)
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
+  }
+
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {

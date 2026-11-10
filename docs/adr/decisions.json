@@ -17236,6 +17236,13 @@
       "status": "accepted（2026-11-11）",
       "date": "2026-11-11",
       "decisions": []
+    },
+    {
+      "id": "ADR-0458",
+      "title": "ADR-0458 · 记忆域——memory/items+settings device-local 双 store + /.sage/memory 单路由 + 设置记忆 pane",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": []
     }
   ]
 }

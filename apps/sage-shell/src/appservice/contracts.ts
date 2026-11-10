@@ -827,6 +827,26 @@ export type TeamWriteRequest =
 
 export type ExpertDirectoryWriteRequest = ExpertWriteRequest | TeamWriteRequest
 
+/** Figma memory domain (S070 — 设置 › 记忆): distilled personal memory items plus the two
+ *  settings knobs (自动记忆 / 记忆提炼模型). Device-local data behind local-system admission.
+ *  The caller never supplies timestamps or ids; the store stamps and mints `MEM-` ids. */
+export type MemoryWriteRequest =
+  | {
+    readonly kind: 'item-create'
+    readonly category: 'about-me' | 'recent-projects' | 'lessons'
+    readonly content: string
+    readonly source?: { readonly kind: string; readonly refId: string; readonly label: string }
+  }
+  | {
+    readonly kind: 'item-update'
+    readonly memoryId: string
+    readonly category?: 'about-me' | 'recent-projects' | 'lessons'
+    readonly content?: string
+    readonly source?: { readonly kind: string; readonly refId: string; readonly label: string }
+  }
+  | { readonly kind: 'item-remove'; readonly memoryId: string }
+  | { readonly kind: 'settings-update'; readonly autoMemory?: boolean; readonly distillModel?: string }
+
 /** The receipt a committed collaboration write returns. It is a receipt, not a projection: the
  *  renderer must re-read `/.sage/state` for the new list rather than paint this as the list. */
 /** The receipt reports exactly what the store committed — it never translates vocabularies.
@@ -2867,6 +2887,11 @@ export interface ServiceProviders {
   readonly expertsWrite: (request: ExpertWriteRequest) => Promise<Response>
   readonly teamsRead: () => Promise<Response>
   readonly teamsWrite: (request: TeamWriteRequest) => Promise<Response>
+  /** Figma memory domain (S070): personal memory items + auto-memory/distill-model settings,
+   *  device-local behind local-system admission. Reads answer the store's own rows plus the
+   *  effective settings; writes are the four named acts above. */
+  readonly memoryRead: () => Promise<Response>
+  readonly memoryWrite: (request: MemoryWriteRequest) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
   readonly selectActiveMatter: (request: ActiveMatterSelectionRequest) => Promise<Response>
   /** Ticket 010: pick an existing directory and adopt it; never creates a directory.

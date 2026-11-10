@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 78,
+    "expected": 79,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -2492,6 +2492,69 @@
       ],
       "persistence": "creates, updates or removes one record in the Sage-owned store experts/teams.json under the data root; member refs are validated against the built-in registry and USR- experts; the store stamps createdAt/updatedAt and mints TEAM- ids",
       "runtimeLevel": "L4 device-local expert directory store behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_MEMORY_PATH",
+      "path": "/.sage/memory",
+      "method": "GET",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "read"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local personal memory (distilled items + auto-memory settings); no matter, session, workspace or external memory system",
+      "providers": [
+        "memoryRead"
+      ],
+      "persistence": "reads $SAGE_ROOT/memory/items.json and $SAGE_ROOT/memory/settings.json; this route performs no write",
+      "runtimeLevel": "L4 device-local memory store behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_MEMORY_PATH",
+      "path": "/.sage/memory",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "item-create",
+        "item-update",
+        "item-remove",
+        "settings-update"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local personal memory (distilled items + auto-memory settings); no matter, session, workspace or external memory system",
+      "providers": [
+        "memoryWrite"
+      ],
+      "persistence": "creates, updates or removes memory items and updates auto-memory settings in the Sage-owned stores memory/items.json and memory/settings.json under the data root; the store stamps createdAt/updatedAt and mints MEM- ids",
+      "runtimeLevel": "L4 device-local memory store behind local-system admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false

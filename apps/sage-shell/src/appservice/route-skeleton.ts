@@ -15,7 +15,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { parseGeneralSettingsPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
-import type { KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, TeamWriteRequest } from './contracts.js'
+import type { KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, TeamWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -152,6 +152,8 @@ const SAGE_PLANS_PATH = '/.sage/plans'
 /** Figma expert directory (S027/S030/S032): user-created experts and teams, device-local. */
 const SAGE_EXPERTS_PATH = '/.sage/experts'
 const SAGE_EXPERT_TEAMS_PATH = '/.sage/teams'
+/** Figma memory domain (S070): distilled personal memory items + auto-memory settings. */
+const SAGE_MEMORY_PATH = '/.sage/memory'
 
 /** WT-02D.1 routing predicate: every /.sage/* pathname is terminated by the main-owned app service (single owner). */
 export function isSageServicePath(pathname: string): boolean {
@@ -377,6 +379,20 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-team-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.teamsWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_MEMORY_PATH) {
+    if (request.method === 'GET') return deps.providers.memoryRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseMemoryWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-memory-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.memoryWrite(parsed)
   }
 
   if (url.pathname === SAGE_CONTEXT_SELECT_PATH) {
@@ -2617,6 +2633,72 @@ function parseTeamWriteRequest(body: string): TeamWriteRequest | undefined {
   if (record.action === 'remove') {
     if (keys.length !== 2 || typeof record.teamId !== 'string' || !/^TEAM-[A-Za-z0-9]{8}$/u.test(record.teamId)) return undefined
     return { kind: 'team-remove', teamId: record.teamId }
+  }
+  return undefined
+}
+
+/** Figma memory domain (S070): one route, four named acts — items and settings share the body
+ *  but each act keeps its own exact member set, nothing else. */
+function parseMemoryWriteRequest(body: string): MemoryWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  const isCategory = (candidate: unknown): candidate is 'about-me' | 'recent-projects' | 'lessons' =>
+    candidate === 'about-me' || candidate === 'recent-projects' || candidate === 'lessons'
+  const isMemoryId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^MEM-[A-Za-z0-9]{8}$/u.test(candidate)
+  const parseSource = (candidate: unknown): { kind: string; refId: string; label: string } | undefined | null => {
+    if (candidate === undefined) return undefined
+    if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) return null
+    const source = candidate as Record<string, unknown>
+    const sourceKeys = Object.keys(source)
+    if (!sourceKeys.every((key) => ['kind', 'refId', 'label'].includes(key))) return null
+    if (typeof source.kind !== 'string' || source.kind.length > 40) return null
+    if (typeof source.refId !== 'string' || source.refId.length > 120) return null
+    if (typeof source.label !== 'string' || source.label.length > 120) return null
+    return { kind: source.kind, refId: source.refId, label: source.label }
+  }
+  if (record.action === 'item-create') {
+    if (!keys.every((key) => ['action', 'category', 'content', 'source'].includes(key))) return undefined
+    if (!isCategory(record.category) || !boundedText(record.content, 500)) return undefined
+    const source = parseSource(record.source)
+    if (source === null) return undefined
+    return { kind: 'item-create', category: record.category, content: record.content, ...(source === undefined ? {} : { source }) }
+  }
+  if (record.action === 'item-update') {
+    if (!keys.every((key) => ['action', 'memoryId', 'category', 'content', 'source'].includes(key))) return undefined
+    if (!isMemoryId(record.memoryId)) return undefined
+    if (record.category === undefined && record.content === undefined && record.source === undefined) return undefined
+    if (record.category !== undefined && !isCategory(record.category)) return undefined
+    if (record.content !== undefined && !boundedText(record.content, 500)) return undefined
+    const source = parseSource(record.source)
+    if (source === null) return undefined
+    return {
+      kind: 'item-update',
+      memoryId: record.memoryId,
+      ...(record.category === undefined ? {} : { category: record.category }),
+      ...(record.content === undefined ? {} : { content: record.content as string }),
+      ...(source === undefined ? {} : { source }),
+    }
+  }
+  if (record.action === 'item-remove') {
+    if (keys.length !== 2 || !isMemoryId(record.memoryId)) return undefined
+    return { kind: 'item-remove', memoryId: record.memoryId }
+  }
+  if (record.action === 'settings-update') {
+    if (!keys.every((key) => ['action', 'autoMemory', 'distillModel'].includes(key))) return undefined
+    if (keys.length < 2) return undefined
+    if (record.autoMemory !== undefined && typeof record.autoMemory !== 'boolean') return undefined
+    if (record.distillModel !== undefined && !boundedText(record.distillModel, 60)) return undefined
+    return {
+      kind: 'settings-update',
+      ...(record.autoMemory === undefined ? {} : { autoMemory: record.autoMemory as boolean }),
+      ...(record.distillModel === undefined ? {} : { distillModel: record.distillModel as string }),
+    }
   }
   return undefined
 }

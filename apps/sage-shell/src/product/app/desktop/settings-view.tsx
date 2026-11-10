@@ -26,6 +26,7 @@ import {
   type SettingsObservedGroup,
 } from './settings-observed.js'
 import { ModelsPane } from './settings-models-pane.js'
+import { MemoryPane } from './settings-memory-pane.js'
 
 export interface DesktopSettingsViewProps {
   /** Supplying the controller keeps tests and the eventual page glue on the same narrow seam. */
@@ -433,7 +434,7 @@ function ProfilePane({ account }: {
 }
 
 type SettingsPane =
-  | 'appearance' | 'profile' | 'general' | 'task-monitor' | 'shortcuts' | 'voice' | 'models'
+  | 'appearance' | 'profile' | 'general' | 'task-monitor' | 'shortcuts' | 'voice' | 'models' | 'memory'
   | 'extensions'
   | 'workspace-index' | 'connections' | 'security'
   | 'archived-tasks'
@@ -455,6 +456,7 @@ const PANES: readonly { readonly pane: SettingsPane, readonly label: string, rea
   { pane: 'shortcuts', label: '快捷键', group: '个人' },
   { pane: 'appearance', label: '外观与显示', group: '个人' },
   { pane: 'voice', label: '语音', group: '个人' },
+  { pane: 'memory', label: '记忆', group: '个人' },
   { pane: 'models', label: '模型', group: '个人' },
   { pane: 'extensions', label: '扩展管理', group: '集成' },
   { pane: 'workspace-index', label: '工作区索引', group: '编码' },
@@ -484,6 +486,7 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
   const PANE_KEYWORDS: Partial<Record<SettingsPane, string>> = {
     general: '提示建议 阅读起点 工具调用 折叠回复',
     voice: '唤醒词 麦克风 实时语音 播报',
+    memory: '记忆 自动记住 提炼 关于我 经验教训 忘掉',
     models: 'api key 中转站 magpie deepseek 路由 endpoint',
     appearance: '主题 深色 浅色 密度 紧凑 字体 宽度',
     shortcuts: '快捷键 发送 enter',
@@ -550,6 +553,8 @@ export function DesktopSettingsView({ controller, credential, modelRoutes, leave
                       {...(modelRoutes === undefined ? {} : { modelRoutes })} />
                   : pane === 'voice'
                     ? <VoicePane {...(settings === undefined ? {} : { settings })} />
+                    : pane === 'memory'
+                      ? <MemoryPane />
                     : pane === 'audit-ledger'
                       ? <LedgerPane {...(domainStores === undefined ? {} : { domainStores })} {...(diagnostics === undefined ? {} : { diagnostics })} />
                       : pane === 'enterprise-members'

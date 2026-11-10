@@ -70,6 +70,7 @@ import type {
   ExpertDirectoryWriteRequest,
   KnowledgeBaseCreateRequest,
   KnowledgeBaseDetail,
+  MemoryWriteRequest,
   NotificationStatus,
   NotificationWriteOutcome,
   NotificationWriteRequest,
@@ -80,6 +81,7 @@ import type { FramePolicyState } from './frame-policy.js'
 import { projectionReadScope } from './projection-read-scope.js'
 import type { KnowledgeBaseCreate } from './knowledge-store.js'
 import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
+import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory-store.js'
 import { createAcceptanceDecideRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createKnowledgeReadRunner, createNotificationWriteRunner } from './local-system-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 
@@ -275,6 +277,15 @@ export interface SageAppServiceOptions {
     readonly capturedAt: string
   } | undefined
   readonly expertDirectoryWrite?: (request: ExpertDirectoryWriteRequest) => ExpertDirectoryWriteOutcome | undefined
+  /** Figma memory domain (S070): personal memory items + auto-memory settings under the data
+   *  root. Same local-system family — device-local personal data that binds no matter,
+   *  session or external system. */
+  readonly memoryStoreRead?: () => {
+    readonly items: readonly MemoryItemRecord[]
+    readonly settings: MemorySettingsRecord
+    readonly capturedAt: string
+  } | undefined
+  readonly memoryStoreWrite?: (request: MemoryWriteRequest) => MemoryWriteOutcome | undefined
   /** ADR-0334: the instance credential port (`describe` / `set` / `unset`); values are write-only. */
   readonly credentials?: (request: { readonly action: 'describe' | 'set' | 'unset', readonly name: string, readonly value?: string }) => Promise<CredentialOutcome>
   /** ADR-0339: the saved-model-routes port (list / save-route / remove-route / test-connection). */
@@ -1345,6 +1356,114 @@ function isExpertDirectoryWriteOutcome(value: unknown): value is ExpertDirectory
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }
 
+/** Figma memory domain (S070): the read answers items + effective settings in one snapshot;
+ *  the write keeps the store's own verdict so a domain refusal keeps its code. */
+function createMemoryReadRunner(options: SageAppServiceOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<
+      | { readonly state: 'read', readonly capturedAt: string, readonly items: readonly MemoryItemRecord[], readonly settings: MemorySettingsRecord }
+    >({
+      correlation,
+      unavailableCode: 'memory-store-unavailable',
+      validatesReadValue: isMemoryReadValue,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const beforeStatus = options.vault.status()
+          const store = options.memoryStoreRead?.()
+          if (store === undefined || options.vault.status() !== beforeStatus) {
+            return { state: 'unavailable' as const }
+          }
+          return { state: 'allowed' as const, value: { state: 'read' as const, capturedAt: store.capturedAt, items: store.items, settings: store.settings } }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function createMemoryWriteRunner(options: SageAppServiceOptions): (request: MemoryWriteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<MemoryWriteOutcome>({
+      correlation,
+      unavailableCode: 'memory-store-unavailable',
+      validatesWriteValue: isMemoryWriteOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = options.memoryStoreWrite?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+type MemoryReadValue =
+  | { readonly state: 'read', readonly capturedAt: string, readonly items: readonly MemoryItemRecord[], readonly settings: MemorySettingsRecord }
+
+function isMemoryReadValue(value: unknown): value is MemoryReadValue {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return record.state === 'read'
+    && typeof record.capturedAt === 'string' && isCanonicalIsoTimestamp(record.capturedAt)
+    && Array.isArray(record.items)
+    && record.settings !== null && typeof record.settings === 'object' && !Array.isArray(record.settings)
+}
+
+function isMemoryWriteOutcome(value: unknown): value is MemoryWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && (record.entity === 'item' || record.entity === 'settings')
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+
 function isExtensionEntry(value: unknown): boolean {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
@@ -1863,6 +1982,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     expertsWrite: createExpertDirectoryWriteRunner(options),
     teamsRead: createExpertDirectorySliceRunner(options, 'teams'),
     teamsWrite: createExpertDirectoryWriteRunner(options),
+    memoryRead: createMemoryReadRunner(options),
+    memoryWrite: createMemoryWriteRunner(options),
     protectedEffectPorts: sessionCoreAssembly.ports,
     matterGovernancePorts: sessionCoreAssembly.matterPorts,
     draftCustodyPorts: sessionCoreAssembly.draftPorts,

@@ -85,6 +85,7 @@ import { createSettings } from './settings.js'
 import { readExtensionsUserLayer } from './extensions.js'
 import type { PreferenceValues } from './preferences.js'
 import { createDisplayThemeAdapter } from './display-theme.js'
+import { readMemoryStore } from './memory-store.js'
 import { listSettingsLeaves } from './settings-leaves.js'
 import { createMatterLinkStore } from './matter-workspace-links.js'
 import type { MatterLinkAdmissionPorts } from './matter-link-admission.js'
@@ -456,7 +457,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     settings: () => settings.snapshot(),
     settingsSave: (request: SettingsWriteRequest) => settings.save(request),
   }
-  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring } = createKnowledgeAndCollaborationWiring(paths)
+  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring } = createKnowledgeAndCollaborationWiring(paths)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths)
   const acceptanceWiring = createAcceptanceWiring(paths)
   const notificationWiring = createNotificationWiring(paths)
@@ -1394,11 +1395,15 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           const snapshot = host.readSnapshot()
           const policy = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) })
           const folded = lastWorkspaceFold
+          const memory = readMemoryStore(paths.root)
           return listSettingsLeaves({
             host: { kind: snapshot.kind === 'active' ? 'active' : 'unavailable' },
             organizationRef: policy.kind === 'loaded' ? policy.policy.organizationId : null,
             workspaceCount: folded?.state === 'read' ? folded.entries.length : 0,
             workspaceFoldRead: folded?.state === 'read',
+            memory: memory.state === 'read'
+              ? { state: 'read', itemCount: memory.items.length, autoMemory: memory.settings.autoMemory }
+              : { state: 'unavailable' },
           })
         },
         ...preferenceWiring,
@@ -1413,6 +1418,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         diagnosticsExport,
         ...collaborationWiring,
         ...expertDirectoryWiring,
+        ...memoryWiring,
         extensions: () => readExtensionsUserLayer(paths),
         credentials: createCredentials(
           (endpoint, payload) => host.bridgeCall(endpoint, payload),
