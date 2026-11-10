@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode, type RefObject } from 'react'
-import type { DesktopBootstrapRead } from './client.js'
+import type { DesktopBootstrapRead, DesktopMatterListItem } from './client.js'
 import type { Page } from './desktop-home-content.js'
 import { DEVICE_PREFERENCE_OPTIONS, DEVICE_PREFERENCE_OPTION_LABELS, type DevicePreferencePatch, type DevicePreferencesController } from './device-preferences.js'
 import { Icon, SageBrandLogo, SageBrandMark, type DesktopIconName } from './icons.js'
@@ -88,6 +88,28 @@ export function UsageEntry({ page, monitor, onOpenUsage }: { readonly page?: Pag
 }
 
 type WorkspaceSummaryCard = { readonly bound: true; readonly title: string; readonly path: string } | { readonly bound: false }
+
+/** Frame 03 workspace tree: icon'd rows are workspaces, plain rows are their matters; matters
+ *  without a workspace link collect under the 未关联工作区 bucket. `undefined` input means the
+ *  matter list was not read — callers keep the single bound-workspace row fallback. */
+export interface SidebarMatterGroup {
+  readonly key: string
+  readonly label: string
+  readonly items: readonly DesktopMatterListItem[]
+}
+const TREE_GROUP_VISIBLE = 3
+export function sidebarMatterGroups(items: readonly DesktopMatterListItem[]): readonly SidebarMatterGroup[] {
+  const groups = new Map<string, { label: string; items: DesktopMatterListItem[] }>()
+  for (const item of items) {
+    if (item.lifecycle !== 'active') continue
+    const key = item.workspaceRef ?? '__unassigned__'
+    const label = item.workspaceRef === null ? '未关联工作区' : (item.workspaceTitle ?? item.workspaceRef)
+    const group = groups.get(key) ?? { label, items: [] }
+    group.items.push(item)
+    groups.set(key, group)
+  }
+  return [...groups.entries()].map(([key, group]) => ({ key, label: group.label, items: group.items }))
+}
 
 // T03: the home card shows the real bound workspace only when the read itself proves every step:
 // an active context, a read link state carrying a default link for that matter, and that workspace
@@ -258,9 +280,10 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
   </div>
 }
 
-export function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, onOpenUsage }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } }; readonly diagnostics?: { readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly onOpenUsage?: () => void }): ReactNode {
+export function Sidebar({ page, navigate, account, preferences, workspaceTitle, searchTrigger, monitor, diagnostics, inboxCount, inProgressCount, onOpenUsage, matterGroups, onOpenMatter }: { readonly page: Page; readonly navigate: (page: Page) => void; readonly account: DesktopAccountState; readonly preferences: DevicePreferencesController; /** P7-O3: the bound workspace's real title; undefined = not yet read (never the literal fallback). */ readonly workspaceTitle?: string; readonly searchTrigger?: RefObject<HTMLButtonElement | null>; readonly monitor?: { readonly state: 'read' | 'unavailable'; readonly steps: { readonly state: string; readonly observedRecords: number } }; readonly diagnostics?: { readonly harnessVersion: string | null; readonly profileGeneration: string | null; readonly manifestSha256Short: string | null }; /** ADR-0438 D8: the 收件 badge is the待处理 total and the 进行中 badge is the in-progress count. Both are the SAME `matterList.counts` the workspace page shows — one source, so the two surfaces can never disagree. `null` = not read yet, which renders no badge rather than a fabricated 0. */ readonly inboxCount?: number | null; readonly inProgressCount?: number | null; readonly onOpenUsage?: () => void; /** Frame 03 workspace tree; undefined = matter list unread (bound-workspace row fallback stays). */ readonly matterGroups?: readonly SidebarMatterGroup[]; readonly onOpenMatter?: (matterRef: string) => void }): ReactNode {
   const [collapsed, setCollapsed] = useState(false)
   const [mobileExpanded, setMobileExpanded] = useState(false)
+  const [expandedGroups, setExpandedGroups] = useState<ReadonlySet<string>>(new Set())
   // Frame 102: below 860 the sidebar is an icon rail; ⌘\ must widen it back to 227px. The page's
   // own ⌘\ handler leaves the narrow case to this component (it only clicks when >=860).
   useEffect(() => {
@@ -301,10 +324,44 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
           <button type="button" className="sidebar-label-link" aria-label="全部任务" onClick={() => navigate('全部任务')}>全部任务</button>
         </span></div>
         {/* ADR-0448 D5: an unread binding renders no row text — frame 03's workspace tree has no
-            placeholder entry, and the old fixed copy stayed on screen for every fresh install. */}
-        {workspaceTitle === undefined
-          ? null
-          : <button className="sidebar-row workspace-row" aria-label={`工作区 ${workspaceTitle}`} title={workspaceTitle} onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={14} /></span><span>{workspaceTitle}</span><Icon name="down" size={12} /></button>}
+            placeholder entry, and the old fixed copy stayed on screen for every fresh install.
+            Frame 03: once the matter list is read, the workspace tree (icon'd workspace rows +
+            matter rows + 展开显示 expander) replaces the single bound-workspace row. */}
+        {matterGroups !== undefined && matterGroups.length > 0
+          ? <>
+            {/* Frame 03 pins a 置顶 section above 全部; pinning needs a matter flag that does not
+                exist yet (questions.md Q-B5), so every read group renders under 全部 for now. */}
+            <div className="sidebar-label sidebar-tree-section"><span>全部</span></div>
+            {matterGroups.map((group) => {
+              const expanded = expandedGroups.has(group.key)
+              const visible = expanded ? group.items : group.items.slice(0, TREE_GROUP_VISIBLE)
+              const hidden = group.items.length - visible.length
+              return <div className="sidebar-tree-group" key={group.key}>
+                <button type="button" className="sidebar-tree-workspace" aria-label={`工作区 ${group.label}`} title={group.label} onClick={() => navigate('工作区')}><Icon name="folder" size={15} /><span>{group.label}</span></button>
+                {visible.map((item) => {
+                  const openable = onOpenMatter !== undefined && item.matterRef !== null && item.lifecycle === 'active'
+                  return <button type="button" key={item.itemId} className="sidebar-tree-matter" title={item.title}
+                    aria-label={item.title}
+                    disabled={!openable}
+                    onClick={openable ? () => onOpenMatter(item.matterRef as string) : undefined}>
+                    <span className={`sidebar-tree-dot ${item.partition === 'in-progress' ? 'live' : ''}`} aria-hidden="true" />
+                    <span className="sidebar-tree-matter-title">{item.title}</span>
+                  </button>
+                })}
+                {group.items.length > TREE_GROUP_VISIBLE
+                  ? <button type="button" className="sidebar-tree-more" aria-expanded={expanded}
+                    onClick={() => setExpandedGroups((current) => {
+                      const next = new Set(current)
+                      if (next.has(group.key)) next.delete(group.key); else next.add(group.key)
+                      return next
+                    })}>{expanded ? '收起' : `展开显示 · 另 ${String(hidden)} 个`}</button>
+                  : null}
+              </div>
+            })}
+          </>
+          : workspaceTitle === undefined
+            ? null
+            : <button className="sidebar-row workspace-row" aria-label={`工作区 ${workspaceTitle}`} title={workspaceTitle} onClick={() => navigate('工作区')}><span className="workspace-mark"><Icon name="folder" size={14} /></span><span>{workspaceTitle}</span><Icon name="down" size={12} /></button>}
       </div>
       <div className="sidebar-bottom">
         <UsageEntry page={page} {...(monitor === undefined ? {} : { monitor })} {...(onOpenUsage === undefined ? {} : { onOpenUsage })} />

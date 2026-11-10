@@ -49,12 +49,16 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
   .sage-desktop .product-sidebar .sidebar-row svg { margin: 0 auto; }
   .sage-desktop .product-sidebar .sidebar-badge { display: none; }
   .sage-desktop .product-sidebar .sg-brand-row { display: none; }
-  /* Frame 102: ⌘\ widens the icon rail back to the full 256px without leaving the page. */
+  /* Frame 102: ⌘\ widens the icon rail back to the full 256px without leaving the page. The
+     workspace tree is bulk content — the rail keeps navigation icons only. */
+  .sage-desktop .product-sidebar .sidebar-tree-group, .sage-desktop .product-sidebar .sidebar-tree-section { display: none; }
   .sage-desktop .product-sidebar.mobile-expanded { width: 256px; box-shadow: var(--sage-shadow); }
   .sage-desktop .product-sidebar.mobile-expanded .sidebar-row { justify-content: flex-start; font-size: 14px; gap: 12px; }
   .sage-desktop .product-sidebar.mobile-expanded .sidebar-row svg { margin: 0; }
   .sage-desktop .product-sidebar.mobile-expanded .sidebar-badge { display: inline; }
   .sage-desktop .product-sidebar.mobile-expanded .sg-brand-row { display: flex; }
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-tree-group { display: block; }
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-tree-section { display: flex; }
 }
 
 /* Frame 13: the rail tab bar selects one section; the author display rule would otherwise win

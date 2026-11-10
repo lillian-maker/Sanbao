@@ -52,6 +52,20 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .workspace-row { min-height: 30px; font-size: 13px; font-weight: 500; color: var(--sage-ink); gap: 8px; }
 .sage-desktop .workspace-row > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
 .sage-desktop .workspace-row > svg { margin-left: auto; }
+/* Frame 03 workspace tree: workspace header rows carry the folder mark, matter rows share the
+   same text column; groups collapse to TREE_GROUP_VISIBLE rows behind 展开显示 · 另 N 个. */
+.sage-desktop .sidebar-tree-workspace { min-height: 30px; width: 100%; padding: 0 10px; display: flex; align-items: center; gap: 8px; border-radius: 6px; text-align: left; font-size: 13px; font-weight: 500; color: var(--sage-ink); margin-bottom: 2px; }
+.sage-desktop .sidebar-tree-workspace svg { color: var(--sage-muted); flex-shrink: 0; }
+.sage-desktop .sidebar-tree-workspace:hover:not(:disabled) { background: var(--sage-bubble); }
+.sage-desktop .sidebar-tree-workspace > span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sage-desktop .sidebar-tree-matter { min-height: 30px; width: 100%; padding: 0 10px 0 19px; display: flex; align-items: center; gap: 8px; border-radius: 6px; text-align: left; font-size: 13px; font-weight: 400; color: var(--sage-muted); margin-bottom: 2px; }
+.sage-desktop .sidebar-tree-matter:hover:not(:disabled) { background: var(--sage-bubble); color: var(--sage-ink); }
+.sage-desktop .sidebar-tree-matter:disabled { opacity: 0.55; }
+.sage-desktop .sidebar-tree-dot { width: 6px; height: 6px; border-radius: 50%; background: var(--sage-quaternary); flex-shrink: 0; }
+.sage-desktop .sidebar-tree-dot.live { background: var(--sage-brand); }
+.sage-desktop .sidebar-tree-matter-title { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sage-desktop .sidebar-tree-more { min-height: 30px; width: 100%; padding: 0 10px 0 33px; display: flex; align-items: center; border-radius: 6px; text-align: left; font-size: 12px; color: var(--sage-faint); margin-bottom: 2px; }
+.sage-desktop .sidebar-tree-more:hover { background: var(--sage-bubble); color: var(--sage-ink); }
 .sage-desktop .sidebar-bottom { margin-top: auto; padding-top: 16px; }
 .sage-desktop .sidebar-divider { height: 1px; background: var(--sage-divider); margin: 6px 2px; }
 .sage-desktop .account-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 8px; border-radius: 10px; text-align: left; }

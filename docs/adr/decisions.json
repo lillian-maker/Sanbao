@@ -17163,7 +17163,72 @@
       "title": "ADR-0455 · Figma 锁定版基座对齐：调色板按锁定版本重建、Manrope+Noto Sans SC 打包、按钮回到 32px/6px/13px 组件规格",
       "status": "accepted（2026-11-10）",
       "date": "2026-11-10",
-      "decisions": []
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "调色板字面量按锁定 Figma 版本 2418744910092471861 重建，theme-tokens.ts 保持唯一语义 token 所有者，light/dark 双套值由 theme-tokens.spec.ts 钉住。",
+          "constraints": [
+            "不改 SAGE_THEME_TOKEN_NAMES 结构；density 与 theme 通道独立"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Manrope 与 Noto Sans SC 以 sealed woff2 资产打包，font-assets.mjs 契约校验，desktop-document.ts 注入 @font-face，body 字体栈以 Manrope 起首。",
+          "constraints": [
+            "字体资产只经契约管线进入，不在页面级引用本地路径"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "按钮基座采用 Figma 组件规格 32px/6px/13px-500，覆盖 primary/sg/secondary/danger/text-button；control-min-height token 保留给非按钮控件，density 机制不变。",
+          "constraints": [
+            "样式差异改 token/组件本身，不在单页加覆盖"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Figma 全量复刻以 .scratch/figma-sync 台账与 sync-check.mjs 为完成判据；台账行不删，未决行标 排除/问我 并写理由，部分/新增屏须有 evidence/Sxxx.json 四项证据。",
+          "constraints": [
+            "完成与否只引用 sync-check 输出数字"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0456",
+      "title": "ADR-0456 · Figma 侧栏工作区任务树消费 matterList 投影；置顶/更新 pill 登记待决",
+      "status": "accepted（2026-11-10）",
+      "date": "2026-11-10",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "侧栏工作区任务树唯一数据源为 state.matterList.items，经 sidebarMatterGroups() 按 workspaceRef 分组，null workspaceRef 入未关联工作区桶，非 active 条目不渲染。",
+          "constraints": [
+            "不为侧栏新增第二投影接口；与全部任务/进行中页同一事实源"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "任务树每组默认渲染 3 条事项行，超出由展开显示 · 另 N 个/收起 切换，状态仅存组件内存；全部 分区标签先行，置顶 分区待 pinned 字段（Q-B5）落地后启用。",
+          "constraints": [
+            "不伪造 pinned 数据；localStorage 方案被否决"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "侧栏事项行经既有 openMatterFromRoster → /.sage/context/select 打开；activeContext.contextGeneration 缺失时行禁用，不复制选择逻辑。",
+          "constraints": [
+            "事项选择 CAS 语义只有一份实现"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "更新 pill 与账号菜单手机 App 因无更新后端/配对后端不渲染假控件，登记 questions.md Q-B6/Q-B7；matterList 未读保留原单行工作区回退。",
+          "constraints": [
+            "未决项写明理由，不静默缺失"
+          ]
+        }
+      ]
     }
   ]
 }

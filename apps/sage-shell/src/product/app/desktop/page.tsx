@@ -3,7 +3,7 @@ export { MatterSection, WorkspacePage } from './workspace-and-matter-pages.js'
 import { WorkspacePage } from './workspace-and-matter-pages.js'
 export { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
 import { ExtensionsPage, SearchPage } from './monitor-and-search-pages.js'
-import { ReadStatus, Sidebar, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
+import { ReadStatus, Sidebar, sidebarMatterGroups, workspaceSummaryOf, type DesktopAccountState } from './desktop-sidebar-shell.js'
 export type { DesktopAccountState }
 import { HomeContent, type QuickStartView } from './desktop-home-content.js'
 import { prepareQuickStart, startQuickMatter, type QuickStartPrepared } from './quick-start.js'
@@ -451,8 +451,13 @@ export function DesktopPage({
   const taskSurface = page === '新任务'
   const composerSurface = taskSurface || page === '工作区'
   const prefVals = preferencesSnapshot.read.kind === 'read' ? preferencesSnapshot.read.value.requested : undefined
+  // Frame 03 workspace tree: same matterList projection the roster pages read — one source.
+  const sidebarGroups = state.kind === 'read' && state.matterList?.state === 'read'
+    ? sidebarMatterGroups(state.matterList.items) : undefined
+  const sidebarOpenMatter = state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration != null
+    ? (matterRef: string) => openMatterFromRoster(matterRef) : undefined
   return <div className="sage-desktop product-window" data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'}>
-    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} />
+    <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })} />
     <main className="product-surface" aria-label="Sage 桌面">
       <div className="home-page">
         {/* Frame 61 puts the bell at the page's top-right, outside the sidebar — the notification

@@ -535,6 +535,8 @@
 | ADR-0452 | 桌面审计：列表「打开事项」进入会话且不直出 ref/code（D1）、控件无障碍名不含机器标识（D2）、原生 select 中文选项单一家（D3）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-f018-a11y-names.md) |
 | ADR-0453 | 桌面审计：移除工作区原位确认（D1）、事项管理卡单一主操作与用户文案（D2）、右键原生编辑菜单（D3）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-destructive-confirm-and-edit-menu.md) |
 | ADR-0454 | 桌面审计小修：拒绝文案按身份族给路径不直出码（D1）、无障碍名等于可见文字（D2）、chip 移除按钮 24px 命中区（D3）、误报不删行标不成立（D4）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-small-fixes-batch.md) |
+| ADR-0455 | Figma 锁定版基座对齐：调色板按锁定版本重建（D1）、Manrope+Noto Sans SC sealed 字体管线（D2）、按钮 32px/6px/13px-500 组件规格（D3）、台账+sync-check 为完成判据（D4）。 | [Note](../notes/implemented/surface/2026-11-10-figma-locked-token-font-button-alignment.md) |
+| ADR-0456 | Figma 侧栏工作区任务树：唯一数据源 matterList 投影按 workspaceRef 分组（D1）、每组 3 条+展开收起、全部 分区先行、置顶 待 Q-B5（D2）、事项行经 context/select 打开（D3）、更新 pill/手机 App 无后端不渲染假控件（D4）。 | [Note](../notes/implemented/surface/2026-11-10-figma-sidebar-workspace-tree.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)
