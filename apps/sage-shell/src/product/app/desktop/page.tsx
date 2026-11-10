@@ -543,7 +543,10 @@ export function DesktopPage({
                 void selectDesktopInput({ kind: 'skill', ref: targetSkill }).then(() => refreshNow())
               }
               setNotice(`已选择专家「${expert.alias}（${expert.title}）」，交办目标已填入草稿，确认后可发送。`)
-              { setComposeNew(false); setPage('新任务') }
+              // F-013 (2026-11-11 desktop audit, user decision A): 与 X 对话 opens a NEW matter —
+              // composeNew keeps the task surface on HomeContent so send walks the quick-start
+              // chain instead of landing inside the current active session.
+              { setComposeNew(true); setPage('新任务') }
             }}
             onStartDeliverableWorkflow={(expert, wf) => {
               setActiveExpert(expert)

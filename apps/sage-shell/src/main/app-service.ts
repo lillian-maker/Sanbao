@@ -545,7 +545,12 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
       }
     }
 
-    if (intent.operation === 'state.read' && options.activeMatterContext?.snapshot() === null) {
+    // F-021 (2026-11-11 desktop audit, user decision A, ADR-0456): search.query joins state.read
+    // on the session-scoped device read while no matter is active. The query spans every local
+    // matter draft and the base session corpus — neither fact is matter-bound, so the matter
+    // chain could only ever refuse it. With a matter active the full chain still applies.
+    if ((intent.operation === 'state.read' || intent.operation === 'search.query')
+      && options.activeMatterContext?.snapshot() === null) {
       const binding = options.callerBinding
       return admitDeviceAggregateRead<Response>({
         operation: intent.operation,

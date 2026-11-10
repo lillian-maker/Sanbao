@@ -17194,6 +17194,39 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0456",
+      "title": "ADR-0456 · 桌面审计：「与 X 对话」开新事项；search.query 无事项时走 session-scoped 准入",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "onStartChat 置 composeNew=true：与专家对话进新任务表面，发送走 quick-start 新建事项；带入会话语义的既有控件不变。",
+          "constraints": [
+            "不新增事项创建写路径",
+            "复用 ADR-0449 quick-start 链",
+            "会话语义控件文案不改"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "activeMatterContext.snapshot()===null 时 search.query 与 state.read 同走 admitDeviceAggregateRead；有事项时仍走完整 matter 链。",
+          "constraints": [
+            "session scope = caller+身份会话+就绪 frame，读后复验",
+            "不放宽 matter-bound 操作",
+            "搜索不合成结果行，缺 provider 独立 unavailable"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "F-011 判不成立：真机几何与 CSS 均无裁切机制，属截图分区测量误报，不改码。",
+          "constraints": [
+            "误报行保留并标注依据，同 F-010/F-017"
+          ]
+        }
+      ]
     }
   ]
 }

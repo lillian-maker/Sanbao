@@ -652,6 +652,24 @@ describe('CTX-01C device aggregation read while the context is inactive (ADR-032
     expect(raw).toHaveBeenCalledTimes(1)
   })
 
+  it('admits search.query session-scoped while the context is inactive (F-021, ADR-0456)', async () => {
+    // The query spans every local matter draft and the base session corpus — no fact is
+    // matter-bound, so the matter chain could only refuse it. Session scope (caller +
+    // identity session + ready frame, re-verified after the read) is the whole admission.
+    const { options } = inactiveOptions()
+    const raw = vi.fn(async (scope: ProjectionReadScope | null) => {
+      expect(scope).toBeNull()
+      return Response.json({ state: 'read', query: 'roadmap', matters: [], sessions: { state: 'available', items: [], hasMore: false } })
+    })
+    const result = await run(options, {
+      operation: 'search.query',
+      candidate: { kind: 'collection', collection: 'search' },
+    }, raw)
+
+    expect(result.state).toBe('read')
+    expect(raw).toHaveBeenCalledTimes(1)
+  })
+
   it('fails closed at initial-context without a signed-in session and never reads', async () => {
     const { options } = inactiveOptions({ vault: createTokenVault({ mintSessionRef: () => 'unused' }) })
     const raw = vi.fn(async () => Response.json({ aggregate: true }))

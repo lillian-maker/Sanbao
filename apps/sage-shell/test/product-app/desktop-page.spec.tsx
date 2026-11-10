@@ -1407,6 +1407,26 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
     expect(container.textContent).not.toContain('已切换到事项 matter:hit')
   })
 
+  it('opens a NEW matter surface for 与 X 对话 instead of landing inside the active session (桌面审计 F-013)', async () => {
+    // Measured on the installed dmg 2026-11-11: clicking 对话 on an expert card navigated to
+    // 新任务 but rendered the CURRENT active matter's session — the old transcript, including
+    // earlier failed turns, stayed on screen. User decision A: the control opens a new expert
+    // conversation, so the task surface must show HomeContent with the prefilled draft.
+    vi.stubGlobal('fetch', vi.fn(async () => Response.json({ code: 'unexpected-request' }, { status: 404 })))
+    const { container } = mount(async () => classifyDesktopState(desktopSessionPayload()))
+    await settle()
+    await act(async () => { button(container, '专家').click() })
+    await settle()
+    await act(async () => { button(container, '与 天時 对话').click() })
+    await settle()
+    await settle()
+    expect(button(container, '新任务').getAttribute('aria-current')).toBe('page')
+    expect(container.textContent).toContain('试试这些')
+    expect(container.textContent).not.toContain('实际回复')
+    const draft = node<HTMLTextAreaElement>(container, 'textarea[aria-label="任务输入"]')
+    expect(draft.value).toContain('天時')
+  })
+
   it('does not bind when no workspace exists and says what to do next', async () => {
     const calls = chainFetch('workspace:one')
     const { container } = mount(async () => classifyDesktopState(workspacePayload([])))
