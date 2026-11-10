@@ -1,0 +1,46 @@
+event 账号与设置 Esc 页面未变 
+event 账号与设置 ⌘Z 页面未变 
+event 账号与设置 重复触发 幂等 
+event 账号与设置 纯键盘操作 有可见焦点 button:编排
+event 账号与设置 右键菜单 无菜单 POLICY_DENIED
+event 账号与设置 缩放到最小尺寸 窗口 880x600 resize ok=False refs=41 unnamed=0
+event 账号与设置 最小化后恢复 恢复后可读 最小化时 visible=False
+event 账号与设置 全屏 全屏 1280x840 refs=41
+event 账号与设置 切换窗口 回到前台可读 refs=41
+event 用量 Esc 页面未变 
+event 用量 ⌘Z 页面未变 
+event 用量 重复触发 幂等 
+event 用量 纯键盘操作 有可见焦点 combobox:用量
+event 用量 右键菜单 无菜单 POLICY_DENIED
+event 用量 缩放到最小尺寸 窗口 880x600 resize ok=False refs=42 unnamed=0
+event 用量 最小化后恢复 恢复后可读 最小化时 visible=False
+event 用量 全屏 全屏 1280x840 refs=42
+event 用量 切换窗口 回到前台可读 refs=42
+event 通知中心 Esc 页面未变 
+event 通知中心 ⌘Z 页面未变 
+event 通知中心 重复触发 refs 变化 42→27 
+event 通知中心 纯键盘操作 有可见焦点 button:通知中心
+event 通知中心 右键菜单 无菜单 ACTION_FAILED
+event 通知中心 缩放到最小尺寸 窗口 880x600 resize ok=False refs=27 unnamed=0
+event 通知中心 最小化后恢复 恢复后可读 最小化时 visible=False
+event 通知中心 全屏 全屏 1280x840 refs=27
+event 通知中心 切换窗口 回到前台可读 refs=27
+Traceback (most recent call last):
+  File "/Users/pray/project/Sage_hub/Sage/.scratch/desktop-audit/drive.py", line 426, in <module>
+    phase_events_overlay()
+  File "/Users/pray/project/Sage_hub/Sage/.scratch/desktop-audit/drive.py", line 413, in phase_events_overlay
+    ad('set-value', tf, '审计用任务：取消开工验证'); time.sleep(0.5); sid1, _, refs1, _ = snap(win, 'qs2-typed')
+    ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/Users/pray/project/Sage_hub/Sage/.scratch/desktop-audit/drive.py", line 19, in ad
+    p = subprocess.run(['agent-desktop', *args], capture_output=True, text=True, env=ENV, timeout=timeout)
+        ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.13/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 548, in run
+    with Popen(*popenargs, **kwargs) as process:
+         ^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/opt/homebrew/Cellar/python@3.12/3.12.13/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 1026, in __init__
+    self._execute_child(args, executable, preexec_fn, close_fds,
+  File "/opt/homebrew/Cellar/python@3.12/3.12.13/Frameworks/Python.framework/Versions/3.12/lib/python3.12/subprocess.py", line 1885, in _execute_child
+    self.pid = _fork_exec(
+               ^^^^^^^^^^^
+TypeError: expected str, bytes or os.PathLike object, not NoneType
+exit 1

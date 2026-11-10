@@ -1,0 +1,24 @@
+stateDiagram-v2
+  %% settings-models-pane::ModelsPane — 变量: provider panel confirming formOpen apiType endpoint modelDraft modelIds keyDraft importDraft busy notice listRead testingRoute rowMenu editRoute catalogRoute providersRead deepseekRead checkedModels credentialConfigured lastDeletedRoute
+  %% 节点=代码判定「存在」的标准状态；边=标准模板按存在节点裁剪；缺失状态见 machines.csv
+  [*] --> 初始
+  初始 --> 加载
+  加载 --> 成功
+  加载 --> 错误
+  加载 --> 取消
+  加载 --> 空
+  加载 --> 部分数据
+  部分数据 --> 成功
+  错误 --> 重试
+  重试 --> 加载
+  初始 --> 禁用
+  禁用 --> 初始
+  加载 --> 离线
+  离线 --> 重试
+  成功 --> 初始
+  取消 --> 初始
+  初始 --> 成功
+  初始 --> 错误
+  初始 --> 空
+  %% 缺失: 权限不足
+  %% 缺失: 超时

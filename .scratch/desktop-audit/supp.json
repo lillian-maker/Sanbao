@@ -1,0 +1,127 @@
+{
+"offline": {
+"device": "en3",
+"probe_offline": "000offline",
+"probe_restored": "401",
+"before": "s1teyb66kyvi5q",
+"sent_offline": "s2vwsokwu8l5jo",
+"home_reread": "s2km4qmry1913",
+"restored": "sxsspq6j6uduc",
+"shots": [
+"shots/supp-offline-00-before.png",
+"shots/supp-offline-01-sent-while-offline.png",
+"shots/supp-offline-02-home-reread.png",
+"shots/supp-offline-03-restored.png"
+],
+"texts_offline": [
+"正在推进、尚未形成待验收成果的事项。"
+],
+"texts_home": [
+"回合失败",
+"当前会话尚无可读消息",
+"这次调用没有可用的凭证，请求没有发出去。 到设置的模型配置里补上凭证后重新发送。"
+],
+"texts_restored": [
+"回合失败",
+"当前会话尚无可读消息",
+"这次调用没有可用的凭证，请求没有发出去。 到设置的模型配置里补上凭证后重新发送。"
+],
+"ts": "2026-11-10 03:04:21"
+},
+"signed_out": {
+"before": "s1nzaig2unn4c8",
+"after_logout": "s2cpf2asbfo7ns",
+"home": "sx5n8hwrzymoi",
+"send_attempt": "s1wq5vue1oblr7",
+"shots": [
+"shots/supp-signedout-00.png",
+"shots/supp-signedout-01-home.png",
+"shots/supp-signedout-02-send-attempt.png"
+],
+"home_disabled": 1,
+"home_controls": [
+"Close",
+"Full Screen",
+"Minimize",
+"专家",
+"为新品写一份达人合作 brief",
+"任务输入",
+"全部任务",
+"发送任务",
+"工作区",
+"归纳竞品近 3 个月的差评",
+"成果",
+"扩展",
+"搜索",
+"收件",
+"收起侧栏",
+"新任务",
+"添加上下文",
+"生成本周 Amazon 经营周报",
+"用量",
+"知识中心",
+"自动化",
+"评估一个新市场的进入机会",
+"账号与设置",
+"进行中",
+"通知中心",
+"重新读取状态",
+"默认模型"
+],
+"texts": [
+"发送尚未接通：状态读取被拒绝（identity-refresh-unavailable），本次未发送，草稿已保留。"
+],
+"ts": "2026-11-10 03:04:44",
+"relaunch": "s3blf43i690xz2",
+"relaunch_signed_in": true
+},
+"hover": {
+"suggestion-card": {
+"hover_ok": true,
+"err": null,
+"before": "scm6fg0w88eak",
+"screenshot": "shots/supp-hover-suggestion-card.png",
+"ts": "2026-11-10 03:05:13"
+},
+"sg-kickoff-card": {
+"hover_ok": true,
+"err": null,
+"before": "s3ptlhyon1z2ra",
+"screenshot": "shots/supp-hover-sg-kickoff-card.png",
+"ts": "2026-11-10 03:05:35"
+},
+"preset-skill-card": {
+"hover_ok": true,
+"err": null,
+"before": "s230c3cipg52l0",
+"screenshot": "shots/supp-hover-preset-skill-card.png",
+"ts": "2026-11-10 03:05:57"
+},
+"expert-card": {
+"status": "阻塞",
+"note": "未找到 Sage 助手"
+},
+"market-snapshot-card": {
+"status": "阻塞",
+"note": "未找到 查看详情"
+}
+},
+"system": {
+"system_dark": {
+"snapshot": "s12sfh4vapi1qq",
+"screenshot": "shots/supp-sys-dark-home.png"
+},
+"increaseContrast": {
+"defaults_write_ok": false,
+"err": "2026-11-10 03:07:10.899 defaults[26511:34158528] Could not write domain com.apple.universalaccess; exiting",
+"snapshot": "sx4gqstndsr1p",
+"screenshot": "shots/supp-sys-increaseContrast-home.png"
+},
+"reduceMotion": {
+"defaults_write_ok": false,
+"err": "2026-11-10 03:07:38.868 defaults[26963:34160193] Could not write domain com.apple.universalaccess; exiting",
+"snapshot": "s2aj67ytdiijzn",
+"screenshot": "shots/supp-sys-reduceMotion-home.png"
+}
+}
+}

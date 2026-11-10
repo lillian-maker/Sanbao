@@ -1,0 +1,6 @@
+launching app
+help item True True ['帮助与诊断', '诊断包']
+F-016 3 -> 3 ['有活动事项。先接入工作区并创建事项，本次未发送，草稿已保留。', '有活动事项。先接入工作区并创建事项，本次未发送，草稿已保留。']
+session reached False ['进行中 1']
+verify-p2b done
+exit 0

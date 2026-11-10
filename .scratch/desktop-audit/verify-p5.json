@@ -1,0 +1,27 @@
+{
+"F-012": {
+"snapshot": "s2wt631q5pbgu7",
+"screenshot": "shots/p5-F012-kickoff.png",
+"has_取消": true,
+"has_取消开工": false,
+"buttons": [
+"取消",
+"开始执行"
+]
+},
+"F-020": {
+"snapshot": "sosgpfrva8xta",
+"remove_buttons": [],
+"all_ge_24": false,
+"screenshot": "shots/p5-F020-chips.png"
+},
+"F-014": {
+"snapshot": "sszbae8iivccl",
+"screenshot": "shots/p5-F014-signedout-send.png",
+"notice": [
+"发送尚未接通：尚未登录或登录状态未就绪，打开「账号与设置」完成登录后重新发送，草稿已保留。"
+],
+"raw_code": true,
+"relaunch_signed_in": true
+}
+}

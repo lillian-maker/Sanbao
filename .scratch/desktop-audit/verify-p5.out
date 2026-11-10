@@ -1,0 +1,7 @@
+launching app
+F-012 ['取消', '开始执行']
+F-020 [] False
+F-014 ['发送尚未接通：尚未登录或登录状态未就绪，打开「账号与设置」完成登录后重新发送，草稿已保留。'] raw code: True
+launching app
+verify-p5 done
+exit 0

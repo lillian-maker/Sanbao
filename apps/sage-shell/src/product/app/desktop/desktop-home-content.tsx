@@ -56,7 +56,7 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
             <p className="sg-kickoff-goal">{quickStart.goal}</p>
             <p className="page-note">主责：Sage 助手（自动） · 工作区：未关联工作区</p>
             <div className="sg-kickoff-actions">
-              <button type="button" className="text-button" aria-label="取消开工" onClick={quickStart.onCancel}>取消</button>
+              <button type="button" className="text-button" onClick={quickStart.onCancel}>取消</button>
               <button type="button" className="send-button" aria-label="开始执行" onClick={quickStart.onStart}>开始执行</button>
             </div>
           </>

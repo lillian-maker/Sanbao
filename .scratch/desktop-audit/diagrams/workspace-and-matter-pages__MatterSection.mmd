@@ -1,0 +1,16 @@
+stateDiagram-v2
+  %% workspace-and-matter-pages::MatterSection — 变量: groupsBusy groupsNote selectingMatter selectionNote linkMatterRef linkWorkspaceRef linkBusy linkNote newGroupName memberGroupId memberTargets newMatterOpen createdMatterRef renamingGroupId renameDraft batchTargets batchGround batchBusy batchNote
+  %% 节点=代码判定「存在」的标准状态；边=标准模板按存在节点裁剪；缺失状态见 machines.csv
+  [*] --> 初始
+  部分数据 --> 成功
+  初始 --> 禁用
+  禁用 --> 初始
+  成功 --> 初始
+  取消 --> 初始
+  初始 --> 成功
+  初始 --> 空
+  %% 缺失: 加载
+  %% 缺失: 错误
+  %% 缺失: 离线
+  %% 缺失: 权限不足
+  %% 缺失: 超时

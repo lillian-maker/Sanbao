@@ -1,0 +1,330 @@
+{
+"新任务": {
+"snapshot": "s133s0zjy7htqk",
+"screenshot": "shots/page-新任务.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 1,
+"buttons": 22,
+"textfields": 1,
+"headings": [],
+"empty_texts": [],
+"refs": 28,
+"roles": {
+"group": 1,
+"button": 22,
+"combobox": 4,
+"textfield": 1
+}
+},
+"ts": "2026-11-10 01:08:48"
+},
+"搜索": {
+"snapshot": "s2b9ux2usf86dw",
+"screenshot": "shots/page-搜索.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 0,
+"buttons": 18,
+"textfields": 1,
+"headings": [],
+"empty_texts": [],
+"refs": 26,
+"roles": {
+"group": 1,
+"button": 18,
+"combobox": 2,
+"textfield": 1,
+"radiobutton": 4
+}
+},
+"ts": "2026-11-10 01:08:53"
+},
+"专家": {
+"snapshot": "smjoobna0znsz",
+"screenshot": "shots/page-专家.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 0,
+"buttons": 125,
+"textfields": 1,
+"headings": [],
+"empty_texts": [],
+"refs": 133,
+"roles": {
+"group": 1,
+"button": 125,
+"combobox": 2,
+"checkbox": 3,
+"textfield": 1,
+"list": 1
+}
+},
+"ts": "2026-11-10 01:08:57"
+},
+"知识中心": {
+"snapshot": "s3nafbpl9jcfms",
+"screenshot": "shots/page-知识中心.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 0,
+"buttons": 19,
+"textfields": 1,
+"headings": [],
+"empty_texts": [],
+"refs": 27,
+"roles": {
+"group": 1,
+"button": 19,
+"combobox": 3,
+"radiobutton": 1,
+"textfield": 1,
+"checkbox": 2
+}
+},
+"ts": "2026-11-10 01:09:02"
+},
+"扩展": {
+"snapshot": "s3hsknaxi0558y",
+"screenshot": "shots/page-扩展.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 0,
+"buttons": 18,
+"textfields": 1,
+"headings": [],
+"empty_texts": [],
+"refs": 27,
+"roles": {
+"group": 1,
+"button": 18,
+"combobox": 3,
+"radiobutton": 4,
+"textfield": 1
+}
+},
+"ts": "2026-11-10 01:09:07"
+},
+"收件": {
+"snapshot": "s3se97j8qugsg6",
+"screenshot": "shots/page-收件.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 0,
+"buttons": 18,
+"textfields": 0,
+"headings": [],
+"empty_texts": [],
+"refs": 25,
+"roles": {
+"group": 1,
+"button": 18,
+"combobox": 2,
+"radiobutton": 4
+}
+},
+"ts": "2026-11-10 01:09:12"
+},
+"成果": {
+"snapshot": "s3mtorn91gvthv",
+"screenshot": "shots/page-成果.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 0,
+"buttons": 18,
+"textfields": 0,
+"headings": [],
+"empty_texts": [],
+"refs": 23,
+"roles": {
+"group": 1,
+"button": 18,
+"combobox": 2,
+"radiobutton": 2
+}
+},
+"ts": "2026-11-10 01:09:17"
+},
+"自动化": {
+"snapshot": "s3mwfnw8onl51s",
+"screenshot": "shots/page-自动化.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 0,
+"buttons": 18,
+"textfields": 0,
+"headings": [],
+"empty_texts": [],
+"refs": 27,
+"roles": {
+"group": 1,
+"button": 18,
+"combobox": 2,
+"radiobutton": 3,
+"checkbox": 3
+}
+},
+"ts": "2026-11-10 01:09:21"
+},
+"进行中": {
+"snapshot": "sr7df4o985hps",
+"screenshot": "shots/page-进行中.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 0,
+"buttons": 18,
+"textfields": 0,
+"headings": [],
+"empty_texts": [],
+"refs": 23,
+"roles": {
+"group": 1,
+"button": 18,
+"combobox": 2,
+"radiobutton": 2
+}
+},
+"ts": "2026-11-10 01:09:26"
+},
+"工作区": {
+"snapshot": "s3tfrk5khqalyq",
+"screenshot": "shots/page-工作区.png",
+"metrics": {
+"unnamed": 2,
+"disabled": 4,
+"buttons": 32,
+"textfields": 2,
+"headings": [],
+"empty_texts": [],
+"refs": 49,
+"roles": {
+"group": 1,
+"button": 32,
+"combobox": 6,
+"checkbox": 6,
+"textfield": 2,
+"menuitem": 2
+}
+},
+"ts": "2026-11-10 01:09:31"
+},
+"全部任务": {
+"snapshot": "s11a32qcz02zbd",
+"screenshot": "shots/page-全部任务.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 0,
+"buttons": 18,
+"textfields": 0,
+"headings": [],
+"empty_texts": [],
+"refs": 25,
+"roles": {
+"group": 1,
+"button": 18,
+"combobox": 2,
+"radiobutton": 4
+}
+},
+"ts": "2026-11-10 01:09:36"
+},
+"用量": {
+"snapshot": "sft5wmb7u9enr",
+"screenshot": "shots/page-用量.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 0,
+"buttons": 19,
+"textfields": 0,
+"headings": [],
+"empty_texts": [],
+"refs": 26,
+"roles": {
+"group": 1,
+"button": 19,
+"combobox": 2,
+"radiobutton": 4
+}
+},
+"ts": "2026-11-10 01:09:40"
+},
+"账号与设置": {
+"snapshot": "sfmw0s7v8325i",
+"screenshot": "shots/page-账号与设置.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 0,
+"buttons": 18,
+"textfields": 0,
+"headings": [],
+"empty_texts": [],
+"refs": 29,
+"roles": {
+"group": 1,
+"button": 18,
+"combobox": 2,
+"menuitem": 4,
+"radiobutton": 4
+}
+},
+"ts": "2026-11-10 01:09:46"
+},
+"通知中心": {
+"snapshot": "s4820ppaa8qg6",
+"screenshot": "shots/page-通知中心.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 1,
+"buttons": 19,
+"textfields": 0,
+"headings": [],
+"empty_texts": [],
+"refs": 26,
+"roles": {
+"group": 1,
+"button": 19,
+"combobox": 2,
+"radiobutton": 4
+}
+},
+"ts": "2026-11-10 01:09:51"
+},
+"扩展/技能": {
+"status": "阻塞",
+"reason": "未找到 tab 技能"
+},
+"扩展/连接器": {
+"status": "阻塞",
+"reason": "未找到 tab 连接器"
+},
+"扩展/智能体": {
+"status": "阻塞",
+"reason": "未找到 tab 智能体"
+},
+"扩展/插件": {
+"status": "阻塞",
+"reason": "未找到 tab 插件"
+},
+"扩展/市场": {
+"snapshot": "s1zetnfjkd4jcy",
+"screenshot": "shots/page-扩展-市场.png",
+"metrics": {
+"unnamed": 0,
+"disabled": 0,
+"buttons": 20,
+"textfields": 1,
+"headings": [],
+"empty_texts": [],
+"refs": 38,
+"roles": {
+"group": 1,
+"button": 20,
+"combobox": 2,
+"radiobutton": 3,
+"textfield": 1,
+"checkbox": 11
+}
+},
+"ts": "2026-11-10 01:09:59"
+}
+}

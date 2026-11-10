@@ -1,0 +1,3 @@
+launching app
+{"F-001": {"dialog_windows": 0, "screenshot": false, "alert_snapshot_ok": false, "alert_err": "WINDOW_NOT_FOUND"}, "F-002": {"snapshot": "s1smtbryl9fu13", "home_suggestions": true, "session_visible": false, "screenshot": "shots/fix-F002-newtask-home.png"}, "F-003": {"snapshot": "s95kkt1lza3ca", "raw_code_in_session": false, "deepseek_in_session": false, "sha_chip": false, "screenshot": "shots/fix-F003-session.png"}, "F-003-usage": {"snapshot": "srzi5no7mftg3", "raw_code": false, "screenshot": "shots/fix-F003-usage.png"}}
+exit 0

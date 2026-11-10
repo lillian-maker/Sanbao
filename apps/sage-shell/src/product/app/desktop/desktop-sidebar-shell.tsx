@@ -28,7 +28,9 @@ export function ReadStatus({ state, retry, busy }: { readonly state: DesktopRead
     // is the whole difference between a blocked screen and a recoverable one.
     case 'blocked': content = state.code === 'projection-read-stale'
       ? <><strong>事项已更新，需要重新选择</strong><span>本轮的修订已变化（失败后重新确认会产生新修订），当前页面持有的上下文已过期。请在「全部任务」中重新打开该事项，再继续操作。</span></>
-      : <><strong>读取被拒绝</strong><span>服务未允许本次状态读取：<code>{state.code}</code></span></>; break
+      : state.code.startsWith('identity')
+        ? <><strong>尚未登录</strong><span data-reason={state.code}>状态读取需要登录身份；打开「账号与设置」完成登录后重新读取。</span></>
+        : <><strong>读取被拒绝</strong><span data-reason={state.code}>服务未允许本次状态读取；原因可在「帮助与诊断」查看。</span></>; break
     case 'unavailable': content = <><strong>服务状态不可用</strong><span>未能取得可用读数，可以重新读取。</span></>; break
     case 'read': content = <><strong>运行时状态：{({ ready: '已连接', recovering: '恢复中', unavailable: '不可用' } as const)[state.runtime.status]}</strong><span>{state.runtime.message}</span></>; break
   }

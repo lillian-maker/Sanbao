@@ -1,0 +1,40 @@
+{
+"F-009": {
+"before": "s3atglfdy22x34",
+"confirm": "s2g1m091neohx9",
+"after_cancel": "s1ox05rfw0g4pr",
+"screenshot": "shots/p4-F009-confirm.png",
+"confirm_shown": true,
+"confirm_text": [],
+"workspace_rows_before": 1,
+"workspace_rows_after_cancel": 1
+},
+"F-007": {
+"snapshot": "s1lbdwoownoehd",
+"screenshot": "shots/p4-F007-admin.png",
+"archive_restore_buttons": [
+"批量归档所选事项",
+"批量恢复所选事项"
+],
+"has_ground_select": true,
+"engineering_copy_present": false,
+"user_copy_present": true
+},
+"F-005": {
+"textfield_menu_snapshot": "smudszwjvqdj3",
+"textfield_menu_items": [
+"撤销",
+"重做",
+null,
+"剪切",
+"拷贝",
+"粘贴",
+null,
+"全选"
+],
+"textfield_click_ok": false,
+"blank_menu_ok": false,
+"blank_menu_err": "ELEMENT_NOT_FOUND",
+"screenshot": "shots/p4-F005-edit-menu.png"
+}
+}
