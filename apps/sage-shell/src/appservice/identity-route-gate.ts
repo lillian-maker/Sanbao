@@ -35,6 +35,9 @@ export const IDENTITY_EXEMPT_PATHS: ReadonlySet<string> = new Set([
   // Figma memory domain: personal memory items are device-local personal data — no matter,
   // session or external memory system is claimed.
   '/.sage/memory',
+  // Figma review domain: review reports/findings are a device-local ledger keyed by matter
+  // reference — the route binds no live session, attempt or external review system.
+  '/.sage/reviews',
 ])
 
 export function shouldGateIdentity(pathname: string): boolean {

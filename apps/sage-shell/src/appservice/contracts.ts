@@ -847,6 +847,42 @@ export type MemoryWriteRequest =
   | { readonly kind: 'item-remove'; readonly memoryId: string }
   | { readonly kind: 'settings-update'; readonly autoMemory?: boolean; readonly distillModel?: string }
 
+/** Figma review domain (S023 — 任务内多专家并行审核结果卡): structured review reports plus
+ *  their findings. Device-local data behind local-system admission. The caller never
+ *  supplies timestamps or ids; the store stamps and mints `RPT-`/`FND-` ids. Finding
+ *  status machine: pending → applied | dismissed (terminal). `finding-apply` records the
+ *  user's apply decision only — the rewritten artifact revision belongs to the
+ *  orchestration layer's artifact-recorded flow, which a device-local route cannot mint. */
+export interface ReviewFindingDraft {
+  readonly category: string
+  readonly severity: 'high' | 'medium' | 'low'
+  readonly quote: string
+  readonly suggestion: string
+  readonly basis?: string | null
+}
+
+export type ReviewWriteRequest =
+  | {
+    readonly kind: 'report-create'
+    readonly matterId: string
+    readonly artifactId?: string | null
+    readonly verdict: string
+    readonly expertIds: readonly string[]
+    readonly findings?: readonly ReviewFindingDraft[]
+  }
+  | { readonly kind: 'finding-create'; readonly reportId: string } & ReviewFindingDraft
+  | {
+    readonly kind: 'finding-update'
+    readonly findingId: string
+    readonly category?: string
+    readonly severity?: 'high' | 'medium' | 'low'
+    readonly quote?: string
+    readonly suggestion?: string
+    readonly basis?: string | null
+  }
+  | { readonly kind: 'finding-apply'; readonly findingId: string }
+  | { readonly kind: 'finding-dismiss'; readonly findingId: string }
+
 /** The receipt a committed collaboration write returns. It is a receipt, not a projection: the
  *  renderer must re-read `/.sage/state` for the new list rather than paint this as the list. */
 /** The receipt reports exactly what the store committed — it never translates vocabularies.
@@ -2892,6 +2928,10 @@ export interface ServiceProviders {
    *  effective settings; writes are the four named acts above. */
   readonly memoryRead: () => Promise<Response>
   readonly memoryWrite: (request: MemoryWriteRequest) => Promise<Response>
+  /** Figma review domain (S023): review reports + findings under matters/. Same
+   *  device-local admission family; absent provider answers the named store denial. */
+  readonly reviewRead: () => Promise<Response>
+  readonly reviewWrite: (request: ReviewWriteRequest) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
   readonly selectActiveMatter: (request: ActiveMatterSelectionRequest) => Promise<Response>
   /** Ticket 010: pick an existing directory and adopt it; never creates a directory.

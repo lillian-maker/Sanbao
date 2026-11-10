@@ -72,6 +72,7 @@ import type {
   KnowledgeBaseDetail,
   MemoryWriteRequest,
   NotificationStatus,
+  ReviewWriteRequest,
   NotificationWriteOutcome,
   NotificationWriteRequest,
 } from '../appservice/contracts.js'
@@ -82,6 +83,7 @@ import { projectionReadScope } from './projection-read-scope.js'
 import type { KnowledgeBaseCreate } from './knowledge-store.js'
 import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
 import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory-store.js'
+import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './review-store.js'
 import { createAcceptanceDecideRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createKnowledgeReadRunner, createNotificationWriteRunner } from './local-system-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 
@@ -286,6 +288,15 @@ export interface SageAppServiceOptions {
     readonly capturedAt: string
   } | undefined
   readonly memoryStoreWrite?: (request: MemoryWriteRequest) => MemoryWriteOutcome | undefined
+  /** Figma review domain (S023): review reports + findings under matters/. Same
+   *  local-system family — device-local review ledger bound to a matter reference,
+   *  never a runtime grant. */
+  readonly reviewStoreRead?: () => {
+    readonly reports: readonly ReviewReportRecord[]
+    readonly findings: readonly ReviewFindingRecord[]
+    readonly capturedAt: string
+  } | undefined
+  readonly reviewStoreWrite?: (request: ReviewWriteRequest) => ReviewWriteOutcome | undefined
   /** ADR-0334: the instance credential port (`describe` / `set` / `unset`); values are write-only. */
   readonly credentials?: (request: { readonly action: 'describe' | 'set' | 'unset', readonly name: string, readonly value?: string }) => Promise<CredentialOutcome>
   /** ADR-0339: the saved-model-routes port (list / save-route / remove-route / test-connection). */
@@ -1464,6 +1475,114 @@ function isMemoryWriteOutcome(value: unknown): value is MemoryWriteOutcome {
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }
 
+/** Figma review domain (S023): the read answers reports + findings in one snapshot;
+ *  the write keeps the store's own verdict so a domain refusal keeps its code. */
+function createReviewReadRunner(options: SageAppServiceOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<
+      | { readonly state: 'read', readonly capturedAt: string, readonly reports: readonly ReviewReportRecord[], readonly findings: readonly ReviewFindingRecord[] }
+    >({
+      correlation,
+      unavailableCode: 'review-store-unavailable',
+      validatesReadValue: isReviewReadValue,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const beforeStatus = options.vault.status()
+          const store = options.reviewStoreRead?.()
+          if (store === undefined || options.vault.status() !== beforeStatus) {
+            return { state: 'unavailable' as const }
+          }
+          return { state: 'allowed' as const, value: { state: 'read' as const, capturedAt: store.capturedAt, reports: store.reports, findings: store.findings } }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function createReviewWriteRunner(options: SageAppServiceOptions): (request: ReviewWriteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<ReviewWriteOutcome>({
+      correlation,
+      unavailableCode: 'review-store-unavailable',
+      validatesWriteValue: isReviewWriteOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = options.reviewStoreWrite?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+type ReviewReadValue =
+  | { readonly state: 'read', readonly capturedAt: string, readonly reports: readonly ReviewReportRecord[], readonly findings: readonly ReviewFindingRecord[] }
+
+function isReviewReadValue(value: unknown): value is ReviewReadValue {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return record.state === 'read'
+    && typeof record.capturedAt === 'string' && isCanonicalIsoTimestamp(record.capturedAt)
+    && Array.isArray(record.reports)
+    && Array.isArray(record.findings)
+}
+
+function isReviewWriteOutcome(value: unknown): value is ReviewWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && (record.entity === 'report' || record.entity === 'finding')
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+
 function isExtensionEntry(value: unknown): boolean {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
@@ -1984,6 +2103,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     teamsWrite: createExpertDirectoryWriteRunner(options),
     memoryRead: createMemoryReadRunner(options),
     memoryWrite: createMemoryWriteRunner(options),
+    reviewRead: createReviewReadRunner(options),
+    reviewWrite: createReviewWriteRunner(options),
     protectedEffectPorts: sessionCoreAssembly.ports,
     matterGovernancePorts: sessionCoreAssembly.matterPorts,
     draftCustodyPorts: sessionCoreAssembly.draftPorts,

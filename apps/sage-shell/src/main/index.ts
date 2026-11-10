@@ -457,7 +457,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     settings: () => settings.snapshot(),
     settingsSave: (request: SettingsWriteRequest) => settings.save(request),
   }
-  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring } = createKnowledgeAndCollaborationWiring(paths)
+  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring } = createKnowledgeAndCollaborationWiring(paths)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths)
   const acceptanceWiring = createAcceptanceWiring(paths)
   const notificationWiring = createNotificationWiring(paths)
@@ -1419,6 +1419,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...collaborationWiring,
         ...expertDirectoryWiring,
         ...memoryWiring,
+        ...reviewWiring,
         extensions: () => readExtensionsUserLayer(paths),
         credentials: createCredentials(
           (endpoint, payload) => host.bridgeCall(endpoint, payload),

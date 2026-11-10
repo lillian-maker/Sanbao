@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
   "denominator": {
-    "expected": 79,
+    "expected": 80,
     "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
     "constantPattern": "^const SAGE_.*_PATH"
   },
@@ -2555,6 +2555,70 @@
       ],
       "persistence": "creates, updates or removes memory items and updates auto-memory settings in the Sage-owned stores memory/items.json and memory/settings.json under the data root; the store stamps createdAt/updatedAt and mints MEM- ids",
       "runtimeLevel": "L4 device-local memory store behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_REVIEWS_PATH",
+      "path": "/.sage/reviews",
+      "method": "GET",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "read"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local review ledger (reports + findings keyed by matter reference); no live session, attempt or external review system",
+      "providers": [
+        "reviewRead"
+      ],
+      "persistence": "reads $SAGE_ROOT/matters/review-reports.json and $SAGE_ROOT/matters/review-findings.json; this route performs no write",
+      "runtimeLevel": "L4 device-local review store behind local-system admission; unavailable-first without its own main-owned runner",
+      "runCommand": {
+        "required": false,
+        "actual": false
+      },
+      "localSystemAdmission": {
+        "required": true,
+        "actual": true
+      },
+      "unsupportedOperations": [],
+      "currentAuthority": {
+        "status": "compliant",
+        "mode": "local-system-admission-unavailable-first"
+      }
+    },
+    {
+      "sourceConstant": "SAGE_REVIEWS_PATH",
+      "path": "/.sage/reviews",
+      "method": "POST",
+      "classification": "local-system",
+      "policyProfile": "local-system",
+      "operations": [
+        "report-create",
+        "finding-create",
+        "finding-update",
+        "finding-apply",
+        "finding-dismiss"
+      ],
+      "callerBinding": "CB1",
+      "activeContext": "device-local review ledger (reports + findings keyed by matter reference); no live session, attempt or external review system",
+      "providers": [
+        "reviewWrite"
+      ],
+      "persistence": "creates review reports and findings and transitions finding status pending to applied or dismissed in the Sage-owned stores matters/review-reports.json and matters/review-findings.json under the data root; the store stamps timestamps and mints RPT-/FND- ids; finding-apply records the decision only — the rewritten artifact revision belongs to the orchestration layer's artifact-recorded flow",
+      "runtimeLevel": "L4 device-local review store behind local-system admission; unavailable-first without its own main-owned runner",
       "runCommand": {
         "required": false,
         "actual": false

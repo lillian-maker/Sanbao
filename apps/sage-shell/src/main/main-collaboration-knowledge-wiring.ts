@@ -1,4 +1,4 @@
-import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest } from '../appservice/contracts.js'
+import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
 import { EXPERT_REGISTRY } from '../product/app/desktop/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
@@ -6,6 +6,7 @@ import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/commerce
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from './extensions.js'
 import { readExpertDirectory, mutateExpertDirectory } from './expert-directory-store.js'
 import { mutateMemoryStore, readMemoryStore } from './memory-store.js'
+import { mutateReviewStore, readReviewStore } from './review-store.js'
 import { appendKnowledgeEntry, createKnowledgeBase } from './knowledge-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
@@ -151,7 +152,23 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
-  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring }
+  /** Figma review domain (S023): review reports + findings. Same device-local family —
+   *  the store needs the data root, which only main holds. A store `unavailable`
+   *  collapses to the port's own absent-verdict so the kernel answers its named denial
+   *  instead of a fabricated body. */
+  const reviewWiring = {
+    reviewStoreRead: () => {
+      const store = readReviewStore(paths.root)
+      if (store.state !== 'read') return undefined
+      return { reports: store.reports, findings: store.findings, capturedAt: store.capturedAt }
+    },
+    reviewStoreWrite: (request: ReviewWriteRequest) => {
+      const outcome = mutateReviewStore(paths.root, request)
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
+  }
+
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {

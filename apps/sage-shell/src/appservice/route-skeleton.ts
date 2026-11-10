@@ -15,7 +15,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { parseGeneralSettingsPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
-import type { KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, TeamWriteRequest } from './contracts.js'
+import type { KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -154,6 +154,8 @@ const SAGE_EXPERTS_PATH = '/.sage/experts'
 const SAGE_EXPERT_TEAMS_PATH = '/.sage/teams'
 /** Figma memory domain (S070): distilled personal memory items + auto-memory settings. */
 const SAGE_MEMORY_PATH = '/.sage/memory'
+/** Figma review domain (S023): multi-expert review reports + findings. */
+const SAGE_REVIEWS_PATH = '/.sage/reviews'
 
 /** WT-02D.1 routing predicate: every /.sage/* pathname is terminated by the main-owned app service (single owner). */
 export function isSageServicePath(pathname: string): boolean {
@@ -393,6 +395,20 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-memory-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.memoryWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_REVIEWS_PATH) {
+    if (request.method === 'GET') return deps.providers.reviewRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseReviewWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-review-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.reviewWrite(parsed)
   }
 
   if (url.pathname === SAGE_CONTEXT_SELECT_PATH) {
@@ -2699,6 +2715,99 @@ function parseMemoryWriteRequest(body: string): MemoryWriteRequest | undefined {
       ...(record.autoMemory === undefined ? {} : { autoMemory: record.autoMemory as boolean }),
       ...(record.distillModel === undefined ? {} : { distillModel: record.distillModel as string }),
     }
+  }
+  return undefined
+}
+
+/** Figma review domain (S023): one route, five named acts — reports and findings share the
+ *  body but each act keeps its own exact member set, nothing else. */
+function parseReviewWriteRequest(body: string): ReviewWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  const isRef = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/u.test(candidate)
+  const isReportId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^RPT-[A-Za-z0-9]{8}$/u.test(candidate)
+  const isFindingId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^FND-[A-Za-z0-9]{8}$/u.test(candidate)
+  const isSeverity = (candidate: unknown): candidate is 'high' | 'medium' | 'low' =>
+    candidate === 'high' || candidate === 'medium' || candidate === 'low'
+  const parseFindingFields = (source: Record<string, unknown>, allowed: readonly string[]):
+    | { readonly category: string, readonly severity: 'high' | 'medium' | 'low', readonly quote: string, readonly suggestion: string, readonly basis?: string | null }
+    | undefined => {
+    if (!Object.keys(source).every((key) => allowed.includes(key))) return undefined
+    if (!boundedText(source.category, 40) || !isSeverity(source.severity)
+      || !boundedText(source.quote, 2000) || !boundedText(source.suggestion, 2000)) return undefined
+    if (source.basis !== undefined && source.basis !== null
+      && (typeof source.basis !== 'string' || source.basis.length > 500)) return undefined
+    return {
+      category: source.category,
+      severity: source.severity,
+      quote: source.quote,
+      suggestion: source.suggestion,
+      ...(source.basis === undefined ? {} : { basis: source.basis as string | null }),
+    }
+  }
+  if (record.action === 'report-create') {
+    if (!keys.every((key) => ['action', 'matterId', 'artifactId', 'verdict', 'expertIds', 'findings'].includes(key))) return undefined
+    if (!isRef(record.matterId) || !boundedText(record.verdict, 120)) return undefined
+    if (record.artifactId !== undefined && record.artifactId !== null && !isRef(record.artifactId)) return undefined
+    if (!Array.isArray(record.expertIds) || record.expertIds.length === 0 || record.expertIds.length > 32
+      || !record.expertIds.every((id) => isRef(id))) return undefined
+    let findings: { category: string, severity: 'high' | 'medium' | 'low', quote: string, suggestion: string, basis?: string | null }[] | undefined
+    if (record.findings !== undefined) {
+      if (!Array.isArray(record.findings) || record.findings.length > 200) return undefined
+      findings = []
+      for (const item of record.findings) {
+        if (item === null || typeof item !== 'object' || Array.isArray(item)) return undefined
+        const draft = parseFindingFields(item as Record<string, unknown>, ['category', 'severity', 'quote', 'suggestion', 'basis'])
+        if (draft === undefined) return undefined
+        findings.push(draft)
+      }
+    }
+    return {
+      kind: 'report-create',
+      matterId: record.matterId,
+      ...(record.artifactId === undefined ? {} : { artifactId: record.artifactId as string | null }),
+      verdict: record.verdict,
+      expertIds: record.expertIds as string[],
+      ...(findings === undefined ? {} : { findings }),
+    }
+  }
+  if (record.action === 'finding-create') {
+    if (!isReportId(record.reportId)) return undefined
+    const draft = parseFindingFields(record, ['action', 'reportId', 'category', 'severity', 'quote', 'suggestion', 'basis'])
+    if (draft === undefined) return undefined
+    return { kind: 'finding-create', reportId: record.reportId, ...draft }
+  }
+  if (record.action === 'finding-update') {
+    if (!keys.every((key) => ['action', 'findingId', 'category', 'severity', 'quote', 'suggestion', 'basis'].includes(key))) return undefined
+    if (!isFindingId(record.findingId)) return undefined
+    if (record.category !== undefined && !boundedText(record.category, 40)) return undefined
+    if (record.severity !== undefined && !isSeverity(record.severity)) return undefined
+    if (record.quote !== undefined && !boundedText(record.quote, 2000)) return undefined
+    if (record.suggestion !== undefined && !boundedText(record.suggestion, 2000)) return undefined
+    if (record.basis !== undefined && record.basis !== null
+      && (typeof record.basis !== 'string' || record.basis.length > 500)) return undefined
+    if (keys.length < 3) return undefined
+    return {
+      kind: 'finding-update',
+      findingId: record.findingId,
+      ...(record.category === undefined ? {} : { category: record.category as string }),
+      ...(record.severity === undefined ? {} : { severity: record.severity as 'high' | 'medium' | 'low' }),
+      ...(record.quote === undefined ? {} : { quote: record.quote as string }),
+      ...(record.suggestion === undefined ? {} : { suggestion: record.suggestion as string }),
+      ...(record.basis === undefined ? {} : { basis: record.basis as string | null }),
+    }
+  }
+  if (record.action === 'finding-apply' || record.action === 'finding-dismiss') {
+    if (keys.length !== 2 || !isFindingId(record.findingId)) return undefined
+    return { kind: record.action === 'finding-apply' ? 'finding-apply' : 'finding-dismiss', findingId: record.findingId }
   }
   return undefined
 }
