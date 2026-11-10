@@ -225,7 +225,7 @@ export function NewExpertWizardPage({ onBack, onCreated }: {
         </div>
         <h2>知识范围</h2>
         <p>{draft.knowledge.trim() === '' ? '未填写' : draft.knowledge}</p>
-        <p className="sg-help">以上内容只保存在本页内存中；离开页面即丢弃。</p>
+        <p className="sg-help">提交前草稿只保存在本页内存中；提交后写入本机专家目录（USR- 条目，不授予运行时权限）。</p>
       </aside>
     </div>
     <div className="wizard-actions">

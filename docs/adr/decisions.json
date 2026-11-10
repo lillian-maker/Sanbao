@@ -17229,6 +17229,13 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0457",
+      "title": "ADR-0457 · 专家目录域——自建专家/团队 device-local JSON store + /.sage 路由 + 目录页合并渲染",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": []
     }
   ]
 }

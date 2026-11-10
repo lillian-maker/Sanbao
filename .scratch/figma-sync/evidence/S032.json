@@ -1,0 +1,14 @@
+{
+  "screen": "32 新建专家 · 起点",
+  "code_entry": "apps/sage-shell/src/product/app/desktop/new-expert-wizard-page.tsx",
+  "interface": true,
+  "interface_detail": "七步向导末步「确认创建」在必填项（名称/岗位/职责）齐备时启用，POST /.sage/experts action=create（name/role/duty/style/skills/tools/knowledge），成功后显示持久化 id 与「不授予运行时权限」声明；预览侧栏同步修正为「提交前只存内存」的真实语义。",
+  "contractTest": true,
+  "contractTest_detail": "desktop-expert-teams.spec.tsx 新增用例：走完七步填必填项 → 创建专家启用 → 断言 POST body action=create/name/role/duty → 页面显示「专家已保存到本地目录：USR-NEW00001」。路由层 test/expert-directory-routes.spec.ts 7/7 覆盖 methods/content-type/非法 body/准入失败。",
+  "migrationUpDown": true,
+  "migrationUpDown_detail": "experts/custom-experts.json create：经真实 POST 产出 USR-F95694AA 并 GET 回读确认字段完整（name/role/duty/style/skills/knowledge/group/createdAt/updatedAt）；删除路径见 S030 证据与 store spec。",
+  "e2e": true,
+  "e2e_detail": "shots/S032.png + S032.json：向导页重采；同批 CDP 会话内真实提交产生 USR-F95694AA（state:saved），证明接口-存储-回读链路在真机渲染进程内闭环。",
+  "capturedAt": "2026-11-11",
+  "bundle": "desktop-bundle.js 1518421 bytes"
+}

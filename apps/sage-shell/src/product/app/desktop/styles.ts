@@ -378,6 +378,8 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .sg-avatar--128 { width: 128px; height: 128px; border-radius: 14px; flex-shrink: 0; }
 .sage-desktop .expert-avatar { width: 100%; height: 100%; display: block; object-fit: contain; border-radius: 12px; }
 .sage-desktop .expert-avatar.sg-avatar--128 { width: 128px; height: 128px; border-radius: 14px; flex-shrink: 0; }
+.sage-desktop .expert-avatar-initial { display: inline-flex; align-items: center; justify-content: center; width: 100%; height: 100%; font-size: 34px; font-weight: 600; color: var(--sage-muted); background: var(--sage-raised); border-radius: 12px; user-select: none; }
+.sage-desktop .expert-avatar-initial--128 { width: 128px; height: 128px; border-radius: 14px; flex-shrink: 0; font-size: 48px; }
 .sage-desktop .expert-role-heading { margin: 0 0 6px; font-size: 18px; line-height: 27px; font-weight: 600; letter-spacing: -.3px; color: var(--sage-ink); overflow-wrap: anywhere; }
 .sage-desktop .expert-alias, .sage-desktop .sg-employee-name { margin: 0; font-size: 15px; line-height: 23px; font-weight: 400; color: var(--sage-muted); overflow-wrap: anywhere; }
 .sage-desktop .expert-mission, .sage-desktop .sg-mission { margin: 16px 0 12px; font-size: 14px; line-height: 24px; font-weight: 400; color: var(--sage-muted); flex: 1; min-height: 72px; overflow-wrap: anywhere; }

@@ -3,6 +3,7 @@ import { deriveExpertDeliverableWorkflow, type ExpertDeliverableWorkflow } from 
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
 import { EXPERT_REGISTRY, type ExpertRecord } from './expert-registry.generated.js'
+import { fetchCustomExperts, type CustomExpertEntry } from './expert-directory.js'
 import { Icon } from './icons.js'
 
 const KIND_LABEL: Record<ExpertRecord['roleKind'], string> = { MGT: '管理身份', AGT: '岗位专家' }
@@ -48,9 +49,21 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
   const [selectedExpertId, setSelectedExpertId] = useState<string | null>(null)
   const [profileTab, setProfileTab] = useState<ProfileTab>('overview')
   const [createNoticeOpen, setCreateNoticeOpen] = useState(false)
+  const [customExperts, setCustomExperts] = useState<readonly CustomExpertEntry[]>([])
   const createRootRef = useRef<HTMLDivElement>(null)
   const createTriggerRef = useRef<HTMLButtonElement>(null)
   const searchInputRef = useRef<HTMLInputElement>(null)
+
+  useEffect(() => {
+    let live = true
+    void fetchCustomExperts().then((rows) => {
+      if (!live) return
+      // 同值短路：空目录不触发重渲染，避免测试与运行期的无效更新。
+      setCustomExperts((current) => current.length === rows.length
+        && current.every((entry, index) => entry.expertId === rows[index]?.expertId) ? current : rows)
+    })
+    return () => { live = false }
+  }, [])
 
   useEffect(() => {
     if (!createNoticeOpen) return
@@ -76,13 +89,32 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
     }
   }, [createNoticeOpen])
 
+  // 自建专家是目录条目（USR- id，expert-directory store），与内置注册表分开持久化但同页可查。
+  // 映射到 ExpertRecord 只为复用卡片/资料渲染；avatar 留空走首字兜底，不借用他人形象。
+  const customRecords: readonly ExpertRecord[] = customExperts.map((entry) => ({
+    id: entry.expertId,
+    roleKind: 'AGT',
+    group: entry.group,
+    alias: entry.name,
+    title: entry.role,
+    mission: entry.duty,
+    personality: entry.style,
+    avatar: '',
+    designStatus: 'design_only',
+  }))
+  const customIds = new Set(customExperts.map((entry) => entry.expertId))
+  const directoryExperts: readonly ExpertRecord[] = [...EXPERT_REGISTRY.experts, ...customRecords]
+
   const q = query.trim().toLocaleLowerCase()
-  const experts = EXPERT_REGISTRY.experts.filter(expert => {
+  const experts = directoryExperts.filter(expert => {
     if (kind !== 'all' && expert.roleKind !== kind) return false
     return [expert.id, expert.alias, expert.title, expert.mission, expert.group, expert.personality]
       .some(value => value?.toLocaleLowerCase().includes(q))
   })
-  const { managers, agents, total } = EXPERT_REGISTRY.counts
+  const managers = directoryExperts.filter((expert) => expert.roleKind === 'MGT').length
+  const agents = directoryExperts.filter((expert) => expert.roleKind === 'AGT').length
+  const total = directoryExperts.length
+  const builtinTotal = EXPERT_REGISTRY.counts.total
   const filters = [
     { kind: 'all', label: `全部 ${total}` },
     { kind: 'MGT', label: `管理身份 ${managers}` },
@@ -91,13 +123,13 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
 
   const selectedExpert = selectedExpertId === null
     ? undefined
-    : EXPERT_REGISTRY.experts.find((entry) => entry.id === selectedExpertId)
+    : directoryExperts.find((entry) => entry.id === selectedExpertId)
 
   if (selectedExpert !== undefined) {
     const traits = splitTraits(selectedExpert.personality)
     const promptText = buildExpertAssignmentPrompt(selectedExpert)
     // Same "group relation" the registry declares: peers share an 经营域; MGT seats carry no group.
-    const peers = EXPERT_REGISTRY.experts.filter(peer => peer.id !== selectedExpert.id
+    const peers = directoryExperts.filter(peer => peer.id !== selectedExpert.id
       && (selectedExpert.group === null ? peer.roleKind === 'MGT' : peer.group === selectedExpert.group))
     return <section className="experts-page sg-profile-page" aria-label="专家">
       <header className="sg-pagehead">
@@ -132,9 +164,11 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
           </section>
           : <>
         <section className="sg-profile-hero" aria-label={`${selectedExpert.alias} 资料概览`}>
-          <img className="expert-avatar sg-avatar--128" src={selectedExpert.avatar} alt={selectedExpert.alias} width={128} height={128} />
+          {customIds.has(selectedExpert.id)
+            ? <span className="expert-avatar-initial expert-avatar-initial--128" aria-hidden="true">{selectedExpert.alias.slice(0, 1)}</span>
+            : <img className="expert-avatar sg-avatar--128" src={selectedExpert.avatar} alt={selectedExpert.alias} width={128} height={128} />}
           <div className="sg-profile-identity">
-            <p className="sg-profile-kicker">{KIND_LABEL[selectedExpert.roleKind]}{selectedExpert.group === null ? '' : ` · ${selectedExpert.group}`}</p>
+            <p className="sg-profile-kicker">{customIds.has(selectedExpert.id) ? '自建专家' : KIND_LABEL[selectedExpert.roleKind]}{selectedExpert.group === null || customIds.has(selectedExpert.id) ? '' : ` · ${selectedExpert.group}`}</p>
             <h1>{selectedExpert.title}</h1>
             <p className="sg-profile-name">{selectedExpert.alias}</p>
             <div className="sg-traits" aria-label="工作风格">
@@ -220,7 +254,7 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
         <p>了解每位同事的负责事项与工作方式。</p>
       </div>
       <div className="experts-header-actions" ref={createRootRef}>
-        <span className="experts-count">内置专家 {total}</span>
+        <span className="experts-count">内置专家 {builtinTotal}{customExperts.length === 0 ? '' : ` · 自建 ${customExperts.length}`}</span>
         {onOpenTeams === undefined ? null
           : <button type="button" className="text-button" aria-label="专家团队" onClick={onOpenTeams}>团队</button>}
         {onOpenNetwork === undefined ? null
@@ -268,8 +302,8 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
     <p id="expert-catalogue-note" className="expert-catalogue-note sg-directory-note">
       <Icon name="info" size={15} />
       <span>{onStartChat === undefined
-        ? '设计目录 · 来源：AI 组织变革。目录不代表任何权限，暂不支持新建或对话。'
-        : '设计目录 · 来源：AI 组织变革。点击头像了解负责事项与工作方式，点击对话将交办目标填入新任务草稿。'}</span>
+        ? '设计目录 · 来源：AI 组织变革。目录不代表任何权限；自建专家保存在本机，暂不支持新建或对话。'
+        : '设计目录 · 来源：AI 组织变革。点击头像了解负责事项与工作方式，点击对话将交办目标填入新任务草稿；自建专家保存在本机专家目录。'}</span>
     </p>
     <p className="experts-result-count" role="status" aria-live="polite">显示 {experts.length} 位专家</p>
     {experts.length === 0
@@ -295,13 +329,17 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
               <button type="button" className="sg-avatar sg-avatar--88"
                 aria-label={`查看${expert.alias}资料`}
                 onClick={() => { setProfileTab('overview'); setSelectedExpertId(expert.id) }}>
-                <img className="expert-avatar" src={expert.avatar} alt="" width={88} height={88} />
+                {customIds.has(expert.id)
+                  ? <span className="expert-avatar-initial" aria-hidden="true">{expert.alias.slice(0, 1)}</span>
+                  : <img className="expert-avatar" src={expert.avatar} alt="" width={88} height={88} />}
               </button>
               <div className="sg-identity-text">
                 <h2 className="expert-role-heading">{expert.title}</h2>
                 <div className="expert-alias sg-employee-name">{expert.alias}</div>
-                <span className="expert-title sg-sr-only">{KIND_LABEL[expert.roleKind]} · {expert.title}</span>
-                <span className="sg-tag">{expert.group === null ? `管理身份 · 组织` : `经营域 · ${expert.group}`}</span>
+                <span className="expert-title sg-sr-only">{customIds.has(expert.id) ? '自建专家' : KIND_LABEL[expert.roleKind]} · {expert.title}</span>
+                <span className="sg-tag">{customIds.has(expert.id)
+                  ? `自建专家${expert.group === null ? '' : ` · ${expert.group}`}`
+                  : expert.group === null ? `管理身份 · 组织` : `经营域 · ${expert.group}`}</span>
               </div>
             </div>
             <p className="expert-mission sg-mission">{expert.mission}</p>

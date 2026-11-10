@@ -1,5 +1,6 @@
-import { useState, type ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import { EXPERT_REGISTRY, type ExpertRecord } from './expert-registry.generated.js'
+import { fetchCustomExperts, fetchExpertTeams, postExpertDirectory, type CustomExpertEntry, type ExpertTeamEntry } from './expert-directory.js'
 import { Icon } from './icons.js'
 
 /** 专家团队（帧 30）与专家协作网络（帧 29）。
@@ -31,6 +32,84 @@ export function ExpertTeamsPage({ onOpenExpert }: { readonly onOpenExpert?: (exp
   const [openGroup, setOpenGroup] = useState<string | null>(null)
   const groups = groupsOf(EXPERT_REGISTRY.experts)
   const { managers, agents, total } = EXPERT_REGISTRY.counts
+
+  // 自建团队来自 device-local store（/.sage/teams），成员可混内置注册表与 USR- 自建专家。
+  // 目录团队仍是组织事实，不代表运行时协作或已交办任务。
+  const [userTeams, setUserTeams] = useState<readonly ExpertTeamEntry[]>([])
+  const [customExperts, setCustomExperts] = useState<readonly CustomExpertEntry[]>([])
+  const [createOpen, setCreateOpen] = useState(false)
+  const [teamName, setTeamName] = useState('')
+  const [memberIds, setMemberIds] = useState<readonly string[]>([])
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+
+  const reload = async () => {
+    const [teams, experts] = await Promise.all([fetchExpertTeams(), fetchCustomExperts()])
+    // 同值短路：空结果不触发重渲染。
+    setUserTeams((current) => current.length === teams.length
+      && current.every((entry, index) => entry.teamId === teams[index]?.teamId) ? current : teams)
+    setCustomExperts((current) => current.length === experts.length
+      && current.every((entry, index) => entry.expertId === experts[index]?.expertId) ? current : experts)
+  }
+  useEffect(() => { void reload() }, [])
+
+  const memberOptions = [
+    ...EXPERT_REGISTRY.experts.map((expert) => ({ id: expert.id, label: `${expert.title} · ${expert.alias}`, custom: false })),
+    ...customExperts.map((entry) => ({ id: entry.expertId, label: `${entry.name} · ${entry.role}`, custom: true })),
+  ]
+  const memberLabel = (ref: string): { readonly title: string, readonly alias: string } => {
+    const builtin = EXPERT_REGISTRY.experts.find((expert) => expert.id === ref)
+    if (builtin !== undefined) return { title: builtin.title, alias: builtin.alias }
+    const custom = customExperts.find((entry) => entry.expertId === ref)
+    if (custom !== undefined) return { title: custom.name, alias: custom.role }
+    return { title: ref, alias: '' }
+  }
+
+  const toggleMember = (id: string) => {
+    setMemberIds((current) => current.includes(id) ? current.filter((ref) => ref !== id) : [...current, id])
+  }
+
+  const createTeam = async () => {
+    if (busy || teamName.trim() === '' || memberIds.length === 0) return
+    setBusy(true)
+    setNotice(null)
+    try {
+      const result = await postExpertDirectory('/.sage/teams', { action: 'create', name: teamName.trim(), memberRefs: [...memberIds] })
+      if (result.state === 'saved') {
+        setTeamName('')
+        setMemberIds([])
+        setCreateOpen(false)
+        setNotice('团队已创建，保存在本机专家目录。')
+        await reload()
+      } else {
+        setNotice(result.state === 'rejected' ? (result.message ?? '创建被拒绝') : '专家目录暂不可用，请稍后重试。')
+      }
+    } catch {
+      setNotice('专家目录暂不可用，请稍后重试。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const removeTeam = async (teamId: string) => {
+    if (busy) return
+    setBusy(true)
+    setNotice(null)
+    try {
+      const result = await postExpertDirectory('/.sage/teams', { action: 'remove', teamId })
+      if (result.state === 'saved') {
+        setNotice('团队已删除。')
+        await reload()
+      } else {
+        setNotice(result.state === 'rejected' ? (result.message ?? '删除被拒绝') : '专家目录暂不可用，请稍后重试。')
+      }
+    } catch {
+      setNotice('专家目录暂不可用，请稍后重试。')
+    } finally {
+      setBusy(false)
+    }
+  }
+
   return <section className="welcome-content partition-page" aria-label="专家团队">
     <header className="partition-header">
       <div>
@@ -39,8 +118,65 @@ export function ExpertTeamsPage({ onOpenExpert }: { readonly onOpenExpert?: (exp
       </div>
     </header>
     <p className="workspace-note" role="status">
-      目录为设计目录：分组来自注册表的组织事实，不代表权限、在岗状态或已交办任务。
+      目录为设计目录：分组来自注册表的组织事实，不代表权限、在岗状态或已交办任务。自建团队保存在本机，与内置分组互不影响。
     </p>
+    {notice === null ? null : <p className="workspace-note" role="status">{notice}</p>}
+    <section className="usage-card" aria-label="自建团队">
+      <div className="team-create-head">
+        <h2>自建团队</h2>
+        <button type="button" className="text-button" aria-expanded={createOpen}
+          onClick={() => setCreateOpen((open) => !open)}>{createOpen ? '收起' : `新建团队${userTeams.length === 0 ? '' : `（${String(userTeams.length)}）`}`}</button>
+      </div>
+      {userTeams.length === 0
+        ? <p className="partition-row-note">还没有自建团队。成员可从内置专家与自建专家中选择。</p>
+        : <ul className="workspace-list partition-list" aria-label="自建团队列表">
+          {userTeams.map((team) => {
+            const open = openGroup === team.teamId
+            return <li key={team.teamId} className="matter-row partition-row team-row">
+              <div className="partition-row-main">
+                <strong>{team.name}</strong>
+                <small>{`${String(team.memberRefs.length)} 位成员`}</small>
+              </div>
+              <button type="button" className="text-button" aria-label={`展开 ${team.name}`} aria-expanded={open}
+                onClick={() => setOpenGroup(open ? null : team.teamId)}>{open ? '收起' : '展开'}</button>
+              <button type="button" className="text-button" disabled={busy} aria-label={`删除团队 ${team.name}`}
+                onClick={() => { void removeTeam(team.teamId) }}>删除</button>
+              {open
+                ? <ul className="workspace-list team-members" aria-label={`${team.name} 成员`}>
+                  {team.memberRefs.map((ref) => {
+                    const member = memberLabel(ref)
+                    return <li key={ref} className="matter-row">
+                      <span>{member.title}</span>
+                      {member.alias === '' ? null : <small>{member.alias}</small>}
+                    </li>
+                  })}
+                </ul>
+                : null}
+            </li>
+          })}
+        </ul>}
+      {createOpen
+        ? <div className="team-create-form">
+          <label className="team-create-field">
+            <span>团队名称</span>
+            <input type="text" value={teamName} maxLength={60} placeholder="例如：新品上市攻坚组"
+              onChange={(event) => setTeamName(event.currentTarget.value)} />
+          </label>
+          <fieldset className="team-member-picker">
+            <legend>成员（内置 {String(EXPERT_REGISTRY.experts.length)} 位 · 自建 {String(customExperts.length)} 位）</legend>
+            {memberOptions.map((option) => <label key={option.id} className="team-member-option">
+              <input type="checkbox" checked={memberIds.includes(option.id)} onChange={() => toggleMember(option.id)} />
+              <span>{option.label}{option.custom ? '（自建）' : ''}</span>
+            </label>)}
+          </fieldset>
+          <div className="team-create-actions">
+            <button type="button" className="sg-button" disabled={busy || teamName.trim() === '' || memberIds.length === 0}
+              onClick={() => { void createTeam() }}>{busy ? '保存中…' : '创建团队'}</button>
+            <span className="partition-row-note">{memberIds.length === 0 ? '至少选择一位成员' : `已选 ${String(memberIds.length)} 位`}</span>
+          </div>
+        </div>
+        : null}
+    </section>
     <ul className="workspace-list partition-list" aria-label="专家分组">
       {groups.map(group => {
         const open = openGroup === group.name

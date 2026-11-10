@@ -4,8 +4,8 @@
   "pageKey": "新任务",
   "pane": null,
   "ok": true,
-  "textLen": 293,
-  "buttons": 25
+  "textLen": 241,
+  "buttons": 23
  },
  {
   "name": "S015",
@@ -20,8 +20,8 @@
   "pageKey": "工作区",
   "pane": null,
   "ok": true,
-  "textLen": 288,
-  "buttons": 23
+  "textLen": 236,
+  "buttons": 21
  },
  {
   "name": "S020",
@@ -36,8 +36,8 @@
   "pageKey": "编排视图",
   "pane": null,
   "ok": true,
-  "textLen": 293,
-  "buttons": 25
+  "textLen": 241,
+  "buttons": 23
  },
  {
   "name": "S026",
@@ -52,7 +52,7 @@
   "pageKey": "专家",
   "pane": null,
   "ok": true,
-  "textLen": 4466,
+  "textLen": 4555,
   "buttons": 80
  },
  {
@@ -68,15 +68,15 @@
   "pageKey": "专家团队",
   "pane": null,
   "ok": true,
-  "textLen": 273,
-  "buttons": 24
+  "textLen": 325,
+  "buttons": 27
  },
  {
   "name": "S032",
   "pageKey": "新建专家",
   "pane": null,
   "ok": true,
-  "textLen": 436,
+  "textLen": 467,
   "buttons": 18
  },
  {

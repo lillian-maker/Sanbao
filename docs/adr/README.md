@@ -537,6 +537,7 @@
 | ADR-0454 | 桌面审计小修：拒绝文案按身份族给路径不直出码（D1）、无障碍名等于可见文字（D2）、chip 移除按钮 24px 命中区（D3）、误报不删行标不成立（D4）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-small-fixes-batch.md) |
 | ADR-0455 | Figma 锁定版基座对齐：调色板按锁定版本重建（D1）、Manrope+Noto Sans SC sealed 字体管线（D2）、按钮 32px/6px/13px-500 组件规格（D3）、台账+sync-check 为完成判据（D4）。 | [Note](../notes/implemented/surface/2026-11-10-figma-locked-token-font-button-alignment.md) |
 | ADR-0456 | Figma 侧栏工作区任务树：唯一数据源 matterList 投影按 workspaceRef 分组（D1）、每组 3 条+展开收起、全部 分区先行、置顶 待 Q-B5（D2）、事项行经 context/select 打开（D3）、更新 pill/手机 App 无后端不渲染假控件（D4）。 | [Note](../notes/implemented/surface/2026-11-10-figma-sidebar-workspace-tree.md) |
+| ADR-0457 | 专家目录域：自建专家/团队 device-local JSON store 与注册表严格分离（D1）、GET/POST /.sage/experts|teams 经 local-system 准入（D2）、自建专家为目录条目不授权、合并渲染+自建标记+首字头像（D3）、团队页自建团队区创建/删除、成员可混内置与自建（D4）、向导末步真实提交、渲染端契约集中 expert-directory.ts（D5）。 | [Note](../notes/implemented/surface/2026-11-11-figma-expert-directory-persistence.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

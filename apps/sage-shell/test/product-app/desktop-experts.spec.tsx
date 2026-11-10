@@ -24,6 +24,15 @@ function mount(props: Parameters<typeof ExpertsPage>[0] = {}) {
   return container
 }
 
+async function mountFlushed(props: Parameters<typeof ExpertsPage>[0] = {}) {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  await act(async () => { root.render(createElement(ExpertsPage, props)) })
+  cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
+  return container
+}
+
 function button(container: HTMLElement, label: string): HTMLButtonElement {
   const found = Array.from(container.querySelectorAll('button')).find(item =>
     (item.getAttribute('aria-label') ?? item.textContent?.trim()) === label)
@@ -127,7 +136,8 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
       expect(control.getAttribute('aria-describedby')).toBe('expert-catalogue-note')
       click(control)
     }
-    expect(fetch).not.toHaveBeenCalled()
+    // 目录挂载会读一次 /.sage/experts（自建专家合并）；交互控件本身不得发起任何请求。
+    expect(fetch.mock.calls.every(call => call[0] === '/.sage/experts')).toBe(true)
     expect(storage).not.toHaveBeenCalled()
 
     // Option B: wired onStartChat callback
@@ -147,5 +157,45 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     expect(onStartChat.mock.calls[1]?.[0]?.id).toBe('AGT-001')
     expect(onStartChat.mock.calls[1]?.[1]).toContain('[agt-001]')
     expect(onStartChat.mock.calls[1]?.[2]).toBe('agt-001')
+  })
+
+  it('merges persisted custom experts into the catalogue with a 自建 marker and initials avatar', async () => {
+    const customExpert = {
+      expertId: 'USR-12345678', name: '小满', role: '私域运营', duty: '负责社群与复购',
+      style: '直接', skills: [], tools: [], knowledge: '', group: null,
+      createdAt: '2026-11-11T00:00:00.000Z', updatedAt: '2026-11-11T00:00:00.000Z',
+    }
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      if (String(input) === '/.sage/experts') {
+        return Response.json({ state: 'read', capturedAt: '2026-11-11T00:00:00.000Z', experts: [customExpert] })
+      }
+      return Response.json({ state: 'accepted' })
+    })
+    const container = await mountFlushed()
+    expect(container.querySelectorAll('.expert-card')).toHaveLength(54)
+    expect(container.textContent).toContain('内置专家 53 · 自建 1')
+    expect(container.textContent).toContain('岗位专家 51')
+
+    const card = container.querySelector<HTMLElement>('.expert-card[data-expert-id="USR-12345678"]')
+    expect(card).not.toBeNull()
+    expect(card?.textContent).toContain('自建专家')
+    expect(card?.textContent).toContain('小满')
+    expect(card?.textContent).toContain('私域运营')
+    // 自建专家没有形象资产：首字兜底，不借用内置头像。
+    expect(card?.querySelector('.expert-avatar-initial')?.textContent).toBe('小')
+    expect(card?.querySelector('img.expert-avatar')).toBeNull()
+
+    // 搜索与筛选把自建专家当作普通目录条目。
+    const search = container.querySelector<HTMLInputElement>('input[aria-label="搜索专家"]')!
+    typeInto(search, '小满')
+    expect(container.querySelectorAll('.expert-card')).toHaveLength(1)
+    typeInto(search, '')
+    click(button(container, '岗位专家 51'))
+    expect(container.querySelectorAll('.expert-card[data-role-kind="AGT"]')).toHaveLength(51)
+
+    // 资料页同样识别自建身份。
+    click(button(container, '查看小满资料'))
+    expect(container.querySelector('.sg-profile-hero .expert-avatar-initial')).not.toBeNull()
+    expect(container.textContent).toContain('自建专家')
   })
 })

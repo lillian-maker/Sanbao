@@ -1,0 +1,14 @@
+{
+  "screen": "30 专家团队",
+  "code_entry": "apps/sage-shell/src/product/app/desktop/expert-teams-page.tsx#ExpertTeamsPage",
+  "interface": true,
+  "interface_detail": "ExpertTeamsPage 新增「自建团队」区：GET /.sage/teams 拉取持久化团队，与内置经营域分组并列展示；支持新建（名称+成员多选，成员可混 AGT-/MGT- 内置与 USR- 自建）与删除，POST /.sage/teams action=create/remove；成员标签跨两族解析。文案明示目录团队不代表运行时协作。",
+  "contractTest": true,
+  "contractTest_detail": "test/product-app/desktop-expert-teams.spec.tsx 新增 3 例：渲染持久化团队并解析混合成员标签；创建断言 POST body {action:create,name,memberRefs:[AGT-001,USR-12345678]} 且列表刷新出现；删除断言 POST {action:remove,teamId} 且条目消失。",
+  "migrationUpDown": true,
+  "migrationUpDown_detail": "experts/teams.json 文件存储：create 经真实 POST 产出 TEAM-2C797B07（memberRefs=[USR-F95694AA,AGT-001,AGT-010]，混合成员校验通过）；remove 由 store 删除并在测试中验证列表消失；专家被团队引用时删除被拒（store spec 覆盖）。",
+  "e2e": true,
+  "e2e_detail": "shots/S030.png + S030.json：经 CDP 真实 POST 创建「私域增长小组」后重采，页面文本含「私域增长小组」「自建」「2 位成员」展开区可见小满/衡远成员行。",
+  "capturedAt": "2026-11-11",
+  "bundle": "desktop-bundle.js 1518421 bytes"
+}

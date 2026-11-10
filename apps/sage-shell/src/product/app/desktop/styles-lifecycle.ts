@@ -26,6 +26,15 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .team-row { flex-wrap: wrap; }
 .sage-desktop .team-members { flex-basis: 100%; margin: 6px 0 0; }
 .sage-desktop .team-members .matter-row { gap: 10px; }
+.sage-desktop .team-create-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sage-desktop .team-create-head h2 { margin: 0; }
+.sage-desktop .team-create-form { display: grid; gap: 12px; margin-top: 12px; }
+.sage-desktop .team-create-field { display: grid; gap: 6px; font-size: 13px; color: var(--sage-muted); }
+.sage-desktop .team-create-field input { min-height: 38px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
+.sage-desktop .team-member-picker { display: grid; gap: 4px; max-height: 220px; overflow-y: auto; margin: 0; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; }
+.sage-desktop .team-member-picker legend { padding: 0 6px; font-size: 12px; color: var(--sage-faint); }
+.sage-desktop .team-member-option { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sage-ink); padding: 3px 0; }
+.sage-desktop .team-create-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sage-desktop .wizard-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sage-desktop .partition-row[data-step-state="current"] { border-color: var(--sage-brand-border); }
 .sage-desktop .delivery-card { display: flex; flex-direction: column; gap: 6px; }
