@@ -113,6 +113,24 @@ describe('EP-1 expert design catalogue (Sage 2.0 4-column UI Kit)', () => {
     expect(container.querySelectorAll('.expert-card')).toHaveLength(53)
   })
 
+  it('opens the profile from the card body, while 对话 stays a separate action (桌面审计 2026-11-11)', () => {
+    const onStartChat = vi.fn()
+    const container = mount({ onStartChat })
+    const card = container.querySelector<HTMLElement>('.expert-card[data-expert-id]')
+    expect(card).not.toBeNull()
+    // 卡片正文（使命文本）点击进入资料页——用户预期整张卡可点。
+    click(card!.querySelector('.expert-mission') as HTMLElement)
+    expect(container.querySelector('.sg-profile-hero')).not.toBeNull()
+    expect(container.textContent).toContain('员工资料')
+    click(button(container, '返回专家目录'))
+    // 「对话」按钮不被卡片点击吞掉：走 onStartChat 且停留在目录。
+    const chatBtn = container.querySelector<HTMLElement>('.expert-card .expert-actions button') as HTMLElement
+    click(chatBtn)
+    expect(onStartChat).toHaveBeenCalledTimes(1)
+    expect(container.querySelector('.sg-profile-hero')).toBeNull()
+    expect(container.querySelectorAll('.expert-card')).toHaveLength(53)
+  })
+
   it('keeps conversation controls disabled when onStartChat is omitted, and invokes onStartChat when wired (Option B)', () => {
     const fetch = vi.spyOn(globalThis, 'fetch')
     const storage = vi.spyOn(Storage.prototype, 'setItem')

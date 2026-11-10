@@ -26,8 +26,9 @@ function SearchSessions({ sessions, activeIndex, offset, onSelect, onOpenSession
   readonly onSelect: (index: number) => void
   readonly onOpenSession?: (sessionId: string) => void
 }): ReactNode {
-  if (sessions.state === 'unavailable') return <p className="search-note" role="status">{`会话搜索不可用（${sessions.code}）`}</p>
-  if (sessions.state === 'failed') return <p className="search-note" role="status">{`会话搜索失败（${sessions.code}）`}</p>
+  // F-022: machine codes stay in data-reason for diagnostics; the visible copy stays user-facing.
+  if (sessions.state === 'unavailable') return <p className="search-note" role="status" data-reason={sessions.code}>会话搜索暂不可用，请稍后重试。</p>
+  if (sessions.state === 'failed') return <p className="search-note" role="status" data-reason={sessions.code}>会话搜索失败，请稍后重试。</p>
   if (sessions.items.length === 0) return <p className="search-note" role="status">没有会话命中。</p>
   return <>
     <ul className="search-sessions" role="listbox" aria-label="会话命中列表">
@@ -64,7 +65,7 @@ function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSess
     return <p className="search-note" role="status">结果未知：未能确认搜索是否执行，可以重新尝试；没有显示任何结果。</p>
   }
   if (outcome.kind === 'refused') {
-    return <p className="search-note" role="status">搜索不可用（<code>{outcome.code}</code>）；没有返回任何结果。</p>
+    return <p className="search-note" role="status" data-reason={outcome.code}>搜索暂不可用，请稍后重试；没有返回任何结果。</p>
   }
   // Frame 26 category pills hide one section at a time; the offset follows the visible rows so
   // the roving option indices stay contiguous.

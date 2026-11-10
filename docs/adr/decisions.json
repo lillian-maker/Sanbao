@@ -17227,6 +17227,49 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0457",
+      "title": "ADR-0457 · 桌面审计第四批：专家卡点击 / 搜索文案 / 工作区移除 / 启动失败框",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "专家卡 li 正文点击进资料页，交互后代守卫放行卡内按钮；键盘/AX 路径仍由头像按钮承担。",
+          "constraints": [
+            "不嵌套按钮",
+            "对话动作不被吞",
+            "53 卡一致生效"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "搜索页 unavailable/failed/refused 三态文案改用户可读中文，内部码移入 data-reason。",
+          "constraints": [
+            "可见文案无机器码",
+            "诊断经 data-reason",
+            "三态语义不变"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "移除工作区成功文案补可重新接入同一目录；不实现撤销（后端无 revoke 语义）。",
+          "constraints": [
+            "不虚构能力",
+            "目录与文件保留语义不变"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "启动失败面 showErrorBox 改 showMessageBox，按钮打开数据目录/退出，revealDataRoot 经 shell.showItemInFolder；顺序与 never-throws 契约不变。",
+          "constraints": [
+            "log→ready→box→exit(1)",
+            "失败路径不抛",
+            "deps 注入可测"
+          ]
+        }
+      ]
     }
   ]
 }

@@ -290,7 +290,12 @@ export function ExpertsPage({ onStartChat, onStartDeliverableWorkflow, onOpenTea
         </li>
         {experts.map(expert => {
           const traits = splitTraits(expert.personality)
-          return <li className="expert-card sg-employee-card" key={expert.id} data-expert-id={expert.id} data-role-kind={expert.roleKind}>
+          return <li className="expert-card sg-employee-card" key={expert.id} data-expert-id={expert.id} data-role-kind={expert.roleKind}
+            onClick={(event) => {
+              // 卡片主体进入资料页；卡内按钮（对话、头像）各有自己的动作，不重复触发。
+              if ((event.target as HTMLElement).closest('button, a, input, select, textarea, [role="button"], [role="link"]') !== null) return
+              setProfileTab('overview'); setSelectedExpertId(expert.id)
+            }}>
             <div className="sg-identity">
               <button type="button" className="sg-avatar sg-avatar--88"
                 aria-label={`查看${expert.alias}资料`}

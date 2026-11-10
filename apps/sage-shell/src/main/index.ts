@@ -16,6 +16,7 @@ import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type Sa
 import { assertBundledProfileAdmissibleSync, installBundledProfileTemplate } from '../profile/bundled-profile.js'
 import { reconcileProfileState } from '../profile/profile-reconcile.js'
 import { surfaceStartupFailure } from './startup-failure.js'
+import { revealSageDataRoot } from './startup-data-root.js'
 import type { SageViewState } from '../product/contracts.js'
 import type { DraftConversionRequest, ForkSource, SettingsWriteRequest, WorkspaceListStatus } from '../appservice/contracts.js'
 import { toDraftStatus } from './draft-view.js'
@@ -130,7 +131,6 @@ protocol.registerSchemesAsPrivileged([{
 }, SANBAO_SCHEME_REGISTRATION])
 
 let sagePrimaryWindow: BrowserWindow | null = null
-
 function configureElectronPaths(paths: SagePaths): void {
   const electron = resolveSageElectronPaths(paths)
   app.setPath('userData', electron.userData)
@@ -1618,11 +1618,7 @@ async function bootstrap(): Promise<void> {
     return
   }
   const root = process.env.SAGE_ROOT
-  const paths = resolveSagePaths({
-    home: homedir(),
-    platform: process.platform,
-    ...(root === undefined ? {} : { root }),
-  })
+  const paths = resolveSagePaths({ home: homedir(), platform: process.platform, ...(root === undefined ? {} : { root }) })
   const trialRootDecision = decideTrialRoot({
     trialActive: trialScope.mode === 'active',
     isPackaged: app.isPackaged,
@@ -1673,7 +1669,8 @@ void bootstrap().catch(async (error: unknown) => {
   await surfaceStartupFailure(error, {
     writeLog: (line) => { process.stderr.write(line) },
     whenReady: () => app.whenReady(),
-    showErrorBox: (title, content) => { dialog.showErrorBox(title, content) },
+    showMessageBox: (options) => dialog.showMessageBox(options),
+    revealDataRoot: revealSageDataRoot,
     exit: (code) => { app.exit(code) },
   })
 })
