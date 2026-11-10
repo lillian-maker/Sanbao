@@ -411,7 +411,7 @@ describe('T01 desktop entry and token-only geometry', () => {
     cleanups.push(() => style.remove())
     const { container } = mount(async () => blocked)
     await settle()
-    expect(getComputedStyle(node(container, '.product-sidebar')).width).toBe('227px')
+    expect(getComputedStyle(node(container, '.product-sidebar')).width).toBe('256px')
     expect(getComputedStyle(node(container, '.composer textarea')).height).toBe('64px')
     expect(getComputedStyle(node(container, '.composer-toolbar')).minHeight).toBe('37px')
     expect(SAGE_DESKTOP_CSS).not.toMatch(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(|--[\w-]+\s*:|var\([^)]*,/i)
@@ -606,7 +606,9 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     expect(node<HTMLSelectElement>(container, 'select[name="density"]').value).toBe('compact')
     expect(container.textContent).toContain('其余六项仅保存，尚未接入产品显示')
 
-    for (const role of ['nav-item-padding', 'main-padding', 'card-padding', 'row-gap', 'control-min-height']) {
+    // Figma final pins sidebar rows to fixed 34px/10px geometry, so nav-item-padding stays
+    // declared in the density contract but is intentionally not consumed by the stylesheet.
+    for (const role of ['main-padding', 'card-padding', 'row-gap', 'control-min-height']) {
       expect(SAGE_DESKTOP_CSS, role).toContain(`var(--sage-density-${role})`)
     }
   })

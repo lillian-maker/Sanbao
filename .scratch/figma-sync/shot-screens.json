@@ -1,0 +1,11 @@
+{
+ "S003": ["S003"], "S015": ["S015"], "S016": ["S016"], "S020": ["S020"], "S021": ["S021"],
+ "S026": ["S026"], "S027": ["S027"], "S029": ["S029"], "S030": ["S030"], "S032": ["S032"],
+ "S039": ["S039"], "S043": ["S043"], "S047": ["S047"], "S054": ["S054"], "S057": ["S057"],
+ "S061": ["S061"], "S063": ["S063"],
+ "settings-profile": ["S067"], "settings-appearance": ["S068", "S080", "S081"],
+ "settings-shortcuts": ["S071"], "settings-models": ["S072"], "settings-extensions": ["S073"],
+ "settings-security": ["S074"], "settings-diagnostics": ["S079"],
+ "settings-enterprise-members": ["S075"], "settings-enterprise-quota": ["S076"],
+ "settings-enterprise-policy": ["S077"], "settings-enterprise-offboarding": ["S078"]
+}

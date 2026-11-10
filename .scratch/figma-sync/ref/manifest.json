@@ -1,0 +1,734 @@
+{
+ "source": "assets/figma-reference/2026-11-06-final (verified vs locked figma.json: 104/104 nodeId+name+size match)",
+ "version": "2418744910092471861",
+ "files": [
+  {
+   "screen_id": "S001",
+   "seq": 1,
+   "node_id": "663-2",
+   "file": "001-01_登录.png",
+   "sha256": "e08b7c7903f24830483be0d90176cb45291727a4ab257dd027f5ab42b75fd257"
+  },
+  {
+   "screen_id": "S002",
+   "seq": 2,
+   "node_id": "664-2",
+   "file": "002-02_首次引导.png",
+   "sha256": "04f865299cd8c6d97c94b3d0dad9a12f7005f5c494400404db9d7bd56dd40983"
+  },
+  {
+   "screen_id": "S003",
+   "seq": 3,
+   "node_id": "630-2",
+   "file": "003-03_新建任务.png",
+   "sha256": "69fe7ce7cf2771053883457dcfc9fc2112d7b7636f265be5bff87e3f60dc604a"
+  },
+  {
+   "screen_id": "S004",
+   "seq": 4,
+   "node_id": "713-2",
+   "file": "004-04_开工确认卡.png",
+   "sha256": "58e98dd461861fd5e7bdfc2455bc1e973ec1ac4e243ffb3a21578353cc7b2061"
+  },
+  {
+   "screen_id": "S005",
+   "seq": 5,
+   "node_id": "633-2",
+   "file": "005-05_任务详情.png",
+   "sha256": "9fa9b848150ca5ecca7440dd16d42d6cc03957f5329bd5b2cb9cc60f4151f9aa"
+  },
+  {
+   "screen_id": "S006",
+   "seq": 6,
+   "node_id": "680-2",
+   "file": "006-06_并行工作卡.png",
+   "sha256": "9d3ff00e8f7ba03f949ac82eeeee46c358939bc24d052bee193e1a0923a170fc"
+  },
+  {
+   "screen_id": "S007",
+   "seq": 7,
+   "node_id": "681-2",
+   "file": "007-07_后续建议与过程摘要.png",
+   "sha256": "6de41bc3a651b35ce4552b297049d95df0590d7a2eac76d822b7f05369daeb9a"
+  },
+  {
+   "screen_id": "S008",
+   "seq": 8,
+   "node_id": "714-2",
+   "file": "008-08_交付验收.png",
+   "sha256": "e9ce1acd954ce70ef507fa6201ef1cb7667cc0e2e278fab1db78906183c46053"
+  },
+  {
+   "screen_id": "S009",
+   "seq": 9,
+   "node_id": "653-2",
+   "file": "009-09_任务详情_·_侧聊.png",
+   "sha256": "655984ca861fed9811bd0a0270baf013c2aba3e5a01fa86ba856f9b1f3d695bc"
+  },
+  {
+   "screen_id": "S010",
+   "seq": 10,
+   "node_id": "671-2",
+   "file": "010-10_从消息分叉新任务.png",
+   "sha256": "ab8609c5ee0bfb70569b2a34cd3e5542355775f86c5992d1d2a44ea867caf314"
+  },
+  {
+   "screen_id": "S011",
+   "seq": 11,
+   "node_id": "684-2",
+   "file": "011-11_编辑消息与运行中状态.png",
+   "sha256": "4fe27f40937f9242def527ef152053e45455df26dbc934a10bb25787954eba33"
+  },
+  {
+   "screen_id": "S012",
+   "seq": 12,
+   "node_id": "672-2",
+   "file": "012-12_授权作用域.png",
+   "sha256": "87e06e64b66ab24e617d34eb53f4f9452290257f9226cf03e5601a67dcf34445"
+  },
+  {
+   "screen_id": "S013",
+   "seq": 13,
+   "node_id": "683-2",
+   "file": "013-13_右栏多标签.png",
+   "sha256": "dc1a01efccd518ad62f1e781bc1e405e8ad3aea258d4ee1a48fdd0d5ea1d32da"
+  },
+  {
+   "screen_id": "S014",
+   "seq": 14,
+   "node_id": "761-2",
+   "file": "014-14_任务_·_本月额度已用完.png",
+   "sha256": "b10623929e4f76a19e184b0267a8ebed348a69b7ae20dc0cfceee23330a3f053"
+  },
+  {
+   "screen_id": "S015",
+   "seq": 15,
+   "node_id": "715-2",
+   "file": "015-15_进行中总览.png",
+   "sha256": "c57dbb97443a8ff6ec20cd5ae34a9cfdd846c71da8208fa6236eb5a5ae6c5b00"
+  },
+  {
+   "screen_id": "S016",
+   "seq": 16,
+   "node_id": "631-2",
+   "file": "016-16_工作区.png",
+   "sha256": "b5ba9fc61b46440e82b3f9ee7e4ca041333e1d8e77a9ce1461b348dbef764e36"
+  },
+  {
+   "screen_id": "S017",
+   "seq": 17,
+   "node_id": "669-2",
+   "file": "017-17_工作区规则.png",
+   "sha256": "edea6c968d1a03d43d21cdbcfd38880cf8db70e163975b6825d780e08eda0efc"
+  },
+  {
+   "screen_id": "S018",
+   "seq": 18,
+   "node_id": "722-2",
+   "file": "018-18_工作区成员与权限.png",
+   "sha256": "aef68c3a8b89c39aac5c6b01c0edb244268cb29cf248c8fcf7678e53e72cba4c"
+  },
+  {
+   "screen_id": "S019",
+   "seq": 19,
+   "node_id": "723-2",
+   "file": "019-19_新建工作区.png",
+   "sha256": "bc41d98dd5d9abdaef5e9c61807450e2ca4048e6d8a8dd37d0480af63334fd85"
+  },
+  {
+   "screen_id": "S020",
+   "seq": 20,
+   "node_id": "726-2",
+   "file": "020-20_全部任务.png",
+   "sha256": "5059c38a4846224f6ac1eaf6ceb2813bac7fef20156166c05b65eea906747966"
+  },
+  {
+   "screen_id": "S021",
+   "seq": 21,
+   "node_id": "658-2",
+   "file": "021-21_编排视图.png",
+   "sha256": "7a74d1b13a84c69e86e031eabe1ea2dae4a980370432e0f304deeac911b1afb5"
+  },
+  {
+   "screen_id": "S022",
+   "seq": 22,
+   "node_id": "687-2",
+   "file": "022-22_存为_Playbook.png",
+   "sha256": "fc45ab0d2e7608982cf7ddc0d5fb0a1761436e42cbcafd09423712a9336f0db8"
+  },
+  {
+   "screen_id": "S023",
+   "seq": 23,
+   "node_id": "679-2",
+   "file": "023-23_内容审核结果卡.png",
+   "sha256": "cbfb95373ab276eb203b681e92da4e7d655d9272361d76454aca1f64a0bba59c"
+  },
+  {
+   "screen_id": "S024",
+   "seq": 24,
+   "node_id": "727-2",
+   "file": "024-24_侧栏工作区交互.png",
+   "sha256": "5ed45621bb7df2151febe3adb83767691feb4fc550ce5654d14fce5108ccc486"
+  },
+  {
+   "screen_id": "S025",
+   "seq": 25,
+   "node_id": "740-2",
+   "file": "025-25_侧栏细节：更新、手机_App、账号菜单.png",
+   "sha256": "35430035a878a7ee75dd5d86794f4aec02553a0d537d02d9c3c781f8c85310a9"
+  },
+  {
+   "screen_id": "S026",
+   "seq": 26,
+   "node_id": "763-2",
+   "file": "026-26_全局搜索.png",
+   "sha256": "719a8400e1e8d4ae1529ba03da747559acf78ef165426a8c61a15ba942e86ba1"
+  },
+  {
+   "screen_id": "S027",
+   "seq": 27,
+   "node_id": "635-2",
+   "file": "027-27_专家目录.png",
+   "sha256": "9afb7a4897fac5284cfb6a2112616f2980abcd5450e3b2ba69883a366a030661"
+  },
+  {
+   "screen_id": "S028",
+   "seq": 28,
+   "node_id": "644-2",
+   "file": "028-28_专家资料.png",
+   "sha256": "0be7dfd007828a0af6a55034cfbdbc2bff40c9efbf7aeb6ba643adb3b148589a"
+  },
+  {
+   "screen_id": "S029",
+   "seq": 29,
+   "node_id": "685-2",
+   "file": "029-29_专家协作网络.png",
+   "sha256": "297c23844f0c112aab5e470b3fd9559e9edb6db1d83d0a94e5eabce1e157a74d"
+  },
+  {
+   "screen_id": "S030",
+   "seq": 30,
+   "node_id": "717-2",
+   "file": "030-30_专家团队.png",
+   "sha256": "99f256dee04ad49c16ea6d30a758b696c6fbd958701b00379b2dccc31a3b4182"
+  },
+  {
+   "screen_id": "S031",
+   "seq": 31,
+   "node_id": "718-2",
+   "file": "031-31_新建团队.png",
+   "sha256": "5f4425a74ee6b29545a922c7d4f13ceaeec707d2215e3337669bf5e4336976f2"
+  },
+  {
+   "screen_id": "S032",
+   "seq": 32,
+   "node_id": "645-2",
+   "file": "032-32_新建专家_·_起点.png",
+   "sha256": "42c9f4cbe279f7b3eaf0922cd8580f9ce8a6c9a2cdb8d319a575e237cf2c7397"
+  },
+  {
+   "screen_id": "S033",
+   "seq": 33,
+   "node_id": "643-2",
+   "file": "033-33_新建专家_·_身份与职责.png",
+   "sha256": "e54cf7869abaa04544445012c4c89790952cf2048700c8c2ced5ef52990801a0"
+  },
+  {
+   "screen_id": "S034",
+   "seq": 34,
+   "node_id": "646-2",
+   "file": "034-34_新建专家_·_灵魂.png",
+   "sha256": "a12d70337cb83546c010475cf5ed49b9fac66d8453235f9501c0a3e79dc098b5"
+  },
+  {
+   "screen_id": "S035",
+   "seq": 35,
+   "node_id": "647-2",
+   "file": "035-35_新建专家_·_专业技能.png",
+   "sha256": "fb6f59383bfb6e9cfb007c038aac654ee655c49a029e2d940df6ee4955191e0b"
+  },
+  {
+   "screen_id": "S036",
+   "seq": 36,
+   "node_id": "650-2",
+   "file": "036-36_新建专家_·_工具与连接.png",
+   "sha256": "adfa830fb3c133f901e2532070431454b578df5d7efafed1abedf59e196ea6ce"
+  },
+  {
+   "screen_id": "S037",
+   "seq": 37,
+   "node_id": "651-2",
+   "file": "037-37_新建专家_·_知识.png",
+   "sha256": "677e94700180c6977ae3f44527f97c555f2c29831fa4c6cbfe64a28b4424436f"
+  },
+  {
+   "screen_id": "S038",
+   "seq": 38,
+   "node_id": "652-2",
+   "file": "038-38_新建专家_·_确认创建.png",
+   "sha256": "2b69fc3a7689a45502385e734286a7f7a8e21adf2fe755d28e1fddb69084ef4e"
+  },
+  {
+   "screen_id": "S039",
+   "seq": 39,
+   "node_id": "636-2",
+   "file": "039-39_知识中心.png",
+   "sha256": "0da83a16471d945bb3a697c72fbcc009b89624e5c90b568e1d2615ba038e56b2"
+  },
+  {
+   "screen_id": "S040",
+   "seq": 40,
+   "node_id": "719-2",
+   "file": "040-40_知识库详情.png",
+   "sha256": "50a62fd806c0592a3605491b67a4def7ea0da83e7aa568109863e8a9e5843702"
+  },
+  {
+   "screen_id": "S041",
+   "seq": 41,
+   "node_id": "720-2",
+   "file": "041-41_资料详情.png",
+   "sha256": "7aef1614584ee6446654b8380bc34cd75da9fdf6b650abb4b48cec58ff630431"
+  },
+  {
+   "screen_id": "S042",
+   "seq": 42,
+   "node_id": "659-2",
+   "file": "042-42_知识图谱.png",
+   "sha256": "8b6963e44767915fb5e650109d625c03df22ecc8466cc7e52cb6cfffcea69a1e"
+  },
+  {
+   "screen_id": "S043",
+   "seq": 43,
+   "node_id": "637-2",
+   "file": "043-43_扩展.png",
+   "sha256": "8399abc53dc5230e2503fa553f91145cdab2ac032fea20eadaa4280704aeee80"
+  },
+  {
+   "screen_id": "S044",
+   "seq": 44,
+   "node_id": "673-2",
+   "file": "044-44_扩展_·_市场.png",
+   "sha256": "de72eb0d5ce5a45cbcba83523d2733e1dcd5c3290f2b14ce91d625923aabc34d"
+  },
+  {
+   "screen_id": "S045",
+   "seq": 45,
+   "node_id": "686-2",
+   "file": "045-45_技能详情.png",
+   "sha256": "49c7c7dbd7a958b0b0bc2876fb4c98f637cb7aa74a9884ed925010157cacb116"
+  },
+  {
+   "screen_id": "S046",
+   "seq": 46,
+   "node_id": "655-2",
+   "file": "046-46_扩展详情与连接.png",
+   "sha256": "bc220535840a1c9a7fd5ea668375d4fd2f8621c2c8f391fb5fc517e74b3fe212"
+  },
+  {
+   "screen_id": "S047",
+   "seq": 47,
+   "node_id": "668-2",
+   "file": "047-47_收件.png",
+   "sha256": "4e005e2b378c4cce5d3276bf78f74618f6bfbfa305eccd1d9851d16dc42d4f5f"
+  },
+  {
+   "screen_id": "S048",
+   "seq": 48,
+   "node_id": "638-2",
+   "file": "048-48_收件_·_需要我决定.png",
+   "sha256": "71fa6043ca73dbaa6f96ba60e9c4288d99721b83c60229c04b7322bf1be0a5a1"
+  },
+  {
+   "screen_id": "S049",
+   "seq": 49,
+   "node_id": "690-2",
+   "file": "049-49_收件列表视图.png",
+   "sha256": "d29eeb774d08d3a0a670cc4089751be7d39428875b778e1f321780970e41dcd6"
+  },
+  {
+   "screen_id": "S050",
+   "seq": 50,
+   "node_id": "691-2",
+   "file": "050-50_交办后的任务.png",
+   "sha256": "ec9fb9d44652721cfeffe3c3f172bb8a7a82fcc19a813794807811d71b3c98d7"
+  },
+  {
+   "screen_id": "S051",
+   "seq": 51,
+   "node_id": "689-2",
+   "file": "051-51_收件接入引导.png",
+   "sha256": "4cac981273c4583bda1a44cf6a7fcf1a2e93f8c2fc7c4946d8298d871764ad28"
+  },
+  {
+   "screen_id": "S052",
+   "seq": 52,
+   "node_id": "716-2",
+   "file": "052-52_收件来源与唤醒策略.png",
+   "sha256": "f9b5fcdf212015cc61c2644d661bbd05d4463fd2291a946ef3a68319c45f4bf1"
+  },
+  {
+   "screen_id": "S053",
+   "seq": 53,
+   "node_id": "762-2",
+   "file": "053-53_收件_·_交接给你的事项.png",
+   "sha256": "769f13ddd06c34e31e3c70a101d61a7762e4ed991b407ca8495c8b3a8deacb75"
+  },
+  {
+   "screen_id": "S054",
+   "seq": 54,
+   "node_id": "639-2",
+   "file": "054-54_成果.png",
+   "sha256": "b6b0b0d3101b4aa14ff3e14e88d0b35b1005539d575f921274c1c31a0da411e0"
+  },
+  {
+   "screen_id": "S055",
+   "seq": 55,
+   "node_id": "654-2",
+   "file": "055-55_成果预览.png",
+   "sha256": "6540847727da836029d897644795cd26a305e3cd3db85febdd1785727c58efa1"
+  },
+  {
+   "screen_id": "S056",
+   "seq": 56,
+   "node_id": "682-2",
+   "file": "056-56_成果变更与版本差异.png",
+   "sha256": "c799fcaef75b6f786bd549aaa25304de39c60c6530d64a52e9a54b084313bcc3"
+  },
+  {
+   "screen_id": "S057",
+   "seq": 57,
+   "node_id": "640-2",
+   "file": "057-57_自动化.png",
+   "sha256": "b06dbc8ac38cc63a97ec3983797f10007052011d0f11c56ecd0d7c8f94e9725b"
+  },
+  {
+   "screen_id": "S058",
+   "seq": 58,
+   "node_id": "656-2",
+   "file": "058-58_自动化编辑_·_运行一段指令.png",
+   "sha256": "82c445a45082342ab46c819b102c34cdbb505a6adcf3bc2405fc8ee0d9397d71"
+  },
+  {
+   "screen_id": "S059",
+   "seq": 59,
+   "node_id": "688-2",
+   "file": "059-59_自动化编辑_·_运行_Playbook.png",
+   "sha256": "3c030299fd82f6943e7f906e7b1a46e826916752fcc6c16fb24beb0458533565"
+  },
+  {
+   "screen_id": "S060",
+   "seq": 60,
+   "node_id": "721-2",
+   "file": "060-60_自动化运行记录.png",
+   "sha256": "5f19ab64ce0a7c89a9b5f0be0d5c7ba3435d328129e32a9052b8ab2849ffdb97"
+  },
+  {
+   "screen_id": "S061",
+   "seq": 61,
+   "node_id": "642-2",
+   "file": "061-61_通知中心.png",
+   "sha256": "7b5e99b792ccf922c1db08548ac41899bec2e7ed8c9bca0d862c48c3aec46201"
+  },
+  {
+   "screen_id": "S062",
+   "seq": 62,
+   "node_id": "632-2",
+   "file": "062-62_额度用量.png",
+   "sha256": "c2b4951b067c63508cb19c4401564c267fd6d3073b6d2de88dc6fc6b07474ee7"
+  },
+  {
+   "screen_id": "S063",
+   "seq": 63,
+   "node_id": "641-2",
+   "file": "063-63_用量与账单.png",
+   "sha256": "7683a046e20ab3318f2addc729d6e3f6979d3709fba2510dce21831b6253ea4d"
+  },
+  {
+   "screen_id": "S064",
+   "seq": 64,
+   "node_id": "764-2",
+   "file": "064-64_账单列表.png",
+   "sha256": "ec53482199b8441a06b7e8477a20d7f8c942516d75c6fc3eda9532a98eaf285f"
+  },
+  {
+   "screen_id": "S065",
+   "seq": 65,
+   "node_id": "741-2",
+   "file": "065-65_加购（跳转官网）.png",
+   "sha256": "142d68afd148f8fd5f0288a93380f372c8e5e02b8b2376b3a98c7e1d888b9f0d"
+  },
+  {
+   "screen_id": "S066",
+   "seq": 66,
+   "node_id": "757-2",
+   "file": "066-66_账单详情.png",
+   "sha256": "64b43b38b5289c2618939f16e00d5eb07d0b3cc2c78d81454472f73cdbbc9dc2"
+  },
+  {
+   "screen_id": "S067",
+   "seq": 67,
+   "node_id": "765-2",
+   "file": "067-67_设置_·_个人资料.png",
+   "sha256": "95187fb2e0cdbf7fb42fe2f19c91e1bc65816714bc41f051ca9df35ec955647d"
+  },
+  {
+   "screen_id": "S068",
+   "seq": 68,
+   "node_id": "730-2",
+   "file": "068-68_设置_·_外观.png",
+   "sha256": "d7e60c04af2d139b724186096ed000369fb8fded1a6c0be16af2d53ccfd3f1c4"
+  },
+  {
+   "screen_id": "S069",
+   "seq": 69,
+   "node_id": "660-2",
+   "file": "069-69_设置_·_通知.png",
+   "sha256": "fbc5a55554722227ace4795265b4244484db8a0b6a2421e184d8cada06879699"
+  },
+  {
+   "screen_id": "S070",
+   "seq": 70,
+   "node_id": "670-2",
+   "file": "070-70_设置_·_记忆.png",
+   "sha256": "98bde149f43f72243bbd67dbb9e36913261ae2efc96f134e2806bc67a14c5210"
+  },
+  {
+   "screen_id": "S071",
+   "seq": 71,
+   "node_id": "675-2",
+   "file": "071-71_设置_·_快捷键.png",
+   "sha256": "21fd69319c69f3eb2fd393d5a3a152afc01ce46eda0ad6486c8d9568c59718fc"
+  },
+  {
+   "screen_id": "S072",
+   "seq": 72,
+   "node_id": "661-2",
+   "file": "072-72_设置_·_模型.png",
+   "sha256": "49032e0c55eafbd29594149c4d981e31ded751748343615ce4e5f73a53503795"
+  },
+  {
+   "screen_id": "S073",
+   "seq": 73,
+   "node_id": "676-2",
+   "file": "073-73_设置_·_扩展.png",
+   "sha256": "44a7d8cfe1d6c7fe3b006ba6fb7fc0d5721c35c221fcbe80724ba85320a4dc4f"
+  },
+  {
+   "screen_id": "S074",
+   "seq": 74,
+   "node_id": "677-2",
+   "file": "074-74_设置_·_安全.png",
+   "sha256": "a8c98bfb02aa0fc5fb67ec4d3bd50345c7b37a1476823a6b486a1e1893dadec7"
+  },
+  {
+   "screen_id": "S075",
+   "seq": 75,
+   "node_id": "758-2",
+   "file": "075-75_设置_·_企业管理_·_成员与部门.png",
+   "sha256": "fb5ab8f85eb1633f2d1def2cf57b24072a1841e6128b700af024121e47146ae0"
+  },
+  {
+   "screen_id": "S076",
+   "seq": 76,
+   "node_id": "745-2",
+   "file": "076-76_设置_·_企业管理_·_额度.png",
+   "sha256": "3a2e2b91d9e077632d84d3ddf7a59d9d5afa7eae63389af6b1345c7c98f555dd"
+  },
+  {
+   "screen_id": "S077",
+   "seq": 77,
+   "node_id": "759-2",
+   "file": "077-77_设置_·_企业管理_·_策略与审计.png",
+   "sha256": "6ac3b7146513180ad9a35b6aa76e4fe5d76313792af033cff1ea99047b5c5465"
+  },
+  {
+   "screen_id": "S078",
+   "seq": 78,
+   "node_id": "760-2",
+   "file": "078-78_办理离职.png",
+   "sha256": "aed4249a99b3aba9f97d802bc3764b78e84e39b1a2f6eaebc44d6db7c2c2e80d"
+  },
+  {
+   "screen_id": "S079",
+   "seq": 79,
+   "node_id": "662-2",
+   "file": "079-79_设置_·_帮助与诊断.png",
+   "sha256": "524d1ed165b7bef044f0a308f0a182f33b9fc50ccc3bfbb7c890b832f1dcaa76"
+  },
+  {
+   "screen_id": "S080",
+   "seq": 80,
+   "node_id": "731-2",
+   "file": "080-80_主题风格矩阵.png",
+   "sha256": "8e413c22df228531366e6b233deab1a752480d44cb60a05119b6eb8f1d2cfa11"
+  },
+  {
+   "screen_id": "S081",
+   "seq": 81,
+   "node_id": "732-2",
+   "file": "081-81_产品图标_×_主题风格.png",
+   "sha256": "40f29a4260db9628704d41d3a645eaceba7d44489472478bcd1ad04f7f78e4a5"
+  },
+  {
+   "screen_id": "S082",
+   "seq": 82,
+   "node_id": "665-2",
+   "file": "082-82_确认弹窗与撤销提示条.png",
+   "sha256": "582ec0a270195c951f7e87a5c0c458f7445b108e1d3d1f36dbb4699618978e21"
+  },
+  {
+   "screen_id": "S083",
+   "seq": 83,
+   "node_id": "667-2",
+   "file": "083-83_四类异常态.png",
+   "sha256": "97ea5ac1073c49defbaaa9dc6ffa878f646c61cf6dde7d454c9da403fb5fec6e"
+  },
+  {
+   "screen_id": "S084",
+   "seq": 84,
+   "node_id": "692-2",
+   "file": "084-84_新锐_·_电光_·_新建任务.png",
+   "sha256": "c0f36f927c938862ee218af2336e151261db7c2aa428c9eb3e3d4006fb82a3ca"
+  },
+  {
+   "screen_id": "S085",
+   "seq": 85,
+   "node_id": "693-2",
+   "file": "085-85_新锐_·_电光_·_工作区.png",
+   "sha256": "dd5b0d67e038adfccb9382b7ba22e352a36ce01f3ac26db51d500992b7d4a7a8"
+  },
+  {
+   "screen_id": "S086",
+   "seq": 86,
+   "node_id": "694-2",
+   "file": "086-86_新锐_·_电光_·_任务详情.png",
+   "sha256": "746f9721d8f912e0b61384123d7a8fb1b048ed8c2d40b22c928f2cb2d19a3121"
+  },
+  {
+   "screen_id": "S087",
+   "seq": 87,
+   "node_id": "695-2",
+   "file": "087-87_时尚_·_编辑_·_新建任务.png",
+   "sha256": "a9ae83ee1b148635ef93f0e75abfd5e3b25c80016fead822f271508642706cde"
+  },
+  {
+   "screen_id": "S088",
+   "seq": 88,
+   "node_id": "696-2",
+   "file": "088-88_时尚_·_编辑_·_工作区.png",
+   "sha256": "3a04771a3b7e1df04fe3354d25bf97f1d3056e289c7a7a1273123d7a6d3b703b"
+  },
+  {
+   "screen_id": "S089",
+   "seq": 89,
+   "node_id": "697-2",
+   "file": "089-89_时尚_·_编辑_·_任务详情.png",
+   "sha256": "c4b1d249d482d3efbc33a3ba2b68ecd233e1b12a4fb716c2464630f592fe1083"
+  },
+  {
+   "screen_id": "S090",
+   "seq": 90,
+   "node_id": "698-2",
+   "file": "090-90_舒适_·_易读_·_新建任务.png",
+   "sha256": "f336b485ad49648b1890e8bf9b07cfe38b8e533e12938ee1609d198a1b98fda3"
+  },
+  {
+   "screen_id": "S091",
+   "seq": 91,
+   "node_id": "699-2",
+   "file": "091-91_舒适_·_易读_·_工作区.png",
+   "sha256": "bc8c83aaba511aa0a7f5442fbc3765495305e8b42ec986e4d954effcc739cb8b"
+  },
+  {
+   "screen_id": "S092",
+   "seq": 92,
+   "node_id": "700-2",
+   "file": "092-92_舒适_·_易读_·_任务详情.png",
+   "sha256": "537f962ecaebeccda82c5b65050c22debc2d9a63b82566af805d07d4cfc0e66d"
+  },
+  {
+   "screen_id": "S093",
+   "seq": 93,
+   "node_id": "701-2",
+   "file": "093-93_极简_·_专注_·_新建任务.png",
+   "sha256": "e4fbb301138e18a718fe63206fcaaaeb6f32f0e4ed08278b1dbbf7a1fb32351b"
+  },
+  {
+   "screen_id": "S094",
+   "seq": 94,
+   "node_id": "702-2",
+   "file": "094-94_极简_·_专注_·_工作区.png",
+   "sha256": "545b34b4fa745c3ca29c2749f6c55e129a080cc02cce8928ade7317dca5d9a0a"
+  },
+  {
+   "screen_id": "S095",
+   "seq": 95,
+   "node_id": "703-2",
+   "file": "095-95_极简_·_专注_·_任务详情.png",
+   "sha256": "0ef56c1aeec2d8464e4ea06073c70bb32b6f3dcfc89a2846109bd26cf687f64e"
+  },
+  {
+   "screen_id": "S096",
+   "seq": 96,
+   "node_id": "704-2",
+   "file": "096-96_深色模式_·_新建任务.png",
+   "sha256": "805262eb278e2c0d92cc9d32b5a35366dfb7e1c5c94054b50bc7c07ba801e983"
+  },
+  {
+   "screen_id": "S097",
+   "seq": 97,
+   "node_id": "705-2",
+   "file": "097-97_深色模式_·_工作区.png",
+   "sha256": "54a3932b646be2fe2cd3d116b5204d4df99a93cd5bcfaacbbea3300a75fd3850"
+  },
+  {
+   "screen_id": "S098",
+   "seq": 98,
+   "node_id": "706-2",
+   "file": "098-98_深色模式_·_任务详情.png",
+   "sha256": "bfd11686b9e87e41546b7a489e4b5c8c7c538697afaba731c5dc74632fb3a1bd"
+  },
+  {
+   "screen_id": "S099",
+   "seq": 99,
+   "node_id": "707-2",
+   "file": "099-99_窄窗口_1024_·_新建任务.png",
+   "sha256": "b7f1ea44b42929135210fd3f9168dc89d9ed990cfbdd0e18b8622df8961b3e3d"
+  },
+  {
+   "screen_id": "S100",
+   "seq": 100,
+   "node_id": "708-2",
+   "file": "100-100_窄窗口_1024_·_工作区.png",
+   "sha256": "16d9c760635bdaffe7b6c89134a5372e10091c7902c9ef5378b21b1feddf8aee"
+  },
+  {
+   "screen_id": "S101",
+   "seq": 101,
+   "node_id": "709-2",
+   "file": "101-101_窄窗口_1024_·_任务详情.png",
+   "sha256": "65c0655d679b8d275716faf76afe190ba37fa0846421bc3df9abe2810a2333da"
+  },
+  {
+   "screen_id": "S102",
+   "seq": 102,
+   "node_id": "710-2",
+   "file": "102-102_窄窗口_800_·_新建任务.png",
+   "sha256": "a86c8cdcd46ba47e1677e5f0b8dc9f250e6ad489c213a3523d090d8eb2d92e32"
+  },
+  {
+   "screen_id": "S103",
+   "seq": 103,
+   "node_id": "711-2",
+   "file": "103-103_窄窗口_800_·_工作区.png",
+   "sha256": "1f22f34824c41a9d70b50e5249fa230d5f69ebaed7013868851428bc32608853"
+  },
+  {
+   "screen_id": "S104",
+   "seq": 104,
+   "node_id": "712-2",
+   "file": "104-104_窄窗口_800_·_任务详情.png",
+   "sha256": "ec0befa0529abb285a041de38e778dd374256a1cb22512fcfd8dc7d8676dcd75"
+  }
+ ]
+}

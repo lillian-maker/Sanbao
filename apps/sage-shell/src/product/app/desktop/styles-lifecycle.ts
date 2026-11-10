@@ -3,7 +3,7 @@
  *  (ADR-0429 D68/D69), the same reason `styles-overhaul.ts` exists — adding here rather than there
  *  keeps this batch's rules identifiable as one unit. */
 export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
-.sage-desktop .sidebar-badge { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--sage-overlay); color: var(--sage-muted); font-size: 11px; font-weight: 600; text-align: center; }
+.sage-desktop .sidebar-badge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--sage-bubble); color: var(--sage-brand); font-size: 11px; font-weight: 600; text-align: center; line-height: 18px; }
 .sage-desktop .partition-page { width: min(1360px, calc(100% - 56px)); margin: 0 auto 28px; padding: 28px 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
 .sage-desktop .partition-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .partition-header h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; display: flex; align-items: baseline; gap: 10px; }
@@ -49,8 +49,8 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
   .sage-desktop .product-sidebar .sidebar-row svg { margin: 0 auto; }
   .sage-desktop .product-sidebar .sidebar-badge { display: none; }
   .sage-desktop .product-sidebar .sg-brand-row { display: none; }
-  /* Frame 102: ⌘\ widens the icon rail back to the full 227px without leaving the page. */
-  .sage-desktop .product-sidebar.mobile-expanded { width: 227px; box-shadow: var(--sage-shadow); }
+  /* Frame 102: ⌘\ widens the icon rail back to the full 256px without leaving the page. */
+  .sage-desktop .product-sidebar.mobile-expanded { width: 256px; box-shadow: var(--sage-shadow); }
   .sage-desktop .product-sidebar.mobile-expanded .sidebar-row { justify-content: flex-start; font-size: 14px; gap: 12px; }
   .sage-desktop .product-sidebar.mobile-expanded .sidebar-row svg { margin: 0; }
   .sage-desktop .product-sidebar.mobile-expanded .sidebar-badge { display: inline; }
@@ -110,20 +110,20 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .suggestion-copy small { font-size: 11px; line-height: 14px; color: var(--sage-muted); }
 .sage-desktop .welcome-content.sg-home .sg-avatar--48 { width: 32px; height: 32px; }
 
-/* Sidebar: compact row height so all nav items + 工作区 fit inside the 808px window without clipping. */
-.sage-desktop .product-sidebar .sidebar-top { height: 38px; padding: 8px 14px; }
-.sage-desktop .product-sidebar .sg-brand-row { padding: 2px 10px 8px; position: sticky; top: 0; z-index: 2; background: var(--sage-sidebar); }
-.sage-desktop .product-sidebar .sidebar-row { min-height: 32px; padding: 4px 10px; font-size: 13px; margin-bottom: 1px; border-radius: 8px; }
+/* Sidebar: Figma final (S003/S027) — 256px rail, 34px nav rows r6, 36px 新任务 card r10. */
+.sage-desktop .product-sidebar .sidebar-top { height: 42px; padding: 14px 12px 0; }
+.sage-desktop .product-sidebar .sg-brand-row { padding: 18px 8px 16px; position: sticky; top: 0; z-index: 2; background: var(--sage-sidebar); }
+.sage-desktop .product-sidebar .sidebar-row { min-height: 34px; padding: 0 10px; gap: 10px; font-size: 14px; font-weight: 400; color: var(--sage-muted); margin-bottom: 2px; border-radius: 6px; }
+.sage-desktop .product-sidebar .sidebar-row.new-task { background: var(--sage-surface); border: 1px solid var(--sage-border); min-height: 36px; border-radius: 10px; font-weight: 500; color: var(--sage-ink); margin-bottom: 10px; }
+.sage-desktop .product-sidebar .workspace-row { min-height: 30px; padding: 0 10px; gap: 8px; font-size: 13px; font-weight: 500; color: var(--sage-ink); }
 .sage-desktop .product-sidebar .sidebar-divider { margin: 6px 2px; }
-.sage-desktop .product-sidebar .sidebar-label { margin: 6px 4px 2px 10px; }
-.sage-desktop .product-sidebar .sidebar-bottom { padding-top: 6px; position: sticky; bottom: 0; z-index: 2; background: var(--sage-sidebar); }
-.sage-desktop .product-sidebar .account-row { min-height: 36px; padding: 4px 8px; }
-.sage-desktop .sidebar-kbd { margin-left: auto; padding: 1px 6px; border: 1px solid var(--sage-border-tertiary); border-radius: 5px; background: var(--sage-surface); color: var(--sage-faint); font-family: inherit; font-size: 11px; line-height: 16px; }
-/* 新任务 is a primary action, not a permanently highlighted row: it takes the active surface
-   only while the page is actually 新任务. Hover stays explicit because the rule above outranks
-   the shared .sidebar-row:hover. */
-.sage-desktop .sidebar-row.new-task:not(.active) { background: transparent; font-weight: 400; }
-.sage-desktop .sidebar-row.new-task:not(.active):hover { background: var(--sage-bubble); }
+.sage-desktop .product-sidebar .sidebar-label { margin: 10px 4px 2px 12px; font-weight: 500; letter-spacing: 0.02em; color: var(--sage-muted); }
+.sage-desktop .product-sidebar .sidebar-bottom { padding-top: 10px; position: sticky; bottom: 0; z-index: 2; background: var(--sage-sidebar); }
+.sage-desktop .product-sidebar .account-row { min-height: 44px; padding: 0 8px; }
+.sage-desktop .sidebar-kbd { margin-left: auto; padding: 0; border: 0; background: none; color: var(--sage-faint); font-family: inherit; font-size: 11px; font-weight: 400; letter-spacing: 0.02em; line-height: 16px; }
+/* 新任务 is a primary action card, not a permanently highlighted row: it keeps the surface card
+   in every state. Hover stays explicit because the shared .sidebar-row:hover is lighter. */
+.sage-desktop .sidebar-row.new-task:hover { background: var(--sage-bubble); }
 
 /* Frame 13: two equal tabs. The artifacts count rides a pseudo-element so the tab's text
    stays exactly 产出 for the pinned rail contract. */

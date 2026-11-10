@@ -6,10 +6,11 @@ import { fileURLToPath } from 'node:url'
 
 import { build } from 'esbuild'
 import { assertExpertProjectionCurrent } from '../../../scripts/experts/renderer-assets.mjs'
+import { assertFontContractCurrent, loadFontRendererAssets } from '../../../scripts/fonts/font-assets.mjs'
 
 const shellRoot = fileURLToPath(new URL('..', import.meta.url))
 
-async function bundleRenderer(entry, output, exportName, assets) {
+async function bundleRenderer(entry, output, exportName, assets, fontAssets) {
   const outFile = join(shellRoot, output)
   const result = await build({
     entryPoints: [join(shellRoot, entry)],
@@ -34,6 +35,7 @@ async function bundleRenderer(entry, output, exportName, assets) {
 
   const payload = `export const ${exportName} = ${JSON.stringify(js)}\n`
     + (assets === undefined ? '' : `export const SAGE_EXPERT_AVATARS = Object.freeze(${JSON.stringify(assets)})\n`)
+    + (fontAssets === undefined ? '' : `export const SAGE_FONT_FILES = Object.freeze(${JSON.stringify(fontAssets)})\n`)
   mkdirSync(dirname(outFile), { recursive: true })
   // Parallel window probes build the same output; each needs its own atomic write.
   const tmpFile = `${outFile}.${process.pid}.${Date.now().toString(36)}.tmp`
@@ -52,11 +54,13 @@ function seedDesktopBundlePlaceholder() {
   if (existsSync(outFile)) return
   mkdirSync(dirname(outFile), { recursive: true })
   const tmpFile = `${outFile}.${process.pid}.${Date.now().toString(36)}.tmp`
-  writeFileSync(tmpFile, "export const SAGE_DESKTOP_BUNDLE = ''\nexport const SAGE_EXPERT_AVATARS = Object.freeze({})\n")
+  writeFileSync(tmpFile, "export const SAGE_DESKTOP_BUNDLE = ''\nexport const SAGE_EXPERT_AVATARS = Object.freeze({})\nexport const SAGE_FONT_FILES = Object.freeze({})\n")
   renameSync(tmpFile, outFile)
   process.stdout.write(`build-renderer: seeded placeholder ${outFile}\n`)
 }
 
 seedDesktopBundlePlaceholder()
 const { avatarAssets } = assertExpertProjectionCurrent()
-await bundleRenderer('src/product/app/desktop/main.tsx', 'lib/main/desktop-bundle.js', 'SAGE_DESKTOP_BUNDLE', avatarAssets)
+assertFontContractCurrent()
+const { fontAssets } = loadFontRendererAssets()
+await bundleRenderer('src/product/app/desktop/main.tsx', 'lib/main/desktop-bundle.js', 'SAGE_DESKTOP_BUNDLE', avatarAssets, fontAssets)

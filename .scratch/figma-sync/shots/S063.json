@@ -1,0 +1,97 @@
+{
+ "url": "dsh-app://app/index.html",
+ "title": "Sage",
+ "text": "新任务\n⌘N\n搜索\n⌘K\n专家\n知识中心\n扩展\n收件\n成果\n自动化\n进行中\n工作区\n全部任务\n用量\nS\n账号与设置\n未登录\n用量与账单\n\n套餐额度与资源包的读数来自本机运行服务；账单明细尚未接通。\n\n返回任务输入\n本期额度\n\n用量尚未读取。\n\n本回合 Token 消耗\n\n本回合消耗尚未读取。\n\n额度告警阈值\n套餐额度告警阈值\n未设置\n资源包告警阈值\n未设置\n\n清空该字段表示暂不告警，与把它设为 0 不是同一件事。\n\n还没有设置告警线，因此不会提示。\n\n账单与发票\n\n账单列表、账单详情与发票申请尚未接通：本机没有账单服务端点，不显示任何占位金额。\n\n本期消耗明细\n时间\t类型\t用量\t来源\n消耗明细尚未接通：本机没有账单服务端点，不显示任何金额。",
+ "landmark": {
+  "body": {
+   "bg": "rgb(255, 255, 255)",
+   "color": "rgb(22, 40, 60)",
+   "radius": "0px",
+   "font": "Manrope, \"Noto Sans SC\", -apple-system, \"system-ui\", \"PingFang SC\", \"Microsoft YaHei\", \"Segoe UI\", sans-serif",
+   "size": "16px",
+   "weight": "400"
+  },
+  "sidebar": {
+   "bg": "rgb(246, 248, 252)",
+   "color": "rgb(22, 40, 60)",
+   "radius": "0px",
+   "font": "Manrope, \"Noto Sans SC\", -apple-system, \"system-ui\", \"PingFang SC\", \"Microsoft YaHei\", \"Segoe UI\", sans-serif",
+   "size": "14px",
+   "weight": "400"
+  },
+  "main": {
+   "bg": "rgb(255, 255, 255)",
+   "color": "rgb(22, 40, 60)",
+   "radius": "0px",
+   "font": "Manrope, \"Noto Sans SC\", -apple-system, \"system-ui\", \"PingFang SC\", \"Microsoft YaHei\", \"Segoe UI\", sans-serif",
+   "size": "14px",
+   "weight": "400"
+  },
+  "card": {
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(22, 40, 60)",
+   "radius": "0px",
+   "font": "Manrope, \"Noto Sans SC\", -apple-system, \"system-ui\", \"PingFang SC\", \"Microsoft YaHei\", \"Segoe UI\", sans-serif",
+   "size": "14px",
+   "weight": "400"
+  },
+  "button": {
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(82, 101, 120)",
+   "radius": "6px",
+   "font": "Manrope, \"Noto Sans SC\", -apple-system, \"system-ui\", \"PingFang SC\", \"Microsoft YaHei\", \"Segoe UI\", sans-serif",
+   "size": "14px",
+   "weight": "400"
+  },
+  "input": null
+ },
+ "buttons": [
+  "收起侧栏",
+  "新任务",
+  "搜索",
+  "专家",
+  "知识中心",
+  "扩展",
+  "收件",
+  "成果",
+  "自动化",
+  "进行中",
+  "工作区",
+  "全部任务",
+  "用量",
+  "账号与设置",
+  "通知中心",
+  "返回任务输入"
+ ],
+ "styleSet": [
+  "rgb(22, 40, 60)|rgba(0, 0, 0, 0)|Manrope|16px|400|0px",
+  "rgb(22, 40, 60)|rgb(255, 255, 255)|Manrope|14px|400|0px",
+  "rgb(22, 40, 60)|rgb(246, 248, 252)|Manrope|14px|400|0px",
+  "rgb(22, 40, 60)|rgba(0, 0, 0, 0)|Manrope|14px|400|0px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|14px|400|6px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|14px|400|0px",
+  "rgb(57, 99, 151)|rgba(0, 0, 0, 0)|Manrope|14px|400|0px",
+  "rgb(115, 150, 188)|rgba(0, 0, 0, 0)|Manrope|14px|400|0px",
+  "rgb(20, 36, 58)|rgba(0, 0, 0, 0)|Manrope|14px|400|0px",
+  "rgb(22, 40, 60)|rgb(255, 255, 255)|Manrope|14px|500|10px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|14px|500|0px",
+  "rgb(99, 117, 138)|rgba(0, 0, 0, 0)|Manrope|11px|400|0px",
+  "rgb(22, 40, 60)|rgb(220, 229, 238)|Manrope|14px|400|0px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|12px|500|0px",
+  "rgb(99, 117, 138)|rgba(0, 0, 0, 0)|Manrope|12px|500|6px",
+  "rgb(22, 40, 60)|rgba(0, 0, 0, 0)|Manrope|14px|400|10px",
+  "rgb(82, 101, 120)|rgb(237, 242, 248)|Manrope|12px|600|50%",
+  "rgb(22, 40, 60)|rgba(0, 0, 0, 0)|Manrope|14px|500|0px",
+  "rgb(99, 117, 138)|rgba(0, 0, 0, 0)|Manrope|12px|400|0px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|14px|400|9px",
+  "rgb(22, 40, 60)|rgba(0, 0, 0, 0)|Manrope|28px|600|0px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|13px|400|0px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|13px|500|8px",
+  "rgb(22, 40, 60)|rgb(255, 255, 255)|Manrope|14px|400|12px",
+  "rgb(22, 40, 60)|rgba(0, 0, 0, 0)|Manrope|16px|600|0px",
+  "rgb(22, 40, 60)|rgb(255, 255, 255)|Manrope|14px|400|8px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|12px|400|0px",
+  "rgb(99, 117, 138)|rgba(0, 0, 0, 0)|Manrope|15px|500|0px",
+  "rgb(22, 40, 60)|rgba(0, 0, 0, 0)|Manrope|14px|700|0px"
+ ]
+}

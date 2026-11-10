@@ -1,0 +1,16 @@
+extra_id,kind,name,code_location,figma_absence,decision,note
+X-001,page,协作,collaboration-page.tsx + Page 联合,Figma 20 节无协作屏；ADR-0438/计划：并入全部任务筛选,保留,B5-4 mount 未完成，保留待裁决；2026-11-10 用户裁决：不需要特殊处理，全部保留
+X-002,settings-pane,voice 语音,settings-voice-and-shortcuts.tsx,Figma 设置 13 屏无语音页,保留,2026-11-10 用户裁决：不需要特殊处理，全部保留
+X-003,settings-pane,task-monitor 任务监控,settings-observed.ts,Figma 无对应屏,保留,2026-11-10 用户裁决：不需要特殊处理，全部保留
+X-004,settings-pane,workspace-index 工作区索引,settings-view.tsx,Figma 无对应屏,保留,2026-11-10 用户裁决：不需要特殊处理，全部保留
+X-005,settings-pane,connections 连接,settings-view.tsx,Figma 无对应屏（扩展详情与连接 S046 部分覆盖）,保留,2026-11-10 用户裁决：不需要特殊处理，全部保留
+X-006,settings-pane,archived-tasks 已归档,settings-view.tsx,Figma 无对应屏,保留,2026-11-10 用户裁决：不需要特殊处理，全部保留
+X-007,settings-pane,audit-ledger 审计与账本,ledger-pane.tsx,Figma 无对应屏,保留,2026-11-10 用户裁决：不需要特殊处理，全部保留
+X-008,settings-pane,general 常规,settings-view.tsx,Figma 无对应屏,保留,2026-11-10 用户裁决：不需要特殊处理，全部保留
+X-009,page,mobile 移动端,mobile-page.tsx,Figma 无移动端屏（仅设置内提及手机 App）,保留,2026-11-10 用户裁决：不需要特殊处理，全部保留
+X-010,component,siteTemplates 站点模板,desktop-composer + site-templates,Figma 新建任务屏未见站点模板入口,保留,ADR-0448 已删站点/运行模式壳层词，模板能力是否保留待裁决；2026-11-10 用户裁决：不需要特殊处理，全部保留
+X-011,interface,collaboration 写接口 /.sage/collaboration,appservice route-skeleton,Figma 无协作屏,保留,随 X-001；2026-11-10 用户裁决：不需要特殊处理，全部保留
+X-012,interface,matter-groups /.sage/matter-groups,appservice route-skeleton,Figma 无任务分组屏,保留,2026-11-10 用户裁决：不需要特殊处理，全部保留
+X-013,interface,edit-drafts /.sage/edit-drafts/*,appservice route-skeleton,Figma 编辑消息屏 S011 覆盖会话内编辑，文件级 edit-draft 未见,保留,2026-11-10 用户裁决：不需要特殊处理，全部保留
+X-014,interface,side-chats /.sage/side-chats,appservice route-skeleton,Figma S009 侧聊屏覆盖,保留,有对应屏
+X-015,component,diagnostics-export-section,diagnostics-export-section.tsx,Figma 帮助与诊断 S079 覆盖,保留,

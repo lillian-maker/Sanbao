@@ -1,0 +1,921 @@
+data_id,screen_id,node_id,parent_chain,sample_text,matched_pattern,list_structure_id,candidate_entity,candidate_field,mapping_status
+DAT-001,S001,663-45,Main Content>Container>Container>lillian@example.com,lillian@example.com,contact,,Account/AuthStatus,email 系,待映射-候选
+DAT-002,S003,630-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-003,S003,630-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-004,S003,630-217,Main Content>Container>Container:margin>今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-005,S003,630-312,Container>Container>Container>归纳竞品近 3 个月的差评,归纳竞品近 3 个月的差评,count,LS-015,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-006,S003,630-325,Container:margin>Container>Container>进行中 · 6,进行中 · 6,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-007,S004,713-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-008,S004,713-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-009,S004,713-259,Container>Container>Text>09:41,09:41,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-010,S004,713-271,Container>Container>Text>复杂任务 · 预计 5 位专家 · 约 25 分钟,复杂任务 · 预计 5 位专家 · 约 25 分钟,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-011,S004,713-276,Container>Container>Container>1 · 先确认 2 个问题,1 · 先确认 2 个问题,count,LS-021,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-012,S004,713-315,Definition List>Definition Description>Underlined Text>Amazon.de 小家电类目前 20 名竞品、价格带、EPR / WEEE 合规,Amazon.de 小家电类目前 20 名竞品、价格带、EPR / WEEE 合规,count,LS-025,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-013,S004,713-325,Definition List>Definition Description>Underlined Text>竞品数据只用近 90 天；对外沟通只出草稿（工作区规则 v3）,竞品数据只用近 90 天；对外沟通只出草稿（工作区规则 v3）,status,LS-025,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-014,S004,713-333,Container>Container>Container>覆盖前 20 名竞品与价格带,覆盖前 20 名竞品与价格带,count,LS-026,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-015,S004,713-382,Container>Container>Container>执行计划 · 8 步 · 5 位专家（展开查看与调整）,执行计划 · 8 步 · 5 位专家（展开查看与调整）,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-016,S004,713-512,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-017,S004,713-520,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-018,S005,633-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-019,S005,633-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-020,S005,633-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-021,S005,633-280,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-022,S005,633-282,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-023,S005,633-288,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-035,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-024,S005,633-306,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-025,S005,633-326,Container:margin>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-026,S005,633-336,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-037,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-027,S005,633-476,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-028,S005,633-484,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-029,S006,680-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-030,S006,680-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-031,S006,680-214,Main Content>Container>Text>进行中,进行中,status,,,,排除-静态文案
+DAT-032,S006,680-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-033,S006,680-269,Container>Container>Text>09:41,09:41,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-034,S006,680-271,Container>Container>Container>计划已开始。研究阶段由 3 位专家并行进行，我会在全部完成后汇总。,计划已开始。研究阶段由 3 位专家并行进行，我会在全部完成后汇总。,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-035,S006,680-276,Container>Text:margin>Text>调用了 6 个工具 · 阅读了 24 份资料 · 生成了 2 个成果,调用了 6 个工具 · 阅读了 24 份资料 · 生成了 2 个成果,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-036,S006,680-282,Container:margin>Container>Container>正在等待 3 位专家 · 1 个在后台,正在等待 3 位专家 · 1 个在后台,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-037,S006,680-300,Container>Container>Text>竞品格局分析 · 正在读取 竞品清单.xlsx 第 3 个工作表,竞品格局分析 · 正在读取 竞品清单.xlsx 第 3 个工作表,count,LS-047,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-038,S006,680-465,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-039,S006,680-473,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-040,S007,681-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-041,S007,681-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-042,S007,681-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-043,S007,681-269,Container>Container>Text>市场竞争与机会研究 · 10:52,市场竞争与机会研究 · 10:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-044,S007,681-275,Container>Text>Bold Text>生成 2 个成果,生成 2 个成果,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-045,S007,681-277,Container>Container>Text>，查阅 5 份资料 · 8 分 15 秒,，查阅 5 份资料 · 8 分 15 秒,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-046,S007,681-281,Container>Container>Container>德国站竞品格局报告已完成：建议进入，但需先完成 WEEE 注册（4–6 周）。报告共 7 个部分，三,德国站竞品格局报告已完成：建议进入，但需先完成 WEEE 注册（4–6 周）。报告共 7 个部分，三个最容易卡上线的门槛已单独列出，数字已由清账复核。,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-047,S007,681-300,Container>Container>Text>查看前 50 名竞品的月销量,查看前 50 名竞品的月销量,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-048,S007,681-426,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-049,S007,681-434,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-050,S008,714-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-051,S008,714-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-052,S008,714-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-053,S008,714-269,Container>Container>Text>10:52,10:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-054,S008,714-285,Container>Container>Container>覆盖前 20 名竞品，含价格带与差评集中点,覆盖前 20 名竞品，含价格带与差评集中点,count,LS-067,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-055,S008,714-306,Container>Container>Container>给出“进入 / 暂缓”结论及 3 条依据,给出“进入 / 暂缓”结论及 3 条依据,count,LS-067,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-056,S008,714-445,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-057,S008,714-453,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-058,S009,653-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-059,S009,653-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-060,S009,653-238,Container>Container>Text>09:52,09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-061,S009,653-245,Container>Container>Text>侧聊 3 条 · 安界,侧聊 3 条 · 安界,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-062,S009,653-254,Container>Container>Text>协作 · 10:05,协作 · 10:05,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-063,S009,653-305,Sidebar>Container:margin>Container>针对：“上架前必须取得 WEEE 注册号并完成 EPR 登记…”（望野 09:52）,针对：“上架前必须取得 WEEE 注册号并完成 EPR 登记…”（望野 09:52）,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-064,S009,653-314,Container>Container>Text>10:01,10:01,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-065,S009,653-325,Container>Container>Text>10:02,10:02,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-066,S009,653-327,Container>Container>Container>通常 3–5 个工作日。WEEE 注册号需要 4–6 周，是关键路径，建议本周提交。,通常 3–5 个工作日。WEEE 注册号需要 4–6 周，是关键路径，建议本周提交。,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-067,S009,653-336,Container>Container>Text>10:04,10:04,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-068,S010,671-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-069,S010,671-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-070,S010,671-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-071,S010,671-280,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-072,S010,671-282,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-073,S010,671-288,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-082,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-074,S010,671-306,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-075,S010,671-369,Container:margin>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-076,S010,671-379,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-086,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-077,S010,671-519,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-078,S010,671-527,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-079,S011,684-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-080,S011,684-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-081,S011,684-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-082,S011,684-303,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-083,S011,684-305,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-084,S011,684-312,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-095,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-085,S011,684-330,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-086,S011,684-460,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-087,S011,684-468,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-088,S012,672-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-089,S012,672-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-090,S012,672-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-091,S012,672-280,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-092,S012,672-282,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-093,S012,672-288,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-105,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-094,S012,672-306,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-095,S012,672-326,Container:margin>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-096,S012,672-336,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-107,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-097,S012,672-508,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-098,S012,672-516,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-099,S013,683-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-100,S013,683-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-101,S013,683-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-102,S013,683-280,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-103,S013,683-282,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-104,S013,683-288,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-116,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-105,S013,683-306,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-106,S013,683-326,Container:margin>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-107,S013,683-336,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-118,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-108,S013,683-435,Container>Sidebar>Container:margin>一、结论 建议进入德国站，首批备货 800 台，以 6 周销量验证后再补货。 二、价格带 主力价格带,"一、结论
+建议进入德国站，首批备货 800 台，以 6 周销量验证后再补货。
+
+二、价格带
+主力价格带为 €39–69，其中 €49–59 区间竞争最弱。",currency,,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-109,S013,683-460,Sidebar>Container>Container>最多同时打开 6 个标签,最多同时打开 6 个标签,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-110,S014,761-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-111,S014,761-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-112,S014,761-214,Main Content>Container>Text>已暂停,已暂停,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-113,S014,761-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-114,S014,761-280,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-115,S014,761-282,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-116,S014,761-288,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-127,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-117,S014,761-306,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-118,S014,761-323,Container:margin>Container>Container>本月额度已用完，任务已暂停,本月额度已用完，任务已暂停,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-119,S014,761-326,"Container:margin>Container>Container>11月28日 · 你在“运营部”的个人份额 3,000 Credits 与可用的部门调剂均已用完。已","11月28日 · 你在“运营部”的个人份额 3,000 Credits 与可用的部门调剂均已用完。已完成的 3 步结果已保存；管理员调高额度后，点击“继续”从第 4 步接着做。",status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-120,S014,761-457,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-121,S014,761-465,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-122,S015,715-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-123,S015,715-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,MatterListItem,count/total/unread 系,待映射-候选
+DAT-124,S015,715-216,Container>Container>Heading 1>进行中,进行中,status,,,,排除-静态文案
+DAT-125,S015,715-271,Container:align>Container>Text>进行中 2/5,进行中 2/5,status,LS-140,MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-126,S015,715-292,Container:align>Container>Text>进行中 4/5,进行中 4/5,status,LS-140,MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-127,S015,715-338,Container:align>Container>Text>进行中 3/5,进行中 3/5,status,LS-140,MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-128,S015,715-359,Container:align>Container>Text>进行中 1/6,进行中 1/6,status,LS-140,MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-129,S016,631-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-130,S016,631-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-131,S016,631-246,Container:margin>Container>Container>整理 Amazon.de 前 20 名竞品的价格带和差评主题,整理 Amazon.de 前 20 名竞品的价格带和差评主题,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-132,S016,631-284,Container:margin>Container>Text>进行中,进行中,status,LS-149,,,排除-静态文案
+DAT-133,S016,631-288,Container:margin>Container>Text>已完成,已完成,status,LS-149,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-134,S016,631-308,Container>Container>Text>待你确认 · 1 个审批,待你确认 · 1 个审批,count,LS-150,Workspace,count/total/unread 系,待映射-候选
+DAT-135,S016,631-310,Container>Container>Container>10 分钟前,10 分钟前,datetime,LS-150,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-136,S016,631-322,Container>Container>Container>主责 安界 · 产品合规与隐私 · 协作 2 位,主责 安界 · 产品合规与隐私 · 协作 2 位,count,LS-150,Workspace,count/total/unread 系,待映射-候选
+DAT-137,S016,631-325,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-150,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-138,S016,631-327,Container>Container>Container>32 分钟前,32 分钟前,datetime,LS-150,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-139,S016,631-342,Container>Container>Container>1 小时前,1 小时前,datetime,LS-150,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-140,S016,631-357,Container>Container>Container>昨天,昨天,datetime,LS-150,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-141,S016,631-371,Container>Container>Text>已完成,已完成,status,LS-150,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-142,S016,631-386,Container>Container>Text>草稿,草稿,status,LS-150,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-143,S016,631-435,Sidebar>Container>Container>查看全部 12 项,查看全部 12 项,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-144,S016,631-445,Container>Container>Small>上次更新 今天 09:42,上次更新 今天 09:42,datetime,,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-145,S017,669-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-146,S017,669-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-147,S017,669-220,Container>Container>Container>企业工作区 · 3 位成员,企业工作区 · 3 位成员,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-148,S017,669-256,Container>Container>Text>价格建议不得低于 €39；低于成本价 +15% 的方案需标出风险并经我确认。,价格建议不得低于 €39；低于成本价 +15% 的方案需标出风险并经我确认。,currency,LS-159,Workspace,amount/credits/price 系,待映射-候选
+DAT-149,S017,669-289,Container>Container>Text>不主动联系达人或供应商；对外沟通只出草稿。,不主动联系达人或供应商；对外沟通只出草稿。,status,LS-159,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-150,S017,669-312,Container>Container>Text>添加一条规则（200 字以内，最多 30 条）,添加一条规则（200 字以内，最多 30 条）,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-151,S017,669-329,Sidebar>Container>Container>Lillian Li · 今天 10:02 价格下限 €35 → €39,"Lillian Li · 今天 10:02
+价格下限 €35 → €39",currency,LS-161,Workspace,amount/credits/price 系,待映射-候选
+DAT-152,S017,669-340,Sidebar>Container>Container>Lillian Li · 11月1日 创建 4 条规则,"Lillian Li · 11月1日
+创建 4 条规则",count,LS-161,Workspace,count/total/unread 系,待映射-候选
+DAT-153,S018,722-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-154,S018,722-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-155,S018,722-223,Container>Container>Container>4 位成员 · 按角色共享任务与资料,4 位成员 · 按角色共享任务与资料,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-156,S018,722-274,Table:margin>Table>Table Cell>chen@sage.demo,chen@sage.demo,contact,LS-170,Workspace,email 系,待映射-候选
+DAT-157,S018,722-283,Table:margin>Table>Table Cell>昨天,昨天,datetime,LS-169,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-158,S018,722-290,Table:margin>Table>Table Cell>mark@sage.demo,mark@sage.demo,contact,LS-170,Workspace,email 系,待映射-候选
+DAT-159,S018,722-306,Table:margin>Table>Table Cell>anna@partner.de,anna@partner.de,contact,LS-170,Workspace,email 系,待映射-候选
+DAT-160,S019,723-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-161,S019,723-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-162,S019,723-246,Container:margin>Container>Container>整理 Amazon.de 前 20 名竞品的价格带和差评主题,整理 Amazon.de 前 20 名竞品的价格带和差评主题,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-163,S019,723-284,Container:margin>Container>Text>进行中,进行中,status,LS-180,,,排除-静态文案
+DAT-164,S019,723-288,Container:margin>Container>Text>已完成,已完成,status,LS-180,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-165,S019,723-308,Container>Container>Text>待你确认 · 1 个审批,待你确认 · 1 个审批,count,LS-181,Workspace,count/total/unread 系,待映射-候选
+DAT-166,S019,723-310,Container>Container>Container>10 分钟前,10 分钟前,datetime,LS-181,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-167,S019,723-322,Container>Container>Container>主责 安界 · 产品合规与隐私 · 协作 2 位,主责 安界 · 产品合规与隐私 · 协作 2 位,count,LS-181,Workspace,count/total/unread 系,待映射-候选
+DAT-168,S019,723-325,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-181,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-169,S019,723-327,Container>Container>Container>32 分钟前,32 分钟前,datetime,LS-181,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-170,S019,723-342,Container>Container>Container>1 小时前,1 小时前,datetime,LS-181,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-171,S019,723-357,Container>Container>Container>昨天,昨天,datetime,LS-181,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-172,S019,723-371,Container>Container>Text>已完成,已完成,status,LS-181,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-173,S019,723-386,Container>Container>Text>草稿,草稿,status,LS-181,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-174,S019,723-435,Sidebar>Container>Container>查看全部 12 项,查看全部 12 项,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-175,S019,723-445,Container>Container>Small>上次更新 今天 09:42,上次更新 今天 09:42,datetime,,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-176,S020,726-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-177,S020,726-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,MatterListItem,count/total/unread 系,待映射-候选
+DAT-178,S020,726-250,Container:margin>Container>Text>已归档,已归档,status,LS-192,MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-179,S020,726-296,Table:margin>Table>Table Cell>10 分钟前,10 分钟前,datetime,LS-193,MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-180,S020,726-315,Table>Table Cell>Text>进行中 4/5,进行中 4/5,status,LS-196,MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-181,S020,726-317,Table:margin>Table>Table Cell>26 分钟前,26 分钟前,datetime,LS-193,MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-182,S020,726-336,Table>Table Cell>Text>进行中 2/5,进行中 2/5,status,LS-196,MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-183,S020,726-338,Table:margin>Table>Table Cell>1 小时前,1 小时前,datetime,LS-193,MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-184,S020,726-357,Table>Table Cell>Text>已验收 v1,已验收 v1,status,LS-196,MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-185,S020,726-378,Table>Table Cell>Text>已验收 v2,已验收 v2,status,LS-196,MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-186,S020,726-398,Table>Table Cell>Text>草稿,草稿,status,LS-196,MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-187,S021,658-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-188,S021,658-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Playbook,count/total/unread 系,待映射-候选
+DAT-189,S021,658-228,Container:align>Container>Text>重新规划 0 次,重新规划 0 次,count,LS-202,Playbook,count/total/unread 系,待映射-候选
+DAT-190,S021,658-286,Container>Container>Text>已完成,已完成,status,LS-204,Playbook,status/lifecycle/state 系,待映射-候选
+DAT-191,S021,658-304,Container>Container>Text>已完成,已完成,status,LS-204,Playbook,status/lifecycle/state 系,待映射-候选
+DAT-192,S021,658-322,Container>Container>Text>进行中,进行中,status,LS-204,,,排除-静态文案
+DAT-193,S021,658-341,Container>Container>Text>已完成,已完成,status,LS-204,Playbook,status/lifecycle/state 系,待映射-候选
+DAT-194,S021,658-441,Container>Container>Text>已完成,已完成,status,LS-205,Playbook,status/lifecycle/state 系,待映射-候选
+DAT-195,S021,658-446,Container>Container>Text>进行中,进行中,status,LS-205,,,排除-静态文案
+DAT-196,S021,658-471,Container>Sidebar>Container>需要你授权：使用 Jungle Scout 只读读取 Amazon.de 小家电类目前 50 名的销,需要你授权：使用 Jungle Scout 只读读取 Amazon.de 小家电类目前 50 名的销量估算，约 40 Credits，仅本次任务有效。,count,,Playbook,count/total/unread 系,待映射-候选
+DAT-197,S021,658-493,Container>Container>Text>竞品前 50 名,竞品前 50 名,count,LS-207,Playbook,count/total/unread 系,待映射-候选
+DAT-198,S021,658-503,Container>Small:align>Small>已完成,已完成,status,,Playbook,status/lifecycle/state 系,待映射-候选
+DAT-199,S021,658-514,Sidebar>Container>Container>覆盖前 50 名中至少 45 个商品,覆盖前 50 名中至少 45 个商品,count,LS-208,Playbook,count/total/unread 系,待映射-候选
+DAT-200,S022,687-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-201,S022,687-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Playbook,count/total/unread 系,待映射-候选
+DAT-202,S022,687-214,Main Content>Container>Text>已验收,已验收,status,,Playbook,status/lifecycle/state 系,待映射-候选
+DAT-203,S022,687-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,Playbook,createdAt/updatedAt 系,待映射-候选
+DAT-204,S022,687-280,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,Playbook,createdAt/updatedAt 系,待映射-候选
+DAT-205,S022,687-282,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,Playbook,status/lifecycle/state 系,待映射-候选
+DAT-206,S022,687-288,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-214,Playbook,amount/credits/price 系,待映射-候选
+DAT-207,S022,687-306,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,Playbook,status/lifecycle/state 系,待映射-候选
+DAT-208,S022,687-326,Container:margin>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,Playbook,count/total/unread 系,待映射-候选
+DAT-209,S022,687-336,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-216,Playbook,count/total/unread 系,待映射-候选
+DAT-210,S022,687-476,Container>Small:align>Small>草稿 v1,草稿 v1,status,,Playbook,status/lifecycle/state 系,待映射-候选
+DAT-211,S022,687-484,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,Playbook,createdAt/updatedAt 系,待映射-候选
+DAT-212,S023,679-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-213,S023,679-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-214,S023,679-255,Container>Container>Text>今天 14:05,今天 14:05,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-215,S023,679-281,Container>Container>Text>合规与认证 · 14:11,合规与认证 · 14:11,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-216,S023,679-329,"Container>Container>Highlighted Text>tötet 99,9 % aller Viren","tötet 99,9 % aller Viren",percent,,BusinessMatter/Session,percent/ratio 系,待映射-候选
+DAT-217,S023,679-337,"Container>Text>Inserted Text>filtert bis zu 99,9 % der Partikel ab 0,3 µm","filtert bis zu 99,9 % der Partikel ab 0,3 µm",percent,,BusinessMatter/Session,percent/ratio 系,待映射-候选
+DAT-218,S023,679-354,Container>Container>Container>五点描述第 2 条：,五点描述第 2 条：,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-219,S023,679-366,Container>Container>Container>依据：工作区“德国市场进入”规则 v3 第 1 条,依据：工作区“德国市场进入”规则 v3 第 1 条,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-220,S023,679-510,Container>Small:align>Small>刚刚,刚刚,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-221,S024,727-7,24 侧栏工作区交互>Container:margin>Container>所有工作区按“置顶 / 全部”分区列出，超出一屏可滚动；每个工作区默认显示最近 3 条任务，可展开 ,所有工作区按“置顶 / 全部”分区列出，超出一屏可滚动；每个工作区默认显示最近 3 条任务，可展开 / 收起；未关联工作区的任务单独成组。,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-222,S024,727-43,Container>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-223,S024,727-62,Container>Container>Container>6 个任务 · 2 条未读 · 企业 · 3 位成员,6 个任务 · 2 条未读 · 企业 · 3 位成员,status,LS-235,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-224,S024,727-67,Container>Container:margin>Container>本机文件夹 2 个（主要：德国市场）,本机文件夹 2 个（主要：德国市场）,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-225,S024,727-76,Container>Container>Container>资料 12 份 · 本地索引 今天 09:42,资料 12 份 · 本地索引 今天 09:42,datetime,LS-235,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-226,S024,727-90,Container>Container>Container:margin>只读的详情卡：任务与未读数、归属、资料来源、索引状态。点击来源可直接打开；Esc 或移开鼠标关闭，键,只读的详情卡：任务与未读数、归属、资料来源、索引状态。点击来源可直接打开；Esc 或移开鼠标关闭，键盘聚焦同样展开。,status,,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-227,S024,727-124,Container>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-228,S024,727-149,Container>Container:margin>Container>全部标为已读,全部标为已读,status,,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-229,S024,727-155,Container>Container>Container>归档已完成任务,归档已完成任务,status,LS-236,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-230,S024,727-172,Container>Container>Container:margin>“…”右侧的笔形按钮 = 在这个工作区新建任务（输入舱自动带入该工作区）。工作区内任务默认显示最近 ,“…”右侧的笔形按钮 = 在这个工作区新建任务（输入舱自动带入该工作区）。工作区内任务默认显示最近 3 条，“展开显示”后再点一次收起。,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-231,S024,727-234,Container:margin>Container>Container>3 位成员 · 企业工作区,3 位成员 · 企业工作区,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-232,S024,727-304,Container>Container>Container>全部标为已读,全部标为已读,status,LS-239,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-233,S024,727-350,24 侧栏工作区交互>Container>Container>单击：在主区打开任务并标为已读，当前任务保持选中底色。悬停：行尾的未读点让位给“最近更新时间”和“归,单击：在主区打开任务并标为已读，当前任务保持选中底色。悬停：行尾的未读点让位给“最近更新时间”和“归档”图标；标题被截断时，悬停 600ms 显示完整标题提示。双击标题可重命名。,status,,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-234,S024,727-388,Container>Container>Container>标为未读,标为未读,status,LS-240,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-235,S025,740-40,Text:align>Text>Text>下载中 37%,下载中 37%,percent,LS-242,Workspace,percent/ratio 系,待映射-候选
+DAT-236,S025,740-87,25 侧栏细节：更新、手机 App、账号菜单>Container>Container>点击“更新”弹出确认：“重启 Sage 以完成更新？运行中的任务会在重启后继续。”有任务正在发送或等,点击“更新”弹出确认：“重启 Sage 以完成更新？运行中的任务会在重启后继续。”有任务正在发送或等待确认时，按钮先提示“稍后更新”。,status,LS-241,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-237,S025,740-299,Container>Container>Container>lillian@example.com,lillian@example.com,contact,LS-241,Workspace,email 系,待映射-候选
+DAT-238,S025,740-328,Container>Small:align>Small>v0.1.0,v0.1.0,version,LS-241,Workspace,version 系,待映射-候选
+DAT-239,S026,763-94,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-240,S026,763-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,SearchResult,count/total/unread 系,待映射-候选
+DAT-241,S026,763-282,Container>Container>Container>德国市场进入 · 10 分钟前,德国市场进入 · 10 分钟前,datetime,,SearchResult,createdAt/updatedAt 系,待映射-候选
+DAT-242,S026,763-284,Container>Container:margin>Container>…Amazon.de 小家电类目前 20 名中，,…Amazon.de 小家电类目前 20 名中，,count,,SearchResult,count/total/unread 系,待映射-候选
+DAT-243,S026,763-288,Container>Container:margin>Container>本土品牌占 6 席，价格带集中在 €39–69…,本土品牌占 6 席，价格带集中在 €39–69…,currency,,SearchResult,amount/credits/price 系,待映射-候选
+DAT-244,S026,763-304,Container>Container>Container>德国市场进入 · 32 分钟前,德国市场进入 · 32 分钟前,datetime,LS-257,SearchResult,createdAt/updatedAt 系,待映射-候选
+DAT-245,S026,763-319,Container>Container>Container>未关联工作区 · 昨天,未关联工作区 · 昨天,datetime,LS-257,SearchResult,createdAt/updatedAt 系,待映射-候选
+DAT-246,S026,763-337,Container>Container>Container>企业 · 6 个任务 · 3 位成员,企业 · 6 个任务 · 3 位成员,count,,SearchResult,count/total/unread 系,待映射-候选
+DAT-247,S026,763-368,Container>Container>Container>成果 · 草稿 v1 · 德国站竞品格局调研,成果 · 草稿 v1 · 德国站竞品格局调研,status,LS-257,SearchResult,status/lifecycle/state 系,待映射-候选
+DAT-248,S027,635-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-249,S027,635-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-250,S027,635-219,Container>Container>Container>53 位数字专家，按职责找到合适的同事交办,53 位数字专家，按职责找到合适的同事交办,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-251,S027,635-282,Container>Container:margin>Container>3 位,3 位,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-252,S027,635-361,Container>Container:margin>Container>5 位,5 位,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-253,S028,644-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-254,S028,644-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-255,S028,644-280,Container>Heading 3>Text>3 个,3 个,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-256,S028,644-389,Container>Text:align>Text>10 分钟前,10 分钟前,datetime,,Expert/ExpertTeam,createdAt/updatedAt 系,待映射-候选
+DAT-257,S028,644-400,Container>Text:align>Text>昨天,昨天,datetime,,Expert/ExpertTeam,createdAt/updatedAt 系,待映射-候选
+DAT-258,S029,685-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-259,S029,685-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-260,S029,685-300,Container>Container>Text>常交接 · 18 次,常交接 · 18 次,count,LS-294,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-261,S029,685-304,Container>Container>Text>常交接 · 12 次,常交接 · 12 次,count,LS-294,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-262,S029,685-308,Container>Container>Text>复核我 · 9 次,复核我 · 9 次,count,LS-294,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-263,S029,685-337,Sidebar>Container>Text>18 次 · 验收通过 94%,18 次 · 验收通过 94%,percent,LS-296,Expert/ExpertTeam,percent/ratio 系,待映射-候选
+DAT-264,S029,685-346,Container>Text:align>Text>12 次 · 92%,12 次 · 92%,percent,LS-296,Expert/ExpertTeam,percent/ratio 系,待映射-候选
+DAT-265,S029,685-356,Container>Text:align>Text>9 次 · 退回 2 次,9 次 · 退回 2 次,count,LS-296,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-266,S029,685-366,Container>Text:align>Text>14 次,14 次,count,LS-296,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-267,S030,717-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-268,S030,717-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-269,S030,717-258,Container>Container>Container>主责 望野 · 模板 · 用过 6 次,主责 望野 · 模板 · 用过 6 次,count,LS-304,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-270,S030,717-275,Container>Container>Container>主责 解忧 · 你创建 · 用过 14 次,主责 解忧 · 你创建 · 用过 14 次,count,LS-304,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-271,S030,717-305,Container:margin>Container>Container>2–8 位专家，设一位默认主责,2–8 位专家，设一位默认主责,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-272,S031,718-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-273,S031,718-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-274,S031,718-258,Container>Container>Container>主责 望野 · 模板 · 用过 6 次,主责 望野 · 模板 · 用过 6 次,count,LS-315,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-275,S031,718-275,Container>Container>Container>主责 解忧 · 你创建 · 用过 14 次,主责 解忧 · 你创建 · 用过 14 次,count,LS-315,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-276,S031,718-305,Container:margin>Container>Container>2–8 位专家，设一位默认主责,2–8 位专家，设一位默认主责,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-277,S032,645-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-278,S032,645-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-279,S032,645-220,Container>Container>Container>53 位数字专家，按职责找到合适的同事交办,53 位数字专家，按职责找到合适的同事交办,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-280,S032,645-283,Container>Container>Text>生成草稿,生成草稿,status,,Expert/ExpertTeam,status/lifecycle/state 系,待映射-候选
+DAT-281,S033,643-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-282,S033,643-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-283,S033,643-224,Container>Container>Container>草稿已自动保存 · 创建后可以分享,草稿已自动保存 · 创建后可以分享,status,,Expert/ExpertTeam,status/lifecycle/state 系,待映射-候选
+DAT-284,S033,643-286,Container>Container:margin>Container>发现 1 位相似专家：译境（本地化与市场适配）。你可以直接使用译境，或以它为模板创建，也可以继续新建, 发现 1 位相似专家：译境（本地化与市场适配）。你可以直接使用译境，或以它为模板创建，也可以继续新建。,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-285,S033,643-293,Container>Container>Text>保存草稿并退出,保存草稿并退出,status,,Expert/ExpertTeam,status/lifecycle/state 系,待映射-候选
+DAT-286,S034,646-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-287,S034,646-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-288,S034,646-224,Container>Container>Container>草稿已自动保存 · 创建后可以分享,草稿已自动保存 · 创建后可以分享,status,,Expert/ExpertTeam,status/lifecycle/state 系,待映射-候选
+DAT-289,S034,646-298,Container>Container>Text>可选，最多 10 条，每条 50 字以内,可选，最多 10 条，每条 50 字以内,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-290,S034,646-324,Container>Container>Text>保存草稿并退出,保存草稿并退出,status,LS-346,Expert/ExpertTeam,status/lifecycle/state 系,待映射-候选
+DAT-291,S035,647-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-292,S035,647-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-293,S035,647-224,Container>Container>Container>草稿已自动保存 · 创建后可以分享,草稿已自动保存 · 创建后可以分享,status,,Expert/ExpertTeam,status/lifecycle/state 系,待映射-候选
+DAT-294,S035,647-333,Container>Container>Text>保存草稿并退出,保存草稿并退出,status,LS-355,Expert/ExpertTeam,status/lifecycle/state 系,待映射-候选
+DAT-295,S036,650-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-296,S036,650-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-297,S036,650-224,Container>Container>Container>草稿已自动保存 · 创建后可以分享,草稿已自动保存 · 创建后可以分享,status,,Expert/ExpertTeam,status/lifecycle/state 系,待映射-候选
+DAT-298,S036,650-317,Container>Container>Text>保存草稿并退出,保存草稿并退出,status,LS-364,Expert/ExpertTeam,status/lifecycle/state 系,待映射-候选
+DAT-299,S037,651-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-300,S037,651-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-301,S037,651-224,Container>Container>Container>草稿已自动保存 · 创建后可以分享,草稿已自动保存 · 创建后可以分享,status,,Expert/ExpertTeam,status/lifecycle/state 系,待映射-候选
+DAT-302,S037,651-271,Container>Container>Container>个人 · 12 份,个人 · 12 份,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-303,S037,651-284,Container>Container>Container>工作区 · 德国市场进入 · 8 份,工作区 · 德国市场进入 · 8 份,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-304,S037,651-295,Container>Container>Container>企业 · 24 份,企业 · 24 份,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-305,S037,651-314,Container>Container>Text>保存草稿并退出,保存草稿并退出,status,LS-373,Expert/ExpertTeam,status/lifecycle/state 系,待映射-候选
+DAT-306,S038,652-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-307,S038,652-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-308,S038,652-224,Container>Container>Container>草稿已自动保存 · 创建后可以分享,草稿已自动保存 · 创建后可以分享,status,,Expert/ExpertTeam,status/lifecycle/state 系,待映射-候选
+DAT-309,S038,652-274,Container:margin>Container>Container>先结论后依据 · 先问再做 · 禁区 2 条,先结论后依据 · 先问再做 · 禁区 2 条,count,LS-382,Expert/ExpertTeam,count/total/unread 系,待映射-候选
+DAT-310,S038,652-312,Container>Container>Text>保存草稿并退出,保存草稿并退出,status,LS-383,Expert/ExpertTeam,status/lifecycle/state 系,待映射-候选
+DAT-311,S039,636-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-312,S039,636-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-313,S039,636-256,Container:align>Container>Text>12 份,12 份,count,LS-391,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-314,S039,636-261,Container:align>Container>Text>昨天,昨天,datetime,LS-391,KnowledgeBase/KnowledgeItem,createdAt/updatedAt 系,待映射-候选
+DAT-315,S039,636-275,Container:align>Container>Text>12 份,12 份,count,LS-391,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-316,S039,636-278,Container:align>Container>Text>1 份处理中,1 份处理中,count,LS-391,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-317,S039,636-280,Container:align>Container>Text>10 分钟前,10 分钟前,datetime,LS-391,KnowledgeBase/KnowledgeItem,createdAt/updatedAt 系,待映射-候选
+DAT-318,S039,636-293,Container:align>Container>Text>24 份,24 份,count,LS-391,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-319,S039,636-311,Container:align>Container>Text>16 份,16 份,count,LS-391,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-320,S039,636-314,Container:align>Container>Text>1 份失败 · 重试,1 份失败 · 重试,count,LS-391,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-321,S039,636-325,Sidebar>Container>Container>工作区 · 德国市场进入 · 8 份资料,工作区 · 德国市场进入 · 8 份资料,count,,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-322,S039,636-370,Sidebar>Container>Container>查看全部 8 份,查看全部 8 份,count,,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-323,S040,719-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-324,S040,719-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-325,S040,719-223,Container>Container>Container>12 份资料 · 工作区“德国市场进入”,12 份资料 · 工作区“德国市场进入”,count,,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-326,S040,719-265,Table:margin>Table>Table Cell>2.4 MB,2.4 MB,bytes,LS-401,KnowledgeBase/KnowledgeItem,sizeBytes 系,待映射-候选
+DAT-327,S040,719-285,Table:margin>Table>Table Cell>86 KB,86 KB,bytes,LS-401,KnowledgeBase/KnowledgeItem,sizeBytes 系,待映射-候选
+DAT-328,S040,719-303,Table:margin>Table>Table Cell>12 MB,12 MB,bytes,LS-401,KnowledgeBase/KnowledgeItem,sizeBytes 系,待映射-候选
+DAT-329,S040,719-308,Table>Table Cell>Text>索引中 62%,索引中 62%,percent,LS-402,KnowledgeBase/KnowledgeItem,percent/ratio 系,待映射-候选
+DAT-330,S040,719-312,Table:margin>Table>Table Cell>今天,今天,datetime,LS-400,KnowledgeBase/KnowledgeItem,createdAt/updatedAt 系,待映射-候选
+DAT-331,S040,719-331,Table:margin>Table>Table Cell>昨天,昨天,datetime,LS-400,KnowledgeBase/KnowledgeItem,createdAt/updatedAt 系,待映射-候选
+DAT-332,S040,719-340,Table:margin>Table>Table Cell>1.1 MB,1.1 MB,bytes,LS-401,KnowledgeBase/KnowledgeItem,sizeBytes 系,待映射-候选
+DAT-333,S041,720-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-334,S041,720-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-335,S041,720-223,Container>Container>Container>6 页 · 已索引 · 被引用 18 次,6 页 · 已索引 · 被引用 18 次,count,,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-336,S041,720-251,Container>Container>Paragraph>第 1 / 6 页,第 1 / 6 页,count,LS-409,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-337,S041,720-271,Sidebar>Container>Text>2.4 MB · 6 页,2.4 MB · 6 页,count,LS-411,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-338,S041,720-284,Container>Sidebar>Container>被引用 · 18 次,被引用 · 18 次,count,LS-410,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-339,S041,720-289,Container>Text:align>Text>§3 · 今天,§3 · 今天,datetime,LS-412,KnowledgeBase/KnowledgeItem,createdAt/updatedAt 系,待映射-候选
+DAT-340,S041,720-296,Container>Text:align>Text>§3 · 今天,§3 · 今天,datetime,LS-412,KnowledgeBase/KnowledgeItem,createdAt/updatedAt 系,待映射-候选
+DAT-341,S041,720-303,Container>Text:align>Text>§1 · 昨天,§1 · 昨天,datetime,LS-412,KnowledgeBase/KnowledgeItem,createdAt/updatedAt 系,待映射-候选
+DAT-342,S042,659-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-343,S042,659-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-344,S042,659-220,Container>Container>Container>知识图谱从你的知识库与已验收成果中整理，专家编排时按权限引用,知识图谱从你的知识库与已验收成果中整理，专家编排时按权限引用,status,,KnowledgeBase/KnowledgeItem,status/lifecycle/state 系,待映射-候选
+DAT-345,S042,659-237,Container>Text>Bold Text>73 个实体,73 个实体,count,,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-346,S042,659-355,Container>Container>Container>法规 · 德国市场 · 被 2 个任务引用,法规 · 德国市场 · 被 2 个任务引用,count,,KnowledgeBase/KnowledgeItem,count/total/unread 系,待映射-候选
+DAT-347,S042,659-399,Container>Small:align>Small>今天,今天,datetime,,KnowledgeBase/KnowledgeItem,createdAt/updatedAt 系,待映射-候选
+DAT-348,S042,659-406,Container>Small:align>Small>今天,今天,datetime,,KnowledgeBase/KnowledgeItem,createdAt/updatedAt 系,待映射-候选
+DAT-349,S043,637-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-350,S043,637-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-351,S043,637-278,Container>Container>Container>用于 4 位专家,用于 4 位专家,count,LS-429,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-352,S043,637-299,Container>Container>Container>用于 6 位专家,用于 6 位专家,count,LS-429,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-353,S043,637-320,Container>Container>Container>用于 3 位专家,用于 3 位专家,count,LS-429,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-354,S043,637-341,Container>Container>Container>用于 2 位专家,用于 2 位专家,count,LS-429,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-355,S043,637-391,Container>Container>Container>用于 6 位专家,用于 6 位专家,count,LS-429,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-356,S043,637-487,Container>Container>Container>已停用,已停用,status,LS-429,Extension/Skill/Connector,status/lifecycle/state 系,待映射-候选
+DAT-357,S044,673-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-358,S044,673-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-359,S044,673-278,"Container>Container>Container>9,800 次使用","9,800 次使用",count,LS-437,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-360,S044,673-299,Container>Container>Container>1.2 万次使用,1.2 万次使用,version,LS-437,Extension/Skill/Connector,version 系,待映射-候选
+DAT-361,S044,673-320,"Container>Container>Container>6,100 次使用","6,100 次使用",count,LS-437,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-362,S044,673-367,"Container>Container>Container>2,300 次使用","2,300 次使用",count,LS-437,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-363,S044,673-394,Main Content>Container>Text>已停用“德语本地化校对”,已停用“德语本地化校对”,status,,Extension/Skill/Connector,status/lifecycle/state 系,待映射-候选
+DAT-364,S045,686-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-365,S045,686-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-366,S045,686-267,Container>Container>Container>用于 3 位专家,用于 3 位专家,count,LS-445,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-367,S045,686-288,Container>Container>Container>用于 2 位专家,用于 2 位专家,count,LS-445,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-368,S045,686-390,Container>Container>Text>覆盖前 20 名 · 注明数据日期,覆盖前 20 名 · 注明数据日期,count,LS-446,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-369,S045,686-400,Container:margin>Container>Text>68% 的任务接着使用,68% 的任务接着使用,percent,LS-446,Extension/Skill/Connector,percent/ratio 系,待映射-候选
+DAT-370,S045,686-405,Container>Container>Text>41% · 需连接数据源,41% · 需连接数据源,percent,LS-446,Extension/Skill/Connector,percent/ratio 系,待映射-候选
+DAT-371,S046,655-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-372,S046,655-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-373,S046,655-263,Container>Container>Container>官方 · v2.0 · 挖掘搜索词与类目机会，输出关键词清单。用于 1 位专家：觅位。,官方 · v2.0 · 挖掘搜索词与类目机会，输出关键词清单。用于 1 位专家：觅位。,count,,Extension/Skill/Connector,count/total/unread 系,待映射-候选
+DAT-374,S047,668-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-375,S047,668-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,InboxItem/MatterListItem,count/total/unread 系,待映射-候选
+DAT-376,S047,668-219,Container>Container>Container>外部渠道里需要处理的消息，会自动整理成待办；回复只生成草稿，不会替你发送,外部渠道里需要处理的消息，会自动整理成待办；回复只生成草稿，不会替你发送,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-377,S047,668-320,Container>Container>Text>待确认,待确认,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-378,S047,668-330,Container>Container>Container>买家消息 · 10:20,买家消息 · 10:20,datetime,,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-379,S047,668-335,Container>Container>Text>判断把握 45%,判断把握 45%,percent,,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-380,S047,668-346,Container>Container>Container>供应商邮件 · 09:58,供应商邮件 · 09:58,datetime,,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-381,S047,668-350,Container>Container>Text>判断把握 48%,判断把握 48%,percent,,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-382,S047,668-359,Container>Container>Text>待办,待办,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-383,S047,668-369,Container>Container>Container>Amazon.de · 10:41,Amazon.de · 10:41,datetime,LS-464,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-384,S047,668-373,Container>Container>Text>判断把握 92%,判断把握 92%,percent,LS-464,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-385,S047,668-383,Container>Container>Container>企业邮箱 · 09:30,企业邮箱 · 09:30,datetime,LS-464,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-386,S047,668-387,Container>Container>Text>判断把握 85%,判断把握 85%,percent,LS-464,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-387,S047,668-398,Container>Container>Container>店铺后台 · 08:12,店铺后台 · 08:12,datetime,LS-464,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-388,S047,668-402,Container>Container>Text>判断把握 96%,判断把握 96%,percent,LS-464,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-389,S047,668-418,Container>Container>Container>企业邮箱 · 昨天,企业邮箱 · 昨天,datetime,,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-390,S047,668-422,Container>Container>Text>判断把握 90%,判断把握 90%,percent,,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-391,S047,668-431,Container>Container>Text>已完成,已完成,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-392,S047,668-442,Container>Container>Text>判断把握 88%,判断把握 88%,percent,,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-393,S047,668-455,Container>Sidebar>Container>Amazon.de 买家消息 · 今天 10:41,Amazon.de 买家消息 · 今天 10:41,datetime,,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-394,S047,668-467,Sidebar>Container>Container>涉及产品安全，属于高优先级；判断为待办的把握 92%。同类反馈本月第 3 条，可能与批次有关。,涉及产品安全，属于高优先级；判断为待办的把握 92%。同类反馈本月第 3 条，可能与批次有关。,percent,LS-465,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-395,S047,668-481,Sidebar>Container>Container>10:41 收到并归入工作区“德国市场进入”,10:41 收到并归入工作区“德国市场进入”,datetime,LS-465,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-396,S048,638-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-397,S048,638-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,InboxItem/MatterListItem,count/total/unread 系,待映射-候选
+DAT-398,S048,638-252,Container>Container:align>Container>10 分钟前,10 分钟前,datetime,LS-473,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-399,S048,638-266,Container>Container:align>Container>1 小时前,1 小时前,datetime,LS-473,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-400,S048,638-280,Container>Container:align>Container>昨天,昨天,datetime,LS-473,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-401,S048,638-295,Container>Container:align>Container>昨天,昨天,datetime,,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-402,S048,638-317,Container>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,InboxItem/MatterListItem,count/total/unread 系,待映射-候选
+DAT-403,S048,638-331,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-479,InboxItem/MatterListItem,count/total/unread 系,待映射-候选
+DAT-404,S048,638-358,Container>Container>Container>这条审批也会出现在任务详情里，两处状态同步；通知中心只提醒一次，不重复列出待处理事项。,这条审批也会出现在任务详情里，两处状态同步；通知中心只提醒一次，不重复列出待处理事项。,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-405,S049,690-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-406,S049,690-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,InboxItem/MatterListItem,count/total/unread 系,待映射-候选
+DAT-407,S049,690-219,Container>Container>Container>按时间倒序；判断把握低于 50% 的进入“待确认”,按时间倒序；判断把握低于 50% 的进入“待确认”,percent,,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-408,S049,690-280,Table>Table Cell>Text>待办,待办,status,LS-489,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-409,S049,690-282,Table:margin>Table>Table Cell>92%,92%,percent,LS-487,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-410,S049,690-287,Table:margin>Table>Table Cell>10:41,10:41,datetime,LS-487,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-411,S049,690-304,Table>Table Cell>Text>待确认,待确认,status,LS-489,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-412,S049,690-306,Table:margin>Table>Table Cell>45%,45%,percent,LS-487,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-413,S049,690-311,Table:margin>Table>Table Cell>10:20,10:20,datetime,LS-487,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-414,S049,690-325,Table>Table Cell>Text>待办,待办,status,LS-489,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-415,S049,690-327,Table:margin>Table>Table Cell>85%,85%,percent,LS-487,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-416,S049,690-332,Table:margin>Table>Table Cell>09:30,09:30,datetime,LS-487,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-417,S049,690-346,Table>Table Cell>Text>待确认,待确认,status,LS-489,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-418,S049,690-348,Table:margin>Table>Table Cell>48%,48%,percent,LS-487,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-419,S049,690-353,Table:margin>Table>Table Cell>09:58,09:58,datetime,LS-487,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-420,S049,690-370,Table:margin>Table>Table Cell>96%,96%,percent,LS-487,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-421,S049,690-375,Table:margin>Table>Table Cell>08:12,08:12,datetime,LS-487,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-422,S049,690-391,Table:margin>Table>Table Cell>90%,90%,percent,LS-487,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-423,S049,690-396,Table:margin>Table>Table Cell>昨天,昨天,datetime,LS-487,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-424,S049,690-410,Table>Table Cell>Text>已完成,已完成,status,LS-489,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-425,S049,690-412,Table:margin>Table>Table Cell>88%,88%,percent,LS-487,InboxItem/MatterListItem,percent/ratio 系,待映射-候选
+DAT-426,S050,691-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-427,S050,691-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,InboxItem/MatterListItem,count/total/unread 系,待映射-候选
+DAT-428,S050,691-214,Main Content>Container>Text>待你确认草稿,待你确认草稿,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-429,S050,691-254,Container:margin>Container>Container>来自收件 · Amazon.de 买家消息 · 今天 10:41,来自收件 · Amazon.de 买家消息 · 今天 10:41,datetime,,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-430,S050,691-262,Container:margin>Container>Container>已按工作区“德国市场进入”的规则归入本工作区；回复将使用德语，只生成草稿。,已按工作区“德国市场进入”的规则归入本工作区；回复将使用德语，只生成草稿。,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-431,S050,691-272,Container>Container>Text>售后与客户关怀 · 10:43,售后与客户关怀 · 10:43,datetime,,InboxItem/MatterListItem,createdAt/updatedAt 系,待映射-候选
+DAT-432,S050,691-274,Container>Container>Container>已起草德语回复与补偿方案（全额退款或换新二选一），并请质守排查批次。回复草稿在右侧成果中，你确认后再,已起草德语回复与补偿方案（全额退款或换新二选一），并请质守排查批次。回复草稿在右侧成果中，你确认后再发送。,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-433,S050,691-279,Container>Container>Text>回复草稿（德语）,回复草稿（德语）,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-434,S050,691-371,Container>Container>Small>质守 · 进行中,质守 · 进行中,status,LS-498,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-435,S050,691-379,Container>Container>Container>确认回复草稿,确认回复草稿,status,LS-498,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-436,S050,691-392,Sidebar>Container>Container>回复草稿（德语）,回复草稿（德语）,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-437,S050,691-394,Container>Small:align>Small>草稿 v1,草稿 v1,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-438,S051,689-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-439,S051,689-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,InboxItem/MatterListItem,count/total/unread 系,待映射-候选
+DAT-440,S051,689-219,51 收件接入引导>Main Content>Container>把外部消息变成可以交办的待办,把外部消息变成可以交办的待办,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-441,S051,689-222,51 收件接入引导>Main Content>Container>连接来源后，Sage 会从中找出需要处理的消息，标出判断依据与把握度，你可以一键交给专家。所有来源只,连接来源后，Sage 会从中找出需要处理的消息，标出判断依据与把握度，你可以一键交给专家。所有来源只读，回复只生成草稿，不会替你发送。,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-442,S052,716-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-443,S052,716-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,InboxItem/MatterListItem,count/total/unread 系,待映射-候选
+DAT-444,S052,716-274,Container>Container>Container>发现需要处理的事，整理成收件里的一条待办,发现需要处理的事，整理成收件里的一条待办,status,LS-512,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-445,S053,762-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-446,S053,762-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,InboxItem/MatterListItem,count/total/unread 系,待映射-候选
+DAT-447,S053,762-234,Container>Container>Container>已暂停 · 停在第 4 步,已暂停 · 停在第 4 步,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-448,S053,762-247,Container>Container>Container>进行中 · 确认前保持暂停,进行中 · 确认前保持暂停,status,,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-449,S053,762-258,Container>Container>Text>待处理的审批,待处理的审批,status,LS-522,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-450,S053,762-269,Container>Container>Text>每周德国站竞品价格监控 · 已暂停,每周德国站竞品价格监控 · 已暂停,status,LS-522,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-451,S053,762-278,Container>Container>Text>每月新市场机会扫描 · 已暂停,每月新市场机会扫描 · 已暂停,status,LS-522,InboxItem/MatterListItem,status/lifecycle/state 系,待映射-候选
+DAT-452,S053,762-302,Main Content>Container>Container>原成员授权的 2 个外部连接器已撤销；重新启用自动化时，如需连接会提示你重新授权。,原成员授权的 2 个外部连接器已撤销；重新启用自动化时，如需连接会提示你重新授权。,count,LS-521,InboxItem/MatterListItem,count/total/unread 系,待映射-候选
+DAT-453,S054,639-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-454,S054,639-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Artifact/Deliverable,count/total/unread 系,待映射-候选
+DAT-455,S054,639-382,Container>Container>Text>草稿 v1,草稿 v1,status,LS-531,Artifact/Deliverable,status/lifecycle/state 系,待映射-候选
+DAT-456,S054,639-395,Container>Container>Text>10 分钟前,10 分钟前,datetime,LS-531,Artifact/Deliverable,createdAt/updatedAt 系,待映射-候选
+DAT-457,S054,639-448,Container>Container>Text>今天 10:12,今天 10:12,datetime,LS-531,Artifact/Deliverable,createdAt/updatedAt 系,待映射-候选
+DAT-458,S054,639-458,Container>Container>Text>已验收 v2,已验收 v2,status,LS-531,Artifact/Deliverable,status/lifecycle/state 系,待映射-候选
+DAT-459,S054,639-470,Container>Container>Text>32 分钟前,32 分钟前,datetime,LS-531,Artifact/Deliverable,createdAt/updatedAt 系,待映射-候选
+DAT-460,S054,639-490,Container>Container>Text>昨天,昨天,datetime,LS-531,Artifact/Deliverable,createdAt/updatedAt 系,待映射-候选
+DAT-461,S054,639-513,Container>Container>Text>昨天,昨天,datetime,LS-531,Artifact/Deliverable,createdAt/updatedAt 系,待映射-候选
+DAT-462,S055,654-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-463,S055,654-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Artifact/Deliverable,count/total/unread 系,待映射-候选
+DAT-464,S055,654-214,Main Content>Container>Text>草稿 v1,草稿 v1,status,,Artifact/Deliverable,status/lifecycle/state 系,待映射-候选
+DAT-465,S055,654-247,Container>Container>Container>望野 · 草稿 v1 · 今天 10:12 · 引用资料 3 份,望野 · 草稿 v1 · 今天 10:12 · 引用资料 3 份,datetime,LS-538,Artifact/Deliverable,createdAt/updatedAt 系,待映射-候选
+DAT-466,S055,654-253,Container>Container>Paragraph>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69[1,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69[1]。头部竞品差评集中在插头规格和德语说明书[2]。,currency,LS-538,Artifact/Deliverable,amount/credits/price 系,待映射-候选
+DAT-467,S055,654-264,Table:margin>Table>Header Cell>前 20 名席位,前 20 名席位,count,LS-539,Artifact/Deliverable,count/total/unread 系,待映射-候选
+DAT-468,S055,654-273,Table:margin>Table>Table Cell>€49–69,€49–69,currency,LS-539,Artifact/Deliverable,amount/credits/price 系,待映射-候选
+DAT-469,S055,654-280,Table:margin>Table>Table Cell>€35–55,€35–55,currency,LS-539,Artifact/Deliverable,amount/credits/price 系,待映射-候选
+DAT-470,S055,654-287,Table:margin>Table>Table Cell>€59–89,€59–89,currency,LS-539,Artifact/Deliverable,amount/credits/price 系,待映射-候选
+DAT-471,S055,654-310,Container>Container:margin>Container>草稿 v1,草稿 v1,status,,Artifact/Deliverable,status/lifecycle/state 系,待映射-候选
+DAT-472,S055,654-312,Container>Small:align>Small>今天 10:12,今天 10:12,datetime,,Artifact/Deliverable,createdAt/updatedAt 系,待映射-候选
+DAT-473,S055,654-320,Container>Small:align>Small>今天 09:55,今天 09:55,datetime,,Artifact/Deliverable,createdAt/updatedAt 系,待映射-候选
+DAT-474,S055,654-347,Container>Sidebar>Container>验收后版本会标为“已验收 v1”，之后的修改会生成 v2，不覆盖已验收版本。, 验收后版本会标为“已验收 v1”，之后的修改会生成 v2，不覆盖已验收版本。,status,,Artifact/Deliverable,status/lifecycle/state 系,待映射-候选
+DAT-475,S056,682-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-476,S056,682-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Artifact/Deliverable,count/total/unread 系,待映射-候选
+DAT-477,S056,682-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,Artifact/Deliverable,createdAt/updatedAt 系,待映射-候选
+DAT-478,S056,682-280,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,Artifact/Deliverable,createdAt/updatedAt 系,待映射-候选
+DAT-479,S056,682-282,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,Artifact/Deliverable,status/lifecycle/state 系,待映射-候选
+DAT-480,S056,682-288,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-546,Artifact/Deliverable,amount/credits/price 系,待映射-候选
+DAT-481,S056,682-306,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,Artifact/Deliverable,status/lifecycle/state 系,待映射-候选
+DAT-482,S056,682-326,Container:margin>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,Artifact/Deliverable,count/total/unread 系,待映射-候选
+DAT-483,S056,682-336,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-548,Artifact/Deliverable,count/total/unread 系,待映射-候选
+DAT-484,S056,682-413,Container>Sidebar>Container>本任务新增 2 个、修改 1 个成果,本任务新增 2 个、修改 1 个成果,count,,Artifact/Deliverable,count/total/unread 系,待映射-候选
+DAT-485,S056,682-426,Container>Container>Container>v1 → v2 · 望野 · 10:52,v1 → v2 · 望野 · 10:52,datetime,LS-551,Artifact/Deliverable,createdAt/updatedAt 系,待映射-候选
+DAT-486,S056,682-440,Container>Container>Container>v1 · 衡价 · 10:41,v1 · 衡价 · 10:41,datetime,LS-551,Artifact/Deliverable,createdAt/updatedAt 系,待映射-候选
+DAT-487,S056,682-454,Container>Container>Container>v1 · 安界 · 10:30,v1 · 安界 · 10:30,datetime,LS-551,Artifact/Deliverable,createdAt/updatedAt 系,待映射-候选
+DAT-488,S056,682-486,Container>Container>Container>价格带：主力价格带为 €39–69，,价格带：主力价格带为 €39–69，,currency,,Artifact/Deliverable,amount/credits/price 系,待映射-候选
+DAT-489,S056,682-488,Container>Container>Inserted Text>其中 €49–59 区间竞争最弱、评论增速最快,其中 €49–59 区间竞争最弱、评论增速最快,currency,,Artifact/Deliverable,amount/credits/price 系,待映射-候选
+DAT-490,S057,640-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-491,S057,640-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,AutomationRule/AutomationRun,count/total/unread 系,待映射-候选
+DAT-492,S057,640-252,Container>Container>Container>衡价 · 每周一 09:00,衡价 · 每周一 09:00,datetime,LS-558,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-493,S057,640-255,Container>Container>Text>11月10日 09:00,11月10日 09:00,datetime,LS-558,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-494,S057,640-272,Container>Container>Container>回声 · 每天 18:00,回声 · 每天 18:00,datetime,LS-558,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-495,S057,640-275,Container>Container>Text>今天 18:00,今天 18:00,datetime,LS-558,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-496,S057,640-277,Container>Container>Text>成功 · 昨天,成功 · 昨天,datetime,LS-558,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-497,S057,640-292,Container>Container>Container>明镜 · 每月 1 日 10:00,明镜 · 每月 1 日 10:00,datetime,LS-558,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-498,S057,640-295,Container>Container>Text>12月1日 10:00,12月1日 10:00,datetime,LS-558,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-499,S057,640-312,Container>Container>Container>知量 · 每天 08:00,知量 · 每天 08:00,datetime,LS-558,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-500,S057,640-315,Container>Container>Text>已暂停,已暂停,status,LS-558,AutomationRule/AutomationRun,status/lifecycle/state 系,待映射-候选
+DAT-501,S057,640-330,Container>Container:margin>Container>在任务里说“每周一帮我看一下竞品价格”，Sage 会生成一份自动化草稿，并直接打开编辑页让你检查时间, 在任务里说“每周一帮我看一下竞品价格”，Sage 会生成一份自动化草稿，并直接打开编辑页让你检查时间、内容和权限；你启用之后才会按计划运行。,status,,AutomationRule/AutomationRun,status/lifecycle/state 系,待映射-候选
+DAT-502,S058,656-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-503,S058,656-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,AutomationRule/AutomationRun,count/total/unread 系,待映射-候选
+DAT-504,S058,656-250,Container>Container:margin>Container>对比 Amazon.de 小家电类目前 20 名竞品的价格变化，标出降价超过 10% 的商品，并给出,对比 Amazon.de 小家电类目前 20 名竞品的价格变化，标出降价超过 10% 的商品，并给出我们是否跟进的建议。,percent,,AutomationRule/AutomationRun,percent/ratio 系,待映射-候选
+DAT-505,S058,656-278,Container>Container>Text>09:00,09:00,datetime,LS-566,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-506,S058,656-282,Container>Container>Container>下次运行：11月10日 周一 09:00。Mac 未开机或 Sage 未运行时会记为“已错过”。,下次运行：11月10日 周一 09:00。Mac 未开机或 Sage 未运行时会记为“已错过”。,datetime,,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-507,S058,656-340,Container>Container>Text>1 份价格对比表,1 份价格对比表,count,LS-567,AutomationRule/AutomationRun,count/total/unread 系,待映射-候选
+DAT-508,S059,688-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-509,S059,688-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,AutomationRule/AutomationRun,count/total/unread 系,待映射-候选
+DAT-510,S059,688-257,Container>Container>Text>6 步 · 5 位专家 · 你创建,6 步 · 5 位专家 · 你创建,count,,AutomationRule/AutomationRun,count/total/unread 系,待映射-候选
+DAT-511,S059,688-295,Container>Container>Text>09:00,09:00,datetime,LS-575,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-512,S059,688-299,Container>Container>Container>下次运行：12月1日 周一 09:00。Mac 未开机或 Sage 未运行时会记为“已错过”。,下次运行：12月1日 周一 09:00。Mac 未开机或 Sage 未运行时会记为“已错过”。,datetime,,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-513,S059,688-357,Container>Container>Text>1 份进入评估报告,1 份进入评估报告,count,LS-576,AutomationRule/AutomationRun,count/total/unread 系,待映射-候选
+DAT-514,S060,721-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-515,S060,721-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,AutomationRule/AutomationRun,count/total/unread 系,待映射-候选
+DAT-516,S060,721-220,Container>Container>Heading 1>11月1日 09:00 的运行,11月1日 09:00 的运行,datetime,,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-517,S060,721-227,Container:align>Container>Text>等你确认 · 1 项,等你确认 · 1 项,count,,AutomationRule/AutomationRun,count/total/unread 系,待映射-候选
+DAT-518,S060,721-243,Container>Container>Container>竞品格局分析 · 引用 8 份资料,竞品格局分析 · 引用 8 份资料,count,LS-583,AutomationRule/AutomationRun,count/total/unread 系,待映射-候选
+DAT-519,S060,721-309,Container>Container>Container>排队中,排队中,status,LS-583,AutomationRule/AutomationRun,status/lifecycle/state 系,待映射-候选
+DAT-520,S060,721-325,Container>Container>Container>排队中,排队中,status,LS-583,AutomationRule/AutomationRun,status/lifecycle/state 系,待映射-候选
+DAT-521,S060,721-342,Sidebar>Container>Text>按计划 · 每月 1 日 09:00,按计划 · 每月 1 日 09:00,datetime,LS-584,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-522,S060,721-348,Sidebar>Container>Text>09:00:04,09:00:04,datetime,LS-584,AutomationRule/AutomationRun,createdAt/updatedAt 系,待映射-候选
+DAT-523,S060,721-370,Sidebar>Container>Text>已完成,已完成,status,LS-584,AutomationRule/AutomationRun,status/lifecycle/state 系,待映射-候选
+DAT-524,S060,721-376,Sidebar>Container>Text>已完成,已完成,status,LS-584,AutomationRule/AutomationRun,status/lifecycle/state 系,待映射-候选
+DAT-525,S061,642-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-526,S061,642-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Notification,count/total/unread 系,待映射-候选
+DAT-527,S061,642-224,Container:align>Container>Text>全部标为已读,全部标为已读,status,,Notification,status/lifecycle/state 系,待映射-候选
+DAT-528,S061,642-235,Container:margin>Container>Text>未读,未读,status,,Notification,status/lifecycle/state 系,待映射-候选
+DAT-529,S061,642-248,Container>Container>Container>德国市场进入 · 32 分钟前,德国市场进入 · 32 分钟前,datetime,,Notification,createdAt/updatedAt 系,待映射-候选
+DAT-530,S061,642-264,Container>Container>Container>德国市场进入 · 1 小时前,德国市场进入 · 1 小时前,datetime,,Notification,createdAt/updatedAt 系,待映射-候选
+DAT-531,S061,642-280,Container>Container>Container>11月1日 10:00 · Mac 处于休眠,11月1日 10:00 · Mac 处于休眠,datetime,,Notification,createdAt/updatedAt 系,待映射-候选
+DAT-532,S061,642-293,Container>Container>Container>本期额度已使用 25%,本期额度已使用 25%,percent,,Notification,percent/ratio 系,待映射-候选
+DAT-533,S062,632-42,Container>Container>Container>偏低（低于 10%）,偏低（低于 10%）,percent,LS-592,UsageRecord/BillingInvoice/Quota,percent/ratio 系,待映射-候选
+DAT-534,S062,632-93,Container>Container>Container>错误点；发送时在输入框下方说明并保留草稿；补足后由用户手动继续。,错误点；发送时在输入框下方说明并保留草稿；补足后由用户手动继续。,status,LS-592,UsageRecord/BillingInvoice/Quota,status/lifecycle/state 系,待映射-候选
+DAT-535,S062,632-157,"Container>Container>Text>已用 1,280 / 5,000 Credits（26%）","已用 1,280 / 5,000 Credits（26%）",percent,,UsageRecord/BillingInvoice/Quota,percent/ratio 系,待映射-候选
+DAT-536,S062,632-176,Container>Container>Text>数据更新于 14:26 ⟳,数据更新于 14:26 ⟳,datetime,,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-537,S063,641-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-538,S063,641-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,UsageRecord/BillingInvoice/Quota,count/total/unread 系,待映射-候选
+DAT-539,S063,641-220,Container>Container>Container>个人账本 · 数据来自账务服务，更新于 2 分钟前,个人账本 · 数据来自账务服务，更新于 2 分钟前,datetime,,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-540,S063,641-259,Container>Container>Text>¥499 / 月,¥499 / 月,currency,,UsageRecord/BillingInvoice/Quota,amount/credits/price 系,待映射-候选
+DAT-541,S063,641-303,Container>Container>Text>今天,今天,datetime,LS-606,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-542,S063,641-313,Container>Container>Text>今天,今天,datetime,LS-607,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-543,S063,641-322,Container>Container>Text>昨天,昨天,datetime,LS-608,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-544,S063,641-331,Container>Container>Text>昨天,昨天,datetime,LS-609,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-545,S064,764-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-546,S064,764-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,UsageRecord/BillingInvoice/Quota,count/total/unread 系,待映射-候选
+DAT-547,S064,764-264,Table:margin>Table>Table Cell>SG-2026-11-0042,SG-2026-11-0042,datetime,LS-616,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-548,S064,764-270,Table:margin>Table>Table Cell>¥449.00,¥449.00,currency,LS-616,UsageRecord/BillingInvoice/Quota,amount/credits/price 系,待映射-候选
+DAT-549,S064,764-273,Table:margin>Table>Table Cell>已支付,已支付,status,LS-616,UsageRecord/BillingInvoice/Quota,status/lifecycle/state 系,待映射-候选
+DAT-550,S064,764-278,Table:margin>Table>Table Cell>SG-2026-11-0021,SG-2026-11-0021,datetime,LS-616,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-551,S064,764-284,Table:margin>Table>Table Cell>¥499.00,¥499.00,currency,LS-616,UsageRecord/BillingInvoice/Quota,amount/credits/price 系,待映射-候选
+DAT-552,S064,764-286,Table:margin>Table>Table Cell>本期进行中,本期进行中,status,LS-616,UsageRecord/BillingInvoice/Quota,status/lifecycle/state 系,待映射-候选
+DAT-553,S064,764-291,Table:margin>Table>Table Cell>SG-2026-10-0187,SG-2026-10-0187,datetime,LS-616,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-554,S064,764-297,Table:margin>Table>Table Cell>¥499.00,¥499.00,currency,LS-616,UsageRecord/BillingInvoice/Quota,amount/credits/price 系,待映射-候选
+DAT-555,S064,764-299,Table:margin>Table>Table Cell>已支付,已支付,status,LS-616,UsageRecord/BillingInvoice/Quota,status/lifecycle/state 系,待映射-候选
+DAT-556,S064,764-304,Table:margin>Table>Table Cell>SG-2026-10-0193,SG-2026-10-0193,datetime,LS-616,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-557,S064,764-310,Table:margin>Table>Table Cell>¥199.00,¥199.00,currency,LS-616,UsageRecord/BillingInvoice/Quota,amount/credits/price 系,待映射-候选
+DAT-558,S064,764-312,Table:margin>Table>Table Cell>已支付,已支付,status,LS-616,UsageRecord/BillingInvoice/Quota,status/lifecycle/state 系,待映射-候选
+DAT-559,S064,764-317,Table:margin>Table>Table Cell>SG-2026-09-0142,SG-2026-09-0142,datetime,LS-616,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-560,S064,764-323,Table:margin>Table>Table Cell>¥499.00,¥499.00,currency,LS-616,UsageRecord/BillingInvoice/Quota,amount/credits/price 系,待映射-候选
+DAT-561,S065,741-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-562,S065,741-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,UsageRecord/BillingInvoice/Quota,count/total/unread 系,待映射-候选
+DAT-563,S065,741-220,Container>Container>Container>个人账本 · 数据来自账务服务，更新于 2 分钟前,个人账本 · 数据来自账务服务，更新于 2 分钟前,datetime,,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-564,S065,741-259,Container>Container>Text>¥499 / 月,¥499 / 月,currency,,UsageRecord/BillingInvoice/Quota,amount/credits/price 系,待映射-候选
+DAT-565,S065,741-303,Container>Container>Text>今天,今天,datetime,LS-626,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-566,S065,741-313,Container>Container>Text>今天,今天,datetime,LS-627,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-567,S065,741-322,Container>Container>Text>昨天,昨天,datetime,LS-628,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-568,S065,741-331,Container>Container>Text>昨天,昨天,datetime,LS-629,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-569,S066,757-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-570,S066,757-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,UsageRecord/BillingInvoice/Quota,count/total/unread 系,待映射-候选
+DAT-571,S066,757-220,Container>Container>Heading 1>账单 SG-2026-11-0042,账单 SG-2026-11-0042,datetime,,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-572,S066,757-223,Container>Container>Container>个人账本 · 支付宝 · 11月3日 14:22,个人账本 · 支付宝 · 11月3日 14:22,datetime,,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-573,S066,757-227,Container:align>Container>Text>已支付,已支付,status,,UsageRecord/BillingInvoice/Quota,status/lifecycle/state 系,待映射-候选
+DAT-574,S066,757-250,"Table>Table Cell>Small>5,000 Credits · 11月3日 · 立即到账，有效期 12 个月","5,000 Credits · 11月3日 · 立即到账，有效期 12 个月",count,,UsageRecord/BillingInvoice/Quota,count/total/unread 系,待映射-候选
+DAT-575,S066,757-256,Container>Table>Table Cell>¥499.00,¥499.00,currency,LS-636,UsageRecord/BillingInvoice/Quota,amount/credits/price 系,待映射-候选
+DAT-576,S066,757-261,"Table>Table Cell>Small>加购 5,000 Credits 省 10%","加购 5,000 Credits 省 10%",percent,,UsageRecord/BillingInvoice/Quota,percent/ratio 系,待映射-候选
+DAT-577,S066,757-265,Container>Table>Table Cell>−¥50.00,−¥50.00,currency,LS-636,UsageRecord/BillingInvoice/Quota,amount/credits/price 系,待映射-候选
+DAT-578,S066,757-271,Container>Container>Text>¥499.00,¥499.00,currency,LS-637,UsageRecord/BillingInvoice/Quota,amount/credits/price 系,待映射-候选
+DAT-579,S066,757-276,Container>Container>Text>−¥50.00,−¥50.00,currency,LS-637,UsageRecord/BillingInvoice/Quota,amount/credits/price 系,待映射-候选
+DAT-580,S066,757-282,Container>Container>Text>¥449.00,¥449.00,currency,LS-637,UsageRecord/BillingInvoice/Quota,amount/credits/price 系,待映射-候选
+DAT-581,S066,757-302,Sidebar>Container>Text>账务服务已确认 · 14:22:31,账务服务已确认 · 14:22:31,datetime,LS-639,UsageRecord/BillingInvoice/Quota,createdAt/updatedAt 系,待映射-候选
+DAT-582,S066,757-306,Container>Sidebar>Container>尚未申请。在官网申请后，电子普票 1 个工作日内发送到 lillian@sage.demo,尚未申请。在官网申请后，电子普票 1 个工作日内发送到 lillian@sage.demo,count,LS-638,UsageRecord/BillingInvoice/Quota,count/total/unread 系,待映射-候选
+DAT-583,S067,765-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-584,S067,765-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-585,S067,765-276,Container>Container>Text>lillian@sagedemo.com,lillian@sagedemo.com,contact,,DevicePreference/SettingsLeaf,email 系,待映射-候选
+DAT-586,S067,765-290,Container>Container>Small>2–8 个字；不填时显示“Sage 助手”,2–8 个字；不填时显示“Sage 助手”,count,,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-587,S068,730-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-588,S068,730-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-589,S068,730-264,Container>Container>Container>今天想推进什么？,今天想推进什么？,datetime,LS-654,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-590,S068,730-270,Container>Container>Italic Text>进行中,进行中,status,LS-654,,,排除-静态文案
+DAT-591,S068,730-293,Container>Container>Container>今天想推进什么？,今天想推进什么？,datetime,LS-654,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-592,S068,730-300,Container>Container>Italic Text>进行中,进行中,status,LS-654,,,排除-静态文案
+DAT-593,S068,730-321,Container>Container>Container>今天想推进什么？,今天想推进什么？,datetime,LS-654,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-594,S068,730-328,Container>Container>Italic Text>进行中,进行中,status,LS-654,,,排除-静态文案
+DAT-595,S068,730-348,Container>Container>Container>今天想推进什么？,今天想推进什么？,datetime,LS-654,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-596,S068,730-355,Container>Container>Italic Text>进行中,进行中,status,LS-654,,,排除-静态文案
+DAT-597,S068,730-376,Container>Container>Container>今天想推进什么？,今天想推进什么？,datetime,LS-654,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-598,S068,730-383,Container>Container>Italic Text>进行中,进行中,status,LS-654,,,排除-静态文案
+DAT-599,S069,660-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-600,S069,660-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-601,S069,660-266,Table>Table Cell>Small>审批、待补充、待验收、邀请,审批、待补充、待验收、邀请,status,LS-665,DevicePreference/SettingsLeaf,status/lifecycle/state 系,待映射-候选
+DAT-602,S069,660-334,Container>Text>Text>22:00 – 08:00,22:00 – 08:00,datetime,,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-603,S070,670-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-604,S070,670-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-605,S070,670-318,Container>Container>Container>任务：德国站竞品格局调研 · 今天,任务：德国站竞品格局调研 · 今天,datetime,,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-606,S070,670-331,Container>Container>Container>任务：首页文案 A/B 方案 · 昨天,任务：首页文案 A/B 方案 · 昨天,datetime,,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-607,S070,670-347,Container>Container>Container>任务：德国站竞品格局调研 · 今天,任务：德国站竞品格局调研 · 今天,datetime,,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-608,S071,675-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-609,S071,675-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-610,S072,661-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-611,S072,661-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-612,S073,676-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-613,S073,676-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-614,S073,676-291,Container:margin>Container>Container>已安装 10 项：插件 2 · 技能 3 · 连接器 4 · 智能体 1,已安装 10 项：插件 2 · 技能 3 · 连接器 4 · 智能体 1,count,,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-615,S074,677-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-616,S074,677-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-617,S074,677-278,Container>Container>Container>MacBook Pro · Sage 0.1.0,MacBook Pro · Sage 0.1.0,version,,DevicePreference/SettingsLeaf,version 系,待映射-候选
+DAT-618,S074,677-283,Container>Container>Container>上海 · 刚刚,上海 · 刚刚,datetime,,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-619,S074,677-291,Container>Container>Container>Mac mini · Sage 0.1.0,Mac mini · Sage 0.1.0,version,,DevicePreference/SettingsLeaf,version 系,待映射-候选
+DAT-620,S074,677-293,Container>Container>Container>杭州 · 3 天前,杭州 · 3 天前,datetime,,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-621,S074,677-312,Container>Container>Container>本工作区内总是允许 · 德国市场进入 · 今天授予,本工作区内总是允许 · 德国市场进入 · 今天授予,datetime,,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-622,S075,758-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-623,S075,758-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,EnterpriseMember/QuotaPolicy,count/total/unread 系,待映射-候选
+DAT-624,S075,758-354,Container>Table>Table Cell>刚刚,刚刚,datetime,LS-723,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-625,S075,758-375,Container>Table>Table Cell>1 小时前,1 小时前,datetime,LS-723,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-626,S075,758-396,Container>Table>Table Cell>昨天,昨天,datetime,LS-723,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-627,S075,758-417,Container>Table>Table Cell>今天,今天,datetime,LS-723,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-628,S075,758-459,Container>Table>Table Cell>3 天前,3 天前,datetime,LS-723,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-629,S076,745-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-630,S076,745-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,EnterpriseMember/QuotaPolicy,count/total/unread 系,待映射-候选
+DAT-631,S077,759-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-632,S077,759-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,EnterpriseMember/QuotaPolicy,count/total/unread 系,待映射-候选
+DAT-633,S077,759-321,Container>Table>Table Cell>11月5日 09:10,11月5日 09:10,datetime,LS-750,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-634,S077,759-330,Container>Table>Table Cell>11月4日 18:03,11月4日 18:03,datetime,LS-750,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-635,S077,759-339,Container>Table>Table Cell>11月4日 14:27,11月4日 14:27,datetime,LS-750,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-636,S077,759-348,Container>Table>Table Cell>11月3日 16:20,11月3日 16:20,datetime,LS-750,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-637,S078,760-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-638,S078,760-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,EnterpriseMember/QuotaPolicy,count/total/unread 系,待映射-候选
+DAT-639,S078,760-354,Container>Table>Table Cell>刚刚,刚刚,datetime,LS-762,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-640,S078,760-375,Container>Table>Table Cell>1 小时前,1 小时前,datetime,LS-762,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-641,S078,760-396,Container>Table>Table Cell>昨天,昨天,datetime,LS-762,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-642,S078,760-417,Container>Table>Table Cell>今天,今天,datetime,LS-762,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-643,S078,760-459,Container>Table>Table Cell>3 天前,3 天前,datetime,LS-762,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-644,S078,760-492,78 办理离职>Container>Container>任务 · 3 个（只显示标题，不含内容；接手人确认后继续，之后的消耗计入接手人的额度）,任务 · 3 个（只显示标题，不含内容；接手人确认后继续，之后的消耗计入接手人的额度）,count,LS-766,EnterpriseMember/QuotaPolicy,count/total/unread 系,待映射-候选
+DAT-645,S078,760-500,Container>Container>Container>已暂停 · 186 Credits · 今天,已暂停 · 186 Credits · 今天,datetime,LS-767,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-646,S078,760-509,Container>Container>Container>进行中 · 74 Credits · 今天,进行中 · 74 Credits · 今天,datetime,LS-767,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-647,S078,760-518,Container>Container>Container>已完成 · 40 Credits · 昨天,已完成 · 40 Credits · 昨天,datetime,LS-767,EnterpriseMember/QuotaPolicy,createdAt/updatedAt 系,待映射-候选
+DAT-648,S078,760-525,Container>Container>Text>待处理的审批,待处理的审批,status,LS-768,EnterpriseMember/QuotaPolicy,status/lifecycle/state 系,待映射-候选
+DAT-649,S078,760-527,Container>Container>Text:align>1 项 · 转给接手人,1 项 · 转给接手人,count,LS-768,EnterpriseMember/QuotaPolicy,count/total/unread 系,待映射-候选
+DAT-650,S078,760-533,Container>Container>Text:align>2 个 · 暂停后转给接手人，重新启用时确认授权,2 个 · 暂停后转给接手人，重新启用时确认授权,count,LS-768,EnterpriseMember/QuotaPolicy,count/total/unread 系,待映射-候选
+DAT-651,S078,760-545,Container>Container>Text:align>3 个 · 转给接手人，已共享的继续可用,3 个 · 转给接手人，已共享的继续可用,count,LS-768,EnterpriseMember/QuotaPolicy,count/total/unread 系,待映射-候选
+DAT-652,S078,760-551,Container>Container>Text:align>2 个 · 自动撤销，接手人需要重新连接,2 个 · 自动撤销，接手人需要重新连接,count,LS-768,EnterpriseMember/QuotaPolicy,count/total/unread 系,待映射-候选
+DAT-653,S079,662-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-654,S079,662-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-655,S079,662-251,Container>Container>Container>Sage 0.1.0（内测）,Sage 0.1.0（内测）,version,,DevicePreference/SettingsLeaf,version 系,待映射-候选
+DAT-656,S079,662-265,Container>Container>Small>上次成功连接 10:41,上次成功连接 10:41,datetime,LS-776,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-657,S079,662-278,Container>Container>Text>运行中,运行中,status,LS-776,DevicePreference/SettingsLeaf,status/lifecycle/state 系,待映射-候选
+DAT-658,S079,662-283,Container>Container>Small>最近一次 09:42 · 1 份失败,最近一次 09:42 · 1 份失败,datetime,LS-776,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-659,S079,662-294,Container>Container:margin>Container>app=0.1.0 build=1103 os=macOS 26.6 arch=arm64 runt,"app=0.1.0 build=1103 os=macOS 26.6 arch=arm64
+runtime=connected latency=86ms
+last_error=KB_INDEX_PARSE_FAILED (LUCID 操作手册.pdf) 09:42",datetime,,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-660,S080,731-52,Container>Container>Container>今天想推进什么业务？,今天想推进什么业务？,datetime,LS-779,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-661,S080,731-88,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-779,DevicePreference/SettingsLeaf,status/lifecycle/state 系,待映射-候选
+DAT-662,S080,731-104,Container>Container>Text>3 条新消息,3 条新消息,count,LS-781,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-663,S080,731-129,Container>Container>Container>今天想推进什么业务？,今天想推进什么业务？,datetime,LS-779,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-664,S080,731-166,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-779,DevicePreference/SettingsLeaf,status/lifecycle/state 系,待映射-候选
+DAT-665,S080,731-182,Container>Container>Text>3 条新消息,3 条新消息,count,LS-784,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-666,S080,731-207,Container>Container>Container>今天想推进什么业务？,今天想推进什么业务？,datetime,LS-779,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-667,S080,731-240,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-779,DevicePreference/SettingsLeaf,status/lifecycle/state 系,待映射-候选
+DAT-668,S080,731-255,Container>Container>Text>3 条新消息,3 条新消息,count,LS-787,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-669,S080,731-279,Container>Container>Container>今天想推进什么业务？,今天想推进什么业务？,datetime,LS-779,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-670,S080,731-316,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-779,DevicePreference/SettingsLeaf,status/lifecycle/state 系,待映射-候选
+DAT-671,S080,731-332,Container>Container>Text>3 条新消息,3 条新消息,count,LS-790,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-672,S080,731-357,Container>Container>Container>今天想推进什么业务？,今天想推进什么业务？,datetime,LS-779,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-673,S080,731-394,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-779,DevicePreference/SettingsLeaf,status/lifecycle/state 系,待映射-候选
+DAT-674,S080,731-410,Container>Container>Text>3 条新消息,3 条新消息,count,LS-793,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-675,S080,731-441,Container>Container>Container>今天想推进什么业务？,今天想推进什么业务？,datetime,LS-779,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-676,S080,731-473,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-779,DevicePreference/SettingsLeaf,status/lifecycle/state 系,待映射-候选
+DAT-677,S080,731-488,Container>Container>Text>3 条新消息,3 条新消息,count,LS-796,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-678,S080,731-512,Container>Container>Container>今天想推进什么业务？,今天想推进什么业务？,datetime,LS-779,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-679,S080,731-544,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-779,DevicePreference/SettingsLeaf,status/lifecycle/state 系,待映射-候选
+DAT-680,S080,731-559,Container>Container>Text>3 条新消息,3 条新消息,count,LS-799,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-681,S080,731-583,Container>Container>Container>今天想推进什么业务？,今天想推进什么业务？,datetime,LS-779,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-682,S080,731-615,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-779,DevicePreference/SettingsLeaf,status/lifecycle/state 系,待映射-候选
+DAT-683,S080,731-630,Container>Container>Text>3 条新消息,3 条新消息,count,LS-802,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-684,S080,731-654,Container>Container>Container>今天想推进什么业务？,今天想推进什么业务？,datetime,LS-779,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-685,S080,731-686,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-779,DevicePreference/SettingsLeaf,status/lifecycle/state 系,待映射-候选
+DAT-686,S080,731-701,Container>Container>Text>3 条新消息,3 条新消息,count,LS-805,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-687,S080,731-725,Container>Container>Container>今天想推进什么业务？,今天想推进什么业务？,datetime,LS-779,DevicePreference/SettingsLeaf,createdAt/updatedAt 系,待映射-候选
+DAT-688,S080,731-757,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-779,DevicePreference/SettingsLeaf,status/lifecycle/state 系,待映射-候选
+DAT-689,S080,731-772,Container>Container>Text>3 条新消息,3 条新消息,count,LS-808,DevicePreference/SettingsLeaf,count/total/unread 系,待映射-候选
+DAT-690,S080,731-774,80 主题风格矩阵>Container>不随风格变化：成功 / 警告 / 错误三种语义色、Sage Logo、信息架构与交互。点缀色只用于未,不随风格变化：成功 / 警告 / 错误三种语义色、Sage Logo、信息架构与交互。点缀色只用于未读点、选中指示条和徽标，避免与主操作抢焦点。10 套界面中第三级文字对比度最低 4.73，主按钮文字最低 4.65，点缀徽标文字最低 5.88，均满足 WCAG AA。,status,,DevicePreference/SettingsLeaf,status/lifecycle/state 系,待映射-候选
+DAT-691,S082,665-7,82 确认弹窗与撤销提示条>Container:margin>Container>可撤销的操作不弹确认，执行后显示撤销提示条；不可撤销或有外部影响的操作才弹确认。规则见前端规范 §3,可撤销的操作不弹确认，执行后显示撤销提示条；不可撤销或有外部影响的操作才弹确认。规则见前端规范 §3.7。,version,,共享组件状态,version 系,待映射-候选
+DAT-692,S082,665-16,Container:margin>Container>Heading 3>归档 6 个已完成任务？,归档 6 个已完成任务？,status,LS-817,共享组件状态,status/lifecycle/state 系,待映射-候选
+DAT-693,S082,665-60,Container:margin>Container>Paragraph>望野将只读读取 Amazon.de 小家电类目前 50 名的销量估算，约 40 Credits，仅本,望野将只读读取 Amazon.de 小家电类目前 50 名的销量估算，约 40 Credits，仅本次任务有效。,count,LS-817,共享组件状态,count/total/unread 系,待映射-候选
+DAT-694,S082,665-79,Container>Container>Text>已归档“德国 EPR 与 WEEE 合规清单”,已归档“德国 EPR 与 WEEE 合规清单”,status,,共享组件状态,status/lifecycle/state 系,待映射-候选
+DAT-695,S082,665-89,Container>Container>Container:margin>右下角出现，停留 5 秒；悬停时暂停计时；同一时间最多 1 条，新提示替换旧提示。不抢焦点，读屏播报,右下角出现，停留 5 秒；悬停时暂停计时；同一时间最多 1 条，新提示替换旧提示。不抢焦点，读屏播报“已归档，可撤销”。,status,,共享组件状态,status/lifecycle/state 系,待映射-候选
+DAT-696,S082,665-104,Container>Container>Container>失败时不自动消失，需要手动关闭；不会把界面状态改成“已归档”。,失败时不自动消失，需要手动关闭；不会把界面状态改成“已归档”。,status,,共享组件状态,status/lifecycle/state 系,待映射-候选
+DAT-697,S083,667-69,Container>Container>Container>德国站竞品格局调研 10 分钟前,"德国站竞品格局调研
+10 分钟前",datetime,LS-823,共享组件状态,createdAt/updatedAt 系,待映射-候选
+DAT-698,S083,667-126,Container>Container>Container>德国站竞品格局调研 10 分钟前,"德国站竞品格局调研
+10 分钟前",datetime,LS-823,共享组件状态,createdAt/updatedAt 系,待映射-候选
+DAT-699,S083,667-185,Container>Container>Container>德国站竞品格局调研 10 分钟前,"德国站竞品格局调研
+10 分钟前",datetime,LS-823,共享组件状态,createdAt/updatedAt 系,待映射-候选
+DAT-700,S084,692-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-701,S084,692-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-702,S084,692-217,Main Content>Container>Container:margin>今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-703,S084,692-312,Container>Container>Container>归纳竞品近 3 个月的差评,归纳竞品近 3 个月的差评,count,LS-834,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-704,S084,692-325,Container:margin>Container>Container>进行中 · 6,进行中 · 6,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-705,S085,693-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-706,S085,693-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-707,S085,693-246,Container:margin>Container>Container>整理 Amazon.de 前 20 名竞品的价格带和差评主题,整理 Amazon.de 前 20 名竞品的价格带和差评主题,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-708,S085,693-284,Container:margin>Container>Text>进行中,进行中,status,LS-842,,,排除-静态文案
+DAT-709,S085,693-288,Container:margin>Container>Text>已完成,已完成,status,LS-842,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-710,S085,693-308,Container>Container>Text>待你确认 · 1 个审批,待你确认 · 1 个审批,count,LS-843,Workspace,count/total/unread 系,待映射-候选
+DAT-711,S085,693-310,Container>Container>Container>10 分钟前,10 分钟前,datetime,LS-843,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-712,S085,693-322,Container>Container>Container>主责 安界 · 产品合规与隐私 · 协作 2 位,主责 安界 · 产品合规与隐私 · 协作 2 位,count,LS-843,Workspace,count/total/unread 系,待映射-候选
+DAT-713,S085,693-325,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-843,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-714,S085,693-327,Container>Container>Container>32 分钟前,32 分钟前,datetime,LS-843,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-715,S085,693-342,Container>Container>Container>1 小时前,1 小时前,datetime,LS-843,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-716,S085,693-357,Container>Container>Container>昨天,昨天,datetime,LS-843,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-717,S085,693-371,Container>Container>Text>已完成,已完成,status,LS-843,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-718,S085,693-386,Container>Container>Text>草稿,草稿,status,LS-843,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-719,S085,693-435,Sidebar>Container>Container>查看全部 12 项,查看全部 12 项,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-720,S085,693-445,Container>Container>Small>上次更新 今天 09:42,上次更新 今天 09:42,datetime,,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-721,S086,694-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-722,S086,694-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-723,S086,694-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-724,S086,694-280,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-725,S086,694-282,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-726,S086,694-288,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-851,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-727,S086,694-306,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-728,S086,694-326,Container:margin>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-729,S086,694-336,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-853,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-730,S086,694-476,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-731,S086,694-484,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-732,S087,695-95,87 时尚 · 编辑 · 新建任务>Sidebar>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-733,S087,695-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-734,S087,695-217,Main Content>Container>Container:margin>今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-735,S087,695-312,Container>Container>Container>归纳竞品近 3 个月的差评,归纳竞品近 3 个月的差评,count,LS-864,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-736,S087,695-325,Container:margin>Container>Container>进行中 · 6,进行中 · 6,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-737,S088,696-95,88 时尚 · 编辑 · 工作区>Sidebar>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-738,S088,696-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-739,S088,696-246,Container:margin>Container>Container>整理 Amazon.de 前 20 名竞品的价格带和差评主题,整理 Amazon.de 前 20 名竞品的价格带和差评主题,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-740,S088,696-284,Container:margin>Container>Text>进行中,进行中,status,LS-872,,,排除-静态文案
+DAT-741,S088,696-288,Container:margin>Container>Text>已完成,已完成,status,LS-872,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-742,S088,696-308,Container>Container>Text>待你确认 · 1 个审批,待你确认 · 1 个审批,count,LS-873,Workspace,count/total/unread 系,待映射-候选
+DAT-743,S088,696-310,Container>Container>Container>10 分钟前,10 分钟前,datetime,LS-873,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-744,S088,696-322,Container>Container>Container>主责 安界 · 产品合规与隐私 · 协作 2 位,主责 安界 · 产品合规与隐私 · 协作 2 位,count,LS-873,Workspace,count/total/unread 系,待映射-候选
+DAT-745,S088,696-325,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-873,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-746,S088,696-327,Container>Container>Container>32 分钟前,32 分钟前,datetime,LS-873,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-747,S088,696-342,Container>Container>Container>1 小时前,1 小时前,datetime,LS-873,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-748,S088,696-357,Container>Container>Container>昨天,昨天,datetime,LS-873,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-749,S088,696-371,Container>Container>Text>已完成,已完成,status,LS-873,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-750,S088,696-386,Container>Container>Text>草稿,草稿,status,LS-873,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-751,S088,696-435,Sidebar>Container>Container>查看全部 12 项,查看全部 12 项,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-752,S088,696-445,Container>Container>Small>上次更新 今天 09:42,上次更新 今天 09:42,datetime,,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-753,S089,697-95,89 时尚 · 编辑 · 任务详情>Sidebar>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-754,S089,697-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-755,S089,697-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-756,S089,697-280,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-757,S089,697-282,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-758,S089,697-288,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-881,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-759,S089,697-306,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-760,S089,697-326,Container:margin>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-761,S089,697-336,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-883,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-762,S089,697-476,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-763,S089,697-484,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-764,S090,698-93,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-765,S090,698-133,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-766,S090,698-214,Main Content>Container>Container:margin>今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-767,S090,698-309,Container>Container>Container>归纳竞品近 3 个月的差评,归纳竞品近 3 个月的差评,count,LS-894,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-768,S090,698-322,Container:margin>Container>Container>进行中 · 6,进行中 · 6,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-769,S091,699-93,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-770,S091,699-133,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-771,S091,699-243,Container:margin>Container>Container>整理 Amazon.de 前 20 名竞品的价格带和差评主题,整理 Amazon.de 前 20 名竞品的价格带和差评主题,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-772,S091,699-281,Container:margin>Container>Text>进行中,进行中,status,LS-902,,,排除-静态文案
+DAT-773,S091,699-285,Container:margin>Container>Text>已完成,已完成,status,LS-902,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-774,S091,699-305,Container>Container>Text>待你确认 · 1 个审批,待你确认 · 1 个审批,count,LS-903,Workspace,count/total/unread 系,待映射-候选
+DAT-775,S091,699-307,Container>Container>Container>10 分钟前,10 分钟前,datetime,LS-903,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-776,S091,699-319,Container>Container>Container>主责 安界 · 产品合规与隐私 · 协作 2 位,主责 安界 · 产品合规与隐私 · 协作 2 位,count,LS-903,Workspace,count/total/unread 系,待映射-候选
+DAT-777,S091,699-322,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-903,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-778,S091,699-324,Container>Container>Container>32 分钟前,32 分钟前,datetime,LS-903,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-779,S091,699-339,Container>Container>Container>1 小时前,1 小时前,datetime,LS-903,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-780,S091,699-354,Container>Container>Container>昨天,昨天,datetime,LS-903,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-781,S091,699-368,Container>Container>Text>已完成,已完成,status,LS-903,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-782,S091,699-383,Container>Container>Text>草稿,草稿,status,LS-903,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-783,S091,699-432,Sidebar>Container>Container>查看全部 12 项,查看全部 12 项,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-784,S091,699-442,Container>Container>Small>上次更新 今天 09:42,上次更新 今天 09:42,datetime,,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-785,S092,700-93,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-786,S092,700-131,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-787,S092,700-252,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-788,S092,700-277,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-789,S092,700-279,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-790,S092,700-285,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-911,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-791,S092,700-303,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-792,S092,700-323,Container:margin>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-793,S092,700-333,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-913,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-794,S092,700-473,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-795,S092,700-481,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-796,S093,701-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-797,S093,701-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-798,S093,701-217,Main Content>Container>Container:margin>今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-799,S093,701-312,Container>Container>Container>归纳竞品近 3 个月的差评,归纳竞品近 3 个月的差评,count,LS-924,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-800,S093,701-325,Container:margin>Container>Container>进行中 · 6,进行中 · 6,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-801,S094,702-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-802,S094,702-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-803,S094,702-246,Container:margin>Container>Container>整理 Amazon.de 前 20 名竞品的价格带和差评主题,整理 Amazon.de 前 20 名竞品的价格带和差评主题,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-804,S094,702-284,Container:margin>Container>Text>进行中,进行中,status,LS-932,,,排除-静态文案
+DAT-805,S094,702-288,Container:margin>Container>Text>已完成,已完成,status,LS-932,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-806,S094,702-308,Container>Container>Text>待你确认 · 1 个审批,待你确认 · 1 个审批,count,LS-933,Workspace,count/total/unread 系,待映射-候选
+DAT-807,S094,702-310,Container>Container>Container>10 分钟前,10 分钟前,datetime,LS-933,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-808,S094,702-322,Container>Container>Container>主责 安界 · 产品合规与隐私 · 协作 2 位,主责 安界 · 产品合规与隐私 · 协作 2 位,count,LS-933,Workspace,count/total/unread 系,待映射-候选
+DAT-809,S094,702-325,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-933,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-810,S094,702-327,Container>Container>Container>32 分钟前,32 分钟前,datetime,LS-933,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-811,S094,702-342,Container>Container>Container>1 小时前,1 小时前,datetime,LS-933,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-812,S094,702-357,Container>Container>Container>昨天,昨天,datetime,LS-933,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-813,S094,702-371,Container>Container>Text>已完成,已完成,status,LS-933,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-814,S094,702-386,Container>Container>Text>草稿,草稿,status,LS-933,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-815,S094,702-435,Sidebar>Container>Container>查看全部 12 项,查看全部 12 项,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-816,S094,702-445,Container>Container>Small>上次更新 今天 09:42,上次更新 今天 09:42,datetime,,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-817,S095,703-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-818,S095,703-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-819,S095,703-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-820,S095,703-280,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-821,S095,703-282,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-822,S095,703-288,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-941,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-823,S095,703-306,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-824,S095,703-326,Container:margin>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-825,S095,703-336,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-943,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-826,S095,703-476,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-827,S095,703-484,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-828,S096,704-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-829,S096,704-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-830,S096,704-217,Main Content>Container>Container:margin>今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-831,S096,704-312,Container>Container>Container>归纳竞品近 3 个月的差评,归纳竞品近 3 个月的差评,count,LS-954,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-832,S096,704-325,Container:margin>Container>Container>进行中 · 6,进行中 · 6,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-833,S097,705-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-834,S097,705-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-835,S097,705-246,Container:margin>Container>Container>整理 Amazon.de 前 20 名竞品的价格带和差评主题,整理 Amazon.de 前 20 名竞品的价格带和差评主题,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-836,S097,705-284,Container:margin>Container>Text>进行中,进行中,status,LS-962,,,排除-静态文案
+DAT-837,S097,705-288,Container:margin>Container>Text>已完成,已完成,status,LS-962,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-838,S097,705-308,Container>Container>Text>待你确认 · 1 个审批,待你确认 · 1 个审批,count,LS-963,Workspace,count/total/unread 系,待映射-候选
+DAT-839,S097,705-310,Container>Container>Container>10 分钟前,10 分钟前,datetime,LS-963,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-840,S097,705-322,Container>Container>Container>主责 安界 · 产品合规与隐私 · 协作 2 位,主责 安界 · 产品合规与隐私 · 协作 2 位,count,LS-963,Workspace,count/total/unread 系,待映射-候选
+DAT-841,S097,705-325,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-963,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-842,S097,705-327,Container>Container>Container>32 分钟前,32 分钟前,datetime,LS-963,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-843,S097,705-342,Container>Container>Container>1 小时前,1 小时前,datetime,LS-963,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-844,S097,705-357,Container>Container>Container>昨天,昨天,datetime,LS-963,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-845,S097,705-371,Container>Container>Text>已完成,已完成,status,LS-963,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-846,S097,705-386,Container>Container>Text>草稿,草稿,status,LS-963,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-847,S097,705-435,Sidebar>Container>Container>查看全部 12 项,查看全部 12 项,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-848,S097,705-445,Container>Container>Small>上次更新 今天 09:42,上次更新 今天 09:42,datetime,,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-849,S098,706-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-850,S098,706-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-851,S098,706-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-852,S098,706-280,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-853,S098,706-282,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-854,S098,706-288,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-971,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-855,S098,706-306,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-856,S098,706-326,Container:margin>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-857,S098,706-336,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-973,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-858,S098,706-476,Container>Small:align>Small>草稿 v1,草稿 v1,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-859,S098,706-484,Container>Small:align>Small>v1 · 10 分钟前,v1 · 10 分钟前,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-860,S099,707-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-861,S099,707-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-862,S099,707-217,Main Content>Container>Container:margin>今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-863,S099,707-312,Container>Container>Container>归纳竞品近 3 个月的差评,归纳竞品近 3 个月的差评,count,LS-984,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-864,S099,707-325,Container:margin>Container>Container>进行中 · 6,进行中 · 6,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-865,S100,708-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-866,S100,708-136,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-867,S100,708-246,Container:margin>Container>Container>整理 Amazon.de 前 20 名竞品的价格带和差评主题,整理 Amazon.de 前 20 名竞品的价格带和差评主题,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-868,S100,708-284,Container:margin>Container>Text>进行中,进行中,status,LS-992,,,排除-静态文案
+DAT-869,S100,708-288,Container:margin>Container>Text>已完成,已完成,status,LS-992,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-870,S100,708-308,Container>Container>Text>待你确认 · 1 个审批,待你确认 · 1 个审批,count,LS-993,Workspace,count/total/unread 系,待映射-候选
+DAT-871,S100,708-310,Container>Container>Container>10 分钟前,10 分钟前,datetime,LS-993,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-872,S100,708-322,Container>Container>Container>主责 安界 · 产品合规与隐私 · 协作 2 位,主责 安界 · 产品合规与隐私 · 协作 2 位,count,LS-993,Workspace,count/total/unread 系,待映射-候选
+DAT-873,S100,708-325,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-993,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-874,S100,708-327,Container>Container>Container>32 分钟前,32 分钟前,datetime,LS-993,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-875,S100,708-342,Container>Container>Container>1 小时前,1 小时前,datetime,LS-993,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-876,S100,708-357,Container>Container>Container>昨天,昨天,datetime,LS-993,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-877,S100,708-371,Container>Container>Text>已完成,已完成,status,LS-993,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-878,S100,708-386,Container>Container>Text>草稿,草稿,status,LS-993,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-879,S101,709-95,Sidebar>Container:margin>Container>进行中,进行中,status,,,,排除-静态文案
+DAT-880,S101,709-134,Sidebar>Container>Container>展开显示 · 另 3 个,展开显示 · 另 3 个,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-881,S101,709-255,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-882,S101,709-280,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-883,S101,709-282,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-884,S101,709-288,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-999,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-885,S101,709-306,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-886,S101,709-326,Container:margin>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-887,S101,709-336,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-1001,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-888,S102,710-90,Main Content>Container>Container:margin>今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,今天先推进最重要的一件事。Sage 助手已准备好，随时可以开始。,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-889,S102,710-187,Container>Container>Container>归纳竞品近 3 个月的差评,归纳竞品近 3 个月的差评,count,LS-1006,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-890,S102,710-200,Container:margin>Container>Container>进行中 · 6,进行中 · 6,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-891,S103,711-121,Container:margin>Container>Container>整理 Amazon.de 前 20 名竞品的价格带和差评主题,整理 Amazon.de 前 20 名竞品的价格带和差评主题,count,,Workspace,count/total/unread 系,待映射-候选
+DAT-892,S103,711-160,Container:margin>Container>Text>进行中,进行中,status,LS-1010,,,排除-静态文案
+DAT-893,S103,711-164,Container:margin>Container>Text>已完成,已完成,status,LS-1010,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-894,S103,711-185,Container>Container>Text>待你确认 · 1 个审批,待你确认 · 1 个审批,count,LS-1011,Workspace,count/total/unread 系,待映射-候选
+DAT-895,S103,711-187,Container>Container>Container>10 分钟前,10 分钟前,datetime,LS-1011,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-896,S103,711-199,Container>Container>Container>主责 安界 · 产品合规与隐私 · 协作 2 位,主责 安界 · 产品合规与隐私 · 协作 2 位,count,LS-1011,Workspace,count/total/unread 系,待映射-候选
+DAT-897,S103,711-202,Container>Container>Text>进行中 3/5,进行中 3/5,status,LS-1011,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-898,S103,711-204,Container>Container>Container>32 分钟前,32 分钟前,datetime,LS-1011,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-899,S103,711-219,Container>Container>Container>1 小时前,1 小时前,datetime,LS-1011,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-900,S103,711-234,Container>Container>Container>昨天,昨天,datetime,LS-1011,Workspace,createdAt/updatedAt 系,待映射-候选
+DAT-901,S103,711-248,Container>Container>Text>已完成,已完成,status,LS-1011,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-902,S103,711-263,Container>Container>Text>草稿,草稿,status,LS-1011,Workspace,status/lifecycle/state 系,待映射-候选
+DAT-903,S104,712-132,Container>Container>Text>今天 09:40,今天 09:40,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-904,S104,712-157,Container>Container>Text>市场竞争与机会研究 · 09:52,市场竞争与机会研究 · 09:52,datetime,,BusinessMatter/Session,createdAt/updatedAt 系,待映射-候选
+DAT-905,S104,712-159,Container>Container>Container>我把任务拆成 5 步，前 3 步已完成。初步结论：,我把任务拆成 5 步，前 3 步已完成。初步结论： ,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-906,S104,712-165,Numbered List>List Item>Container>Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,Amazon.de 小家电类目前 20 名中，德国本土品牌占 6 席，价格带集中在 €39–69。,currency,LS-1014,BusinessMatter/Session,amount/credits/price 系,待映射-候选
+DAT-907,S104,712-183,Container>Container>Text>查看过程 · 3/5 步已完成,查看过程 · 3/5 步已完成,status,,BusinessMatter/Session,status/lifecycle/state 系,待映射-候选
+DAT-908,S104,712-203,Container:margin>Container>Container>望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,望野想用 Jungle Scout 读取 Amazon.de 小家电类目前 50 名竞品的销量估算。,count,,BusinessMatter/Session,count/total/unread 系,待映射-候选
+DAT-909,S104,712-213,Definition List:margin>Definition List>Definition Description>Amazon.de · 小家电类目 · 前 50 名,Amazon.de · 小家电类目 · 前 50 名,count,LS-1016,BusinessMatter/Session,count/total/unread 系,待映射-候选

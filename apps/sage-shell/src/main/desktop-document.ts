@@ -1,6 +1,7 @@
 import { isExactSageAppUrl, SAGE_DOCUMENT_CSP } from '../product/contracts.js'
+import { SAGE_FONT_FACE_CSS } from '../product/fonts.js'
 import { renderSageDensityTokenCss, renderSageStyleTokenCss, renderSageThemeTokenCss } from '../product/theme-tokens.js'
-import { SAGE_DESKTOP_BUNDLE, SAGE_EXPERT_AVATARS } from './desktop-bundle.js'
+import { SAGE_DESKTOP_BUNDLE, SAGE_EXPERT_AVATARS, SAGE_FONT_FILES } from './desktop-bundle.js'
 
 export function assertDesktopBundleAvailable(): void {
   if (SAGE_DESKTOP_BUNDLE.length === 0) throw new Error('Sage desktop build is missing. Run the shell build before launch.')
@@ -21,6 +22,22 @@ export function serveDesktopDocument(request: Request): Response | null {
       headers: { ...headers, 'content-type': 'image/webp', 'content-length': String(bytes.length), 'x-content-type-options': 'nosniff' },
     })
   }
+  if (url.pathname.startsWith('/assets/fonts/') && Object.hasOwn(SAGE_FONT_FILES, url.pathname)) {
+    if (request.method !== 'GET' && request.method !== 'HEAD') {
+      return new Response(null, { status: 405, headers: { ...headers, allow: 'GET, HEAD' } })
+    }
+    // Only build-sealed bytes are reachable; request paths never become filesystem paths.
+    const bytes = Buffer.from(SAGE_FONT_FILES[url.pathname]!, 'base64')
+    return new Response(request.method === 'HEAD' ? null : bytes, {
+      headers: {
+        ...headers,
+        'content-type': 'font/woff2',
+        'content-length': String(bytes.length),
+        'x-content-type-options': 'nosniff',
+        'cache-control': 'public, max-age=31536000, immutable',
+      },
+    })
+  }
   if (url.pathname !== '/' && url.pathname !== '/index.html') return new Response(null, { status: 404, headers })
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return new Response(null, { status: 405, headers: { ...headers, allow: 'GET, HEAD' } })
@@ -34,7 +51,7 @@ export function serveDesktopDocument(request: Request): Response | null {
   const document = `<!doctype html>
 <html lang="zh-CN" data-sage-theme-effective="unknown" data-sage-density="unknown" data-sage-style="sage">
 <head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sage</title>
-<style>${renderSageThemeTokenCss()}\n${renderSageDensityTokenCss()}\n${renderSageStyleTokenCss()}\nbody{margin:0;background:var(--sage-canvas);color:var(--sage-ink)}</style></head>
+<style>${SAGE_FONT_FACE_CSS}\n${renderSageThemeTokenCss()}\n${renderSageDensityTokenCss()}\n${renderSageStyleTokenCss()}\nbody{margin:0;background:var(--sage-canvas);color:var(--sage-ink)}</style></head>
 <body><div id="sage-desktop-root"><p role="status">正在加载 Sage…</p></div><script>${SAGE_DESKTOP_BUNDLE}</script></body></html>`
   return new Response(request.method === 'HEAD' ? null : document, {
     headers: { ...headers, 'content-type': 'text/html; charset=utf-8' },

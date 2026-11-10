@@ -1,13 +1,14 @@
 import { SAGE_DESKTOP_LIFECYCLE_CSS } from './styles-lifecycle.js'
 import { SAGE_DESKTOP_OVERHAUL_CSS } from './styles-overhaul.js'
 import { SAGE_PREVIEW_PANEL_WIDTH } from '../../contracts.js'
+import { SAGE_FONT_FAMILY } from '../../fonts.js'
 
 // Sage 2.0 UI Kit (2026-10-22 DESIGN_SPEC.md / components.css / screens.css) merged with
 // the desktop geometry contract. All colors, shadows, radii and motion consume semantic CSS
 // variables from product/theme-tokens.ts (zero literal hex/rgb/rgba/var-fallback).
 export const SAGE_DESKTOP_CSS: string = `
 html, body, #sage-desktop-root { margin: 0; width: 100%; min-height: 100%; }
-body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Segoe UI", sans-serif; -webkit-font-smoothing: antialiased; }
+body { background: var(--sage-canvas); color: var(--sage-ink); font-family: ${SAGE_FONT_FAMILY}; -webkit-font-smoothing: antialiased; }
 .sage-desktop, .sage-desktop * { box-sizing: border-box; }
 .sage-desktop { font-size: 14px; line-height: 1.5; }
 .sage-desktop [hidden] { display: none !important; }
@@ -32,44 +33,46 @@ body { background: var(--sage-canvas); color: var(--sage-ink); font-family: -app
 /* The trial banner is a fixed body-level bar; offset the window so the top bar, ReadStatus
    and page headers are never clipped underneath it. */
 body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
-.sage-desktop .product-sidebar { width: 227px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--sage-sidebar); border-right: 1px solid var(--sage-border); transition: width var(--sage-motion); }
-.sage-desktop .sidebar-top { height: 47px; flex-shrink: 0; padding: 12px 16px; display: flex; align-items: center; justify-content: space-between; }
-.sage-desktop .window-dots { width: 49px; height: 11px; }
-.sage-desktop .sg-brand-row { padding: 4px 10px 18px; display: flex; align-items: center; }
-.sage-desktop .sidebar-content { padding: 0 14px 16px; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; overflow-x: visible; }
-.sage-desktop .sidebar-row { min-height: 44px; width: 100%; padding: var(--sage-density-nav-item-padding); display: flex; align-items: center; gap: 12px; border-radius: 11px; text-align: left; font-size: 14px; color: var(--sage-ink); margin-bottom: 4px; }
+.sage-desktop .product-sidebar { width: 256px; flex-shrink: 0; display: flex; flex-direction: column; background: var(--sage-sidebar); border-right: 1px solid var(--sage-border); transition: width var(--sage-motion); }
+.sage-desktop .sidebar-top { height: 42px; flex-shrink: 0; padding: 14px 12px 0; display: flex; align-items: center; justify-content: space-between; }
+.sage-desktop .sidebar-top .icon-button { width: 28px; height: 28px; border-radius: 6px; }
+.sage-desktop .window-dots { width: 52px; height: 12px; }
+.sage-desktop .sg-brand-row { padding: 18px 8px 16px; display: flex; align-items: center; }
+.sage-desktop .sidebar-content { padding: 0 12px 12px; display: flex; flex-direction: column; flex: 1; min-height: 0; overflow-y: auto; overflow-x: visible; }
+.sage-desktop .sidebar-row { min-height: 34px; width: 100%; padding: 0 10px; display: flex; align-items: center; gap: 10px; border-radius: 6px; text-align: left; font-size: 14px; font-weight: 400; color: var(--sage-muted); margin-bottom: 2px; }
 .sage-desktop .sidebar-row svg { color: var(--sage-muted); }
 .sage-desktop .sidebar-row:hover:not(:disabled) { background: var(--sage-bubble); }
-.sage-desktop .sidebar-row.new-task { background: var(--sage-bubble); font-weight: 500; }
-.sage-desktop .sidebar-row.active { background: var(--sage-overlay); font-weight: 600; }
+.sage-desktop .sidebar-row.new-task { background: var(--sage-surface); border: 1px solid var(--sage-border); min-height: 36px; border-radius: 10px; font-weight: 500; color: var(--sage-ink); margin-bottom: 10px; }
+.sage-desktop .sidebar-row.active { background: var(--sage-overlay); color: var(--sage-ink); font-weight: 500; }
 .sage-desktop .sidebar-row.active svg { color: var(--sage-ink); }
-.sage-desktop .sidebar-label { margin: 14px 4px 4px 12px; font-size: 12px; display: flex; align-items: center; justify-content: space-between; color: var(--sage-faint); }
+.sage-desktop .sidebar-label { margin: 10px 4px 2px 12px; font-size: 12px; font-weight: 500; letter-spacing: 0.02em; display: flex; align-items: center; justify-content: space-between; color: var(--sage-muted); }
 .sage-desktop .icon-button { height: 36px; width: 36px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; border-radius: 9px; padding: 4px; color: var(--sage-muted); }
 .sage-desktop .sidebar-label .icon-button { width: 28px; height: 28px; }
-.sage-desktop .workspace-mark { background: var(--sage-overlay); width: 24px; height: 24px; flex-shrink: 0; border-radius: 6px; display: grid; place-items: center; color: var(--sage-brand); }
+.sage-desktop .workspace-mark { background: none; width: 15px; height: 15px; flex-shrink: 0; display: grid; place-items: center; color: var(--sage-muted); }
+.sage-desktop .workspace-row { min-height: 30px; font-size: 13px; font-weight: 500; color: var(--sage-ink); gap: 8px; }
 .sage-desktop .workspace-row > span:nth-child(2) { min-width: 0; overflow-wrap: anywhere; }
 .sage-desktop .workspace-row > svg { margin-left: auto; }
 .sage-desktop .sidebar-bottom { margin-top: auto; padding-top: 16px; }
-.sage-desktop .sidebar-divider { height: 1px; background: var(--sage-divider); margin: 12px 2px; }
-.sage-desktop .account-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 6px 8px; border-radius: 10px; text-align: left; }
+.sage-desktop .sidebar-divider { height: 1px; background: var(--sage-divider); margin: 6px 2px; }
+.sage-desktop .account-row { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 0 8px; border-radius: 10px; text-align: left; }
 .sage-desktop .account-row:hover:not(:disabled), .sage-desktop .account-row[aria-expanded="true"] { background: var(--sage-overlay); }
 .sage-desktop .account-row strong { font-size: 14px; font-weight: 500; display: block; color: var(--sage-ink); }
 .sage-desktop .account-row small { font-size: 12px; color: var(--sage-faint); display: block; margin-top: 2px; }
 .sage-desktop .account-row > svg { margin-left: auto; color: var(--sage-muted); }
-.sage-desktop .avatar { height: 32px; width: 32px; flex-shrink: 0; display: grid; place-items: center; background: var(--sage-brand-action); color: var(--sage-action-text); font-size: 13px; font-weight: 600; border-radius: 50%; }
+.sage-desktop .avatar { height: 28px; width: 28px; flex-shrink: 0; display: grid; place-items: center; background: var(--sage-raised); color: var(--sage-muted); font-size: 12px; font-weight: 600; border-radius: 50%; }
 .sage-desktop .product-sidebar.collapsed { width: 52px; }
 .sage-desktop .product-sidebar.collapsed .window-dots { display: none; }
 .sage-desktop .product-sidebar.collapsed .sidebar-top { padding: 12px 8px; justify-content: center; }
 .sage-desktop .product-surface { background: var(--sage-canvas); flex: 1; min-width: 0; position: relative; overflow: auto; }
 .sage-desktop .home-page { height: 100%; min-height: 100%; display: flex; flex-direction: column; }
 .sage-desktop .home-top { height: 52px; display: flex; align-items: center; justify-content: space-between; padding: 0 32px; flex-shrink: 0; border-bottom: 1px solid var(--sage-divider-hairline); }
-.sage-desktop .text-button { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--sage-muted); }
-.sage-desktop .primary-button, .sage-desktop .sg-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 40px; padding: 8px 20px; border-radius: 999px; background: var(--sage-action); color: var(--sage-action-text); font-size: 14px; line-height: 20px; font-weight: 500; text-decoration: none; }
+.sage-desktop .text-button { display: inline-flex; align-items: center; gap: 6px; min-height: 32px; padding: 6px 12px; border-radius: 8px; font-size: 13px; font-weight: 500; color: var(--sage-muted); }
+.sage-desktop .primary-button, .sage-desktop .sg-button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 32px; padding: 6px 16px; border-radius: 6px; background: var(--sage-action); color: var(--sage-action-text); font-size: 13px; line-height: 18px; font-weight: 500; text-decoration: none; }
 .sage-desktop .primary-button:hover:not(:disabled), .sage-desktop .sg-button:hover:not(:disabled) { background: var(--sage-action-hover); }
 .sage-desktop .primary-button:active:not(:disabled), .sage-desktop .sg-button:active:not(:disabled) { background: var(--sage-action-pressed); }
 .sage-desktop .primary-button:disabled, .sage-desktop .sg-button:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text); }
-.sage-desktop .sg-button-secondary { border: 1px solid var(--sage-border-tertiary); border-radius: 8px; background: transparent; color: var(--sage-muted); padding: 8px 16px; min-height: 40px; }
-.sage-desktop .danger-button { color: var(--sage-danger); border: 1px solid var(--sage-border-tertiary); border-radius: 999px; padding: 6px 14px; }
+.sage-desktop .sg-button-secondary { border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: transparent; color: var(--sage-muted); padding: 6px 14px; min-height: 32px; font-size: 13px; }
+.sage-desktop .danger-button { color: var(--sage-danger); border: 1px solid var(--sage-border-tertiary); border-radius: 6px; padding: 6px 14px; min-height: 32px; }
 .sage-desktop .switch-pill { position: relative; display: inline-flex; align-items: center; padding: 2px; width: 36px; height: 22px; border-radius: 999px; background: var(--sage-disabled); border: 1px solid var(--sage-border-tertiary); flex-shrink: 0; transition: background var(--sage-motion), border-color var(--sage-motion); }
 .sage-desktop .switch-pill::after { content: ""; width: 14px; height: 14px; border-radius: 50%; background: var(--sage-faint); transition: transform var(--sage-motion), background var(--sage-motion); }
 .sage-desktop .switch-pill.active, .sage-desktop .switch-pill[aria-checked="true"] { background: var(--sage-action); border-color: var(--sage-action-hover); }

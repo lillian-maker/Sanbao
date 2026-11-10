@@ -288,7 +288,7 @@ export function Sidebar({ page, navigate, account, preferences, workspaceTitle, 
     </div>
     <nav id="desktop-sidebar-content" className="sidebar-content" aria-label="主导航" hidden={collapsed}>
       <div className="sg-brand-row">
-        <SageBrandLogo width={112} height={49} />
+        <SageBrandLogo width={92} height={40} />
       </div>
       <div className="sidebar-primary">
         <button className={`sidebar-row new-task ${page === '新任务' ? 'active' : ''}`} aria-label="新任务" title="新任务" aria-current={page === '新任务' ? 'page' : undefined} onClick={() => navigate('新任务')}><Icon name="compose" />新任务<kbd className="sidebar-kbd">⌘N</kbd></button>

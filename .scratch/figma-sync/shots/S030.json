@@ -1,0 +1,103 @@
+{
+ "url": "dsh-app://app/index.html",
+ "title": "Sage",
+ "text": "新任务\n⌘N\n搜索\n⌘K\n专家\n知识中心\n扩展\n收件\n成果\n自动化\n进行中\n工作区\n全部任务\n用量\nS\n账号与设置\n未登录\n专家团队\n\n按经营域分组的内置专家，共 53 位（管理身份 3 · 岗位专家 50）。\n\n目录为设计目录：分组来自注册表的组织事实，不代表权限、在岗状态或已交办任务。\n\n管理身份（不属于单一经营域）\n3 位\n展开\n经营与组织\n5 位\n展开\n产品与创新\n8 位\n展开\n供应与履约\n7 位\n展开\n渠道经营\n8 位\n展开\n品牌与增长\n7 位\n展开\n服务与体验\n4 位\n展开\n财务与合规\n5 位\n展开\n数据与AI运行\n6 位\n展开",
+ "landmark": {
+  "body": {
+   "bg": "rgb(255, 255, 255)",
+   "color": "rgb(22, 40, 60)",
+   "radius": "0px",
+   "font": "Manrope, \"Noto Sans SC\", -apple-system, \"system-ui\", \"PingFang SC\", \"Microsoft YaHei\", \"Segoe UI\", sans-serif",
+   "size": "16px",
+   "weight": "400"
+  },
+  "sidebar": {
+   "bg": "rgb(246, 248, 252)",
+   "color": "rgb(22, 40, 60)",
+   "radius": "0px",
+   "font": "Manrope, \"Noto Sans SC\", -apple-system, \"system-ui\", \"PingFang SC\", \"Microsoft YaHei\", \"Segoe UI\", sans-serif",
+   "size": "14px",
+   "weight": "400"
+  },
+  "main": {
+   "bg": "rgb(255, 255, 255)",
+   "color": "rgb(22, 40, 60)",
+   "radius": "0px",
+   "font": "Manrope, \"Noto Sans SC\", -apple-system, \"system-ui\", \"PingFang SC\", \"Microsoft YaHei\", \"Segoe UI\", sans-serif",
+   "size": "14px",
+   "weight": "400"
+  },
+  "card": {
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(22, 40, 60)",
+   "radius": "0px",
+   "font": "Manrope, \"Noto Sans SC\", -apple-system, \"system-ui\", \"PingFang SC\", \"Microsoft YaHei\", \"Segoe UI\", sans-serif",
+   "size": "14px",
+   "weight": "400"
+  },
+  "button": {
+   "bg": "rgba(0, 0, 0, 0)",
+   "color": "rgb(82, 101, 120)",
+   "radius": "6px",
+   "font": "Manrope, \"Noto Sans SC\", -apple-system, \"system-ui\", \"PingFang SC\", \"Microsoft YaHei\", \"Segoe UI\", sans-serif",
+   "size": "14px",
+   "weight": "400"
+  },
+  "input": null
+ },
+ "buttons": [
+  "收起侧栏",
+  "新任务",
+  "搜索",
+  "专家",
+  "知识中心",
+  "扩展",
+  "收件",
+  "成果",
+  "自动化",
+  "进行中",
+  "工作区",
+  "全部任务",
+  "用量",
+  "账号与设置",
+  "通知中心",
+  "展开 管理身份（不属于单一经营域）",
+  "展开 经营与组织",
+  "展开 产品与创新",
+  "展开 供应与履约",
+  "展开 渠道经营",
+  "展开 品牌与增长",
+  "展开 服务与体验",
+  "展开 财务与合规",
+  "展开 数据与AI运行"
+ ],
+ "styleSet": [
+  "rgb(22, 40, 60)|rgba(0, 0, 0, 0)|Manrope|16px|400|0px",
+  "rgb(22, 40, 60)|rgb(255, 255, 255)|Manrope|14px|400|0px",
+  "rgb(22, 40, 60)|rgb(246, 248, 252)|Manrope|14px|400|0px",
+  "rgb(22, 40, 60)|rgba(0, 0, 0, 0)|Manrope|14px|400|0px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|14px|400|6px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|14px|400|0px",
+  "rgb(57, 99, 151)|rgba(0, 0, 0, 0)|Manrope|14px|400|0px",
+  "rgb(115, 150, 188)|rgba(0, 0, 0, 0)|Manrope|14px|400|0px",
+  "rgb(20, 36, 58)|rgba(0, 0, 0, 0)|Manrope|14px|400|0px",
+  "rgb(22, 40, 60)|rgb(255, 255, 255)|Manrope|14px|500|10px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|14px|500|0px",
+  "rgb(99, 117, 138)|rgba(0, 0, 0, 0)|Manrope|11px|400|0px",
+  "rgb(82, 101, 120)|rgb(237, 242, 248)|Manrope|14px|400|6px",
+  "rgb(22, 40, 60)|rgb(220, 229, 238)|Manrope|14px|400|0px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|12px|500|0px",
+  "rgb(99, 117, 138)|rgba(0, 0, 0, 0)|Manrope|12px|500|6px",
+  "rgb(22, 40, 60)|rgba(0, 0, 0, 0)|Manrope|14px|400|10px",
+  "rgb(82, 101, 120)|rgb(237, 242, 248)|Manrope|12px|600|50%",
+  "rgb(22, 40, 60)|rgba(0, 0, 0, 0)|Manrope|14px|500|0px",
+  "rgb(99, 117, 138)|rgba(0, 0, 0, 0)|Manrope|12px|400|0px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|14px|400|9px",
+  "rgb(22, 40, 60)|rgba(0, 0, 0, 0)|Manrope|28px|600|0px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|13px|400|0px",
+  "rgb(22, 40, 60)|rgb(255, 255, 255)|Manrope|14px|400|10px",
+  "rgb(22, 40, 60)|rgba(0, 0, 0, 0)|Manrope|14px|700|0px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|12px|400|0px",
+  "rgb(82, 101, 120)|rgba(0, 0, 0, 0)|Manrope|13px|500|8px"
+ ]
+}

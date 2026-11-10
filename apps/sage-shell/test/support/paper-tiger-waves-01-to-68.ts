@@ -687,9 +687,12 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     //    ~118 KB source) that esbuild previously tree-shook as dead; measured 2,305,924 B. Budget moves
     //    to 2.4 MB for that one live constant — not for headroom. Follow-up: ship titles + summaries
     //    only and keep SOP bodies out of the renderer bundle.
+    //    Figma final alignment (2026-11-10): Manrope + Noto Sans SC variable fonts are sealed into the
+    //    bundle as base64 (~2.8 MB) so packaged apps serve font bytes without filesystem paths, the
+    //    same integrity contract as expert avatars. Budget moves to 5.4 MB for those two font files.
     const bundlePath = fileURLToPath(new URL('../../lib/main/desktop-bundle.js', import.meta.url))
     const bundleBytes = readFileSync(bundlePath).byteLength
-    expect(bundleBytes).toBeLessThan(2_400_000)
+    expect(bundleBytes).toBeLessThan(5_400_000)
   })
 
   it('Wave 55-58 (Countdown Pre-Launch Closure: 4-Scope Working Revision for Approvals/Queue, Golden-Path Dual Tables, Sample-Value Honesty, 53/53 Expert Bundles & 0700 Root Auto-Heal): verifies end-to-end production invariants', async () => {

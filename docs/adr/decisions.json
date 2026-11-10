@@ -17157,6 +17157,13 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0455",
+      "title": "ADR-0455 · Figma 锁定版基座对齐：调色板按锁定版本重建、Manrope+Noto Sans SC 打包、按钮回到 32px/6px/13px 组件规格",
+      "status": "accepted（2026-11-10）",
+      "date": "2026-11-10",
+      "decisions": []
     }
   ]
 }

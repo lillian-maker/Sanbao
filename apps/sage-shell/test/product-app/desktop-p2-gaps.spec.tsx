@@ -117,11 +117,11 @@ describe('gap 2 (frame 13): right-rail tabs', () => {
 })
 
 describe('gap 3 (frames 99-104): 1100 / 860 breakpoints', () => {
-  it('pins the rail drawer at 1100 and the 227px sidebar expansion at 860', () => {
+  it('pins the rail drawer at 1100 and the 256px sidebar expansion at 860', () => {
     expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('@media (max-width: 1100px)')
     expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('.sage-desktop .artifact-rail { position: fixed;')
     expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('@media (max-width: 860px)')
-    expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('.sage-desktop .product-sidebar.mobile-expanded { width: 227px;')
+    expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('.sage-desktop .product-sidebar.mobile-expanded { width: 256px;')
   })
 
   it('toggles .mobile-expanded with ⌘\\ below 860px', async () => {
