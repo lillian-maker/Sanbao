@@ -241,8 +241,9 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     // 2026-10-27: this used to assert the "not wired" sentence — the test was holding a false
     // claim in place. Batch and the four group commands all return real receipts now; rename is
     // refused for a different reason (the title's authority is on the custody side, ADR-0227 D2).
-    expect(section?.textContent).toContain('归档、恢复、批量、重命名与分组均已接通')
-    expect(section?.textContent).toContain('重命名经本机托管存储裁决并回读生效值')
+    // 桌面审计 F-007：卡片文案面向用户，接线事实不再出现在界面上。
+    expect(section?.textContent).toContain('归档后的事项可以在这里恢复')
+    expect(section?.textContent).not.toContain('均已接通')
     expect(section?.textContent).not.toContain('批量与分组写路径尚未接通')
     // QDR.O04: membership is wired. The old sentence said it was not — it had been false since
     // Ticket 049 put `assign` on the route; the client half was the only thing missing.
@@ -251,8 +252,9 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     // L1-A.2: the current matter (fixture session context = matter:one) carries the real entries —
     // rename + the two archive grounds; matter:two is archived but NOT current, so no restore here.
     expect(section?.querySelector('button[aria-label="重命名当前事项"]')).not.toBeNull()
-    expect(section?.querySelector('button[aria-label="归档当前事项（已完成）"]')).not.toBeNull()
-    expect(section?.querySelector('button[aria-label="归档当前事项（已停止）"]')).not.toBeNull()
+    // 桌面审计 F-007：一个归档主操作 + 归档依据字段，不再是两个同权重按钮。
+    expect(section?.querySelector('button[aria-label="归档当前事项"]')).not.toBeNull()
+    expect(section?.querySelector('select[aria-label="归档依据"]')).not.toBeNull()
     expect(section?.querySelector('button[aria-label="恢复当前事项"]')).toBeNull()
     // L1-B: the group command entries exist (create row + per-group rename/remove).
     expect(section?.querySelector('input[aria-label="新分组名称"]')).not.toBeNull()
@@ -316,7 +318,13 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
     expect(container.textContent).toContain('重命名已提交（以服务回读为准）。')
     expect(readState.mock.calls.length).toBeGreaterThan(clicksBefore)
 
-    await click(control(container, '归档当前事项（已停止）'))
+    await act(async () => {
+      const select = container.querySelector<HTMLSelectElement>('select[aria-label="归档依据"]')!
+      const setter = Object.getOwnPropertyDescriptor(HTMLSelectElement.prototype, 'value')?.set
+      setter?.call(select, 'stopped')
+      select.dispatchEvent(new Event('change', { bubbles: true }))
+    })
+    await click(control(container, '归档当前事项'))
     const archive = fetcher.mock.calls.filter(([url]) => url === '/.sage/matter-admin').at(-1)
     expect(JSON.parse(String(archive?.[1]?.body))).toEqual({ action: 'archive', matterRef: 'matter:one', ground: 'stopped' })
   })
@@ -343,7 +351,7 @@ describe('the workspace matter section (ADR-0316 R16/O04; L1-A.2 ADR-0320)', () 
 
     // The current matter is archived: the restore entry replaces the archive pair.
     expect(container.querySelector('button[aria-label="恢复当前事项"]')).not.toBeNull()
-    expect(container.querySelector('button[aria-label="归档当前事项（已完成）"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="归档当前事项"]')).toBeNull()
     await click(control(container, '恢复当前事项'))
     const restore = fetcher.mock.calls.find(([url]) => url === '/.sage/matter-admin')
     expect(JSON.parse(String(restore?.[1]?.body))).toEqual({ action: 'restore', matterRef: 'matter:one' })

@@ -251,6 +251,13 @@ describe('Loop-Q R12 line A: the create-workspace form on the workspace page', (
     expect(remove.textContent).toBe('移除工作区')
     expect(container.querySelector('button[aria-label="移除登记 工作区A"]')).toBeNull()
     await act(async () => { remove.click() })
+    // 桌面审计 F-009：破坏性操作先原位确认；取消不改变列表，确认才发请求。
+    expect(container.textContent).toContain('移除「工作区A」的登记？')
+    expect((globalThis.fetch as unknown as { mock: { calls: unknown[] } }).mock.calls).toHaveLength(0)
+    await act(async () => { control(container, '取消移除工作区').click() })
+    expect(container.querySelector('[aria-label="确认移除工作区"]')).toBeNull()
+    await act(async () => { remove.click() })
+    await act(async () => { control(container, '确认移除工作区 工作区A').click() })
     await act(async () => { await new Promise((resolve) => setTimeout(resolve, 0)) })
     expect(container.textContent).toContain('已移除工作区「工作区A」；磁盘上的目录与其中的文件没有被删除')
   })

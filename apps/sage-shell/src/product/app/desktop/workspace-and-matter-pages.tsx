@@ -1,4 +1,5 @@
 import { DraftSection, MatterAdminActions } from './desktop-draft-section.js'
+import { WorkspaceRemoveConfirm, WorkspaceRenameEditor } from './workspace-row-editors.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { adoptDesktopWorkspace } from './adopt.js'
 import { postDesktopMatterLink } from './client.js'
@@ -40,7 +41,7 @@ const GROUP_TRAIL_LABEL: Record<string, string> = {
 // commands return created/renamed/batch/removed. Rename is the only one still refused, and for a
 // different reason: the title's authority lives on the custody side (ADR-0227 D2), so the port
 // answers matter-rename-unavailable. Saying "not wired" for all three hid that distinction.
-const MATTER_ADMIN_NOTE = '归档、恢复、批量、重命名与分组均已接通；重命名经本机托管存储裁决并回读生效值。'
+const MATTER_ADMIN_NOTE = '归档后的事项可以在这里恢复；重命名与分组以服务回读的结果为准。'
 // QDR.O04: membership is wired now. The old sentence said it was not — that was false and had
 // been false since Ticket 049 put `assign` on the route; only the client half was missing.
 const GROUPS_UNWIRED_NOTE = '可在此建立、改名、移除分组，并把所选事项加入或移出。'
@@ -75,6 +76,7 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
   const [renamingGroupId, setRenamingGroupId] = useState<string | null>(null)
   const [renameDraft, setRenameDraft] = useState('')
   const [batchTargets, setBatchTargets] = useState<readonly string[]>([])
+  const [batchGround, setBatchGround] = useState<'completed' | 'stopped'>('completed')
   const [batchBusy, setBatchBusy] = useState(false)
   const [batchNote, setBatchNote] = useState('')
   // P1 follow-up: when exactly one candidate exists, both link selects prefill themselves —
@@ -341,15 +343,17 @@ export function MatterSection({ state, currentMatterRef, refresh, prefillWorkspa
                   </li>
                 })}
               </ul>
-              <button type="button" className="text-button" aria-label="批量归档所选事项（已完成）"
+              <label className="control-note">归档依据
+                <select aria-label="批量归档依据" value={batchGround} disabled={batchBusy}
+                  onChange={(event) => setBatchGround(event.currentTarget.value === 'stopped' ? 'stopped' : 'completed')}>
+                  <option value="completed">已完成</option><option value="stopped">已停止</option></select>
+              </label>
+              <button type="button" className="text-button" aria-label="批量归档所选事项"
                 disabled={batchBusy || batchTargets.length === 0}
-                onClick={() => runBatchAdmin(() => batchDesktopMatters('archive', batchTargets, 'completed'), '批量归档（已完成）已提交（以服务回读为准）。')}>批量归档（已完成）</button>
-              <button type="button" className="text-button" aria-label="批量归档所选事项（已停止）"
-                disabled={batchBusy || batchTargets.length === 0}
-                onClick={() => runBatchAdmin(() => batchDesktopMatters('archive', batchTargets, 'stopped'), '批量归档（已停止）已提交（以服务回读为准）。')}>批量归档（已停止）</button>
+                onClick={() => runBatchAdmin(() => batchDesktopMatters('archive', batchTargets, batchGround), `批量归档（${batchGround === 'completed' ? '已完成' : '已停止'}）已提交（以服务回读为准）。`)}>归档所选</button>
               <button type="button" className="text-button" aria-label="批量恢复所选事项"
                 disabled={batchBusy || batchTargets.length === 0}
-                onClick={() => runBatchAdmin(() => batchDesktopMatters('restore', batchTargets), '批量恢复已提交（以服务回读为准）。')}>批量恢复所选</button>
+                onClick={() => runBatchAdmin(() => batchDesktopMatters('restore', batchTargets), '批量恢复已提交（以服务回读为准）。')}>恢复所选</button>
               {batchNote !== '' ? <p className="workspace-note" role="status">{batchNote}</p> : null}
             </div>
             : null}
@@ -497,6 +501,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
   // and pulls a fresh read first — a delete that timed out may still have landed.
   const [mutating, setMutating] = useState<string | null>(null)
   const [renaming, setRenaming] = useState<string | null>(null)
+  const [removing, setRemoving] = useState<string | null>(null)
   const [renameText, setRenameText] = useState('')
   const [mutateNote, setMutateNote] = useState('')
   const [adoptNotice, setAdoptNotice] = useState('')
@@ -683,19 +688,14 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
                 onClick={(e) => { e.stopPropagation(); void reorderWorkspace(entry.workspaceId, rows[idx + 2]?.workspaceId ?? null) }}>下移</button>
               : null}
             <button type="button" className="text-button" aria-label={`重命名工作区 ${entry.title}`}
-              disabled={mutating !== null} onClick={() => { setRenaming(entry.workspaceId); setRenameText(entry.title) }}>重命名</button>
-            <button type="button" className="text-button" aria-label={`移除工作区 ${entry.title}`}
-              disabled={mutating !== null} onClick={() => { void removeWorkspace(entry) }}>移除工作区</button>
+              disabled={mutating !== null} onClick={() => { setRemoving(null); setRenaming(entry.workspaceId); setRenameText(entry.title) }}>重命名</button>
+            <button type="button" className="text-button danger-button" aria-label={`移除工作区 ${entry.title}`}
+              disabled={mutating !== null} onClick={() => { setRenaming(null); setRemoving(entry.workspaceId) }}>移除工作区</button>
+            {removing === entry.workspaceId
+              ? <WorkspaceRemoveConfirm entry={entry} busy={mutating !== null} onConfirm={() => { setRemoving(null); void removeWorkspace(entry) }} onCancel={() => setRemoving(null)} />
+              : null}
             {renaming === entry.workspaceId
-              ? <div className="workspace-rename" aria-label="工作区重命名">
-                <input type="text" aria-label="工作区新名称" value={renameText} disabled={mutating !== null}
-                  onChange={(event) => setRenameText(event.target.value)} />
-                <button type="button" className="text-button" aria-label="保存工作区名称"
-                  disabled={mutating !== null || renameText.trim() === ''}
-                  onClick={() => { void renameWorkspace(entry) }}>保存</button>
-                <button type="button" className="text-button" aria-label="取消工作区重命名"
-                  disabled={mutating !== null} onClick={() => setRenaming(null)}>取消</button>
-              </div>
+              ? <WorkspaceRenameEditor value={renameText} busy={mutating !== null} onChange={setRenameText} onSave={() => { void renameWorkspace(entry) }} onCancel={() => setRenaming(null)} />
               : null}
           </li>)}
         </ul>

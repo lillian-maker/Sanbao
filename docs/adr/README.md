@@ -533,6 +533,7 @@
 | ADR-0450 | 桌面端审计 P1：启动拒绝给出处理路径（D1）、「新任务」始终开新任务，单一状态 `composeNew`（D2）、原始错误码退出界面正文、诊断用 `data-reason`（D3）。 | [审计 P1 修复 Note](../notes/implemented/surface/2026-11-10-desktop-audit-p1-fixes.md) |
 | ADR-0451 | 桌面审计 P2-1：中文应用菜单（D1）、菜单项回放渲染层快捷键而不新增 IPC（D2）、安装在 window.ts（D3）、composeNew 只在新任务页生效（D4）。 | [P2-1 应用菜单 Note](../notes/implemented/surface/2026-11-10-desktop-audit-p2-app-menu.md) |
 | ADR-0452 | 桌面审计：列表「打开事项」进入会话且不直出 ref/code（D1）、控件无障碍名不含机器标识（D2）、原生 select 中文选项单一家（D3）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-f018-a11y-names.md) |
+| ADR-0453 | 桌面审计：移除工作区原位确认（D1）、事项管理卡单一主操作与用户文案（D2）、右键原生编辑菜单（D3）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-destructive-confirm-and-edit-menu.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

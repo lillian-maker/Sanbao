@@ -138,7 +138,7 @@ describe('DesktopPage plan accept, step confirmation card preparation, and batch
     expect(container.textContent).toContain('已提交恢复 matter:two（以服务回读为准）。')
 
     await click(control(container, '勾选批量事项 matter:one'))
-    await click(control(container, '批量归档所选事项（已完成）'))
+    await click(control(container, '批量归档所选事项'))
     const batchCall = fetcher.mock.calls.filter(([url]) => String(url).endsWith('/.sage/matter-admin')).at(-1)
     expect(JSON.parse(String(batchCall?.[1]?.body))).toEqual({
       action: 'batch',

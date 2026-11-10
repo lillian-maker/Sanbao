@@ -9,7 +9,7 @@
 
 import { BrowserWindow, type WebContents } from 'electron'
 import { FramePolicy } from './frame-policy.js'
-import { installSageApplicationMenu } from './app-menu.js'
+import { installEditContextMenu, installSageApplicationMenu } from './app-menu.js'
 
 const SCHEME = 'dsh-app'
 
@@ -95,6 +95,7 @@ export function createSageWindow(policy: FramePolicy): BrowserWindow {
     if (!window.isDestroyed()) window.show()
   })
   installSageApplicationMenu(() => (window.isDestroyed() ? null : window))
+  installEditContextMenu(window)
   return window
 }
 

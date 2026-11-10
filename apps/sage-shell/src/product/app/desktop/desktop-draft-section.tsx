@@ -16,6 +16,7 @@ export function MatterAdminActions({ matterRef, archived, refresh }: {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState('')
   const [title, setTitle] = useState('')
+  const [ground, setGround] = useState<'completed' | 'stopped'>('completed')
   const run = (action: () => Promise<MatterAdminActionResult>, done: string): void => {
     if (busy) return
     setBusy(true)
@@ -35,10 +36,14 @@ export function MatterAdminActions({ matterRef, archived, refresh }: {
       ? <button type="button" className="text-button" aria-label="恢复当前事项" disabled={busy}
         onClick={() => run(() => restoreDesktopMatter(matterRef), '恢复已提交（以服务回读为准）。')}>恢复</button>
       : <>
-        <button type="button" className="text-button" aria-label="归档当前事项（已完成）" disabled={busy}
-          onClick={() => run(() => archiveDesktopMatter(matterRef, 'completed'), '归档已提交（以服务回读为准）。')}>归档（已完成）</button>
-        <button type="button" className="text-button" aria-label="归档当前事项（已停止）" disabled={busy}
-          onClick={() => run(() => archiveDesktopMatter(matterRef, 'stopped'), '归档已提交（以服务回读为准）。')}>归档（已停止）</button>
+        <label className="control-note">归档依据
+          <select aria-label="归档依据" value={ground} disabled={busy} onChange={event => setGround(event.currentTarget.value === 'stopped' ? 'stopped' : 'completed')}>
+            <option value="completed">已完成</option>
+            <option value="stopped">已停止</option>
+          </select>
+        </label>
+        <button type="button" className="text-button" aria-label="归档当前事项" disabled={busy}
+          onClick={() => run(() => archiveDesktopMatter(matterRef, ground), '归档已提交（以服务回读为准）。')}>归档</button>
       </>}
     {note !== '' && <p className="workspace-note" role="status">{note}</p>}
   </div>
