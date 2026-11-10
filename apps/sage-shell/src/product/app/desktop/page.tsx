@@ -218,7 +218,10 @@ export function DesktopPage({
   // F-002 (2026-11-10 desktop audit): the sidebar「新任务」must always open the task composer, even when a
   // matter is active. `composeNew` holds that intent until a (new) session is selected.
   const [composeNew, setComposeNew] = useState(false)
-  const canQuickStart = state.kind === 'read' && (state.activeContext?.state === 'inactive' || composeNew)
+  // The intent only means anything on the task surface; on every other page the composer keeps its
+  // pre-F-002 behaviour (2026-11-10 real-turn probe: a stray composeNew made the 工作区 composer create silent drafts).
+  const composing = composeNew && page === '新任务'
+  const canQuickStart = state.kind === 'read' && (state.activeContext?.state === 'inactive' || composing)
     && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in'
   const sessionKey = session?.context.matterRef ?? null
   useEffect(() => { setComposeNew(false) }, [sessionKey])
@@ -275,6 +278,11 @@ export function DesktopPage({
       } else if (ev.shiftKey && ev.key.toLowerCase() === 'g') {
         ev.preventDefault()
         setPage('编排视图')
+      } else if (ev.shiftKey && (ev.key === '?' || ev.key === '/')) {
+        // 帮助菜单「Sage 帮助与诊断」通过 ⌘⇧/ 进入（ADR-0451）；必须排在 ⌘/ 之前。
+        ev.preventDefault()
+        setSettingsInitialPane('diagnostics')
+        setPage('账号与设置')
       } else if (ev.key === '/') {
         ev.preventDefault()
         setSettingsInitialPane('shortcuts')
@@ -288,7 +296,7 @@ export function DesktopPage({
         setPage('账号与设置')
       } else if (ev.key.toLowerCase() === 'n') {
         ev.preventDefault()
-        { setComposeNew(false); setPage('新任务') }
+        setComposeNew(true); setPage('新任务')
       } else if (ev.key === '\\') {
         ev.preventDefault()
         // ADR-0438 D9 / frame 102: at >=860 this toggles the sidebar's own collapsed state. Below
@@ -460,7 +468,7 @@ export function DesktopPage({
         </div>
         {composerSurface ? <ReadStatus state={state} retry={retry} busy={busy} /> : null}
         {taskSurface
-          ? (session === undefined || composeNew ? <HomeContent suggest={suggest} {...(quickStartView === undefined ? {} : { quickStart: quickStartView })}
+          ? (session === undefined || composing ? <HomeContent suggest={suggest} {...(quickStartView === undefined ? {} : { quickStart: quickStartView })}
               resumableMatters={state.kind === 'read' && state.activeContext?.state === 'inactive' && state.matterList?.state === 'read' && state.matterLinks?.state === 'read'
                 ? state.matterList.items
                     .filter((item) => item.lifecycle === 'active' && item.matterRef !== null && item.matterRef !== '' && state.matterLinks!.links.some((l) => l.matterRef === item.matterRef && l.isDefault))
@@ -691,10 +699,10 @@ export function DesktopPage({
                 : <section className="welcome-content outstanding-feature"><h1>{page}</h1><p>本页尚未接通。</p>
                   <button className="text-button" onClick={() => navigate('新任务')}>返回任务输入</button></section>}
         {composerSurface ? <Composer draft={draft} changeDraft={changeDraft} notice={notice} setNotice={setNotice} navigate={navigate}
-          busy={busy} uncertain={uncertain} hasSession={session !== undefined && !composeNew}
+          busy={busy} uncertain={uncertain} hasSession={session !== undefined && !composing}
           {...(session === undefined ? {} : { canSubmit: session.canSubmit, submitBlocked: session.submitBlocked ?? null })}
           executing={session?.execution === 'executing'} paused={session?.paused === true} contextUsage={session?.contextUsage ?? null} workspaceRoot={session?.context.workspaceRoot}
-          onAction={(kind) => kind === 'send' && (session === undefined || composeNew) && canQuickStart ? beginQuickStart(draft) : actOnSession(kind)}
+          onAction={(kind) => kind === 'send' && taskSurface && (session === undefined || composing) && canQuickStart ? beginQuickStart(draft) : actOnSession(kind)}
           modelRoutesController={modelRoutesController}
           onConfigureModels={() => navigate('账号与设置', 'models')}
           {...(catalogDefault !== undefined ? { catalogDefault } : {})}

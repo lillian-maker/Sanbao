@@ -9,6 +9,7 @@
 
 import { BrowserWindow, type WebContents } from 'electron'
 import { FramePolicy } from './frame-policy.js'
+import { installSageApplicationMenu } from './app-menu.js'
 
 const SCHEME = 'dsh-app'
 
@@ -93,6 +94,7 @@ export function createSageWindow(policy: FramePolicy): BrowserWindow {
   window.once('ready-to-show', () => {
     if (!window.isDestroyed()) window.show()
   })
+  installSageApplicationMenu(() => (window.isDestroyed() ? null : window))
   return window
 }
 
