@@ -1374,6 +1374,39 @@ describe('first-matter execution-environment handoff (P1-T3)', () => {
     expect(container.textContent).not.toContain('已切换到事项 matter:one')
   })
 
+  it('opens the session when a search hit is chosen — the search page used its own select+工作区 path (桌面审计 F-018 族)', async () => {
+    // Measured on the installed dmg 2026-11-10: 搜索命中点击后落在工作区页、事项被选中但会话未打开，
+    // 且通知直出原始 matterRef。搜索必须与名册页走同一条 openMatterFromRoster。
+    const calls: Array<{ readonly url: string, readonly body: unknown }> = []
+    vi.stubGlobal('fetch', vi.fn(async (url: string, init?: RequestInit) => {
+      const body = init?.body === undefined ? undefined : JSON.parse(String(init.body)) as { matterId?: string, query?: string }
+      calls.push({ url, body })
+      if (url === '/.sage/search') return Response.json({ state: 'read', query: body?.query ?? '', matters: [{ matterRef: 'matter:hit', title: '搜索命中的事项', matchedField: 'goal' }], sessions: { state: 'available', items: [], hasMore: false } })
+      if (url === '/.sage/context/select') return Response.json({ state: 'selected', context: { state: 'active', matterId: body?.matterId, contextGeneration: 5 } })
+      return Response.json({ code: 'unexpected-request' }, { status: 404 })
+    }))
+    const { container } = mount(async () => classifyDesktopState(workspacePayload(['workspace:one']) as never))
+    await settle()
+    click(button(container, '搜索'))
+    await settle()
+    const input = container.querySelector<HTMLTextAreaElement>('textarea[aria-label="搜索查询"]')!
+    Object.getOwnPropertyDescriptor(HTMLTextAreaElement.prototype, 'value')!.set!.call(input, '命中')
+    act(() => { input.dispatchEvent(new Event('input', { bubbles: true })) })
+    await settle()
+    click(button(container, '执行搜索'))
+    await settle()
+    await settle()
+    const hit = container.querySelector<HTMLElement>('.search-hit')
+    expect(hit).not.toBeNull()
+    await act(async () => { hit!.click() })
+    await settle()
+    await settle()
+    expect(calls.map(call => call.url)).toContain('/.sage/context/select')
+    expect(button(container, '新任务').getAttribute('aria-current')).toBe('page')
+    expect(container.textContent).toContain('已打开事项')
+    expect(container.textContent).not.toContain('已切换到事项 matter:hit')
+  })
+
   it('does not bind when no workspace exists and says what to do next', async () => {
     const calls = chainFetch('workspace:one')
     const { container } = mount(async () => classifyDesktopState(workspacePayload([])))

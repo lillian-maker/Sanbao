@@ -276,6 +276,26 @@ describe('desktop session reads source projections instead of prototype observat
     expect(results?.textContent).toContain('退出码：0')
   })
 
+  it('collapses raw tool text output behind a disclosure and keeps short text inline (F-019)', () => {
+    const node = renderSession({
+      execution: 'idle',
+      toolResults: { state: 'read', results: [
+        { resultId: 'r-long', tool: 'bash', title: 'bash', at: '', state: 'read',
+          fields: [{ kind: 'text', text: 'total 0\ndrwxr-xr-x@ 2 pray  staff  64 Nov  9 23:59 .\ndrwxr-xr-x@ 3 pray  staff  96 Nov  9 23:59 ..\n---\n' }] },
+        { resultId: 'r-short', tool: 'bash', title: 'bash', at: '', state: 'read',
+          fields: [{ kind: 'text', text: 'OK' }] },
+      ] },
+    })
+    const raws = node.querySelectorAll('details.tool-result-raw')
+    expect(raws).toHaveLength(1)
+    expect(raws[0]?.querySelector('summary')?.textContent).toBe('原始输出 · 5 行')
+    expect(raws[0]?.querySelector('pre.tool-result-text')?.textContent).toContain('drwxr-xr-x')
+    const pres = node.querySelectorAll('pre.tool-result-text')
+    expect(pres).toHaveLength(2)
+    expect(pres[1]?.textContent).toBe('OK')
+    expect(pres[1]?.closest('details')).toBeNull()
+  })
+
   it('keeps the service-scheduled retry delay exact (500ms is 0.5s, never rounded) (ADR-0313 review)', () => {
     const node = renderSession({
       modelQueue: { state: 'read', verdict: 'retrying', verifyOnly: false, reason: null,

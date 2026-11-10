@@ -359,7 +359,14 @@ function ToolResultFieldView({ field, onArtifactOpen, onOpenExternal, onSuggest 
   readonly onOpenExternal?: (url: string) => void
   readonly onSuggest?: (text: string, forceAppend?: boolean) => void
 }): ReactNode {
-  if (field.kind === 'text') return <pre className="tool-result-text">{field.text}</pre>
+  // 桌面审计 F-019：工具原始文本（shell stdout 等）默认折叠为「原始输出 · N 行」，
+  // 短文本保持内联；证据仍可一键展开，不再整段直出会话正文。
+  if (field.kind === 'text') {
+    const lineCount = field.text.split('\n').length
+    return lineCount > 3 || field.text.length > 200
+      ? <details className="tool-result-raw"><summary>{`原始输出 · ${lineCount} 行`}</summary><pre className="tool-result-text">{field.text}</pre></details>
+      : <pre className="tool-result-text">{field.text}</pre>
+  }
   if (field.kind === 'key-values') return <div className="tool-result-kvs">
     {field.entries.map((entry, index) => <span className="tool-result-kv" key={index}>{entry.name}：{entry.value}</span>)}
   </div>

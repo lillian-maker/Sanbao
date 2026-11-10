@@ -676,18 +676,7 @@ export function DesktopPage({
           : page === '工作区'
             ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate} />
             : page === '搜索'
-              ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => {
-                const cas = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
-                if (cas !== null) {
-                  void selectDesktopMatter(targetMatterRef, cas).then((res) => {
-                    refreshNow()
-                    if (res.state === 'selected') {
-                      setNotice(`已切换到事项 ${targetMatterRef}。`)
-                    }
-                  })
-                }
-                navigate('工作区')
-              }} />
+              ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => openMatterFromRoster(targetMatterRef)} />
               : page === '账号与设置'
                 ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController} settings={settingsController}
                   initialPane={settingsInitialPane}

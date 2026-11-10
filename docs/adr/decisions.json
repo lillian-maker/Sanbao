@@ -17157,6 +17157,43 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0455",
+      "title": "ADR-0455 · 桌面审计：工具原生文本输出折叠为 details；select 弹层与搜索落点先复核再定改法",
+      "status": "accepted（2026-11-10）",
+      "date": "2026-11-10",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "ToolResultFieldView kind:'text'：>3 行或 >200 字符 → <details>「原始输出 · N 行」；否则 <pre> 内联。",
+          "constraints": [
+            "原生 details，不引组件库",
+            "证据可展开不删除"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "原生 select 选中项读数异常先复核定性（产品缺陷 vs Chromium 弹层限制），不预先自绘替换。",
+          "constraints": [
+            "成本高的组件替换先问用户"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "搜索命中行不渲染可见 matterRef；aria-label=标题+命中字段中文名，data-matter-ref 留标识。",
+          "constraints": [
+            "真机复核推翻初稿保留决定：原始 ref 直出属 F-008 族违规"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "classifySearchOutcome 接受 unavailable/denied/stale 类型化失败并透传 code。",
+          "constraints": [
+            "无事项搜索能力属准入架构，另行立项不在本 ADR"
+          ]
+        }
+      ]
     }
   ]
 }

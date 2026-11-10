@@ -102,6 +102,11 @@ export function classifySearchOutcome(input: unknown): DesktopSearchOutcome {
   if (input.state === 'refused') {
     return nonEmpty(input.code) ? { kind: 'refused', code: input.code } : { kind: 'refused', code: UNRECOGNISED }
   }
+  // 桌面审计 F-021：投影读准入的类型化失败（unavailable/denied/stale）也是诚实拒绝，
+  // 必须带着自己的码返回；落进下面的 read 分支只会得到无意义的 unrecognised。
+  if (input.state === 'unavailable' || input.state === 'denied' || input.state === 'stale') {
+    return nonEmpty(input.code) ? { kind: 'refused', code: input.code } : { kind: 'refused', code: UNRECOGNISED }
+  }
   if (input.state !== 'read' || typeof input.query !== 'string' || !Array.isArray(input.matters)) {
     return { kind: 'refused', code: UNRECOGNISED }
   }

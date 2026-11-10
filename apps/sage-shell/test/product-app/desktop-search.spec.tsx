@@ -124,6 +124,23 @@ describe('T03-D search page consumes the real search route', () => {
     expect(requests.mock.calls[0]?.[1]?.method).toBe('POST')
   })
 
+  it('surfaces a projection-read typed failure with its own code, not search-result-unrecognised (桌面审计 F-021)', async () => {
+    // 真机实测（dmg fa11d426）：无活动事项时 search.query 准入失败，路由回
+    // {state:'unavailable',code:'projection-read-unavailable',...}，旧分类器把它压成
+    // search-result-unrecognised——用户看到的是内部占位码而不是真实原因。
+    const container = await openSearch()
+    requests.mockResolvedValue(json({
+      state: 'unavailable', code: 'projection-read-unavailable',
+      stage: 'scope', retryable: true, correlation: 'corr-1',
+    }))
+    await runSearch(container, '运行时状态')
+    const note = node(container, '.search-note')
+    expect(note.textContent).toContain('搜索不可用')
+    expect(note.textContent).toContain('projection-read-unavailable')
+    expect(note.textContent).not.toContain('search-result-unrecognised')
+    expect(container.querySelector('.search-hit')).toBeNull()
+  })
+
   it('renders the read result: matters with field labels and session snippets in service order', async () => {
     const container = await openSearch()
     requests.mockResolvedValue(json({
@@ -144,6 +161,10 @@ describe('T03-D search page consumes the real search route', () => {
     expect(hits[0]?.textContent).toContain('目标')
     expect(hits[1]?.textContent).toContain('二号事项')
     expect(hits[1]?.textContent).toContain('交付物')
+    // 桌面审计 F-008 族：无障碍名不含原始 matter ref，标识留 data-matter-ref。
+    expect(hits[0]?.getAttribute('aria-label')).toBe('一号事项，命中字段：目标')
+    expect(hits[0]?.getAttribute('aria-label')).not.toContain('matter:')
+    expect(hits[0]?.getAttribute('data-matter-ref')).toBeTruthy()
     const sessions = Array.from(container.querySelectorAll('.search-session'))
     expect(sessions).toHaveLength(2)
     expect(sessions[0]?.textContent).toContain('sess-a')

@@ -535,6 +535,7 @@
 | ADR-0452 | 桌面审计：列表「打开事项」进入会话且不直出 ref/code（D1）、控件无障碍名不含机器标识（D2）、原生 select 中文选项单一家（D3）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-f018-a11y-names.md) |
 | ADR-0453 | 桌面审计：移除工作区原位确认（D1）、事项管理卡单一主操作与用户文案（D2）、右键原生编辑菜单（D3）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-destructive-confirm-and-edit-menu.md) |
 | ADR-0454 | 桌面审计小修：拒绝文案按身份族给路径不直出码（D1）、无障碍名等于可见文字（D2）、chip 移除按钮 24px 命中区（D3）、误报不删行标不成立（D4）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-small-fixes-batch.md) |
+| ADR-0455 | 桌面审计：工具原生文本输出折叠为 details（D1）、select 弹层与搜索落点先复核再定改法（D2）、搜索命中保留 ref 判别（D3）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-tool-output-and-select-verify.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

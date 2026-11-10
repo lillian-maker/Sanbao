@@ -496,6 +496,8 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .tool-result-head { color: var(--sage-ink); font-weight: 600; }
 .sage-desktop .tool-result-row { display: flex; flex-direction: column; align-items: stretch; }
 .sage-desktop .tool-result-text { margin: 0; padding: 8px 10px; border: 0; border-radius: var(--sage-radius); background: var(--sage-raised); white-space: pre-wrap; word-break: break-word; font-size: 12px; }
+.sage-desktop .tool-result-raw > summary { cursor: pointer; color: var(--sage-muted); font-size: 12px; padding: 2px 0; }
+.sage-desktop .tool-result-raw > summary:hover { color: var(--sage-ink); }
 .sage-desktop .tool-result-kvs { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .sage-desktop .tool-result-table { border-collapse: collapse; font-size: 12px; }
 .sage-desktop .tool-result-table th, .sage-desktop .tool-result-table td { border: 1px solid var(--sage-border); padding: 4px 8px; text-align: left; }

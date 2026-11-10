@@ -79,14 +79,14 @@ function SearchResult({ outcome, activeIndex, onSelect, onOpenMatter, onOpenSess
             {outcome.matters.map((hit, index) => {
               const selected = index === activeIndex
               return <li key={`${hit.matterRef}:${index}`} id={`search-option-${String(index)}`}
-                role="option" aria-selected={selected} data-option-index={index}
+                role="option" aria-selected={selected} data-option-index={index} data-matter-ref={hit.matterRef}
+                aria-label={`${hit.title}，命中字段：${SEARCH_MATCHED_FIELD_LABELS[hit.matchedField]}`}
                 tabIndex={selected ? 0 : -1}
                 className={selected ? 'search-hit search-result-active' : 'search-hit'}
                 onMouseEnter={() => onSelect(index)}
                 onClick={() => onOpenMatter?.(hit.matterRef)}>
                 <strong>{hit.title}</strong>
                 <small>{`命中字段：${SEARCH_MATCHED_FIELD_LABELS[hit.matchedField]}`}</small>
-                <code>{hit.matterRef}</code>
               </li>
             })}
           </ul>}
