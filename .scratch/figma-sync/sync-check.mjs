@@ -36,7 +36,9 @@ const readCsv = (name) => {
 // ---------- 1. 台账完整性 ----------
 const EXPECTED = {
   'screens.csv': 104, 'texts.csv': 8787, 'assets.csv': 343, 'components.csv': 232,
-  'styles.csv': 482, 'interactions.csv': 500, 'data.csv': 909, 'diff.csv': null, 'extra.csv': null,
+  'styles.csv': 482, 'interactions.csv': 500, 'data.csv': 909,
+  // diff.csv/extra.csv 设行数下限：终裁后行数只增不减，删行判负（此前为 null 不设防）。
+  'diff.csv': 12069, 'extra.csv': 15,
 }
 for (const [name, min] of Object.entries(EXPECTED)) {
   const [h, rows] = readCsv(name)
@@ -48,8 +50,8 @@ for (const [name, min] of Object.entries(EXPECTED)) {
 // ---------- 2. screens.csv 映射完整 ----------
 {
   const [h, rows] = readCsv('screens.csv')
-  const bad = rows.filter((r) => !r[10] || !r[12] || !r[13])
-  if (bad.length) fail('screens.mapping', `${bad.length} 行缺 page_key/category/mapping_status`)
+  const bad = rows.filter((r) => !r[10] || !r[11] || !r[12] || !r[13])
+  if (bad.length) fail('screens.mapping', `${bad.length} 行缺 page_key/code_entry/category/mapping_status`)
   else pass('screens.mapping', `${rows.length} 行全部映射`)
   const cats = {}
   for (const r of rows) cats[r[12]] = (cats[r[12]] ?? 0) + 1
@@ -108,7 +110,11 @@ for (const [name, min] of Object.entries(EXPECTED)) {
   const [sh, screens] = readCsv('screens.csv')
   const pending = screens.filter((r) => r[12] === '部分' || r[12] === '新增')
   const evDir = path.join(ledgerDir, 'evidence')
+  const repoRoot = path.join(ledgerDir, '..', '..')
   const missing = []
+  const badDetail = []
+  // detail 里引用的仓内文件（spec/src 路径）必须真实存在——只验布尔等于不验内容。
+  const refPattern = /(?:apps\/sage-shell\/)?(?:test|src)\/[\w./@-]+\.[tj]sx?/g
   for (const r of pending) {
     const evPath = path.join(evDir, `${r[0]}.json`)
     if (!fs.existsSync(evPath)) { missing.push(`${r[0]}:无证据文件`); continue }
@@ -116,9 +122,18 @@ for (const [name, min] of Object.entries(EXPECTED)) {
     for (const k of ['interface', 'contractTest', 'migrationUpDown', 'e2e']) {
       if (ev[k] !== true) missing.push(`${r[0]}:${k}`)
     }
+    for (const k of ['interface_detail', 'contractTest_detail', 'migrationUpDown_detail', 'e2e_detail']) {
+      const detail = ev[k]
+      if (typeof detail !== 'string' || detail.trim() === '') { badDetail.push(`${r[0]}:${k}空`); continue }
+      for (const ref of detail.match(refPattern) ?? []) {
+        const rel = ref.startsWith('apps/') ? ref : `apps/sage-shell/${ref}`
+        if (!fs.existsSync(path.join(repoRoot, rel))) badDetail.push(`${r[0]}:${k}引用不存在 ${ref}`)
+      }
+    }
   }
   if (missing.length) fail('dev.evidence', `${missing.length} 项缺失：${missing.slice(0, 8).join('; ')}`)
-  else pass('dev.evidence', `${pending.length} 屏接口/契约/迁移/E2E 证据齐全`)
+  else if (badDetail.length) fail('dev.evidence.detail', `${badDetail.length} 处证据细节无效：${badDetail.slice(0, 8).join('; ')}`)
+  else pass('dev.evidence', `${pending.length} 屏接口/契约/迁移/E2E 证据齐全（detail 引用文件均存在）`)
 }
 
 // ---------- 7. 组件唯一实现 + 图标渲染 ----------
@@ -151,16 +166,31 @@ for (const [name, min] of Object.entries(EXPECTED)) {
   const shotCoveredScreens = new Set(Object.values(SHOT_SCREENS).flat())
   const unverifiable = textOk.filter((r) => !shotCoveredScreens.has(r[1]))
   if (unverifiable.length) fail('texts.locatable', `${unverifiable.length} 条「一致」文本所在屏无渲染证据`)
-  else pass('texts.locatable', `${textOk.length} 条一致文本均有渲染证据`)
+  else {
+    // shot-screens.json 是自证映射（shot 名 → 屏 id 列表）：每个 shot 文件必须真实存在于 shots/。
+    const missingShots = Object.keys(SHOT_SCREENS).filter((name) => !fs.existsSync(path.join(shotsDir, `${name}.json`)))
+    if (missingShots.length) fail('texts.locatable.shots', `${missingShots.length} 个 shot 文件缺失：${missingShots.slice(0, 8).join(',')}`)
+    else pass('texts.locatable', `${textOk.length} 条一致文本均有渲染证据（shot 文件逐一存在）`)
+  }
 }
 
 // ---------- 9. 项目测试与类型检查（可选 --with-tests） ----------
 if (WITH_TESTS) {
+  const sageShell = path.join(ledgerDir, '..', '..', 'apps', 'sage-shell')
   try {
-    execSync('pnpm run typecheck', { cwd: path.join(ledgerDir, '..', '..'), stdio: 'pipe', timeout: 300000 })
+    execSync('pnpm run typecheck', { cwd: sageShell, stdio: 'pipe', timeout: 300000 })
     pass('project.typecheck', 'sage-shell tsc 通过')
   } catch (e) { fail('project.typecheck', String(e).slice(0, 300)) }
-} else notes.push({ check: 'project.typecheck', detail: '未运行（加 --with-tests 启用）' })
+  try {
+    // 旗标名为 with-tests 就必须真跑测试：vitest 经 Electron-as-node（scripts/test.mjs），
+    // 全量套件耗时数分钟，超时放宽到 15 分钟。
+    execSync('pnpm run test', { cwd: sageShell, stdio: 'pipe', timeout: 900000 })
+    pass('project.tests', 'sage-shell vitest 全量通过')
+  } catch (e) { fail('project.tests', String(e).slice(0, 300)) }
+} else {
+  notes.push({ check: 'project.typecheck', detail: '未运行（加 --with-tests 启用）' })
+  notes.push({ check: 'project.tests', detail: '未运行（加 --with-tests 启用）' })
+}
 
 // ---------- 输出 ----------
 for (const n of notes) console.log(`NOTE ${n.check}${n.detail ? ' — ' + n.detail : ''}`)
