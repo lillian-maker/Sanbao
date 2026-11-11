@@ -91,21 +91,23 @@ describe('gap 1 (D10): global shortcuts', () => {
 })
 
 describe('gap 2 (frame 13): right-rail tabs', () => {
-  it('renders at most six tabs and keeps every section mounted', async () => {
+  it('renders the fixed category tabs and keeps every section mounted', async () => {
     const container = await mountNode(createElement(ArtifactRail, { title: '事项一' }))
-    expect(ARTIFACT_RAIL_TAB_LIMIT).toBe(6)
-    expect(tabLabels(container, '产出物视图')).toEqual(['任务脉络', '产出'])
+    // ADR-0459: the cap is the fixed category set's own size; Figma's six-tab limit
+    // constrains its opened-panel strip, a model Sage does not have.
+    expect(ARTIFACT_RAIL_TAB_LIMIT).toBe(7)
+    expect(tabLabels(container, '会话侧栏视图')).toEqual(['进度', '成果'])
     expect(container.querySelectorAll('section[role="region"]').length).toBe(2)
-    expect(container.querySelector<HTMLElement>('section[aria-label="任务脉络"]')?.hidden).toBe(false)
-    expect(container.querySelector<HTMLElement>('section[aria-label="产出"]')?.hidden).toBe(true)
+    expect(container.querySelector<HTMLElement>('section[aria-label="进度"]')?.hidden).toBe(false)
+    expect(container.querySelector<HTMLElement>('section[aria-label="成果"]')?.hidden).toBe(true)
   })
 
   it('switches the visible section on click and on arrow keys', async () => {
     const container = await mountNode(createElement(ArtifactRail, { title: '事项一' }))
-    const tabs = [...container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="产出物视图"] [role="tab"]')]
+    const tabs = [...container.querySelectorAll<HTMLElement>('[role="tablist"][aria-label="会话侧栏视图"] [role="tab"]')]
     await act(async () => { tabs[1]?.click() })
-    expect(container.querySelector<HTMLElement>('section[aria-label="产出"]')?.hidden).toBe(false)
-    expect(container.querySelector<HTMLElement>('section[aria-label="任务脉络"]')?.hidden).toBe(true)
+    expect(container.querySelector<HTMLElement>('section[aria-label="成果"]')?.hidden).toBe(false)
+    expect(container.querySelector<HTMLElement>('section[aria-label="进度"]')?.hidden).toBe(true)
 
     await act(async () => { tabs[1]?.click() })
     await key(tabs[1] as HTMLElement, 'ArrowRight')

@@ -539,6 +539,7 @@
 | ADR-0456 | 桌面审计：「与 X 对话」开新事项（D1）、search.query 无事项时走 session-scoped 准入（D2）、专家卡 chip 越界判不成立（D3）。 | [Note](../notes/implemented/surface/2026-11-11-desktop-audit-expert-chat-and-session-search.md) |
 | ADR-0457 | 桌面审计：专家卡正文进详情（D1）、搜索失败文案去内部码入 data-reason（D2）、移除工作区文案诚实化（D3）、启动失败改可快照消息框（D4）。 | [Note](../notes/implemented/surface/2026-11-11-desktop-audit-card-click-search-copy-startup.md) |
 | ADR-0458 | 会话页：侧聊/集成终端/会话档案迁入 ArtifactRail extraTabs（D1）、滚动跟随真实内容底经 .conversation-tail 哨兵（D2）、rail 内去卡片 chrome 与死样式清理（D3）。 | [Note](../notes/implemented/surface/2026-11-11-session-rail-relocation-and-scroll-follow.md) |
+| ADR-0459 | 右栏 tab 对齐 Figma：任务脉络/产出改名进度/成果（D1）、资料 tab 渲染附件投影三态（D2）、编排 tab 为整页入口卡（D3）、上限 7 与预览不做 DOM tab 的偏离记录（D4）。 | [Note](../notes/implemented/surface/2026-11-11-rail-category-tabs-figma-alignment.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

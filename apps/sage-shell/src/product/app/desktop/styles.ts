@@ -471,7 +471,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .approval-note { margin: 0; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .model-queue-card { display: flex; flex-direction: column; gap: 6px; margin: 0 32px 14px; padding: 14px 16px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); font-size: 13px; color: var(--sage-ink); }
 .sage-desktop .queue-retry, .sage-desktop .queue-reason { margin: 0; font-size: 12px; color: var(--sage-muted); }
-.sage-desktop .side-chats-section, .sage-desktop .session-archive-section, .sage-desktop .terminal-section, .sage-desktop .tool-results-section, .sage-desktop .control-list { display: flex; flex-direction: column; gap: 8px; margin: 0 32px 12px; padding: 12px 16px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); font-size: 13px; color: var(--sage-muted); }
+.sage-desktop .side-chats-section, .sage-desktop .session-archive-section, .sage-desktop .terminal-section, .sage-desktop .tool-results-section, .sage-desktop .control-list, .sage-desktop .materials-section, .sage-desktop .orchestration-section { display: flex; flex-direction: column; gap: 8px; margin: 0 32px 12px; padding: 12px 16px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); font-size: 13px; color: var(--sage-muted); }
 .sage-desktop .side-chats-section > strong, .sage-desktop .terminal-section > strong, .sage-desktop .tool-results-section > strong, .sage-desktop .session-archive-section > strong, .sage-desktop .control-list > strong { font-size: 13px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .session-drawer-body { display: flex; flex-direction: column; gap: 8px; }
 .sage-desktop .session-drawer-body > strong { font-size: 13px; font-weight: 600; color: var(--sage-ink); }
@@ -707,7 +707,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .artifact-rail { width: 300px; flex: 0 0 300px; display: flex; flex-direction: column; gap: 12px; padding: 18px 14px; border-left: 1px solid var(--sage-border); overflow-y: auto; }
 /* ADR-0458: the session-owned panels moved into rail tabs keep their inner layout but drop
    the conversation-column card chrome — the rail-section already provides the card. */
-.sage-desktop .artifact-rail .side-chats-section, .sage-desktop .artifact-rail .session-archive-section, .sage-desktop .artifact-rail .terminal-section { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
+.sage-desktop .artifact-rail .side-chats-section, .sage-desktop .artifact-rail .session-archive-section, .sage-desktop .artifact-rail .terminal-section, .sage-desktop .artifact-rail .materials-section, .sage-desktop .artifact-rail .orchestration-section { margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; }
 .sage-desktop .rail-section { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; background: var(--sage-surface); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); box-shadow: var(--sage-shadow); }
 .sage-desktop .rail-section h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--sage-faint); }
 .sage-desktop .rail-thread { padding: 0; background: none; border: 0; box-shadow: none; }

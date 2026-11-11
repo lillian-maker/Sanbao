@@ -19,6 +19,7 @@ import type {
   DesktopSelectionOutcome,
 } from './session-family.js'
 import type { DesktopTerminalRead } from './terminal.js'
+import type { DesktopAttachmentStatus } from './attachments.js'
 import type { DesktopObserveOutcome } from './run-log.js'
 import type { SessionControlResult } from './session-controls.js'
 import {
@@ -72,6 +73,8 @@ export interface DesktopSessionViewProps {
   readonly onVerifyQueue?: () => void
   /** ADR-0300: the artifact cards and the one side-preview state (absent = slot omitted). */
   readonly artifacts?: DesktopArtifacts
+  /** ADR-0459 (frame 05/13 资料 tab): the session attachment roster; absent = slot never read. */
+  readonly attachments?: DesktopAttachmentStatus
   readonly workspace?: { readonly title: string; readonly path: string }
   readonly onArtifactOpen?: (artifactId: string) => void | Promise<unknown>
   readonly onArtifactRetry?: () => void
@@ -102,10 +105,10 @@ export interface DesktopSessionViewProps {
   readonly onConfigureModels?: () => void; readonly onOpenOrchestration?: () => void
 }
 
-export { TerminalSection, SideChatsSection, SessionArchiveSection } from './session-rail-sections.js'
+export { TerminalSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
 import { SessionHeaderState } from './session-header-actions.js'
 
-import { TerminalSection, SideChatsSection, SessionArchiveSection } from './session-rail-sections.js'
+import { TerminalSection, SideChatsSection, SessionArchiveSection, MaterialsSection, OrchestrationSection } from './session-rail-sections.js'
 
 const DESKTOP_LICENSE_AUTH_PATTERN = /\b(?:403|permission|forbidden|license|subscription|seat|entitlement|plan)\b|许可证|权限|订阅|席位/iu
 
@@ -320,7 +323,7 @@ function UserMessageItem({
 
 export function DesktopSessionView({
   title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, sessionEdits, replyError, streaming = null,
-  turnProcess, artifacts, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
+  turnProcess, artifacts, attachments, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
   terminal = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged,
   onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
@@ -716,6 +719,8 @@ export function DesktopSessionView({
           {...(observeBusy === undefined ? {} : { observeBusy })}
           {...(observeNote === undefined ? {} : { observeNote })}
           extraTabs={[
+            { id: 'materials', label: '资料', content: <MaterialsSection {...(attachments === undefined ? {} : { attachments })} /> },
+            { id: 'orchestration', label: '编排', content: <OrchestrationSection {...(onOpenOrchestration === undefined ? {} : { onOpen: onOpenOrchestration })} /> },
             ...(sideChats !== null
               ? [{ id: 'sidechats', label: '侧聊', content: <SideChatsSection sideChats={sideChats} {...(matterRef === undefined ? {} : { matterRef })} {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })} /> }]
               : []),

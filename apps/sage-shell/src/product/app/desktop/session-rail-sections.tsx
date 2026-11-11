@@ -1,4 +1,5 @@
 import { useRef, useState, type ReactNode } from 'react'
+import type { DesktopAttachmentStatus, DesktopAttachmentStage } from './attachments.js'
 import type { DesktopSideChats, DesktopTerminal } from './session.js'
 import type {
   DesktopRunDetail,
@@ -416,3 +417,56 @@ function RunDetailBody({ detail }: { readonly detail: DesktopRunDetail }): React
   return <p className="control-note" role="status">详情读取被拒绝（{detail.code}）。</p>
 }
 
+
+const ATTACHMENT_STAGE_LABEL: Readonly<Record<DesktopAttachmentStage, string>> = {
+  candidate: '候选',
+  uploading: '上传中',
+  stored: '已存储',
+  sent: '已发送',
+  failed: '失败',
+  'source-changed': '源已变更',
+  cancelled: '已取消',
+}
+
+function attachmentBytesLabel(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
+}
+
+/** ADR-0459 (frame 05/13 资料 tab): the session's attachment roster, read-only. Picking,
+ *  uploading and cancelling stay in the composer — this panel never grows a dead control. */
+export function MaterialsSection({ attachments }: {
+  readonly attachments?: DesktopAttachmentStatus
+}): ReactNode {
+  return <section className="materials-section" aria-label="资料">
+    <div className="session-drawer-body">
+      {attachments === undefined
+        ? <p className="control-note" role="status">附件列表尚未读取。</p>
+        : attachments.state !== 'read'
+          ? <p className="control-note" role="status">附件列表不可用。</p>
+          : attachments.items.length === 0
+            ? <p className="control-note" role="status">本会话暂无附件。</p>
+            : <ul className="archive-runs">{attachments.items.map((item) => <li key={item.itemId}>
+              <span className="control-item-text">{item.name}</span>
+              <span className="control-item-badge">{attachmentBytesLabel(item.bytes)}</span>
+              <span className="tool-result-note">{ATTACHMENT_STAGE_LABEL[item.stage]}{item.code === null ? '' : `（${item.code}）`}</span>
+            </li>)}</ul>}
+    </div>
+  </section>
+}
+
+/** ADR-0459 (frame 13 编排 tab): the orchestration surface is a whole page (frame 21), so the
+ *  rail tab is an honest entry card — it names the destination and offers the one real jump. */
+export function OrchestrationSection({ onOpen }: {
+  readonly onOpen?: () => void
+}): ReactNode {
+  return <section className="orchestration-section" aria-label="编排">
+    <div className="session-drawer-body">
+      <p className="control-note">编排视图是独立页面：查看运行中的编排、授权请求、验收条件与运行日志。</p>
+      {onOpen !== undefined
+        ? <button type="button" className="text-button" onClick={onOpen}>打开编排视图</button>
+        : null}
+    </div>
+  </section>
+}

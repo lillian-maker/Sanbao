@@ -129,14 +129,16 @@ function bytesLabel(bytes: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-/** Q3-25: the rail keeps two named sections — task thread and artifacts. */
+/** Q3-25 + ADR-0459: the rail's fixed categories — Figma frames 05/13 name them 进度/成果. */
 const RAIL_TABS = [
-  { id: 'thread', label: '任务脉络' },
-  { id: 'artifacts', label: '产出' },
+  { id: 'thread', label: '进度' },
+  { id: 'artifacts', label: '成果' },
 ] as const
 
-/** Frame 13: the tab bar never grows past six tabs. */
-export const ARTIFACT_RAIL_TAB_LIMIT = 6
+/** ADR-0459: Figma frame 13's "最多同时打开 6 个标签" constrains its opened-panel strip — a
+ *  multi-panel model Sage does not have. Our strip is a fixed category set (进度/成果/资料/编排/
+ *  侧聊/终端/档案), so the cap is the fixed set's own size, not Figma's six. */
+export const ARTIFACT_RAIL_TAB_LIMIT = 7
 
 /** ADR-0458: session-owned panels (side chats, integrated terminal, archive) join the same
  *  tab strip as caller-supplied content; the rail stays the single right-side owner. */
@@ -187,8 +189,8 @@ export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, on
     setActiveTab(next.id)
     tabRefs.current[nextIndex]?.focus()
   }
-  return <aside className="artifact-rail" aria-label="产出物">
-    <div className="page-tabs artifact-rail-tabs" role="tablist" aria-label="产出物视图" onKeyDown={onTabKeyDown}>
+  return <aside className="artifact-rail" aria-label="会话侧栏">
+    <div className="page-tabs artifact-rail-tabs" role="tablist" aria-label="会话侧栏视图" onKeyDown={onTabKeyDown}>
       {tabs.map((tab, index) => <div key={tab.id} role="tab"
         id={`artifact-rail-tab-${tab.id}`} aria-selected={shownTab === tab.id}
         aria-controls={`artifact-rail-panel-${tab.id}`} tabIndex={shownTab === tab.id ? 0 : -1}
@@ -202,18 +204,18 @@ export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, on
           setActiveTab(tab.id)
         }}>{tab.label}</div>)}
     </div>
-    <section className="rail-section rail-thread" aria-label="任务脉络" role="region"
+    <section className="rail-section rail-thread" aria-label="进度" role="region"
       id="artifact-rail-panel-thread" aria-labelledby="artifact-rail-tab-thread" hidden={shownTab !== 'thread'}>
-      <h2>任务脉络</h2>
+      <h2>进度</h2>
       <p className="rail-thread-title">{title}</p>
       <p className="rail-thread-updated">{turnProcess?.endedAt !== null && turnProcess?.endedAt !== undefined
         ? `更新于 ${new Date(turnProcess.endedAt).toLocaleString('zh-CN', { hour12: false })}`
         : '尚无已结束回合'}</p>
     </section>
-    <section className="rail-section rail-artifacts" aria-label="产出" role="region"
+    <section className="rail-section rail-artifacts" aria-label="成果" role="region"
       id="artifact-rail-panel-artifacts" aria-labelledby="artifact-rail-tab-artifacts" hidden={shownTab !== 'artifacts'}>
       <header className="artifact-rail-header">
-        <strong>产出物</strong>
+        <strong>成果</strong>
         {onObserve === undefined ? null : <button className="text-button" aria-label="观察本次运行的文件变化"
           disabled={observeBusy === true} onClick={() => { void onObserve() }}>
           {observeBusy === true ? '观察中…' : '观察文件变化'}

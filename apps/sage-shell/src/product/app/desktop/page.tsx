@@ -517,6 +517,7 @@ export function DesktopPage({
               onTerminalRead={(terminalId) => readDesktopTerminal(terminalId)}
               onVerifyQueue={() => refreshNow()}
               {...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {})}
+              {...(state.kind === 'read' && state.attachments !== undefined ? { attachments: state.attachments } : {})}
               onArtifactOpen={(artifactId) => runArtifactAction(() => openDesktopArtifact(artifactId))}
               onArtifactRetry={() => runArtifactAction(retryDesktopArtifact)}
               onArtifactClose={() => runArtifactAction(closeDesktopArtifact)}

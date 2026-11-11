@@ -17307,6 +17307,49 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0459",
+      "title": "ADR-0459 · 右栏 tab 对齐 Figma 类别命名；资料渲染附件投影；编排为整页入口卡",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "RAIL_TABS 改名 进度/成果；rail aria-label 改为会话侧栏/会话侧栏视图。",
+          "constraints": [
+            "测试与 aria 同步",
+            "不改 tab id 与 panel id"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "资料 tab 渲染 DesktopAttachmentStatus 只读名册，未读/不可用/空三态分立；stage 复用中文映射，失败带 code。",
+          "constraints": [
+            "无 mount 读",
+            "不长死控件",
+            "会话级隔离",
+            "与 composer chips 数据同源"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "编排 tab 为入口卡：说明 + 打开编排视图按钮走 onOpenOrchestration；无回调不出按钮。",
+          "constraints": [
+            "不虚构 rail 内编排执行",
+            "头部编排按钮不回归"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "ARTIFACT_RAIL_TAB_LIMIT=7：Figma 6 上限约束已打开条而非固定类别集；预览不做 DOM tab，原生 WebContentsView 保留。",
+          "constraints": [
+            "偏离写入 ADR",
+            "不静默截断必需 tab",
+            "进度面板加深与已打开条留后续批次"
+          ]
+        }
+      ]
     }
   ]
 }
