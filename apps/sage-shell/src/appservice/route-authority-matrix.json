@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
  "denominator": {
-  "expected": 81,
+  "expected": 82,
   "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
   "constantPattern": "^const SAGE_.*_PATH"
  },
@@ -2683,6 +2683,69 @@
    ],
    "persistence": "creates, updates and removes business graph entities and edges in the Sage-owned stores knowledge/graph-entities.json and knowledge/graph-edges.json under the data root; the store stamps timestamps and mints GENT-/GEDG- ids; expert nodes and collaboration edges are computed at read time and have no write act",
    "runtimeLevel": "L4 device-local graph store behind local-system admission; unavailable-first without its own main-owned runner",
+   "runCommand": {
+    "required": false,
+    "actual": false
+   },
+   "localSystemAdmission": {
+    "required": true,
+    "actual": true
+   },
+   "unsupportedOperations": [],
+   "currentAuthority": {
+    "status": "compliant",
+    "mode": "local-system-admission-unavailable-first"
+   }
+  },
+  {
+   "sourceConstant": "SAGE_INBOX_CHANNELS_PATH",
+   "path": "/.sage/inbox/channels",
+   "method": "GET",
+   "classification": "local-system",
+   "policyProfile": "local-system",
+   "operations": [
+    "read"
+   ],
+   "callerBinding": "CB1",
+   "activeContext": "device-local inbox channel configuration (feishu/wecom) and wake policy; no live session, attempt or external channel service",
+   "providers": [
+    "inboxChannelsRead"
+   ],
+   "persistence": "reads $SAGE_ROOT/inbox/channels.json; this route performs no write",
+   "runtimeLevel": "L4 device-local channel store behind local-system admission; unavailable-first without its own main-owned runner",
+   "runCommand": {
+    "required": false,
+    "actual": false
+   },
+   "localSystemAdmission": {
+    "required": true,
+    "actual": true
+   },
+   "unsupportedOperations": [],
+   "currentAuthority": {
+    "status": "compliant",
+    "mode": "local-system-admission-unavailable-first"
+   }
+  },
+  {
+   "sourceConstant": "SAGE_INBOX_CHANNELS_PATH",
+   "path": "/.sage/inbox/channels",
+   "method": "POST",
+   "classification": "local-system",
+   "policyProfile": "local-system",
+   "operations": [
+    "channel-create",
+    "channel-update",
+    "channel-remove",
+    "channel-poll-record"
+   ],
+   "callerBinding": "CB1",
+   "activeContext": "device-local inbox channel configuration (feishu/wecom) and wake policy; no live session, attempt or external channel service",
+   "providers": [
+    "inboxChannelsWrite"
+   ],
+   "persistence": "creates, updates, removes and poll-records inbox channels in the Sage-owned store inbox/channels.json under the data root; the store stamps timestamps and mints INB- ids; credentialsRef is a name into the instance-credential store — credential values never enter this file; wake mode persists only 'poll' (webhook reserved, never enabled locally)",
+   "runtimeLevel": "L4 device-local channel store behind local-system admission; unavailable-first without its own main-owned runner",
    "runCommand": {
     "required": false,
     "actual": false

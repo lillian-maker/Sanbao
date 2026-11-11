@@ -72,7 +72,7 @@ import type {
   KnowledgeBaseDetail,
   MemoryWriteRequest,
   NotificationStatus,
-  GraphWriteRequest, ReviewStatus, ReviewWriteRequest,
+  GraphWriteRequest, InboxChannelWriteRequest, ReviewStatus, ReviewWriteRequest,
   NotificationWriteOutcome,
   NotificationWriteRequest,
 } from '../appservice/contracts.js'
@@ -85,6 +85,7 @@ import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord 
 import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory-store.js'
 import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './review-store.js'
 import type { GraphWriteOutcome, KnowledgeGraphProjection } from './graph-store.js'
+import type { InboxChannelRecord, InboxChannelWriteOutcome } from './inbox-channel-store.js'
 import { createAcceptanceDecideRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createKnowledgeReadRunner, createNotificationWriteRunner } from './local-system-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 
@@ -303,6 +304,10 @@ export interface SageAppServiceOptions {
    *  local-system family — device-local graph, never a runtime grant. */
   readonly knowledgeGraphRead?: () => KnowledgeGraphProjection | { readonly state: 'unavailable' }
   readonly knowledgeGraphWrite?: (request: GraphWriteRequest) => GraphWriteOutcome | undefined
+  /** Figma inbox-channel domain (S051/S052): device-local channel configuration. Same
+   *  local-system family — the store needs the data root, which only main holds. */
+  readonly inboxChannelsStoreRead?: () => { readonly channels: readonly InboxChannelRecord[], readonly capturedAt: string } | undefined
+  readonly inboxChannelsStoreWrite?: (request: InboxChannelWriteRequest) => InboxChannelWriteOutcome | undefined
   /** Figma review domain (S023): the state-poll read riding `/.sage/state` — reports +
    *  findings in one snapshot; writes stay on the `/.sage/reviews` route. */
   readonly reviews?: () => ReviewStatus
@@ -1668,6 +1673,101 @@ function isGraphWriteOutcome(value: unknown): value is GraphWriteOutcome {
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }
 
+function createInboxChannelsReadRunner(options: SageAppServiceOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<{ readonly channels: readonly InboxChannelRecord[], readonly capturedAt: string }>({
+      correlation,
+      unavailableCode: 'inbox-channels-unavailable',
+      validatesReadValue: (value): value is { readonly channels: readonly InboxChannelRecord[], readonly capturedAt: string } =>
+        value !== null && typeof value === 'object' && !Array.isArray(value)
+        && Array.isArray((value as Record<string, unknown>).channels)
+        && typeof (value as Record<string, unknown>).capturedAt === 'string',
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const beforeStatus = options.vault.status()
+          const store = options.inboxChannelsStoreRead?.()
+          if (store === undefined || options.vault.status() !== beforeStatus) {
+            return { state: 'unavailable' as const }
+          }
+          return { state: 'allowed' as const, value: store }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function createInboxChannelsWriteRunner(options: SageAppServiceOptions): (request: InboxChannelWriteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<InboxChannelWriteOutcome>({
+      correlation,
+      unavailableCode: 'inbox-channels-unavailable',
+      validatesWriteValue: isInboxChannelWriteOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = options.inboxChannelsStoreWrite?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function isInboxChannelWriteOutcome(value: unknown): value is InboxChannelWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && record.entity === 'channel'
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+
 type ReviewReadValue =
   | { readonly state: 'read', readonly capturedAt: string, readonly reports: readonly ReviewReportRecord[], readonly findings: readonly ReviewFindingRecord[] }
 
@@ -2217,6 +2317,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     reviewWrite: createReviewWriteRunner(options),
     knowledgeGraphRead: createKnowledgeGraphReadRunner(options),
     knowledgeGraphWrite: createKnowledgeGraphWriteRunner(options),
+    inboxChannelsRead: createInboxChannelsReadRunner(options),
+    inboxChannelsWrite: createInboxChannelsWriteRunner(options),
     protectedEffectPorts: sessionCoreAssembly.ports,
     matterGovernancePorts: sessionCoreAssembly.matterPorts,
     draftCustodyPorts: sessionCoreAssembly.draftPorts,

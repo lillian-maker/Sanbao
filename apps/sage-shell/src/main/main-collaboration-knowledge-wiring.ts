@@ -1,4 +1,4 @@
-import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
+import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
 import { EXPERT_REGISTRY } from '../product/app/desktop/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
@@ -8,6 +8,7 @@ import { readExpertDirectory, mutateExpertDirectory } from './expert-directory-s
 import { mutateMemoryStore, readMemoryStore } from './memory-store.js'
 import { mutateReviewStore, readReviewStore } from './review-store.js'
 import { mutateGraphStore, readKnowledgeGraphProjection } from './graph-store.js'
+import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
 import { appendKnowledgeEntry, createKnowledgeBase } from './knowledge-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
@@ -187,7 +188,22 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
-  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring }
+  /** Figma inbox-channel domain (S051/S052): channel configuration and wake policy.
+   *  Same device-local family — credential VALUES stay in the instance-credential
+   *  store; this file carries only the credentialsRef name. */
+  const inboxWiring = {
+    inboxChannelsStoreRead: () => {
+      const store = readInboxChannels(paths.root)
+      if (store.state !== 'read') return undefined
+      return { channels: store.channels, capturedAt: store.capturedAt }
+    },
+    inboxChannelsStoreWrite: (request: InboxChannelWriteRequest) => {
+      const outcome = mutateInboxChannels(paths.root, request)
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
+  }
+
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {

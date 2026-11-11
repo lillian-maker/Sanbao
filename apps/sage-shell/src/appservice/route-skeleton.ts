@@ -15,7 +15,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { parseGeneralSettingsPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
-import type { GraphEntityFactDraft, GraphWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest } from './contracts.js'
+import type { GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -157,6 +157,7 @@ const SAGE_MEMORY_PATH = '/.sage/memory'
 /** Figma review domain (S023): multi-expert review reports + findings. */
 const SAGE_REVIEWS_PATH = '/.sage/reviews'
 const SAGE_KNOWLEDGE_GRAPH_PATH = '/.sage/knowledge/graph'
+const SAGE_INBOX_CHANNELS_PATH = '/.sage/inbox/channels'
 
 /** WT-02D.1 routing predicate: every /.sage/* pathname is terminated by the main-owned app service (single owner). */
 export function isSageServicePath(pathname: string): boolean {
@@ -424,6 +425,20 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-graph-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.knowledgeGraphWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_INBOX_CHANNELS_PATH) {
+    if (request.method === 'GET') return deps.providers.inboxChannelsRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseInboxChannelWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-inbox-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.inboxChannelsWrite(parsed)
   }
 
   if (url.pathname === SAGE_CONTEXT_SELECT_PATH) {
@@ -2915,6 +2930,79 @@ function parseGraphWriteRequest(body: string): GraphWriteRequest | undefined {
   if (record.action === 'edge-remove') {
     if (keys.length !== 2 || !isEdgeId(record.edgeId)) return undefined
     return { kind: 'edge-remove', edgeId: record.edgeId }
+  }
+  return undefined
+}
+
+/** Figma inbox-channel domain (S051/S052): one route, four named acts. Exact members
+ *  per act; wake mode is pinned to `poll` — `webhook` is reserved, never persisted. */
+function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  const isChannelId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^INB-[A-Za-z0-9]{8}$/u.test(candidate)
+  // Same name grammar the /.sage/credentials route enforces — the ref names one
+  // write-only credential; composite channel secrets live inside that value.
+  const isCredRef = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^[A-Z][A-Z0-9_]{0,127}$/u.test(candidate)
+  const isInterval = (candidate: unknown): candidate is number =>
+    Number.isSafeInteger(candidate) && (candidate as number) >= 30 && (candidate as number) <= 3600
+  const parseWake = (candidate: unknown):
+    | { readonly ok: true, readonly value?: { readonly mode: 'poll', readonly intervalSec: number } }
+    | { readonly ok: false } => {
+    if (candidate === undefined) return { ok: true }
+    if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) return { ok: false }
+    const wake = candidate as Record<string, unknown>
+    if (!Object.keys(wake).every((key) => ['mode', 'intervalSec'].includes(key))) return { ok: false }
+    if (wake.mode !== 'poll' || !isInterval(wake.intervalSec)) return { ok: false }
+    return { ok: true, value: { mode: 'poll', intervalSec: wake.intervalSec } }
+  }
+  if (record.action === 'channel-create') {
+    if (!keys.every((key) => ['action', 'type', 'name', 'credentialsRef', 'wakePolicy'].includes(key))) return undefined
+    if (record.type !== 'feishu' && record.type !== 'wecom') return undefined
+    if (!boundedText(record.name, 80)) return undefined
+    if (record.credentialsRef !== undefined && record.credentialsRef !== null && !isCredRef(record.credentialsRef)) return undefined
+    const wake = parseWake(record.wakePolicy)
+    if (!wake.ok) return undefined
+    return {
+      kind: 'channel-create', type: record.type, name: record.name,
+      ...(record.credentialsRef === undefined ? {} : { credentialsRef: record.credentialsRef as string | null }),
+      ...(wake.value === undefined ? {} : { wakePolicy: wake.value }),
+    }
+  }
+  if (record.action === 'channel-update') {
+    if (!isChannelId(record.channelId)) return undefined
+    if (record.name !== undefined && !boundedText(record.name, 80)) return undefined
+    if (record.credentialsRef !== undefined && record.credentialsRef !== null && !isCredRef(record.credentialsRef)) return undefined
+    if (record.status !== undefined && !['active', 'paused', 'error'].includes(record.status as string)) return undefined
+    const wake = parseWake(record.wakePolicy)
+    if (!wake.ok) return undefined
+    if (keys.length < 3) return undefined
+    return {
+      kind: 'channel-update', channelId: record.channelId,
+      ...(record.name === undefined ? {} : { name: record.name as string }),
+      ...(record.credentialsRef === undefined ? {} : { credentialsRef: record.credentialsRef as string | null }),
+      ...(record.status === undefined ? {} : { status: record.status as 'active' | 'paused' | 'error' }),
+      ...(wake.value === undefined ? {} : { wakePolicy: wake.value }),
+    }
+  }
+  if (record.action === 'channel-remove') {
+    if (keys.length !== 2 || !isChannelId(record.channelId)) return undefined
+    return { kind: 'channel-remove', channelId: record.channelId }
+  }
+  if (record.action === 'channel-poll-record') {
+    if (!keys.every((key) => ['action', 'channelId', 'ok', 'error'].includes(key))) return undefined
+    if (!isChannelId(record.channelId) || typeof record.ok !== 'boolean') return undefined
+    if (record.error !== undefined && (typeof record.error !== 'string' || record.error.length > 300)) return undefined
+    return {
+      kind: 'channel-poll-record', channelId: record.channelId, ok: record.ok,
+      ...(record.error === undefined ? {} : { error: record.error as string }),
+    }
   }
   return undefined
 }

@@ -918,6 +918,27 @@ export type GraphWriteRequest =
   }
   | { readonly kind: 'edge-remove'; readonly edgeId: string }
 
+/** Figma inbox-channel domain (S051/S052, DB-5): channel config + wake policy.
+ *  credentialsRef is a NAME into the instance-credential store — values never cross
+ *  this wire. `webhook` is a reserved wake mode the local build refuses to persist. */
+export type InboxChannelWriteRequest =
+  | {
+    readonly kind: 'channel-create'
+    readonly type: 'feishu' | 'wecom'
+    readonly name: string
+    readonly credentialsRef?: string | null
+    readonly wakePolicy?: { readonly mode: 'poll'; readonly intervalSec: number }
+  }
+  | {
+    readonly kind: 'channel-update'
+    readonly channelId: string
+    readonly name?: string
+    readonly credentialsRef?: string | null
+    readonly status?: 'active' | 'paused' | 'error'
+    readonly wakePolicy?: { readonly mode: 'poll'; readonly intervalSec: number }
+  }
+  | { readonly kind: 'channel-remove'; readonly channelId: string }
+  | { readonly kind: 'channel-poll-record'; readonly channelId: string; readonly ok: boolean; readonly error?: string }
 /** Figma review domain (S023): the wire record shapes the state slot carries. They mirror
  *  `main/review-store.ts` records; main owns persistence, the view only reads them. */
 export interface ReviewReportView {
@@ -3008,6 +3029,11 @@ export interface ServiceProviders {
    *  writes. Same device-local admission family; absent provider answers the named denial. */
   readonly knowledgeGraphRead: () => Promise<Response>
   readonly knowledgeGraphWrite: (request: GraphWriteRequest) => Promise<Response>
+  /** Figma inbox-channel domain (S051/S052): device-local channel configuration and
+   *  wake policy. Same local-system family; the poll runner reports attempts through
+   *  channel-poll-record — message ingestion is a separate later slice. */
+  readonly inboxChannelsRead: () => Promise<Response>
+  readonly inboxChannelsWrite: (request: InboxChannelWriteRequest) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
   readonly selectActiveMatter: (request: ActiveMatterSelectionRequest) => Promise<Response>
   /** Ticket 010: pick an existing directory and adopt it; never creates a directory.
