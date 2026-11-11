@@ -156,7 +156,7 @@ T03..T06 + T13-A ──┴─> DMG-06 内测安装包验收
 验收：
 
 - catalog、ledger、tracked matrix 两向等集；237 distinct IDs、59 groups（行数由 `scripts/gates/sage-sanbao-state-matrix.mjs` 钉死，不是自由数字），重复/缺失/外部 ID 为 0。
-- 每个 required 行五维全 verified 且证据 tracked；每个 N/A 有 tracked 决策与 rationale；`integrated=required` 行数。
+- 每个 required 行五维均满足 [ADR-0379 D5 的完成条件](../adr/ADR-0379.md#d5--完成公式接受-not-applicable-维配套修订门禁)，verified 维的证据须 tracked；每个 N/A 有 tracked 决策与 rationale；`integrated=required` 行数。
 - 默认真实 BrowserWindow 覆盖正常、空、加载、错误、拒绝、撤权、离线、重启；截图逐状态/族人工回看，图片存在本身不算通过。
 - 断开 route/adapter、denial 当 success、fixture/ignored evidence 升格、假 completed、重复 dispatch、summary 篡改均产生具名失败。
 - generator check、矩阵 gate/test、相关 unit/integration、typecheck、build 与完整 Sage gate 给出真实退出码；skip 单列。
