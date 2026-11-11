@@ -1,0 +1,781 @@
+{
+  "meta": {
+    "wave": "W5",
+    "wps": [
+      "WP18",
+      "WP22"
+    ],
+    "date": "2026-11-11",
+    "total": "157/157",
+    "appBuild": "Sage 0.1.1 internal @ ADR-0459",
+    "method": "agent-desktop a11y + code verify",
+    "partitionGap": "Figma 设置导航含「通知」「记忆」两 pane,mece-partition 未单列;app 均无对应 pane,记入 C03 note"
+  },
+  "surfaces": [
+    {
+      "id": "A11",
+      "wp": "WP18",
+      "category": "A",
+      "label": "账号与设置",
+      "figmaFrame": "67-79 设置帧",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
+      "note": "Figma 设置=扁平10项导航;app=6组18 pane 分组导航+搜索+返回应用。"
+    },
+    {
+      "id": "C01",
+      "wp": "WP18",
+      "category": "C",
+      "label": "返回应用",
+      "figmaFrame": "67-79",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
+      "note": "设置导航首项「返回应用」在。"
+    },
+    {
+      "id": "C02",
+      "wp": "WP18",
+      "category": "C",
+      "label": "搜索设置",
+      "figmaFrame": "67-79",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
+      "note": "「搜索设置」输入在。"
+    },
+    {
+      "id": "C03",
+      "wp": "WP18",
+      "category": "C",
+      "label": "设置分组导航",
+      "figmaFrame": "67-79",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
+      "note": "app 分组:个人/集成/编码/企业管理/归档管理/其他+本机领域账本;Figma 扁平:个人资料/外观与语言/通知/记忆/快捷键/模型/扩展/安全/企业管理/帮助与诊断。注:Figma 另有「通知」「记忆」两 pane,分区未单列,app 均无→补候选。"
+    },
+    {
+      "id": "C04",
+      "wp": "WP18",
+      "category": "C",
+      "label": "个人资料",
+      "figmaFrame": "67 设置·个人资料",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "settings-view.tsx profile pane",
+      "note": "Figma:头像/名称/邮箱(企业管)/称呼我/助手名/业务信息(目标市场/渠道/品类)/切换账号/退出登录;app 个人资料 pane 字段集不同(待逐项核)。"
+    },
+    {
+      "id": "C07",
+      "wp": "WP18",
+      "category": "C",
+      "label": "快捷键",
+      "figmaFrame": "71 设置·快捷键",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "settings-voice-and-shortcuts.tsx",
+      "note": "app 有 5 组 16 命令查看+搜索;录制/保存未接线(诚实标注)。Figma 全表可修改+冲突提示+恢复默认。"
+    },
+    {
+      "id": "C08",
+      "wp": "WP18",
+      "category": "C",
+      "label": "外观与显示",
+      "figmaFrame": "68 设置·外观",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES appearance pane 实测",
+      "note": "app=参数组合(颜色模式/密度/字体风格/内容宽度/图标外观/终端主题/文件图标/视觉风格)+风格矩阵说明(未接入);Figma=5 预置主题风格卡(配色+字体+头像联动)+外观模式+密度+语言。两套模型,app 已诚实标注不通用。"
+    },
+    {
+      "id": "C10",
+      "wp": "WP18",
+      "category": "C",
+      "label": "模型",
+      "figmaFrame": "72 设置·模型",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "settings-models-pane.tsx",
+      "note": "app=模型路由+自有API Key+测试连接;Figma=默认模型三档(自动/标准/深度)+自带密钥(需管理员)+任务复杂度提示。默认模型三档与复杂度提示待核。"
+    },
+    {
+      "id": "C11",
+      "wp": "WP18",
+      "category": "C",
+      "label": "扩展管理",
+      "figmaFrame": "73 设置·扩展",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "settings-view.tsx extensions pane",
+      "note": "Figma:默认行为4开关+技能显隐+已安装计数(插件2·技能3·连接器4·智能体1)+打开扩展页;app 扩展管理 pane 内容待逐项核。"
+    },
+    {
+      "id": "C14",
+      "wp": "WP18",
+      "category": "C",
+      "label": "安全",
+      "figmaFrame": "74 设置·安全",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "settings-view.tsx security pane",
+      "note": "Figma:两步验证/闲置锁定30分钟/已登录设备列表/已授权操作撤销;app 安全 pane(权限/策略/审计/账本叶)字段集不同。"
+    },
+    {
+      "id": "C16",
+      "wp": "WP18",
+      "category": "C",
+      "label": "帮助与诊断/导出诊断包",
+      "figmaFrame": "79 设置·帮助与诊断",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "settings-view.tsx diagnostics pane",
+      "note": "版本/检查更新/连接状态/诊断信息/复制诊断信息/导出日志/联系支持 在;Figma 另有知识索引状态行。"
+    },
+    {
+      "id": "C18",
+      "wp": "WP18",
+      "category": "C",
+      "label": "成员与部门",
+      "figmaFrame": "75 企业管理·成员",
+      "verdict": {
+        "existence": "both",
+        "structure": "partial",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "改结构",
+      "evidence": "settings-view.tsx enterprise-members",
+      "note": "pane 在;企业数据无后端→诚实态。"
+    },
+    {
+      "id": "C19",
+      "wp": "WP18",
+      "category": "C",
+      "label": "企业额度",
+      "figmaFrame": "76 企业管理·额度",
+      "verdict": {
+        "existence": "both",
+        "structure": "partial",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "改结构",
+      "evidence": "settings-view.tsx enterprise-quota",
+      "note": "pane 在;额度数据未接通。"
+    },
+    {
+      "id": "C20",
+      "wp": "WP18",
+      "category": "C",
+      "label": "策略与审计",
+      "figmaFrame": "77 企业管理·策略",
+      "verdict": {
+        "existence": "both",
+        "structure": "partial",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "改结构",
+      "evidence": "settings-view.tsx enterprise-policy",
+      "note": "pane 在;策略数据未接通。"
+    },
+    {
+      "id": "C21",
+      "wp": "WP18",
+      "category": "C",
+      "label": "办理离职",
+      "figmaFrame": "77 企业管理",
+      "verdict": {
+        "existence": "both",
+        "structure": "partial",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "改结构",
+      "evidence": "settings-view.tsx enterprise-offboarding",
+      "note": "pane 在;离职流程未接通。"
+    },
+    {
+      "id": "C22",
+      "wp": "WP18",
+      "category": "C",
+      "label": "添加/编辑模型",
+      "figmaFrame": "72-78 模型弹层",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "settings-models-pane.tsx:411-",
+      "note": "添加模型/编辑模型(供应商/API类型/地址/Model ID/API Key/保存) 在;自定义编辑器部分诚实标注未接线。"
+    },
+    {
+      "id": "C23",
+      "wp": "WP18",
+      "category": "C",
+      "label": "放弃未保存确认",
+      "figmaFrame": "模型弹层",
+      "verdict": {
+        "existence": "both",
+        "structure": "partial",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "settings-models-pane.tsx",
+      "note": "表单脏检查存在;确认弹层文案待核。"
+    },
+    {
+      "id": "C24",
+      "wp": "WP18",
+      "category": "C",
+      "label": "模型行操作菜单",
+      "figmaFrame": "72 模型",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "settings-models-pane.tsx:448-481",
+      "note": "测试连接/清除凭据/复制Magpie导入链接/设首模型为默认/设为默认/删除(含撤销) 全在。"
+    },
+    {
+      "id": "C25",
+      "wp": "WP18",
+      "category": "C",
+      "label": "供应商等下拉",
+      "figmaFrame": "72 模型",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "settings-models-pane.tsx",
+      "note": "供应商/API类型/类型/选择模型 下拉在。"
+    },
+    {
+      "id": "C26",
+      "wp": "WP18",
+      "category": "C",
+      "label": "实例 API Key",
+      "figmaFrame": "72 模型",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "settings-models-pane.tsx",
+      "note": "API Key 字段+环境变量引用在。"
+    },
+    {
+      "id": "C27",
+      "wp": "WP18",
+      "category": "C",
+      "label": "修改快捷键弹层",
+      "figmaFrame": "71 快捷键",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "settings-voice-and-shortcuts.tsx:48-60",
+      "note": "按下新快捷键/保存快捷键 在;录制未接线诚实标注;Figma 可真实改绑+冲突提示。"
+    },
+    {
+      "id": "A08",
+      "wp": "WP22",
+      "category": "A",
+      "label": "站点",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "absent",
+        "structure": "absent",
+        "text": "absent",
+        "state": "absent",
+        "dataTruth": "none"
+      },
+      "disposition": "删除（已执行）",
+      "evidence": "desktop-home-content.tsx:8",
+      "note": "Page 联合已无「站点」(ADR-0448 Q1-A)。"
+    },
+    {
+      "id": "A12",
+      "wp": "WP22",
+      "category": "A",
+      "label": "运行模式",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "absent",
+        "structure": "absent",
+        "text": "absent",
+        "state": "absent",
+        "dataTruth": "none"
+      },
+      "disposition": "删除（已执行）",
+      "evidence": "同上",
+      "note": "Page 联合已无「运行模式」。"
+    },
+    {
+      "id": "B03",
+      "wp": "WP22",
+      "category": "B",
+      "label": "编程",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "absent",
+        "structure": "absent",
+        "text": "absent",
+        "state": "absent",
+        "dataTruth": "none"
+      },
+      "disposition": "删除（已执行）",
+      "evidence": "sidebar-shell.tsx 导航",
+      "note": "侧栏无「编程」。"
+    },
+    {
+      "id": "B04",
+      "wp": "WP22",
+      "category": "B",
+      "label": "通用",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "absent",
+        "structure": "absent",
+        "text": "absent",
+        "state": "absent",
+        "dataTruth": "none"
+      },
+      "disposition": "删除（已执行）",
+      "evidence": "同上",
+      "note": "侧栏无「通用」。"
+    },
+    {
+      "id": "B16",
+      "wp": "WP22",
+      "category": "B",
+      "label": "站点",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "absent",
+        "structure": "absent",
+        "text": "absent",
+        "state": "absent",
+        "dataTruth": "none"
+      },
+      "disposition": "删除（已执行）",
+      "evidence": "sidebar-shell.tsx",
+      "note": "侧栏无站点行。"
+    },
+    {
+      "id": "B17",
+      "wp": "WP22",
+      "category": "B",
+      "label": "运行模式",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "absent",
+        "structure": "absent",
+        "text": "absent",
+        "state": "absent",
+        "dataTruth": "none"
+      },
+      "disposition": "删除（已执行）",
+      "evidence": "同上",
+      "note": "侧栏无运行模式行。"
+    },
+    {
+      "id": "C05",
+      "wp": "WP22",
+      "category": "C",
+      "label": "常规",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
+      "note": "常规 pane 在(个人组);Figma 无此 pane。ADR-0442 保留判据=有接线控件;按 Figma 最终版原则为删除候选,待裁决。"
+    },
+    {
+      "id": "C06",
+      "wp": "WP22",
+      "category": "C",
+      "label": "任务监控",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
+      "note": "任务监控 pane 在;Figma 无。"
+    },
+    {
+      "id": "C09",
+      "wp": "WP22",
+      "category": "C",
+      "label": "语音",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES settings-voice-and-shortcuts.tsx",
+      "note": "语音 pane 在(录音未接入诚实标注);Figma 无。"
+    },
+    {
+      "id": "C12",
+      "wp": "WP22",
+      "category": "C",
+      "label": "工作区索引",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
+      "note": "工作区索引 pane 在(编码组);Figma 无。"
+    },
+    {
+      "id": "C13",
+      "wp": "WP22",
+      "category": "C",
+      "label": "连接",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
+      "note": "连接 pane 在;Figma 无。"
+    },
+    {
+      "id": "C15",
+      "wp": "WP22",
+      "category": "C",
+      "label": "已归档",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
+      "note": "已归档 pane 在(归档管理组);Figma 无。"
+    },
+    {
+      "id": "C17",
+      "wp": "WP22",
+      "category": "C",
+      "label": "审计与账本",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "/tmp/w5-settings3.json + settings-view.tsx PANES",
+      "note": "审计与账本 pane 在(其他组,本机领域账本);Figma 无。"
+    },
+    {
+      "id": "C28",
+      "wp": "WP22",
+      "category": "C",
+      "label": "实时语音快捷键",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "settings-voice-and-shortcuts.tsx:382",
+      "note": "语音 pane 内实时语音快捷键行在;Figma 无语音 pane。"
+    },
+    {
+      "id": "C29",
+      "wp": "WP22",
+      "category": "C",
+      "label": "语音下拉组",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "settings-voice-and-shortcuts.tsx:242-257",
+      "note": "输入设备/播报音色/播报速度/录音纪要最长时长 在;Figma 无。"
+    },
+    {
+      "id": "D16",
+      "wp": "WP22",
+      "category": "D",
+      "label": "卡片/列表",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "observed-pages.tsx:323",
+      "note": "知识库页 卡片/列表 切换在;注:WP11 D14 已将其计入知识库工具条——分区口径重叠,按 S-only 记录。"
+    },
+    {
+      "id": "D22",
+      "wp": "WP22",
+      "category": "D",
+      "label": "任务监控子视图",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "settings-view.tsx task-monitor",
+      "note": "形成计划/工作区运行日志/计划步骤/本轮回顾/更多操作 在任务监控 pane;Figma 无。"
+    },
+    {
+      "id": "E04",
+      "wp": "WP22",
+      "category": "E",
+      "label": "站点起步模板",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "composer-context-extras.tsx:53-178 + page.tsx:706",
+      "note": "站点 chip+起步模板面板(6分类/10模板)仍在 composer;Figma 无站点能力。删除会影响 siteTemplates 投影消费。"
+    },
+    {
+      "id": "E07",
+      "wp": "WP22",
+      "category": "E",
+      "label": "事项分组",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "workspace-and-matter-pages.tsx:475-482",
+      "note": "改名/移除/管理成员/加入移出/新建分组/分组轨迹 在工作区页;Figma 无。"
+    },
+    {
+      "id": "E08",
+      "wp": "WP22",
+      "category": "E",
+      "label": "行动项/项目归属面板",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "matter-governance.tsx + workspace-and-matter-pages.tsx:482",
+      "note": "行动项 CRUD+项目归属 在工作区页;Figma 无。"
+    },
+    {
+      "id": "E09",
+      "wp": "WP22",
+      "category": "E",
+      "label": "设备草案",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "desktop-draft-section.tsx:66- + workspace-and-matter-pages.tsx:787",
+      "note": "设备草案区在工作区页;Figma 无。"
+    },
+    {
+      "id": "E20",
+      "wp": "WP22",
+      "category": "E",
+      "label": "会话档案",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "保留并迁移",
+      "evidence": "session-artifact-rail.tsx 档案 tab",
+      "note": "已迁入右栏「档案」tab(2026-11-11 用户批准);Figma 无此面但能力经 ADR-0458/0459 保留。"
+    },
+    {
+      "id": "F15",
+      "wp": "WP22",
+      "category": "F",
+      "label": "站点 chip/模板",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "composer-context-extras.tsx:251-260 + desktop-composer.tsx:524",
+      "note": "站点 chip(展开/移除)+模板面板入口在 composer;Figma 无。"
+    },
+    {
+      "id": "F21",
+      "wp": "WP22",
+      "category": "F",
+      "label": "草稿字节提示",
+      "figmaFrame": "S-only",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "删除（候选）",
+      "evidence": "desktop-composer.tsx:609",
+      "note": "「草稿当前 N 字节;单次发送上限 4096 字节…」在 composer 底部;Figma 无此提示。"
+    }
+  ]
+}
