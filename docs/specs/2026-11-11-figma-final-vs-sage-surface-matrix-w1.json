@@ -1,0 +1,640 @@
+{
+  "meta": {
+    "wave": "W1",
+    "wps": [
+      "WP03",
+      "WP04",
+      "WP05",
+      "WP12",
+      "WP13",
+      "WP14"
+    ],
+    "figmaFile": "dnmr3E1NLP19pX3X3ZSRxo fileVersion 2418744910092471861",
+    "appBuild": "Sage 0.1.1 internal installed DMG @ ADR-0459 (commit 4ae9c246)",
+    "method": "agent-desktop a11y on installed app + tmp/debug/figma-20261109/frame-texts.json",
+    "date": "2026-11-11",
+    "verdictScale": "aligned|differs|partial|missing|pending"
+  },
+  "surfaces": [
+    {
+      "id": "D32",
+      "wp": "WP03",
+      "category": "D",
+      "label": "右栏 tabs",
+      "figmaFrame": "13 右栏多标签",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "session-artifact-rail.tsx:132",
+      "note": "7 固定 tab 已对齐(ADR-0459);Figma 6tab+已打开条=已记录偏离。进度面板仅标题+时间 vs Figma 步骤列表。"
+    },
+    {
+      "id": "D33",
+      "wp": "WP03",
+      "category": "D",
+      "label": "消息操作",
+      "figmaFrame": "05 任务详情",
+      "verdict": {
+        "existence": "partial",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "session-view.tsx",
+      "note": "复制/评价/从回复新建侧聊在;后续建议/引用追问/提炼知识卡片/分叉待查。"
+    },
+    {
+      "id": "D34",
+      "wp": "WP03",
+      "category": "D",
+      "label": "执行过程",
+      "figmaFrame": "05 任务详情",
+      "verdict": {
+        "existence": "both",
+        "structure": "partial",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "session-view.tsx",
+      "note": "执行过程(N)/审阅本轮修改/工具结果在;缺「正在写入<文件>…·Ns」实时态。"
+    },
+    {
+      "id": "D35",
+      "wp": "WP03",
+      "category": "D",
+      "label": "消息编辑",
+      "figmaFrame": "11 编辑消息与运行中状态",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "session-view.tsx:297-318",
+      "note": "编辑/保存版本/取消/重发此版本/核对重发状态/版本徽标全在,且有 editId+submission 状态追踪,超出 Figma。",
+      "verified": "code+contract 2026-11-11"
+    },
+    {
+      "id": "E05",
+      "wp": "WP03",
+      "category": "E",
+      "label": "新建事项/开工确认卡",
+      "figmaFrame": "04 开工确认卡",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "new-matter.tsx",
+      "note": "流程可用;字段集与 Figma(目标/交付物/责任人/项目+生成确认卡)不同。"
+    },
+    {
+      "id": "E14",
+      "wp": "WP03",
+      "category": "E",
+      "label": "外部授权等待",
+      "figmaFrame": "12 授权作用域",
+      "verdict": {
+        "existence": "partial",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "挂起",
+      "evidence": "delivery-acceptance-card.tsx",
+      "note": "Figma:允许一次/拒绝/撤回/失效/预计Credits;app 审批较简,授权三档后端仅 allowed-once/rejected。"
+    },
+    {
+      "id": "E15",
+      "wp": "WP03",
+      "category": "E",
+      "label": "澄清选择",
+      "figmaFrame": "05 任务详情",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "session-control-sections.tsx:167-223",
+      "note": "发送答案/自定义答案/暂缓的澄清/候选项校验全在;「需要你选择」标签变体不同。",
+      "verified": "code+contract 2026-11-11"
+    },
+    {
+      "id": "E16",
+      "wp": "WP03",
+      "category": "E",
+      "label": "模型就绪等待",
+      "figmaFrame": "05 任务详情",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "session-control-sections.tsx:248-266",
+      "note": "等待模型就绪/正在重试/模型已就绪/排队状态未核验/核对 全在,含诚实不可用态,超出 Figma。",
+      "verified": "code+contract 2026-11-11"
+    },
+    {
+      "id": "E17",
+      "wp": "WP03",
+      "category": "E",
+      "label": "回复操作菜单",
+      "figmaFrame": "05 任务详情",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "session-view.tsx:579-611 + session-fork-menu-item.tsx",
+      "note": "更多回复操作菜单四项全齐:反馈此回复/引用此回复追问/提炼为知识卡片/从这条消息新建任务。",
+      "verified": "code+contract 2026-11-11"
+    },
+    {
+      "id": "E18",
+      "wp": "WP03",
+      "category": "E",
+      "label": "侧聊",
+      "figmaFrame": "09 任务详情 · 侧聊",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "session-rail-sections.tsx",
+      "note": "已迁 rail tab;Figma 主区内联标记行缺数据投影未造。"
+    },
+    {
+      "id": "E21",
+      "wp": "WP03",
+      "category": "E",
+      "label": "交付验收",
+      "figmaFrame": "08 交付验收",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "delivery-acceptance-card.tsx",
+      "note": "验收通过/退回修改在;Figma 验收清单逐条对照+证据+退回原因,app 卡较简。"
+    },
+    {
+      "id": "A14",
+      "wp": "WP04",
+      "category": "A",
+      "label": "进行中",
+      "figmaFrame": "15 进行中总览",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "/tmp/wave1/进行中.json",
+      "note": "Figma:筛选chips+工作区分组+专家署名/进度n/m/卡住/时长;app 扁平列表+视图切换,卡仅标题+时间。"
+    },
+    {
+      "id": "A04",
+      "wp": "WP05",
+      "category": "A",
+      "label": "工作区",
+      "figmaFrame": "16 工作区",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "/tmp/wave1/工作区.json",
+      "note": "Figma=单工作区详情(头部+资料/专家/技能tabs+事项统计+主责专家卡+资料文件);app=管理页(接入/新建/名册/分组/行动项/项目归属/草案/修改稿)。定位不同。"
+    },
+    {
+      "id": "A07",
+      "wp": "WP05",
+      "category": "A",
+      "label": "协作",
+      "figmaFrame": "16 工作区",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "改结构",
+      "evidence": "collaboration-page.tsx",
+      "note": "B5-4 全部任务复用 CollaborationPage;Figma 无独立协作页(降为工作区内分组)。"
+    },
+    {
+      "id": "A16",
+      "wp": "WP05",
+      "category": "A",
+      "label": "全部任务",
+      "figmaFrame": "20 全部任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "page.tsx:633",
+      "note": "同上,承接协作页。"
+    },
+    {
+      "id": "D23",
+      "wp": "WP05",
+      "category": "D",
+      "label": "工作区分组 tabs",
+      "figmaFrame": "16 工作区",
+      "verdict": {
+        "existence": "missing",
+        "structure": "missing",
+        "text": "missing",
+        "state": "missing",
+        "dataTruth": "missing"
+      },
+      "disposition": "补",
+      "evidence": "figma frame-texts",
+      "note": "资料/专家/技能 三 tab 无对应。"
+    },
+    {
+      "id": "D24",
+      "wp": "WP05",
+      "category": "D",
+      "label": "状态筛选",
+      "figmaFrame": "16 工作区",
+      "verdict": {
+        "existence": "partial",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "workspace-and-matter-pages.tsx",
+      "note": "全部/待我处理/进行中/已完成 计数在名册区;Figma 在详情页头部。"
+    },
+    {
+      "id": "D26",
+      "wp": "WP05",
+      "category": "D",
+      "label": "分区 chips",
+      "figmaFrame": "16 工作区",
+      "verdict": {
+        "existence": "both",
+        "structure": "partial",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "matter-partition-page.tsx",
+      "note": "三分区计数存在(B1-5 改为链接)。"
+    },
+    {
+      "id": "D29",
+      "wp": "WP05",
+      "category": "D",
+      "label": "接入工作区表单",
+      "figmaFrame": "16 工作区",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "/tmp/wave1/工作区.json",
+      "note": "接入已有目录/选择文件夹/图标/颜色/描述 均在。"
+    },
+    {
+      "id": "D30",
+      "wp": "WP05",
+      "category": "D",
+      "label": "工作区行操作",
+      "figmaFrame": "24 侧栏工作区交互",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "workspace-row-editors.tsx:13-26",
+      "note": "重命名+移除(带确认)在;上移/下移排序操作未找到。",
+      "verified": "code+contract 2026-11-11"
+    },
+    {
+      "id": "D31",
+      "wp": "WP05",
+      "category": "D",
+      "label": "事项关联",
+      "figmaFrame": "16 工作区",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "/tmp/wave1/工作区.json",
+      "note": "名册/选择/关联/设默认/解除/进入当前 均在;Figma 在详情页内嵌。"
+    },
+    {
+      "id": "E06",
+      "wp": "WP05",
+      "category": "E",
+      "label": "事项管理",
+      "figmaFrame": "16 工作区",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "workspace-and-matter-pages.tsx:315-475 + matter-governance-admission.ts:39-64",
+      "note": "已归档事项/恢复此项/批量归档/批量恢复/事项管理轨迹/分组轨迹全链路在(后端 admission+UI)。落点在工作区页内,非独立页。",
+      "verified": "code+contract 2026-11-11"
+    },
+    {
+      "id": "A10",
+      "wp": "WP12",
+      "category": "A",
+      "label": "扩展",
+      "figmaFrame": "43 扩展",
+      "verdict": {
+        "existence": "both",
+        "structure": "partial",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "改文案+改结构",
+      "evidence": "/tmp/wave1/扩展.json",
+      "note": "结构近;卡片字段(版本/官方/用于N位专家/连接状态)与数据密度不同;诚实空态在。"
+    },
+    {
+      "id": "D01",
+      "wp": "WP12",
+      "category": "D",
+      "label": "已安装项 tabs",
+      "figmaFrame": "43 扩展",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "/tmp/wave1/扩展.json",
+      "note": "插件/技能/连接器/智能体四类在。"
+    },
+    {
+      "id": "D02",
+      "wp": "WP12",
+      "category": "D",
+      "label": "添加入口",
+      "figmaFrame": "43 扩展",
+      "verdict": {
+        "existence": "partial",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "改结构",
+      "evidence": "/tmp/wave1/扩展.json",
+      "note": "Qoder创建/上传Plugin/Skill 链未建立;导入本地技能在。"
+    },
+    {
+      "id": "D03",
+      "wp": "WP12",
+      "category": "D",
+      "label": "添加 MCP",
+      "figmaFrame": "46 扩展详情与连接",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "mcp-form.tsx",
+      "note": "MCP 表单在;Figma 含启用步骤/权限清单/版本历史。"
+    },
+    {
+      "id": "D04",
+      "wp": "WP12",
+      "category": "D",
+      "label": "市场 tabs",
+      "figmaFrame": "44 扩展 · 市场",
+      "verdict": {
+        "existence": "both",
+        "structure": "partial",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "改文案",
+      "evidence": "/tmp/wave1/扩展.json",
+      "note": "市场 tab 在;内容为观测样本/预置技能,与 Figma 示例不同。"
+    },
+    {
+      "id": "D05",
+      "wp": "WP12",
+      "category": "D",
+      "label": "市场筛选",
+      "figmaFrame": "44 扩展 · 市场",
+      "verdict": {
+        "existence": "partial",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "改结构",
+      "evidence": "extensions-market.tsx",
+      "note": "热门/最新需使用数据→诚实底线不可用,应删或改。"
+    },
+    {
+      "id": "D06",
+      "wp": "WP12",
+      "category": "D",
+      "label": "连接器详情",
+      "figmaFrame": "46 扩展详情与连接",
+      "verdict": {
+        "existence": "both",
+        "structure": "partial",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "改结构",
+      "evidence": "extensions-market.tsx:127-266",
+      "note": "连接器详情在市场页内(GitHub/office/Context7),含诚实不可用注记;Figma 启用步骤/权限清单/版本历史未实现。市场内容为观测样本,非真实安装数据。",
+      "verified": "code 2026-11-11"
+    },
+    {
+      "id": "E12",
+      "wp": "WP12",
+      "category": "E",
+      "label": "添加自定义 MCP 表单",
+      "figmaFrame": "46 扩展详情与连接",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "mcp-form.tsx",
+      "note": "表单字段集待逐项核。"
+    },
+    {
+      "id": "A13",
+      "wp": "WP13",
+      "category": "A",
+      "label": "收件",
+      "figmaFrame": "47 收件",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "改结构+挂起",
+      "evidence": "/tmp/wave1/收件.json",
+      "note": "Figma=外部消息收件(看板/列表+来源分组+置信度+专家建议);app=仅 action 分区事项。外部摄取管道无后端→挂起。"
+    },
+    {
+      "id": "D27",
+      "wp": "WP13",
+      "category": "D",
+      "label": "收件分组",
+      "figmaFrame": "47 收件",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "改结构",
+      "evidence": "/tmp/wave1/收件.json",
+      "note": "全部/需要我决定 在;@与指派/外部消息来源 无数据。"
+    },
+    {
+      "id": "D28",
+      "wp": "WP13",
+      "category": "D",
+      "label": "列表/看板",
+      "figmaFrame": "49 收件列表视图",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "matter-partition-page.tsx:50,98,142-143",
+      "note": "VIEWS=[列表,看板],partition-board 已实现。",
+      "verified": "code+contract 2026-11-11"
+    },
+    {
+      "id": "A15",
+      "wp": "WP14",
+      "category": "A",
+      "label": "成果",
+      "figmaFrame": "54 成果",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "partial"
+      },
+      "disposition": "改结构",
+      "evidence": "/tmp/wave1/成果.json",
+      "note": "重大差:Figma=成果库(类型/工作区/版本/共享/回收站);app=待验收事项列表。数据模型不同。"
+    },
+    {
+      "id": "D30b",
+      "wp": "WP14",
+      "category": "D",
+      "label": "成果类型筛选",
+      "figmaFrame": "54 成果",
+      "verdict": {
+        "existence": "missing",
+        "structure": "missing",
+        "text": "missing",
+        "state": "missing",
+        "dataTruth": "missing"
+      },
+      "disposition": "补",
+      "evidence": "figma frame-texts",
+      "note": "文档/表格/演示/网页/图像 维度无投影。"
+    },
+    {
+      "id": "D31",
+      "wp": "WP14",
+      "category": "D",
+      "label": "成果预览",
+      "figmaFrame": "55 成果预览",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "session-artifact-rail.tsx",
+      "note": "预览本体在(WebContentsView);Figma 在成果库内。"
+    }
+  ]
+}
