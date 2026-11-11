@@ -38,4 +38,4 @@ dev.evidence 批收口时 S069「设置 · 通知」是唯一真实缺口：Figm
 
 - sync-check `dev.evidence` 转全绿（64/64 屏四键齐全），S069 不再是缺口。
 - settings 导航 19→20 项；`desktop-settings-entries`/`desktop-settings-r17` 计数用例同步更新，`通知` 从「已删除占位 pane」名单移除。
-- 遗留（已在 ADR/Note 登记）：push/email 投递适配器、DND 对通知中心/角标的实际抑制逻辑、角标计数与 `badgeNeedsAction` 的联动——本批只交付偏好持久化与管理面，消费方接线属后续域。
+- 遗留（已在 ADR/Note 登记）：~~push/email 投递适配器、DND 对通知中心/角标的实际抑制逻辑、角标计数与 `badgeNeedsAction` 的联动~~——已由 [ADR-0467](../../../adr/ADR-0467.md) 接线（push/DND/角标落地，email 与其余类别生产者仍为遗留）。

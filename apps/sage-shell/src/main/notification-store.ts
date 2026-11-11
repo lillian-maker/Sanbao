@@ -10,11 +10,13 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 
-import type {
-  NotificationRecord,
-  NotificationStatus,
-  NotificationWriteOutcome,
-  NotificationWriteRequest,
+import {
+  NOTIFICATION_CATEGORIES,
+  type NotificationCategory,
+  type NotificationRecord,
+  type NotificationStatus,
+  type NotificationWriteOutcome,
+  type NotificationWriteRequest,
 } from '../appservice/contracts.js'
 
 import { createDeviceSealer } from './draft-store.js'
@@ -48,6 +50,9 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isKind = (value: unknown): value is NotificationRecord['kind'] =>
   value === 'task' || value === 'service' || value === 'system'
 
+const isCategory = (value: unknown): value is NotificationCategory =>
+  typeof value === 'string' && (NOTIFICATION_CATEGORIES as readonly string[]).includes(value)
+
 function parseRecord(value: unknown): NotificationRecord | null {
   if (!isRecord(value)) return null
   const { notificationId, kind, title, body, readAt, createdAt } = value
@@ -57,7 +62,9 @@ function parseRecord(value: unknown): NotificationRecord | null {
   if (typeof body !== 'string' || body.length > 2000) return null
   if (readAt !== null && (typeof readAt !== 'string' || readAt === '')) return null
   if (typeof createdAt !== 'string' || createdAt === '') return null
-  return { notificationId, kind, title, body, readAt, createdAt }
+  const { category } = value
+  if (category !== undefined && !isCategory(category)) return null
+  return { notificationId, kind, title, body, readAt, createdAt, ...(category === undefined ? {} : { category }) }
 }
 
 const unreadOf = (items: readonly NotificationRecord[]): number =>
@@ -137,6 +144,7 @@ export function createNotificationStore(deps: NotificationStoreDeps): Notificati
           body: request.body,
           readAt: null,
           createdAt: deps.now(),
+          ...(request.category === undefined ? {} : { category: request.category }),
         }
         const next = capped([...items, record])
         return write(next)

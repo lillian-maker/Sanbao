@@ -110,7 +110,7 @@ export function NotificationsPane({ settings }: { readonly settings?: SettingsCo
           ))}
         </tbody>
       </table>
-      <p className="settings-observed-note">系统推送与邮件通道的投递尚未接入；开关先保存偏好，不会产生实际外发。</p>
+      <p className="settings-observed-note">系统推送已接入本机通知；邮件投递尚未接入，开关仅保存偏好。</p>
     </section>
 
     <section className="settings-observed-group" aria-label="勿扰时段">

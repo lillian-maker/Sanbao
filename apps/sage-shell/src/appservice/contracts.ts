@@ -1140,6 +1140,12 @@ export type AcceptanceDecideOutcome =
   | { readonly state: 'refused'; readonly code: 'acceptance-locked' | 'acceptance-reason-required' | 'acceptance-invalid' }
   | { readonly state: 'unavailable'; readonly reason: 'acceptance-store-unavailable' }
 
+/** S069/ADR-0466: the four notification-matrix event types. A record's `category` is set only
+ *  by the main-process delivery path — route-written records carry none, so the renderer can
+ *  never mint a typed notification the badge or DND rules would treat as real. */
+export const NOTIFICATION_CATEGORIES = ['needsAction', 'taskDone', 'mention', 'billing'] as const
+export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number]
+
 /** R10: one device-local notification. `readAt` is the user's own act; nothing derives it from a
  *  turn ending, and `createdAt` is minted by the store, never accepted from the caller. */
 export interface NotificationRecord {
@@ -1149,14 +1155,16 @@ export interface NotificationRecord {
   readonly body: string
   readonly readAt: string | null
   readonly createdAt: string
+  readonly category?: NotificationCategory
 }
 
 /** R10: the three named writes share one route. `record` mints a new notification; the two read
- *  operations only move `readAt`. */
+ *  operations only move `readAt`. `category` is the delivery path's matrix type — the route
+ *  parser never forwards it, so only main-side producers can tag a record. */
 export type NotificationWriteRequest =
   | { readonly operation: 'mark-read'; readonly notificationId: string }
   | { readonly operation: 'mark-all-read' }
-  | { readonly operation: 'record'; readonly kind: 'task' | 'service' | 'system'; readonly title: string; readonly body: string }
+  | { readonly operation: 'record'; readonly kind: 'task' | 'service' | 'system'; readonly title: string; readonly body: string; readonly category?: NotificationCategory }
 
 /** R10: the read half rides `/.sage/state`'s `notifications` slot. `unread` is computed from
  *  `items` at read time — it is never stored as a second counter that could drift. */

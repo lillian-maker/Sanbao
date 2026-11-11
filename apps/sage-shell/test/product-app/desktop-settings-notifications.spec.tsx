@@ -97,8 +97,8 @@ describe('the S069 notifications pane', () => {
     expect((matrix.querySelector('input[aria-label="需要我处理 · 系统推送"]') as HTMLInputElement).checked).toBe(false)
     expect((pane!.querySelector('input[aria-label="启用勿扰时段"]') as HTMLInputElement).checked).toBe(false)
     expect((pane!.querySelector('input[aria-label="显示需要我处理的数量"]') as HTMLInputElement).checked).toBe(true)
-    // The honest delivery note must be on screen — push/email are preferences, not wired delivery.
-    expect(pane!.textContent).toContain('投递尚未接入')
+    // The honest delivery note must be on screen — push is wired locally, email is not.
+    expect(pane!.textContent).toContain('邮件投递尚未接入')
   })
 
   it('writes a toggle through POST /.sage/settings family=notifications and re-reads', async () => {

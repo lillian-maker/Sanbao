@@ -10,7 +10,7 @@ import { readdir, realpath, readFile, stat, access, mkdir } from 'node:fs/promis
 import { constants as fsConstants } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
-import { app, BrowserWindow, dialog, nativeTheme, protocol, shell } from 'electron'
+import { app, BrowserWindow, dialog, nativeTheme, Notification, protocol, shell } from 'electron'
 import { INITIAL_QUIT_GUARD, classifyQuitMatter, decideQuit, quitPromptCopy, type QuitActivity, type QuitGuardState } from './quit-guard.js'
 import { ensureSageDirectoriesSync, readActiveProfile, resolveSagePaths, type SagePaths } from '../profile/paths.js'
 import { assertBundledProfileAdmissibleSync, installBundledProfileTemplate } from '../profile/bundled-profile.js'
@@ -115,6 +115,7 @@ import { createArtifactVersions } from './artifact-versions.js'
 import { createDiagnosticBundle } from './diagnostics-bundle.js'
 import { createAutomationWiring } from './automation-scheduler.js'
 import { createNotificationWiring } from './notification-wiring.js'
+import { createNotificationDelivery } from './notification-delivery.js'
 import { readCollaboration } from '../persistence/collaboration-store.js'
 
 const SCHEME = 'dsh-app'
@@ -463,6 +464,44 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const knowledgeReadWiring = createKnowledgeReadWiring(paths)
   const acceptanceWiring = createAcceptanceWiring(paths)
   const notificationWiring = createNotificationWiring(paths)
+  // S069/ADR-0466: the delivery path reads the persisted preference matrix on every event.
+  // `record` is the raw store write; route writes get badge refresh through the wrapper below.
+  const rawNotificationWrite = notificationWiring.notificationWrite
+  const notificationDelivery = createNotificationDelivery({
+    record: rawNotificationWrite,
+    snapshot: notificationWiring.notifications,
+    settings: () => settings.snapshot(),
+    ...(Notification.isSupported()
+      ? { push: (title: string, body: string) => { new Notification({ title, body }).show() } }
+      : {}),
+    setBadge: (count) => {
+      if (process.platform === 'darwin') app.dock?.setBadge(count === 0 ? '' : String(count))
+      else if (typeof app.setBadgeCount === 'function') app.setBadgeCount(count)
+    },
+  })
+  notificationWiring.notificationWrite = (request) => {
+    const outcome = rawNotificationWrite(request)
+    notificationDelivery.refreshBadge()
+    return outcome
+  }
+  // The billing domain's one real producer this batch: a generated estimate is a service
+  // event the matrix can gate. Other categories stay unwired until a real event exists.
+  const rawBillingStoreWrite = billingWiring.billingStoreWrite
+  billingWiring.billingStoreWrite = (request) => {
+    const outcome = rawBillingStoreWrite(request)
+    if (outcome?.state === 'saved' && request.kind === 'billing-generate') {
+      const record = billingWiring.billingStoreRead()?.records.find((item) => item.recordId === outcome.id)
+      if (record !== undefined) {
+        notificationDelivery.deliver({
+          category: 'billing',
+          kind: 'service',
+          title: '账单估算已生成',
+          body: `${record.period} · ${record.currency} ${String(record.amount)}`,
+        })
+      }
+    }
+    return outcome
+  }
   // R11: the timer runs here, in main. `stop` clears it on app exit; the persisted nextRunAt
   // stays untouched so the next boot resumes from it.
   const automationWiring = createAutomationWiring(paths)
