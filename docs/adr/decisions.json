@@ -17694,6 +17694,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0468",
+      "title": "ADR-0468 · inbox provider 适配器切片",
+      "status": "accepted（2026-11-12）",
+      "date": "2026-11-12",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "inbox-provider-file.ts 实现文件投递 provider：$SAGE_ROOT/inbox/drop/<channelId>/*.json 按 message-record 同套边界校验，目录缺席答空收件箱，畸形文件答 inbox-drop-file-invalid。",
+          "constraints": [
+            "字段边界必须与 message-record 一致",
+            "不得静默跳过畸形文件"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "文件 provider 不接默认轮询；渠道 source 契约（platform/file）决策前，inbox-provider-not-wired 与 credentials-missing 继续为诚实终态。",
+          "constraints": [
+            "不得改变现有渠道 lastError 语义",
+            "接线需渠道记录新增字段，属契约变更"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "飞书/企微 HTTP 适配器被 write-only 凭据桥结构性阻断；解锁需 main-only secret 解析缝（host 侧新 action）或等效决策，env 直读否决。",
+          "constraints": [
+            "secret 不得回渲染端",
+            "不得绕过 /.sage/credentials 治理面"
+          ]
+        }
+      ]
     }
   ]
 }
