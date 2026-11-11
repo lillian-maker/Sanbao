@@ -33,6 +33,13 @@ const RULES = [
     status: '问我',
     reason: 'Figma 演示数据集文本；界面结构已实现，本地种子数据与演示数据不同——是否对齐演示种子待用户决定',
   },
+  {
+    name: 'sample-data-text',
+    desc: 'diff-gen 已标注的数据样本文案行',
+    match: (r) => (r[7] === '缺失' || r[7] === '有差异') && r[2] === 'texts' && r[8] === '数据样本文案，待真实数据核对',
+    status: '问我',
+    reason: 'Figma 数据样本文案；属演示数据而非静态 UI 文案，本地真实数据口径不同——是否对齐演示种子待用户决定',
+  },
 ]
 const RULES_TEXTS = RULES[1].texts
 
