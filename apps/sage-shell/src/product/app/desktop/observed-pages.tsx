@@ -14,6 +14,7 @@ import { createDesktopKnowledgeBase, type DesktopReadoutKnowledge } from './clie
 import { readDesktopKnowledgeBase, type DesktopAutomation, type DesktopKnowledgeBaseDetail, type DesktopKnowledgeEntry } from './lifecycle-actions.js'
 import { AutomationRunsPanel } from './automation-runs-panel.js'
 import { buildCrossBorderLoopSchedule } from './overseas-commerce-engine.js'
+import { KnowledgeGraphView } from './knowledge-graph-view.js'
 
 function notWiredNote(slot: DesktopReadoutKnowledge | undefined, fallbackReason: string): ReactNode {
   if (slot !== undefined && slot.state === 'read') return null
@@ -263,11 +264,17 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
   const openedBaseName = baseDetail !== null && baseDetail.state === 'read'
     ? baseDetail.base.name
     : openedBase?.name ?? openedBaseId ?? ''
+  // S042: the graph is a second tab inside 知识中心 — same shell, separate read route.
+  const [knowledgeView, setKnowledgeView] = useState<'知识库' | '知识图谱'>('知识库')
   return <section className="knowledge-page" aria-label="知识中心">
     <div className="knowledge-topbar">
       <div className="page-tabs" role="tablist" aria-label="知识视图">
-        <button type="button" role="tab" aria-label="知识库" aria-selected={true} className="active"
-          onClick={() => setTopNote('')}>知识库</button>
+        <button type="button" role="tab" aria-label="知识库" aria-selected={knowledgeView === '知识库'}
+          className={knowledgeView === '知识库' ? 'active' : ''}
+          onClick={() => { setKnowledgeView('知识库'); setTopNote('') }}>知识库</button>
+        <button type="button" role="tab" aria-label="知识图谱" aria-selected={knowledgeView === '知识图谱'}
+          className={knowledgeView === '知识图谱' ? 'active' : ''}
+          onClick={() => { setKnowledgeView('知识图谱'); setTopNote('') }}>知识图谱</button>
       </div>
       <div className="knowledge-topbar-tools">
         <button type="button" className="text-button" aria-label="刷新"
@@ -300,7 +307,9 @@ export function KnowledgePage({ readoutKnowledge, workspaces = [], onKnowledgeCh
       </div>
     </div>
     <h1>知识中心</h1>
-    {openedBaseId !== null
+    {knowledgeView === '知识图谱'
+      ? <KnowledgeGraphView />
+      : openedBaseId !== null
       ? knowledgeBaseDetailView({ baseId: openedBaseId, name: openedBaseName, detail: baseDetail, onBack: closeBase })
       : (<>
         <div className="page-tools" aria-label="知识库工具">
