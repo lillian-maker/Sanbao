@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  MAX_MEMORY_ITEMS,
   MEMORY_DEFAULT_SETTINGS,
   MEMORY_ITEMS_SCHEMA,
   MEMORY_SETTINGS_SCHEMA,
@@ -133,6 +134,25 @@ describe('memory store', () => {
     mkdirSync(join(dir, 'memory'), { recursive: true })
     writeFileSync(memorySettingsPath(dir), JSON.stringify({ schemaVersion: MEMORY_SETTINGS_SCHEMA, settings: { autoMemory: 'yes' } }), 'utf8')
     expect(readMemoryStore(dir)).toEqual({ state: 'unavailable' })
+  })
+
+  it('rejects item-create once the store reaches MAX_MEMORY_ITEMS', () => {
+    const dir = root()
+    mkdirSync(join(dir, 'memory'), { recursive: true })
+    const stamp = new Date().toISOString()
+    const entries = Array.from({ length: MAX_MEMORY_ITEMS }, (_, i) => ({
+      memoryId: `MEM-${String(i).padStart(8, '0')}`,
+      category: 'about-me',
+      content: `条目 ${i}`,
+      source: { kind: 'manual', refId: '', label: '手动' },
+      status: 'active',
+      createdAt: stamp,
+      updatedAt: stamp,
+    }))
+    writeFileSync(memoryItemsPath(dir), JSON.stringify({ schemaVersion: MEMORY_ITEMS_SCHEMA, entries }), 'utf8')
+    expect(mutateMemoryStore(dir, createItem())).toMatchObject({ state: 'rejected', code: 'memory-capacity-exceeded' })
+    expect(mutateMemoryStore(dir, { kind: 'item-remove', memoryId: 'MEM-00000000' }).state).toBe('saved')
+    expect(mutateMemoryStore(dir, createItem()).state).toBe('saved')
   })
 
   it('writes both files with the declared schema versions', () => {

@@ -4,6 +4,8 @@ import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
 import {
+  MAX_REVIEW_FINDINGS,
+  MAX_REVIEW_REPORTS,
   REVIEW_FINDINGS_SCHEMA,
   REVIEW_REPORTS_SCHEMA,
   mutateReviewStore,
@@ -138,6 +140,48 @@ describe('review store', () => {
     writeFileSync(reviewReportsPath(dir), '{"schemaVersion":"wrong"}', 'utf8')
     expect(readReviewStore(dir).state).toBe('unavailable')
     expect(mutateReviewStore(dir, reportCreate()).state).toBe('unavailable')
+  })
+
+  it('rejects report-create once reports reach MAX_REVIEW_REPORTS', () => {
+    const dir = root()
+    mkdirSync(join(dir, 'matters'), { recursive: true })
+    const stamp = new Date().toISOString()
+    const entries = Array.from({ length: MAX_REVIEW_REPORTS }, (_, i) => ({
+      reportId: `RPT-${String(i).padStart(8, '0')}`,
+      matterId: 'matter-001',
+      artifactId: null,
+      verdict: '通过',
+      expertIds: ['AGT-044'],
+      createdAt: stamp,
+      updatedAt: stamp,
+    }))
+    writeFileSync(reviewReportsPath(dir), JSON.stringify({ schemaVersion: REVIEW_REPORTS_SCHEMA, entries }), 'utf8')
+    expect(mutateReviewStore(dir, reportCreate())).toMatchObject({ state: 'rejected', code: 'review-capacity-exceeded' })
+  })
+
+  it('rejects finding-create once findings reach MAX_REVIEW_FINDINGS', () => {
+    const dir = root()
+    const created = mutateReviewStore(dir, reportCreate())
+    if (created.state !== 'saved') throw new Error('setup failed')
+    mkdirSync(join(dir, 'matters'), { recursive: true })
+    const stamp = new Date().toISOString()
+    const entries = Array.from({ length: MAX_REVIEW_FINDINGS }, (_, i) => ({
+      findingId: `FND-${String(i).padStart(8, '0')}`,
+      reportId: created.id,
+      category: '平台政策',
+      severity: 'low',
+      quote: 'q',
+      suggestion: 's',
+      basis: null,
+      status: 'pending',
+      appliedAt: null,
+      dismissedAt: null,
+      createdAt: stamp,
+      updatedAt: stamp,
+    }))
+    writeFileSync(reviewFindingsPath(dir), JSON.stringify({ schemaVersion: REVIEW_FINDINGS_SCHEMA, entries }), 'utf8')
+    expect(mutateReviewStore(dir, { kind: 'finding-create', reportId: created.id, ...findingDraft }))
+      .toMatchObject({ state: 'rejected', code: 'review-capacity-exceeded' })
   })
 
   it('keeps findings orphan-consistent: files carry the declared schema versions', () => {

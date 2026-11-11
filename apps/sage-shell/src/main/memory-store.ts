@@ -52,6 +52,8 @@ export interface MemorySettingsRecord {
 
 export const MEMORY_DEFAULT_SETTINGS: MemorySettingsRecord = { autoMemory: true, distillModel: 'sage-standard' }
 
+export const MAX_MEMORY_ITEMS = 500
+
 export type MemoryStoreRead =
   | { readonly state: 'read'; readonly items: readonly MemoryItemRecord[]; readonly settings: MemorySettingsRecord }
   | { readonly state: 'unavailable' }
@@ -213,6 +215,9 @@ export function mutateMemoryStore(root: string, request: MemoryWriteRequest): Me
   if (request.kind === 'item-create') {
     if (!isCategory(request.category) || content === undefined) {
       return { state: 'rejected', code: 'memory-field-invalid', message: '分类必填且内容不能为空、长度有上限' }
+    }
+    if (current.items.length >= MAX_MEMORY_ITEMS) {
+      return { state: 'rejected', code: 'memory-capacity-exceeded', message: '记忆条目数量超出上限。' }
     }
     const source = parseSource(request.source) ?? { kind: 'manual', refId: '', label: '手动' }
     const memoryId = mintId(new Set(current.items.map((item) => item.memoryId)))

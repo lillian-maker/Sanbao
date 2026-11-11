@@ -30,6 +30,9 @@ import type { ReviewWriteRequest } from '../appservice/contracts.js'
 export const REVIEW_REPORTS_SCHEMA = 'sage.reviews.reports.v1'
 export const REVIEW_FINDINGS_SCHEMA = 'sage.reviews.findings.v1'
 
+export const MAX_REVIEW_REPORTS = 500
+export const MAX_REVIEW_FINDINGS = 2000
+
 export type ReviewFindingStatus = 'pending' | 'applied' | 'dismissed'
 
 export interface ReviewReportRecord {
@@ -194,6 +197,8 @@ export function mutateReviewStore(root: string, request: ReviewWriteRequest): Re
   const findingById = new Map(current.findings.map((finding) => [finding.findingId, finding]))
 
   const persist = (reports: readonly ReviewReportRecord[], findings: readonly ReviewFindingRecord[]): ReviewWriteOutcome | null => {
+    if (reports.length > MAX_REVIEW_REPORTS) return reject('review-capacity-exceeded', '审核报告数量超出上限。')
+    if (findings.length > MAX_REVIEW_FINDINGS) return reject('review-capacity-exceeded', '审核 finding 数量超出上限。')
     if (!writeEnvelope(reviewReportsPath(root), REVIEW_REPORTS_SCHEMA, reports)) return { state: 'unavailable' }
     if (!writeEnvelope(reviewFindingsPath(root), REVIEW_FINDINGS_SCHEMA, findings)) return { state: 'unavailable' }
     return null
