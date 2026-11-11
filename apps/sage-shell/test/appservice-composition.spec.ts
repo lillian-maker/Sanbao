@@ -200,6 +200,8 @@ describe('matter projection slot (WT-02D.1)', () => {
       'inputSelectionsClear',
       'inputSelectionsSelect',
       // Figma knowledge-graph domain (S042): the merged graph read + business-family writes.
+      'billingRead',
+      'billingWrite',
       'inboxChannelsRead',
       'inboxChannelsWrite',
       'knowledgeGraphRead',

@@ -1138,7 +1138,10 @@ describe('P7-O2 composer send readiness', () => {
     click(button(reopened, '用量详情'))
     expect(container.querySelector('[aria-label="用量与账单"]')).not.toBeNull()
     expect(container.querySelector('[role="dialog"][aria-label="用量"]')).toBeNull()
-    expect(requests.mock.calls.length).toBe(beforeActions)
+    // The page's only new call is the billing section's own GET read (/.sage/billing);
+    // the 详情 action itself asks no service and writes nothing.
+    const callsAfter = requests.mock.calls.slice(beforeActions)
+    expect(callsAfter.every((call) => call[0] === '/.sage/billing')).toBe(true)
     // An outside pointerdown closes it as well.
     click(opener)
     expect(container.querySelector('[role="dialog"][aria-label="用量"]')).not.toBeNull()

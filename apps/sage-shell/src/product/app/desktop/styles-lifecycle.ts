@@ -53,6 +53,25 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .inbox-field input, .sage-desktop .inbox-field select { min-height: 34px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
 .sage-desktop .inbox-channel-form-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
 .sage-desktop .inbox-channel-form .page-note { grid-column: 1 / -1; margin: 0; }
+/* Figma S064/S066: 用量与账单 › 本地用量估算 — records table, price book, period picker. */
+.sage-desktop .billing-estimate { gap: 12px; }
+.sage-desktop .billing-estimate-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sage-desktop .billing-estimate-header h2 { margin: 0; }
+.sage-desktop .billing-estimate-header .page-note { margin: 4px 0 0; }
+.sage-desktop .billing-estimate-actions { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.sage-desktop .billing-period-field { min-width: 140px; }
+.sage-desktop .billing-records-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sage-desktop .billing-records-table th { text-align: left; font-size: 12px; font-weight: 500; color: var(--sage-faint); padding: 6px 8px; border-bottom: 1px solid var(--sage-border-tertiary); }
+.sage-desktop .billing-records-table td { padding: 8px; border-bottom: 1px solid var(--sage-border-tertiary); color: var(--sage-ink); vertical-align: top; }
+.sage-desktop .billing-record-details summary { cursor: pointer; color: var(--sage-brand); font-size: 12px; }
+.sage-desktop .billing-record-details table { margin-top: 8px; width: 100%; border-collapse: collapse; font-size: 12px; }
+.sage-desktop .billing-record-details th { text-align: left; font-weight: 500; color: var(--sage-faint); padding: 4px 8px; }
+.sage-desktop .billing-record-details td { padding: 4px 8px; color: var(--sage-muted); }
+.sage-desktop .billing-price-book { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--sage-border-tertiary); }
+.sage-desktop .billing-price-book h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.sage-desktop .billing-price-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.sage-desktop .billing-price-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sage-desktop .billing-price-actions .page-note { margin: 0; }
 .sage-desktop .delivery-card { display: flex; flex-direction: column; gap: 6px; }
 .sage-desktop .delivery-card h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .sage-desktop .style-matrix { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }

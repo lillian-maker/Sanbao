@@ -44,6 +44,9 @@ export const IDENTITY_EXEMPT_PATHS: ReadonlySet<string> = new Set([
   // Figma inbox domain: device-local channel configuration — no matter, session or
   // external channel service is claimed by the request.
   '/.sage/inbox/channels',
+  // Figma billing domain: device-local estimate records — no matter, session or
+  // payment provider is claimed by the request.
+  '/.sage/billing',
 ])
 
 export function shouldGateIdentity(pathname: string): boolean {

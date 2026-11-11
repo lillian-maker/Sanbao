@@ -384,11 +384,14 @@ describe('usage and billing (frames 62-66)', () => {
     expect(text).not.toContain('context-usage-unavailable')
   })
 
-  it('states that billing has no endpoint instead of showing placeholder money', async () => {
+  it('states that third-party billing has no endpoint instead of showing placeholder money', async () => {
     const container = await mount(withState({ usage: { state: 'unavailable', reason: 'usage-provider-unavailable' } }))
     await openUsagePage(container)
     const text = section(container, '用量与账单')?.textContent ?? ''
-    expect(text).toContain('账单列表、账单详情与发票申请尚未接通')
+    // Q-L1/Q-L2: local estimates ride /.sage/billing; vendor invoices and the
+    // official-site purchase link stay unconnected — no placeholder money either way.
+    expect(text).toContain('第三方账单、发票申请与官网加购未接入')
+    expect(text).toContain('本地用量估算')
     expect(text).not.toMatch(/¥|CNY|USD|\$\d/)
   })
 })

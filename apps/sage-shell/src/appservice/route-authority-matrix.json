@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
  "denominator": {
-  "expected": 82,
+  "expected": 83,
   "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
   "constantPattern": "^const SAGE_.*_PATH"
  },
@@ -2746,6 +2746,67 @@
    ],
    "persistence": "creates, updates, removes and poll-records inbox channels in the Sage-owned store inbox/channels.json under the data root; the store stamps timestamps and mints INB- ids; credentialsRef is a name into the instance-credential store — credential values never enter this file; wake mode persists only 'poll' (webhook reserved, never enabled locally)",
    "runtimeLevel": "L4 device-local channel store behind local-system admission; unavailable-first without its own main-owned runner",
+   "runCommand": {
+    "required": false,
+    "actual": false
+   },
+   "localSystemAdmission": {
+    "required": true,
+    "actual": true
+   },
+   "unsupportedOperations": [],
+   "currentAuthority": {
+    "status": "compliant",
+    "mode": "local-system-admission-unavailable-first"
+   }
+  },
+  {
+   "sourceConstant": "SAGE_BILLING_PATH",
+   "path": "/.sage/billing",
+   "method": "GET",
+   "classification": "local-system",
+   "policyProfile": "local-system",
+   "operations": [
+    "read"
+   ],
+   "callerBinding": "CB1",
+   "activeContext": "device-local billing estimate records and price book; no live session, attempt or payment provider",
+   "providers": [
+    "billingRead"
+   ],
+   "persistence": "reads $SAGE_ROOT/billing/records.json and billing/price-book.json; this route performs no write",
+   "runtimeLevel": "L4 device-local billing store behind local-system admission; unavailable-first without its own main-owned runner",
+   "runCommand": {
+    "required": false,
+    "actual": false
+   },
+   "localSystemAdmission": {
+    "required": true,
+    "actual": true
+   },
+   "unsupportedOperations": [],
+   "currentAuthority": {
+    "status": "compliant",
+    "mode": "local-system-admission-unavailable-first"
+   }
+  },
+  {
+   "sourceConstant": "SAGE_BILLING_PATH",
+   "path": "/.sage/billing",
+   "method": "POST",
+   "classification": "local-system",
+   "policyProfile": "local-system",
+   "operations": [
+    "billing-generate",
+    "price-book-update"
+   ],
+   "callerBinding": "CB1",
+   "activeContext": "device-local billing estimate records and price book; no live session, attempt or payment provider",
+   "providers": [
+    "billingWrite"
+   ],
+   "persistence": "generates or regenerates a YYYY-MM billing estimate in billing/records.json from the device-local usage ledgers (flow-runs, review-reports, outcomes, playbook runs) priced by billing/price-book.json; price-book-update edits unit prices over the closed unit set; no payment provider and no third-party billing call",
+   "runtimeLevel": "L4 device-local billing store behind local-system admission; unavailable-first without its own main-owned runner",
    "runCommand": {
     "required": false,
     "actual": false

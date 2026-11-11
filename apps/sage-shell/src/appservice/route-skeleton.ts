@@ -15,7 +15,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { parseGeneralSettingsPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
-import type { GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest } from './contracts.js'
+import type { BillingWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -158,6 +158,7 @@ const SAGE_MEMORY_PATH = '/.sage/memory'
 const SAGE_REVIEWS_PATH = '/.sage/reviews'
 const SAGE_KNOWLEDGE_GRAPH_PATH = '/.sage/knowledge/graph'
 const SAGE_INBOX_CHANNELS_PATH = '/.sage/inbox/channels'
+const SAGE_BILLING_PATH = '/.sage/billing'
 
 /** WT-02D.1 routing predicate: every /.sage/* pathname is terminated by the main-owned app service (single owner). */
 export function isSageServicePath(pathname: string): boolean {
@@ -439,6 +440,20 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-inbox-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.inboxChannelsWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_BILLING_PATH) {
+    if (request.method === 'GET') return deps.providers.billingRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseBillingWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-billing-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.billingWrite(parsed)
   }
 
   if (url.pathname === SAGE_CONTEXT_SELECT_PATH) {
@@ -3003,6 +3018,44 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
       kind: 'channel-poll-record', channelId: record.channelId, ok: record.ok,
       ...(record.error === undefined ? {} : { error: record.error as string }),
     }
+  }
+  return undefined
+}
+
+/** Figma billing domain (S064/S066): one route, two named acts. `billing-generate`
+ *  takes an optional `YYYY-MM` period; `price-book-update` carries only unit-price
+ *  patches over the closed unit set. */
+function parseBillingWriteRequest(body: string): BillingWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const UNITS = ['flow-run', 'review-report', 'outcome-evaluation', 'playbook-run'] as const
+  const isUnitPrice = (candidate: unknown): candidate is number =>
+    typeof candidate === 'number' && Number.isFinite(candidate) && candidate >= 0 && candidate <= 1_000_000
+  if (record.action === 'billing-generate') {
+    if (!keys.every((key) => ['action', 'period'].includes(key))) return undefined
+    if (record.period !== undefined
+      && (typeof record.period !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/u.test(record.period))) return undefined
+    return { kind: 'billing-generate', ...(record.period === undefined ? {} : { period: record.period as string }) }
+  }
+  if (record.action === 'price-book-update') {
+    if (!keys.every((key) => ['action', 'units'].includes(key))) return undefined
+    if (!Array.isArray(record.units) || record.units.length === 0 || record.units.length > UNITS.length) return undefined
+    const seen = new Set<string>()
+    const units: { unit: (typeof UNITS)[number], unitPrice: number }[] = []
+    for (const item of record.units) {
+      if (item === null || typeof item !== 'object' || Array.isArray(item)) return undefined
+      const entry = item as Record<string, unknown>
+      if (!Object.keys(entry).every((key) => ['unit', 'unitPrice'].includes(key))) return undefined
+      if (typeof entry.unit !== 'string' || !UNITS.includes(entry.unit as (typeof UNITS)[number])) return undefined
+      if (seen.has(entry.unit)) return undefined
+      seen.add(entry.unit)
+      if (!isUnitPrice(entry.unitPrice)) return undefined
+      units.push({ unit: entry.unit as (typeof UNITS)[number], unitPrice: entry.unitPrice })
+    }
+    return { kind: 'price-book-update', units }
   }
   return undefined
 }

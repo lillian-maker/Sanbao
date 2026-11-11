@@ -95,7 +95,7 @@ const cancelCheck = (patch = {}) => checkSageRouteAuthority({
 })
 const expectNamedFailure = (result, needle) => {
   assert.equal(result.status, 'fail', JSON.stringify(result))
-  assert.equal(result.expected, 82)
+  assert.equal(result.expected, 83)
   assert.equal(result.expected, result.checked + result.skipped + result.failed)
   assert.ok(result.violations.some((violation) => violation.includes(needle)), JSON.stringify(result.violations))
 }
@@ -140,16 +140,16 @@ test('missing or false protectedAdmission on the conversion-pipeline routes fail
   }
 })
 
-test('current 82-path registry (89 method records) matches source without claiming product availability', () => {
+test('current 83-path registry (91 method records) matches source without claiming product availability', () => {
   const result = check()
   assert.equal(result.status, 'pass', JSON.stringify(result))
   assert.deepEqual(
     { expected: result.expected, discovered: result.discovered, checked: result.checked, skipped: result.skipped, failed: result.failed },
-    { expected: 82, discovered: 82, checked: 82, skipped: 0, failed: 0 },
+    { expected: 83, discovered: 83, checked: 83, skipped: 0, failed: 0 },
   )
-  assert.match(result.reason, /82 Sage routes match/)
+  assert.match(result.reason, /83 Sage routes match/)
   assert.match(result.note, /15 read-only routes enter projection-read admission/)
-  assert.match(result.note, /26 local-system route records enter device-local admission/)
+  assert.match(result.note, /28 local-system route records enter device-local admission/)
   assert.match(result.note, /39 protected-effect routes enter unavailable-first admission/)
   assert.match(result.note, /4 protected-effect bypasses remain registered as violations/)
   assert.match(result.note, /0 direct-provider bypasses/)

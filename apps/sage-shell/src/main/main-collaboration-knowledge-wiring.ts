@@ -1,4 +1,4 @@
-import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
+import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, BillingWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
 import { EXPERT_REGISTRY } from '../product/app/desktop/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
@@ -9,6 +9,7 @@ import { mutateMemoryStore, readMemoryStore } from './memory-store.js'
 import { mutateReviewStore, readReviewStore } from './review-store.js'
 import { mutateGraphStore, readKnowledgeGraphProjection } from './graph-store.js'
 import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
+import { mutateBillingStore, readBillingStore } from './billing-store.js'
 import { appendKnowledgeEntry, createKnowledgeBase } from './knowledge-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
@@ -203,7 +204,21 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
-  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring }
+  /** Figma billing domain (S064/S066): local-estimate records + editable price book.
+   *  Aggregation reads the device-local usage ledgers (flow runs, review reports,
+   *  outcome evaluations, playbook runs) — an estimate, never vendor billing. */
+  const billingWiring = {
+    billingStoreRead: () => {
+      const store = readBillingStore(paths.root)
+      return store.state === 'read' ? store : undefined
+    },
+    billingStoreWrite: (request: BillingWriteRequest) => {
+      const outcome = mutateBillingStore(paths.root, request)
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
+  }
+
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {

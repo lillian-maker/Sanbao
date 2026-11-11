@@ -38,6 +38,7 @@ describe('identity route gate (A3)', () => {
       '/.sage/knowledge/bases',
       '/.sage/knowledge/graph',
       '/.sage/inbox/channels',
+      '/.sage/billing',
       '/.sage/login',
       '/.sage/logout',
       '/.sage/memory',

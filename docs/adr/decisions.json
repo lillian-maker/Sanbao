@@ -17425,6 +17425,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0462",
+      "title": "ADR-0462 · 本地账单估算域——billing 双文件、/.sage/billing 单路由、S064/S066 估算面板",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "账单估算持久化在 device-local 双文件 billing/records.json 与 billing/price-book.json：BILL- id、YYYY-MM 账期、estimated:true、币种、金额、sourceBreakdown 明细、时间戳，0600 原子写、schemaVersion 钉版、损坏答 unavailable，容量 120 条。",
+          "constraints": [
+            "估算不是发票",
+            "损坏不空读"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "估算口径写死在 store：flow-run/review-report/outcome-evaluation/playbook-run 四单位各对应一条真实台账与时间字段；billing-generate 按 UTC 月界重算并替换同账期唯一记录（保留 recordId/createdAt）；price-book-update 只改单价、单位集合封闭、已生成记录保留单价快照。",
+          "constraints": [
+            "不发明台账外的数据",
+            "重算幂等"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "单路由 GET/POST /.sage/billing 经 local-system 准入内核；GET 答 {records, priceBook, capturedAt}，POST 分派 billing-generate/price-book-update；identity-route-gate 豁免；无 provider 回落 billing-unavailable；畸形请求 400 invalid-billing-request。",
+          "constraints": [
+            "不绕过 caller/frame/新鲜度校验",
+            "store 级拒绝以 state:rejected + 具名 code 回线"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "用量与账单页挂载 BillingEstimateSection 自取数：记录表（账期/金额/估算标/生成时间）+ details 明细 + 账期生成 + 四单位单价编辑；billing-directory.ts 为 wire 唯一解析家；写后重读，不把回执当列表。",
+          "constraints": [
+            "不在视图层造数",
+            "named unavailable 优先于空态"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "第三方账单、发票申请与官网加购不实现：Q-L2 去除架构官网后无外部支付入口；用量页如实标注未接入，不渲染外链与占位金额；按任务消耗明细无数据源，由账期明细承载。",
+          "constraints": [
+            "不伪造支付数据",
+            "额度/Token/账单三语义分离"
+          ]
+        }
+      ]
     }
   ]
 }

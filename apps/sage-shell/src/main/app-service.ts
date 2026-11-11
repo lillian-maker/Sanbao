@@ -72,7 +72,7 @@ import type {
   KnowledgeBaseDetail,
   MemoryWriteRequest,
   NotificationStatus,
-  GraphWriteRequest, InboxChannelWriteRequest, ReviewStatus, ReviewWriteRequest,
+  BillingWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, ReviewStatus, ReviewWriteRequest,
   NotificationWriteOutcome,
   NotificationWriteRequest,
 } from '../appservice/contracts.js'
@@ -86,6 +86,7 @@ import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from 
 import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './review-store.js'
 import type { GraphWriteOutcome, KnowledgeGraphProjection } from './graph-store.js'
 import type { InboxChannelRecord, InboxChannelWriteOutcome } from './inbox-channel-store.js'
+import type { BillingRead, BillingWriteOutcome } from './billing-store.js'
 import { createAcceptanceDecideRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createKnowledgeReadRunner, createNotificationWriteRunner } from './local-system-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 
@@ -308,6 +309,11 @@ export interface SageAppServiceOptions {
    *  local-system family — the store needs the data root, which only main holds. */
   readonly inboxChannelsStoreRead?: () => { readonly channels: readonly InboxChannelRecord[], readonly capturedAt: string } | undefined
   readonly inboxChannelsStoreWrite?: (request: InboxChannelWriteRequest) => InboxChannelWriteOutcome | undefined
+  /** Figma billing domain (S064/S066): device-local estimate records + price book.
+   *  Same local-system family — aggregation reads the domain ledgers under the
+   *  data root, which only main holds. */
+  readonly billingStoreRead?: () => BillingRead | undefined
+  readonly billingStoreWrite?: (request: BillingWriteRequest) => BillingWriteOutcome | undefined
   /** Figma review domain (S023): the state-poll read riding `/.sage/state` — reports +
    *  findings in one snapshot; writes stay on the `/.sage/reviews` route. */
   readonly reviews?: () => ReviewStatus
@@ -1768,6 +1774,103 @@ function isInboxChannelWriteOutcome(value: unknown): value is InboxChannelWriteO
     && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
 }
 
+function createBillingReadRunner(options: SageAppServiceOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<BillingRead>(
+      {
+        correlation,
+        unavailableCode: 'billing-unavailable',
+        validatesReadValue: (value): value is BillingRead =>
+          value !== null && typeof value === 'object' && !Array.isArray(value)
+          && ((value as Record<string, unknown>).state === 'read'
+            || (value as Record<string, unknown>).state === 'unavailable'),
+        ports: {
+          verifyCaller: async () => {
+            const binding = options.callerBinding
+            return binding === undefined || binding === null
+              ? { state: 'unavailable' as const }
+              : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+          },
+          verifyFrame: async () => {
+            const frame = options.framePolicySnapshot?.()
+            return frame === undefined || !frame.ready || frame.contaminated
+              ? { state: 'unavailable' as const }
+              : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+          },
+          read: async () => {
+            const beforeStatus = options.vault.status()
+            const store = options.billingStoreRead?.()
+            if (store === undefined || store.state !== 'read' || options.vault.status() !== beforeStatus) {
+              return { state: 'unavailable' as const }
+            }
+            return { state: 'allowed' as const, value: store }
+          },
+          checkPostReadFreshness: async (frameGeneration) => {
+            const frame = options.framePolicySnapshot?.()
+            if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+            return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+          },
+        },
+      },
+    )
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function createBillingWriteRunner(options: SageAppServiceOptions): (request: BillingWriteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<BillingWriteOutcome>({
+      correlation,
+      unavailableCode: 'billing-unavailable',
+      validatesWriteValue: isBillingWriteOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = options.billingStoreWrite?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function isBillingWriteOutcome(value: unknown): value is BillingWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && record.entity === 'billing'
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+
 type ReviewReadValue =
   | { readonly state: 'read', readonly capturedAt: string, readonly reports: readonly ReviewReportRecord[], readonly findings: readonly ReviewFindingRecord[] }
 
@@ -2319,6 +2422,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     knowledgeGraphWrite: createKnowledgeGraphWriteRunner(options),
     inboxChannelsRead: createInboxChannelsReadRunner(options),
     inboxChannelsWrite: createInboxChannelsWriteRunner(options),
+    billingRead: createBillingReadRunner(options),
+    billingWrite: createBillingWriteRunner(options),
     protectedEffectPorts: sessionCoreAssembly.ports,
     matterGovernancePorts: sessionCoreAssembly.matterPorts,
     draftCustodyPorts: sessionCoreAssembly.draftPorts,

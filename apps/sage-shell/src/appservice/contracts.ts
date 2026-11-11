@@ -939,6 +939,16 @@ export type InboxChannelWriteRequest =
   }
   | { readonly kind: 'channel-remove'; readonly channelId: string }
   | { readonly kind: 'channel-poll-record'; readonly channelId: string; readonly ok: boolean; readonly error?: string }
+
+/** Figma billing domain (S064/S066, DB-3, Q-L1): local-estimate records. `billing-generate`
+ *  recomputes a YYYY-MM period from the device-local usage ledgers; `price-book-update`
+ *  edits unit prices only — the unit set is closed (each unit names one real ledger). */
+export type BillingWriteRequest =
+  | { readonly kind: 'billing-generate'; readonly period?: string }
+  | {
+    readonly kind: 'price-book-update'
+    readonly units: readonly { readonly unit: 'flow-run' | 'review-report' | 'outcome-evaluation' | 'playbook-run', readonly unitPrice: number }[]
+  }
 /** Figma review domain (S023): the wire record shapes the state slot carries. They mirror
  *  `main/review-store.ts` records; main owns persistence, the view only reads them. */
 export interface ReviewReportView {
@@ -3034,6 +3044,11 @@ export interface ServiceProviders {
    *  channel-poll-record — message ingestion is a separate later slice. */
   readonly inboxChannelsRead: () => Promise<Response>
   readonly inboxChannelsWrite: (request: InboxChannelWriteRequest) => Promise<Response>
+  /** Figma billing domain (S064/S066): local-estimate records and the editable price
+   *  book, device-local behind local-system admission. Reads answer records plus the
+   *  effective price book; writes are the two named acts above. */
+  readonly billingRead: () => Promise<Response>
+  readonly billingWrite: (request: BillingWriteRequest) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
   readonly selectActiveMatter: (request: ActiveMatterSelectionRequest) => Promise<Response>
   /** Ticket 010: pick an existing directory and adopt it; never creates a directory.
