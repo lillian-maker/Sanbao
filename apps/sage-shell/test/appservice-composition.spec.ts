@@ -199,6 +199,9 @@ describe('matter projection slot (WT-02D.1)', () => {
       'fullscreenArtifact',
       'inputSelectionsClear',
       'inputSelectionsSelect',
+      // Figma knowledge-graph domain (S042): the merged graph read + business-family writes.
+      'knowledgeGraphRead',
+      'knowledgeGraphWrite',
       // R8: the knowledge detail read (the write half is knowledgeWrite below).
       'knowledgeRead',
       'knowledgeWrite',

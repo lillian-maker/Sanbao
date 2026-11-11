@@ -1,4 +1,4 @@
-import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
+import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
 import { EXPERT_REGISTRY } from '../product/app/desktop/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
@@ -7,6 +7,7 @@ import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from './extensi
 import { readExpertDirectory, mutateExpertDirectory } from './expert-directory-store.js'
 import { mutateMemoryStore, readMemoryStore } from './memory-store.js'
 import { mutateReviewStore, readReviewStore } from './review-store.js'
+import { mutateGraphStore, readKnowledgeGraphProjection } from './graph-store.js'
 import { appendKnowledgeEntry, createKnowledgeBase } from './knowledge-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
@@ -174,7 +175,19 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
-  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring }
+  /** Figma knowledge-graph domain (S042, DB-9): the merged projection reads business
+   *  stores plus expert nodes and computed collaboration edges; writes go to the
+   *  business stores only. Same device-local family — a corrupt store answers
+   *  `unavailable` rather than a half-populated graph. */
+  const graphWiring = {
+    knowledgeGraphRead: () => readKnowledgeGraphProjection(paths.root),
+    knowledgeGraphWrite: (request: GraphWriteRequest) => {
+      const outcome = mutateGraphStore(paths.root, request)
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
+  }
+
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {

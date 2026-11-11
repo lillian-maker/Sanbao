@@ -883,6 +883,41 @@ export type ReviewWriteRequest =
   | { readonly kind: 'finding-apply'; readonly findingId: string }
   | { readonly kind: 'finding-dismiss'; readonly findingId: string }
 
+/** Figma knowledge-graph domain (S042/S029, DB-9): writes for the business entity family.
+ *  Expert nodes and collaboration edges are computed at read time and have no write act. */
+export type GraphEntityFactDraft = {
+  readonly text: string
+  readonly source?: string | null
+  readonly at?: string | null
+  readonly status?: 'current' | 'superseded'
+}
+
+export type GraphWriteRequest =
+  | {
+    readonly kind: 'entity-create'
+    readonly type: 'market' | 'competitor' | 'regulation' | 'product' | 'channel' | 'matter'
+    readonly title: string
+    readonly summary?: string | null
+    readonly status?: 'current' | 'superseded'
+    readonly facts?: readonly GraphEntityFactDraft[]
+  }
+  | {
+    readonly kind: 'entity-update'
+    readonly entityId: string
+    readonly title?: string
+    readonly summary?: string | null
+    readonly status?: 'current' | 'superseded'
+    readonly facts?: readonly GraphEntityFactDraft[]
+  }
+  | { readonly kind: 'entity-remove'; readonly entityId: string }
+  | {
+    readonly kind: 'edge-create'
+    readonly fromId: string
+    readonly toId: string
+    readonly edgeKind: 'belongs-to' | 'requires' | 'plans-enter' | 'channel' | 'references'
+  }
+  | { readonly kind: 'edge-remove'; readonly edgeId: string }
+
 /** Figma review domain (S023): the wire record shapes the state slot carries. They mirror
  *  `main/review-store.ts` records; main owns persistence, the view only reads them. */
 export interface ReviewReportView {
@@ -2968,6 +3003,11 @@ export interface ServiceProviders {
    *  device-local admission family; absent provider answers the named store denial. */
   readonly reviewRead: () => Promise<Response>
   readonly reviewWrite: (request: ReviewWriteRequest) => Promise<Response>
+  /** Figma knowledge-graph domain (S042): the merged graph read (business stores +
+   *  materialized expert nodes + computed collaboration edges) and the business-family
+   *  writes. Same device-local admission family; absent provider answers the named denial. */
+  readonly knowledgeGraphRead: () => Promise<Response>
+  readonly knowledgeGraphWrite: (request: GraphWriteRequest) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
   readonly selectActiveMatter: (request: ActiveMatterSelectionRequest) => Promise<Response>
   /** Ticket 010: pick an existing directory and adopt it; never creates a directory.

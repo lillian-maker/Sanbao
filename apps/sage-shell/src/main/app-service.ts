@@ -72,7 +72,7 @@ import type {
   KnowledgeBaseDetail,
   MemoryWriteRequest,
   NotificationStatus,
-  ReviewStatus, ReviewWriteRequest,
+  GraphWriteRequest, ReviewStatus, ReviewWriteRequest,
   NotificationWriteOutcome,
   NotificationWriteRequest,
 } from '../appservice/contracts.js'
@@ -84,6 +84,7 @@ import type { KnowledgeBaseCreate } from './knowledge-store.js'
 import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
 import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory-store.js'
 import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './review-store.js'
+import type { GraphWriteOutcome, KnowledgeGraphProjection } from './graph-store.js'
 import { createAcceptanceDecideRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createKnowledgeReadRunner, createNotificationWriteRunner } from './local-system-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
 
@@ -297,6 +298,11 @@ export interface SageAppServiceOptions {
     readonly capturedAt: string
   } | undefined
   readonly reviewStoreWrite?: (request: ReviewWriteRequest) => ReviewWriteOutcome | undefined
+  /** Figma knowledge-graph domain (S042, DB-9): business entity/edge stores plus the
+   *  merged read projection (expert nodes + computed collaboration edges). Same
+   *  local-system family — device-local graph, never a runtime grant. */
+  readonly knowledgeGraphRead?: () => KnowledgeGraphProjection | { readonly state: 'unavailable' }
+  readonly knowledgeGraphWrite?: (request: GraphWriteRequest) => GraphWriteOutcome | undefined
   /** Figma review domain (S023): the state-poll read riding `/.sage/state` — reports +
    *  findings in one snapshot; writes stay on the `/.sage/reviews` route. */
   readonly reviews?: () => ReviewStatus
@@ -1561,6 +1567,107 @@ function createReviewWriteRunner(options: SageAppServiceOptions): (request: Revi
   }
 }
 
+function createKnowledgeGraphReadRunner(options: SageAppServiceOptions): () => Promise<Response> {
+  return async () => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemRead<KnowledgeGraphProjection | { readonly state: 'unavailable' }>({
+      correlation,
+      unavailableCode: 'knowledge-graph-unavailable',
+      validatesReadValue: isKnowledgeGraphReadValue,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        read: async () => {
+          const beforeStatus = options.vault.status()
+          const graph = options.knowledgeGraphRead?.()
+          if (graph === undefined || options.vault.status() !== beforeStatus) {
+            return { state: 'unavailable' as const }
+          }
+          return { state: 'allowed' as const, value: graph }
+        },
+        checkPostReadFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'read'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function createKnowledgeGraphWriteRunner(options: SageAppServiceOptions): (request: GraphWriteRequest) => Promise<Response> {
+  return async (request) => {
+    const correlation = options.callerBinding?.correlation ?? randomUUID()
+    const result = await admitLocalSystemWrite<GraphWriteOutcome>({
+      correlation,
+      unavailableCode: 'knowledge-graph-unavailable',
+      validatesWriteValue: isGraphWriteOutcome,
+      ports: {
+        verifyCaller: async () => {
+          const binding = options.callerBinding
+          return binding === undefined || binding === null
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
+        },
+        verifyFrame: async () => {
+          const frame = options.framePolicySnapshot?.()
+          return frame === undefined || !frame.ready || frame.contaminated
+            ? { state: 'unavailable' as const }
+            : { state: 'allowed' as const, value: { frameGeneration: frame.generation } }
+        },
+        write: async () => {
+          const written = options.knowledgeGraphWrite?.(request)
+          if (written === undefined) return { state: 'unavailable' as const }
+          return { state: 'allowed' as const, value: written }
+        },
+        checkPostWriteFreshness: async (frameGeneration) => {
+          const frame = options.framePolicySnapshot?.()
+          if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
+          return frame.generation === frameGeneration ? { state: 'allowed' as const } : { state: 'stale' as const }
+        },
+      },
+    })
+    return result.state === 'saved'
+      ? serviceJson(result.value, 200)
+      : serviceJson({ code: result.code, stage: result.stage, retryable: result.retryable, correlation: result.correlation }, 200)
+  }
+}
+
+function isKnowledgeGraphReadValue(value: unknown): value is KnowledgeGraphProjection | { readonly state: 'unavailable' } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  return Array.isArray(record.entities) && Array.isArray(record.edges)
+    && Array.isArray(record.expertNodes) && Array.isArray(record.collaborationEdges)
+    && typeof record.capturedAt === 'string' && isCanonicalIsoTimestamp(record.capturedAt)
+}
+
+function isGraphWriteOutcome(value: unknown): value is GraphWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && (record.entity === 'entity' || record.entity === 'edge')
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+
 type ReviewReadValue =
   | { readonly state: 'read', readonly capturedAt: string, readonly reports: readonly ReviewReportRecord[], readonly findings: readonly ReviewFindingRecord[] }
 
@@ -2108,6 +2215,8 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     memoryWrite: createMemoryWriteRunner(options),
     reviewRead: createReviewReadRunner(options),
     reviewWrite: createReviewWriteRunner(options),
+    knowledgeGraphRead: createKnowledgeGraphReadRunner(options),
+    knowledgeGraphWrite: createKnowledgeGraphWriteRunner(options),
     protectedEffectPorts: sessionCoreAssembly.ports,
     matterGovernancePorts: sessionCoreAssembly.matterPorts,
     draftCustodyPorts: sessionCoreAssembly.draftPorts,

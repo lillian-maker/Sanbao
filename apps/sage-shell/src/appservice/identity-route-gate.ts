@@ -38,6 +38,9 @@ export const IDENTITY_EXEMPT_PATHS: ReadonlySet<string> = new Set([
   // Figma review domain: review reports/findings are a device-local ledger keyed by matter
   // reference — the route binds no live session, attempt or external review system.
   '/.sage/reviews',
+  // Figma knowledge-graph domain: device-local graph data — no matter, session or external
+  // graph service is claimed by the request.
+  '/.sage/knowledge/graph',
 ])
 
 export function shouldGateIdentity(pathname: string): boolean {

@@ -15,7 +15,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { parseGeneralSettingsPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
-import type { KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest } from './contracts.js'
+import type { GraphEntityFactDraft, GraphWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -156,6 +156,7 @@ const SAGE_EXPERT_TEAMS_PATH = '/.sage/teams'
 const SAGE_MEMORY_PATH = '/.sage/memory'
 /** Figma review domain (S023): multi-expert review reports + findings. */
 const SAGE_REVIEWS_PATH = '/.sage/reviews'
+const SAGE_KNOWLEDGE_GRAPH_PATH = '/.sage/knowledge/graph'
 
 /** WT-02D.1 routing predicate: every /.sage/* pathname is terminated by the main-owned app service (single owner). */
 export function isSageServicePath(pathname: string): boolean {
@@ -409,6 +410,20 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-review-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.reviewWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_KNOWLEDGE_GRAPH_PATH) {
+    if (request.method === 'GET') return deps.providers.knowledgeGraphRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseGraphWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-graph-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.knowledgeGraphWrite(parsed)
   }
 
   if (url.pathname === SAGE_CONTEXT_SELECT_PATH) {
@@ -2808,6 +2823,98 @@ function parseReviewWriteRequest(body: string): ReviewWriteRequest | undefined {
   if (record.action === 'finding-apply' || record.action === 'finding-dismiss') {
     if (keys.length !== 2 || !isFindingId(record.findingId)) return undefined
     return { kind: record.action === 'finding-apply' ? 'finding-apply' : 'finding-dismiss', findingId: record.findingId }
+  }
+  return undefined
+}
+
+/** Figma knowledge-graph domain (S042): one route, five named acts over the business
+ *  entity family. Exact members per act, nothing else. */
+function parseGraphWriteRequest(body: string): GraphWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  const isEntityId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^GENT-[A-Za-z0-9]{8}$/u.test(candidate)
+  const isEdgeId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^GEDG-[A-Za-z0-9]{8}$/u.test(candidate)
+  const ENTITY_TYPES = ['market', 'competitor', 'regulation', 'product', 'channel', 'matter'] as const
+  const EDGE_KINDS = ['belongs-to', 'requires', 'plans-enter', 'channel', 'references'] as const
+  const isType = (candidate: unknown): candidate is (typeof ENTITY_TYPES)[number] =>
+    typeof candidate === 'string' && (ENTITY_TYPES as readonly string[]).includes(candidate)
+  const isKind = (candidate: unknown): candidate is (typeof EDGE_KINDS)[number] =>
+    typeof candidate === 'string' && (EDGE_KINDS as readonly string[]).includes(candidate)
+  const isStatus = (candidate: unknown): candidate is 'current' | 'superseded' =>
+    candidate === 'current' || candidate === 'superseded'
+  const parseFacts = (candidate: unknown): GraphEntityFactDraft[] | undefined => {
+    if (!Array.isArray(candidate) || candidate.length > 50) return undefined
+    const facts: GraphEntityFactDraft[] = []
+    for (const item of candidate) {
+      if (item === null || typeof item !== 'object' || Array.isArray(item)) return undefined
+      const fact = item as Record<string, unknown>
+      if (!Object.keys(fact).every((key) => ['text', 'source', 'at', 'status'].includes(key))) return undefined
+      if (!boundedText(fact.text, 500)) return undefined
+      if (fact.source !== undefined && fact.source !== null
+        && (typeof fact.source !== 'string' || fact.source.length > 200)) return undefined
+      if (fact.at !== undefined && fact.at !== null
+        && (typeof fact.at !== 'string' || Number.isNaN(Date.parse(fact.at)))) return undefined
+      if (fact.status !== undefined && !isStatus(fact.status)) return undefined
+      facts.push({
+        text: fact.text,
+        ...(fact.source === undefined ? {} : { source: fact.source as string | null }),
+        ...(fact.at === undefined ? {} : { at: fact.at as string | null }),
+        ...(fact.status === undefined ? {} : { status: fact.status as 'current' | 'superseded' }),
+      })
+    }
+    return facts
+  }
+  if (record.action === 'entity-create') {
+    if (!keys.every((key) => ['action', 'type', 'title', 'summary', 'status', 'facts'].includes(key))) return undefined
+    if (!isType(record.type) || !boundedText(record.title, 120)) return undefined
+    if (record.summary !== undefined && record.summary !== null
+      && (typeof record.summary !== 'string' || record.summary.length > 500)) return undefined
+    if (record.status !== undefined && !isStatus(record.status)) return undefined
+    const facts = record.facts === undefined ? undefined : parseFacts(record.facts)
+    if (record.facts !== undefined && facts === undefined) return undefined
+    return {
+      kind: 'entity-create', type: record.type, title: record.title,
+      ...(record.summary === undefined ? {} : { summary: record.summary as string | null }),
+      ...(record.status === undefined ? {} : { status: record.status as 'current' | 'superseded' }),
+      ...(facts === undefined ? {} : { facts }),
+    }
+  }
+  if (record.action === 'entity-update') {
+    if (!isEntityId(record.entityId)) return undefined
+    if (record.title !== undefined && !boundedText(record.title, 120)) return undefined
+    if (record.summary !== undefined && record.summary !== null
+      && (typeof record.summary !== 'string' || record.summary.length > 500)) return undefined
+    if (record.status !== undefined && !isStatus(record.status)) return undefined
+    const facts = record.facts === undefined ? undefined : parseFacts(record.facts)
+    if (record.facts !== undefined && facts === undefined) return undefined
+    if (keys.length < 3) return undefined
+    return {
+      kind: 'entity-update', entityId: record.entityId,
+      ...(record.title === undefined ? {} : { title: record.title as string }),
+      ...(record.summary === undefined ? {} : { summary: record.summary as string | null }),
+      ...(record.status === undefined ? {} : { status: record.status as 'current' | 'superseded' }),
+      ...(facts === undefined ? {} : { facts }),
+    }
+  }
+  if (record.action === 'entity-remove') {
+    if (keys.length !== 2 || !isEntityId(record.entityId)) return undefined
+    return { kind: 'entity-remove', entityId: record.entityId }
+  }
+  if (record.action === 'edge-create') {
+    if (!keys.every((key) => ['action', 'fromId', 'toId', 'edgeKind'].includes(key))) return undefined
+    if (!isEntityId(record.fromId) || !isEntityId(record.toId) || !isKind(record.edgeKind)) return undefined
+    return { kind: 'edge-create', fromId: record.fromId, toId: record.toId, edgeKind: record.edgeKind }
+  }
+  if (record.action === 'edge-remove') {
+    if (keys.length !== 2 || !isEdgeId(record.edgeId)) return undefined
+    return { kind: 'edge-remove', edgeId: record.edgeId }
   }
   return undefined
 }
