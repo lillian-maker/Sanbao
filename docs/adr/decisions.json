@@ -17337,6 +17337,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0460",
+      "title": "ADR-0460 · 知识图谱域——knowledge 双 store、/.sage/knowledge/graph 单路由、S042 图谱 tab",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "业务图谱实体与边持久化在 device-local 双文件 knowledge/graph-entities.json 与 knowledge/graph-edges.json：实体带 GENT- id 与 type/title/summary/status/facts，边带 GEDG- id 与 fromId/toId/kind，0600 原子写、schemaVersion 钉版、损坏答 unavailable。",
+          "constraints": [
+            "专家身份不复制进图谱 store",
+            "事实损坏不落空读"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "专家节点读时物化自 EXPERT_REGISTRY（53 内置）与 experts/custom-experts.json（USR- 自建），nodeId 为 expert:<id>；协作边与交接边读时计算自 matters/flow-runs.json 与 matters/review-reports.json，窗口 90 天。",
+          "constraints": [
+            "不为图谱建第二份专家名册",
+            "计算边不落盘、可重放"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "单路由 GET/POST /.sage/knowledge/graph 经 local-system 准入内核；GET 答合并投影，POST 分派五种业务族写动作；identity-route-gate 豁免；无 provider 回落 knowledge-graph-unavailable。",
+          "constraints": [
+            "不绕过 caller/frame/新鲜度校验",
+            "专家节点与协作边无写动作"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "S042 知识图谱 tab 渲染确定性 SVG 画布（业务实体按类型环形聚类 + 专家右环）与实体详情面板；搜索、类型计数、有效性开关、「只读 · 首期」全部消费路由投影；wire 解析唯一家 graph-directory.ts。",
+          "constraints": [
+            "不在视图层造数",
+            "畸形投影答 named unavailable 不绘制半图"
+          ]
+        }
+      ]
     }
   ]
 }
