@@ -2,7 +2,7 @@ import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import { deriveExpertDeliverableWorkflow, type ExpertDeliverableWorkflow } from './overseas-commerce-engine.js'
 import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 
-import { EXPERT_REGISTRY, type ExpertRecord } from './expert-registry.generated.js'
+import { EXPERT_REGISTRY, type ExpertRecord } from '../../expert-registry.generated.js'
 import { fetchCustomExperts, type CustomExpertEntry } from './expert-directory.js'
 import { Icon } from './icons.js'
 

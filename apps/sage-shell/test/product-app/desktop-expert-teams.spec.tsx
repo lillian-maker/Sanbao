@@ -5,7 +5,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { DesktopPage } from '../../src/product/app/desktop/page.js'
 import { classifyDesktopState, type DesktopBootstrapRead, type DesktopRead } from '../../src/product/app/desktop/client.js'
 import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
-import { EXPERT_REGISTRY } from '../../src/product/app/desktop/expert-registry.generated.js'
+import { EXPERT_REGISTRY } from '../../src/product/expert-registry.generated.js'
 import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
 
 /** B3 (ADR-0438): the expert team and network views.

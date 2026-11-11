@@ -3,7 +3,7 @@ import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 
-import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
+import { EXPERT_REGISTRY } from '../src/product/expert-registry.generated.js'
 import type { GraphWriteRequest } from '../src/appservice/contracts.js'
 import {
   GRAPH_EDGES_SCHEMA,

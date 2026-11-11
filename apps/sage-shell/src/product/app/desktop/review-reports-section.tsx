@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 
-import { EXPERT_REGISTRY } from './expert-registry.generated.js'
+import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
 import type { DesktopReviewFinding, DesktopReviewReport, DesktopReviews } from './client.js'
 import { postReview } from './review-directory.js'
 

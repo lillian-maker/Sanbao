@@ -5,7 +5,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 
 const repoRoot = fileURLToPath(new URL('../../', import.meta.url))
 const defaultAssetsRoot = join(repoRoot, 'assets/experts')
-const defaultProjection = join(repoRoot, 'apps/sage-shell/src/product/app/desktop/expert-registry.generated.ts')
+const defaultProjection = join(repoRoot, 'apps/sage-shell/src/product/expert-registry.generated.ts')
 const expectedIds = [
   ...Array.from({ length: 3 }, (_, i) => `MGT-${String(i + 1).padStart(3, '0')}`),
   ...Array.from({ length: 50 }, (_, i) => `AGT-${String(i + 1).padStart(3, '0')}`),

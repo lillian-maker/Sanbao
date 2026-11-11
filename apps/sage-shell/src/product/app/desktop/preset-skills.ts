@@ -2,7 +2,7 @@
  *  renderer-side home of "which skill belongs to which expert" — never from a hard-coded sample.
  *  Grouping key is the expert's business group (8 groups, 100% coverage); 「用于 N 位专家」 is counted
  *  here, not stored. MGT seats carry no runtime skills (Q7-A) and are excluded by construction. */
-import { EXPERT_REGISTRY } from './expert-registry.generated.js'
+import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from './expert-skill-bundles.js'
 
 export interface PresetSkill {

@@ -4,51 +4,32 @@
  * (intent assembly + Authority Runtime) and retry's availability probe merged over the
  * fail-closed defaults — steps 3-10 stay fail closed. */
 import { randomUUID } from 'node:crypto'
-import { SAGE_RUNTIME_STATUSES, type SageRuntimeStatus, type SageViewState } from '../product/contracts.js'
+import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
 import { createSageFixtureViewState, parseSageFixtureStage } from '../product/view-state.js'
-import { createUnavailableFirstService, PRODUCTION_FAIL_CLOSED_PORTS } from '../appservice/composition.js'
+import { createUnavailableFirstService } from '../appservice/composition.js'
 import { serviceJson } from '../appservice/errors.js'
 import type { ModelConfigStatus, ServiceProviders, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, ReadoutProvider, DraftCallerScope, DraftConversionRequest, DraftStatus, MatterLinkState, PreferencesStatus, SessionChannelStatus, SessionControlOutcome, SessionSendOutcome, SessionAttemptStatus, QueueItemOutcome, SessionHistoryStatus, ClarificationStatus, ClarificationAnswerOutcome, SessionAnchorsStatus, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionEditsStatus, SessionEditSaveOutcome, SessionEditResendOutcome, SessionEditVerifyOutcome, InputSelectionsStatus, InputSelectionOutcome, SessionPlanModeStatus, PlanModeSwitchReceipt, SiteTemplatesStatus, ApprovalStatus, ApprovalAnswerOutcome, ApprovalWithdrawOutcome, ModelQueueStatus, TerminalStatus, TerminalReadOutcome, FeedbackStatus, FeedbackReceiptView, SessionRunDetailOutcome, SessionRunListOutcome, SettingsFamilies, SettingsLeaf, SettingsStatus, EditDraftStatus, EditDraftUpdateOutcome, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftWritebackOutcome, ActionItemsStatus, ExtensionsEntries, ExtensionsStoreStatus, ActionItemOutcome, CorrectionOutcome, ProjectsStatus, ProjectOutcome, MatterAdminStatus, MatterAdminOutcome, MatterBatchResult, MatterRenameResult, MatterGroupsStatus, MatterGroupsOutcome, RunMonitorView, RunLogOutcome, PlansStatus, PlanOutcome, PlanStepOutcome, PlanStepExecuteOutcome, AttachmentStatus, AttachmentPickOutcome, AttachmentUploadOutcome, AttachmentControlOutcome, ArtifactStatus, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactWindowOutcome, ExternalLinkOutcome, SearchOutcome, MatterListState, SideChatsStatus, SideChatCreateOutcome, SideChatSendOutcome, SideChatReadOutcome, SideChatReturnOutcome, ToolResultsStatus, SettingsWriteRequest, ProjectionReadCandidate, ProjectionReadRouteRunner, LocalSystemBootstrapState } from '../appservice/contracts.js'
-import type { ArtifactDiff, ArtifactVersionList, CredentialOutcome, DevicePreferencesState, DiagnosticBundle, EditDraftCreatePreparation, ModelConfigOutcome, PlaybookListStatus, PlaybookOutcome, PlaybookRunRecord, PreparedEditDraftResponse, ProjectionReadValue } from '../appservice/contracts.js'
+import type { ArtifactDiff, ArtifactVersionList, CredentialOutcome, DevicePreferencesState, DiagnosticBundle, EditDraftCreatePreparation, ModelConfigOutcome, PlaybookListStatus, PlaybookOutcome, PlaybookRunRecord, ProjectionReadValue } from '../appservice/contracts.js'
 import { admitDeviceAggregateRead, admitProjectionRead } from '../appservice/projection-read-admission.js'
-import type { ProjectionReadIdentityFailureCode, ProjectionReadOperation, ProjectionReadScope } from '../appservice/projection-read-admission.js'
+import type { ProjectionReadOperation, ProjectionReadScope } from '../appservice/projection-read-admission.js'
 import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'
 import { isMatterStoreFailureCode, type CommandPipelinePorts, type SageDispatchIntent } from '../appservice/command-contracts.js'
 import type { ActionConfirmationsWiring } from '../appservice/action-confirmations.js'
 import type { RuntimeEffectiveObservation } from '../protocol.js'
-import type { IdentityPolicyResolution } from '../security/identity-policy.js'
 import type { OidcAdapter } from './oidc-adapter.js'
 import type { TokenVault } from './token-vault.js'
 import type { RegistrySnapshotPort, RuntimeInventoryProvider } from './runtime-inventory-provider.js'
 import type { RuntimeInventoryReadinessPort } from './runtime-inventory-readiness.js'
 import type { SessionPromptAttemptStorePort } from './session-prompt-attempt-store.js'
 import { createSageAuthorityRuntime } from './authority-runtime.js'
-import { assembleAuthorizationRequest } from './authorization-assembly.js'
-import { createSessionCoreIdentityPort } from './session-core-identity.js'
-import {
-  isDeviceDraftId,
-  type DraftCustodyAdmissionPorts,
-} from '../appservice/draft-custody-admission.js'
-import type { MatterGovernanceAdmissionPorts } from '../appservice/matter-governance-admission.js'
-import { createDraftCustodyDispatchPort } from './draft-custody-dispatch.js'
-import { createMatterAdminDispatchPort } from './matter-admin-dispatch.js'
-import { createMatterGroupsDispatchPort } from './matter-groups-dispatch.js'
 import { createMatterLinkAdmission, type MatterLinkAdmissionPorts } from './matter-link-admission.js'
 import { sessionCoreIdentityFacts } from './session-core-identity.js'
 import { assembleSessionCoreAuthorizationRequest } from './authorization-assembly.js'
 import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
-import { createSessionPromptDispatchPort, type SessionSendState } from './session-prompt-dispatch.js'
-import { createSessionPromptPersistencePort } from './session-prompt-persistence.js'
-import { createSessionControlCloseRecorder } from './session-control-close.js'
-import { createSessionDispatchUnknownRecorder } from './session-dispatch-unknown.js'
-import { createSessionPromptPrepareRunner, type SessionPrepareRunner } from './session-prompt-prepare.js'
+import type { SessionSendState } from './session-prompt-dispatch.js'
 import type { SessionSendReconcile } from './session-send-reconcile.js'
-import { createSessionPromptPreflightPort } from './session-prompt-preflight.js'
-import { createSessionPromptRegistryPort } from './session-prompt-registry.js'
-import { createSessionPromptTargetPort } from './session-prompt-target.js'
 import {
-  createSessionPromptCompatibilityPort,
   type RuntimeInventoryObservation,
 } from './session-prompt-compatibility.js'
 import type { CompatibilityMatrixPublicationLoad, RequirementBundleLoad } from './publication-bundle.js'
@@ -65,7 +46,6 @@ import type {
   AutomationStatus,
   AutomationWriteOutcome,
   AutomationWriteRequest,
-  CollaborationWriteReceipt,
   CollaborationWriteRequest,
   ExpertDirectoryWriteRequest,
   KnowledgeBaseCreateRequest,
@@ -76,7 +56,6 @@ import type {
   NotificationWriteOutcome,
   NotificationWriteRequest,
 } from '../appservice/contracts.js'
-import type { ProtectedEffectAdmissionPorts } from '../appservice/protected-effect-admission.js'
 import type { ActiveMatterContext } from './active-matter-context.js'
 import type { FramePolicyState } from './frame-policy.js'
 import { projectionReadScope } from './projection-read-scope.js'
@@ -90,6 +69,10 @@ import type { InboxMessageRead, InboxMessageWriteOutcome } from './inbox-message
 import type { BillingRead, BillingWriteOutcome } from './billing-store.js'
 import { createAcceptanceDecideRunner, createArtifactDiffRunner, createArtifactVersionsRunner, createAutomationWriteRunner, createDiagnosticsExportRunner, createKnowledgeReadRunner, createNotificationWriteRunner } from './local-system-runners.js'
 import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
+import { collaborationRejectionBody, isBillingWriteOutcome, isCollaborationRejection, isCollaborationWriteOutcome, isExpertDirectorySliceRead, isExpertDirectoryWriteOutcome, isInboxChannelWriteOutcome, isInboxMessageWriteOutcome, isExtensionsStoredRead, isKnowledgeBaseSavedReceipt, isKnowledgeGraphReadValue, isGraphWriteOutcome, isLocalSystemBootstrapState, isMemoryReadValue, isMemoryWriteOutcome, isReviewReadValue, isReviewWriteOutcome, isSettingsSavedReceipt } from './app-service-verdicts.js'
+import type { CollaborationWriteOutcome } from './app-service-verdicts.js'
+export type { CollaborationWriteOutcome } from './app-service-verdicts.js'
+import { createAuthorizationCommandPorts, createSessionCoreProtectedEffectPorts, fixtureProjectionReadScope, isPreparedEditDraftResponse, matchesProjectionReadScope, normalizeIdentityFailureCode } from './app-service-effects.js'
 
 /** WT-02D.1 fixture switch: read once from env. The fixture projection only fills the read-only
  * matter slot for local verification and can never satisfy production authority. */
@@ -101,23 +84,12 @@ export function resolveFixtureProjection(env: NodeJS.ProcessEnv): (() => SageMat
   return stage === undefined ? undefined : () => createSageFixtureViewState(stage)
 }
 
-/** WT-02D.2A: the module's own stable denial for an action type that is not registered for
- * authorization (code from the kernel union, own reason text; surfaces as policy-denied). */
-const INVALID_ACTION_DENIAL: IdentityPolicyResolution = Object.freeze({
-  kind: 'denied' as const,
-  code: 'invalid-request' as const,
-  reason: 'The action type is not registered for authorization.',
-})
-
 /** QDR.P07: what the collaboration store port hands back.
  *
  *  `receipt` is the store's own read-back (id + resulting status + stamp) — the admitted value
  *  the kernel validates. `rejected` is a determinate domain refusal (e.g. `invalid-transition`);
  *  it travels as a written value too, so the kernel's freshness re-check still runs and the route
  *  can answer with the domain code instead of collapsing every failure into store-unavailable. */
-export type CollaborationWriteOutcome =
-  | CollaborationWriteReceipt
-  | { readonly state: 'rejected', readonly code: string, readonly message: string }
 export interface SageAppServiceOptions {
   readonly viewState: SageViewState
   readonly vault: TokenVault
@@ -468,107 +440,6 @@ type SageAppServiceOptionsDraftUpdate = (request: {
   readonly selectedEntryIds?: readonly string[]
 }) => DraftStatus | undefined
 
-function createAuthorizationCommandPorts(options: SageAppServiceOptions & { readonly authority: NonNullable<SageAppServiceOptions['authority']> }): CommandPipelinePorts {
-  const { vault, authority } = options
-  const runtime = createSageAuthorityRuntime({
-    vault,
-    policyPath: authority.policyPath,
-    readFileBytes: authority.readFileBytes,
-    now: authority.now,
-  })
-  const policyInput = { policyPath: authority.policyPath, readFileBytes: authority.readFileBytes }
-  return {
-    ...PRODUCTION_FAIL_CLOSED_PORTS,
-    ...(options.matterRehydrate === undefined ? {} : { strictRehydrate: options.matterRehydrate }),
-    ...(options.createMatter === undefined ? {} : { createMatter: options.createMatter }),
-    resolveIdentityPolicy: ({ intent }) => {
-      if ('type' in intent) return undefined // defensive: retry rides the availability branch, never this port
-      const session = vault.identitySession()
-      const load = loadOrganizationPolicy(policyInput)
-      const assembled = assembleAuthorizationRequest({
-        intent,
-        sessionRef: session?.sessionRef ?? null,
-        organizationRef: load.kind === 'loaded' ? load.policy.organizationId : null,
-      })
-      if (assembled.kind === 'unavailable') return undefined
-      if (assembled.kind === 'invalid') return INVALID_ACTION_DENIAL
-      return runtime.resolve(assembled.request)
-    },
-    checkAuthorizationAvailability: () => runtime.checkAuthorizationAvailability().ok ? { ok: true } : undefined,
-  }
-}
-
-function fixtureProjectionReadScope(options: SageAppServiceOptions): ProjectionReadScope {
-  const fixture = options.fixtureProjection?.()
-  return {
-    matterRef: fixture?.matter.matterId ?? 'fixture:matter',
-    revisionRef: fixture?.matter.currentRevisionId ?? 'fixture:revision',
-    workspaceRef: 'fixture:workspace',
-    trustedWorkspaceRoot: 'fixture:workspace-root',
-    sessionRef: 'fixture:session',
-    actorScopeRef: 'fixture:actor',
-    contextGeneration: 0,
-    frameGeneration: 0,
-  }
-}
-
-function matchesProjectionReadScope(
-  options: SageAppServiceOptions,
-  scope: ProjectionReadScope,
-): 'allowed' | 'unavailable' | 'stale' {
-  const binding = options.callerBinding
-  const snapshot = options.activeMatterContext?.snapshot()
-  const frame = options.framePolicySnapshot?.()
-  const identitySession = options.vault.identitySession()
-  if (
-    binding === undefined
-    || binding === null
-    || snapshot === undefined
-    || snapshot === null
-    || snapshot.sessionRef === null
-    || frame === undefined
-    || identitySession === null
-  ) return 'unavailable'
-  if (!frame.ready || frame.contaminated) return 'unavailable'
-  if (
-    identitySession.sessionRef !== scope.sessionRef
-    || snapshot.sessionRef !== scope.sessionRef
-    || snapshot.matterId !== scope.matterRef
-    || snapshot.revisionId !== scope.revisionRef
-    || snapshot.workspaceRef !== scope.workspaceRef
-    || snapshot.trustedWorkspaceRoot !== scope.trustedWorkspaceRoot
-    || snapshot.actorScopeRef !== scope.actorScopeRef
-    || snapshot.contextGeneration !== scope.contextGeneration
-    || snapshot.frameGeneration !== scope.frameGeneration
-    || frame.generation !== scope.frameGeneration
-  ) return 'stale'
-  return options.activeMatterContext?.match({
-    contextGeneration: scope.contextGeneration,
-    actorScopeRef: scope.actorScopeRef,
-    matterId: scope.matterRef,
-    revisionId: scope.revisionRef,
-    workspaceRef: scope.workspaceRef,
-    sessionRef: scope.sessionRef,
-    frameGeneration: scope.frameGeneration,
-  }).ok === true ? 'allowed' : 'stale'
-}
-
-function isPreparedEditDraftResponse(value: unknown): value is PreparedEditDraftResponse {
-  return value !== null && typeof value === 'object' && !Array.isArray(value)
-    && (value as PreparedEditDraftResponse).kind === 'edit-draft-create'
-    && typeof (value as PreparedEditDraftResponse).commit === 'function'
-}
-
-function normalizeIdentityFailureCode(code: unknown): ProjectionReadIdentityFailureCode {
-  if (
-    code === 'identity-refresh-unavailable'
-    || code === 'identity-refresh-rejected'
-    || code === 'identity-refresh-superseded'
-  ) {
-    return code
-  }
-  return 'identity-refresh-unavailable'
-}
 
 /** READ-01A: one production runner owns the entire projection-read admission sequence. The only
  * bypass is the explicit state fixture used by the local window probe; it is visibly fixture-only
@@ -1077,18 +948,6 @@ function createCollaborationWriteRunner(options: SageAppServiceOptions): (reques
   }
 }
 
-function isCollaborationRejection(value: unknown): value is { readonly state: 'rejected', readonly code: string, readonly message: string } {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  return record.state === 'rejected' && typeof record.code === 'string' && typeof record.message === 'string'
-}
-
-function collaborationRejectionBody(
-  value: { readonly code: string, readonly message: string },
-  correlation: string,
-): Record<string, string | boolean> {
-  return { code: value.code, stage: 'intent', retryable: false, correlation }
-}
 
 /** T12: the knowledge-base create half. Same local-system family as the settings write — a base is
  *  device-local data that binds no matter or session — so it enters the same kernel, which decides
@@ -1131,27 +990,6 @@ function createKnowledgeWriteRunner(options: SageAppServiceOptions): (request: K
   }
 }
 
-function isLocalSystemBootstrapState(value: unknown): value is LocalSystemBootstrapState {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (!hasExactKeys(record, ['auth', 'display', 'identityFailure', 'runtime'])) return false
-  const runtime = record.runtime as { readonly status?: unknown } | null | undefined
-  const auth = record.auth as { readonly status?: unknown } | null | undefined
-  const display = record.display as { readonly theme?: unknown, readonly density?: unknown } | null | undefined
-  return typeof runtime === 'object' && runtime !== null
-    && hasExactKeys(runtime as Record<string, unknown>, ['status'])
-    && SAGE_RUNTIME_STATUSES.includes(runtime.status as SageRuntimeStatus)
-    && typeof auth === 'object' && auth !== null
-    && hasExactKeys(auth as Record<string, unknown>, ['status'])
-    && (auth.status === 'signed-in' || auth.status === 'signed-out' || auth.status === 'pending')
-    && typeof display === 'object' && display !== null
-    && hasExactKeys(display as Record<string, unknown>, ['density', 'theme'])
-    && (display.theme === 'light' || display.theme === 'dark' || display.theme === 'system')
-    && (display.density === 'comfortable' || display.density === 'compact')
-    && (record.identityFailure === null
-      || record.identityFailure === 'identity-refresh-unavailable'
-      || record.identityFailure === 'identity-refresh-rejected')
-}
 
 function isDevicePreferencesState(value: unknown): value is DevicePreferencesState {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
@@ -1191,49 +1029,6 @@ function isSettingsStoredRead(value: unknown): value is { readonly state: 'read'
     && Object.hasOwn(families, 'voice')
 }
 
-/** QDR.P07: the collaboration write receipt. Exact keys, a store-stamped time, and a status from
- *  the closed set — nothing the store did not itself produce. */
-function isCollaborationWriteReceipt(value: unknown): value is CollaborationWriteReceipt {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  const idOk = typeof record.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(record.id)
-  const savedOk = typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
-  if (record.state !== 'saved' || !idOk || !savedOk) return false
-  if (record.entity === 'work-item') {
-    if (!hasExactKeys(record, ['entity', 'id', 'savedAt', 'state', 'workItemKind'])) return false
-    return record.workItemKind === 'needs' || record.workItemKind === 'clarification' || record.workItemKind === 'updates'
-  }
-  if (!hasExactKeys(record, ['entity', 'id', 'savedAt', 'state', 'status'])) return false
-  return (record.entity === 'project' || record.entity === 'issue' || record.entity === 'discussion')
-    && (record.status === 'backlog' || record.status === 'active' || record.status === 'review' || record.status === 'done'
-      || record.status === 'open' || record.status === 'waiting' || record.status === 'resolved')
-}
-
-/** The admitted value is either the receipt or the store's own refusal — never a third shape. */
-function isCollaborationWriteOutcome(value: unknown): value is CollaborationWriteOutcome {
-  return isCollaborationWriteReceipt(value) || isCollaborationRejection(value)
-}
-
-/** The closed save receipt: one exact family, the confirmed timestamp, the saved marker. */
-/** T12: the create receipt. Exact keys, a minted id, and a canonical timestamp — nothing the
- *  store did not itself produce. */
-function isKnowledgeBaseSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly baseId: string, readonly savedAt: string } {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (!hasExactKeys(record, ['baseId', 'savedAt', 'state'])) return false
-  return record.state === 'saved'
-    && typeof record.baseId === 'string' && (/^kb-[0-9a-f-]{36}$/u.test(record.baseId) || record.baseId === 'ext-declaration')
-    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
-}
-
-function isSettingsSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications', readonly savedAt: string | null } {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (!hasExactKeys(record, ['family', 'savedAt', 'state'])) return false
-  return record.state === 'saved'
-    && (record.family === 'voice' || record.family === 'general' || record.family === 'shortcuts' || record.family === 'usage' || record.family === 'onboarding' || record.family === 'notifications')
-    && (record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt))
-}
 
 function createExtensionsReadRunner(options: SageAppServiceOptions): () => Promise<Response> {
   return async () => {
@@ -1370,30 +1165,6 @@ function createExpertDirectoryWriteRunner(options: SageAppServiceOptions): (requ
   }
 }
 
-type ExpertDirectorySliceRead =
-  | { readonly state: 'read', readonly capturedAt: string, readonly experts: readonly CustomExpertRecord[] }
-  | { readonly state: 'read', readonly capturedAt: string, readonly teams: readonly ExpertTeamRecord[] }
-
-function isExpertDirectorySliceRead(value: unknown): value is ExpertDirectorySliceRead {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (record.state !== 'read' || typeof record.capturedAt !== 'string' || !isCanonicalIsoTimestamp(record.capturedAt)) return false
-  if (Object.keys(record).length === 3 && Array.isArray(record.experts)) return true
-  return Object.keys(record).length === 3 && Array.isArray(record.teams)
-}
-
-function isExpertDirectoryWriteOutcome(value: unknown): value is ExpertDirectoryWriteOutcome {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (record.state === 'unavailable') return true
-  if (record.state === 'rejected') {
-    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
-  }
-  return record.state === 'saved'
-    && (record.entity === 'expert' || record.entity === 'team')
-    && typeof record.id === 'string' && record.id !== ''
-    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
-}
 
 /** Figma memory domain (S070): the read answers items + effective settings in one snapshot;
  *  the write keeps the store's own verdict so a domain refusal keeps its code. */
@@ -1478,30 +1249,6 @@ function createMemoryWriteRunner(options: SageAppServiceOptions): (request: Memo
   }
 }
 
-type MemoryReadValue =
-  | { readonly state: 'read', readonly capturedAt: string, readonly items: readonly MemoryItemRecord[], readonly settings: MemorySettingsRecord }
-
-function isMemoryReadValue(value: unknown): value is MemoryReadValue {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  return record.state === 'read'
-    && typeof record.capturedAt === 'string' && isCanonicalIsoTimestamp(record.capturedAt)
-    && Array.isArray(record.items)
-    && record.settings !== null && typeof record.settings === 'object' && !Array.isArray(record.settings)
-}
-
-function isMemoryWriteOutcome(value: unknown): value is MemoryWriteOutcome {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (record.state === 'unavailable') return true
-  if (record.state === 'rejected') {
-    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
-  }
-  return record.state === 'saved'
-    && (record.entity === 'item' || record.entity === 'settings')
-    && typeof record.id === 'string' && record.id !== ''
-    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
-}
 
 /** Figma review domain (S023): the read answers reports + findings in one snapshot;
  *  the write keeps the store's own verdict so a domain refusal keeps its code. */
@@ -1665,27 +1412,6 @@ function createKnowledgeGraphWriteRunner(options: SageAppServiceOptions): (reque
   }
 }
 
-function isKnowledgeGraphReadValue(value: unknown): value is KnowledgeGraphProjection | { readonly state: 'unavailable' } {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (record.state === 'unavailable') return true
-  return Array.isArray(record.entities) && Array.isArray(record.edges)
-    && Array.isArray(record.expertNodes) && Array.isArray(record.collaborationEdges)
-    && typeof record.capturedAt === 'string' && isCanonicalIsoTimestamp(record.capturedAt)
-}
-
-function isGraphWriteOutcome(value: unknown): value is GraphWriteOutcome {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (record.state === 'unavailable') return true
-  if (record.state === 'rejected') {
-    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
-  }
-  return record.state === 'saved'
-    && (record.entity === 'entity' || record.entity === 'edge')
-    && typeof record.id === 'string' && record.id !== ''
-    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
-}
 
 function createInboxChannelsReadRunner(options: SageAppServiceOptions): () => Promise<Response> {
   return async () => {
@@ -1769,18 +1495,6 @@ function createInboxChannelsWriteRunner(options: SageAppServiceOptions): (reques
   }
 }
 
-function isInboxChannelWriteOutcome(value: unknown): value is InboxChannelWriteOutcome {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (record.state === 'unavailable') return true
-  if (record.state === 'rejected') {
-    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
-  }
-  return record.state === 'saved'
-    && record.entity === 'channel'
-    && typeof record.id === 'string' && record.id !== ''
-    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
-}
 
 function createInboxMessagesReadRunner(options: SageAppServiceOptions): () => Promise<Response> {
   return async () => {
@@ -1864,19 +1578,6 @@ function createInboxMessagesWriteRunner(options: SageAppServiceOptions): (reques
   }
 }
 
-function isInboxMessageWriteOutcome(value: unknown): value is InboxMessageWriteOutcome {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (record.state === 'unavailable') return true
-  if (record.state === 'rejected') {
-    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
-  }
-  return record.state === 'saved'
-    && record.entity === 'message'
-    && typeof record.id === 'string' && record.id !== ''
-    && typeof record.deduplicated === 'boolean'
-    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
-}
 
 function createBillingReadRunner(options: SageAppServiceOptions): () => Promise<Response> {
   return async () => {
@@ -1962,525 +1663,7 @@ function createBillingWriteRunner(options: SageAppServiceOptions): (request: Bil
   }
 }
 
-function isBillingWriteOutcome(value: unknown): value is BillingWriteOutcome {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (record.state === 'unavailable') return true
-  if (record.state === 'rejected') {
-    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
-  }
-  return record.state === 'saved'
-    && record.entity === 'billing'
-    && typeof record.id === 'string' && record.id !== ''
-    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
-}
 
-type ReviewReadValue =
-  | { readonly state: 'read', readonly capturedAt: string, readonly reports: readonly ReviewReportRecord[], readonly findings: readonly ReviewFindingRecord[] }
-
-function isReviewReadValue(value: unknown): value is ReviewReadValue {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  return record.state === 'read'
-    && typeof record.capturedAt === 'string' && isCanonicalIsoTimestamp(record.capturedAt)
-    && Array.isArray(record.reports)
-    && Array.isArray(record.findings)
-}
-
-function isReviewWriteOutcome(value: unknown): value is ReviewWriteOutcome {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (record.state === 'unavailable') return true
-  if (record.state === 'rejected') {
-    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
-  }
-  return record.state === 'saved'
-    && (record.entity === 'report' || record.entity === 'finding')
-    && typeof record.id === 'string' && record.id !== ''
-    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
-}
-
-function isExtensionEntry(value: unknown): boolean {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  return hasExactKeys(record, ['displayName', 'id', 'origin', 'version'])
-    && typeof record.id === 'string' && record.id !== ''
-    && typeof record.displayName === 'string' && record.displayName !== ''
-    && typeof record.version === 'string'
-    && (record.origin === 'user' || record.origin === 'local-upload')
-}
-
-/** One closed category state: read carries its items, unavailable carries its named code. */
-function isExtensionsCategoryState(value: unknown): boolean {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (record.state === 'read') {
-    return hasExactKeys(record, ['items', 'state'])
-      && Array.isArray(record.items)
-      && record.items.every((item) => isExtensionEntry(item))
-  }
-  if (record.state === 'unavailable') {
-    return hasExactKeys(record, ['code', 'state']) && typeof record.code === 'string' && record.code !== ''
-  }
-  return false
-}
-
-/** P04: the closed extensions store value — one capture instant and the four category states. */
-function isExtensionsStoredRead(value: unknown): value is { readonly state: 'read', readonly capturedAt: string, readonly entries: ExtensionsEntries } {
-  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
-  const record = value as Record<string, unknown>
-  if (!hasExactKeys(record, ['capturedAt', 'entries', 'state'])) return false
-  if (record.state !== 'read' || !isCanonicalIsoTimestamp(record.capturedAt)) return false
-  const entries = record.entries
-  if (entries === null || typeof entries !== 'object' || Array.isArray(entries)) return false
-  const entriesRecord = entries as Record<string, unknown>
-  return hasExactKeys(entriesRecord, ['agents', 'connectors', 'plugins', 'skills'])
-    && isExtensionsCategoryState(entriesRecord.plugins)
-    && isExtensionsCategoryState(entriesRecord.skills)
-    && isExtensionsCategoryState(entriesRecord.connectors)
-    && isExtensionsCategoryState(entriesRecord.agents)
-}
-
-/** AUTH-02A/02B assemble caller/context/candidate checks for the admitted session family. Later
- * authority ports remain absent, and composition withholds dispatch, so production stays
- * unavailable-first. Every request rechecks the identity session, current revision, default link,
- * fresh workspace fold and renderer frame before the active snapshot can be reused. */
-function createSessionCoreProtectedEffectPorts(
-  options: SageAppServiceOptions,
-): {
-  readonly ports: ProtectedEffectAdmissionPorts
-  readonly prepareSessionPrompt?: SessionPrepareRunner
-  /** L1-A (ADR-0320): the matter-governance family rides the same front closures. */
-  readonly matterPorts: MatterGovernanceAdmissionPorts
-  /** L1-C (ADR-0323): the draft-custody family rides the same front closures. */
-  readonly draftPorts: DraftCustodyAdmissionPorts
-} {
-  const readContextClosure = () => {
-    const snapshot = options.activeMatterContext?.snapshot()
-    if (snapshot === undefined || snapshot === null || snapshot.sessionRef === null) return null
-    return {
-      sessionRef: snapshot.sessionRef,
-      matterRef: snapshot.matterId,
-      revisionRef: snapshot.revisionId,
-      contextGeneration: snapshot.contextGeneration,
-      frameGeneration: snapshot.frameGeneration,
-    }
-  }
-  const readIdentitySessionClosure = () => options.vault.identitySession()
-  const readFrameClosure = () => options.framePolicySnapshot?.()
-  const reverifyReads = options.activeMatterContext === undefined
-    || options.framePolicySnapshot === undefined
-    || options.sessionPromptAttempts === undefined
-    || options.runtimeEffective === undefined
-    ? undefined
-    : {
-        readContext: readContextClosure,
-        readIdentitySession: readIdentitySessionClosure,
-        readFrame: readFrameClosure,
-        runtimeEffective: options.runtimeEffective,
-        attempts: options.sessionPromptAttempts,
-      }
-  const targetPort = options.authority === undefined || options.requirementBundle === undefined
-    ? undefined
-    : createSessionPromptTargetPort({
-        bundle: options.requirementBundle,
-        now: options.authority.now,
-      })
-  const registryPort = options.requirementBundle === undefined
-    || options.capabilityRegistry === undefined
-    || options.runtimeInventoryObservation === undefined
-    ? undefined
-    : createSessionPromptRegistryPort({
-        requirementBundle: options.requirementBundle,
-        registryProvider: options.capabilityRegistry,
-        runtimeObservation: options.runtimeInventoryObservation,
-      })
-  const preflightPort = options.requirementBundle === undefined || options.runtimeEffective === undefined
-    ? undefined
-    : createSessionPromptPreflightPort({
-        requirementBundle: options.requirementBundle,
-        runtimeEffective: options.runtimeEffective,
-      })
-  const verifyCallerPort: NonNullable<ProtectedEffectAdmissionPorts['verifyCaller']> = async () => {
-      const binding = options.callerBinding
-      return binding === undefined || binding === null
-        ? { state: 'unavailable' as const }
-        : { state: 'allowed' as const, value: { bindingRef: binding.correlation } }
-  }
-  const activeContextPort: NonNullable<ProtectedEffectAdmissionPorts['resolveActiveContext']> = async ({ caller }) => {
-      const binding = options.callerBinding
-      if (binding === undefined || binding === null || caller.bindingRef !== binding.correlation) {
-        return { state: 'denied' as const }
-      }
-      const snapshot = options.activeMatterContext?.snapshot()
-      if (snapshot === undefined || snapshot === null || snapshot.sessionRef === null) {
-        return { state: 'unavailable' as const }
-      }
-      const identitySession = options.vault.identitySession()
-      if (identitySession === null) return { state: 'unavailable' as const }
-      if (identitySession.sessionRef !== snapshot.sessionRef) return { state: 'stale' as const }
-
-      const currentRevision = options.matterRehydrate?.({
-        matterId: snapshot.matterId,
-        revisionId: snapshot.revisionId,
-      })
-      if (currentRevision === undefined || ('denied' in currentRevision && isMatterStoreFailureCode(currentRevision.denied))) return { state: 'unavailable' as const }
-      if ('denied' in currentRevision || !currentRevision.current) return { state: 'stale' as const }
-
-      const links = options.matterLinks?.()
-      if (links === undefined || links.state !== 'read') return { state: 'unavailable' as const }
-      const defaults = links.links.filter((link) => link.matterRef === snapshot.matterId && link.isDefault)
-      if (
-        defaults.length !== 1
-        || defaults[0]?.workspaceRef !== snapshot.workspaceRef
-        || defaults[0]?.workspacePath !== snapshot.trustedWorkspaceRoot
-      ) return { state: 'stale' as const }
-
-      const readWorkspaceList = options.workspaceList
-      if (readWorkspaceList === undefined) return { state: 'unavailable' as const }
-      let workspaces: WorkspaceListStatus
-      try {
-        workspaces = await readWorkspaceList()
-      } catch {
-        return { state: 'unavailable' as const }
-      }
-      if (workspaces.state !== 'read') return { state: 'unavailable' as const }
-      const matches = workspaces.entries.filter((entry) => entry.workspaceId === snapshot.workspaceRef)
-      if (matches.length !== 1 || matches[0]?.path !== snapshot.trustedWorkspaceRoot) {
-        return { state: 'stale' as const }
-      }
-
-      const frame = options.framePolicySnapshot?.()
-      if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-      if (snapshot.frameGeneration !== frame.generation) return { state: 'stale' as const }
-      return {
-        state: 'allowed' as const,
-        value: {
-          scope: 'request' as const,
-          callerBindingRef: binding.correlation,
-          sessionRef: snapshot.sessionRef,
-          matterRef: snapshot.matterId,
-          revisionRef: snapshot.revisionId,
-          generation: String(snapshot.contextGeneration),
-        },
-      }
-  }
-  const candidatePort: NonNullable<ProtectedEffectAdmissionPorts['matchCandidate']> = async ({ intent, context }) => {
-      const active = options.activeMatterContext
-      const frame = options.framePolicySnapshot?.()
-      const snapshot = active?.snapshot()
-      if (active === undefined || frame === undefined || !frame.ready || frame.contaminated || snapshot === undefined || snapshot === null || snapshot.sessionRef === null) {
-        return { state: 'unavailable' as const }
-      }
-      if (
-        snapshot.frameGeneration !== frame.generation
-        || String(snapshot.contextGeneration) !== context.generation
-        || snapshot.sessionRef !== context.sessionRef
-        || snapshot.matterId !== context.matterRef
-        || snapshot.revisionId !== context.revisionRef
-      ) return { state: 'stale' as const }
-      const matched = active.match({
-        contextGeneration: snapshot.contextGeneration,
-        actorScopeRef: snapshot.actorScopeRef,
-        matterId: snapshot.matterId,
-        revisionId: snapshot.revisionId,
-        workspaceRef: snapshot.workspaceRef,
-        sessionRef: snapshot.sessionRef,
-        frameGeneration: snapshot.frameGeneration,
-      })
-      if (!matched.ok) return { state: 'stale' as const }
-      const candidate = intent.candidate
-      if (candidate.kind === 'side-chat') {
-        const owned = options.sideChatScope?.(candidate.sideChatId)
-        return owned !== undefined && owned.matterRef === context.matterRef
-          ? { state: 'allowed' as const, value: { candidateRef: `side-chat:${candidate.sideChatId}` } }
-          : { state: 'unavailable' as const }
-      }
-      return {
-        state: 'allowed' as const,
-        value: { candidateRef: `active:${context.matterRef}:${context.revisionRef}:${context.generation}` },
-      }
-  }
-  const deviceDraftContextPort: NonNullable<DraftCustodyAdmissionPorts['resolveDeviceDraftContext']> = async ({ caller }) => {
-    const binding = options.callerBinding
-    if (binding === undefined || binding === null || caller.bindingRef !== binding.correlation) {
-      return { state: 'denied' as const }
-    }
-    const identitySession = readIdentitySessionClosure()
-    if (identitySession === null) return { state: 'unavailable' as const }
-    const frame = options.framePolicySnapshot?.()
-    if (frame === undefined) return { state: 'unavailable' as const }
-    return {
-      state: 'allowed' as const,
-      value: {
-        scope: 'device-draft' as const,
-        callerBindingRef: binding.correlation,
-        sessionRef: identitySession.sessionRef,
-        frameGeneration: frame.generation,
-      },
-    }
-  }
-  const deviceDraftCandidatePort: NonNullable<DraftCustodyAdmissionPorts['matchDeviceDraftCandidate']> = async ({ intent, context }) => {
-    if (context.scope !== 'device-draft') return { state: 'stale' as const }
-    if (intent.candidate.kind !== 'device-draft') return { state: 'stale' as const }
-    if (intent.operation === 'draft.create') {
-      return { state: 'allowed' as const, value: { candidateRef: 'device-draft:create' } }
-    }
-    const draftId = intent.candidate.draftId
-    if (!isDeviceDraftId(draftId)) return { state: 'stale' as const }
-    const status = options.draftList?.()
-    if (status === undefined || status.state !== 'unlocked') return { state: 'unavailable' as const }
-    const draft = status.drafts.find((entry) => entry.draftId === draftId)
-    return draft === undefined
-      ? { state: 'unavailable' as const }
-      : { state: 'allowed' as const, value: { candidateRef: `device-draft:${draftId}` } }
-  }
-  const deviceDraftFramePort: NonNullable<DraftCustodyAdmissionPorts['resolveFrame']> = async ({ context }) => {
-    if (context.scope !== 'device-draft') return { state: 'stale' as const }
-    const frame = options.framePolicySnapshot?.()
-    if (frame === undefined || !frame.ready || frame.contaminated) return { state: 'unavailable' as const }
-    return {
-      state: 'allowed' as const,
-      value: { generation: frame.generation, ready: true as const, contaminated: false as const },
-    }
-  }
-  const identityPolicyPort = options.authority === undefined
-    ? undefined
-    : createSessionCoreIdentityPort({ vault: options.vault, authority: options.authority })
-  const sessionCorePorts = {
-    verifyCaller: verifyCallerPort,
-    resolveActiveContext: activeContextPort,
-    matchCandidate: candidatePort,
-    ...(identityPolicyPort === undefined ? {} : { resolveIdentityPolicy: identityPolicyPort }),
-  }
-  const runPrepare = options.callerBinding === undefined || options.callerBinding === null
-    || options.authority === undefined
-    || options.sessionPromptAttempts === undefined
-    || options.requirementBundle === undefined
-    || identityPolicyPort === undefined
-    ? undefined
-    : createSessionPromptPrepareRunner({
-        ports: sessionCorePorts,
-        attempts: options.sessionPromptAttempts,
-        requirementBundle: options.requirementBundle,
-        callerCorrelation: options.callerBinding.correlation,
-        now: options.authority.now,
-      })
-  /**
-   * The written revision must become the BOUND revision before admission re-reads the context.
-   *
-   * A `failed-retry` matter (the previous turn ended in a determinate failure) makes the prepare
-   * step enter a NEW current revision. Admission then revalidates `snapshot.revisionId` against
-   * the store, and a snapshot still pointing at the previous revision refuses the send as
-   * `protected-effect-stale` — the user sees "状态已变化：请刷新后重试" and every later projection
-   * read answers `projection-read-stale` until they re-select the matter (measured 2026-11-06,
-   * event stream: attempt-failed -> revision-entered -> all reads stale).
-   *
-   * `replace` is the transition that may change the revision while forbidding a matter/workspace/
-   * actor-scope move, so it is exactly the right seam. It is CAS-guarded on all seven expected
-   * fields; a lost race leaves the binding alone and the send fails closed as before.
-   */
-  const prepareSessionPrompt = runPrepare === undefined
-    ? undefined
-    : async (request: { readonly matterRef: string, readonly text: string }) => {
-        const outcome = await runPrepare(request)
-        if (outcome.state !== 'prepared') return outcome
-        const context = options.activeMatterContext
-        const snapshot = context?.snapshot()
-        if (context === undefined || snapshot === undefined || snapshot === null) return outcome
-        if (snapshot.revisionId === outcome.revisionId) return outcome
-        const rebound = context.replace({
-          expected: {
-            contextGeneration: snapshot.contextGeneration,
-            actorScopeRef: snapshot.actorScopeRef,
-            matterId: snapshot.matterId,
-            revisionId: snapshot.revisionId,
-            workspaceRef: snapshot.workspaceRef,
-            sessionRef: snapshot.sessionRef,
-            frameGeneration: snapshot.frameGeneration,
-          },
-          next: {
-            actorScopeRef: snapshot.actorScopeRef,
-            matterId: snapshot.matterId,
-            revisionId: outcome.revisionId,
-            workspaceRef: snapshot.workspaceRef,
-            trustedWorkspaceRoot: snapshot.trustedWorkspaceRoot,
-            sessionRef: snapshot.sessionRef,
-            frameGeneration: snapshot.frameGeneration,
-          },
-        })
-        // A refused rebind is not this seam's verdict: the admission step immediately after will
-        // read the same facts and name the real cause (`protected-effect-stale`), which is the
-        // honest answer. Swallowing it here would hide why the send was refused.
-        if (!rebound.ok) return outcome
-        return outcome
-      }
-  const ports: ProtectedEffectAdmissionPorts = {
-    ...sessionCorePorts,
-    ...(targetPort === undefined ? {} : { resolveTarget: targetPort }),
-    ...(options.authority === undefined
-      || options.requirementBundle === undefined
-      || options.compatibilityPublication === undefined
-      || options.runtimeInventoryObservation === undefined
-      || options.runtimeInventoryReadiness === undefined
-      || options.revisionDigest === undefined
-      ? {}
-      : {
-          resolveCompatibility: createSessionPromptCompatibilityPort({
-            authority: options.authority,
-            requirementBundle: options.requirementBundle,
-            matrixPublication: options.compatibilityPublication,
-            runtimeObservation: options.runtimeInventoryObservation,
-            runtimeReadiness: options.runtimeInventoryReadiness,
-            revisionDigest: options.revisionDigest,
-            now: options.authority.now,
-          }),
-        }),
-    ...(registryPort === undefined ? {} : { resolveRegistry: registryPort }),
-    ...(preflightPort === undefined ? {} : { preflight: preflightPort }),
-    ...(options.authority === undefined
-      || options.requirementBundle === undefined
-      || options.compatibilityPublication === undefined
-      || options.runtimeEffective === undefined
-      || options.sessionPromptAttempts === undefined
-      || options.readObservedTurnEndEdge === undefined
-      || reverifyReads === undefined
-      ? {}
-      : {
-          persist: createSessionPromptPersistencePort({
-            requirementBundle: options.requirementBundle,
-            publication: options.compatibilityPublication,
-            ...reverifyReads,
-            readObservedTurnEndEdge: options.readObservedTurnEndEdge,
-            ...(options.readSendState === undefined ? {} : { readSendState: options.readSendState }),
-            now: options.authority.now,
-          }),
-        }),
-    ...(reverifyReads === undefined
-      || options.sessionSend === undefined
-      || options.matterLinks === undefined
-      || options.sessionPromptAttempts === undefined
-      || options.authority === undefined
-      || targetPort === undefined
-      || registryPort === undefined
-      || preflightPort === undefined
-      ? {}
-      : {
-          dispatch: createSessionPromptDispatchPort({
-            ...reverifyReads,
-            sessionSend: options.sessionSend,
-            ...(options.readSendState === undefined ? {} : { readSendState: options.readSendState }),
-            now: options.authority.now,
-            recordDispatchUnknown: createSessionDispatchUnknownRecorder({
-              attempts: options.sessionPromptAttempts,
-              now: options.authority.now,
-            }),
-            recordControlClosed: createSessionControlCloseRecorder({
-              attempts: options.sessionPromptAttempts,
-              now: options.authority.now,
-            }),
-            resolveTarget: targetPort,
-            resolveRegistry: registryPort,
-            preflight: preflightPort,
-            readWorkspaceRoot: (matterRef) => {
-              const links = options.matterLinks?.()
-              if (links === undefined || links.state !== 'read') return undefined
-              const defaults = links.links.filter((link) => link.matterRef === matterRef && link.isDefault)
-              return defaults.length === 1 ? defaults[0]?.workspacePath : undefined
-            },
-            ...(options.sessionApprovalAnswer === undefined ? {} : { approvalAnswer: options.sessionApprovalAnswer }),
-            ...(options.sessionApprovalWithdraw === undefined ? {} : { approvalWithdraw: options.sessionApprovalWithdraw }),
-            ...(options.pendingUpdate === undefined ? {} : { pendingUpdate: options.pendingUpdate }),
-            ...(options.queueItemUpdate === undefined ? {} : { queueItemUpdate: options.queueItemUpdate }),
-          }),
-        }),
-  }
-  const matterPorts: MatterGovernanceAdmissionPorts = {
-    verifyCaller: (request) => verifyCallerPort(request as never),
-    resolveActiveContext: (request) => activeContextPort(request as never),
-    matchCandidate: (request) => candidatePort(request as never),
-    ...(identityPolicyPort === undefined ? {} : { resolveIdentityPolicy: (request) => identityPolicyPort(request as never) }),
-    ...(() => {
-      const admin = options.matterAdminArchive === undefined
-        || options.matterAdminRestore === undefined
-        || options.matterAdminBatch === undefined
-        || options.matterAdminRename === undefined
-        ? undefined
-        : createMatterAdminDispatchPort({
-            archive: options.matterAdminArchive,
-            restore: options.matterAdminRestore,
-            batch: options.matterAdminBatch,
-            rename: options.matterAdminRename,
-            readContext: readContextClosure,
-            readIdentitySession: readIdentitySessionClosure,
-            readFrame: readFrameClosure,
-          })
-      const groups = options.matterGroupsCreate === undefined
-        || options.matterGroupsRename === undefined
-        || options.matterGroupsRemove === undefined
-        || options.matterGroupsAssign === undefined
-        ? undefined
-        : createMatterGroupsDispatchPort({
-            create: options.matterGroupsCreate,
-            rename: options.matterGroupsRename,
-            remove: options.matterGroupsRemove,
-            membership: options.matterGroupsAssign,
-            readContext: readContextClosure,
-            readIdentitySession: readIdentitySessionClosure,
-            readFrame: readFrameClosure,
-          })
-      if (admin === undefined && groups === undefined) return {}
-      return {
-        dispatch: (request: Parameters<NonNullable<MatterGovernanceAdmissionPorts['dispatch']>>[0]) => {
-          const port = request.intent.operation.startsWith('matter.groups.') ? groups : admin
-          if (port === undefined) return Promise.resolve({ state: 'not-dispatched' as const })
-          return port(request)
-        },
-      }
-    })(),
-  }
-  const readAttemptCorrelation = (draftId: string): string | undefined => {
-    const draft = options.draftList?.()?.drafts.find((entry) => entry.draftId === draftId)
-    return draft?.attempt?.correlation
-  }
-  const draftPorts: DraftCustodyAdmissionPorts = {
-    verifyCaller: (request) => verifyCallerPort(request as never),
-    resolveActiveContext: (request) => activeContextPort(request as never),
-    matchCandidate: (request) => candidatePort(request as never),
-    resolveDeviceDraftContext: deviceDraftContextPort,
-    matchDeviceDraftCandidate: deviceDraftCandidatePort,
-    resolveFrame: deviceDraftFramePort,
-    ...(identityPolicyPort === undefined ? {} : { resolveIdentityPolicy: (request) => identityPolicyPort(request as never) }),
-    ...(options.draftCreate === undefined
-      || options.draftUpdate === undefined
-      || options.draftCancelAttempt === undefined
-      || options.reconcileDraftCreation === undefined
-      || options.draftSettleAttempt === undefined
-      || options.draftNoteMatchingAttempt === undefined
-      ? {}
-      : {
-          dispatch: createDraftCustodyDispatchPort({
-            create: options.draftCreate,
-            update: options.draftUpdate,
-            cancel: options.draftCancelAttempt,
-            reconcile: async ({ draftId, correlation }) => options.reconcileDraftCreation?.({ draftId, correlation }),
-            readAttemptCorrelation,
-            commitConversion: options.draftSettleAttempt,
-            noteAttempt: options.draftNoteMatchingAttempt,
-            readContext: readContextClosure,
-            readIdentitySession: readIdentitySessionClosure,
-            readFrame: readFrameClosure,
-            ...(identityPolicyPort === undefined ? {} : { recheckIdentityPolicy: (request) => identityPolicyPort(request as never) }),
-          }),
-        }),
-  }
-  return {
-    ports,
-    matterPorts,
-    draftPorts,
-    ...(prepareSessionPrompt === undefined ? {} : { prepareSessionPrompt }),
-  }
-}
 
 /** Assemble providers for one request; callers pass a fresh `viewState` per evaluation. */
 export function createSageAppServiceProviders(options: SageAppServiceOptions): ServiceProviders {

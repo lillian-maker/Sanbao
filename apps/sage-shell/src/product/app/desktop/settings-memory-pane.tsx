@@ -87,7 +87,7 @@ export function MemoryPane(): ReactNode {
       <div className="settings-observed-row">
         <span className="settings-row-text">
           <strong>自动记忆</strong>
-          <small>任务结束后提炼值得记住的稳定信息；一次性的细节不会记</small>
+          <small>任务结束后提炼值得记住的稳定信息；一次性的细节不会记（提炼流程尚未接入，此处保存偏好）</small>
         </span>
         <button type="button" role="switch"
           className={`switch-pill${settings.autoMemory ? ' active' : ''}`}
@@ -170,6 +170,6 @@ export function MemoryPane(): ReactNode {
     </section>)}
 
     {notice !== null ? <p className="settings-observed-note" role="alert">{notice}</p> : null}
-    <p className="settings-observed-note">工作区专属的约定写在工作区规则里，不进入个人记忆。企业账号下，个人记忆只有本人可见。在对话中说“记住……”或“忘掉……”会立即生效。</p>
+    <p className="settings-observed-note">工作区专属的约定写在工作区规则里，不进入个人记忆。企业账号下，个人记忆只有本人可见。对话中的「记住/忘掉」指令与提炼流程尚未接入；请在本页直接管理条目。</p>
   </section>
 }

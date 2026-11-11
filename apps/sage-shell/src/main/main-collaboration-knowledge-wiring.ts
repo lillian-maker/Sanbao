@@ -1,5 +1,5 @@
 import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, BillingWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
-import { EXPERT_REGISTRY } from '../product/app/desktop/expert-registry.generated.js'
+import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/commerce-runtime-contracts.js'

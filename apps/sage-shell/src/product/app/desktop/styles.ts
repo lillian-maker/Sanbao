@@ -294,46 +294,6 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .settings-toggle-row input { accent-color: var(--sage-brand); }
 .sage-desktop .settings-notification-window { margin: 0; padding: 10px 14px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); font-size: 13px; color: var(--sage-ink); font-variant-numeric: tabular-nums; }
 .sage-desktop .settings-notification-window input[type="time"] { margin-left: 6px; font: inherit; color: var(--sage-ink); background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 6px; padding: 2px 6px; }
-.sage-desktop .settings-models-row-menu { position: absolute; right: 0; top: calc(100% + 4px); min-width: 140px; z-index: 26; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 10px; box-shadow: var(--sage-shadow); }
-.sage-desktop .settings-models-row-menu button { text-align: left; width: 100%; padding: 7px 10px; border-radius: 6px; font-size: 13px; }
-.sage-desktop .settings-models-field { display: grid; gap: 6px; font-size: 13px; color: var(--sage-ink); }
-.sage-desktop .settings-models-field input, .sage-desktop .settings-models-text { width: 100%; min-width: 0; min-height: 40px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
-.sage-desktop .settings-models-select { position: relative; }
-.sage-desktop .settings-models-select > button { width: 100%; min-height: 40px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); display: flex; align-items: center; justify-content: space-between; text-align: left; font-size: 13px; }
-.sage-desktop .settings-models-options { position: absolute; left: 0; right: 0; top: calc(100% + 4px); max-height: 240px; overflow-y: auto; z-index: 26; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 10px; box-shadow: var(--sage-shadow); }
-.sage-desktop .settings-models-options h3 { margin: 6px 6px 2px; font-size: 11px; color: var(--sage-faint); }
-.sage-desktop .settings-models-options button { display: flex; align-items: center; justify-content: space-between; width: 100%; padding: 7px 10px; border-radius: 6px; text-align: left; font-size: 13px; }
-.sage-desktop .settings-models-modelid { display: flex; gap: 6px; align-items: center; }
-.sage-desktop .settings-models-modelids { list-style: none; margin: 4px 0 0; padding: 0; display: flex; flex-wrap: wrap; gap: 6px; }
-.sage-desktop .settings-models-modelids li { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; font-size: 12px; }
-.sage-desktop .settings-models-empty { padding: 36px 20px; border: 1px dashed var(--sage-border-tertiary); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); text-align: center; color: var(--sage-muted); font-size: 13px; }
-.sage-desktop .model-selector-backdrop { position: fixed; inset: 0; z-index: 25; }
-.sage-desktop .matter-admin-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 9px 0; }
-.sage-desktop .matter-admin-actions input { min-width: 0; width: 180px; min-height: 38px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; padding: 6px 10px; background: var(--sage-surface); font-size: 13px; }
-.sage-desktop .matter-admin-actions select { min-height: 38px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
-.sage-desktop .matter-admin-actions .text-button { border: 1px solid var(--sage-border-tertiary); border-radius: 8px; padding: 6px 12px; }
-.sage-desktop .settings-inline-input input { min-width: 0; width: 160px; min-height: 38px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; padding: 6px 10px; background: var(--sage-surface); font-size: 13px; }
-.sage-desktop .settings-word-chips { display: flex; flex-wrap: wrap; gap: 6px; padding: 4px 0 0; }
-.sage-desktop .settings-word-chip { display: inline-flex; align-items: center; gap: 4px; padding: 3px 9px; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; font-size: 12px; background: var(--sage-raised); color: var(--sage-ink); }
-.sage-desktop .settings-word-chip .text-button { padding: 0 3px; font-size: 11px; line-height: 1; }
-.sage-desktop .settings-voice-select, .sage-desktop .settings-shortcuts-send { position: relative; min-width: 0; }
-.sage-desktop .settings-basic-select { display: inline-flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 110px; min-height: 38px; padding: 6px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
-.sage-desktop .settings-voice-options, .sage-desktop .settings-shortcuts-send-menu { position: absolute; right: 0; top: calc(100% + 4px); min-width: 180px; z-index: 26; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 10px; box-shadow: var(--sage-shadow); }
-.sage-desktop .settings-voice-options-up { top: auto; bottom: calc(100% + 4px); }
-.sage-desktop .settings-voice-device-options { min-width: 240px; }
-.sage-desktop .settings-voice-options button, .sage-desktop .settings-shortcuts-send-menu button { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 7px 10px; border-radius: 6px; text-align: left; font-size: 13px; color: var(--sage-ink); }
-.sage-desktop .settings-voice-options button[aria-selected="true"], .sage-desktop .settings-shortcuts-send-menu button[aria-selected="true"] { background: var(--sage-overlay); font-weight: 600; }
-.sage-desktop .settings-modal-backdrop { position: fixed; inset: 0; display: grid; place-items: center; background: color-mix(in srgb, var(--sage-surface) 72%, transparent); backdrop-filter: blur(18px); }
-.sage-desktop .settings-modal { min-width: 280px; max-width: 440px; display: grid; gap: 12px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: 22px; background: var(--sage-surface); box-shadow: var(--sage-shadow); }
-.sage-desktop .settings-modal h3 { margin: 0; font-size: 18px; font-weight: 600; }
-.sage-desktop .settings-modal p { margin: 0; color: var(--sage-muted); font-size: 14px; overflow-wrap: anywhere; }
-.sage-desktop .settings-modal-actions { display: flex; justify-content: flex-end; gap: 8px; }
-.sage-desktop .settings-memory-group h3 { color: var(--sage-ink); font-size: 14px; font-weight: 600; }
-.sage-desktop .settings-memory-item { display: grid; gap: 8px; }
-.sage-desktop .settings-memory-content { margin: 0; font-size: 14px; font-weight: 600; color: var(--sage-ink); overflow-wrap: anywhere; }
-.sage-desktop .settings-memory-actions { padding: 0; gap: 8px; }
-.sage-desktop .settings-memory-actions small { color: var(--sage-muted); font-size: 12px; }
-.sage-desktop .settings-memory-edit input { min-width: 0; flex: 1 1 auto; width: 100%; min-height: 38px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; padding: 6px 10px; background: var(--sage-surface); font-size: 13px; }
 
 /* Sage 2.0 UI Kit Account Menu & About Dialog */
 .sage-desktop .account-root { position: relative; }
@@ -829,28 +789,4 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .reply-body blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 2px solid var(--sage-border); color: var(--sage-muted); }
 .sage-desktop .reply-body table { border-collapse: collapse; margin: 0 0 10px; }
 .sage-desktop .reply-body th, .sage-desktop .reply-body td { border: 1px solid var(--sage-border); padding: 6px 10px; }
-.sage-desktop .review-section { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; }
-.sage-desktop .review-section-title { margin: 0; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
-.sage-desktop .review-note { margin: 0; font-size: 12px; color: var(--sage-muted); }
-.sage-desktop .review-report { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; background: var(--sage-surface); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); box-shadow: var(--sage-shadow); }
-.sage-desktop .review-report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
-.sage-desktop .review-report-head h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
-.sage-desktop .review-report-meta { margin: 0; font-size: 12px; color: var(--sage-muted); }
-.sage-desktop .review-report-state { flex: none; font-size: 12px; color: var(--sage-muted); border: 1px solid var(--sage-border); border-radius: 999px; padding: 2px 10px; }
-.sage-desktop .review-experts { display: flex; flex-wrap: wrap; gap: 6px; }
-.sage-desktop .review-expert { font-size: 12px; color: var(--sage-muted); background: var(--sage-raised); border: 1px solid var(--sage-border); border-radius: 999px; padding: 2px 10px; }
-.sage-desktop .review-empty { margin: 0; font-size: 13px; color: var(--sage-muted); }
-.sage-desktop .review-findings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.sage-desktop .review-finding { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); }
-.sage-desktop .review-finding-applied, .sage-desktop .review-finding-dismissed { opacity: 0.72; }
-.sage-desktop .review-finding-head { display: flex; align-items: center; gap: 8px; }
-.sage-desktop .review-badge { font-size: 11px; font-weight: 600; border-radius: 6px; padding: 1px 8px; }
-.sage-desktop .review-severity-high { color: var(--sage-danger); border: 1px solid var(--sage-danger); }
-.sage-desktop .review-severity-medium { color: var(--sage-warning); border: 1px solid var(--sage-warning); }
-.sage-desktop .review-severity-low { color: var(--sage-muted); border: 1px solid var(--sage-border); }
-.sage-desktop .review-category { font-size: 12px; font-weight: 600; color: var(--sage-ink); }
-.sage-desktop .review-status { margin-left: auto; font-size: 11px; color: var(--sage-muted); }
-.sage-desktop .review-quote { margin: 0; padding: 6px 10px; border-left: 2px solid var(--sage-border); font-size: 13px; color: var(--sage-ink); }
-.sage-desktop .review-suggestion, .sage-desktop .review-basis { margin: 0; font-size: 12px; color: var(--sage-muted); }
-.sage-desktop .review-finding-actions { display: flex; gap: 12px; }
 ${SAGE_DESKTOP_OVERHAUL_CSS}${SAGE_DESKTOP_LIFECYCLE_CSS}`

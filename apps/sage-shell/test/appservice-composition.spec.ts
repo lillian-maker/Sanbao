@@ -170,6 +170,9 @@ describe('matter projection slot (WT-02D.1)', () => {
       // R11: the automation write (definitions, run ledger and scheduler ride the state slot).
       'automationWrite',
       'batchMatters',
+      // Figma billing domain (S064–S066): the local-estimate read + generate/price-book writes.
+      'billingRead',
+      'billingWrite',
       'bootstrapRead',
       'cancelAttachment',
       'cancelDraftConfirm',
@@ -197,13 +200,14 @@ describe('matter projection slot (WT-02D.1)', () => {
       'feedbackSubmit',
       'feedbackVerify',
       'fullscreenArtifact',
+      // Figma inbox domain (S048–S053): channel configuration and the inbound message ledger.
+      'inboxChannelsRead',
+      'inboxChannelsWrite',
+      'inboxMessagesRead',
+      'inboxMessagesWrite',
       'inputSelectionsClear',
       'inputSelectionsSelect',
       // Figma knowledge-graph domain (S042): the merged graph read + business-family writes.
-      'billingRead',
-      'billingWrite',
-      'inboxChannelsRead',
-      'inboxChannelsWrite',
       'knowledgeGraphRead',
       'knowledgeGraphWrite',
       // R8: the knowledge detail read (the write half is knowledgeWrite below).

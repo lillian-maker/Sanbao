@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
-import { EXPERT_REGISTRY, type ExpertRecord } from './expert-registry.generated.js'
+import { EXPERT_REGISTRY, type ExpertRecord } from '../../expert-registry.generated.js'
 import { fetchCustomExperts, fetchExpertTeams, postExpertDirectory, type CustomExpertEntry, type ExpertTeamEntry } from './expert-directory.js'
 import { Icon } from './icons.js'
 

@@ -821,12 +821,23 @@ const CHECKS = [
         routeSkeletonText: readRepoText('apps/sage-shell/src/appservice/route-skeleton.ts'),
         compositionText: readRepoText('apps/sage-shell/src/appservice/composition.ts'),
         callerBindingText: readRepoText('apps/sage-shell/src/main/appservice-binding.ts'),
-        mainAppServiceText: readRepoText('apps/sage-shell/src/main/app-service.ts'),
+        // app-service.ts was split for the line-count contract (ADR-0429): the service
+        // assembly now spans app-service.ts plus the extracted effects/verdicts modules.
+        mainAppServiceText: [
+          'apps/sage-shell/src/main/app-service.ts',
+          'apps/sage-shell/src/main/app-service-effects.ts',
+          'apps/sage-shell/src/main/app-service-verdicts.ts',
+        ].map(readRepoText).join('\n'),
         localSystemRunnersText: readRepoText('apps/sage-shell/src/main/local-system-runners.ts'),
         projectionReadAdmissionText: readRepoText('apps/sage-shell/src/appservice/projection-read-admission.ts'),
         hostProcessText: readRepoText('apps/sage-shell/src/main/host-process.ts'),
         hostEntryText: readRepoText('apps/sage-shell/src/host/index.ts'),
-        mainIndexText: readRepoText('apps/sage-shell/src/main/index.ts'),
+        // index.ts session-satellite wiring was extracted to main-session-satellites.ts
+        // for the same line-count contract; the gate sees the assembled main() surface.
+        mainIndexText: [
+          'apps/sage-shell/src/main/index.ts',
+          'apps/sage-shell/src/main/main-session-satellites.ts',
+        ].map(readRepoText).join('\n'),
         matterCustodyText: readRepoText('apps/sage-shell/src/main/matter-custody.ts'),
         sessionCoreIdentityText: readRepoText('apps/sage-shell/src/main/session-core-identity.ts'),
         actionAuthorityTableText: readRepoText('apps/sage-shell/src/main/action-authority-table.ts'),

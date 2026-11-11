@@ -127,7 +127,7 @@ export function checkExpertRegistryAndBundles(options = {}) {
   const registryPath = options.registryPath ?? join(repoRoot, 'assets/experts/expert-registry.json')
   const assetsRoot = options.assetsRoot ?? join(repoRoot, 'assets/experts')
   const projectionPath =
-    options.projectionPath ?? join(repoRoot, 'apps/sage-shell/src/product/app/desktop/expert-registry.generated.ts')
+    options.projectionPath ?? join(repoRoot, 'apps/sage-shell/src/product/expert-registry.generated.ts')
   const skillMapPath = options.skillMapPath ?? join(repoRoot, 'scripts/role-presets/skill-map.json')
   const roleAssignmentsPath =
     options.roleAssignmentsPath ??

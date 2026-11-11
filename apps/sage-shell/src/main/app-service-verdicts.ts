@@ -1,0 +1,266 @@
+/** Verdict guards and write-outcome types extracted from `app-service.ts` (line-count contract).
+ *  Pure `value is` predicates plus the collaboration rejection body helper — same checks,
+ *  same order, relocated so the service assembly stays under its pinned line budget. */
+import { SAGE_RUNTIME_STATUSES, SageRuntimeStatus } from '../product/contracts.js'
+import type { ExtensionsEntries, LocalSystemBootstrapState, CollaborationWriteReceipt } from '../appservice/contracts.js'
+import type { CustomExpertRecord, ExpertDirectoryWriteOutcome, ExpertTeamRecord } from './expert-directory-store.js'
+import type { MemoryItemRecord, MemorySettingsRecord, MemoryWriteOutcome } from './memory-store.js'
+import type { ReviewFindingRecord, ReviewReportRecord, ReviewWriteOutcome } from './review-store.js'
+import type { GraphWriteOutcome, KnowledgeGraphProjection } from './graph-store.js'
+import type { InboxChannelWriteOutcome } from './inbox-channel-store.js'
+import type { InboxMessageWriteOutcome } from './inbox-message-store.js'
+import type { BillingWriteOutcome } from './billing-store.js'
+import { hasExactKeys, isCanonicalIsoTimestamp } from './dto-validation.js'
+
+export type CollaborationWriteOutcome =
+  | CollaborationWriteReceipt
+  | { readonly state: 'rejected', readonly code: string, readonly message: string }
+
+export function isCollaborationRejection(value: unknown): value is { readonly state: 'rejected', readonly code: string, readonly message: string } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return record.state === 'rejected' && typeof record.code === 'string' && typeof record.message === 'string'
+}
+
+export function collaborationRejectionBody(
+  value: { readonly code: string, readonly message: string },
+  correlation: string,
+): Record<string, string | boolean> {
+  return { code: value.code, stage: 'intent', retryable: false, correlation }
+}
+export function isLocalSystemBootstrapState(value: unknown): value is LocalSystemBootstrapState {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (!hasExactKeys(record, ['auth', 'display', 'identityFailure', 'runtime'])) return false
+  const runtime = record.runtime as { readonly status?: unknown } | null | undefined
+  const auth = record.auth as { readonly status?: unknown } | null | undefined
+  const display = record.display as { readonly theme?: unknown, readonly density?: unknown } | null | undefined
+  return typeof runtime === 'object' && runtime !== null
+    && hasExactKeys(runtime as Record<string, unknown>, ['status'])
+    && SAGE_RUNTIME_STATUSES.includes(runtime.status as SageRuntimeStatus)
+    && typeof auth === 'object' && auth !== null
+    && hasExactKeys(auth as Record<string, unknown>, ['status'])
+    && (auth.status === 'signed-in' || auth.status === 'signed-out' || auth.status === 'pending')
+    && typeof display === 'object' && display !== null
+    && hasExactKeys(display as Record<string, unknown>, ['density', 'theme'])
+    && (display.theme === 'light' || display.theme === 'dark' || display.theme === 'system')
+    && (display.density === 'comfortable' || display.density === 'compact')
+    && (record.identityFailure === null
+      || record.identityFailure === 'identity-refresh-unavailable'
+      || record.identityFailure === 'identity-refresh-rejected')
+}
+/** QDR.P07: the collaboration write receipt. Exact keys, a store-stamped time, and a status from
+ *  the closed set — nothing the store did not itself produce. */
+export function isCollaborationWriteReceipt(value: unknown): value is CollaborationWriteReceipt {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  const idOk = typeof record.id === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(record.id)
+  const savedOk = typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+  if (record.state !== 'saved' || !idOk || !savedOk) return false
+  if (record.entity === 'work-item') {
+    if (!hasExactKeys(record, ['entity', 'id', 'savedAt', 'state', 'workItemKind'])) return false
+    return record.workItemKind === 'needs' || record.workItemKind === 'clarification' || record.workItemKind === 'updates'
+  }
+  if (!hasExactKeys(record, ['entity', 'id', 'savedAt', 'state', 'status'])) return false
+  return (record.entity === 'project' || record.entity === 'issue' || record.entity === 'discussion')
+    && (record.status === 'backlog' || record.status === 'active' || record.status === 'review' || record.status === 'done'
+      || record.status === 'open' || record.status === 'waiting' || record.status === 'resolved')
+}
+
+/** The admitted value is either the receipt or the store's own refusal — never a third shape. */
+export function isCollaborationWriteOutcome(value: unknown): value is CollaborationWriteOutcome {
+  return isCollaborationWriteReceipt(value) || isCollaborationRejection(value)
+}
+
+/** The closed save receipt: one exact family, the confirmed timestamp, the saved marker. */
+/** T12: the create receipt. Exact keys, a minted id, and a canonical timestamp — nothing the
+ *  store did not itself produce. */
+export function isKnowledgeBaseSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly baseId: string, readonly savedAt: string } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (!hasExactKeys(record, ['baseId', 'savedAt', 'state'])) return false
+  return record.state === 'saved'
+    && typeof record.baseId === 'string' && (/^kb-[0-9a-f-]{36}$/u.test(record.baseId) || record.baseId === 'ext-declaration')
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+
+export function isSettingsSavedReceipt(value: unknown): value is { readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts' | 'usage' | 'onboarding' | 'notifications', readonly savedAt: string | null } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (!hasExactKeys(record, ['family', 'savedAt', 'state'])) return false
+  return record.state === 'saved'
+    && (record.family === 'voice' || record.family === 'general' || record.family === 'shortcuts' || record.family === 'usage' || record.family === 'onboarding' || record.family === 'notifications')
+    && (record.savedAt === null || isCanonicalIsoTimestamp(record.savedAt))
+}
+export type ExpertDirectorySliceRead =
+  | { readonly state: 'read', readonly capturedAt: string, readonly experts: readonly CustomExpertRecord[] }
+  | { readonly state: 'read', readonly capturedAt: string, readonly teams: readonly ExpertTeamRecord[] }
+
+export function isExpertDirectorySliceRead(value: unknown): value is ExpertDirectorySliceRead {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state !== 'read' || typeof record.capturedAt !== 'string' || !isCanonicalIsoTimestamp(record.capturedAt)) return false
+  if (Object.keys(record).length === 3 && Array.isArray(record.experts)) return true
+  return Object.keys(record).length === 3 && Array.isArray(record.teams)
+}
+
+export function isExpertDirectoryWriteOutcome(value: unknown): value is ExpertDirectoryWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && (record.entity === 'expert' || record.entity === 'team')
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+export type MemoryReadValue =
+  | { readonly state: 'read', readonly capturedAt: string, readonly items: readonly MemoryItemRecord[], readonly settings: MemorySettingsRecord }
+
+export function isMemoryReadValue(value: unknown): value is MemoryReadValue {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return record.state === 'read'
+    && typeof record.capturedAt === 'string' && isCanonicalIsoTimestamp(record.capturedAt)
+    && Array.isArray(record.items)
+    && record.settings !== null && typeof record.settings === 'object' && !Array.isArray(record.settings)
+}
+
+export function isMemoryWriteOutcome(value: unknown): value is MemoryWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && (record.entity === 'item' || record.entity === 'settings')
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+export function isKnowledgeGraphReadValue(value: unknown): value is KnowledgeGraphProjection | { readonly state: 'unavailable' } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  return Array.isArray(record.entities) && Array.isArray(record.edges)
+    && Array.isArray(record.expertNodes) && Array.isArray(record.collaborationEdges)
+    && typeof record.capturedAt === 'string' && isCanonicalIsoTimestamp(record.capturedAt)
+}
+
+export function isGraphWriteOutcome(value: unknown): value is GraphWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && (record.entity === 'entity' || record.entity === 'edge')
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+export function isInboxChannelWriteOutcome(value: unknown): value is InboxChannelWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && record.entity === 'channel'
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+export function isInboxMessageWriteOutcome(value: unknown): value is InboxMessageWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && record.entity === 'message'
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.deduplicated === 'boolean'
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+export function isBillingWriteOutcome(value: unknown): value is BillingWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && record.entity === 'billing'
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+
+export type ReviewReadValue =
+  | { readonly state: 'read', readonly capturedAt: string, readonly reports: readonly ReviewReportRecord[], readonly findings: readonly ReviewFindingRecord[] }
+
+export function isReviewReadValue(value: unknown): value is ReviewReadValue {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return record.state === 'read'
+    && typeof record.capturedAt === 'string' && isCanonicalIsoTimestamp(record.capturedAt)
+    && Array.isArray(record.reports)
+    && Array.isArray(record.findings)
+}
+
+export function isReviewWriteOutcome(value: unknown): value is ReviewWriteOutcome {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'unavailable') return true
+  if (record.state === 'rejected') {
+    return typeof record.code === 'string' && record.code !== '' && typeof record.message === 'string'
+  }
+  return record.state === 'saved'
+    && (record.entity === 'report' || record.entity === 'finding')
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.savedAt === 'string' && isCanonicalIsoTimestamp(record.savedAt)
+}
+
+export function isExtensionEntry(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  return hasExactKeys(record, ['displayName', 'id', 'origin', 'version'])
+    && typeof record.id === 'string' && record.id !== ''
+    && typeof record.displayName === 'string' && record.displayName !== ''
+    && typeof record.version === 'string'
+    && (record.origin === 'user' || record.origin === 'local-upload')
+}
+
+/** One closed category state: read carries its items, unavailable carries its named code. */
+export function isExtensionsCategoryState(value: unknown): boolean {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (record.state === 'read') {
+    return hasExactKeys(record, ['items', 'state'])
+      && Array.isArray(record.items)
+      && record.items.every((item) => isExtensionEntry(item))
+  }
+  if (record.state === 'unavailable') {
+    return hasExactKeys(record, ['code', 'state']) && typeof record.code === 'string' && record.code !== ''
+  }
+  return false
+}
+
+/** P04: the closed extensions store value — one capture instant and the four category states. */
+export function isExtensionsStoredRead(value: unknown): value is { readonly state: 'read', readonly capturedAt: string, readonly entries: ExtensionsEntries } {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
+  const record = value as Record<string, unknown>
+  if (!hasExactKeys(record, ['capturedAt', 'entries', 'state'])) return false
+  if (record.state !== 'read' || !isCanonicalIsoTimestamp(record.capturedAt)) return false
+  const entries = record.entries
+  if (entries === null || typeof entries !== 'object' || Array.isArray(entries)) return false
+  const entriesRecord = entries as Record<string, unknown>
+  return hasExactKeys(entriesRecord, ['agents', 'connectors', 'plugins', 'skills'])
+    && isExtensionsCategoryState(entriesRecord.plugins)
+    && isExtensionsCategoryState(entriesRecord.skills)
+    && isExtensionsCategoryState(entriesRecord.connectors)
+    && isExtensionsCategoryState(entriesRecord.agents)
+}

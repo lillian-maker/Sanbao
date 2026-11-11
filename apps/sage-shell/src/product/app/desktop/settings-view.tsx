@@ -203,16 +203,15 @@ function AppearancePane({ controller: suppliedController, leaves }: {
     </form>
     <p role="status" aria-live="polite">{statusText(snapshot)}</p>
     {/* Frame 80/81 is a design reference sheet, not an App control (its own note says
-        「设计说明（不在 App 中）」). The product's appearance model is parameter-based
-        (theme / density / fontStyle / contentWidth), not a set of named preset styles, so the
-        matrix is shown read-only to explain the difference instead of offering four presets that
-        no code path can render (ADR-0438 D5 defers the style matrix). */}
+        「设计说明（不在 App 中）」). ADR-0440 landed the named styles as the `style`
+        device preference (six options, token CSS injected), so this note explains how the
+        Figma matrix maps onto the shipped parameter model instead of claiming it is absent. */}
     <section className="style-matrix" aria-label="风格矩阵说明">
-      <h3>风格矩阵（设计参考，尚未接入）</h3>
+      <h3>风格矩阵（设计参考）</h3>
       <ul className="style-matrix-list">
-        <li>设计稿的四种预置风格：新锐 · 电光 / 时尚 · 编辑 / 舒适 · 易读 / 极简 · 专注，另有深色模式。</li>
-        <li>当前产品用参数组合表达外观：颜色模式（浅色 / 深色 / 系统）、密度（舒适 / 紧凑）、字体风格（无衬线 / 衬线）、内容宽度（标准 / 宽）。</li>
-        <li>两套模型不通用：预置风格需要单独的主题包，本轮不实现。</li>
+        <li>设计稿的预置风格已通过「风格」偏好落地：标准（Sage）/ 新锐 · 电光 / 时尚 · 编辑 / 舒适 · 易读 / 极简 · 专注 / 深色模式。</li>
+        <li>颜色模式、密度、字体风格、内容宽度等参数组合继续独立可调，与风格偏好叠加生效。</li>
+        <li>设计稿帧 80/81 的完整矩阵（配色 × 字体 × 头像联动、共 10 套）超出本轮范围，仅作设计参考。</li>
       </ul>
     </section>
     {leaves !== undefined

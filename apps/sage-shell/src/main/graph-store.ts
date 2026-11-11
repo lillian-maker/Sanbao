@@ -23,7 +23,7 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import { EXPERT_REGISTRY } from '../product/app/desktop/expert-registry.generated.js'
+import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import type { GraphEntityFactDraft, GraphWriteRequest } from '../appservice/contracts.js'
 import { readExpertDirectory } from './expert-directory-store.js'
 import { readReviewStore } from './review-store.js'

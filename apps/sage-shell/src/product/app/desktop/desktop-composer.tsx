@@ -4,7 +4,7 @@ import type { DesktopInputPlugin, DesktopInputSelections, DesktopInputSkill, Des
 import { ComposerExpertChip, ComposerModeChip, ComposerPluginChip, ComposerSiteChip, ComposerSkillChip, SiteTemplatesPanel } from './composer-context-extras.js'
 import { ContextMenu } from './desktop-context-menu.js'
 import type { Page } from './desktop-home-content.js'
-import type { ExpertRecord } from './expert-registry.generated.js'
+import type { ExpertRecord } from '../../expert-registry.generated.js'
 import { EXPERT_PRESET_BUNDLES } from './expert-skill-bundles.js'
 import { createDesktopFileReference, listDesktopFileCandidates, useDesktopFileReference } from './files.js'
 import { Icon } from './icons.js'
