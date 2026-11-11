@@ -116,8 +116,10 @@ describe('desktop session reads source projections instead of prototype observat
     // On wide viewports (or jsdom without matchMedia), the two-section rail is open by default.
     const rail = node.querySelector('.artifact-rail')
     expect(rail).not.toBeNull()
-    // Q3-25: only 任务脉络 and 产出 remain; 环境信息 and 来源 were removed with their panels.
-    expect([...node.querySelectorAll('[role="tablist"][aria-label="产出物视图"] [role="tab"]')].map((tab) => tab.textContent)).toEqual(['任务脉络', '产出'])
+    // Q3-25 + ADR-0459: Figma frames 05/13 name the fixed categories 进度/成果/资料/编排;
+    // 环境信息 and 来源 were removed with their panels. ADR-0458 adds 档案 — the session
+    // archive kept its read-only capability as a rail tab.
+    expect([...node.querySelectorAll('[role="tablist"][aria-label="会话侧栏视图"] [role="tab"]')].map((tab) => tab.textContent)).toEqual(['进度', '成果', '资料', '编排', '档案'])
     expect(node.querySelector('section[aria-label="环境信息"], section[aria-label="来源"]')).toBeNull()
     // No `artifacts` prop means the state slot was never read. The rail used to fabricate an
     // empty `read` here and say 尚无观察到产出物, which claims "there are none" from "we did not
@@ -274,6 +276,100 @@ describe('desktop session reads source projections instead of prototype observat
     const results = node.querySelector('[aria-label="工具结果"]')
     expect(results?.textContent).toContain('bash')
     expect(results?.textContent).toContain('退出码：0')
+  })
+
+  it('keeps side chats, the integrated terminal and the archive in the right rail, not the conversation column (ADR-0458 / F-024)', () => {
+    const node = renderSession({
+      execution: 'idle',
+      sideChats: { state: 'read', code: null, items: [{
+        sideChatId: 'side:1', sessionId: 'session:one', atSeq: 3, createdAt: '2026-10-11T00:00:00Z',
+        execution: 'idle', lastTurnEnd: null,
+      }] },
+      terminal: { state: 'read', reason: null, terminals: [{ terminalId: 't-1', name: null, type: 'shell', status: { kind: 'running' } }] },
+    })
+    const conversation = node.querySelector('.conversation')
+    const rail = node.querySelector('.artifact-rail')
+    expect(conversation).not.toBeNull()
+    expect(rail).not.toBeNull()
+    for (const label of ['侧聊', '集成终端', '会话档案']) {
+      expect(conversation?.querySelector(`[aria-label="${label}"]`)).toBeNull()
+      expect(rail?.querySelector(`[aria-label="${label}"]`)).not.toBeNull()
+    }
+    const tabs = [...(rail?.querySelectorAll('[role="tab"]') ?? [])].map((tab) => tab.textContent)
+    expect(tabs).toEqual(['进度', '成果', '资料', '编排', '侧聊', '终端', '档案'])
+    // The follow sentinel marks the real bottom of the conversation column, after the tail.
+    const tail = conversation?.querySelector('.conversation-tail')
+    expect(tail?.lastElementChild?.hasAttribute('data-transcript-end')).toBe(true)
+    // Unread slots keep their tabs out of the strip rather than fabricating an empty panel.
+    const bare = renderSession({ execution: 'idle' })
+    const bareTabs = [...(bare.querySelectorAll('.artifact-rail [role="tab"]') ?? [])].map((tab) => tab.textContent)
+    expect(bareTabs).toEqual(['进度', '成果', '资料', '编排', '档案'])
+  })
+
+  it('renders the 资料 tab with honest attachment states and the 编排 entry (ADR-0459)', async () => {
+    const opened: string[] = []
+    const node = renderSession({
+      execution: 'idle',
+      attachments: { state: 'read', items: [
+        { itemId: 'a-1', name: '规格书.pdf', bytes: 2048, stage: 'sent', sentBytes: null, code: null },
+        { itemId: 'a-2', name: '截图.png', bytes: 512, stage: 'failed', sentBytes: null, code: 'too-large' },
+      ] },
+      onOpenOrchestration: () => { opened.push('orchestration') },
+    })
+    const rail = node.querySelector('.artifact-rail')!
+    const tab = (label: string) => [...rail.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent === label)!
+    await act(async () => { tab('资料').click() })
+    const materials = rail.querySelector('section[aria-label="资料"]')
+    expect(materials?.textContent).toContain('规格书.pdf')
+    expect(materials?.textContent).toContain('2 KB')
+    expect(materials?.textContent).toContain('已发送')
+    expect(materials?.textContent).toContain('截图.png')
+    expect(materials?.textContent).toContain('失败（too-large）')
+    // Unread / unavailable / confirmed-empty stay three different facts.
+    const unread = renderSession({ execution: 'idle' })
+    const unreadTab = [...unread.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]')].find((t) => t.textContent === '资料')!
+    await act(async () => { unreadTab.click() })
+    expect(unread.querySelector('section[aria-label="资料"]')?.textContent).toContain('附件列表尚未读取')
+    const refused = renderSession({ execution: 'idle', attachments: { state: 'unavailable', items: [] } })
+    const refusedTab = [...refused.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]')].find((t) => t.textContent === '资料')!
+    await act(async () => { refusedTab.click() })
+    expect(refused.querySelector('section[aria-label="资料"]')?.textContent).toContain('附件列表不可用')
+    const empty = renderSession({ execution: 'idle', attachments: { state: 'read', items: [] } })
+    const emptyTab = [...empty.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]')].find((t) => t.textContent === '资料')!
+    await act(async () => { emptyTab.click() })
+    expect(empty.querySelector('section[aria-label="资料"]')?.textContent).toContain('本会话暂无附件')
+    // The 编排 tab is an entry card to the full-page view — it never claims in-rail orchestration.
+    await act(async () => { tab('编排').click() })
+    const orchestration = rail.querySelector('section[aria-label="编排"]')
+    expect(orchestration?.textContent).toContain('编排视图是独立页面')
+    const open = [...(orchestration?.querySelectorAll('button') ?? [])].find((b) => b.textContent === '打开编排视图')!
+    await act(async () => { open.click() })
+    expect(opened).toEqual(['orchestration'])
+    // Without the callback the card still names the destination but offers no dead control.
+    const headless = renderSession({ execution: 'idle' })
+    const headlessTab = [...headless.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]')].find((t) => t.textContent === '编排')!
+    await act(async () => { headlessTab.click() })
+    expect(headless.querySelector('section[aria-label="编排"] button')).toBeNull()
+  })
+
+  it('collapses raw tool text output behind a disclosure and keeps short text inline (F-019)', () => {
+    const node = renderSession({
+      execution: 'idle',
+      toolResults: { state: 'read', results: [
+        { resultId: 'r-long', tool: 'bash', title: 'bash', at: '', state: 'read',
+          fields: [{ kind: 'text', text: 'total 0\ndrwxr-xr-x@ 2 pray  staff  64 Nov  9 23:59 .\ndrwxr-xr-x@ 3 pray  staff  96 Nov  9 23:59 ..\n---\n' }] },
+        { resultId: 'r-short', tool: 'bash', title: 'bash', at: '', state: 'read',
+          fields: [{ kind: 'text', text: 'OK' }] },
+      ] },
+    })
+    const raws = node.querySelectorAll('details.tool-result-raw')
+    expect(raws).toHaveLength(1)
+    expect(raws[0]?.querySelector('summary')?.textContent).toBe('原始输出 · 5 行')
+    expect(raws[0]?.querySelector('pre.tool-result-text')?.textContent).toContain('drwxr-xr-x')
+    const pres = node.querySelectorAll('pre.tool-result-text')
+    expect(pres).toHaveLength(2)
+    expect(pres[1]?.textContent).toBe('OK')
+    expect(pres[1]?.closest('details')).toBeNull()
   })
 
   it('keeps the service-scheduled retry delay exact (500ms is 0.5s, never rounded) (ADR-0313 review)', () => {

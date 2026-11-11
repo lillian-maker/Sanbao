@@ -17160,180 +17160,193 @@
     },
     {
       "id": "ADR-0455",
-      "title": "ADR-0455 · Figma 锁定版基座对齐：调色板按锁定版本重建、Manrope+Noto Sans SC 打包、按钮回到 32px/6px/13px 组件规格",
+      "title": "ADR-0455 · 桌面审计：工具原生文本输出折叠为 details；select 弹层与搜索落点先复核再定改法",
       "status": "accepted（2026-11-10）",
       "date": "2026-11-10",
       "decisions": [
         {
           "id": "D1",
-          "text": "调色板字面量按锁定 Figma 版本 2418744910092471861 重建，theme-tokens.ts 保持唯一语义 token 所有者，light/dark 双套值由 theme-tokens.spec.ts 钉住。",
+          "text": "ToolResultFieldView kind:'text'：>3 行或 >200 字符 → <details>「原始输出 · N 行」；否则 <pre> 内联。",
           "constraints": [
-            "不改 SAGE_THEME_TOKEN_NAMES 结构；density 与 theme 通道独立"
+            "原生 details，不引组件库",
+            "证据可展开不删除"
           ]
         },
         {
           "id": "D2",
-          "text": "Manrope 与 Noto Sans SC 以 sealed woff2 资产打包，font-assets.mjs 契约校验，desktop-document.ts 注入 @font-face，body 字体栈以 Manrope 起首。",
+          "text": "原生 select 选中项读数异常先复核定性（产品缺陷 vs Chromium 弹层限制），不预先自绘替换。",
           "constraints": [
-            "字体资产只经契约管线进入，不在页面级引用本地路径"
+            "成本高的组件替换先问用户"
           ]
         },
         {
           "id": "D3",
-          "text": "按钮基座采用 Figma 组件规格 32px/6px/13px-500，覆盖 primary/sg/secondary/danger/text-button；control-min-height token 保留给非按钮控件，density 机制不变。",
+          "text": "搜索命中行不渲染可见 matterRef；aria-label=标题+命中字段中文名，data-matter-ref 留标识。",
           "constraints": [
-            "样式差异改 token/组件本身，不在单页加覆盖"
+            "真机复核推翻初稿保留决定：原始 ref 直出属 F-008 族违规"
           ]
         },
         {
           "id": "D4",
-          "text": "Figma 全量复刻以 .scratch/figma-sync 台账与 sync-check.mjs 为完成判据；台账行不删，未决行标 排除/问我 并写理由，部分/新增屏须有 evidence/Sxxx.json 四项证据。",
+          "text": "classifySearchOutcome 接受 unavailable/denied/stale 类型化失败并透传 code。",
           "constraints": [
-            "完成与否只引用 sync-check 输出数字"
+            "无事项搜索能力属准入架构，另行立项不在本 ADR"
           ]
         }
       ]
     },
     {
       "id": "ADR-0456",
-      "title": "ADR-0456 · Figma 侧栏工作区任务树消费 matterList 投影；置顶/更新 pill 登记待决",
-      "status": "accepted（2026-11-10）",
-      "date": "2026-11-10",
+      "title": "ADR-0456 · 桌面审计：「与 X 对话」开新事项；search.query 无事项时走 session-scoped 准入",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
       "decisions": [
         {
           "id": "D1",
-          "text": "侧栏工作区任务树唯一数据源为 state.matterList.items，经 sidebarMatterGroups() 按 workspaceRef 分组，null workspaceRef 入未关联工作区桶，非 active 条目不渲染。",
+          "text": "onStartChat 置 composeNew=true：与专家对话进新任务表面，发送走 quick-start 新建事项；带入会话语义的既有控件不变。",
           "constraints": [
-            "不为侧栏新增第二投影接口；与全部任务/进行中页同一事实源"
+            "不新增事项创建写路径",
+            "复用 ADR-0449 quick-start 链",
+            "会话语义控件文案不改"
           ]
         },
         {
           "id": "D2",
-          "text": "任务树每组默认渲染 3 条事项行，超出由展开显示 · 另 N 个/收起 切换，状态仅存组件内存；全部 分区标签先行，置顶 分区待 pinned 字段（Q-B5）落地后启用。",
+          "text": "activeMatterContext.snapshot()===null 时 search.query 与 state.read 同走 admitDeviceAggregateRead；有事项时仍走完整 matter 链。",
           "constraints": [
-            "不伪造 pinned 数据；localStorage 方案被否决"
+            "session scope = caller+身份会话+就绪 frame，读后复验",
+            "不放宽 matter-bound 操作",
+            "搜索不合成结果行，缺 provider 独立 unavailable"
           ]
         },
         {
           "id": "D3",
-          "text": "侧栏事项行经既有 openMatterFromRoster → /.sage/context/select 打开；activeContext.contextGeneration 缺失时行禁用，不复制选择逻辑。",
+          "text": "F-011 判不成立：真机几何与 CSS 均无裁切机制，属截图分区测量误报，不改码。",
           "constraints": [
-            "事项选择 CAS 语义只有一份实现"
-          ]
-        },
-        {
-          "id": "D4",
-          "text": "更新 pill 与账号菜单手机 App 因无更新后端/配对后端不渲染假控件，登记 questions.md Q-B6/Q-B7；matterList 未读保留原单行工作区回退。",
-          "constraints": [
-            "未决项写明理由，不静默缺失"
+            "误报行保留并标注依据，同 F-010/F-017"
           ]
         }
       ]
     },
     {
       "id": "ADR-0457",
-      "title": "ADR-0457 · 专家目录域——自建专家/团队 device-local JSON store + /.sage 路由 + 目录页合并渲染",
+      "title": "ADR-0457 · 桌面审计第四批：专家卡点击 / 搜索文案 / 工作区移除 / 启动失败框",
       "status": "accepted（2026-11-11）",
       "date": "2026-11-11",
       "decisions": [
         {
           "id": "D1",
-          "text": "自建专家与自建团队持久化在 device-local JSON store（experts/custom-experts.json、experts/teams.json），与构建产物 expert-registry.generated.ts 严格分离；id 用 USR-/TEAM- 前缀避让注册表命名空间。",
+          "text": "专家卡 li 正文点击进资料页，交互后代守卫放行卡内按钮；键盘/AX 路径仍由头像按钮承担。",
           "constraints": [
-            "注册表文件保持 design_only/productionAuthorized:false 不可变；store 文件 0600 原子写、损坏改名隔离"
+            "不嵌套按钮",
+            "对话动作不被吞",
+            "53 卡一致生效"
           ]
         },
         {
           "id": "D2",
-          "text": "新增 GET/POST /.sage/experts 与 /.sage/teams 两条路由族，写动作 create/update/remove，全部经 admitLocalSystemRead/Write 内核与 route-authority 注册；identity-route-gate 豁免（device-local）。",
+          "text": "搜索页 unavailable/failed/refused 三态文案改用户可读中文，内部码移入 data-reason。",
           "constraints": [
-            "不绕过 caller/frame/新鲜度校验；成员引用必须命中内置注册表或 USR- 专家，被团队引用的专家拒绝删除"
+            "可见文案无机器码",
+            "诊断经 data-reason",
+            "三态语义不变"
           ]
         },
         {
           "id": "D3",
-          "text": "自建专家是目录条目而非运行时授权：不进注册表、不产生 Preset bundle；目录页合并渲染并以「自建专家」标记与首字头像呈现，头像不借用内置形象。",
+          "text": "移除工作区成功文案补可重新接入同一目录；不实现撤销（后端无 revoke 语义）。",
           "constraints": [
-            "不虚构协作关系；S029 协作网络不纳入自建专家，协作边属知识图谱域"
+            "不虚构能力",
+            "目录与文件保留语义不变"
           ]
         },
         {
           "id": "D4",
-          "text": "专家团队页新增「自建团队」区：GET /.sage/teams 渲染持久化团队，POST action=create/remove 支持创建（名称+混合成员多选）与删除；页面文案明示目录团队不代表运行时协作或已交办任务。",
+          "text": "启动失败面 showErrorBox 改 showMessageBox，按钮打开数据目录/退出，revealDataRoot 经 shell.showItemInFolder；顺序与 never-throws 契约不变。",
           "constraints": [
-            "成员上限 64、名称 60 字符等边界与 store 校验一致；删除走既有路由不加二次确认层"
-          ]
-        },
-        {
-          "id": "D5",
-          "text": "新建专家向导末步在必填项齐备时启用提交，POST /.sage/experts action=create；成功显示持久化 USR- id 并声明不授予运行时权限；渲染端契约集中在 expert-directory.ts。",
-          "constraints": [
-            "提交前草稿只存内存；wire 字段与 parseExpertWriteRequest/parseTeamWriteRequest 一一对应"
+            "log→ready→box→exit(1)",
+            "失败路径不抛",
+            "deps 注入可测"
           ]
         }
       ]
     },
     {
       "id": "ADR-0458",
-      "title": "ADR-0458 · 记忆域——memory/items+settings device-local 双 store + /.sage/memory 单路由 + 设置记忆 pane",
+      "title": "ADR-0458 · 会话页三区块迁入 ArtifactRail tab；滚动跟随真实内容底",
       "status": "accepted（2026-11-11）",
       "date": "2026-11-11",
       "decisions": [
         {
           "id": "D1",
-          "text": "个人记忆持久化在 device-local 双文件 memory/items.json 与 memory/settings.json：条目带 MEM- id、三分组 category、source 溯源，0600 原子写、损坏隔离；settings 默认 autoMemory=true、distillModel=sage-standard。",
+          "text": "侧聊/集成终端/会话档案经 ArtifactRail extraTabs 进入右栏 tab；主区不再渲染；空数据槽不出 tab；档案常驻保留票 009 只读能力。",
           "constraints": [
-            "不进入注册表/知识库/工作区等共享 store；忘掉=物理删除条目"
+            "tab 上限 6",
+            "hidden 面板不卸载保状态",
+            "不虚构空面板",
+            "三区块语义（只读/不混排/不激活）不变"
           ]
         },
         {
           "id": "D2",
-          "text": "新增单路由 GET/POST /.sage/memory，POST 按 action 分派 item-create/item-update/item-remove/settings-update，全部经 admitLocalSystemRead/Write 内核与 route-authority 注册；identity-route-gate 豁免（device-local）；无 provider 回落 memory-store-unavailable。",
+          "text": "transcriptEnd 哨兵移至 .conversation-tail 末尾作为真实内容底；ResizeObserver 同时观察 .message-scroll 与 .conversation-tail；anchored 仅由读者滚动决定。",
           "constraints": [
-            "不绕过 caller/frame/新鲜度校验；写后必须重读路由再渲染"
+            "增长不重决跟随意图",
+            "上翻不拉回",
+            "显式发送仍贴底",
+            "单一滚动容器 .conversation 不变"
           ]
         },
         {
           "id": "D3",
-          "text": "settings-leaves.ts 的 memory 叶接 readMemoryStore 真实 facts，替换 provider-not-wired 占位；S070 pane 按三分组渲染真实条目，修改/忘掉/开关/模型字段全部走同一路由。",
+          "text": "rail 内三区块去会话列卡片 chrome；.session-drawer 死样式删除；.control-note gutter 补 .conversation-tail 路径（含 ≤700px）。",
           "constraints": [
-            "unavailable 态显示路由 code，不估算不造数；wire 契约集中在 memory-directory.ts 判别联合"
+            "视觉 chrome 由 rail-section 提供",
+            "移动端 gutter 不回归",
+            "死样式不留"
           ]
         }
       ]
     },
     {
       "id": "ADR-0459",
-      "title": "ADR-0459 · 审核域——matters/review-reports+findings 双 store、/.sage/reviews 单路由、S023 会话审核结果卡",
+      "title": "ADR-0459 · 右栏 tab 对齐 Figma 类别命名；资料渲染附件投影；编排为整页入口卡",
       "status": "accepted（2026-11-11）",
       "date": "2026-11-11",
       "decisions": [
         {
           "id": "D1",
-          "text": "审核结果持久化在 device-local 双文件 matters/review-reports.json 与 matters/review-findings.json：报告带 RPT- id 与 matterId/artifactId/verdict/expertIds，发现带 FND- id 与 reportId/category/severity/quote/suggestion/basis，0600 原子写、损坏隔离。",
+          "text": "RAIL_TABS 改名 进度/成果；rail aria-label 改为会话侧栏/会话侧栏视图。",
           "constraints": [
-            "报告与发现生命周期分离；finding 必须引用存在的 reportId"
+            "测试与 aria 同步",
+            "不改 tab id 与 panel id"
           ]
         },
         {
           "id": "D2",
-          "text": "finding 状态机 pending→applied|dismissed 单向流转，终态拒绝重复流转与字段修改；finding-apply/finding-dismiss 只记录决定与时间戳，不产生 artifact 版本。",
+          "text": "资料 tab 渲染 DesktopAttachmentStatus 只读名册，未读/不可用/空三态分立；stage 复用中文映射，失败带 code。",
           "constraints": [
-            "不在设备路由伪造改写产物；真实改写归编排层 recordArtifact/artifact-recorded 流"
+            "无 mount 读",
+            "不长死控件",
+            "会话级隔离",
+            "与 composer chips 数据同源"
           ]
         },
         {
           "id": "D3",
-          "text": "新增单路由 GET/POST /.sage/reviews，POST 按 action 分派 report-create/finding-create/finding-update/finding-apply/finding-dismiss，全部经 admitLocalSystemRead/Write 内核与 route-authority 注册；identity-route-gate 豁免；无 provider 回落 review-store-unavailable。",
+          "text": "编排 tab 为入口卡：说明 + 打开编排视图按钮走 onOpenOrchestration；无回调不出按钮。",
           "constraints": [
-            "不绕过 caller/frame/新鲜度校验；写后必须重读路由再渲染"
+            "不虚构 rail 内编排执行",
+            "头部编排按钮不回归"
           ]
         },
         {
           "id": "D4",
-          "text": "S023 审核结果卡挂载于 session-view 消息流（review-reports-section.tsx），仅当 session.context.matterRef 存在时渲染并按 report.matterId 过滤；专家 id 经 EXPERT_REGISTRY 解析显示名；读走 /.sage/state 的 reviews 槽位（ReviewStatus→DesktopReviews→props），写 POST /.sage/reviews 后经 onChanged/refreshNow 重取投影。",
+          "text": "ARTIFACT_RAIL_TAB_LIMIT=7：Figma 6 上限约束已打开条而非固定类别集；预览不做 DOM tab，原生 WebContentsView 保留。",
           "constraints": [
-            "未绑定会话不渲染；不设独立 GET 读路径；unavailable 态显示路由 code，不估算不造数"
+            "偏离写入 ADR",
+            "不静默截断必需 tab",
+            "进度面板加深与已打开条留后续批次"
           ]
         }
       ]
@@ -17723,6 +17736,186 @@
           "constraints": [
             "secret 不得回渲染端",
             "不得绕过 /.sage/credentials 治理面"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0469",
+      "title": "ADR-0469 · Figma 锁定版基座对齐：调色板按锁定版本重建、Manrope+Noto Sans SC 打包、按钮回到 32px/6px/13px 组件规格",
+      "status": "accepted（2026-11-10）",
+      "date": "2026-11-10",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "调色板字面量按锁定 Figma 版本 2418744910092471861 重建，theme-tokens.ts 保持唯一语义 token 所有者，light/dark 双套值由 theme-tokens.spec.ts 钉住。",
+          "constraints": [
+            "不改 SAGE_THEME_TOKEN_NAMES 结构；density 与 theme 通道独立"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Manrope 与 Noto Sans SC 以 sealed woff2 资产打包，font-assets.mjs 契约校验，desktop-document.ts 注入 @font-face，body 字体栈以 Manrope 起首。",
+          "constraints": [
+            "字体资产只经契约管线进入，不在页面级引用本地路径"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "按钮基座采用 Figma 组件规格 32px/6px/13px-500，覆盖 primary/sg/secondary/danger/text-button；control-min-height token 保留给非按钮控件，density 机制不变。",
+          "constraints": [
+            "样式差异改 token/组件本身，不在单页加覆盖"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Figma 全量复刻以 .scratch/figma-sync 台账与 sync-check.mjs 为完成判据；台账行不删，未决行标 排除/问我 并写理由，部分/新增屏须有 evidence/Sxxx.json 四项证据。",
+          "constraints": [
+            "完成与否只引用 sync-check 输出数字"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0470",
+      "title": "ADR-0470 · Figma 侧栏工作区任务树消费 matterList 投影；置顶/更新 pill 登记待决",
+      "status": "accepted（2026-11-10）",
+      "date": "2026-11-10",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "侧栏工作区任务树唯一数据源为 state.matterList.items，经 sidebarMatterGroups() 按 workspaceRef 分组，null workspaceRef 入未关联工作区桶，非 active 条目不渲染。",
+          "constraints": [
+            "不为侧栏新增第二投影接口；与全部任务/进行中页同一事实源"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "任务树每组默认渲染 3 条事项行，超出由展开显示 · 另 N 个/收起 切换，状态仅存组件内存；全部 分区标签先行，置顶 分区待 pinned 字段（Q-B5）落地后启用。",
+          "constraints": [
+            "不伪造 pinned 数据；localStorage 方案被否决"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "侧栏事项行经既有 openMatterFromRoster → /.sage/context/select 打开；activeContext.contextGeneration 缺失时行禁用，不复制选择逻辑。",
+          "constraints": [
+            "事项选择 CAS 语义只有一份实现"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "更新 pill 与账号菜单手机 App 因无更新后端/配对后端不渲染假控件，登记 questions.md Q-B6/Q-B7；matterList 未读保留原单行工作区回退。",
+          "constraints": [
+            "未决项写明理由，不静默缺失"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0471",
+      "title": "ADR-0471 · 专家目录域——自建专家/团队 device-local JSON store + /.sage 路由 + 目录页合并渲染",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "自建专家与自建团队持久化在 device-local JSON store（experts/custom-experts.json、experts/teams.json），与构建产物 expert-registry.generated.ts 严格分离；id 用 USR-/TEAM- 前缀避让注册表命名空间。",
+          "constraints": [
+            "注册表文件保持 design_only/productionAuthorized:false 不可变；store 文件 0600 原子写、损坏改名隔离"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增 GET/POST /.sage/experts 与 /.sage/teams 两条路由族，写动作 create/update/remove，全部经 admitLocalSystemRead/Write 内核与 route-authority 注册；identity-route-gate 豁免（device-local）。",
+          "constraints": [
+            "不绕过 caller/frame/新鲜度校验；成员引用必须命中内置注册表或 USR- 专家，被团队引用的专家拒绝删除"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "自建专家是目录条目而非运行时授权：不进注册表、不产生 Preset bundle；目录页合并渲染并以「自建专家」标记与首字头像呈现，头像不借用内置形象。",
+          "constraints": [
+            "不虚构协作关系；S029 协作网络不纳入自建专家，协作边属知识图谱域"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "专家团队页新增「自建团队」区：GET /.sage/teams 渲染持久化团队，POST action=create/remove 支持创建（名称+混合成员多选）与删除；页面文案明示目录团队不代表运行时协作或已交办任务。",
+          "constraints": [
+            "成员上限 64、名称 60 字符等边界与 store 校验一致；删除走既有路由不加二次确认层"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "新建专家向导末步在必填项齐备时启用提交，POST /.sage/experts action=create；成功显示持久化 USR- id 并声明不授予运行时权限；渲染端契约集中在 expert-directory.ts。",
+          "constraints": [
+            "提交前草稿只存内存；wire 字段与 parseExpertWriteRequest/parseTeamWriteRequest 一一对应"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0472",
+      "title": "ADR-0472 · 记忆域——memory/items+settings device-local 双 store + /.sage/memory 单路由 + 设置记忆 pane",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "个人记忆持久化在 device-local 双文件 memory/items.json 与 memory/settings.json：条目带 MEM- id、三分组 category、source 溯源，0600 原子写、损坏隔离；settings 默认 autoMemory=true、distillModel=sage-standard。",
+          "constraints": [
+            "不进入注册表/知识库/工作区等共享 store；忘掉=物理删除条目"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增单路由 GET/POST /.sage/memory，POST 按 action 分派 item-create/item-update/item-remove/settings-update，全部经 admitLocalSystemRead/Write 内核与 route-authority 注册；identity-route-gate 豁免（device-local）；无 provider 回落 memory-store-unavailable。",
+          "constraints": [
+            "不绕过 caller/frame/新鲜度校验；写后必须重读路由再渲染"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "settings-leaves.ts 的 memory 叶接 readMemoryStore 真实 facts，替换 provider-not-wired 占位；S070 pane 按三分组渲染真实条目，修改/忘掉/开关/模型字段全部走同一路由。",
+          "constraints": [
+            "unavailable 态显示路由 code，不估算不造数；wire 契约集中在 memory-directory.ts 判别联合"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0473",
+      "title": "ADR-0473 · 审核域——matters/review-reports+findings 双 store、/.sage/reviews 单路由、S023 会话审核结果卡",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "审核结果持久化在 device-local 双文件 matters/review-reports.json 与 matters/review-findings.json：报告带 RPT- id 与 matterId/artifactId/verdict/expertIds，发现带 FND- id 与 reportId/category/severity/quote/suggestion/basis，0600 原子写、损坏隔离。",
+          "constraints": [
+            "报告与发现生命周期分离；finding 必须引用存在的 reportId"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "finding 状态机 pending→applied|dismissed 单向流转，终态拒绝重复流转与字段修改；finding-apply/finding-dismiss 只记录决定与时间戳，不产生 artifact 版本。",
+          "constraints": [
+            "不在设备路由伪造改写产物；真实改写归编排层 recordArtifact/artifact-recorded 流"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增单路由 GET/POST /.sage/reviews，POST 按 action 分派 report-create/finding-create/finding-update/finding-apply/finding-dismiss，全部经 admitLocalSystemRead/Write 内核与 route-authority 注册；identity-route-gate 豁免；无 provider 回落 review-store-unavailable。",
+          "constraints": [
+            "不绕过 caller/frame/新鲜度校验；写后必须重读路由再渲染"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "S023 审核结果卡挂载于 session-view 消息流（review-reports-section.tsx），仅当 session.context.matterRef 存在时渲染并按 report.matterId 过滤；专家 id 经 EXPERT_REGISTRY 解析显示名；读走 /.sage/state 的 reviews 槽位（ReviewStatus→DesktopReviews→props），写 POST /.sage/reviews 后经 onChanged/refreshNow 重取投影。",
+          "constraints": [
+            "未绑定会话不渲染；不设独立 GET 读路径；unavailable 态显示路由 code，不估算不造数"
           ]
         }
       ]

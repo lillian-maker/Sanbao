@@ -12,7 +12,7 @@ source: human+ai
 
 # Figma 审核域收口——matters/review-reports+findings 双 store、/.sage/reviews 路由、S023 会话审核卡
 
-- 对应 ADR：[ADR-0459](../../../adr/ADR-0459.md)；前序 [ADR-0458](../../../adr/ADR-0458.md)。
+- 对应 ADR：[ADR-0473](../../../adr/ADR-0473.md)；前序 [ADR-0472](../../../adr/ADR-0472.md)。
 - 用户批准：`questions.md` Q-A6 调研结论（审核=任务内多专家并行审核的结构化结果卡）与 `backend-plan.md` 审核域方案，approval.json 批准；「应用改写」走既有 artifact-recorded 流、不在设备路由伪造版本。
 - 锁定版本：`2418744910092471861`（`.scratch/figma-sync/version-lock.json`）。
 

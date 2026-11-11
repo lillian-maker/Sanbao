@@ -4,10 +4,9 @@
  *  time, and collaboration edges computed from flow runs and review reports. This file
  *  is the ONLY place the wire shape is parsed; views consume `DesktopKnowledgeGraph`. */
 
-export type GraphEntityType = 'market' | 'competitor' | 'regulation' | 'product' | 'channel' | 'matter'
-export type GraphEntityStatus = 'current' | 'superseded'
-export type GraphEdgeKind = 'belongs-to' | 'requires' | 'plans-enter' | 'channel' | 'references'
-export type GraphComputedEdgeKind = 'collaborates' | 'handoff'
+import type { GraphComputedEdgeKind, GraphEdgeKind, GraphEntityStatus, GraphEntityType } from '../../../appservice/contracts.js'
+
+export type { GraphComputedEdgeKind, GraphEdgeKind, GraphEntityStatus, GraphEntityType } from '../../../appservice/contracts.js'
 
 export interface DesktopGraphFact {
   readonly text: string

@@ -558,6 +558,7 @@ export function DesktopPage({
               onTerminalRead={(terminalId) => readDesktopTerminal(terminalId)}
               onVerifyQueue={() => refreshNow()}
               {...(state.kind === 'read' && state.artifacts !== undefined ? { artifacts: state.artifacts } : {})}
+              {...(state.kind === 'read' && state.attachments !== undefined ? { attachments: state.attachments } : {})}
               onArtifactOpen={(artifactId) => runArtifactAction(() => openDesktopArtifact(artifactId))}
               onArtifactRetry={() => runArtifactAction(retryDesktopArtifact)}
               onArtifactClose={() => runArtifactAction(closeDesktopArtifact)}
@@ -584,7 +585,10 @@ export function DesktopPage({
                 void selectDesktopInput({ kind: 'skill', ref: targetSkill }).then(() => refreshNow())
               }
               setNotice(`已选择专家「${expert.alias}（${expert.title}）」，交办目标已填入草稿，确认后可发送。`)
-              { setComposeNew(false); setPage('新任务') }
+              // F-013 (2026-11-11 desktop audit, user decision A): 与 X 对话 opens a NEW matter —
+              // composeNew keeps the task surface on HomeContent so send walks the quick-start
+              // chain instead of landing inside the current active session.
+              { setComposeNew(true); setPage('新任务') }
             }}
             onStartDeliverableWorkflow={(expert, wf) => {
               setActiveExpert(expert)
@@ -717,18 +721,7 @@ export function DesktopPage({
           : page === '工作区'
             ? <WorkspacePage state={state} retry={retry} refreshNow={refreshNow} navigate={navigate} />
             : page === '搜索'
-              ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => {
-                const cas = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
-                if (cas !== null) {
-                  void selectDesktopMatter(targetMatterRef, cas).then((res) => {
-                    refreshNow()
-                    if (res.state === 'selected') {
-                      setNotice(`已切换到事项 ${targetMatterRef}。`)
-                    }
-                  })
-                }
-                navigate('工作区')
-              }} />
+              ? <SearchPage navigate={navigate} restoreFocus={() => searchTrigger.current?.focus()} onOpenMatter={(targetMatterRef) => openMatterFromRoster(targetMatterRef)} />
               : page === '账号与设置'
                 ? <DesktopSettingsView controller={preferencesController} credential={credentialController} modelRoutes={modelRoutesController} settings={settingsController}
                   initialPane={settingsInitialPane}

@@ -24,18 +24,15 @@ import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync 
 import { dirname, join } from 'node:path'
 
 import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
-import type { GraphEntityFactDraft, GraphWriteRequest } from '../appservice/contracts.js'
+import type { GraphComputedEdgeKind, GraphEdgeKind, GraphEntityFactDraft, GraphEntityStatus, GraphEntityType, GraphWriteRequest } from '../appservice/contracts.js'
+
+export type { GraphComputedEdgeKind, GraphEdgeKind, GraphEntityStatus, GraphEntityType } from '../appservice/contracts.js'
 import { readExpertDirectory } from './expert-directory-store.js'
 import { readReviewStore } from './review-store.js'
 import type { MatterFlowRunRecord } from './qoder-domain-stores.js'
 
 export const GRAPH_ENTITIES_SCHEMA = 'sage.graph.entities.v1'
 export const GRAPH_EDGES_SCHEMA = 'sage.graph.edges.v1'
-
-export type GraphEntityType = 'market' | 'competitor' | 'regulation' | 'product' | 'channel' | 'matter'
-export type GraphEntityStatus = 'current' | 'superseded'
-export type GraphEdgeKind = 'belongs-to' | 'requires' | 'plans-enter' | 'channel' | 'references'
-export type GraphComputedEdgeKind = 'collaborates' | 'handoff'
 
 export interface GraphFactRecord {
   readonly text: string

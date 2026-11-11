@@ -12,7 +12,7 @@ source: human+ai
 
 # Figma 侧栏工作区任务树
 
-- 对应 ADR：[ADR-0456](../../../adr/ADR-0456.md)；前序 [ADR-0455](../../../adr/ADR-0455.md)。
+- 对应 ADR：[ADR-0470](../../../adr/ADR-0470.md)；前序 [ADR-0469](../../../adr/ADR-0469.md)。
 - 台账依据：`.scratch/figma-sync/`（锁定版本 `2418744910092471861`）；第 1 批分析 `batch1-analysis.md` 组件清单第 1 项。
 
 ## Problem

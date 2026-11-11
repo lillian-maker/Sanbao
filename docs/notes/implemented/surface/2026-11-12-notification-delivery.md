@@ -10,7 +10,7 @@ owner: self
 source: human+ai
 ---
 
-# Note · 通知投递路径（ADR-0466 消费侧接线）
+# Note · 通知投递路径（ADR-0467，ADR-0466 消费侧接线）
 
 ## Problem
 

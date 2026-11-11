@@ -12,7 +12,7 @@ source: human+ai
 
 # Figma 记忆域收口——memory/items+settings 双 store、/.sage/memory 路由、设置记忆 pane、S070 屏
 
-- 对应 ADR：[ADR-0458](../../../adr/ADR-0458.md)；前序 [ADR-0457](../../../adr/ADR-0457.md)。
+- 对应 ADR：[ADR-0472](../../../adr/ADR-0472.md)；前序 [ADR-0471](../../../adr/ADR-0471.md)。
 - 用户批准：`questions.md` Q-M3（记忆=会话记录管理，参照 Nowledge Mem.app）与 `backend-plan.md` 记忆域方案（items.json+settings.json+路由+settings-leaves 接线），approval.json 2026-11-10 批准。
 - 锁定版本：`2418744910092471861`（`.scratch/figma-sync/version-lock.json`）。
 

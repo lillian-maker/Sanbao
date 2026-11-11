@@ -535,9 +535,25 @@
 | ADR-0452 | 桌面审计：列表「打开事项」进入会话且不直出 ref/code（D1）、控件无障碍名不含机器标识（D2）、原生 select 中文选项单一家（D3）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-f018-a11y-names.md) |
 | ADR-0453 | 桌面审计：移除工作区原位确认（D1）、事项管理卡单一主操作与用户文案（D2）、右键原生编辑菜单（D3）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-destructive-confirm-and-edit-menu.md) |
 | ADR-0454 | 桌面审计小修：拒绝文案按身份族给路径不直出码（D1）、无障碍名等于可见文字（D2）、chip 移除按钮 24px 命中区（D3）、误报不删行标不成立（D4）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-small-fixes-batch.md) |
-| ADR-0455 | Figma 锁定版基座对齐：调色板按锁定版本重建（D1）、Manrope+Noto Sans SC sealed 字体管线（D2）、按钮 32px/6px/13px-500 组件规格（D3）、台账+sync-check 为完成判据（D4）。 | [Note](../notes/implemented/surface/2026-11-10-figma-locked-token-font-button-alignment.md) |
-| ADR-0456 | Figma 侧栏工作区任务树：唯一数据源 matterList 投影按 workspaceRef 分组（D1）、每组 3 条+展开收起、全部 分区先行、置顶 待 Q-B5（D2）、事项行经 context/select 打开（D3）、更新 pill/手机 App 无后端不渲染假控件（D4）。 | [Note](../notes/implemented/surface/2026-11-10-figma-sidebar-workspace-tree.md) |
-| ADR-0457 | 专家目录域：自建专家/团队 device-local JSON store 与注册表严格分离（D1）、GET/POST /.sage/experts|teams 经 local-system 准入（D2）、自建专家为目录条目不授权、合并渲染+自建标记+首字头像（D3）、团队页自建团队区创建/删除、成员可混内置与自建（D4）、向导末步真实提交、渲染端契约集中 expert-directory.ts（D5）。 | [Note](../notes/implemented/surface/2026-11-11-figma-expert-directory-persistence.md) |
+| ADR-0455 | 桌面审计：工具原生文本输出折叠为 details（D1）、select 弹层与搜索落点先复核再定改法（D2）、搜索命中保留 ref 判别（D3）。 | [Note](../notes/implemented/surface/2026-11-10-desktop-audit-tool-output-and-select-verify.md) |
+| ADR-0456 | 桌面审计：「与 X 对话」开新事项（D1）、search.query 无事项时走 session-scoped 准入（D2）、专家卡 chip 越界判不成立（D3）。 | [Note](../notes/implemented/surface/2026-11-11-desktop-audit-expert-chat-and-session-search.md) |
+| ADR-0457 | 桌面审计：专家卡正文进详情（D1）、搜索失败文案去内部码入 data-reason（D2）、移除工作区文案诚实化（D3）、启动失败改可快照消息框（D4）。 | [Note](../notes/implemented/surface/2026-11-11-desktop-audit-card-click-search-copy-startup.md) |
+| ADR-0458 | 会话页：侧聊/集成终端/会话档案迁入 ArtifactRail extraTabs（D1）、滚动跟随真实内容底经 .conversation-tail 哨兵（D2）、rail 内去卡片 chrome 与死样式清理（D3）。 | [Note](../notes/implemented/surface/2026-11-11-session-rail-relocation-and-scroll-follow.md) |
+| ADR-0459 | 右栏 tab 对齐 Figma：任务脉络/产出改名进度/成果（D1）、资料 tab 渲染附件投影三态（D2）、编排 tab 为整页入口卡（D3）、上限 7 与预览不做 DOM tab 的偏离记录（D4）。 | [Note](../notes/implemented/surface/2026-11-11-rail-category-tabs-figma-alignment.md) |
+| ADR-0460 | 知识图谱域：业务实体/边 device-local 双 store（D1）、专家族读时物化不落盘+协作/交接边 90 天窗口（D2）、单路由五动作+写约束（D3）、S042 图谱 tab 投影渲染（D4）。 | [Note](../notes/implemented/surface/2026-11-11-figma-knowledge-graph.md) |
+| ADR-0461 | 收件渠道域：inbox/channels.json 单 store（D1）、wakePolicy 封闭枚举（D2）、单路由 GET/POST（D3）、S047 渠道区（D4）。 | [Note](../notes/implemented/surface/2026-11-11-figma-inbox-channels.md) |
+| ADR-0462 | 本地账单估算域：billing 双文件+估算口径写死 store（D1-D2）、单路由 GET/POST（D3）、第三方账单/官网不实现如实标注（D4）、S064/S066 估算面板（D5）。 | [Note](../notes/implemented/surface/2026-11-11-figma-billing-local-estimate.md) |
+| ADR-0463 | 登录门面+首次引导门禁+侧栏检查更新：signed-out 整页登录（D1）、onboarding 成 settings 第五族（D2）、向导三步锁定帧（D3）、诚实更新文案（D4）。 | [Note](../notes/implemented/surface/2026-11-11-figma-login-onboarding-update-pill.md) |
+| ADR-0464 | 收件消息账本+本地轮询：messages.json+四动作路由（D1-D2）、matterList.inbox 投影（D3）、inbox-poller 指数退避（D4）、凭据只读探测+provider 缺席具名（D5-D6）。 | [Note](../notes/implemented/surface/2026-11-11-figma-inbox-messages-poller.md) |
+| ADR-0465 | 共享组件规格以 figma.json 全文件实测分布为准绳：icon-button/send-button/chip/input/welcome-prompts 对齐（D1）、send-button 语义收敛为发送图标钮（D2）。 | [Note](../notes/implemented/surface/2026-11-11-figma-shared-component-specs.md) |
+| ADR-0466 | S069 设置·通知：复用 /.sage/settings 族分派不新路由（D1）、16 键封闭语法（D2）、默认值=Figma 语义（D3）、pane 如实标注投递未接入（D4）。 | [Note](../notes/implemented/surface/2026-11-11-figma-notification-settings.md) |
+| ADR-0467 | 通知投递路径：单一派发器（D1）、category 只由主进程写（D2）、DND 按 Figma 原文抑制非紧急 push（D3）、角标=matterList action 计数（D4）、Electron Notification 载体（D5）、billing-generate 唯一生产者（D6）。 | [Note](../notes/implemented/surface/2026-11-12-notification-delivery.md) |
+| ADR-0468 | inbox provider 适配器切片：文件投递 provider 落地（D1）、不接默认轮询（D2）、HTTP 适配器被凭据桥 write-only 阻断登记（D3）、凭据缺失路径不变（D4）。 | [Note](../notes/implemented/surface/2026-11-12-inbox-provider-adapter.md) |
+| ADR-0469 | Figma 锁定版基座对齐：调色板按锁定版本重建（D1）、Manrope+Noto Sans SC sealed 字体管线（D2）、按钮 32px/6px/13px-500 组件规格（D3）、台账+sync-check 为完成判据（D4）。 | [Note](../notes/implemented/surface/2026-11-10-figma-locked-token-font-button-alignment.md) |
+| ADR-0470 | Figma 侧栏工作区任务树：唯一数据源 matterList 投影按 workspaceRef 分组（D1）、每组 3 条+展开收起、全部 分区先行、置顶 待 Q-B5（D2）、事项行经 context/select 打开（D3）、更新 pill/手机 App 无后端不渲染假控件（D4）。 | [Note](../notes/implemented/surface/2026-11-10-figma-sidebar-workspace-tree.md) |
+| ADR-0471 | 专家目录域：自建专家/团队 device-local JSON store 与注册表严格分离（D1）、GET/POST /.sage/experts|teams 经 local-system 准入（D2）、自建专家为目录条目不授权、合并渲染+自建标记+首字头像（D3）、团队页自建团队区创建/删除、成员可混内置与自建（D4）、向导末步真实提交、渲染端契约集中 expert-directory.ts（D5）。 | [Note](../notes/implemented/surface/2026-11-11-figma-expert-directory-persistence.md) |
+| ADR-0472 | 记忆域：memory/items+settings device-local 双 store（D1）、单路由 GET/POST /.sage/memory（D2）、设置记忆 pane（D3）。 | [Note](../notes/implemented/surface/2026-11-11-figma-memory-domain.md) |
+| ADR-0473 | 审核域：matters/review-reports+findings 双 store（D1）、单路由 /.sage/reviews（D2）、S023 会话审核结果卡（D3）。 | [Note](../notes/implemented/surface/2026-11-11-figma-review-domain.md) |
 - 日期：YYYY-MM-DD
 - 决策者：<人/角色>
 - 决策记录：[Note](../notes/{lifecycle}/{class}/YYYY-MM-DD-topic.md)

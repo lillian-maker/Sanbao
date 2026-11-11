@@ -477,7 +477,12 @@ function createProjectionReadRunner(options: SageAppServiceOptions): ProjectionR
       }
     }
 
-    if (intent.operation === 'state.read' && options.activeMatterContext?.snapshot() === null) {
+    // F-021 (2026-11-11 desktop audit, user decision A, ADR-0456): search.query joins state.read
+    // on the session-scoped device read while no matter is active. The query spans every local
+    // matter draft and the base session corpus — neither fact is matter-bound, so the matter
+    // chain could only ever refuse it. With a matter active the full chain still applies.
+    if ((intent.operation === 'state.read' || intent.operation === 'search.query')
+      && options.activeMatterContext?.snapshot() === null) {
       const binding = options.callerBinding
       return admitDeviceAggregateRead<Response>({
         operation: intent.operation,
@@ -1416,11 +1421,12 @@ function createKnowledgeGraphWriteRunner(options: SageAppServiceOptions): (reque
 function createInboxChannelsReadRunner(options: SageAppServiceOptions): () => Promise<Response> {
   return async () => {
     const correlation = options.callerBinding?.correlation ?? randomUUID()
-    const result = await admitLocalSystemRead<{ readonly channels: readonly InboxChannelRecord[], readonly capturedAt: string }>({
+    const result = await admitLocalSystemRead<{ readonly state: 'read', readonly channels: readonly InboxChannelRecord[], readonly capturedAt: string }>({
       correlation,
       unavailableCode: 'inbox-channels-unavailable',
-      validatesReadValue: (value): value is { readonly channels: readonly InboxChannelRecord[], readonly capturedAt: string } =>
+      validatesReadValue: (value): value is { readonly state: 'read', readonly channels: readonly InboxChannelRecord[], readonly capturedAt: string } =>
         value !== null && typeof value === 'object' && !Array.isArray(value)
+        && (value as Record<string, unknown>).state === 'read'
         && Array.isArray((value as Record<string, unknown>).channels)
         && typeof (value as Record<string, unknown>).capturedAt === 'string',
       ports: {
@@ -1442,7 +1448,9 @@ function createInboxChannelsReadRunner(options: SageAppServiceOptions): () => Pr
           if (store === undefined || options.vault.status() !== beforeStatus) {
             return { state: 'unavailable' as const }
           }
-          return { state: 'allowed' as const, value: store }
+          // The wire contract carries state:'read' explicitly — the renderer parser refuses a
+          // bare {channels, capturedAt} body, same convention as every sibling local-system read.
+          return { state: 'allowed' as const, value: { state: 'read' as const, ...store } }
         },
         checkPostReadFreshness: async (frameGeneration) => {
           const frame = options.framePolicySnapshot?.()

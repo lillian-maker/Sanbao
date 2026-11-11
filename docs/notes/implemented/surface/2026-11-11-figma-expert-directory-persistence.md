@@ -12,7 +12,7 @@ source: human+ai
 
 # Figma 专家目录域收口——自建专家/团队持久化、目录页合并渲染、向导真实提交
 
-- 对应 ADR：[ADR-0457](../../../adr/ADR-0457.md)；前序 [ADR-0455](../../../adr/ADR-0455.md)、[ADR-0456](../../../adr/ADR-0456.md)。
+- 对应 ADR：[ADR-0471](../../../adr/ADR-0471.md)；前序 [ADR-0469](../../../adr/ADR-0469.md)、[ADR-0470](../../../adr/ADR-0470.md)。
 - 用户批准：`questions.md` Q-E2/Q-E3（自建专家/团队持久化、自建专家存储方式推荐采纳）与 `backend-plan.md` 域 1，approval.json 2026-11-10 批准。
 - 锁定版本：`2418744910092471861`（`.scratch/figma-sync/version-lock.json`）。
 

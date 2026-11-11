@@ -10,7 +10,7 @@ owner: self
 source: human+ai
 ---
 
-# Note · S069 设置·通知（dev.evidence 最后一块缺口）
+# Note · S069 设置·通知（dev.evidence 最后一块缺口，ADR-0466）
 
 ## Problem
 

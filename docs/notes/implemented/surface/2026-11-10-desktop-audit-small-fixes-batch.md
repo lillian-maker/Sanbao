@@ -44,4 +44,10 @@ source: human+ai
 
 ## 复验读数
 
-（打包复验后填写）
+- dmg：`Sage-0.1.1-internal-arm64.dmg` sha256 `b38624dec7801758…`（packaging-sage 链，本机自签内测）。
+- F-012：开工确认卡按钮读数「取消」「开始执行」，无「取消开工」（snap `s2wt631q5pbgu7`）。
+- F-014：签出后发送通知「发送尚未接通：尚未登录或登录状态未就绪，打开「账号与设置」完成登录后重新发送，草稿已保留。」；首页服务状态横幅「尚未登录 / 状态读取需要登录身份；打开「账号与设置」完成登录后重新读取。」，正文无原始码，码在 `data-reason`；⌘Q 重开试用身份自动恢复（snap `sszbae8iivccl`、`s1xtso3ipgu4b9`）。
+- F-020：专家 chip「移除专家 天时」按钮实测 25×24 px（snap `sf5stbcecgpfy`）。
+- F-010 / F-017：复核为测量误报，台账标「不成立」并保留依据。
+- 测量事故：`packaging-sage/staging/accept-gateB/installed/Sage.app`（11-02 旧构建）常驻，LaunchServices 对 `com.lute.sage` 解析不唯一，曾使三轮复验读到旧渲染。审计驱动已改为按 `/Applications` 进程 pid 过滤窗口并直接 exec 启动。
+- `pnpm run gate` 59/59；`test/product-app` 522 passed；`audit-check` PASS（issues 20）。

@@ -19,13 +19,13 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { InboxChannelWriteRequest } from '../appservice/contracts.js'
+import type { InboxChannelStatus, InboxChannelType, InboxChannelWriteRequest } from '../appservice/contracts.js'
+
+export type { InboxChannelStatus, InboxChannelType } from '../appservice/contracts.js'
 
 export const INBOX_CHANNELS_SCHEMA = 'sage.inbox.channels.v1'
 
-export type InboxChannelType = 'feishu' | 'wecom'
 export type InboxWakeMode = 'poll' | 'webhook'
-export type InboxChannelStatus = 'active' | 'paused' | 'error'
 
 export interface InboxWakePolicy {
   readonly mode: InboxWakeMode

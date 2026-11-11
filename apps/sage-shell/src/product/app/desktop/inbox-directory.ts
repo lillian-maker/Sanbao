@@ -3,8 +3,9 @@
  *  records; main owns persistence, this module owns only the read/write side the
  *  收件 page consumes. credentialsRef is a credential NAME — values never cross. */
 
-export type InboxChannelType = 'feishu' | 'wecom'
-export type InboxChannelStatus = 'active' | 'paused' | 'error'
+import type { InboxChannelStatus, InboxChannelType } from '../../../appservice/contracts.js'
+
+export type { InboxChannelStatus, InboxChannelType } from '../../../appservice/contracts.js'
 
 export interface InboxChannelEntry {
   readonly channelId: string

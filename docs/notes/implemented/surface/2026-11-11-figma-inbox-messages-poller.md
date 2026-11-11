@@ -12,7 +12,7 @@ source: human+ai
 
 # 收件消息账本 + 本地轮询运行器——messages.json、S048–S053 真实投影、凭据只读探测
 
-对应 [ADR-0464](../../adr/ADR-0464.md)。前序渠道配置见 [ADR-0461](../../adr/ADR-0461.md) 与 `2026-11-11-figma-inbox-channels.md`。
+对应 [ADR-0464](../../../adr/ADR-0464.md)。前序渠道配置见 [ADR-0461](../../../adr/ADR-0461.md) 与 `2026-11-11-figma-inbox-channels.md`。
 
 ## Problem
 

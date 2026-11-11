@@ -362,6 +362,13 @@ async function run() {
   if (window.webContents.isLoading()) {
     await new Promise((resolve) => window.webContents.once('did-finish-load', resolve))
   }
+  // S002/ADR-0463: a fresh root reads onboarding.completed=false and the shell swaps to the
+  // first-run wizard, which has no sidebar for the sweep to walk. Complete the guide through
+  // the real settings write; the next unbound state poll (3s cadence) flips the gate back.
+  // The settle delay covers one full poll period so a state read already in flight cannot
+  // publish a stale completed:false after the sweep starts clicking.
+  await window.webContents.executeJavaScript(`fetch('/.sage/settings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ family: 'onboarding', patch: { completed: true } }) }).then((response) => response.json().catch(() => null))`).catch(() => null)
+  await new Promise((resolve) => setTimeout(resolve, 3_600))
   // Wait for the shell to mount before the first click; clicking a sidebar row that does not
   // exist yet would report `unreached` for a page that is merely slow to appear.
   const mounted = await (async () => {

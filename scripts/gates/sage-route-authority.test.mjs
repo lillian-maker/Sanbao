@@ -736,14 +736,22 @@ test('the device state collection cannot silently revert to unavailable or open 
   expectNamedFailure(check({ mainAppServiceText: widenedCollection }), 'projection-read main assembly is missing or bypassed')
 })
 
-test('the device aggregation read cannot widen, duplicate or lose its admission steps (ADR-0324)', () => {
+test('the device aggregation read cannot widen, duplicate or lose its admission steps (ADR-0324/ADR-0456)', () => {
   // A relaxed guard (dropping the inactive-context condition) must fail the registered fact.
   const relaxedGuard = baseline.mainAppServiceText.replace(
-    "if (intent.operation === 'state.read' && options.activeMatterContext?.snapshot() === null) {",
-    "if (intent.operation === 'state.read') {",
+    "if ((intent.operation === 'state.read' || intent.operation === 'search.query')\n      && options.activeMatterContext?.snapshot() === null) {",
+    "if (intent.operation === 'state.read' || intent.operation === 'search.query') {",
   )
   assert.notEqual(relaxedGuard, baseline.mainAppServiceText)
-  expectNamedFailure(check({ mainAppServiceText: relaxedGuard }), 'the device aggregation read (ADR-0324)')
+  expectNamedFailure(check({ mainAppServiceText: relaxedGuard }), 'the device aggregation read (ADR-0324/ADR-0456)')
+
+  // A third operation riding the session-scoped path must fail the pair pin (ADR-0456).
+  const thirdOperation = baseline.mainAppServiceText.replace(
+    "intent.operation === 'state.read' || intent.operation === 'search.query'",
+    "intent.operation === 'state.read' || intent.operation === 'search.query' || intent.operation === 'session.history.list'",
+  )
+  assert.notEqual(thirdOperation, baseline.mainAppServiceText)
+  expectNamedFailure(check({ mainAppServiceText: thirdOperation }), 'the device aggregation read (ADR-0324/ADR-0456)')
 
   // A second call site must fail the single-site pin.
   const duplicatedSite = baseline.mainAppServiceText.replace(
@@ -751,7 +759,7 @@ test('the device aggregation read cannot widen, duplicate or lose its admission 
     'admitDeviceAggregateRead<Response>({ correlation: \'x\', operation: intent.operation, ports: {} }) as never || admitDeviceAggregateRead<Response>({',
   )
   assert.notEqual(duplicatedSite, baseline.mainAppServiceText)
-  expectNamedFailure(check({ mainAppServiceText: duplicatedSite }), 'the device aggregation read (ADR-0324)')
+  expectNamedFailure(check({ mainAppServiceText: duplicatedSite }), 'the device aggregation read (ADR-0324/ADR-0456)')
 
   // The kernel must keep its session and frame steps and the post-read echo.
   const droppedSessionStep = baseline.projectionReadAdmissionText.replace(
@@ -759,14 +767,14 @@ test('the device aggregation read cannot widen, duplicate or lose its admission 
     'const sessionStep = { ok: true, value: { sessionRef: "session:test" } }',
   )
   assert.notEqual(droppedSessionStep, baseline.projectionReadAdmissionText)
-  expectNamedFailure(check({ projectionReadAdmissionText: droppedSessionStep }), 'the device aggregation read (ADR-0324)')
+  expectNamedFailure(check({ projectionReadAdmissionText: droppedSessionStep }), 'the device aggregation read (ADR-0324/ADR-0456)')
 
   const droppedEcho = baseline.projectionReadAdmissionText.replace(
     'if (postSessionStep.value.sessionRef !== sessionStep.value.sessionRef) {',
     'if (false) {',
   )
   assert.notEqual(droppedEcho, baseline.projectionReadAdmissionText)
-  expectNamedFailure(check({ projectionReadAdmissionText: droppedEcho }), 'the device aggregation read (ADR-0324)')
+  expectNamedFailure(check({ projectionReadAdmissionText: droppedEcho }), 'the device aggregation read (ADR-0324/ADR-0456)')
 })
 
 test('the runtime-invalidation listener cannot regress to the unfiltered form (ADR-0327)', () => {

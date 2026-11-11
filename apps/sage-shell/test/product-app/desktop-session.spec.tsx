@@ -1320,7 +1320,7 @@ describe('the review summary through the real state read (QDR.P16.review.summary
     expect(container.querySelector('button[aria-label="终端"]')).toBeNull()
     const terminal = container.querySelector<HTMLElement>('section[aria-label="集成终端"]')
     expect(terminal).not.toBeNull()
-    expect(terminal?.querySelector<HTMLDetailsElement>('details.session-drawer')?.open).toBe(true)
+    expect(terminal?.querySelector('.session-drawer-body')).not.toBeNull()
     expect(terminal?.textContent).toContain('build · shell')
     expect(terminal?.textContent).toContain('运行中')
   })

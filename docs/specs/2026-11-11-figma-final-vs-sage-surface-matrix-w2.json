@@ -1,0 +1,473 @@
+{
+  "meta": {
+    "wave": "W2",
+    "wps": [
+      "WP02"
+    ],
+    "figmaFrame": "03 新建任务 (630:2)",
+    "appBuild": "Sage 0.1.1 internal installed DMG @ ADR-0459",
+    "date": "2026-11-11",
+    "note": "F06 存在性存疑——Figma 帧03文本中未见「继续已有事项」chips,分区标注 differs 或为旧快照"
+  },
+  "surfaces": [
+    {
+      "id": "A01",
+      "wp": "WP02",
+      "category": "A",
+      "label": "新任务",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "partial",
+        "dataTruth": "real"
+      },
+      "disposition": "改结构",
+      "evidence": "/tmp/wave1/新任务.json",
+      "note": "问候语缺用户名(Figma:上午好,Lillian);缺进行中·N+查看全部预览区;composer 区呈现不同。"
+    },
+    {
+      "id": "A02",
+      "wp": "WP02",
+      "category": "A",
+      "label": "通用",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "sage-only(deleted)",
+        "structure": "missing",
+        "text": "missing",
+        "state": "missing",
+        "dataTruth": "missing"
+      },
+      "disposition": "删除（已执行·ADR-0448/批1）",
+      "evidence": "desktop-home-content.tsx:8",
+      "note": "Page 联合已移除(ADR-0448 Q1-A);分区条目为过时记录。"
+    },
+    {
+      "id": "E01",
+      "wp": "WP02",
+      "category": "E",
+      "label": "添加上下文菜单",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "desktop-context-menu.tsx:200-300",
+      "note": "目标/计划/站点/工作区文件(含文件浏览+修改稿)/插件/技能 全在;无 root 时工作区文件诚实不可用。"
+    },
+    {
+      "id": "E02",
+      "wp": "WP02",
+      "category": "E",
+      "label": "模型菜单",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "model-selector.tsx:75-161",
+      "note": "切换默认模型/快速·均衡·深度档/备选路由/清除冷却/推理:<name>/模型列表/前往模型设置 全项在。"
+    },
+    {
+      "id": "E03",
+      "wp": "WP02",
+      "category": "E",
+      "label": "斜杠指令",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "desktop-composer.tsx:468-479",
+      "note": "SLASH_COMMAND_REGISTRY+候选列表+键盘导航+Enter 展开 全在。"
+    },
+    {
+      "id": "F01",
+      "wp": "WP02",
+      "category": "F",
+      "label": "问候语",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "differs",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "/tmp/wave1/新任务.json",
+      "note": "app:晚上好+推进语;Figma:上午好,Lillian(含用户名)。"
+    },
+    {
+      "id": "F02",
+      "wp": "WP02",
+      "category": "F",
+      "label": "模式说明文案",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "sage-only(deleted)",
+        "structure": "missing",
+        "text": "missing",
+        "state": "missing",
+        "dataTruth": "missing"
+      },
+      "disposition": "删除（已执行·ADR-0448/批1）",
+      "evidence": "desktop-home-content.tsx",
+      "note": "通用模式说明随模式删除。"
+    },
+    {
+      "id": "F03",
+      "wp": "WP02",
+      "category": "F",
+      "label": "模型凭据 chip 组",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "sage-only(deleted)",
+        "structure": "missing",
+        "text": "missing",
+        "state": "missing",
+        "dataTruth": "missing"
+      },
+      "disposition": "删除（已执行·ADR-0448/批1）",
+      "evidence": "desktop-home-content.tsx",
+      "note": "ADR-0448 Q2-A 已删;凭据缺失在会话内报错。"
+    },
+    {
+      "id": "F04",
+      "wp": "WP02",
+      "category": "F",
+      "label": "工作区绑定 chip",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "sage-only(deleted)",
+        "structure": "missing",
+        "text": "missing",
+        "state": "missing",
+        "dataTruth": "missing"
+      },
+      "disposition": "删除（已执行·ADR-0448/批1）",
+      "evidence": "desktop-home-content.tsx",
+      "note": "ADR-0448 Q3-A 未读出不渲染。"
+    },
+    {
+      "id": "F05",
+      "wp": "WP02",
+      "category": "F",
+      "label": "可用工作区 chips",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "sage-only(deleted)",
+        "structure": "missing",
+        "text": "missing",
+        "state": "missing",
+        "dataTruth": "missing"
+      },
+      "disposition": "删除（已执行·ADR-0448/批1）",
+      "evidence": "desktop-home-content.tsx",
+      "note": "批1 已删。"
+    },
+    {
+      "id": "F06",
+      "wp": "WP02",
+      "category": "F",
+      "label": "继续已有事项 chips",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "missing",
+        "structure": "missing",
+        "text": "missing",
+        "state": "missing",
+        "dataTruth": "missing"
+      },
+      "disposition": "补",
+      "evidence": "/tmp/wave1/新任务.json",
+      "note": "Figma 帧03文本未见此项;app 首页亦无——分区标注 differs 或为旧快照,存疑待核。"
+    },
+    {
+      "id": "F07",
+      "wp": "WP02",
+      "category": "F",
+      "label": "试试这些",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "/tmp/wave1/新任务.json",
+      "note": "4 条建议逐字一致。"
+    },
+    {
+      "id": "F08",
+      "wp": "WP02",
+      "category": "F",
+      "label": "从熟悉的同事开始",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "sage-only(deleted)",
+        "structure": "missing",
+        "text": "missing",
+        "state": "missing",
+        "dataTruth": "missing"
+      },
+      "disposition": "删除（已执行·ADR-0448/批1）",
+      "evidence": "desktop-home-content.tsx",
+      "note": "批1 已删。"
+    },
+    {
+      "id": "F09",
+      "wp": "WP02",
+      "category": "F",
+      "label": "服务状态行",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "/tmp/wave1/新任务.json",
+      "note": "服务状态/运行时状态:已连接/重新读取状态 在;文案集与 Figma 略异。"
+    },
+    {
+      "id": "F10",
+      "wp": "WP02",
+      "category": "F",
+      "label": "任务输入",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "differs",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "改文案",
+      "evidence": "/tmp/wave1/新任务.json",
+      "note": "textarea 在;placeholder 文案不同。"
+    },
+    {
+      "id": "F11",
+      "wp": "WP02",
+      "category": "F",
+      "label": "已选专家 chip",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "composer-context-extras.tsx",
+      "note": ""
+    },
+    {
+      "id": "F12",
+      "wp": "WP02",
+      "category": "F",
+      "label": "目标/计划 chip",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "composer-context-extras.tsx",
+      "note": ""
+    },
+    {
+      "id": "F13",
+      "wp": "WP02",
+      "category": "F",
+      "label": "已选技能 chip",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "composer-context-extras.tsx",
+      "note": ""
+    },
+    {
+      "id": "F14",
+      "wp": "WP02",
+      "category": "F",
+      "label": "已选插件 chip",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "composer-context-extras.tsx",
+      "note": ""
+    },
+    {
+      "id": "F16",
+      "wp": "WP02",
+      "category": "F",
+      "label": "附件 stage chips",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "desktop-composer.tsx:526-538",
+      "note": "data-attachment-stage 全阶段在。"
+    },
+    {
+      "id": "F17",
+      "wp": "WP02",
+      "category": "F",
+      "label": "选择文件",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "desktop-composer.tsx:594",
+      "note": ""
+    },
+    {
+      "id": "F18",
+      "wp": "WP02",
+      "category": "F",
+      "label": "默认模型",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "model-selector.tsx:75",
+      "note": ""
+    },
+    {
+      "id": "F19",
+      "wp": "WP02",
+      "category": "F",
+      "label": "队列/停止/继续",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "desktop-composer.tsx:603-605",
+      "note": ""
+    },
+    {
+      "id": "F20",
+      "wp": "WP02",
+      "category": "F",
+      "label": "发送任务 readiness",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "desktop-composer.tsx:606",
+      "note": ""
+    },
+    {
+      "id": "F22",
+      "wp": "WP02",
+      "category": "F",
+      "label": "composer-local-note",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "desktop-composer.tsx:611-613",
+      "note": ""
+    },
+    {
+      "id": "F23",
+      "wp": "WP02",
+      "category": "F",
+      "label": "composer 噪音 chips",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "sage-only(deleted)",
+        "structure": "missing",
+        "text": "missing",
+        "state": "missing",
+        "dataTruth": "missing"
+      },
+      "disposition": "删除（已执行·ADR-0448/批1）",
+      "evidence": "desktop-composer.tsx",
+      "note": "工作区待接入/运行模式未知/模型凭据未配置 已删(ADR-0448)。"
+    },
+    {
+      "id": "F24",
+      "wp": "WP02",
+      "category": "F",
+      "label": "上下文%/回执注",
+      "figmaFrame": "03 新建任务",
+      "verdict": {
+        "existence": "both",
+        "structure": "aligned",
+        "text": "aligned",
+        "state": "aligned",
+        "dataTruth": "real"
+      },
+      "disposition": "aligned",
+      "evidence": "/tmp/wave1/新任务.json",
+      "note": ""
+    }
+  ]
+}

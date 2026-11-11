@@ -10,7 +10,7 @@ owner: self
 source: human+ai
 ---
 
-# Note · inbox provider 适配器切片（ADR-0464 遗留收口）
+# Note · inbox provider 适配器切片（ADR-0468，ADR-0464 遗留收口）
 
 ## Problem
 

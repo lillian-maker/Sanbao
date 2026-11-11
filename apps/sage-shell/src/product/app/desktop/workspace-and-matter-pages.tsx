@@ -551,7 +551,7 @@ export function WorkspacePage({ state, retry, refreshNow, navigate, initialPrefi
     try {
       const outcome = await mutateDesktopWorkspace({ kind: 'delete', workspaceId: entry.workspaceId })
       if (outcome.state === 'settled') {
-        setMutateNote(`已移除工作区「${entry.title}」；磁盘上的目录与其中的文件没有被删除。`)
+        setMutateNote(`已移除工作区「${entry.title}」；磁盘上的目录与其中的文件没有被删除，需要时可在本页重新接入同一目录。`)
         retry()
       } else if (outcome.state === 'unknown') {
         setMutateNote('移除工作区未完成（网络或超时）——列表保持原样，正在重新读取。')

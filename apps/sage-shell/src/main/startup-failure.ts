@@ -5,21 +5,40 @@
  *  the original path could sit behind an empty window while the process waited forever — the
  *  2026-10-13 white-screen report traced to exactly that presentation gap (the refusal itself
  *  was correct). This module therefore: writes the full stack to the launcher's stderr first
- *  (dev/acceptance evidence), waits for `ready` so the one named error box is frontmost, and
- *  exits non-zero when it is dismissed. Every step is best-effort — the failure path itself
- *  never throws.
+ *  (dev/acceptance evidence), waits for `ready` so the alert is frontmost, and exits non-zero
+ *  when it is dismissed. Every step is best-effort — the failure path itself never throws.
+ *
+ *  F-001 residual (2026-11-11 audit): `showErrorBox` is a bare NSAlert with no buttons and no
+ *  accessibility surface agent-desktop can snapshot. `dialog.showMessageBox` is a real modal
+ *  with named buttons — 「打开数据目录」 reveals the data root so the documented recovery
+ *  ("把该目录移到别处") is one click away.
  */
 
 export const STARTUP_FAILURE_TITLE = 'Sage 启动失败'
+
+export interface StartupFailureMessageBox {
+  readonly title: string
+  readonly message: string
+  readonly detail?: string
+  readonly buttons: string[]
+  readonly defaultId: number
+  readonly cancelId: number
+}
 
 export interface StartupFailureDeps {
   /** The raw stderr sink the launcher supplied (packaged double-click: usually the void). */
   readonly writeLog: (line: string) => void
   /** Resolves once Electron is ready — after this the alert is frontmost. */
   readonly whenReady: () => Promise<unknown>
-  readonly showErrorBox: (title: string, content: string) => void
+  /** Resolves with the index of the pressed button; rejects never (platform without display). */
+  readonly showMessageBox: (options: StartupFailureMessageBox) => Promise<{ readonly response: number }>
+  /** 「打开数据目录」: reveal the data root in Finder. Optional — omitted in tests/headless. */
+  readonly revealDataRoot?: () => void
   readonly exit: (code: number) => void
 }
+
+const OPEN_DATA_ROOT = 0
+const QUIT = 1
 
 export async function surfaceStartupFailure(error: unknown, deps: StartupFailureDeps): Promise<void> {
   const stack = error instanceof Error ? error.stack ?? error.message : String(error)
@@ -35,7 +54,14 @@ export async function surfaceStartupFailure(error: unknown, deps: StartupFailure
     // Even a failed ready must not swallow the error box.
   }
   try {
-    deps.showErrorBox(STARTUP_FAILURE_TITLE, summary)
+    const { response } = await deps.showMessageBox({
+      title: STARTUP_FAILURE_TITLE,
+      message: summary,
+      buttons: ['打开数据目录', '退出'],
+      defaultId: OPEN_DATA_ROOT,
+      cancelId: QUIT,
+    })
+    if (response === OPEN_DATA_ROOT) deps.revealDataRoot?.()
   } catch {
     // A platform without a display still exits below.
   }

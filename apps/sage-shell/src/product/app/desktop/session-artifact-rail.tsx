@@ -129,19 +129,27 @@ function bytesLabel(bytes: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-/** Q3-25: the rail keeps two named sections — task thread and artifacts. */
+/** Q3-25 + ADR-0459: the rail's fixed categories — Figma frames 05/13 name them 进度/成果. */
 const RAIL_TABS = [
-  { id: 'thread', label: '任务脉络' },
-  { id: 'artifacts', label: '产出' },
+  { id: 'thread', label: '进度' },
+  { id: 'artifacts', label: '成果' },
 ] as const
 
-/** Frame 13: the tab bar never grows past six tabs. */
-export const ARTIFACT_RAIL_TAB_LIMIT = 6
+/** ADR-0459: Figma frame 13's "最多同时打开 6 个标签" constrains its opened-panel strip — a
+ *  multi-panel model Sage does not have. Our strip is a fixed category set (进度/成果/资料/编排/
+ *  侧聊/终端/档案), so the cap is the fixed set's own size, not Figma's six. */
+export const ARTIFACT_RAIL_TAB_LIMIT = 7
 
-type RailTabId = (typeof RAIL_TABS)[number]['id']
+/** ADR-0458: session-owned panels (side chats, integrated terminal, archive) join the same
+ *  tab strip as caller-supplied content; the rail stays the single right-side owner. */
+export interface ArtifactRailExtraTab {
+  readonly id: string
+  readonly label: string
+  readonly content: ReactNode
+}
 
-/** ADR-0300 + WP-3e: the two-section right rail — task thread and artifacts. */
-export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
+/** ADR-0300 + WP-3e: the right rail — task thread, artifacts, and caller-supplied panels. */
+export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote, extraTabs }: {
   readonly title: string
   readonly turnProcess?: DesktopTurnProcess
   /** Absent means the state slot was never read — NOT that there are no artifacts. The two
@@ -157,16 +165,21 @@ export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, on
   readonly onObserve?: () => Promise<DesktopObserveOutcome>
   readonly observeBusy?: boolean
   readonly observeNote?: string | null
+  readonly extraTabs?: readonly ArtifactRailExtraTab[]
 }): ReactNode {
   const preview = artifacts?.preview ?? { state: 'closed' as const }
-  const tabs = RAIL_TABS.slice(0, ARTIFACT_RAIL_TAB_LIMIT)
+  const extra = (extraTabs ?? []).slice(0, Math.max(0, ARTIFACT_RAIL_TAB_LIMIT - RAIL_TABS.length))
+  const tabs: ReadonlyArray<{ id: string, label: string }> = [...RAIL_TABS, ...extra]
   // Frame 13: a tab count is a fact only when the artifact slot was actually read; an unread
   // slot shows no badge rather than a fabricated 0.
   const artifactCount = artifacts?.state === 'read' ? artifacts.cards.length : undefined
-  const [activeTab, setActiveTab] = useState<RailTabId>('thread')
+  const [activeTab, setActiveTab] = useState<string>('thread')
+  // A panel can disappear when its backing slot goes unread; never leave the strip pointing
+  // at a tab that no longer exists.
+  const shownTab = tabs.some((tab) => tab.id === activeTab) ? activeTab : 'thread'
   const tabRefs = useRef<Array<HTMLDivElement | null>>([])
   const onTabKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
-    const current = tabs.findIndex((tab) => tab.id === activeTab)
+    const current = tabs.findIndex((tab) => tab.id === shownTab)
     const delta = event.key === 'ArrowRight' ? 1 : event.key === 'ArrowLeft' ? -1 : 0
     if (delta === 0 && event.key !== 'Home' && event.key !== 'End') return
     event.preventDefault()
@@ -176,12 +189,12 @@ export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, on
     setActiveTab(next.id)
     tabRefs.current[nextIndex]?.focus()
   }
-  return <aside className="artifact-rail" aria-label="产出物">
-    <div className="page-tabs artifact-rail-tabs" role="tablist" aria-label="产出物视图" onKeyDown={onTabKeyDown}>
+  return <aside className="artifact-rail" aria-label="会话侧栏">
+    <div className="page-tabs artifact-rail-tabs" role="tablist" aria-label="会话侧栏视图" onKeyDown={onTabKeyDown}>
       {tabs.map((tab, index) => <div key={tab.id} role="tab"
-        id={`artifact-rail-tab-${tab.id}`} aria-selected={activeTab === tab.id}
-        aria-controls={`artifact-rail-panel-${tab.id}`} tabIndex={activeTab === tab.id ? 0 : -1}
-        className={activeTab === tab.id ? 'active' : ''}
+        id={`artifact-rail-tab-${tab.id}`} aria-selected={shownTab === tab.id}
+        aria-controls={`artifact-rail-panel-${tab.id}`} tabIndex={shownTab === tab.id ? 0 : -1}
+        className={shownTab === tab.id ? 'active' : ''}
         {...(tab.id === 'artifacts' && artifactCount !== undefined ? { 'data-count': String(artifactCount) } : {})}
         ref={(node) => { tabRefs.current[index] = node }}
         onClick={() => setActiveTab(tab.id)}
@@ -191,18 +204,18 @@ export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, on
           setActiveTab(tab.id)
         }}>{tab.label}</div>)}
     </div>
-    <section className="rail-section rail-thread" aria-label="任务脉络" role="region"
-      id="artifact-rail-panel-thread" aria-labelledby="artifact-rail-tab-thread" hidden={activeTab !== 'thread'}>
-      <h2>任务脉络</h2>
+    <section className="rail-section rail-thread" aria-label="进度" role="region"
+      id="artifact-rail-panel-thread" aria-labelledby="artifact-rail-tab-thread" hidden={shownTab !== 'thread'}>
+      <h2>进度</h2>
       <p className="rail-thread-title">{title}</p>
       <p className="rail-thread-updated">{turnProcess?.endedAt !== null && turnProcess?.endedAt !== undefined
         ? `更新于 ${new Date(turnProcess.endedAt).toLocaleString('zh-CN', { hour12: false })}`
         : '尚无已结束回合'}</p>
     </section>
-    <section className="rail-section rail-artifacts" aria-label="产出" role="region"
-      id="artifact-rail-panel-artifacts" aria-labelledby="artifact-rail-tab-artifacts" hidden={activeTab !== 'artifacts'}>
+    <section className="rail-section rail-artifacts" aria-label="成果" role="region"
+      id="artifact-rail-panel-artifacts" aria-labelledby="artifact-rail-tab-artifacts" hidden={shownTab !== 'artifacts'}>
       <header className="artifact-rail-header">
-        <strong>产出物</strong>
+        <strong>成果</strong>
         {onObserve === undefined ? null : <button className="text-button" aria-label="观察本次运行的文件变化"
           disabled={observeBusy === true} onClick={() => { void onObserve() }}>
           {observeBusy === true ? '观察中…' : '观察文件变化'}
@@ -267,6 +280,9 @@ export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, on
         </div>
         : null}
     </section>
+    {extra.map((tab) => <section key={tab.id} className="rail-section" role="region"
+      id={`artifact-rail-panel-${tab.id}`} aria-labelledby={`artifact-rail-tab-${tab.id}`}
+      hidden={shownTab !== tab.id}>{tab.content}</section>)}
   </aside>
 }
 

@@ -1970,13 +1970,22 @@ const CHECKS = [
     remediation: '核对 docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md 中标为 [可用] 的 $SAGE_ROOT 路径是否在 apps/sage-shell/src 中有真实实现证据',
     run() {
       const manualPath = join(repoRoot, 'docs', 'product', 'product-manual-sage-user-guide-and-closure-roadmap-stable.md')
-      const qds = readIfExists(join(repoRoot, 'apps', 'sage-shell', 'src', 'main', 'qoder-domain-stores.ts')) ?? ''
-      const idx = readIfExists(join(repoRoot, 'apps', 'sage-shell', 'src', 'main', 'index.ts')) ?? ''
-      const csb = readIfExists(join(repoRoot, 'apps', 'sage-shell', 'src', 'main', 'commerce-session-bridge.ts')) ?? ''
-      const ks = readIfExists(join(repoRoot, 'apps', 'sage-shell', 'src', 'main', 'knowledge-store.ts')) ?? ''
+      // Storage evidence may live in any main-side module — side-chats persists through
+      // main-session-satellites.ts, billing/graph/inbox/memory through their own stores. Scan
+      // the whole src tree, same as scripts/gates/sage-manual-storage-claims.mjs.
+      const srcRoot = join(repoRoot, 'apps', 'sage-shell', 'src')
+      const chunks = []
+      const visit = (dir) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const full = join(dir, entry.name)
+          if (entry.isDirectory()) visit(full)
+          else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) chunks.push(readFileSync(full, 'utf8'))
+        }
+      }
+      visit(srcRoot)
       const res = checkManualStorageClaims({
         manualText: readIfExists(manualPath) ?? '',
-        sourceText: [qds, idx, csb, ks].join('\n'),
+        sourceText: chunks.join('\n'),
       })
       return {
         passed: res.ok,

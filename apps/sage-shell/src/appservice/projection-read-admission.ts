@@ -485,9 +485,10 @@ function isFrameFact(value: unknown): value is DeviceAggregateReadFrameFact {
  * matter, and therefore the only read that must succeed without a matter. It is a session-scoped
  * device read: a main-verified caller, a signed-in identity session and a ready, uncontaminated
  * frame are the whole admission. It carries no matter fact (the aggregation's matter slot stays
- * production-null) and no policy or scope step exists to pass. The runner admits exactly one
- * operation (`state.read`) through it, and only while the context is inactive; every matter-bound
- * read keeps the full chain above, unchanged.
+ * production-null) and no policy or scope step exists to pass. The runner admits `state.read`
+ * through it while the context is inactive, plus `search.query` since ADR-0456 — a query spans
+ * every local matter draft and the base session corpus, so no matter fact exists to bind. Every
+ * other read, and every matter-bound operation, keeps the full chain above, unchanged.
  *
  * The identity session and the frame are observed again after the read: a read that races a
  * sign-out or a frame move is discarded as unavailable instead of presented as current.

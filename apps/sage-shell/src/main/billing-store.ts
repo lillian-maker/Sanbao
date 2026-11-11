@@ -24,38 +24,15 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { BillingWriteRequest } from '../appservice/contracts.js'
+import { BILLING_UNIT_LABELS, type BillingBreakdownLine, type BillingPriceBook, type BillingPriceBookUnit, type BillingUnit, type BillingWriteRequest } from '../appservice/contracts.js'
+
+export type { BillingBreakdownLine, BillingPriceBook, BillingPriceBookUnit, BillingUnit } from '../appservice/contracts.js'
+export { BILLING_UNIT_LABELS } from '../appservice/contracts.js'
 
 export const BILLING_RECORDS_SCHEMA = 'sage.billing.records.v1'
 export const BILLING_PRICE_BOOK_SCHEMA = 'sage.billing.price-book.v1'
 
-export const BILLING_UNITS = ['flow-run', 'review-report', 'outcome-evaluation', 'playbook-run'] as const
-export type BillingUnit = (typeof BILLING_UNITS)[number]
-
-export const BILLING_UNIT_LABELS: Readonly<Record<BillingUnit, string>> = {
-  'flow-run': '专家流程运行',
-  'review-report': '审核报告',
-  'outcome-evaluation': '成果评估',
-  'playbook-run': '自动化剧本运行',
-}
-
-export interface BillingPriceBookUnit {
-  readonly unit: BillingUnit
-  readonly unitPrice: number
-}
-
-export interface BillingPriceBook {
-  readonly currency: string
-  readonly units: readonly BillingPriceBookUnit[]
-}
-
-export interface BillingBreakdownLine {
-  readonly unit: BillingUnit
-  readonly label: string
-  readonly count: number
-  readonly unitPrice: number
-  readonly amount: number
-}
+export const BILLING_UNITS = ['flow-run', 'review-report', 'outcome-evaluation', 'playbook-run'] as const satisfies readonly BillingUnit[]
 
 export interface BillingRecord {
   readonly recordId: string

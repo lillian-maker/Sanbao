@@ -12,7 +12,7 @@ source: human+ai
 
 # 收件渠道域——inbox/channels.json、/.sage/inbox/channels 单路由、S047 渠道区
 
-对应 [ADR-0461](../../adr/ADR-0461.md)。
+对应 [ADR-0461](../../../adr/ADR-0461.md)。
 
 ## Problem
 

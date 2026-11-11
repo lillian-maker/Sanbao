@@ -3434,3 +3434,48 @@ export interface ServiceDeps {
   readonly callerBinding: CallerBinding | null
   readonly providers: ServiceProviders
 }
+
+/** Domain wire types shared by main stores and renderer directories — single home
+ *  (sage-product-boundary forbids the same exported type name in two files). */
+export type BillingUnit = 'flow-run' | 'review-report' | 'outcome-evaluation' | 'playbook-run'
+
+export const BILLING_UNIT_LABELS: Readonly<Record<BillingUnit, string>> = {
+  'flow-run': '专家流程运行',
+  'review-report': '审核报告',
+  'outcome-evaluation': '成果评估',
+  'playbook-run': '自动化剧本运行',
+}
+
+export interface BillingPriceBookUnit {
+  readonly unit: BillingUnit
+  readonly unitPrice: number
+}
+
+export interface BillingPriceBook {
+  readonly currency: string
+  readonly units: readonly BillingPriceBookUnit[]
+}
+
+export interface BillingBreakdownLine {
+  readonly unit: BillingUnit
+  readonly label: string
+  readonly count: number
+  readonly unitPrice: number
+  readonly amount: number
+}
+
+export type GraphEntityType = 'market' | 'competitor' | 'regulation' | 'product' | 'channel' | 'matter'
+export type GraphEntityStatus = 'current' | 'superseded'
+export type GraphEdgeKind = 'belongs-to' | 'requires' | 'plans-enter' | 'channel' | 'references'
+export type GraphComputedEdgeKind = 'collaborates' | 'handoff'
+
+export type InboxChannelType = 'feishu' | 'wecom'
+export type InboxChannelStatus = 'active' | 'paused' | 'error'
+
+export type MemoryCategory = 'about-me' | 'recent-projects' | 'lessons'
+
+export interface MemorySource {
+  readonly kind: string
+  readonly refId: string
+  readonly label: string
+}

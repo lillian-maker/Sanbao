@@ -12,7 +12,7 @@ source: human+ai
 
 # 本地账单估算域——billing/records.json+price-book.json、/.sage/billing 单路由、S064/S066 估算面板
 
-对应 [ADR-0462](../../adr/ADR-0462.md)。
+对应 [ADR-0462](../../../adr/ADR-0462.md)。
 
 ## Problem
 

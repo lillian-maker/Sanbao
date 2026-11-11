@@ -1,6 +1,6 @@
 # Sage × 锁定 Figma 同步 · 最终报告
 
-> 分支 `amber-lever`，基线提交 `56b90620`（ADR-0455）→ `477a0f75`（sync-check 加固 + 架构拆分 `3284b143`）。验收命令：`node .scratch/figma-sync/sync-check.mjs --with-tests`（Node v24.18.1）。台账与证据全部在本目录。
+> 分支 `amber-lever`，基线提交 `56b90620`（ADR-0469）→ `477a0f75`（sync-check 加固 + 架构拆分 `3284b143`）。验收命令：`node .scratch/figma-sync/sync-check.mjs --with-tests`（Node v24.18.1）。台账与证据全部在本目录。
 
 ## 1. 范围与方法
 
@@ -23,11 +23,11 @@
 
 | 批次 | Commit | 内容 |
 | --- | --- | --- |
-| 基座 | `56b90620` | token 调色板重建、Manrope/Noto Sans SC 字体管线、按钮/侧栏几何（ADR-0455） |
-| 侧栏 | `c20bb8b6` | 工作区/任务树消费 matterList 投影（ADR-0456） |
+| 基座 | `56b90620` | token 调色板重建、Manrope/Noto Sans SC 字体管线、按钮/侧栏几何（ADR-0469） |
+| 侧栏 | `c20bb8b6` | 工作区/任务树消费 matterList 投影（ADR-0470） |
 | 域1 | `965a2009` `6f0be356` `5adfdc39` | custom-experts/teams 存储 + `/.sage/experts|teams` 路由 + 专家目录/团队页/新建向导 |
-| 域2 | `e4a97eea` | memory 双 store + `/.sage/memory` + S070 设置记忆 pane（ADR-0458） |
-| 域3 | `c330a64c` `44a2fb66` | review reports+findings 双 store + 状态机 + `/.sage/reviews` + S023 会话内审核卡（ADR-0459） |
+| 域2 | `e4a97eea` | memory 双 store + `/.sage/memory` + S070 设置记忆 pane（ADR-0472） |
+| 域3 | `c330a64c` `44a2fb66` | review reports+findings 双 store + 状态机 + `/.sage/reviews` + S023 会话内审核卡（ADR-0473） |
 | 域4 | `7ba0a415` `c21314d4` `2f6194ca` | knowledge graph 双 store + 合并投影（业务实体+专家物化+协作边读时计算）+ S042 页（ADR-0460） |
 | 域5a | `7ada8c9a` `5982000c` | inbox channels store + `/.sage/inbox/channels` + S047 渠道区 + S051/S052 引导（ADR-0461） |
 | 域5b | `996246df` | billing 本地估算双 store + `/.sage/billing` + S064/S066 面板；官网 URL 移除（ADR-0462） |

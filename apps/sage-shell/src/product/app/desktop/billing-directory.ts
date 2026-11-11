@@ -4,22 +4,10 @@
  *  Records are LOCAL ESTIMATES computed from device-local ledgers — never vendor
  *  invoices, and no payment provider exists in this build. */
 
-export type BillingUnit = 'flow-run' | 'review-report' | 'outcome-evaluation' | 'playbook-run'
+import { type BillingBreakdownLine, type BillingPriceBook } from '../../../appservice/contracts.js'
 
-export const BILLING_UNIT_LABELS: Readonly<Record<BillingUnit, string>> = {
-  'flow-run': '专家流程运行',
-  'review-report': '审核报告',
-  'outcome-evaluation': '成果评估',
-  'playbook-run': '自动化剧本运行',
-}
-
-export interface BillingBreakdownLine {
-  readonly unit: BillingUnit
-  readonly label: string
-  readonly count: number
-  readonly unitPrice: number
-  readonly amount: number
-}
+export type { BillingBreakdownLine, BillingPriceBook, BillingPriceBookUnit, BillingUnit } from '../../../appservice/contracts.js'
+export { BILLING_UNIT_LABELS } from '../../../appservice/contracts.js'
 
 export interface BillingRecordEntry {
   readonly recordId: string
@@ -32,16 +20,6 @@ export interface BillingRecordEntry {
   readonly generatedAt: string
   readonly createdAt: string
   readonly updatedAt: string
-}
-
-export interface BillingPriceBookUnit {
-  readonly unit: BillingUnit
-  readonly unitPrice: number
-}
-
-export interface BillingPriceBook {
-  readonly currency: string
-  readonly units: readonly BillingPriceBookUnit[]
 }
 
 export type BillingReadResult =

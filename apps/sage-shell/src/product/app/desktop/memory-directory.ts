@@ -2,13 +2,9 @@
  *  The wire shapes mirror `src/main/memory-store.ts` records; main owns persistence,
  *  this module owns only the read/write side the settings pane consumes. */
 
-export type MemoryCategory = 'about-me' | 'recent-projects' | 'lessons'
+import type { MemoryCategory, MemorySource } from '../../../appservice/contracts.js'
 
-export interface MemorySource {
-  readonly kind: string
-  readonly refId: string
-  readonly label: string
-}
+export type { MemoryCategory, MemorySource } from '../../../appservice/contracts.js'
 
 export interface MemoryItemEntry {
   readonly memoryId: string

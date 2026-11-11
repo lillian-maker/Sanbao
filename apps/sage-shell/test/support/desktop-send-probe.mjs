@@ -275,6 +275,20 @@ async function run() {
   window = target
   if (!await waitForLoaded(target)) throw new Error('the desktop composer did not mount')
   evidence.booted = true
+  // S002/ADR-0463: a fresh root reads onboarding.completed=false; once the state poll lands the
+  // shell swaps to the first-run wizard and unmounts the composer this probe drives. Complete
+  // the guide through the real settings write; the next unbound state poll (3s cadence) flips
+  // the gate back and remounts the composer. A webContents.reload() must NOT be used here: an
+  // unowned top navigation contaminates the frame policy and every /.sage/* read answers 403.
+  // The settle delay covers one full poll period so a state read that was already in flight
+  // when the write landed cannot publish a stale completed:false after we start driving the DOM.
+  evidence.onboardingWrite = (await route('/.sage/settings', {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ family: 'onboarding', patch: { completed: true } }),
+  })).body
+  await delay(3_600)
+  if (!await waitForLoaded(target)) throw new Error('the desktop composer did not remount after onboarding')
   window.webContents.debugger.attach('1.3')
   await installRecorder()
 

@@ -12,7 +12,7 @@ source: human+ai
 
 # Figma 锁定版 token/字体/按钮基座对齐
 
-- 对应 ADR：[ADR-0455](../../../adr/ADR-0455.md)；前序 [ADR-0448](../../../adr/ADR-0448.md)–[ADR-0454](../../../adr/ADR-0454.md)。
+- 对应 ADR：[ADR-0469](../../../adr/ADR-0469.md)；前序 [ADR-0448](../../../adr/ADR-0448.md)–[ADR-0454](../../../adr/ADR-0454.md)。
 - 用户批准：`questions.md` Q-X1（Manrope+Noto Sans SC）、Q-X2（调色板按 Figma 值重建）2026-11-10 答复「确认」；后端四方案与 approval.json 同日批准。
 - 锁定版本：`2418744910092471861`（`.scratch/figma-sync/version-lock.json`），此后只读 `figma.json`。
 

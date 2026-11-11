@@ -149,7 +149,7 @@ source: ai
 | 问题 | 终裁 |
 |---|---|
 | Q-A1–Q-A5（S006/S007/S010/S012/S014） | 会话/任务详情屏已存在；字段级差异在 diff.csv「问我」行，待真实数据核对 |
-| Q-A6 ★ | 已实现：`matters/review-reports.json` + `review-findings.json` 双 store，pending→applied\|dismissed 状态机（ADR-0459，commit `c330a64c`/`44a2fb66`） |
+| Q-A6 ★ | 已实现：`matters/review-reports.json` + `review-findings.json` 双 store，pending→applied\|dismissed 状态机（ADR-0473，commit `c330a64c`/`44a2fb66`） |
 | Q-B1/B2/B4（S015/S017/S020） | 页面已存在；字段级差异在 diff.csv「问我」行 |
 | Q-B3 ★ | 已答复：成员=专家（数字员工），非人类用户 |
 | Q-B5 置顶分组 | 侧栏按 matterList 投影渲染；pinned 字段未实现，差异在 diff.csv |
@@ -157,7 +157,7 @@ source: ai
 | Q-B7 手机 App | 未实现；差异在 diff.csv「问我」行 |
 | Q-C1/Q-D1（S021/S026） | 编排视图与 /.sage/search 已存在；字段级差异在 diff.csv |
 | Q-E1 | 专家资料页已按 registry+custom 双源实现（域1批次） |
-| Q-E2/E3 ★ | 已实现：custom-experts/teams 双 store + `/.sage/experts|teams` + 七步向导（ADR-0457 系） |
+| Q-E2/E3 ★ | 已实现：custom-experts/teams 双 store + `/.sage/experts|teams` + 七步向导（ADR-0471 系） |
 | Q-F1 | 知识详情页既有实现保留 |
 | Q-F2 ★ | 已实现：业务实体+专家物化+协作边读时计算合并投影（ADR-0460，commit `7ba0a415`/`c21314d4`） |
 | Q-G1（S044–S046 扩展市场） | 未实现远程市场；差异在 diff.csv「问我」行 |
@@ -168,7 +168,7 @@ source: ai
 | Q-L1/L2 ★ | 已实现：billing 本地估算双 store + 官网外链移除（ADR-0462，commit `996246df`） |
 | Q-M1（S067） | 账号资料走既有 settings/account 面；头像未实现，差异在 diff.csv |
 | Q-M2（S069） | 已实现：第六 settings 族 notifications（16 键）+ 4×3 矩阵 pane（ADR-0466，commit `4b322116`）；投递适配器本批续作 |
-| Q-M3 ★ | 已实现：memory 双 store + S070 pane（ADR-0458，commit `e4a97eea`） |
+| Q-M3 ★ | 已实现：memory 双 store + S070 pane（ADR-0472，commit `e4a97eea`） |
 | Q-M4（S074） | 安全设置 pane 既有；差异在 diff.csv |
 | Q-M5 ★ | **仍待产品决策**：企业身份源（企微/飞书/自建 SSO）、成员/部门/额度数据源、离职动作语义——四屏证据已按「部分」落账，真实企业服务未接入 |
 | Q-M6（S081） | 图标×主题偏好既有 icon-appearance/file-icons 键；差异在 diff.csv |

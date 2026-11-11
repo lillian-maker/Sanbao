@@ -21,19 +21,14 @@ import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
 
-import type { MemoryWriteRequest } from '../appservice/contracts.js'
+import type { MemoryCategory, MemorySource, MemoryWriteRequest } from '../appservice/contracts.js'
+
+export type { MemoryCategory, MemorySource } from '../appservice/contracts.js'
 
 export const MEMORY_ITEMS_SCHEMA = 'sage.memory.items.v1'
 export const MEMORY_SETTINGS_SCHEMA = 'sage.memory.settings.v1'
 
-export const MEMORY_CATEGORIES = ['about-me', 'recent-projects', 'lessons'] as const
-export type MemoryCategory = (typeof MEMORY_CATEGORIES)[number]
-
-export interface MemorySource {
-  readonly kind: string
-  readonly refId: string
-  readonly label: string
-}
+export const MEMORY_CATEGORIES = ['about-me', 'recent-projects', 'lessons'] as const satisfies readonly MemoryCategory[]
 
 export interface MemoryItemRecord {
   readonly memoryId: string

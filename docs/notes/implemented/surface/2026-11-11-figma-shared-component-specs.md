@@ -10,7 +10,7 @@ owner: self
 source: human+ai
 ---
 
-# Note · 共享组件规格收口（第 2 批）
+# Note · 共享组件规格收口（第 2 批，ADR-0465）
 
 ## Problem
 
