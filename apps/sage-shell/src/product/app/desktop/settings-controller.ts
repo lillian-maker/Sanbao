@@ -8,16 +8,19 @@
  */
 import {
   parseGeneralSettingsPatch,
+  parseNotificationPatch,
   parseOnboardingPatch,
   parseShortcutSettingsPatch,
   parseUsageThresholdPatch,
   parseVoiceSettingsPatch,
   readGeneralSettingsValues,
+  readNotificationSettingsValues,
   readOnboardingSettingsValues,
   readShortcutSettingsValues,
   readUsageThresholdValues,
   readVoiceSettingsValues,
   type GeneralSettingsValues,
+  type NotificationSettingsValues,
   type OnboardingSettingsValues,
   type SettingsFamily,
   type ShortcutSettingsValues,
@@ -35,6 +38,8 @@ export interface SettingsVoiceState {
   readonly usage: UsageThresholdValues
   /** S002: the first-run guide state — completed flag, step, and profile picks. */
   readonly onboarding: OnboardingSettingsValues
+  /** S069: the notification matrix, DND window and dock badge preferences. */
+  readonly notifications: NotificationSettingsValues
   readonly inputDevice?: string
   readonly dictationEnabled?: boolean
   readonly dictationPolish?: boolean
@@ -77,6 +82,8 @@ export interface SettingsController {
   readonly saveUsageThresholds?: (patch: Partial<UsageThresholdValues>) => Promise<SettingsSaveResult>
   /** S002: same seam. The first-run guide only claims persistence when this exists. */
   readonly saveOnboarding?: (patch: Partial<OnboardingSettingsValues>) => Promise<SettingsSaveResult>
+  /** S069: same seam. The notification pane only claims persistence when this exists. */
+  readonly saveNotifications?: (patch: Partial<NotificationSettingsValues>) => Promise<SettingsSaveResult>
 }
 
 type SettingsFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -131,6 +138,7 @@ export function classifySettingsRead(input: unknown): SettingsRead {
       shortcuts: readShortcutSettingsValues(isRecord(families) ? families.shortcuts : undefined),
       usage: readUsageThresholdValues(isRecord(families) ? families.usage : undefined),
       onboarding: readOnboardingSettingsValues(isRecord(families) ? families.onboarding : undefined),
+      notifications: readNotificationSettingsValues(isRecord(families) ? families.notifications : undefined),
       inputDevice: parsedVoice.inputDevice,
       dictationEnabled: parsedVoice.dictationEnabled,
       dictationPolish: parsedVoice.dictationPolish,
@@ -170,7 +178,7 @@ function normalizePatch(patch: Partial<SettingsVoiceState>): Partial<VoiceSettin
 
 async function postSettingsPatch(
   family: SettingsFamily,
-  patch: Partial<VoiceSettingsValues> | Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues> | Partial<OnboardingSettingsValues>,
+  patch: Partial<VoiceSettingsValues> | Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues> | Partial<OnboardingSettingsValues> | Partial<NotificationSettingsValues>,
   fetcher: SettingsFetch,
   createSignal: () => AbortSignal,
 ): Promise<boolean> {
@@ -288,6 +296,17 @@ export function createSettingsController(options: {
       const confirmed = normalized === undefined
         ? false
         : await postSettingsPatch('onboarding', normalized, fetcher, createSignal)
+      const read = await authoritativeRead()
+      const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
+      publish({ read, saving: false, lastSave: outcome })
+      return { outcome, read }
+    }),
+    saveNotifications: (patch) => enqueue(async (): Promise<SettingsSaveResult> => {
+      publish({ ...current, saving: true, lastSave: 'idle' })
+      const normalized = parseNotificationPatch(patch)
+      const confirmed = normalized === undefined
+        ? false
+        : await postSettingsPatch('notifications', normalized, fetcher, createSignal)
       const read = await authoritativeRead()
       const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
       publish({ read, saving: false, lastSave: outcome })

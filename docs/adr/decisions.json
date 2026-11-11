@@ -17606,6 +17606,46 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0466",
+      "title": "ADR-0466 · S069 设置·通知——复用 /.sage/settings 族分派落地 notifications 偏好族与矩阵 pane",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "通知偏好复用 /.sage/settings 族分派：不新开路由、不新建存储，notifications 为第六 settings 族，wire/store/read/write 全链路共用 contracts.ts 唯一事实家。",
+          "constraints": [
+            "POST 体仍是 {family, patch} 封闭结构",
+            "isSettingsSavedReceipt 族白名单必须与 SettingsWriteRequest 同步"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "16 键封闭语法：12 矩阵布尔 + dndEnabled + dndStart/dndEnd(HH:MM) + badgeNeedsAction；非法时钟、非布尔、未知键、空 patch 均 400。",
+          "constraints": [
+            "时钟格式 ^([01]\\d|2[0-3]):[0-5]\\d$",
+            "patch 至少一键且不超 16 键"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "默认值遵循 Figma 语义与诚实约束：in-app 开（通知中心真实存在）、push/email 关（投递适配器未接线）、DND 关 22:00–08:00、角标开；旧文档无族键按默认值读取不判 unreadable。",
+          "constraints": [
+            "未接线能力不得以默认开启冒充已生效",
+            "旧 settings.v1 文档必须可读"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "消费侧留白如实呈现：pane 注明 push/email 投递未接入；DND 抑制、角标计数联动属后续域，本批只交付偏好持久化与管理面。",
+          "constraints": [
+            "UI 不得暗示未接线行为已生效",
+            "偏好写回必须经 POST→GET 重读确认"
+          ]
+        }
+      ]
     }
   ]
 }

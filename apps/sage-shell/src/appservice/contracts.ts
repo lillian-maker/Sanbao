@@ -1786,6 +1786,89 @@ export function parseOnboardingPatch(value: unknown): Partial<OnboardingSettings
   return record as Partial<OnboardingSettingsValues>
 }
 
+/** S069 notification preferences. The notification center keeps every message; these keys only
+ *  control the extra reminders Figma lays out — a 4×3 type×channel matrix, the do-not-disturb
+ *  window and the needs-action dock badge. `email`/`push` columns persist as preferences even
+ *  though no delivery adapter is wired yet; the pane says so instead of implying delivery. */
+export interface NotificationSettingsValues {
+  readonly needsActionInApp: boolean
+  readonly needsActionPush: boolean
+  readonly needsActionEmail: boolean
+  readonly taskDoneInApp: boolean
+  readonly taskDonePush: boolean
+  readonly taskDoneEmail: boolean
+  readonly mentionInApp: boolean
+  readonly mentionPush: boolean
+  readonly mentionEmail: boolean
+  readonly billingInApp: boolean
+  readonly billingPush: boolean
+  readonly billingEmail: boolean
+  readonly dndEnabled: boolean
+  readonly dndStart: string
+  readonly dndEnd: string
+  readonly badgeNeedsAction: boolean
+}
+
+export const NOTIFICATION_MATRIX_TYPES = ['needsAction', 'taskDone', 'mention', 'billing'] as const
+export const NOTIFICATION_MATRIX_CHANNELS = ['inApp', 'push', 'email'] as const
+export const NOTIFICATION_KEYS = [
+  'needsActionInApp', 'needsActionPush', 'needsActionEmail',
+  'taskDoneInApp', 'taskDonePush', 'taskDoneEmail',
+  'mentionInApp', 'mentionPush', 'mentionEmail',
+  'billingInApp', 'billingPush', 'billingEmail',
+  'dndEnabled', 'dndStart', 'dndEnd', 'badgeNeedsAction',
+] as const
+
+/** Defaults: in-app reminders on (the notification center exists), push/email off (no delivery
+ *  adapter is wired, so "on" would be a false promise), DND off with the Figma window, badge on. */
+export const NOTIFICATION_DEFAULTS: NotificationSettingsValues = {
+  needsActionInApp: true, needsActionPush: false, needsActionEmail: false,
+  taskDoneInApp: true, taskDonePush: false, taskDoneEmail: false,
+  mentionInApp: true, mentionPush: false, mentionEmail: false,
+  billingInApp: true, billingPush: false, billingEmail: false,
+  dndEnabled: false, dndStart: '22:00', dndEnd: '08:00',
+  badgeNeedsAction: true,
+}
+
+function isClockTime(value: unknown): value is string {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+}
+
+/** Read side: per-key fallback, so a stale or hand-edited boolean or clock string drops only
+ *  itself; a malformed time falls back to the Figma window rather than half-adopting. */
+export function readNotificationSettingsValues(value: unknown): NotificationSettingsValues {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return NOTIFICATION_DEFAULTS
+  const record = value as Record<string, unknown>
+  const pick = (key: Exclude<keyof NotificationSettingsValues, 'dndStart' | 'dndEnd'>): boolean =>
+    typeof record[key] === 'boolean' ? record[key] as boolean : NOTIFICATION_DEFAULTS[key]
+  return {
+    needsActionInApp: pick('needsActionInApp'), needsActionPush: pick('needsActionPush'), needsActionEmail: pick('needsActionEmail'),
+    taskDoneInApp: pick('taskDoneInApp'), taskDonePush: pick('taskDonePush'), taskDoneEmail: pick('taskDoneEmail'),
+    mentionInApp: pick('mentionInApp'), mentionPush: pick('mentionPush'), mentionEmail: pick('mentionEmail'),
+    billingInApp: pick('billingInApp'), billingPush: pick('billingPush'), billingEmail: pick('billingEmail'),
+    dndEnabled: pick('dndEnabled'),
+    dndStart: isClockTime(record.dndStart) ? record.dndStart : NOTIFICATION_DEFAULTS.dndStart,
+    dndEnd: isClockTime(record.dndEnd) ? record.dndEnd : NOTIFICATION_DEFAULTS.dndEnd,
+    badgeNeedsAction: pick('badgeNeedsAction'),
+  }
+}
+
+/** The closed write grammar: the sixteen notification keys, at least one. Clock strings must be
+ *  HH:MM in 00:00–23:59; every other key is a boolean. */
+export function parseNotificationPatch(value: unknown): Partial<NotificationSettingsValues> | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length === 0 || keys.length > NOTIFICATION_KEYS.length) return undefined
+  if (!keys.every((key) => (NOTIFICATION_KEYS as readonly string[]).includes(key))) return undefined
+  for (const key of keys) {
+    if (key === 'dndStart' || key === 'dndEnd') {
+      if (!isClockTime(record[key])) return undefined
+    } else if (typeof record[key] !== 'boolean') return undefined
+  }
+  return record as Partial<NotificationSettingsValues>
+}
+
 /** The one closed write request behind `POST /.sage/settings`: a family name plus that family's
  *  own closed patch. The route boundary and the main-owned store share this type, so the wire
  *  and the file cannot drift apart. */
@@ -1795,6 +1878,7 @@ export type SettingsWriteRequest =
   | { readonly family: 'shortcuts', readonly patch: Partial<ShortcutSettingsValues> }
   | { readonly family: 'usage', readonly patch: Partial<UsageThresholdValues> }
   | { readonly family: 'onboarding', readonly patch: Partial<OnboardingSettingsValues> }
+  | { readonly family: 'notifications', readonly patch: Partial<NotificationSettingsValues> }
 
 /** Read side: per-key fallback to `null`, so a stale or hand-edited record never half-adopts. */
 export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues {
@@ -1817,7 +1901,7 @@ export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues
 
 /** The read families of the settings document. Writes are per-family: each family that has a
  *  closed patch parser may be saved; a POST for any other family stays a 400 at the route. */
-export const SETTINGS_FAMILIES = ['voice', 'general', 'shortcuts', 'usage', 'onboarding'] as const
+export const SETTINGS_FAMILIES = ['voice', 'general', 'shortcuts', 'usage', 'onboarding', 'notifications'] as const
 export type SettingsFamily = (typeof SETTINGS_FAMILIES)[number]
 
 export interface SettingsFamilies {
@@ -1829,6 +1913,8 @@ export interface SettingsFamilies {
   readonly usage: UsageThresholdValues
   /** S002 first-run guide: completed flag plus step and profile picks. */
   readonly onboarding: OnboardingSettingsValues
+  /** S069: the notification matrix, DND window and dock badge preferences. */
+  readonly notifications: NotificationSettingsValues
 }
 
 /** The store's snapshot and the GET DTO's values half. savedAt is null until the first save. */

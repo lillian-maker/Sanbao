@@ -282,6 +282,18 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .settings-observed-note-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 40px; padding: 6px 0; flex-wrap: wrap; }
 .sage-desktop .settings-observed-note-bar > .settings-observed-note { margin: 0; min-width: 0; flex: 1 1 auto; overflow-wrap: anywhere; }
 .sage-desktop .settings-observed-note-bar > .text-button { flex: 0 0 auto; }
+/* S069: the notification matrix and its toggle rows reuse the observed-group card language. */
+.sage-desktop .settings-notification-matrix { width: 100%; border-collapse: collapse; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); overflow: hidden; }
+.sage-desktop .settings-notification-matrix th, .sage-desktop .settings-notification-matrix td { padding: 10px 14px; text-align: left; font-size: 13px; color: var(--sage-ink); }
+.sage-desktop .settings-notification-matrix thead th { font-size: 12px; font-weight: 600; color: var(--sage-faint); background: var(--sage-bubble); }
+.sage-desktop .settings-notification-matrix tbody th { font-weight: 500; }
+.sage-desktop .settings-notification-matrix tbody th small { display: block; margin-top: 2px; font-weight: 400; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .settings-notification-matrix tbody tr + tr th, .sage-desktop .settings-notification-matrix tbody tr + tr td { border-top: 1px solid var(--sage-divider-hairline); }
+.sage-desktop .settings-notification-matrix td { text-align: center; }
+.sage-desktop .settings-toggle-row { display: flex; align-items: center; gap: 10px; min-height: 40px; padding: 10px 14px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); font-size: 13px; color: var(--sage-ink); cursor: pointer; }
+.sage-desktop .settings-toggle-row input { accent-color: var(--sage-brand); }
+.sage-desktop .settings-notification-window { margin: 0; padding: 10px 14px; border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); font-size: 13px; color: var(--sage-ink); font-variant-numeric: tabular-nums; }
+.sage-desktop .settings-notification-window input[type="time"] { margin-left: 6px; font: inherit; color: var(--sage-ink); background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 6px; padding: 2px 6px; }
 .sage-desktop .settings-models-row-menu { position: absolute; right: 0; top: calc(100% + 4px); min-width: 140px; z-index: 26; display: flex; flex-direction: column; gap: 2px; padding: 6px; background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 10px; box-shadow: var(--sage-shadow); }
 .sage-desktop .settings-models-row-menu button { text-align: left; width: 100%; padding: 7px 10px; border-radius: 6px; font-size: 13px; }
 .sage-desktop .settings-models-field { display: grid; gap: 6px; font-size: 13px; color: var(--sage-ink); }

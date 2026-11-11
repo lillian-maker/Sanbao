@@ -14,7 +14,7 @@ import type {
   WorkspaceMeta,
   WorkspaceMutationRequest,
 } from './contracts.js'
-import { parseGeneralSettingsPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
+import { parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
 import type { BillingWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
@@ -1331,6 +1331,10 @@ function parseSettingsWrite(body: string): SettingsWriteRequest | undefined {
   if (record.family === 'onboarding') {
     const patch = parseOnboardingPatch(record.patch)
     return patch === undefined ? undefined : { family: 'onboarding', patch }
+  }
+  if (record.family === 'notifications') {
+    const patch = parseNotificationPatch(record.patch)
+    return patch === undefined ? undefined : { family: 'notifications', patch }
   }
   return undefined
 }

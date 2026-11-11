@@ -152,13 +152,13 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
   })
 
   // Q3-23 (ADR-0442) deleted the placeholder panes; S070 (Figma 记忆) added one real pane —
-  // PANES holds 19 entries. 审计与账本 renders in its own group outside the list (its
-  // aria-label is pinned by the paper-tiger wave fixture), so `li button` = 18 while the
-  // PANES list holds 19 — the two numbers differ by design rather than by drift.
-  it('renders the 19-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
+  // PANES holds 20 entries. 审计与账本 renders in its own group outside the list (its
+  // aria-label is pinned by the paper-tiger wave fixture), so `li button` = 19 while the
+  // PANES list holds 20 — the two numbers differ by design rather than by drift.
+  it('renders the 20-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     const nav = container.querySelector('[aria-label="设置导航"]')!
-    expect(nav.querySelectorAll('li button')).toHaveLength(18)
+    expect(nav.querySelectorAll('li button')).toHaveLength(19)
     for (const group of ['个人', '集成', '编码', '归档管理', '其他']) {
       expect(nav.textContent).toContain(group)
     }

@@ -12,6 +12,7 @@ import { join } from 'node:path'
 
 import {
   readGeneralSettingsValues,
+  readNotificationSettingsValues,
   readOnboardingSettingsValues,
   readShortcutSettingsValues,
   readUsageThresholdValues,
@@ -71,6 +72,7 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
       shortcuts: readShortcutSettingsValues(null),
       usage: readUsageThresholdValues(null),
       onboarding: readOnboardingSettingsValues(null),
+      notifications: readNotificationSettingsValues(null),
     }
     const absent: SettingsSnapshot = { families: defaults, savedAt: null, readState: 'absent', code: null }
     const unreadable = (code: string): SettingsSnapshot => ({ families: defaults, savedAt: null, readState: 'unreadable', code })
@@ -99,6 +101,9 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
           // S002: a document written before the guide existed reads as "not completed" — the
           // wizard then runs once and persists, which is the first-run truth for that install.
           onboarding: readOnboardingSettingsValues(families?.onboarding),
+          // S069: a document written before the notification family existed reads as the Figma
+          // defaults — in-app on, push/email off, DND off — which is the truth for that install.
+          notifications: readNotificationSettingsValues(families?.notifications),
         },
         savedAt: record.savedAt,
         readState: 'read',
@@ -140,6 +145,9 @@ export function createSettings(deps: SettingsStoreDeps): SettingsStore {
         onboarding: request.family === 'onboarding'
           ? readOnboardingSettingsValues({ ...current.families.onboarding, ...request.patch })
           : current.families.onboarding,
+        notifications: request.family === 'notifications'
+          ? readNotificationSettingsValues({ ...current.families.notifications, ...request.patch })
+          : current.families.notifications,
       }
       const savedAt = deps.now()
       const temporary = `${deps.file}.${randomUUID()}.tmp`

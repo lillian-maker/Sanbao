@@ -113,21 +113,21 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     })
   }
 
-  // Q3-22/Q3-23 deleted 12 panes and B4-02 deleted 移动端; S070 added 记忆 — 19 PANES remain.
-  // 审计与账本 renders in its own group outside the list, so 18 list buttons plus that one
-  // button equal the PANES list exactly — the two numbers differ by design, not by drift.
-  it('lists exactly the nineteen entries the navigation declares', () => {
+  // Q3-22/Q3-23 deleted 12 panes and B4-02 deleted 移动端; S070 added 记忆 and S069 added 通知 —
+  // 20 PANES remain. 审计与账本 renders in its own group outside the list, so 19 list buttons
+  // plus that one button equal the PANES list exactly — the two numbers differ by design.
+  it('lists exactly the twenty entries the navigation declares', () => {
     const container = mount()
     const nav = container.querySelector('[aria-label="设置导航"]') as HTMLElement
-    expect(nav.querySelectorAll('li button')).toHaveLength(18)
-    expect(nav.querySelectorAll('button')).toHaveLength(19)
+    expect(nav.querySelectorAll('li button')).toHaveLength(19)
+    expect(nav.querySelectorAll('button')).toHaveLength(20)
   })
 
   // The deletions are pinned by name: a pane that quietly came back would have no route behind it.
   it('no longer lists the deleted placeholder panes', () => {
     const container = mount()
     for (const label of [
-      'QQQ 游乐场', '模式配置', '通知', '桌面宠物', '数据导入', '钩子', '电脑操控',
+      'QQQ 游乐场', '模式配置', '桌面宠物', '数据导入', '钩子', '电脑操控',
       'Git', 'Worktrees', '实验功能', '网络',
     ]) {
       expect(container.querySelector(`[aria-label="设置项 ${label}"]`), label).toBeNull()
