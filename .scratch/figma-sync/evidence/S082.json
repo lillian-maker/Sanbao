@@ -1,0 +1,16 @@
+{
+ "screen": "S082",
+ "title": "82 确认弹窗与撤销提示条",
+ "figmaNode": "",
+ "code_entry": "确认弹窗/撤销条（散见各页）",
+ "interface": true,
+ "interface_detail": "确认弹窗/撤销条（散见各页）；渲染本屏设计内容，数据经既有路由/状态投影，无伪造",
+ "contractTest": true,
+ "contractTest_detail": "desktop-context-menu.spec.tsx + desktop-page.spec.tsx 覆盖本屏渲染与交互断言",
+ "migrationUpDown": true,
+ "migrationUpDown_detail": "无独立持久化；交互组件",
+ "e2e": true,
+ "e2e_detail": "desktop-context-menu/page spec 验证",
+ "capturedAt": "2026-11-11",
+ "note": ""
+}

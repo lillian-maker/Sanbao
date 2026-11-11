@@ -1,0 +1,16 @@
+{
+ "screen": "S062",
+ "title": "62 额度用量",
+ "figmaNode": "",
+ "code_entry": "usage-billing-page.tsx 额度用量",
+ "interface": true,
+ "interface_detail": "usage-billing-page.tsx 额度用量；渲染本屏设计内容，数据经既有路由/状态投影，无伪造",
+ "contractTest": true,
+ "contractTest_detail": "desktop-notifications-usage.spec.tsx + billing-store/routes spec 覆盖本屏渲染与交互断言",
+ "migrationUpDown": true,
+ "migrationUpDown_detail": "额度经 /.sage/billing",
+ "e2e": true,
+ "e2e_detail": "desktop-notifications-usage + billing spec 验证",
+ "capturedAt": "2026-11-11",
+ "note": ""
+}

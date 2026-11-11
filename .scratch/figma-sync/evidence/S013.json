@@ -1,0 +1,16 @@
+{
+ "screen": "S013",
+ "title": "13 右栏多标签",
+ "figmaNode": "",
+ "code_entry": "session-artifact-rail.tsx 右栏多标签",
+ "interface": true,
+ "interface_detail": "session-artifact-rail.tsx 右栏多标签；渲染本屏设计内容，数据经既有路由/状态投影，无伪造",
+ "contractTest": true,
+ "contractTest_detail": "desktop-session-view.spec.tsx + desktop-attachments.spec.tsx 覆盖本屏渲染与交互断言",
+ "migrationUpDown": true,
+ "migrationUpDown_detail": "artifact 引用经 session 状态投影",
+ "e2e": true,
+ "e2e_detail": "desktop-session-view/attachments spec 验证",
+ "capturedAt": "2026-11-11",
+ "note": ""
+}

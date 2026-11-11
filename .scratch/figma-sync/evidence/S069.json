@@ -1,0 +1,16 @@
+{
+ "screen": "S069",
+ "title": "69 设置 · 通知",
+ "figmaNode": "",
+ "code_entry": "通知设置（device-preferences）",
+ "interface": false,
+ "interface_detail": "通知偏好设置页未实现；settings 导航无通知 pane。通知中心页存在（notification-center-page.tsx）与 notifications 状态槽（/.sage/state），但「设置·通知」偏好界面缺失——待实现或重新归类",
+ "contractTest": false,
+ "contractTest_detail": "无通知设置 pane 的专属 spec；desktop-notifications-usage.spec 仅覆盖通知中心列表",
+ "migrationUpDown": true,
+ "migrationUpDown_detail": "通知已读状态经 notifications 路由持久化（notificationId/mark-read）；偏好设置无存储",
+ "e2e": false,
+ "e2e_detail": "无对应页面可验收",
+ "capturedAt": "2026-11-11",
+ "note": ""
+}

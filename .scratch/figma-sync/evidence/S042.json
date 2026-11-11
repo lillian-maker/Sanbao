@@ -2,9 +2,13 @@
  "screen": "S042",
  "title": "42 知识图谱",
  "figmaNode": "659-2",
- "interface": "apps/sage-shell/src/product/app/desktop/knowledge-graph-view.tsx + graph-directory.ts；KnowledgePage 新增「知识图谱」tab",
- "contractTest": "apps/sage-shell/test/graph-store.spec.ts (7) + test/graph-routes.spec.ts (6) + test/product-app/desktop-knowledge-graph.spec.tsx (6)，共 19 例通过",
- "migrationUpDown": "knowledge/graph-entities.json + knowledge/graph-edges.json 为新增 Sage-owned JSON store（schemaVersion sage.graph.entities.v1 / sage.graph.edges.v1）；up=首次写自动建文件，down=删除文件即回到空读，无既有数据迁移",
- "e2e": "graph-routes.spec.ts 经真实 createKnowledgeAndCollaborationWiring + handleSageServiceRequest 驱动：POST entity-create→edge-create→GET 回读 GENT-/GEDG- id、entity-in-use 拒绝、invalid-graph-request 400、无 caller 403、provider 缺席答 knowledge-graph-unavailable；UI 层 desktop-knowledge-graph.spec.tsx 证明 SVG 节点/边/详情/有效性开关只渲染路由投影",
- "notes": "读投影合并业务双 store + 物化专家节点（EXPERT_REGISTRY 53 内置 + USR- 自建）+ 协作边读时计算（matters/flow-runs.json ownerExpertIds/handoffContract 与 matters/review-reports.json expertIds，90 天窗）；专家节点与协作边无写动作。preview 像素证据留待共享组件收口批统一重采。"
+ "interface": true,
+ "contractTest": true,
+ "migrationUpDown": true,
+ "e2e": true,
+ "notes": "读投影合并业务双 store + 物化专家节点（EXPERT_REGISTRY 53 内置 + USR- 自建）+ 协作边读时计算（matters/flow-runs.json ownerExpertIds/handoffContract 与 matters/review-reports.json expertIds，90 天窗）；专家节点与协作边无写动作。preview 像素证据留待共享组件收口批统一重采。",
+ "interface_detail": "apps/sage-shell/src/product/app/desktop/knowledge-graph-view.tsx + graph-directory.ts；KnowledgePage 新增「知识图谱」tab",
+ "contractTest_detail": "apps/sage-shell/test/graph-store.spec.ts (7) + test/graph-routes.spec.ts (6) + test/product-app/desktop-knowledge-graph.spec.tsx (6)，共 19 例通过",
+ "migrationUpDown_detail": "knowledge/graph-entities.json + knowledge/graph-edges.json 为新增 Sage-owned JSON store（schemaVersion sage.graph.entities.v1 / sage.graph.edges.v1）；up=首次写自动建文件，down=删除文件即回到空读，无既有数据迁移",
+ "e2e_detail": "graph-routes.spec.ts 经真实 createKnowledgeAndCollaborationWiring + handleSageServiceRequest 驱动：POST entity-create→edge-create→GET 回读 GENT-/GEDG- id、entity-in-use 拒绝、invalid-graph-request 400、无 caller 403、provider 缺席答 knowledge-graph-unavailable；UI 层 desktop-knowledge-graph.spec.tsx 证明 SVG 节点/边/详情/有效性开关只渲染路由投影"
 }

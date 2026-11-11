@@ -1,0 +1,16 @@
+{
+ "screen": "S049",
+ "title": "49 收件列表视图",
+ "figmaNode": "",
+ "code_entry": "matter-partition-page.tsx 收件列表",
+ "interface": true,
+ "interface_detail": "matter-partition-page.tsx 收件列表；渲染本屏设计内容，数据经既有路由/状态投影，无伪造",
+ "contractTest": true,
+ "contractTest_detail": "同上 覆盖本屏渲染与交互断言",
+ "migrationUpDown": true,
+ "migrationUpDown_detail": "同上",
+ "e2e": true,
+ "e2e_detail": "同上 + shots/S047.png 覆盖收件页",
+ "capturedAt": "2026-11-11",
+ "note": ""
+}

@@ -1,0 +1,16 @@
+{
+ "screen": "S010",
+ "title": "10 从消息分叉新任务",
+ "figmaNode": "",
+ "code_entry": "session-fork-menu-item.tsx",
+ "interface": true,
+ "interface_detail": "session-fork-menu-item.tsx；渲染本屏设计内容，数据经既有路由/状态投影，无伪造",
+ "contractTest": true,
+ "contractTest_detail": "desktop-session-fork.spec.tsx 覆盖本屏渲染与交互断言",
+ "migrationUpDown": true,
+ "migrationUpDown_detail": "分叉产生新 matter，经 draft/matter 链路持久化",
+ "e2e": true,
+ "e2e_detail": "desktop-session-fork.spec 专项验证",
+ "capturedAt": "2026-11-11",
+ "note": ""
+}
