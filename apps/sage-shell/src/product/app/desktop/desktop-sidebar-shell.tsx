@@ -147,13 +147,14 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
   const [open, setOpen] = useState(false)
   const [appearanceOpen, setAppearanceOpen] = useState(false)
   const [aboutOpen, setAboutOpen] = useState(false)
+  const [updateNote, setUpdateNote] = useState<string | null>(null)
   const [preferenceState, setPreferenceState] = useState(() => preferences.snapshot())
   useEffect(() => preferences.subscribe(setPreferenceState), [preferences])
   const root = useRef<HTMLDivElement>(null)
   const menu = useRef<HTMLDivElement>(null)
   const opener = useRef<HTMLButtonElement>(null)
   const aboutCloseRef = useRef<HTMLButtonElement>(null)
-  const close = () => { setOpen(false); setAppearanceOpen(false); opener.current?.focus() }
+  const close = () => { setOpen(false); setAppearanceOpen(false); setUpdateNote(null); opener.current?.focus() }
   const openAbout = () => {
     setOpen(false)
     setAppearanceOpen(false)
@@ -255,6 +256,9 @@ export function AccountEntry({ account, navigate, preferences, diagnostics }: { 
             </select>
           </label>)}
       </div>}
+      <button type="button" className="sg-menu-item" role="menuitem" aria-label="检查更新"
+        onClick={() => setUpdateNote('当前版本不包含应用内更新；新版本请通过分发渠道获取。')}><Icon name="refresh" size={18} />检查更新</button>
+      {updateNote !== null && <p className="account-menu-status" role="status">{updateNote}</p>}
       <button type="button" className="sg-menu-item" role="menuitem" aria-label="关于 Sage"
         onClick={openAbout}><Icon name="info" size={18} />关于 Sage</button>
       <button type="button" className="sg-menu-item" role="menuitem" aria-label="账号与设置页" onClick={() => { close(); navigate('账号与设置') }}><Icon name="settings" size={18} />账号与设置</button>

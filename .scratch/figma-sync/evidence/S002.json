@@ -1,0 +1,14 @@
+{
+  "screen": "02 首次引导",
+  "code_entry": "apps/sage-shell/src/product/app/desktop/onboarding-page.tsx",
+  "interface": true,
+  "interface_detail": "三步向导：第 1 步欢迎（无锁定帧，如实用 S001 tagline）；第 2 步为锁定帧 664:2——「第 2 步，共 3 步」「你的业务主要在哪里？」逐字 + 目标市场/主要渠道/品类三组封闭 chips（ONBOARDING_MARKETS/CHANNELS/CATEGORIES 与帧一致）+ 跳过/上一步/下一步：选择主题风格；第 3 步主题风格（无锁定帧）写真实 device-preferences 而非 settings 族。门禁：OnboardingGateStatus{state,completed} 可选槽骑 /.sage/state，仅确认 completed:false 才显示；缺席/unavailable 保持壳层。",
+  "contractTest": true,
+  "contractTest_detail": "test/product-app/desktop-login-onboarding.spec.tsx S002 七例：水合已存 step/picks、开始→选择→主题→完成全链路持久化断言、跳过、上一步、拒存具名说明仍继续、不可读具名说明；门禁三态（completed/unavailable/absent）页面级用例。test/settings-routes.spec.ts +5 例：onboarding 族往返/部分合并/封闭语法拒绝/跨族保留/旧文档回落。",
+  "migrationUpDown": true,
+  "migrationUpDown_detail": "settings 文档第五族 onboarding{completed,step,markets,channels,categories}；旧文档缺族读为默认值（未完成）不判 unreadable——首启真相。up = POST /.sage/settings {family:'onboarding'}；down = 族缺席即回到未完成。settings-routes 旧文档用例覆盖。",
+  "e2e": true,
+  "e2e_detail": "shots/S002.png + evidence-live/S002.json：隔离 preview 首启（onboarding 缺席→completed:false）门禁自动显示向导；经真实点击走完 开始→选 美国/Amazon/母婴→下一步→深色→完成；GET /.sage/settings 实测落盘 {completed:true,step:3,markets:['美国'],channels:['Amazon'],categories:['母婴']}，壳层恢复。",
+  "capturedAt": "2026-11-11",
+  "bundle": "desktop-bundle.js 1,587,061 bytes（本批构建后产物）"
+}

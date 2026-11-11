@@ -470,3 +470,92 @@ describe('the usage-threshold family round-trips through /.sage/settings', () =>
     expect(body.families?.usage?.planRemainingPercent).toBe(15)
   })
 })
+
+/**
+ * S002: the first-run guide is the settings document's fifth family. Same boundary as the other
+ * families — the failure this guards is a round-trip failure: a family missing from
+ * `parseSettingsWrite` makes every wizard save a 400, and a family missing from the document
+ * read makes a finished guide re-appear on every launch.
+ */
+describe('the onboarding family round-trips through /.sage/settings', () => {
+  it('saves the completed flag, step and pick lists, then reads the same values back', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+
+    const saved = await post(providers, {
+      family: 'onboarding',
+      patch: { completed: true, step: 3, markets: ['美国', '日本'], channels: ['Amazon'], categories: ['母婴'] },
+    })
+    expect(saved.status).toBe(200)
+    expect(await saved.json()).toMatchObject({ state: 'saved', family: 'onboarding' })
+
+    const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(body.families?.onboarding).toEqual({
+      completed: true, step: 3, markets: ['美国', '日本'], channels: ['Amazon'], categories: ['母婴'],
+    })
+  })
+
+  it('merges a partial patch over the saved picks instead of erasing them', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    expect((await post(providers, {
+      family: 'onboarding',
+      patch: { step: 2, markets: ['德国'], channels: [], categories: [] },
+    })).status).toBe(200)
+    expect((await post(providers, { family: 'onboarding', patch: { completed: true } })).status).toBe(200)
+
+    const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(body.families?.onboarding).toEqual({
+      completed: true, step: 2, markets: ['德国'], channels: [], categories: [],
+    })
+  })
+
+  it('refuses picks outside the closed S002 sets, a bad step, an unknown key and an empty patch', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    for (const patch of [
+      { markets: ['火星'] },
+      { channels: ['微信小店'] },
+      { categories: ['图书'] },
+      { step: 0 },
+      { step: 4 },
+      { step: '2' },
+      { completed: 'yes' },
+      { sanbaoUnknownKey: true },
+      {},
+    ]) {
+      const response = await post(providers, { family: 'onboarding', patch })
+      expect(response.status, JSON.stringify(patch)).toBe(400)
+    }
+  })
+
+  it('keeps the onboarding section when another family save rewrites the document', async () => {
+    const providers = assembleSettingsProviders(await freshRoot())
+    expect((await post(providers, {
+      family: 'onboarding',
+      patch: { completed: true, step: 3, markets: ['英国'], channels: ['独立站'], categories: ['家居'] },
+    })).status).toBe(200)
+    expect((await post(providers, { family: 'usage', patch: { planRemainingPercent: 30 } })).status).toBe(200)
+
+    const body = await (await call(providers)).json() as { families?: Record<string, Record<string, unknown>> }
+    expect(body.families?.onboarding).toEqual({
+      completed: true, step: 3, markets: ['英国'], channels: ['独立站'], categories: ['家居'],
+    })
+    expect(body.families?.usage?.planRemainingPercent).toBe(30)
+  })
+
+  it('reads a document written before the guide existed as "not completed", not as a read failure', async () => {
+    const root = await freshRoot()
+    seedSettingsDocument(root, {
+      schemaVersion: 'sage.settings.v1',
+      families: { voice: VOICE_PATCH, general: {}, shortcuts: { bindings: [] }, usage: {} },
+      savedAt: '2026-10-21T00:00:00.000Z',
+    })
+
+    const body = await (await call(assembleSettingsProviders(root))).json() as {
+      state?: string
+      families?: Record<string, Record<string, unknown>>
+    }
+    expect(body.state).toBe('read')
+    expect(body.families?.onboarding).toEqual({
+      completed: false, step: 1, markets: [], channels: [], categories: [],
+    })
+  })
+})

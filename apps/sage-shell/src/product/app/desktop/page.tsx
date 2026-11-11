@@ -34,6 +34,8 @@ import { ExpertNetworkPage, ExpertTeamsPage } from './expert-teams-page.js'
 import { NewExpertWizardPage } from './new-expert-wizard-page.js'
 import { OrchestrationPage } from './orchestration-page.js'
 import { NotificationCenterPage } from './notification-center-page.js'
+import { LoginPage } from './login-page.js'
+import { OnboardingPage } from './onboarding-page.js'
 import { UsageBillingPage } from './usage-billing-page.js'
 import { DesktopSessionView } from './session-view.js'
 import { closeDesktopArtifact, openDesktopArtifact, retryDesktopArtifact, setDesktopArtifactFullscreen, setDesktopArtifactWindow } from './artifacts.js'
@@ -228,6 +230,25 @@ export function DesktopPage({
   useEffect(() => { setComposeNew(false) }, [sessionKey])
   const [accountBusy, setAccountBusy] = useState(false)
   const [loginConverging, setLoginConverging] = useState(false)
+  // S001: signed-out opens the designed login surface; 「以本机试用身份进入」 dismisses it for
+  // this session only — the next cold start asks again, matching the Figma entry rule.
+  const [trialEntry, setTrialEntry] = useState(false)
+  // S002: the first-run guide gate rides the state poll — no extra request. 'loading' renders
+  // the shell (the app must not blank on a state read); only a confirmed `completed:false`
+  // swaps in the wizard; absent/unavailable slots keep the shell because a guide that cannot
+  // persist must not block the product. `onboardingFinished` latches this session so a stale
+  // pre-save poll cannot re-open the wizard after the user completed it.
+  const [onboardingGate, setOnboardingGate] = useState<'loading' | 'show' | 'hide'>('loading')
+  const [onboardingFinished, setOnboardingFinished] = useState(false)
+  useEffect(() => {
+    if (onboardingFinished || state.kind !== 'read') return
+    const slot = state.onboarding
+    if (slot === undefined || slot.state === 'unavailable') {
+      setOnboardingGate((gate) => gate === 'show' ? gate : 'hide')
+      return
+    }
+    setOnboardingGate(slot.completed ? 'hide' : 'show')
+  }, [state, onboardingFinished])
   // P7-O4: the composer's first-screen model label. One catalog read, only once the desktop
   // holds a real read AND the account is signed-in — before that the label stays neutral and
   // mount issues no extra request.
@@ -456,6 +477,20 @@ export function DesktopPage({
     ? sidebarMatterGroups(state.matterList.items) : undefined
   const sidebarOpenMatter = state.kind === 'read' && state.matterList?.state === 'read' && state.activeContext?.contextGeneration != null
     ? (matterRef: string) => openMatterFromRoster(matterRef) : undefined
+  // S001: the signed-out front door replaces the whole shell — the Figma frame has no sidebar.
+  // 'loading' and 'unavailable' bootstrap reads keep the shell: a failed account read must not
+  // masquerade as signed-out and trap the user on a login page.
+  if (accountRead.kind === 'read' && accountRead.state.auth === 'signed-out' && !trialEntry) {
+    return <LoginPage busy={accountBusy || loginConverging} notice={notice}
+      onLogin={() => { void actOnAccount('login') }}
+      onTrial={() => setTrialEntry(true)} />
+  }
+  // S002: first-run guide after entry (login or trial). 'loading' keeps the shell so the app
+  // never blanks; only a confirmed incomplete read swaps in the wizard.
+  if (onboardingGate === 'show') {
+    return <OnboardingPage controller={settingsController} preferences={preferencesController}
+      onFinished={() => { setOnboardingFinished(true); setOnboardingGate('hide') }} />
+  }
   return <div className="sage-desktop product-window" data-content-width={prefVals?.contentWidth ?? 'standard'} data-font-style={prefVals?.fontStyle ?? 'sans'}>
     <Sidebar page={page} navigate={navigate} account={{ read: accountRead, busy: accountBusy, onAction: actOnAccount, onRefresh: refreshAccount }} preferences={preferencesController} searchTrigger={searchTrigger} {...(boundWorkspaceTitle === undefined ? {} : { workspaceTitle: boundWorkspaceTitle })} {...(state.kind === 'read' && state.monitor !== undefined ? { monitor: state.monitor } : {})} {...(state.kind === 'read' && state.readoutDiagnostics !== undefined ? { diagnostics: state.readoutDiagnostics } : {})} onOpenUsage={() => navigate('用量与账单')} {...(state.kind === 'read' && state.matterList?.state === 'read' ? { inboxCount: state.matterList.counts.action, inProgressCount: state.matterList.counts.inProgress } : {})} {...(sidebarGroups === undefined ? {} : { matterGroups: sidebarGroups })} {...(sidebarOpenMatter === undefined ? {} : { onOpenMatter: sidebarOpenMatter })} />
     <main className="product-surface" aria-label="Sage 桌面">

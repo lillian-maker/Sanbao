@@ -8,14 +8,17 @@
  */
 import {
   parseGeneralSettingsPatch,
+  parseOnboardingPatch,
   parseShortcutSettingsPatch,
   parseUsageThresholdPatch,
   parseVoiceSettingsPatch,
   readGeneralSettingsValues,
+  readOnboardingSettingsValues,
   readShortcutSettingsValues,
   readUsageThresholdValues,
   readVoiceSettingsValues,
   type GeneralSettingsValues,
+  type OnboardingSettingsValues,
   type SettingsFamily,
   type ShortcutSettingsValues,
   type UsageThresholdValues,
@@ -30,6 +33,8 @@ export interface SettingsVoiceState {
   readonly shortcuts: ShortcutSettingsValues
   /** ADR-0446: the saved alert thresholds. `null` per key means "no alert set". */
   readonly usage: UsageThresholdValues
+  /** S002: the first-run guide state — completed flag, step, and profile picks. */
+  readonly onboarding: OnboardingSettingsValues
   readonly inputDevice?: string
   readonly dictationEnabled?: boolean
   readonly dictationPolish?: boolean
@@ -70,6 +75,8 @@ export interface SettingsController {
   readonly saveShortcuts?: (bindings: ShortcutSettingsValues['bindings']) => Promise<SettingsSaveResult>
   /** ADR-0446: same seam. The usage page only claims persistence when this exists. */
   readonly saveUsageThresholds?: (patch: Partial<UsageThresholdValues>) => Promise<SettingsSaveResult>
+  /** S002: same seam. The first-run guide only claims persistence when this exists. */
+  readonly saveOnboarding?: (patch: Partial<OnboardingSettingsValues>) => Promise<SettingsSaveResult>
 }
 
 type SettingsFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>
@@ -123,6 +130,7 @@ export function classifySettingsRead(input: unknown): SettingsRead {
       general: readGeneralSettingsValues(general),
       shortcuts: readShortcutSettingsValues(isRecord(families) ? families.shortcuts : undefined),
       usage: readUsageThresholdValues(isRecord(families) ? families.usage : undefined),
+      onboarding: readOnboardingSettingsValues(isRecord(families) ? families.onboarding : undefined),
       inputDevice: parsedVoice.inputDevice,
       dictationEnabled: parsedVoice.dictationEnabled,
       dictationPolish: parsedVoice.dictationPolish,
@@ -162,7 +170,7 @@ function normalizePatch(patch: Partial<SettingsVoiceState>): Partial<VoiceSettin
 
 async function postSettingsPatch(
   family: SettingsFamily,
-  patch: Partial<VoiceSettingsValues> | Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues>,
+  patch: Partial<VoiceSettingsValues> | Partial<GeneralSettingsValues> | Partial<ShortcutSettingsValues> | Partial<UsageThresholdValues> | Partial<OnboardingSettingsValues>,
   fetcher: SettingsFetch,
   createSignal: () => AbortSignal,
 ): Promise<boolean> {
@@ -269,6 +277,17 @@ export function createSettingsController(options: {
         : await postSettingsPatch('usage', normalized, fetcher, createSignal)
       // The receipt is not the fact: only a fresh GET may publish, so a refused or timed-out save
       // reverts the field to the stored value instead of leaving the typed number on screen.
+      const read = await authoritativeRead()
+      const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
+      publish({ read, saving: false, lastSave: outcome })
+      return { outcome, read }
+    }),
+    saveOnboarding: (patch) => enqueue(async (): Promise<SettingsSaveResult> => {
+      publish({ ...current, saving: true, lastSave: 'idle' })
+      const normalized = parseOnboardingPatch(patch)
+      const confirmed = normalized === undefined
+        ? false
+        : await postSettingsPatch('onboarding', normalized, fetcher, createSignal)
       const read = await authoritativeRead()
       const outcome = confirmed && read.kind === 'read' ? 'saved' as const : 'refused' as const
       publish({ read, saving: false, lastSave: outcome })

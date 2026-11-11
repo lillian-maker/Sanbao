@@ -289,4 +289,46 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .usage-alert { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 0; padding: 6px 10px; border-left: 3px solid var(--sage-danger); border-radius: 4px; background: var(--sage-raised); }
 .sage-desktop .usage-alert-line { margin: 0; font-size: 12px; color: var(--sage-ink); }
 
+/* S001 登录 (663:2): a centered card on the canvas — no sidebar, matching the locked frame. */
+.sage-desktop.login-page, .login-page { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--sage-canvas); z-index: 40; }
+.sage-desktop .login-card, .login-card { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(420px, calc(100vw - 48px)); padding: 40px 36px; border: 1px solid var(--sage-border-tertiary); border-radius: 16px; background: var(--sage-surface); box-shadow: var(--sage-shadow); text-align: center; }
+.sage-desktop .login-mark { opacity: 0.9; }
+.sage-desktop .login-title { margin: 0; font-size: 24px; font-weight: 700; color: var(--sage-ink); }
+.sage-desktop .login-tagline { margin: 0; font-size: 14px; color: var(--sage-muted); }
+.sage-desktop .login-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 40px; border: 0; border-radius: 8px; background: var(--sage-action); color: var(--sage-action-text); font-size: 14px; font-weight: 600; cursor: pointer; }
+.sage-desktop .login-primary:hover:not(:disabled) { background: var(--sage-action-hover); }
+.sage-desktop .login-primary:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text); cursor: default; }
+.sage-desktop .login-hint { margin: 0; font-size: 12px; color: var(--sage-faint); }
+.sage-desktop .login-note { margin: 0; font-size: 12px; color: var(--sage-warning); }
+.sage-desktop .login-terms { margin: 0; font-size: 12px; color: var(--sage-faint); }
+.sage-desktop .login-trial { border: 0; background: none; padding: 4px; font-size: 13px; color: var(--sage-brand); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.sage-desktop .login-trial:hover { color: var(--sage-brand-action); }
+
+/* S002 首次引导 (664:2): same centered-card shell; step 2 is the designed pick screen. */
+.onboarding-page { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--sage-canvas); z-index: 40; }
+.sage-desktop .onboarding-card, .onboarding-card { display: flex; flex-direction: column; gap: 18px; width: min(640px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow-y: auto; padding: 36px 40px; border: 1px solid var(--sage-border-tertiary); border-radius: 16px; background: var(--sage-surface); box-shadow: var(--sage-shadow); }
+.sage-desktop .onboarding-progress { margin: 0; font-size: 12px; color: var(--sage-faint); }
+.sage-desktop .onboarding-title { margin: 0; font-size: 22px; font-weight: 700; color: var(--sage-ink); }
+.sage-desktop .onboarding-lede { margin: 0; font-size: 13px; line-height: 1.6; color: var(--sage-muted); }
+.sage-desktop .onboarding-groups { display: flex; flex-direction: column; gap: 14px; }
+.sage-desktop .onboarding-group { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .onboarding-group legend { padding: 0; margin-bottom: 2px; font-size: 13px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .onboarding-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sage-desktop .onboarding-chip { min-height: 32px; padding: 5px 14px; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; cursor: pointer; }
+.sage-desktop .onboarding-chip:hover { border-color: var(--sage-brand-border); }
+.sage-desktop .onboarding-chip.is-selected { border-color: var(--sage-brand); background: var(--sage-bubble); color: var(--sage-brand-action); font-weight: 600; }
+.sage-desktop .onboarding-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sage-desktop .onboarding-actions-right { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.sage-desktop .onboarding-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.sage-desktop .onboarding-theme { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-surface); cursor: pointer; text-align: left; }
+.sage-desktop .onboarding-theme:hover { border-color: var(--sage-brand-border); }
+.sage-desktop .onboarding-theme.is-selected { border-color: var(--sage-brand); background: var(--sage-bubble); }
+.sage-desktop .onboarding-theme strong { font-size: 14px; color: var(--sage-ink); }
+.sage-desktop .onboarding-theme small { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .onboarding-theme-swatch { width: 100%; height: 56px; border-radius: 6px; border: 1px solid var(--sage-border-tertiary); }
+.sage-desktop .onboarding-theme-swatch[data-theme="light"] { background: var(--sage-surface); }
+.sage-desktop .onboarding-theme-swatch[data-theme="dark"] { background: var(--sage-ink); }
+.sage-desktop .onboarding-theme-swatch[data-theme="system"] { background: linear-gradient(90deg, var(--sage-surface) 0%, var(--sage-surface) 49%, var(--sage-ink) 51%, var(--sage-ink) 100%); }
+.sage-desktop .onboarding-status { margin: 0; font-size: 12px; color: var(--sage-warning); }
+
 `

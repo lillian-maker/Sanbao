@@ -99,6 +99,14 @@ async function settle(): Promise<void> {
   await act(async () => { await Promise.resolve() })
 }
 
+/** S001: a signed-out mount opens the login surface; the shell — and its account menu — is one
+ *  explicit trial-entry click away. Tests that exercise signed-out shell features enter through
+ *  it first, the same path a real trial user takes. */
+async function enterTrialEntry(container: HTMLElement): Promise<void> {
+  await act(async () => { button(container, '以本机试用身份进入').click() })
+  await settle()
+}
+
 beforeEach(() => {
   ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
   requests.mockReset()
@@ -455,10 +463,10 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     const readState = vi.fn<() => Promise<DesktopRead>>().mockResolvedValueOnce(blocked).mockResolvedValue(ready)
     const { container } = mount(readState, bootstrapReader)
     await settle()
-    expect(container.querySelector('[data-desktop-read="blocked"]')).not.toBeNull()
-    click(button(container, '账号与设置'))
+    // S001: signed-out opens the login surface — the login act fires from its own CTA.
+    expect(container.querySelector('.login-page')).not.toBeNull()
     requests.mockResolvedValue(new Response(JSON.stringify({ auth: 'signed-in', displayName: null }), { status: 202 }))
-    await act(async () => { button(container, '登录').click() })
+    await act(async () => { button(container, '使用账号登录').click() })
     expect(readState).toHaveBeenCalledTimes(2)
     expect(container.querySelector('[data-desktop-read="read"]')).not.toBeNull()
     expect(requests.mock.calls.filter(([url]) => url === '/.sage/login')).toHaveLength(1)
@@ -471,6 +479,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     }))
     const { container } = mount(async () => blocked, bootstrapReader)
     await settle()
+    await enterTrialEntry(container)
     expect(node(container, '.account-row small').textContent).toBe('未登录')
     click(button(container, '账号与设置'))
     const menu = node(container, '[role="menu"]')
@@ -498,6 +507,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
       }))
       const { container } = mount(async () => blocked, bootstrapReader)
       await act(async () => { await Promise.resolve() })
+      await enterTrialEntry(container)
       click(button(container, '账号与设置'))
       requests.mockReturnValue(new Promise(() => undefined)) // never settles
       act(() => { button(container, '登录').click() })
@@ -522,6 +532,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
       const readState = vi.fn(async () => ready)
       const { container } = mount(readState, bootstrapReader)
       await act(async () => { await Promise.resolve() })
+      await enterTrialEntry(container)
       click(button(container, '账号与设置'))
       requests.mockReturnValue(new Promise(() => undefined)) // login itself hangs in the browser
       act(() => { button(container, '登录').click() })
@@ -544,6 +555,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     }))
     const { container } = mount(async () => blocked, bootstrapReader)
     await settle()
+    await enterTrialEntry(container)
     click(button(container, '账号与设置'))
     requests.mockResolvedValue(new Response(JSON.stringify({ code: 'idp-unreachable', stage: 'login', retryable: true, correlation: 'x' }), { status: 200 }))
     await act(async () => { button(container, '登录').click() })
@@ -593,6 +605,7 @@ describe('T02 account entry reads the local-system bootstrap', () => {
     await act(async () => {
       await vi.waitFor(() => expect(preferencesController.snapshot().read.kind).toBe('read'))
     })
+    await enterTrialEntry(container)
     expect(document.documentElement.dataset.sageThemeRequested).toBe('dark')
     expect(document.documentElement.dataset.sageThemeEffective).toBe('dark')
     expect(document.documentElement.dataset.sageDensity).toBe('compact')
@@ -737,6 +750,7 @@ describe('OBS04/P06: the account surface is driven by its compliant local-system
     const fetchMock = stubLocalSystemRoutes('signed-out', quickAppearanceValues('light', 'zh', 'sans', 'standard'))
     const container = await mountFetchOnly()
     await settle()
+    await enterTrialEntry(container)
     expect(fetchMock.mock.calls.some((call) => call[0] === '/.sage/bootstrap')).toBe(true)
     expect(node(container, '.account-row small').textContent).toBe('未登录')
     click(button(container, '账号与设置'))
@@ -811,6 +825,7 @@ describe('OBS04/P06: the account surface is driven by its compliant local-system
     stubLocalSystemRoutes('signed-out', quickAppearanceValues('light', 'zh', 'sans', 'standard'))
     const container = await mountFetchOnly()
     await settle()
+    await enterTrialEntry(container)
     click(button(container, '账号与设置'))
     click(button(container, '账号与设置页'))
     await act(async () => {
@@ -1549,6 +1564,12 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     vi.stubGlobal('fetch', fetcher)
     const { container } = mount(async () => ready, signedOutBootstrap)
     await settle()
+    // S001: signed-out opens the login surface — no shell, and still no catalog read.
+    expect(container.querySelector('.login-page')).not.toBeNull()
+    expect(fetcher).not.toHaveBeenCalled()
+    // Trial entry reaches the shell while still signed out; the catalog pre-read stays gated
+    // on signed-in, so the model label renders without a 'Flash' pre-read.
+    await enterTrialEntry(container)
     expect(fetcher).not.toHaveBeenCalled()
     expect(button(container, '默认模型').textContent).not.toContain('Flash')
   })

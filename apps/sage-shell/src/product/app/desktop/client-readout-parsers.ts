@@ -1,5 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterGroups, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopReviewFinding, DesktopReviewReport, DesktopReviews, DesktopRunMonitor, DesktopPlaybooks, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
+import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterGroups, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopOnboarding, DesktopReviewFinding, DesktopReviewReport, DesktopReviews, DesktopRunMonitor, DesktopPlaybooks, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -768,6 +768,15 @@ function parseReviewFinding(input: unknown): DesktopReviewFinding | null {
     appliedAt: input.appliedAt as string | null, dismissedAt: input.dismissedAt as string | null,
     createdAt: input.createdAt, updatedAt: input.updatedAt,
   }
+}
+
+export function parseOnboarding(input: unknown): DesktopOnboarding | null {
+  if (!isRecord(input)) return null
+  if (input.state === 'unavailable') {
+    return { state: 'unavailable', code: typeof input.code === 'string' ? input.code : null }
+  }
+  if (input.state !== 'read' || typeof input.completed !== 'boolean') return null
+  return { state: 'read', completed: input.completed }
 }
 
 export function parseReviews(input: unknown): DesktopReviews | null {

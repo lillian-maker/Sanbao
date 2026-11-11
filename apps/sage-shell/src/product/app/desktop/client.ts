@@ -1,7 +1,7 @@
 export * from './client-readout-parsers.js'
 export * from './lifecycle-actions.js'
 import { parseAcceptance, parseAutomation, parseNotifications, type DesktopAcceptance, type DesktopAutomation, type DesktopNotifications } from './lifecycle-actions.js'
-import { parseArtifacts, parseDrafts, parseMatterAdmin, parseMatterGroups, parseMatterList, parseMonitor, parsePlaybooks, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutDomainStores, parseReadoutKnowledge, parseSettingsLeaves, type DesktopDrafts, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutDomainStores, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
+import { parseArtifacts, parseDrafts, parseMatterAdmin, parseMatterGroups, parseMatterList, parseMonitor, parseOnboarding, parsePlaybooks, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutDomainStores, parseReadoutKnowledge, parseSettingsLeaves, type DesktopDrafts, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutDomainStores, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
 import { SAGE_BOOTSTRAP_PATH, SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from './session.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from './edit-drafts.js'
@@ -39,6 +39,8 @@ export type DesktopRead =
       readonly matterList?: DesktopMatterList
       /** Figma review domain (S023): the active matter's review reports + findings. */
       readonly reviews?: DesktopReviews
+      /** S002: the first-run guide gate fact; absent means the composition did not provide it. */
+      readonly onboarding?: DesktopOnboarding
       /** ADR-0438 / B2: the plan quota read; main answers `unavailable` with a reason when unwired. */
       readonly usage?: DesktopUsage
       /** ADR-0439: tokens this device's turns consumed, from `contextPressure`. */
@@ -310,6 +312,10 @@ export interface DesktopReviewFinding {
 }
 export type DesktopReviews =
   | { readonly state: 'read'; readonly capturedAt: string; readonly reports: readonly DesktopReviewReport[]; readonly findings: readonly DesktopReviewFinding[] }
+  | { readonly state: 'unavailable'; readonly code: string | null }
+/** S002: the gate fact only — completed flag or named unavailable. */
+export type DesktopOnboarding =
+  | { readonly state: 'read'; readonly completed: boolean }
   | { readonly state: 'unavailable'; readonly code: string | null }
 /** ADR-0316 (R16): the O04 administration reads (archive entries, trail, rename/batch read-backs). */
 export interface DesktopMatterAdmin {
@@ -636,6 +642,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
   }
   const matterList = parseMatterList(input.matterList)
   const reviews = parseReviews(input.reviews)
+  const onboarding = parseOnboarding(input.onboarding)
   const usage = parseUsage(input.usage)
   const usageTokens = parseUsageTokens(input.usageTokens)
   const acceptance = parseAcceptance(input.acceptance)
@@ -682,6 +689,7 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(settingsLeaves === null ? {} : { settingsLeaves }),
     ...(matterList === null ? {} : { matterList }),
     ...(reviews === null ? {} : { reviews }),
+    ...(onboarding === null ? {} : { onboarding }),
     ...(usage === null ? {} : { usage }),
     ...(usageTokens === null ? {} : { usageTokens }),
     ...(acceptance === null ? {} : { acceptance }),

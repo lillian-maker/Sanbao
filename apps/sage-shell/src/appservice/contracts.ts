@@ -982,6 +982,14 @@ export type ReviewStatus =
   | { readonly state: 'read'; readonly capturedAt: string; readonly reports: readonly ReviewReportView[]; readonly findings: readonly ReviewFindingView[] }
   | { readonly state: 'unavailable'; readonly code: string; readonly reports: readonly ReviewReportView[]; readonly findings: readonly ReviewFindingView[] }
 
+/** S002 first-run gate fact riding `/.sage/state`: only the completed flag crosses the wire —
+ *  the wizard re-reads the full onboarding family through `/.sage/settings` once it shows.
+ *  Optional on the state: a composition without the port emits no slot, and the renderer reads
+ *  absence as "not confirmed", never as "incomplete". */
+export type OnboardingGateStatus =
+  | { readonly state: 'read'; readonly completed: boolean }
+  | { readonly state: 'unavailable'; readonly code: string | null }
+
 /** The receipt a committed collaboration write returns. It is a receipt, not a projection: the
  *  renderer must re-read `/.sage/state` for the new list rather than paint this as the list. */
 /** The receipt reports exactly what the store committed — it never translates vocabularies.
@@ -1684,6 +1692,75 @@ export function parseUsageThresholdPatch(value: unknown): Partial<UsageThreshold
   return record as Partial<UsageThresholdValues>
 }
 
+/** First-run guide state (locked Figma S002): which step the wizard is on, whether it finished,
+ *  and the user's market/channel/category picks. It lives in the settings document, not the
+ *  display preferences, because the picks are profile data — they decide which experts and
+ *  assignment examples the product recommends, not how a fact is drawn. */
+export interface OnboardingSettingsValues {
+  readonly completed: boolean
+  readonly step: number
+  readonly markets: readonly string[]
+  readonly channels: readonly string[]
+  readonly categories: readonly string[]
+}
+
+/** The S002 option lists are closed sets: the wizard offers exactly these chips, so the wire
+ *  grammar refuses anything else instead of storing free text nobody can render. */
+export const ONBOARDING_MARKETS = ['美国', '德国', '英国', '法国', '日本', '东南亚', '中东', '其他'] as const
+export const ONBOARDING_CHANNELS = ['Amazon', '独立站', 'TikTok Shop', 'Temu', '线下零售', 'B2B 批发'] as const
+export const ONBOARDING_CATEGORIES = ['家用小家电', '个护美妆', '母婴', '户外运动', '家居', '3C 配件'] as const
+
+export const ONBOARDING_KEYS = ['completed', 'step', 'markets', 'channels', 'categories'] as const
+
+export const ONBOARDING_DEFAULTS: OnboardingSettingsValues = {
+  completed: false,
+  step: 1,
+  markets: [],
+  channels: [],
+  categories: [],
+}
+
+function isClosedPickList(value: unknown, allowed: readonly string[]): value is readonly string[] {
+  return Array.isArray(value) && value.length <= allowed.length
+    && value.every((item) => typeof item === 'string' && (allowed as readonly string[]).includes(item))
+}
+
+function pickClosedList(value: unknown, allowed: readonly string[]): readonly string[] {
+  if (!isClosedPickList(value, allowed)) return []
+  return [...new Set(value)]
+}
+
+/** Read side: per-field fallback, so a hand-edited step or a stale option drops only itself. */
+export function readOnboardingSettingsValues(value: unknown): OnboardingSettingsValues {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return ONBOARDING_DEFAULTS
+  const record = value as Record<string, unknown>
+  const step = record.step
+  return {
+    completed: record.completed === true,
+    step: typeof step === 'number' && Number.isInteger(step) && step >= 1 && step <= 3 ? step : 1,
+    markets: pickClosedList(record.markets, ONBOARDING_MARKETS),
+    channels: pickClosedList(record.channels, ONBOARDING_CHANNELS),
+    categories: pickClosedList(record.categories, ONBOARDING_CATEGORIES),
+  }
+}
+
+/** The closed write grammar: the five onboarding keys, at least one. Lists must already be
+ *  members of the S002 option sets — the wizard sends complete selections, so a patch replaces
+ *  the list wholesale rather than merging. */
+export function parseOnboardingPatch(value: unknown): Partial<OnboardingSettingsValues> | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length === 0 || keys.length > ONBOARDING_KEYS.length) return undefined
+  if (!keys.every((key) => (ONBOARDING_KEYS as readonly string[]).includes(key))) return undefined
+  if ('completed' in record && typeof record.completed !== 'boolean') return undefined
+  if ('step' in record && !(typeof record.step === 'number' && Number.isInteger(record.step) && record.step >= 1 && record.step <= 3)) return undefined
+  if ('markets' in record && !isClosedPickList(record.markets, ONBOARDING_MARKETS)) return undefined
+  if ('channels' in record && !isClosedPickList(record.channels, ONBOARDING_CHANNELS)) return undefined
+  if ('categories' in record && !isClosedPickList(record.categories, ONBOARDING_CATEGORIES)) return undefined
+  return record as Partial<OnboardingSettingsValues>
+}
+
 /** The one closed write request behind `POST /.sage/settings`: a family name plus that family's
  *  own closed patch. The route boundary and the main-owned store share this type, so the wire
  *  and the file cannot drift apart. */
@@ -1692,6 +1769,7 @@ export type SettingsWriteRequest =
   | { readonly family: 'general', readonly patch: Partial<GeneralSettingsValues> }
   | { readonly family: 'shortcuts', readonly patch: Partial<ShortcutSettingsValues> }
   | { readonly family: 'usage', readonly patch: Partial<UsageThresholdValues> }
+  | { readonly family: 'onboarding', readonly patch: Partial<OnboardingSettingsValues> }
 
 /** Read side: per-key fallback to `null`, so a stale or hand-edited record never half-adopts. */
 export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues {
@@ -1714,7 +1792,7 @@ export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues
 
 /** The read families of the settings document. Writes are per-family: each family that has a
  *  closed patch parser may be saved; a POST for any other family stays a 400 at the route. */
-export const SETTINGS_FAMILIES = ['voice', 'general', 'shortcuts', 'usage'] as const
+export const SETTINGS_FAMILIES = ['voice', 'general', 'shortcuts', 'usage', 'onboarding'] as const
 export type SettingsFamily = (typeof SETTINGS_FAMILIES)[number]
 
 export interface SettingsFamilies {
@@ -1724,6 +1802,8 @@ export interface SettingsFamilies {
   readonly shortcuts: ShortcutSettingsValues
   /** ADR-0446: the usage alert thresholds. `null` per key means "no alert set". */
   readonly usage: UsageThresholdValues
+  /** S002 first-run guide: completed flag plus step and profile picks. */
+  readonly onboarding: OnboardingSettingsValues
 }
 
 /** The store's snapshot and the GET DTO's values half. savedAt is null until the first save. */
@@ -2918,6 +2998,9 @@ export interface SageServiceState {
   /** Figma review domain (S023): the active matter's review reports + findings, or the named
    *  store unavailable. The read rides the state poll; writes are `POST /.sage/reviews`. */
   readonly reviews: ReviewStatus
+  /** S002: the first-run guide gate fact. Optional — absent means the composition did not
+   *  provide it; the renderer must not read absence as "incomplete". */
+  readonly onboarding?: OnboardingGateStatus
   /** Ticket 027: the matter edit drafts (controlled info only; the bytes stay in main). */
   readonly editDrafts: EditDraftStatus
   /** Ticket 028: Sage-owned action items and their linked corrections. */

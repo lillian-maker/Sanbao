@@ -456,6 +456,14 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const settingsWiring = {
     settings: () => settings.snapshot(),
     settingsSave: (request: SettingsWriteRequest) => settings.save(request),
+    // S002: the state-poll gate fact. `absent` is a fresh install — defaults say not completed,
+    // which is the truth; only `unreadable` may answer unavailable (never a half-read family).
+    onboarding: () => {
+      const snapshot = settings.snapshot()
+      return snapshot.readState === 'unreadable'
+        ? { state: 'unavailable' as const, code: snapshot.code ?? 'settings-unavailable' }
+        : { state: 'read' as const, completed: snapshot.families.onboarding.completed }
+    },
   }
   const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring } = createKnowledgeAndCollaborationWiring(paths)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths)

@@ -1,0 +1,14 @@
+{
+  "screen": "01 登录",
+  "code_entry": "apps/sage-shell/src/product/app/desktop/login-page.tsx",
+  "interface": true,
+  "interface_detail": "accountRead.kind==='read' && auth==='signed-out' 且本会话未试用进入时整页渲染 LoginPage（无侧栏，与锁定帧 663:2 一致）。登录 CTA 复用 actOnAccount('login') → GET /.sage/login OIDC 流 → bootstrap 收敛轮询；'loading'/'unavailable' bootstrap 保持壳层（账号读失败不伪装成未登录）。已知偏差：Figma 的 Google/企业 SSO/邮箱验证码三入口收敛为单 CTA「使用账号登录」——应用只有一个 auth act，provider 选择发生在 OIDC 打开的登录页，三个同请求按钮是假选择（记入 ADR-0463）。",
+  "contractTest": true,
+  "contractTest_detail": "test/product-app/desktop-login-onboarding.spec.tsx S001 两例：锁定文案逐字（登录 Sage/tagline/条款/试用入口）+ 仅显式点击发 act + busy 禁用与 notice role=status；desktop-page.spec.tsx 的登录收敛/拒绝码/退出用例改经真实入口验证（signed-out 断言统一走「以本机试用身份进入」）。",
+  "migrationUpDown": true,
+  "migrationUpDown_detail": "无持久化迁移：登录面不拥有 auth 状态（vault/OIDC 持有），trialEntry 为会话内 React state——按设计下次冷启动重新询问。up/down 由 desktop-login-onboarding 的门禁用例覆盖（signed-out→门面、trial→壳层、signed-in→壳层）。",
+  "e2e": true,
+  "e2e_detail": "shots/S001.png + evidence-live/S001.json：隔离 preview（.sage-preview SAGE_ROOT，SAGE_TRIAL_MODE=1）经账号菜单真实「退出登录」→ bootstrap 实测 signed-out → .login-page 渲染，DOM 逐字核对 title/tagline/CTA/hint/terms/trial 与 data-sage-screen=S001；随后真实点击「以本机试用身份进入」→ 壳层恢复、账号行如实显示「未登录」（shots/S001-trial-shell.png）。",
+  "capturedAt": "2026-11-11",
+  "bundle": "desktop-bundle.js 1,587,061 bytes（本批构建后产物）"
+}
