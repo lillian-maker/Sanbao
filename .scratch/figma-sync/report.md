@@ -1,6 +1,6 @@
 # Sage × 锁定 Figma 同步 · 最终报告
 
-> 分支 `amber-lever`，基线提交 `56b90620`（ADR-0455）→ `4b322116`（S069）。验收命令：`node .scratch/figma-sync/sync-check.mjs --with-tests`（Node v24.18.1）。台账与证据全部在本目录。
+> 分支 `amber-lever`，基线提交 `56b90620`（ADR-0455）→ `477a0f75`（sync-check 加固 + 架构拆分 `3284b143`）。验收命令：`node .scratch/figma-sync/sync-check.mjs --with-tests`（Node v24.18.1）。台账与证据全部在本目录。
 
 ## 1. 范围与方法
 
@@ -8,7 +8,7 @@
 - **比对管线**：隔离 preview（`.sage-preview` SAGE_ROOT，trial 模式，CDP 9463，Electron 43.3.0）逐屏渲染 → `capture.mjs` 采 DOM/样式/截图 → `diff-gen.mjs` 生成 `diff.csv` → `adjudicate.mjs` 规则层终裁 → `sync-check.mjs` 门禁。
 - **原则**：真实路由/真实 store/真实持久化；不可用状态具名 code；不伪造数据；每批完成即提交。
 
-## 2. 覆盖率（sync-check 输出，21/21 PASS）
+## 2. 覆盖率（sync-check 输出，22/22 PASS）
 
 | 检查项 | 结果 |
 | --- | --- |
@@ -36,13 +36,14 @@
 | 组件 | `0f9241a3` | 共享组件规格以 figma.json 实测主导值收口（ADR-0465） |
 | 终裁 | `da6bfaaa` `23892a69` `7c53c41a` `5e5de461` | 浅色主题重采（根因修复）+ adjudicate 规则层 + diff 12,069 行未决清零 |
 | 证据 | `03131048` `4b322116` | 64 屏证据落账；S069 通知设置（第六 settings 族 + 4×3 矩阵 pane，ADR-0466） |
+| 复核加固 | `3284b143` `477a0f75` | 行数契约拆分（app-service 1959/index 1664/desktop<800）+ registry 归位 product/；sync-check 自证漏洞修复（evidence 引用存在性、shot 真实性、行数下限、code_entry、--with-tests 真跑 vitest） |
 
 ## 4. 测试与验证
 
 - product-app 全量 **578/578**；settings-routes 34/34；各域 store/route spec 全绿。
 - 门禁：`sage-route-authority` 73/73；`adr-agent-records` PASS（466 篇 ADR，345 篇决策块）。
 - preview 实测：S001/S002/S023/S042/S047/S069/S070 等逐屏真实交互回路（POST→GET 重读 persisted）。
-- `sync-check --with-tests`：**PASS 21/21**（Node v24.18.1 + Electron 43.3.0）。
+- `sync-check --with-tests`：**PASS 22/22**（Node v24.18.1 + Electron 43.3.0，typecheck + vitest 全量实跑）。
 
 ## 5. 已知边界与遗留（全部已登记，非遗漏）
 
@@ -77,4 +78,4 @@
 
 ## 7. 结论
 
-锁定 Figma 104 屏中：40 屏「已有」未动、62 屏「部分」经域批次补齐真实实现、2 屏「新增」。diff.csv 12,069 行比对全部终态（有差异/缺失清零），64/64 屏四键证据齐全，`sync-check --with-tests` 21/21 PASS。残余风险集中在「问我」行的真实数据核对与少数已登记的未接线消费侧，均有 ADR/Note 留痕。
+锁定 Figma 104 屏中：40 屏「已有」未动、62 屏「部分」经域批次补齐真实实现、2 屏「新增」。diff.csv 12,069 行比对全部终态（有差异/缺失清零），64/64 屏四键证据齐全，`sync-check --with-tests` 22/22 PASS（Node v24.18.1 + Electron 43.3.0，含 tsc 与 vitest 全量）。残余风险集中在「问我」行的真实数据核对与少数已登记的未接线消费侧，均有 ADR/Note 留痕。
