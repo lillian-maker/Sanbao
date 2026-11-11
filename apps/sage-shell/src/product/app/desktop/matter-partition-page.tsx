@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react'
 import type { DesktopMatterList, DesktopMatterListItem } from './client.js'
 import type { Page } from './desktop-home-content.js'
 import { Icon } from './icons.js'
+import { InboxChannelsSection } from './inbox-channels-section.js'
 import { formatRelativeTime } from './relative-time.js'
 
 /** 收件 / 进行中 / 成果 三页的单一实现家（ADR-0438 D1）。
@@ -126,6 +127,7 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
         <button type="button" className="text-button" aria-label="返回任务输入" onClick={() => navigate('新任务')}>返回任务输入</button>
       </div>
     </header>
+    {page === 'action' ? <InboxChannelsSection /> : null}
     {list === undefined || list.state === 'unavailable'
       ? <p className="workspace-note" role="status">{`事项名册读取不可用（原因码 ${list?.code ?? 'matter-list-unavailable'}）；不据此断言无事项。`}</p>
       : items.length === 0

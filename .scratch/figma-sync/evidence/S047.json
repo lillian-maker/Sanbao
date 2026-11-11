@@ -1,0 +1,10 @@
+{
+ "screen": "S047",
+ "title": "47 收件",
+ "figmaNode": "668-2",
+ "interface": "apps/sage-shell/src/product/app/desktop/matter-partition-page.tsx 挂载 InboxChannelsSection（收件分区页顶部）+ inbox-channels-section.tsx + inbox-directory.ts；渠道卡片=类型/名称/状态徽标/唤醒策略/凭据名/上次轮询",
+ "contractTest": "apps/sage-shell/test/inbox-channel-store.spec.ts (7) + test/inbox-channel-routes.spec.ts (5) + test/product-app/desktop-inbox-channels.spec.tsx (6)，共 18 例通过",
+ "migrationUpDown": "inbox/channels.json 为新增 Sage-owned JSON store（schemaVersion sage.inbox.channels.v1，0600 原子写）；up=首次写自动建文件，down=删除文件即回到空读；inbox/messages.json 消息账本属轮询运行器切片，本批未建",
+ "e2e": "inbox-channel-routes.spec.ts 经真实 createKnowledgeAndCollaborationWiring(inboxWiring) + handleSageServiceRequest 驱动：channel-create→GET→channel-update→channel-poll-record→channel-remove 全回路、invalid-inbox-request 400（含 webhook/interval 5 越界拒绝）、channel-not-found 具名拒绝、provider 缺席答 inbox-channels-unavailable；UI 层 desktop-inbox-channels.spec.tsx 证明卡片只渲染路由投影、写后重读",
+ "notes": "本屏同时保留既有 matterList 分区行（S048/S049/S050/S053 的事项投影不变）；消息列表与连接测试属轮询运行器切片——凭据解析走 instance-credential 端口，本批 UI 只显示凭据 NAME 与具名不可用态，不伪造消息或连通性。"
+}

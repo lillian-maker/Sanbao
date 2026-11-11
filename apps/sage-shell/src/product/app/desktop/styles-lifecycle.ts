@@ -37,6 +37,22 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .team-create-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sage-desktop .wizard-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sage-desktop .partition-row[data-step-state="current"] { border-color: var(--sage-brand-border); }
+/* Figma S047/S051/S052: 收件 › 消息渠道 — channel cards, add form, wake-policy line. */
+.sage-desktop .inbox-channels { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .inbox-channels-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sage-desktop .inbox-channels-header h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.sage-desktop .inbox-channels-header .page-note { margin: 4px 0 0; }
+.sage-desktop .inbox-channel-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.sage-desktop .inbox-channel-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; }
+.sage-desktop .inbox-channel-main { display: grid; gap: 3px; min-width: 0; }
+.sage-desktop .inbox-channel-main strong { font-size: 14px; color: var(--sage-ink); }
+.sage-desktop .inbox-channel-main small { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .inbox-channel-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.sage-desktop .inbox-channel-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; padding: 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: 8px; }
+.sage-desktop .inbox-field { display: grid; gap: 4px; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .inbox-field input, .sage-desktop .inbox-field select { min-height: 34px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
+.sage-desktop .inbox-channel-form-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+.sage-desktop .inbox-channel-form .page-note { grid-column: 1 / -1; margin: 0; }
 .sage-desktop .delivery-card { display: flex; flex-direction: column; gap: 6px; }
 .sage-desktop .delivery-card h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .sage-desktop .style-matrix { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }

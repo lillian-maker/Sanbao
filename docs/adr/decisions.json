@@ -17377,6 +17377,54 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0461",
+      "title": "ADR-0461 · 收件渠道域——inbox/channels.json、/.sage/inbox/channels 单路由、S047 渠道区",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "收件渠道配置持久化在 device-local 单文件 inbox/channels.json：INB- id、feishu|wecom 类型、credentialsRef 名称、wakePolicy、status、lastPollAt/lastError 簿记，0600 原子写、schemaVersion 钉版、损坏答 unavailable，容量上限 16。",
+          "constraints": [
+            "凭据值永不落领域文件",
+            "损坏不空读"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "credentialsRef 是 instance-credential store 的名称，语法与 /.sage/credentials 路由一致（/^[A-Z][A-Z0-9_]*$/）；复合密钥材料序列化进该 write-only 值。",
+          "constraints": [
+            "一条事实一个语法家",
+            "路由与 store 读共用同一 grammar"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "wakePolicy 只持久化 {mode:'poll', intervalSec 30–3600}；webhook 保留为枚举但路由 parser 与 store 读双重拒绝落盘——本地不启用公网回调。",
+          "constraints": [
+            "Q-H3 本地优先轮询",
+            "webhook 启用是后续显式决策"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "单路由 GET/POST /.sage/inbox/channels 经 local-system 准入内核；GET 答渠道列表，POST 分派 channel-create/channel-update/channel-remove/channel-poll-record 四动作；identity-route-gate 豁免；无 provider 回落 inbox-channels-unavailable；畸形请求 400 invalid-inbox-request。",
+          "constraints": [
+            "不绕过 caller/frame/新鲜度校验",
+            "poll-record 只记簿记、不触外部 API"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "S047 收件页经 InboxChannelsSection 自取数渲染渠道卡片与添加表单；inbox-directory.ts 为 wire 唯一解析家；写后重读路由投影；消息列表与连接测试属轮询运行器切片，本批不伪造。",
+          "constraints": [
+            "不在视图层造数",
+            "named unavailable 优先于空态"
+          ]
+        }
+      ]
     }
   ]
 }
