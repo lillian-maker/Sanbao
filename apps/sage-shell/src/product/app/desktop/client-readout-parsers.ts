@@ -1,5 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterGroups, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopRunMonitor, DesktopPlaybooks, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
+import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterGroups, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopReviewFinding, DesktopReviewReport, DesktopReviews, DesktopRunMonitor, DesktopPlaybooks, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -729,3 +729,65 @@ export function parseMatterGroups(input: unknown): DesktopMatterGroups | null {
   return { state: input.state, code: typeof input.code === 'string' ? input.code : null, groups, trail, rename, batch }
 }
 
+
+const REVIEW_SEVERITIES = new Set(['high', 'medium', 'low'])
+const REVIEW_STATUSES = new Set(['pending', 'applied', 'dismissed'])
+
+function parseReviewReport(input: unknown): DesktopReviewReport | null {
+  if (!isRecord(input) || typeof input.reportId !== 'string' || input.reportId === ''
+    || typeof input.matterId !== 'string' || input.matterId === ''
+    || (input.artifactId !== null && typeof input.artifactId !== 'string')
+    || typeof input.verdict !== 'string'
+    || !Array.isArray(input.expertIds) || !input.expertIds.every((id) => typeof id === 'string')
+    || typeof input.createdAt !== 'string' || typeof input.updatedAt !== 'string') return null
+  return {
+    reportId: input.reportId, matterId: input.matterId,
+    artifactId: input.artifactId as string | null, verdict: input.verdict,
+    expertIds: input.expertIds as readonly string[],
+    createdAt: input.createdAt, updatedAt: input.updatedAt,
+  }
+}
+
+function parseReviewFinding(input: unknown): DesktopReviewFinding | null {
+  if (!isRecord(input) || typeof input.findingId !== 'string' || input.findingId === ''
+    || typeof input.reportId !== 'string' || input.reportId === ''
+    || typeof input.category !== 'string' || typeof input.quote !== 'string'
+    || typeof input.suggestion !== 'string'
+    || (input.basis !== null && typeof input.basis !== 'string')
+    || typeof input.severity !== 'string' || !REVIEW_SEVERITIES.has(input.severity)
+    || typeof input.status !== 'string' || !REVIEW_STATUSES.has(input.status)
+    || (input.appliedAt !== null && typeof input.appliedAt !== 'string')
+    || (input.dismissedAt !== null && typeof input.dismissedAt !== 'string')
+    || typeof input.createdAt !== 'string' || typeof input.updatedAt !== 'string') return null
+  return {
+    findingId: input.findingId, reportId: input.reportId, category: input.category,
+    severity: input.severity as DesktopReviewFinding['severity'],
+    quote: input.quote, suggestion: input.suggestion,
+    basis: input.basis as string | null,
+    status: input.status as DesktopReviewFinding['status'],
+    appliedAt: input.appliedAt as string | null, dismissedAt: input.dismissedAt as string | null,
+    createdAt: input.createdAt, updatedAt: input.updatedAt,
+  }
+}
+
+export function parseReviews(input: unknown): DesktopReviews | null {
+  if (!isRecord(input)) return null
+  if (input.state === 'unavailable') {
+    return { state: 'unavailable', code: typeof input.code === 'string' ? input.code : null }
+  }
+  if (input.state !== 'read' || typeof input.capturedAt !== 'string'
+    || !Array.isArray(input.reports) || !Array.isArray(input.findings)) return null
+  const reports: DesktopReviewReport[] = []
+  for (const report of input.reports) {
+    const parsed = parseReviewReport(report)
+    if (parsed === null) return null
+    reports.push(parsed)
+  }
+  const findings: DesktopReviewFinding[] = []
+  for (const finding of input.findings) {
+    const parsed = parseReviewFinding(finding)
+    if (parsed === null) return null
+    findings.push(parsed)
+  }
+  return { state: 'read', capturedAt: input.capturedAt, reports, findings }
+}

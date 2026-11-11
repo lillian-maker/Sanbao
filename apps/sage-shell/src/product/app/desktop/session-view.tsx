@@ -3,11 +3,12 @@ import { distanceFromTranscriptEnd, followDecision, followTargetScrollTop, isAnc
 export { TurnProcessFooter }
 import { ApprovalsSection, ClarificationsSection, ControlItemList, ModelQueueCard, ToolResultsSection } from './session-control-sections.js'
 import { DeliveryAcceptanceCard } from './delivery-acceptance-card.js'
+import { ReviewReportsSection } from './review-reports-section.js'
 import { SessionForkMenuItem } from './session-fork-menu-item.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { MarkdownText } from '../markdown.js'
-import type { DesktopArtifacts } from './client.js'
+import type { DesktopArtifacts, DesktopReviews } from './client.js'
 import { Icon } from './icons.js'
 import type { DesktopApprovals, DesktopClarificationAnswer, DesktopClarifications, DesktopModelQueue, DesktopPendingItem, DesktopQueue, DesktopSideChats, DesktopTerminal, DesktopToolResults, DesktopTurnProcess } from './session.js'
 import type {
@@ -64,6 +65,9 @@ export interface DesktopSessionViewProps {
   readonly matterRef?: string
   readonly sessionId?: string | null // R7: fork source — a matter ref must never stand in for it
   readonly onSideChatChanged?: () => void
+  /** Figma review domain (S023): the state-poll review projection for this matter. */
+  readonly reviews?: DesktopReviews
+  readonly onReviewsChanged?: () => void
   readonly onApprovalAnswer?: (requestId: string, outcome: 'allowed-once' | 'rejected') => Promise<SessionControlResult>
   readonly onApprovalWithdraw?: (requestId: string) => Promise<SessionControlResult>
   readonly onClarificationAnswer?: (requestId: string, answers: readonly DesktopClarificationAnswer[]) => Promise<SessionControlResult>
@@ -322,7 +326,7 @@ export function DesktopSessionView({
   title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, sessionEdits, replyError, streaming = null,
   turnProcess, artifacts, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
-  terminal = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged,
+  terminal = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged, reviews, onReviewsChanged,
   onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
   runs = null, selectedInputs = [], onReadRuns, onMoreRuns, onReadRunDetail,
   onSelectInput, onClearInput, onObserve, observeBusy, observeNote, onOpenExternal, onSuggest, onConfigureModels, onOpenOrchestration,
@@ -653,6 +657,7 @@ export function DesktopSessionView({
           ? <ToolResultsSection toolResults={toolResults} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} />
           : null}
         {sideChats !== null ? <SideChatsSection sideChats={sideChats} {...(matterRef === undefined ? {} : { matterRef })} {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })} /> : null}
+        <ReviewReportsSection {...(matterRef === undefined ? {} : { matterRef })} {...(reviews === undefined ? {} : { reviews })} {...(onReviewsChanged === undefined ? {} : { onChanged: onReviewsChanged })} />
         <ControlItemList label="待继续输入"
           items={pending.map((item) => ({
             id: item.itemId, text: item.text,

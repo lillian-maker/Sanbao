@@ -513,6 +513,7 @@ export function DesktopPage({
               matterRef={session.context.matterRef}
               sessionId={session.context.sessionId}
               onSideChatChanged={() => refreshNow()}
+              {...(state.kind === 'read' && state.reviews !== undefined ? { reviews: state.reviews, onReviewsChanged: () => refreshNow() } : {})}
               {...(boundWorkspace.bound ? { workspace: { title: boundWorkspace.title, path: boundWorkspace.path } } : {})}
               onApprovalAnswer={(requestId, outcome) => runSessionControl(() => answerDesktopApproval(session.context.matterRef, requestId, outcome))}
               onApprovalWithdraw={(requestId) => runSessionControl(() => withdrawDesktopApproval(session.context.matterRef, requestId))}

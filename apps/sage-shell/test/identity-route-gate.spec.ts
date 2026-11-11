@@ -33,12 +33,16 @@ describe('identity route gate (A3)', () => {
       '/.sage/bootstrap',
       '/.sage/collaboration',
       '/.sage/device-preferences',
+      '/.sage/experts',
       '/.sage/extensions',
       '/.sage/knowledge/bases',
       '/.sage/login',
       '/.sage/logout',
+      '/.sage/memory',
       '/.sage/preferences',
+      '/.sage/reviews',
       '/.sage/settings',
+      '/.sage/teams',
     ])
     for (const path of IDENTITY_EXEMPT_PATHS) expect(shouldGateIdentity(path)).toBe(false)
   })

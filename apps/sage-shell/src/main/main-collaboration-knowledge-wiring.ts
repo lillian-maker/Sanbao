@@ -166,6 +166,12 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
       const outcome = mutateReviewStore(paths.root, request)
       return outcome.state === 'unavailable' ? undefined : outcome
     },
+    reviews: () => {
+      const store = readReviewStore(paths.root)
+      return store.state === 'read'
+        ? { state: 'read' as const, capturedAt: store.capturedAt, reports: store.reports, findings: store.findings }
+        : { state: 'unavailable' as const, code: 'review-store-unavailable', reports: [], findings: [] }
+    },
   }
 
   return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring }

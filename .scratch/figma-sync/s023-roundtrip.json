@@ -1,0 +1,515 @@
+{
+  "matterRef": "matter:99a40975-4ca5-4cfe-b954-c21a142ca3f0",
+  "draftId": "draft-df401d74-1685-456b-9f06-3955ba03dfe8",
+  "reportId": "RPT-A79CE96A",
+  "f1": "FND-E5EE6E48",
+  "f2": "FND-5E990309",
+  "mid": {
+    "state": "read",
+    "capturedAt": "2026-11-10T19:47:10.301Z",
+    "reports": [
+      {
+        "reportId": "RPT-647F46E1",
+        "matterId": "matter:ec1752ea-45b4-462a-a62c-258b9ef1e07a",
+        "artifactId": null,
+        "verdict": "需修改 2 处",
+        "expertIds": [
+          "AGT-044",
+          "AGT-029",
+          "AGT-007"
+        ],
+        "createdAt": "2026-11-10T19:18:26.124Z",
+        "updatedAt": "2026-11-10T19:18:26.124Z"
+      },
+      {
+        "reportId": "RPT-21CA6F1F",
+        "matterId": "matter:13518887-3404-4004-a791-62f793f747a9",
+        "artifactId": null,
+        "verdict": "需修改 2 处",
+        "expertIds": [
+          "AGT-044",
+          "AGT-029",
+          "AGT-007"
+        ],
+        "createdAt": "2026-11-10T19:21:39.730Z",
+        "updatedAt": "2026-11-10T19:21:39.730Z"
+      },
+      {
+        "reportId": "RPT-74224109",
+        "matterId": "matter:19b1c6f1-35b6-4235-acc8-a5649405691d",
+        "artifactId": null,
+        "verdict": "需修改 2 处",
+        "expertIds": [
+          "AGT-044",
+          "AGT-029",
+          "AGT-007"
+        ],
+        "createdAt": "2026-11-10T19:45:22.646Z",
+        "updatedAt": "2026-11-10T19:45:22.646Z"
+      },
+      {
+        "reportId": "RPT-E3D65E50",
+        "matterId": "matter:867bf1bd-f30b-434c-a8da-6ea4b411a1d3",
+        "artifactId": null,
+        "verdict": "需修改 2 处",
+        "expertIds": [
+          "AGT-044",
+          "AGT-029",
+          "AGT-007"
+        ],
+        "createdAt": "2026-11-10T19:46:43.670Z",
+        "updatedAt": "2026-11-10T19:46:43.670Z"
+      },
+      {
+        "reportId": "RPT-FCC718C3",
+        "matterId": "matter:88c1af89-97bd-471d-8304-2be74f9a101f",
+        "artifactId": null,
+        "verdict": "需修改 2 处",
+        "expertIds": [
+          "AGT-044",
+          "AGT-029",
+          "AGT-007"
+        ],
+        "createdAt": "2026-11-10T19:46:58.163Z",
+        "updatedAt": "2026-11-10T19:46:58.163Z"
+      },
+      {
+        "reportId": "RPT-A79CE96A",
+        "matterId": "matter:99a40975-4ca5-4cfe-b954-c21a142ca3f0",
+        "artifactId": null,
+        "verdict": "需修改 2 处",
+        "expertIds": [
+          "AGT-044",
+          "AGT-029",
+          "AGT-007"
+        ],
+        "createdAt": "2026-11-10T19:47:04.575Z",
+        "updatedAt": "2026-11-10T19:47:04.575Z"
+      }
+    ],
+    "findings": [
+      {
+        "findingId": "FND-59E859CC",
+        "reportId": "RPT-647F46E1",
+        "category": "平台政策",
+        "severity": "high",
+        "quote": "主图宣称「全网最低价」",
+        "suggestion": "改为「限时优惠」",
+        "basis": "Amazon 主图合规政策 §3.2",
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:18:26.131Z",
+        "updatedAt": "2026-11-10T19:18:26.131Z"
+      },
+      {
+        "findingId": "FND-B7E6521F",
+        "reportId": "RPT-647F46E1",
+        "category": "事实与数据",
+        "severity": "medium",
+        "quote": "详情页写「月销 1 万+」, 来源缺失",
+        "suggestion": "补充数据来源或删除断言",
+        "basis": null,
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:18:26.134Z",
+        "updatedAt": "2026-11-10T19:18:26.134Z"
+      },
+      {
+        "findingId": "FND-EBD74957",
+        "reportId": "RPT-21CA6F1F",
+        "category": "平台政策",
+        "severity": "high",
+        "quote": "主图宣称「全网最低价」",
+        "suggestion": "改为「限时优惠」",
+        "basis": "Amazon 主图合规政策 §3.2",
+        "status": "applied",
+        "appliedAt": "2026-11-10T19:21:56.440Z",
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:21:39.735Z",
+        "updatedAt": "2026-11-10T19:21:56.440Z"
+      },
+      {
+        "findingId": "FND-3CFC264A",
+        "reportId": "RPT-21CA6F1F",
+        "category": "事实与数据",
+        "severity": "medium",
+        "quote": "详情页写「月销 1 万+」, 来源缺失",
+        "suggestion": "补充数据来源或删除断言",
+        "basis": null,
+        "status": "dismissed",
+        "appliedAt": null,
+        "dismissedAt": "2026-11-10T19:21:58.450Z",
+        "createdAt": "2026-11-10T19:21:39.738Z",
+        "updatedAt": "2026-11-10T19:21:58.450Z"
+      },
+      {
+        "findingId": "FND-F7186EB9",
+        "reportId": "RPT-74224109",
+        "category": "平台政策",
+        "severity": "high",
+        "quote": "主图宣称「全网最低价」",
+        "suggestion": "改为「限时优惠」",
+        "basis": "Amazon 主图合规政策 §3.2",
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:45:22.650Z",
+        "updatedAt": "2026-11-10T19:45:22.650Z"
+      },
+      {
+        "findingId": "FND-9E9818AC",
+        "reportId": "RPT-74224109",
+        "category": "事实与数据",
+        "severity": "medium",
+        "quote": "详情页写「月销 1 万+」, 来源缺失",
+        "suggestion": "补充数据来源或删除断言",
+        "basis": null,
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:45:22.652Z",
+        "updatedAt": "2026-11-10T19:45:22.652Z"
+      },
+      {
+        "findingId": "FND-2A4C6F3E",
+        "reportId": "RPT-E3D65E50",
+        "category": "平台政策",
+        "severity": "high",
+        "quote": "主图宣称「全网最低价」",
+        "suggestion": "改为「限时优惠」",
+        "basis": "Amazon 主图合规政策 §3.2",
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:46:43.673Z",
+        "updatedAt": "2026-11-10T19:46:43.673Z"
+      },
+      {
+        "findingId": "FND-FEFB2551",
+        "reportId": "RPT-E3D65E50",
+        "category": "事实与数据",
+        "severity": "medium",
+        "quote": "详情页写「月销 1 万+」, 来源缺失",
+        "suggestion": "补充数据来源或删除断言",
+        "basis": null,
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:46:43.676Z",
+        "updatedAt": "2026-11-10T19:46:43.676Z"
+      },
+      {
+        "findingId": "FND-F698209F",
+        "reportId": "RPT-FCC718C3",
+        "category": "平台政策",
+        "severity": "high",
+        "quote": "主图宣称「全网最低价」",
+        "suggestion": "改为「限时优惠」",
+        "basis": "Amazon 主图合规政策 §3.2",
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:46:58.166Z",
+        "updatedAt": "2026-11-10T19:46:58.166Z"
+      },
+      {
+        "findingId": "FND-BC7FF472",
+        "reportId": "RPT-FCC718C3",
+        "category": "事实与数据",
+        "severity": "medium",
+        "quote": "详情页写「月销 1 万+」, 来源缺失",
+        "suggestion": "补充数据来源或删除断言",
+        "basis": null,
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:46:58.168Z",
+        "updatedAt": "2026-11-10T19:46:58.168Z"
+      },
+      {
+        "findingId": "FND-E5EE6E48",
+        "reportId": "RPT-A79CE96A",
+        "category": "平台政策",
+        "severity": "high",
+        "quote": "主图宣称「全网最低价」",
+        "suggestion": "改为「限时优惠」",
+        "basis": "Amazon 主图合规政策 §3.2",
+        "status": "applied",
+        "appliedAt": "2026-11-10T19:47:08.491Z",
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:47:04.578Z",
+        "updatedAt": "2026-11-10T19:47:08.491Z"
+      },
+      {
+        "findingId": "FND-5E990309",
+        "reportId": "RPT-A79CE96A",
+        "category": "事实与数据",
+        "severity": "medium",
+        "quote": "详情页写「月销 1 万+」, 来源缺失",
+        "suggestion": "补充数据来源或删除断言",
+        "basis": null,
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:47:04.581Z",
+        "updatedAt": "2026-11-10T19:47:04.581Z"
+      }
+    ]
+  },
+  "fin": {
+    "state": "read",
+    "capturedAt": "2026-11-10T19:47:12.110Z",
+    "reports": [
+      {
+        "reportId": "RPT-647F46E1",
+        "matterId": "matter:ec1752ea-45b4-462a-a62c-258b9ef1e07a",
+        "artifactId": null,
+        "verdict": "需修改 2 处",
+        "expertIds": [
+          "AGT-044",
+          "AGT-029",
+          "AGT-007"
+        ],
+        "createdAt": "2026-11-10T19:18:26.124Z",
+        "updatedAt": "2026-11-10T19:18:26.124Z"
+      },
+      {
+        "reportId": "RPT-21CA6F1F",
+        "matterId": "matter:13518887-3404-4004-a791-62f793f747a9",
+        "artifactId": null,
+        "verdict": "需修改 2 处",
+        "expertIds": [
+          "AGT-044",
+          "AGT-029",
+          "AGT-007"
+        ],
+        "createdAt": "2026-11-10T19:21:39.730Z",
+        "updatedAt": "2026-11-10T19:21:39.730Z"
+      },
+      {
+        "reportId": "RPT-74224109",
+        "matterId": "matter:19b1c6f1-35b6-4235-acc8-a5649405691d",
+        "artifactId": null,
+        "verdict": "需修改 2 处",
+        "expertIds": [
+          "AGT-044",
+          "AGT-029",
+          "AGT-007"
+        ],
+        "createdAt": "2026-11-10T19:45:22.646Z",
+        "updatedAt": "2026-11-10T19:45:22.646Z"
+      },
+      {
+        "reportId": "RPT-E3D65E50",
+        "matterId": "matter:867bf1bd-f30b-434c-a8da-6ea4b411a1d3",
+        "artifactId": null,
+        "verdict": "需修改 2 处",
+        "expertIds": [
+          "AGT-044",
+          "AGT-029",
+          "AGT-007"
+        ],
+        "createdAt": "2026-11-10T19:46:43.670Z",
+        "updatedAt": "2026-11-10T19:46:43.670Z"
+      },
+      {
+        "reportId": "RPT-FCC718C3",
+        "matterId": "matter:88c1af89-97bd-471d-8304-2be74f9a101f",
+        "artifactId": null,
+        "verdict": "需修改 2 处",
+        "expertIds": [
+          "AGT-044",
+          "AGT-029",
+          "AGT-007"
+        ],
+        "createdAt": "2026-11-10T19:46:58.163Z",
+        "updatedAt": "2026-11-10T19:46:58.163Z"
+      },
+      {
+        "reportId": "RPT-A79CE96A",
+        "matterId": "matter:99a40975-4ca5-4cfe-b954-c21a142ca3f0",
+        "artifactId": null,
+        "verdict": "需修改 2 处",
+        "expertIds": [
+          "AGT-044",
+          "AGT-029",
+          "AGT-007"
+        ],
+        "createdAt": "2026-11-10T19:47:04.575Z",
+        "updatedAt": "2026-11-10T19:47:04.575Z"
+      }
+    ],
+    "findings": [
+      {
+        "findingId": "FND-59E859CC",
+        "reportId": "RPT-647F46E1",
+        "category": "平台政策",
+        "severity": "high",
+        "quote": "主图宣称「全网最低价」",
+        "suggestion": "改为「限时优惠」",
+        "basis": "Amazon 主图合规政策 §3.2",
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:18:26.131Z",
+        "updatedAt": "2026-11-10T19:18:26.131Z"
+      },
+      {
+        "findingId": "FND-B7E6521F",
+        "reportId": "RPT-647F46E1",
+        "category": "事实与数据",
+        "severity": "medium",
+        "quote": "详情页写「月销 1 万+」, 来源缺失",
+        "suggestion": "补充数据来源或删除断言",
+        "basis": null,
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:18:26.134Z",
+        "updatedAt": "2026-11-10T19:18:26.134Z"
+      },
+      {
+        "findingId": "FND-EBD74957",
+        "reportId": "RPT-21CA6F1F",
+        "category": "平台政策",
+        "severity": "high",
+        "quote": "主图宣称「全网最低价」",
+        "suggestion": "改为「限时优惠」",
+        "basis": "Amazon 主图合规政策 §3.2",
+        "status": "applied",
+        "appliedAt": "2026-11-10T19:21:56.440Z",
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:21:39.735Z",
+        "updatedAt": "2026-11-10T19:21:56.440Z"
+      },
+      {
+        "findingId": "FND-3CFC264A",
+        "reportId": "RPT-21CA6F1F",
+        "category": "事实与数据",
+        "severity": "medium",
+        "quote": "详情页写「月销 1 万+」, 来源缺失",
+        "suggestion": "补充数据来源或删除断言",
+        "basis": null,
+        "status": "dismissed",
+        "appliedAt": null,
+        "dismissedAt": "2026-11-10T19:21:58.450Z",
+        "createdAt": "2026-11-10T19:21:39.738Z",
+        "updatedAt": "2026-11-10T19:21:58.450Z"
+      },
+      {
+        "findingId": "FND-F7186EB9",
+        "reportId": "RPT-74224109",
+        "category": "平台政策",
+        "severity": "high",
+        "quote": "主图宣称「全网最低价」",
+        "suggestion": "改为「限时优惠」",
+        "basis": "Amazon 主图合规政策 §3.2",
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:45:22.650Z",
+        "updatedAt": "2026-11-10T19:45:22.650Z"
+      },
+      {
+        "findingId": "FND-9E9818AC",
+        "reportId": "RPT-74224109",
+        "category": "事实与数据",
+        "severity": "medium",
+        "quote": "详情页写「月销 1 万+」, 来源缺失",
+        "suggestion": "补充数据来源或删除断言",
+        "basis": null,
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:45:22.652Z",
+        "updatedAt": "2026-11-10T19:45:22.652Z"
+      },
+      {
+        "findingId": "FND-2A4C6F3E",
+        "reportId": "RPT-E3D65E50",
+        "category": "平台政策",
+        "severity": "high",
+        "quote": "主图宣称「全网最低价」",
+        "suggestion": "改为「限时优惠」",
+        "basis": "Amazon 主图合规政策 §3.2",
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:46:43.673Z",
+        "updatedAt": "2026-11-10T19:46:43.673Z"
+      },
+      {
+        "findingId": "FND-FEFB2551",
+        "reportId": "RPT-E3D65E50",
+        "category": "事实与数据",
+        "severity": "medium",
+        "quote": "详情页写「月销 1 万+」, 来源缺失",
+        "suggestion": "补充数据来源或删除断言",
+        "basis": null,
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:46:43.676Z",
+        "updatedAt": "2026-11-10T19:46:43.676Z"
+      },
+      {
+        "findingId": "FND-F698209F",
+        "reportId": "RPT-FCC718C3",
+        "category": "平台政策",
+        "severity": "high",
+        "quote": "主图宣称「全网最低价」",
+        "suggestion": "改为「限时优惠」",
+        "basis": "Amazon 主图合规政策 §3.2",
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:46:58.166Z",
+        "updatedAt": "2026-11-10T19:46:58.166Z"
+      },
+      {
+        "findingId": "FND-BC7FF472",
+        "reportId": "RPT-FCC718C3",
+        "category": "事实与数据",
+        "severity": "medium",
+        "quote": "详情页写「月销 1 万+」, 来源缺失",
+        "suggestion": "补充数据来源或删除断言",
+        "basis": null,
+        "status": "pending",
+        "appliedAt": null,
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:46:58.168Z",
+        "updatedAt": "2026-11-10T19:46:58.168Z"
+      },
+      {
+        "findingId": "FND-E5EE6E48",
+        "reportId": "RPT-A79CE96A",
+        "category": "平台政策",
+        "severity": "high",
+        "quote": "主图宣称「全网最低价」",
+        "suggestion": "改为「限时优惠」",
+        "basis": "Amazon 主图合规政策 §3.2",
+        "status": "applied",
+        "appliedAt": "2026-11-10T19:47:08.491Z",
+        "dismissedAt": null,
+        "createdAt": "2026-11-10T19:47:04.578Z",
+        "updatedAt": "2026-11-10T19:47:08.491Z"
+      },
+      {
+        "findingId": "FND-5E990309",
+        "reportId": "RPT-A79CE96A",
+        "category": "事实与数据",
+        "severity": "medium",
+        "quote": "详情页写「月销 1 万+」, 来源缺失",
+        "suggestion": "补充数据来源或删除断言",
+        "basis": null,
+        "status": "dismissed",
+        "appliedAt": null,
+        "dismissedAt": "2026-11-10T19:47:10.307Z",
+        "createdAt": "2026-11-10T19:47:04.581Z",
+        "updatedAt": "2026-11-10T19:47:10.307Z"
+      }
+    ]
+  }
+}

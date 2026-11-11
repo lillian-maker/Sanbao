@@ -778,4 +778,28 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .reply-body blockquote { margin: 0 0 10px; padding-left: 12px; border-left: 2px solid var(--sage-border); color: var(--sage-muted); }
 .sage-desktop .reply-body table { border-collapse: collapse; margin: 0 0 10px; }
 .sage-desktop .reply-body th, .sage-desktop .reply-body td { border: 1px solid var(--sage-border); padding: 6px 10px; }
+.sage-desktop .review-section { display: flex; flex-direction: column; gap: 10px; margin: 0 0 16px; }
+.sage-desktop .review-section-title { margin: 0; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .review-note { margin: 0; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .review-report { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; background: var(--sage-surface); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); box-shadow: var(--sage-shadow); }
+.sage-desktop .review-report-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; }
+.sage-desktop .review-report-head h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .review-report-meta { margin: 0; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .review-report-state { flex: none; font-size: 12px; color: var(--sage-muted); border: 1px solid var(--sage-border); border-radius: 999px; padding: 2px 10px; }
+.sage-desktop .review-experts { display: flex; flex-wrap: wrap; gap: 6px; }
+.sage-desktop .review-expert { font-size: 12px; color: var(--sage-muted); background: var(--sage-raised); border: 1px solid var(--sage-border); border-radius: 999px; padding: 2px 10px; }
+.sage-desktop .review-empty { margin: 0; font-size: 13px; color: var(--sage-muted); }
+.sage-desktop .review-findings { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.sage-desktop .review-finding { display: flex; flex-direction: column; gap: 6px; padding: 10px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-raised); }
+.sage-desktop .review-finding-applied, .sage-desktop .review-finding-dismissed { opacity: 0.72; }
+.sage-desktop .review-finding-head { display: flex; align-items: center; gap: 8px; }
+.sage-desktop .review-badge { font-size: 11px; font-weight: 600; border-radius: 6px; padding: 1px 8px; }
+.sage-desktop .review-severity-high { color: var(--sage-danger); border: 1px solid var(--sage-danger); }
+.sage-desktop .review-severity-medium { color: var(--sage-warning); border: 1px solid var(--sage-warning); }
+.sage-desktop .review-severity-low { color: var(--sage-muted); border: 1px solid var(--sage-border); }
+.sage-desktop .review-category { font-size: 12px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .review-status { margin-left: auto; font-size: 11px; color: var(--sage-muted); }
+.sage-desktop .review-quote { margin: 0; padding: 6px 10px; border-left: 2px solid var(--sage-border); font-size: 13px; color: var(--sage-ink); }
+.sage-desktop .review-suggestion, .sage-desktop .review-basis { margin: 0; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .review-finding-actions { display: flex; gap: 12px; }
 ${SAGE_DESKTOP_OVERHAUL_CSS}${SAGE_DESKTOP_LIFECYCLE_CSS}`

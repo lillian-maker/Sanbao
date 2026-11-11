@@ -72,7 +72,7 @@ import type {
   KnowledgeBaseDetail,
   MemoryWriteRequest,
   NotificationStatus,
-  ReviewWriteRequest,
+  ReviewStatus, ReviewWriteRequest,
   NotificationWriteOutcome,
   NotificationWriteRequest,
 } from '../appservice/contracts.js'
@@ -297,6 +297,9 @@ export interface SageAppServiceOptions {
     readonly capturedAt: string
   } | undefined
   readonly reviewStoreWrite?: (request: ReviewWriteRequest) => ReviewWriteOutcome | undefined
+  /** Figma review domain (S023): the state-poll read riding `/.sage/state` — reports +
+   *  findings in one snapshot; writes stay on the `/.sage/reviews` route. */
+  readonly reviews?: () => ReviewStatus
   /** ADR-0334: the instance credential port (`describe` / `set` / `unset`); values are write-only. */
   readonly credentials?: (request: { readonly action: 'describe' | 'set' | 'unset', readonly name: string, readonly value?: string }) => Promise<CredentialOutcome>
   /** ADR-0339: the saved-model-routes port (list / save-route / remove-route / test-connection). */
@@ -2309,6 +2312,7 @@ export function createSageAppServiceProviders(options: SageAppServiceOptions): S
     ...(options.sideChatRead === undefined ? {} : { sideChatRead: options.sideChatRead }),
     ...(options.sideChatReturn === undefined ? {} : { sideChatReturn: options.sideChatReturn }),
     ...(options.toolResults === undefined ? {} : { toolResults: options.toolResults }),
+    ...(options.reviews === undefined ? {} : { reviews: options.reviews }),
     ...(options.authority === undefined
       ? {}
       : { commandPorts: createAuthorizationCommandPorts({ ...options, authority: options.authority }) }),

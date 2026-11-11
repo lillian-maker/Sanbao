@@ -883,6 +883,39 @@ export type ReviewWriteRequest =
   | { readonly kind: 'finding-apply'; readonly findingId: string }
   | { readonly kind: 'finding-dismiss'; readonly findingId: string }
 
+/** Figma review domain (S023): the wire record shapes the state slot carries. They mirror
+ *  `main/review-store.ts` records; main owns persistence, the view only reads them. */
+export interface ReviewReportView {
+  readonly reportId: string
+  readonly matterId: string
+  readonly artifactId: string | null
+  readonly verdict: string
+  readonly expertIds: readonly string[]
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
+export interface ReviewFindingView {
+  readonly findingId: string
+  readonly reportId: string
+  readonly category: string
+  readonly severity: 'high' | 'medium' | 'low'
+  readonly quote: string
+  readonly suggestion: string
+  readonly basis: string | null
+  readonly status: 'pending' | 'applied' | 'dismissed'
+  readonly appliedAt: string | null
+  readonly dismissedAt: string | null
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
+/** The review projection riding `/.sage/state`: reports + findings in one snapshot, or the
+ *  named store unavailable. Writes stay on `POST /.sage/reviews`. */
+export type ReviewStatus =
+  | { readonly state: 'read'; readonly capturedAt: string; readonly reports: readonly ReviewReportView[]; readonly findings: readonly ReviewFindingView[] }
+  | { readonly state: 'unavailable'; readonly code: string; readonly reports: readonly ReviewReportView[]; readonly findings: readonly ReviewFindingView[] }
+
 /** The receipt a committed collaboration write returns. It is a receipt, not a projection: the
  *  renderer must re-read `/.sage/state` for the new list rather than paint this as the list. */
 /** The receipt reports exactly what the store committed — it never translates vocabularies.
@@ -2816,6 +2849,9 @@ export interface SageServiceState {
   readonly matterList: MatterListState
   /** Ticket 024: the current matter's side chats, as derived records (US-103). */
   readonly sideChats: SideChatsStatus
+  /** Figma review domain (S023): the active matter's review reports + findings, or the named
+   *  store unavailable. The read rides the state poll; writes are `POST /.sage/reviews`. */
+  readonly reviews: ReviewStatus
   /** Ticket 027: the matter edit drafts (controlled info only; the bytes stay in main). */
   readonly editDrafts: EditDraftStatus
   /** Ticket 028: Sage-owned action items and their linked corrections. */
