@@ -170,3 +170,36 @@ describe('the action-need derivation (US-090/092/093)', () => {
     })
   })
 })
+
+describe('the inbox link projection (S047–S053, DB-7)', () => {
+  it('carries inbox only for matters the dep links; unlinked matters stay honest', () => {
+    const link = {
+      source: { channelType: 'feishu' as const, channelId: 'INB-AAAAAAAA', senderName: 'Lillian Li' },
+      assignee: 'Lillian Li',
+      delegate: 'Wang Min',
+      handoverNote: '已离职交接',
+    }
+    const instance = list({
+      listDraftFacts: () => ({
+        state: 'ready',
+        facts: [
+          fact({ draftId: 'd-1', matterRef: 'receipt:1', title: '渠道来的事项' }),
+          fact({ draftId: 'd-2', matterRef: 'receipt:2', title: '本地发起的事项' }),
+        ],
+      }),
+      inboxOf: (matterRef) => (matterRef === 'receipt:1' ? link : null),
+    })
+    const state = instance.derive()
+    expect(state.state).toBe('read')
+    const byRef = new Map(state.items.map((item) => [item.matterRef, item]))
+    expect(byRef.get('receipt:1')?.inbox).toEqual(link)
+    expect(byRef.get('receipt:2')?.inbox).toBeUndefined()
+  })
+
+  it('omits the inbox dep gracefully and projects no fabricated link', () => {
+    const instance = list()
+    const state = instance.derive()
+    expect(state.state).toBe('read')
+    for (const item of state.items) expect(item.inbox).toBeUndefined()
+  })
+})

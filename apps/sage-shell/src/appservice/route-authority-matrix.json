@@ -2,7 +2,7 @@
  "schemaVersion": 1,
  "sourceCommit": "eeff8967190815c7b5018f7d11b748818d487d37",
  "denominator": {
-  "expected": 83,
+  "expected": 84,
   "sourcePath": "apps/sage-shell/src/appservice/route-skeleton.ts",
   "constantPattern": "^const SAGE_.*_PATH"
  },
@@ -2746,6 +2746,69 @@
    ],
    "persistence": "creates, updates, removes and poll-records inbox channels in the Sage-owned store inbox/channels.json under the data root; the store stamps timestamps and mints INB- ids; credentialsRef is a name into the instance-credential store — credential values never enter this file; wake mode persists only 'poll' (webhook reserved, never enabled locally)",
    "runtimeLevel": "L4 device-local channel store behind local-system admission; unavailable-first without its own main-owned runner",
+   "runCommand": {
+    "required": false,
+    "actual": false
+   },
+   "localSystemAdmission": {
+    "required": true,
+    "actual": true
+   },
+   "unsupportedOperations": [],
+   "currentAuthority": {
+    "status": "compliant",
+    "mode": "local-system-admission-unavailable-first"
+   }
+  },
+  {
+   "sourceConstant": "SAGE_INBOX_MESSAGES_PATH",
+   "path": "/.sage/inbox/messages",
+   "method": "GET",
+   "classification": "local-system",
+   "policyProfile": "local-system",
+   "operations": [
+    "read"
+   ],
+   "callerBinding": "CB1",
+   "activeContext": "device-local inbox message ledger (feishu/wecom inbound items); no live session, attempt or external channel service",
+   "providers": [
+    "inboxMessagesRead"
+   ],
+   "persistence": "reads $SAGE_ROOT/inbox/messages.json; this route performs no write",
+   "runtimeLevel": "L4 device-local message store behind local-system admission; unavailable-first without its own main-owned runner",
+   "runCommand": {
+    "required": false,
+    "actual": false
+   },
+   "localSystemAdmission": {
+    "required": true,
+    "actual": true
+   },
+   "unsupportedOperations": [],
+   "currentAuthority": {
+    "status": "compliant",
+    "mode": "local-system-admission-unavailable-first"
+   }
+  },
+  {
+   "sourceConstant": "SAGE_INBOX_MESSAGES_PATH",
+   "path": "/.sage/inbox/messages",
+   "method": "POST",
+   "classification": "local-system",
+   "policyProfile": "local-system",
+   "operations": [
+    "message-record",
+    "message-read",
+    "message-update",
+    "message-remove"
+   ],
+   "callerBinding": "CB1",
+   "activeContext": "device-local inbox message ledger (feishu/wecom inbound items); no live session, attempt or external channel service",
+   "providers": [
+    "inboxMessagesWrite"
+   ],
+   "persistence": "creates, reads-markers, updates and removes inbox messages in the Sage-owned store inbox/messages.json under the data root; the store stamps timestamps and mints MSG- ids; message-record dedupes on (channelId, externalId) and validates the channel type against inbox/channels.json; message-update validates a linked matterRef against the matterList projection; credential values never enter this file",
+   "runtimeLevel": "L4 device-local message store behind local-system admission; unavailable-first without its own main-owned runner",
    "runCommand": {
     "required": false,
     "actual": false

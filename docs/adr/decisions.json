@@ -17524,6 +17524,56 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0464",
+      "title": "ADR-0464 · 收件消息账本 + 本地轮询运行器——messages.json、matterList.inbox 投影、凭据只读探测",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "inbox/messages.json 是收件消息唯一账本：MSG- id、(channelId,externalId) 去重、readAt/matterRef/assignee/delegatedFrom/handoverNote 全字段、0600 原子写、容量 500；channelType 必须与 channels.json 一致，matterRef 必须命中 matterList 投影，空补丁拒绝。",
+          "constraints": [
+            "凭据值永不进入领域文件",
+            "畸形文件答 unavailable 不答空表",
+            "关联必须指向真实存在的渠道与事项"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "/.sage/inbox/messages 走 local-system 准入内核：GET 读 + POST message-record/message-read/message-update/message-remove；unavailable-first 回落码 inbox-messages-unavailable；identity 豁免与权威矩阵（84 路径/30 local-system）同步登记。",
+          "constraints": [
+            "caller/frame/freshness 复查不可绕过",
+            "写动作必须具名、可审计"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "matterList.inbox 是收件筛选的唯一投影家：inboxOf 读时取最新绑定消息，投影 source/assignee/delegate/handoverNote；无关联消息不带字段；渲染端 parser 对存在的 inbox 必须整体可解析否则拒绝整条投影。",
+          "constraints": [
+            "筛选与徽标只用真实字段",
+            "不为同一事实开第二个投影家"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "inbox-poller 在 main 单一监管 interval 驱动：每渠道 wakePolicy.intervalSec 到期拉取，失败 intervalSec×2^failures 指数退避封顶 3600s，成功清零，退避状态仅内存；首次见渠道只布防；paused 跳过、error 自愈式续轮；每次尝试经 channel-poll-record 落账。",
+          "constraints": [
+            "webhook 保留枚举本地不启用",
+            "重启按配置间隔重算不伪造历史",
+            "零新消息成功轮询保持静默"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "凭据边界：轮询器只对 credentialsRef 名称做 describe 存在性探测，与 /.sage/credentials 路由共享唯一 createCredentials 实例；provider 端口只收渠道与凭据名称，secret 值结构上不可达；缺席 provider 具名 inbox-provider-not-wired。",
+          "constraints": [
+            "write-only 凭据不变量不破",
+            "缺席能力必须具名不可用，不得伪造连通"
+          ]
+        }
+      ]
     }
   ]
 }

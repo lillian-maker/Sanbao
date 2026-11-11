@@ -8,6 +8,7 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .partition-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .partition-header h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; display: flex; align-items: baseline; gap: 10px; }
 .sage-desktop .partition-count { font-size: 15px; font-weight: 500; color: var(--sage-muted); }
+.sage-desktop .partition-filter-count { margin-left: 4px; font-size: 11px; color: var(--sage-faint); }
 .sage-desktop .partition-list .partition-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
 .sage-desktop .partition-row-main { display: grid; gap: 3px; min-width: 0; }
 .sage-desktop .partition-row-main strong { font-size: 14px; color: var(--sage-ink); overflow-wrap: anywhere; }

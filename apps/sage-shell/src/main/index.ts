@@ -53,6 +53,9 @@ import { createAttachments } from './attachments.js'
 import { createArtifacts } from './artifacts.js'
 import { createSearch } from './search.js'
 import { createMatterList, matterWorkspaceOf } from './matter-list.js'
+import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
+import { mutateInboxMessages, readInboxMessages } from './inbox-message-store.js'
+import { createInboxPoller, unavailableInboxPollProvider, type InboxCredentialPresence } from './inbox-poller.js'
 import { createSideChats } from './side-chats.js'
 import { createActionConfirmationStore } from '../appservice/action-confirmations.js'
 import { createEditDrafts } from './edit-drafts.js'
@@ -682,9 +685,48 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     pendingCount: (matterRef) => pendingInputs.snapshot(matterRef).items.filter((item) => item.state === 'pending').length,
     acceptanceCandidateCount: (matterRef) => artifacts.cardsFor(matterRef).length,
     archivedOf: (matterRef) => matterAdmin.isArchived(matterRef),
+    // S047–S053 (DB-7): the newest channel message bound to this matter projects the
+    // inbox link (source/assignee/delegate). Read lazily per derive — a message write
+    // moves the row on the next state poll, no cache pins it.
+    inboxOf: (matterRef) => {
+      const read = readInboxMessages(paths.root)
+      if (read.state !== 'read') return null
+      const linked = read.messages
+        .filter((message) => message.matterRef === matterRef)
+        .sort((left, right) => (left.receivedAt < right.receivedAt ? 1 : left.receivedAt > right.receivedAt ? -1 : 0))[0]
+      if (linked === undefined) return null
+      return {
+        source: { channelType: linked.channelType, channelId: linked.channelId, senderName: linked.senderName },
+        assignee: linked.assignee,
+        delegate: linked.delegatedFrom,
+        handoverNote: linked.handoverNote,
+      }
+    },
   })
   const matterListWiring = {
     matterList: () => matterList.derive(),
+  }
+  // S047–S053: the inbound message ledger. Deps close over the sibling stores — the
+  // channel type comes from channels.json (the record's own claim is checked against
+  // it), and a linked matterRef must name a real matter in this same projection. The
+  // poll runner's recordMessage rides the same deps — one fact, one home.
+  const inboxMessageDeps = {
+    knownChannel: (channelId: string) => {
+      const channels = readInboxChannels(paths.root)
+      if (channels.state !== 'read') return null
+      return channels.channels.find((channel) => channel.channelId === channelId)?.type ?? null
+    },
+    knownMatter: (matterRef: string) => matterList.derive().items.some((item) => item.matterRef === matterRef),
+  }
+  const inboxMessagesWiring = {
+    inboxMessagesStoreRead: () => {
+      const store = readInboxMessages(paths.root)
+      return store.state === 'read' ? store : undefined
+    },
+    inboxMessagesStoreWrite: (request: Parameters<typeof mutateInboxMessages>[1]) => {
+      const outcome = mutateInboxMessages(paths.root, request, inboxMessageDeps)
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
   }
   const attachmentWiring = {
     attachments: () => attachments.snapshot(scopedMatterRef()),
@@ -1172,6 +1214,41 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     }
     process.stdout.write(`sage shell: trial mode active (${trialScope.reason})\n`)
   }
+  // One credentials port serves both the `/.sage/credentials` route and the inbox poller's
+  // presence probe — same write-only bridge, same identity-session admission.
+  const credentialsPort = createCredentials(
+    (endpoint, payload) => host.bridgeCall(endpoint, payload),
+    () => vault.identitySession(),
+  )
+  // S047–S053 (Q-H3): the local-first wake runner. It polls each channel at its own
+  // wakePolicy.intervalSec with exponential backoff; the provider boundary is the named
+  // `inbox-provider-not-wired` unavailable until a Feishu/WeCom adapter is approved —
+  // scheduling, credential presence, backoff and persistence are all real today.
+  const inboxPoller = createInboxPoller({
+    channels: () => readInboxChannels(paths.root),
+    credentialPresence: async (name): Promise<InboxCredentialPresence> => {
+      const outcome = await credentialsPort({ action: 'describe', name })
+      if (outcome.state !== 'read') return 'unavailable'
+      return outcome.entries[0]?.configured === true ? 'configured' : 'missing'
+    },
+    provider: unavailableInboxPollProvider,
+    recordPoll: (channelId, ok, error) => {
+      mutateInboxChannels(paths.root, { kind: 'channel-poll-record', channelId, ok, ...(error === undefined ? {} : { error }) })
+    },
+    recordMessage: (channel, message) => {
+      mutateInboxMessages(paths.root, {
+        kind: 'message-record',
+        channelId: channel.channelId,
+        channelType: channel.type,
+        externalId: message.externalId,
+        senderName: message.senderName,
+        text: message.text,
+        ...(message.receivedAt === undefined ? {} : { receivedAt: message.receivedAt }),
+      }, inboxMessageDeps)
+    },
+  })
+  inboxPoller.start()
+  app.on('will-quit', () => inboxPoller.stop())
   const prepareEnsure = createSessionPromptPrepareEnsure({
     identityPolicy: createSessionCoreIdentityPort({
       vault,
@@ -1432,10 +1509,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...inboxWiring,
         ...billingWiring,
         extensions: () => readExtensionsUserLayer(paths),
-        credentials: createCredentials(
-          (endpoint, payload) => host.bridgeCall(endpoint, payload),
-          () => vault.identitySession(),
-        ),
+        credentials: credentialsPort,
         modelRoutes: modelRoutesPort,
         ...sessionWiring,
         ...attachmentWiring,
@@ -1443,6 +1517,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...externalLinkWiring,
         ...searchWiring,
         ...matterListWiring,
+        ...inboxMessagesWiring,
         ...sideChatWiring,
         ...matterLinkWiring,
         ...editDraftWiring,

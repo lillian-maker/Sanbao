@@ -940,6 +940,31 @@ export type InboxChannelWriteRequest =
   | { readonly kind: 'channel-remove'; readonly channelId: string }
   | { readonly kind: 'channel-poll-record'; readonly channelId: string; readonly ok: boolean; readonly error?: string }
 
+/** Figma inbox-message domain (S047–S053, DB-7): the inbound ledger the poll runner
+ *  appends to. `message-record` dedupes on (channelId, externalId); `message-update`
+ *  uses explicit-null-clears patch semantics for the matter link and the inbox
+ *  annotation fields (@ 与指派 assignee, 交接 delegatedFrom/handoverNote). */
+export type InboxMessageWriteRequest =
+  | {
+    readonly kind: 'message-record'
+    readonly channelId: string
+    readonly channelType: 'feishu' | 'wecom'
+    readonly externalId: string
+    readonly senderName: string
+    readonly text: string
+    readonly receivedAt?: string
+  }
+  | { readonly kind: 'message-read'; readonly messageId: string }
+  | {
+    readonly kind: 'message-update'
+    readonly messageId: string
+    readonly matterRef?: string | null
+    readonly assignee?: string | null
+    readonly delegatedFrom?: string | null
+    readonly handoverNote?: string | null
+  }
+  | { readonly kind: 'message-remove'; readonly messageId: string }
+
 /** Figma billing domain (S064/S066, DB-3, Q-L1): local-estimate records. `billing-generate`
  *  recomputes a YYYY-MM period from the device-local usage ledgers; `price-book-update`
  *  edits unit prices only — the unit set is closed (each unit names one real ledger). */
@@ -2726,6 +2751,24 @@ export interface MatterListItem {
    *  pause fact and not any hide preference (US-154). */
   readonly lifecycle: 'active' | 'archived'
   readonly updatedAt: string
+  /** S047–S053 (DB-7): the inbox link projected from the newest channel message bound to
+   *  this matter. Absent means the matter did not arrive through a channel — the @ 与指派
+   *  and 外部消息 filters then honestly exclude it. */
+  readonly inbox?: MatterInboxLink
+}
+
+/** The channel-origin facts one matter carries into the 收件 filters. `source` names the
+ *  channel and sender; `assignee`/`delegate`/`handoverNote` are the S048/S053 fields —
+ *  all null until a real message or annotation sets them. */
+export interface MatterInboxLink {
+  readonly source: {
+    readonly channelType: 'feishu' | 'wecom'
+    readonly channelId: string
+    readonly senderName: string
+  }
+  readonly assignee: string | null
+  readonly delegate: string | null
+  readonly handoverNote: string | null
 }
 
 /**
@@ -3127,6 +3170,11 @@ export interface ServiceProviders {
    *  channel-poll-record — message ingestion is a separate later slice. */
   readonly inboxChannelsRead: () => Promise<Response>
   readonly inboxChannelsWrite: (request: InboxChannelWriteRequest) => Promise<Response>
+  /** Figma inbox-message domain (S047–S053): the inbound message ledger — poll-runner
+   *  appends, the 收件 page reads. Same local-system family; reads answer the whole
+   *  ledger, writes are the four named acts above. */
+  readonly inboxMessagesRead: () => Promise<Response>
+  readonly inboxMessagesWrite: (request: InboxMessageWriteRequest) => Promise<Response>
   /** Figma billing domain (S064/S066): local-estimate records and the editable price
    *  book, device-local behind local-system admission. Reads answer records plus the
    *  effective price book; writes are the two named acts above. */

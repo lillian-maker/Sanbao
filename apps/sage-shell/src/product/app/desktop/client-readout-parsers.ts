@@ -623,11 +623,29 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
     const workspaceTitle = item.workspaceTitle === undefined ? null : item.workspaceTitle
     if (workspaceRef !== null && (typeof workspaceRef !== 'string' || workspaceRef === '')) return null
     if (workspaceTitle !== null && typeof workspaceTitle !== 'string') return null
+    // S047–S053 (DB-7): absent on older payloads; a present inbox link must parse whole —
+    // a half-read link would let the filters claim a channel origin that was never verified.
+    let inbox: DesktopMatterListItem['inbox']
+    if (item.inbox !== undefined) {
+      if (!isRecord(item.inbox)) return null
+      const source = item.inbox.source
+      if (!isRecord(source)
+        || (source.channelType !== 'feishu' && source.channelType !== 'wecom')
+        || typeof source.channelId !== 'string' || source.channelId === ''
+        || typeof source.senderName !== 'string' || source.senderName === '') return null
+      const nullable = (value: unknown): value is string | null => value === null || typeof value === 'string'
+      if (!nullable(item.inbox.assignee) || !nullable(item.inbox.delegate) || !nullable(item.inbox.handoverNote)) return null
+      inbox = {
+        source: { channelType: source.channelType, channelId: source.channelId, senderName: source.senderName },
+        assignee: item.inbox.assignee, delegate: item.inbox.delegate, handoverNote: item.inbox.handoverNote,
+      }
+    }
     items.push({
       itemId: item.itemId, matterRef: item.matterRef, title: item.title,
       workspaceRef, workspaceTitle,
       partition: item.partition,
       triggers, acceptanceCandidateCount: item.acceptanceCandidateCount, lifecycle: item.lifecycle, updatedAt: item.updatedAt,
+      ...(inbox === undefined ? {} : { inbox }),
     })
   }
   return {

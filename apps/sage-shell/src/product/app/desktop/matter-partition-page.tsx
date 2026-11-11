@@ -43,10 +43,22 @@ const TRIGGER_TONE: Record<string, string> = {
   'pending-inputs': 'settings-models-status-warn',
 }
 
-// Frame 47-49: 收件 narrows the action partition. `matterList` carries no assignee/mention field,
-// so an `@ 与指派` tab would be a fabricated filter; only the two real selections are offered.
-type InboxFilter = '全部' | '需要我决定'
-const INBOX_FILTERS: readonly InboxFilter[] = ['全部', '需要我决定']
+// Frame 48/49: four real selections — 全部 / 需要我决定 / @ 与指派 / 外部消息. The last two
+// filter on the DB-7 inbox projection: `@ 与指派` needs a real assignee or handover source,
+// `外部消息` needs a channel origin. Items without an inbox link honestly match neither.
+type InboxFilter = '全部' | '需要我决定' | '@ 与指派' | '外部消息'
+const INBOX_FILTERS: readonly InboxFilter[] = ['全部', '需要我决定', '@ 与指派', '外部消息']
+
+const CHANNEL_LABEL: Record<string, string> = { feishu: '飞书', wecom: '企业微信' }
+
+function inboxFilterMatch(item: DesktopMatterListItem, filter: InboxFilter): boolean {
+  if (filter === '全部') return true
+  if (filter === '需要我决定') return item.triggers.some(trigger => trigger.kind === 'pending-inputs')
+  const inbox = item.inbox
+  if (inbox === undefined) return false
+  if (filter === '@ 与指派') return inbox.assignee !== null || inbox.delegate !== null
+  return true // 外部消息: any channel-origin item
+}
 
 const VIEWS = ['列表', '看板'] as const
 type PartitionView = (typeof VIEWS)[number]
@@ -67,6 +79,11 @@ function Row({ item, onOpen }: { readonly item: DesktopMatterListItem, readonly 
     <strong>{item.title}</strong>
     <span className="matter-partition-links">
       <span className={`control-item-badge ${PARTITION_TONE[item.partition]}`}>{PARTITION_COPY[item.partition].badge}</span>
+      {item.inbox === undefined ? null : <span className="control-item-badge" title={`来自 ${CHANNEL_LABEL[item.inbox.source.channelType] ?? item.inbox.source.channelType} · ${item.inbox.source.senderName}`}>
+        {`${CHANNEL_LABEL[item.inbox.source.channelType] ?? item.inbox.source.channelType} · ${item.inbox.source.senderName}`}
+      </span>}
+      {item.inbox?.assignee == null ? null : <span className="control-item-badge">指派给 {item.inbox.assignee}</span>}
+      {item.inbox?.delegate == null ? null : <span className="control-item-badge">交接自 {item.inbox.delegate}</span>}
       {item.lifecycle === 'archived' ? <span className="control-item-badge">已归档</span> : null}
       {item.triggers.map(trigger => <span key={`${trigger.kind}:${trigger.ref}`} className={`control-item-badge ${TRIGGER_TONE[trigger.kind] ?? ''}`}>
         {trigger.count === null
@@ -100,9 +117,11 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
   const [filter, setFilter] = useState<InboxFilter>('全部')
   const partitionItems = list?.state === 'read' ? list.items.filter(item => item.partition === page) : []
   const items = page === 'action'
-    ? partitionItems.filter(item => filter === '全部'
-      || (filter === '需要我决定' && item.triggers.some(trigger => trigger.kind === 'pending-inputs')))
+    ? partitionItems.filter(item => inboxFilterMatch(item, filter))
     : partitionItems
+  const filterCounts = page === 'action' && list?.state === 'read'
+    ? new Map<InboxFilter, number>(INBOX_FILTERS.map(option => [option, partitionItems.filter(item => inboxFilterMatch(item, option)).length]))
+    : null
   const count = list?.state === 'read'
     ? page === 'action' ? list.counts.action : page === 'in-progress' ? list.counts.inProgress : list.counts.acceptance
     : null
@@ -117,7 +136,9 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
         {page === 'action'
           ? <div className="page-tabs partition-filters" role="tablist" aria-label="收件筛选">
             {INBOX_FILTERS.map(option => <button key={option} type="button" role="tab" aria-selected={filter === option}
-              className={filter === option ? 'active' : ''} onClick={() => setFilter(option)}>{option}</button>)}
+              className={filter === option ? 'active' : ''} onClick={() => setFilter(option)}>
+              {option}{filterCounts === null ? null : <span className="partition-filter-count">{String(filterCounts.get(option) ?? 0)}</span>}
+            </button>)}
           </div>
           : null}
         <div className="page-tabs partition-views" role="tablist" aria-label="视图">

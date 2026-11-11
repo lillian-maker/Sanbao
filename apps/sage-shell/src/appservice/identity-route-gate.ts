@@ -41,9 +41,10 @@ export const IDENTITY_EXEMPT_PATHS: ReadonlySet<string> = new Set([
   // Figma knowledge-graph domain: device-local graph data — no matter, session or external
   // graph service is claimed by the request.
   '/.sage/knowledge/graph',
-  // Figma inbox domain: device-local channel configuration — no matter, session or
-  // external channel service is claimed by the request.
+  // Figma inbox domain: device-local channel configuration and the inbound message
+  // ledger — no matter, session or external channel service is claimed by the request.
   '/.sage/inbox/channels',
+  '/.sage/inbox/messages',
   // Figma billing domain: device-local estimate records — no matter, session or
   // payment provider is claimed by the request.
   '/.sage/billing',

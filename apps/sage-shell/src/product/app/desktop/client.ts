@@ -250,6 +250,14 @@ export interface DesktopMatterListItem {
   readonly acceptanceCandidateCount: number
   readonly lifecycle: 'active' | 'archived'
   readonly updatedAt: string
+  /** S047–S053 (DB-7): channel-origin facts for the 收件 filters; absent on payloads
+   *  written before the field existed and on matters that never came through a channel. */
+  readonly inbox?: {
+    readonly source: { readonly channelType: 'feishu' | 'wecom', readonly channelId: string, readonly senderName: string }
+    readonly assignee: string | null
+    readonly delegate: string | null
+    readonly handoverNote: string | null
+  }
 }
 /** ADR-0438 / B2: mirror of `UsageStatus`. `unavailable` carries why; there is no zero default. */
 export type DesktopPlaybooks =

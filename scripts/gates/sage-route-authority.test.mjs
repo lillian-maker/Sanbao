@@ -95,7 +95,7 @@ const cancelCheck = (patch = {}) => checkSageRouteAuthority({
 })
 const expectNamedFailure = (result, needle) => {
   assert.equal(result.status, 'fail', JSON.stringify(result))
-  assert.equal(result.expected, 83)
+  assert.equal(result.expected, 84)
   assert.equal(result.expected, result.checked + result.skipped + result.failed)
   assert.ok(result.violations.some((violation) => violation.includes(needle)), JSON.stringify(result.violations))
 }
@@ -140,16 +140,16 @@ test('missing or false protectedAdmission on the conversion-pipeline routes fail
   }
 })
 
-test('current 83-path registry (91 method records) matches source without claiming product availability', () => {
+test('current 84-path registry (93 method records) matches source without claiming product availability', () => {
   const result = check()
   assert.equal(result.status, 'pass', JSON.stringify(result))
   assert.deepEqual(
     { expected: result.expected, discovered: result.discovered, checked: result.checked, skipped: result.skipped, failed: result.failed },
-    { expected: 83, discovered: 83, checked: 83, skipped: 0, failed: 0 },
+    { expected: 84, discovered: 84, checked: 84, skipped: 0, failed: 0 },
   )
-  assert.match(result.reason, /83 Sage routes match/)
+  assert.match(result.reason, /84 Sage routes match/)
   assert.match(result.note, /15 read-only routes enter projection-read admission/)
-  assert.match(result.note, /28 local-system route records enter device-local admission/)
+  assert.match(result.note, /30 local-system route records enter device-local admission/)
   assert.match(result.note, /39 protected-effect routes enter unavailable-first admission/)
   assert.match(result.note, /4 protected-effect bypasses remain registered as violations/)
   assert.match(result.note, /0 direct-provider bypasses/)
@@ -550,8 +550,8 @@ test('the settings local-system route cannot drift from its exact read/write con
   expectNamedFailure(check({ mainAppServiceText: bypassedRead }), '/.sage/settings')
 
   const bypassedWrite = baseline.mainAppServiceText.replace(
-    "admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts' | 'usage', readonly savedAt: string | null }>({",
-    "bypassLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts' | 'usage', readonly savedAt: string | null }>({",
+    "admitLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts' | 'usage' | 'onboarding', readonly savedAt: string | null }>({",
+    "bypassLocalSystemWrite<{ readonly state: 'saved', readonly family: 'voice' | 'general' | 'shortcuts' | 'usage' | 'onboarding', readonly savedAt: string | null }>({",
   )
   assert.notEqual(bypassedWrite, baseline.mainAppServiceText)
   expectNamedFailure(check({ mainAppServiceText: bypassedWrite }), '/.sage/settings')

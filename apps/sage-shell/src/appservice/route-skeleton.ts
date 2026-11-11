@@ -15,7 +15,7 @@ import type {
   WorkspaceMutationRequest,
 } from './contracts.js'
 import { parseGeneralSettingsPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
-import type { BillingWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest } from './contracts.js'
+import type { BillingWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -158,6 +158,7 @@ const SAGE_MEMORY_PATH = '/.sage/memory'
 const SAGE_REVIEWS_PATH = '/.sage/reviews'
 const SAGE_KNOWLEDGE_GRAPH_PATH = '/.sage/knowledge/graph'
 const SAGE_INBOX_CHANNELS_PATH = '/.sage/inbox/channels'
+const SAGE_INBOX_MESSAGES_PATH = '/.sage/inbox/messages'
 const SAGE_BILLING_PATH = '/.sage/billing'
 
 /** WT-02D.1 routing predicate: every /.sage/* pathname is terminated by the main-owned app service (single owner). */
@@ -440,6 +441,20 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
       return serviceJson({ code: 'invalid-inbox-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
     }
     return deps.providers.inboxChannelsWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_INBOX_MESSAGES_PATH) {
+    if (request.method === 'GET') return deps.providers.inboxMessagesRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseInboxMessageWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-inbox-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.inboxMessagesWrite(parsed)
   }
 
   if (url.pathname === SAGE_BILLING_PATH) {
@@ -3022,6 +3037,68 @@ function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest |
       kind: 'channel-poll-record', channelId: record.channelId, ok: record.ok,
       ...(record.error === undefined ? {} : { error: record.error as string }),
     }
+  }
+  return undefined
+}
+
+/** Figma inbox-message domain (S047–S053): one route, four named acts. Exact members
+ *  per act; `message-update` fields use explicit-null-clears patch semantics — an
+ *  absent key keeps the stored value, null clears it, a string sets it. */
+function parseInboxMessageWriteRequest(body: string): InboxMessageWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  const nullableText = (candidate: unknown, max: number): candidate is string | null =>
+    candidate === null || (typeof candidate === 'string' && candidate.length <= max)
+  const isMessageId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^MSG-[A-Za-z0-9]{8}$/u.test(candidate)
+  const isChannelId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^INB-[A-Za-z0-9]{8}$/u.test(candidate)
+  const isExternalId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^[A-Za-z0-9][A-Za-z0-9:._/-]{0,255}$/u.test(candidate)
+  const isIso = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && !Number.isNaN(Date.parse(candidate))
+  if (record.action === 'message-record') {
+    if (!keys.every((key) => ['action', 'channelId', 'channelType', 'externalId', 'senderName', 'text', 'receivedAt'].includes(key))) return undefined
+    if (!isChannelId(record.channelId)) return undefined
+    if (record.channelType !== 'feishu' && record.channelType !== 'wecom') return undefined
+    if (!isExternalId(record.externalId)) return undefined
+    if (!boundedText(record.senderName, 120)) return undefined
+    if (typeof record.text !== 'string' || record.text.length > 2000) return undefined
+    if (record.receivedAt !== undefined && !isIso(record.receivedAt)) return undefined
+    return {
+      kind: 'message-record', channelId: record.channelId, channelType: record.channelType,
+      externalId: record.externalId, senderName: record.senderName, text: record.text,
+      ...(record.receivedAt === undefined ? {} : { receivedAt: record.receivedAt as string }),
+    }
+  }
+  if (record.action === 'message-read') {
+    if (keys.length !== 2 || !isMessageId(record.messageId)) return undefined
+    return { kind: 'message-read', messageId: record.messageId }
+  }
+  if (record.action === 'message-update') {
+    if (!isMessageId(record.messageId)) return undefined
+    if (record.matterRef !== undefined && record.matterRef !== null && !boundedText(record.matterRef, 200)) return undefined
+    if (record.assignee !== undefined && !nullableText(record.assignee, 120)) return undefined
+    if (record.delegatedFrom !== undefined && !nullableText(record.delegatedFrom, 120)) return undefined
+    if (record.handoverNote !== undefined && !nullableText(record.handoverNote, 300)) return undefined
+    const patchKeys = ['matterRef', 'assignee', 'delegatedFrom', 'handoverNote'].filter((key) => record[key] !== undefined)
+    if (patchKeys.length === 0) return undefined
+    return {
+      kind: 'message-update', messageId: record.messageId,
+      ...(record.matterRef === undefined ? {} : { matterRef: record.matterRef as string | null }),
+      ...(record.assignee === undefined ? {} : { assignee: record.assignee as string | null }),
+      ...(record.delegatedFrom === undefined ? {} : { delegatedFrom: record.delegatedFrom as string | null }),
+      ...(record.handoverNote === undefined ? {} : { handoverNote: record.handoverNote as string | null }),
+    }
+  }
+  if (record.action === 'message-remove') {
+    if (keys.length !== 2 || !isMessageId(record.messageId)) return undefined
+    return { kind: 'message-remove', messageId: record.messageId }
   }
   return undefined
 }
