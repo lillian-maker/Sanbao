@@ -21,7 +21,7 @@ ADR-0466 落地了 S069 通知偏好的持久化与管理面，但三项消费�
 1. **`notification-delivery.ts` 单点派发**：`deliver({category, kind, title, body})` 现读 `settings.families.notifications`，按 `<category><Channel>` 键门控 in-app（账本 record）与 push（注入的 OS 回调）；email 无适配器永不投递。
 2. **category 标签**：contracts 加 `NOTIFICATION_CATEGORIES` 与 `NotificationRecord.category?`；路由 parser 不转发——只有主进程生产者能写类型化记录。`isNotificationRecord` 修正为剥离可选 category 后验键（否则 mark-read 回执会拒收带 category 的记录）。
 3. **DND 按 Figma 原文**：窗口内抑制 taskDone/mention/billing push，needsAction push 豁免；in-app 记录不受影响；窗口本地挂钟可跨零点。
-4. **角标**：`badgeNeedsAction` 关→清零；开→计未读 `category==='needsAction'`；账本 unreadable→不动；一切通知写（路由或投递）后统一 `refreshBadge`。
+4. **角标**：`badgeNeedsAction` 关→清零；开→计 matterList `action` 分区（待我处理）数；matterList unavailable→不动；`matterListWiring.matterList` 每次状态投影 derive 时喂 `refreshBadge`——唯一计数路径。
 5. **index.ts 接线**：`Notification.isSupported()` 门控 push；macOS `app.dock.setBadge`、其他平台 `app.setBadgeCount`；`notificationWiring.notificationWrite` 包一层 badge 刷新；`billingWiring.billingStoreWrite` 包一层 billing-generate → `deliver`（读回记录取 period/amount 组文案）。
 6. **容量上限**：`MAX_MEMORY_ITEMS=500`（item-create 触顶拒绝）；`MAX_REVIEW_REPORTS=500`/`MAX_REVIEW_FINDINGS=2000`（persist 统一拦截）——对齐 inbox/billing 惯例。
 

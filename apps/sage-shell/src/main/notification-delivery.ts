@@ -18,9 +18,10 @@
  *     channel that still rings. The in-app ledger record always lands regardless: the center
  *     is the user's own log, and silencing it would hide events the user never asked to lose.
  *     The window is wall-clock local time and may wrap midnight (22:00 → 08:00).
- *  4. `badgeNeedsAction` gates the dock badge; the count is unread records whose
- *     `category === 'needsAction'`. Untagged route-written records never badge — the badge
- *     answers "需要我处理", and an untyped record cannot prove it is one.
+ *  4. `badgeNeedsAction` gates the dock badge; the count is the matter list's `action`
+ *     partition (待我处理), supplied by the caller on every matter-list projection read.
+ *     `null` means the matter list is unavailable — the badge stays untouched rather than
+ *     showing a fabricated zero.
  *  5. An unreadable settings snapshot already folds to product defaults inside
  *     `settings.ts` (push/email off), so delivery under defaults can never fire a channel
  *     the user might have disabled — only the in-app log, which is the safe default.
@@ -29,7 +30,6 @@ import {
   type NotificationCategory,
   type NotificationRecord,
   type NotificationSettingsValues,
-  type NotificationStatus,
   type NotificationWriteOutcome,
   type NotificationWriteRequest,
 } from '../appservice/contracts.js'
@@ -37,10 +37,8 @@ import {
 import type { SettingsSnapshot } from './settings.js'
 
 export interface NotificationDeliveryDeps {
-  /** The ledger write — the caller passes the raw store write, not a badge-wrapped one. */
+  /** The ledger write — the caller passes the raw store write. */
   readonly record: (request: NotificationWriteRequest) => NotificationWriteOutcome
-  /** Fresh ledger read for the badge recount after every write. */
-  readonly snapshot: () => NotificationStatus
   /** Fresh settings read for the preference matrix. */
   readonly settings: () => SettingsSnapshot
   /** OS push surface; absent means the platform cannot notify (honest gap, not an error). */
@@ -60,9 +58,10 @@ export interface NotificationDelivery {
     readonly title: string
     readonly body: string
   }) => void
-  /** Recount the needs-action badge from the ledger. Called after every notification write,
-   *  route or delivery, so mark-read acts lower the badge without a second code path. */
-  readonly refreshBadge: () => void
+  /** Re-apply the dock badge from the matter list's action-partition count. `null` means
+   *  the matter list read unavailable — the badge stays untouched rather than showing a
+   *  fabricated zero. Called on every matter-list projection read. */
+  readonly refreshBadge: (pendingActionCount: number | null) => void
 }
 
 type MatrixChannelKey = `${NotificationCategory}${'InApp' | 'Push'}`
@@ -86,19 +85,14 @@ export function createNotificationDelivery(deps: NotificationDeliveryDeps): Noti
   const now = deps.now ?? (() => new Date())
   const values = (): NotificationSettingsValues => deps.settings().families.notifications
 
-  const refreshBadge = (): void => {
-    const prefs = values()
-    const snapshot = deps.snapshot()
-    if (snapshot.state !== 'read' || deps.setBadge === undefined) return
-    if (!prefs.badgeNeedsAction) {
+  const refreshBadge = (pendingActionCount: number | null): void => {
+    if (deps.setBadge === undefined) return
+    if (!values().badgeNeedsAction) {
       deps.setBadge(0)
       return
     }
-    const count = snapshot.items.reduce(
-      (total, item) => total + (item.readAt === null && item.category === 'needsAction' ? 1 : 0),
-      0,
-    )
-    deps.setBadge(count)
+    if (pendingActionCount === null) return
+    deps.setBadge(pendingActionCount)
   }
 
   return {
@@ -111,7 +105,6 @@ export function createNotificationDelivery(deps: NotificationDeliveryDeps): Noti
       if (prefs[matrixKey(input.category, 'Push')] && !dndSilences && deps.push !== undefined) {
         deps.push(input.title, input.body)
       }
-      refreshBadge()
     },
     refreshBadge,
   }

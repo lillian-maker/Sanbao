@@ -17679,7 +17679,7 @@
         },
         {
           "id": "D4",
-          "text": "角标计数 = 未读且 category=needsAction 的账本记录数；badgeNeedsAction 关闭时清零；账本 unreadable 时不更新角标；一切通知写后统一 refreshBadge。",
+          "text": "角标计数 = matterList action 分区（待我处理）计数；badgeNeedsAction 关闭时清零；matterList unavailable 时不更新角标；matterListWiring 投影读是唯一喂数路径。",
           "constraints": [
             "不得存在第二条角标计数路径",
             "unavailable 状态不得冒充计数"

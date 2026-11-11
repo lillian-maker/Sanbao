@@ -465,11 +465,8 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const acceptanceWiring = createAcceptanceWiring(paths)
   const notificationWiring = createNotificationWiring(paths)
   // S069/ADR-0466: the delivery path reads the persisted preference matrix on every event.
-  // `record` is the raw store write; route writes get badge refresh through the wrapper below.
-  const rawNotificationWrite = notificationWiring.notificationWrite
   const notificationDelivery = createNotificationDelivery({
-    record: rawNotificationWrite,
-    snapshot: notificationWiring.notifications,
+    record: notificationWiring.notificationWrite,
     settings: () => settings.snapshot(),
     ...(Notification.isSupported()
       ? { push: (title: string, body: string) => { new Notification({ title, body }).show() } }
@@ -479,11 +476,6 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
       else if (typeof app.setBadgeCount === 'function') app.setBadgeCount(count)
     },
   })
-  notificationWiring.notificationWrite = (request) => {
-    const outcome = rawNotificationWrite(request)
-    notificationDelivery.refreshBadge()
-    return outcome
-  }
   // The billing domain's one real producer this batch: a generated estimate is a service
   // event the matrix can gate. Other categories stay unwired until a real event exists.
   const rawBillingStoreWrite = billingWiring.billingStoreWrite
@@ -635,7 +627,13 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     },
   })
   const matterListWiring = {
-    matterList: () => matterList.derive(),
+    // S069/ADR-0467: every state projection re-derives the matter list — the same read
+    // refreshes the dock badge, so badgeNeedsAction × counts.action has exactly one path.
+    matterList: () => {
+      const state = matterList.derive()
+      notificationDelivery.refreshBadge(state.state === 'read' ? state.counts.action : null)
+      return state
+    },
   }
   // S047–S053: the inbound message ledger. Deps close over the sibling stores — the
   // channel type comes from channels.json (the record's own claim is checked against
