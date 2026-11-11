@@ -110,3 +110,71 @@ state-machines.csv / matrix.csv / combos.csv / transitions.csv / cards.csv / vis
 ## 13:0x 已提交 ADR-0452 批（F-018/F-008/F-004）。audit-check PASS。下一项：plan.md 第 4 项（F-009 工作区行破坏性操作原位确认+撤销）。
 
 ## 14:0x 已提交 ADR-0453 批（F-009/F-007/F-005）。audit-check PASS。plan.md 剩余：F-013 对话落点(待确认)、F-011 新建专家卡裁切(待确认)、F-010 标签位置、控件尺寸 54 格、F-012 取消开工文案、F-001 残留 a11y、F-014/F-015/F-017/F-019、工作区 select 无名选项、搜索页打开事项落点、移除撤销、内容右键菜单。
+
+## 15:3x 第 5 批复验完成（dmg b38624de）。事故：accept-gateB 旧副本劫持 LaunchServices 解析，drive.py 已改 pid 过滤+直接 exec。issues 20：F-012/F-014/F-020 修复复验；F-010/F-017 不成立。audit-check PASS。待提交。
+
+## 2026-11-10 批次：F-019 + F-004 残留 + 搜索落点 + F-021（提交前）
+
+- F-019：ToolResultFieldView text 字段 >3 行/>200 字符折叠为原生 details「原始输出 · N 行」。dmg 0ae68218 复验通过。
+- F-004 残留关闭：工作区页两 select 选中值/弹层 menuitem 均可读；残余 None=Chromium 平台限制。
+- 搜索「打开事项」：page.tsx onOpenMatter 统一走 openMatterFromRoster（删自有 navigate('工作区') 分支）；命中行删 <code>{matterRef}</code>（真机推翻 Note 初稿），aria-label=标题+命中字段中文名，data-matter-ref 留标识。dmg 7d549e43 复验：命中→任务脉络+「已打开事项」+无 matter:。
+- F-021（新）：无活动事项时 search.query 投影读准入失败 {state:unavailable/denied/stale} → classifySearchOutcome 压成 search-result-unrecognised。修：透传真实 code。dmg 7d549e43 复验：显示 projection-read-unavailable。遗留：无事项搜索能力属准入架构，另行立项。
+- 测试：product-app 525 passed；gate 59/59；audit-check PASS（issues 21）。
+- 签名事故：一次 180s 超时残留用户信任项 B8CCC78A…，export→PlistBuddy 删 trustList 项→import（用户批准）后重签通过。dmg sha256 7d549e431fce7742… 已装 /Applications。
+
+## 2026-11-11 批 7（F-013 + F-021 + F-011 定性）
+- 用户裁决：F-013 选 A（新开事项）、F-021 选 A（session-scoped 搜索）。
+- 代码：page.tsx onStartChat setComposeNew(true)；app-service.ts search.query 并入 admitDeviceAggregateRead（仅 snapshot()===null）；projection-read-admission.ts 文档同步；route-authority 门禁同步两操作事实（mjs+test.mjs 反例）。
+- gate 59/59（首跑 57/59：route-authority 钉住旧事实，按 ADR-0456 更新真值矩阵后复跑全绿）。
+- 打包：produce-inputs→assemble→sign-local→dmg 全链。签名事故：两次 180s 超时（SecurityAgent 弹窗不可见，window visible:false），各留一条 Sage Local Code Signing 用户信任项（29D7A202…），export→PlistBuddy→import 清除后第三次签名通过（用户当场批准两次）。
+- dmg sha256 见 release/；已装 /Applications/Sage.app。
+- 真机复验（verify-f013-f021.py + 手工补发）：
+  - F-013 ✓ 与天時对话→新任务表面（无会话转录）+专家chip+prompt在草稿+quick-start提示；发送→开工确认卡→开始执行→任务脉络会话。shots/f013-*.png
+  - F-021 ✓ 无事项搜索「差评」→事项命中2条真实结果，无 unrecognised/unavailable；会话段 typed 失败。shots/f021-search-nomatter.png
+  - 新发现 F-022 P3：会话搜索失败括号内直出 bridge-provider-failed（monitor-and-search-pages.tsx:30），待排期。
+  - F-011 不成立（测量误报，几何证据）。F-015 保持待确认（用户禁止再断网）。
+- audit-check PASS：issues 22，pending 1（F-015）。
+
+## 第 6 批（ADR-0457）真机复验完成，待提交
+- dmg 安装 /Applications/Sage.app；bundle 解码核对：重新接入/已移除工作区/会话搜索失败/暂不可用/cursor:pointer 全在包；startup-failure.js+startup-data-root.js 在包。
+- F-023 专家卡正文点击 ✓：headed --xy 500,700 点天時卡使命文本 → 详情页（首席执行官 CEO/负责事项/岗位 Preset/工作方式）+面包屑员工资料；与 X 对话不被吞→新任务表面。
+- F-001 启动框 ✓：非法 SAGE_ROOT → alert surface 可快照（dialog 警告+退出+打开数据目录）；点打开数据目录→Finder 前置 tmp→进程退出。注：window 快照对 NSAlert 超时，须 --surface alert。
+- 控件尺寸：6 页 259 按钮，<20px 共 20=18 原生窗口钮+2 隐藏重读钮，产品控件 0 违规 → 54 格清零。
+- F-022/工作区文案：bundle 字符串级复验；审计根无登记工作区、会话失败未触发，live 渲染未验（诚实标注）。
+- verify-p7.py 的 find '职责' 误报（卡面无此文本）→ 手工坐标点击完成；verify-p7.json 已回填人工结果。
+- audit-check PASS：issues 23（P1 5：F-023 新增已修复复验；pending 仅 F-015）。
+- 遗留：F-015 明天断网窗口；内容区右键菜单=ADR-0457 独立待决项。
+
+## 2026-11-11 内容区右键菜单（F-005 剩余）终局
+- 用户选方案 A（renderer 层 DOM 菜单）。实现 ContentContextMenuLayer + 测试（532 passed）+ ADR-0458 草案 + Note，gate 59/59，打包签名通过。
+- 真机证实：DOM「上下文操作>复制」确实弹出（0.15s 快照抓到），但与主进程原生「拷贝」触发条件 100% 重叠（非编辑目标+非空选区，app-menu.ts hasSelection→copy 是 ADR-0453 就有的路径）。同一手势双菜单。
+- 用户同意回退。已删组件/测试/样式/挂载/ADR-0458/Note，decisions.json 重生成（457 篇）。工作树=6cab4369 提交态。
+- 插曲：git status 出现非本任务改动 docs/plans/2026-10-05-sanbao-in-sage-integration-tickets.md（+1/-1，ADR-0379 D5 链接），归属不明，不动不提交。
+- gate 复跑 59/59。重新打包：produce-inputs --replace → assemble --replace → sign-local（用户批准 2 次弹窗）→ dmg --replace。dmg sha256 749194c44ea29917… 已装 /Applications/Sage.app（0.1.1, com.lute.sage）。
+- 终验三条路径（verify-p8r*.json）：选区右键→原生[拷贝]无DOM菜单；输入框语义右键→原生6项；空白右键→无菜单。bundle grep content-context-menu/上下文操作=0。
+- 仪器教训：snap() 首步 activate() 会收起原生 NSMenu → 假阴性。验证原生菜单必须直接 ad('snapshot') 不走 activate。已记入 issues.csv F-005。
+- F-005 → 已修复并复验。issues 23：P1 5 全关，pending 仅 F-015（明天断网窗口）。无代码提交（净改动为零）。
+
+## 2026-11-11 新问题登记 F-024/F-025（用户反馈驱动）
+- 用户三问：侧聊/集成终端/会话档案为何在输出面板而非右侧导航；输出为何不自动滚到最新；有无计划。
+- 查证结论：
+  - F-024（P2，待排期）：session-view.tsx:655/698/701 三区块挂在 .conversation 滚动列 transcriptEnd 之下；ArtifactRail 仅 任务脉络/产出 两 tab（session-artifact-rail.tsx RAIL_TABS 上限 6）。设计票 043:9 明确「终端只在工作台侧面板内提供」→ 终端落点与设计票不符；侧聊/档案无独立位置规格；session-rail-sections.tsx 命名与挂载点不符。真机证据 s2qthcmid6vyct + shots/f24-sections-expanded.png（集成终端展开示 bridge-provider-unavailable、会话档案展开示历史运行/技能插件引用，均在会话列内）。
+  - F-025（P2，待确认）：session-view.tsx:647 transcriptEnd 锚点在消息流末尾、观测区块之上；follow 仅在 [streaming, messages.length] 变化与 scroller/.message-scroll Resize 时评估（399-434），兄弟区块变高不触发；跟随目标永远是 transcriptEnd 而非 .conversation 内容底。ADR-0298 有意为之（观测卡不追）与用户预期冲突 → 需用户裁决：贴底跟随 vs 消息流跟随+新区块提示。
+- 仪器记录：账号菜单开着时点击导航按钮只关菜单不导航（菜单态吞点击）；find_ref 须用 contains= 做前缀匹配；snap() 每次新建 snapshot session，refs 跨 snap 失效须当次使用。
+- 孤儿产物清理：删除 shots/cards/ 下 12 张未完成的 hover/pressed 探索截图（cards-capture 半成品，无 visual.csv 行）。
+- audit-check PASS：issues 25（P1 5 全关；pending 2 = F-015 断网 + F-025 滚动裁决；F-024 待排期）。
+
+## 2026-11-11 F-024/F-025 修复与真机复验（ADR-0458）
+- Figma 比对（file dnmr3E1NLP19pX3X3ZSRxo）：帧09 侧聊=右栏专用面板（带回主线+侧聊输入框），主区仅内联标记；帧13 右栏 tab=进度/成果/资料/预览/编排/侧聊（≤6）；票043 终端只在工作台侧面板；会话档案无帧无票但票009 要求保留只读能力。
+- 用户批准方案 3A：三区块全进 ArtifactRail tab，档案保留。F-025 跟随目标改真实内容底。
+- 实现：ArtifactRail extraTabs；session-rail-sections 去 details 抽屉 chrome；session-view 包 .conversation-tail、transcriptEnd 移至其末、RO 覆盖 message-scroll+conversation-tail；styles 清理 .session-drawer 死样式。
+- 测试：test/product-app 43 文件 528 passed；gate 59/59（提交前复跑中）。
+- ADR-0458 + Note + decisions.json（458 篇）已写。
+- 打包：sign-local 用户批准 → DMG 生成校验通过 → 装 /Applications/Sage.app（0.1.1）。
+- 真机复验（w-36891，AX+截图+macOS Vision OCR）：
+  - rail tablist=任务脉络/产出/侧聊/终端/档案；侧聊 tab=侧聊输入/发送到侧聊/带回主对话/单独回看/新建侧聊；终端 tab=集成终端+「终端不可用（bridge-provider-unavailable）」诚实态；档案 tab=会话档案/历史运行/读取历史运行（显式读取）/技能插件引用。
+  - 主区 AX 树不再含三区块 group；bundle 含 conversation-tail。
+  - F-025 实测：发 120 行清单→完成后视口底见第120条+已完成；发 3000 字长文→流式中 wheel 上滚→完成后停在文章/产出卡区未回底（手动意图保留）；再 wheel 到底→工具结果 原始输出 53/13/5 行尾部卡片可见（真实内容底）。截图 /tmp/f025-shots/。
+- 测试副作用：审计用任务 matter 被追加 2 轮真实会话（120 行清单、3000 字长文），属审计用途数据。
+- issues.csv：F-024/F-025 → 已修复并复验；issues 25（pending 仅 F-015 断网窗口）。
+- 仪器：screenshot 须只传 --window-id（--app 遇 helper 进程歧义）；macOS Vision OCR（/tmp/ocr-bottom.swift）可判读 Electron 内容；窗口失可见时 open /Applications/Sage.app 恢复；React 受控 textarea 不吃 AX set-value/type，须 pbcopy+press cmd+v。

@@ -1,0 +1,23 @@
+{
+"f021": {
+"query_field": true,
+"snapshot": "s37xdyun13ixg3",
+"screenshot": "shots/f021-search-nomatter.png",
+"has_unrecognised": false,
+"has_unavailable": false,
+"hit_rows": [],
+"any_hit": true
+},
+"f013": {
+"clicked": true,
+"snapshot": "s36gd7sim57hv4",
+"screenshot": "shots/f013-after-chat.png",
+"shows_session_transcript": false,
+"shows_new_task_surface": true,
+"draft_has_expert_prompt": false,
+"draft_excerpt": "",
+"headings": [
+"试试这些"
+]
+}
+}

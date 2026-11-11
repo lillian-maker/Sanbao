@@ -1,0 +1,7 @@
+launching app (direct exec)
+F-020 [('移除专家 天時', 25, 24)] True
+logout control True ['Close', 'Full Screen', 'Minimize', '专家', '为新品写一份达人合作 brief', '任务输入', '全部任务', '关于 Sage', '发送任务', '外观', '工作区', '归纳竞品近 3 个月的差评']
+F-014 banner ['尚未登录', '状态读取需要登录身份；打开「账号与设置」完成登录后重新读取。'] raw: False
+launching app (direct exec)
+verify-p5c done
+exit 0

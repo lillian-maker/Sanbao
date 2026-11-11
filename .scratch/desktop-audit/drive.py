@@ -21,20 +21,29 @@ def ad(*args, timeout=60):
     except Exception: return {'ok': False, 'error': {'code': 'NO_JSON', 'message': (p.stdout + p.stderr)[:300]}}
 
 def activate():
-    subprocess.run(['osascript', '-e', f'tell application id "{BUNDLE}" to activate'], capture_output=True, env=ENV)
+    subprocess.run(['osascript', '-e', 'tell application "/Applications/Sage.app" to activate'], capture_output=True, env=ENV)
     time.sleep(0.6)
+
+APP_BIN = '/Applications/Sage.app/Contents/MacOS/Sage'
+
+def app_pid():
+    r = subprocess.run(['pgrep', '-f', APP_BIN + '$'], capture_output=True, text=True)
+    return r.stdout.split()[0] if r.stdout.strip() else None
 
 def main_window():
     r = ad('list-windows')
     if not r.get('ok'): return None
-    ws = [w for w in r['data'] if w['app_name'] == 'Sage' and w['bounds']['height'] > 100]
+    pid = app_pid()
+    ws = [w for w in r['data'] if w['app_name'] == 'Sage' and w['bounds']['height'] > 100 and (pid is None or str(w.get('pid')) == pid)]
     ws.sort(key=lambda w: -w['bounds']['width'] * w['bounds']['height'])
     return ws[0]['id'] if ws else None
 
 def ensure_running():
-    r = subprocess.run(['pgrep', '-f', '/Applications/Sage.app/Contents/MacOS/Sage$'], capture_output=True, text=True)
-    if r.stdout.strip(): return main_window()
-    log('launching app'); ad('launch', BUNDLE, '--env', f'SAGE_ROOT={ROOT}')
+    if app_pid(): return main_window()
+    # LaunchServices 对 com.lute.sage 的解析不唯一（staging 下有旧验收副本），一律直接 exec 二进制并脱离进程组。
+    log('launching app (direct exec)')
+    env = dict(ENV); env['SAGE_ROOT'] = ROOT
+    subprocess.Popen([APP_BIN], env=env, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
     for _ in range(30):
         time.sleep(1); w = main_window()
         if w: time.sleep(3); return w
