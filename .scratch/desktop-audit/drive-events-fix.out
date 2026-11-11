@@ -1,0 +1,22 @@
+events-fix 新任务 页面未变 页面未变 幂等
+goto verify FAIL 搜索 []
+events-fix 搜索 页面未变 页面未变 幂等
+goto verify FAIL 专家 []
+events-fix 专家 页面未变 页面未变 幂等
+goto verify FAIL 知识中心 []
+events-fix 知识中心 页面未变 页面未变 幂等
+goto verify FAIL 扩展 []
+events-fix 扩展 页面未变 页面未变 幂等
+goto verify FAIL 收件 []
+events-fix 收件 页面未变 页面未变 幂等
+goto verify FAIL 成果 []
+events-fix 成果 页面未变 页面未变 幂等
+goto verify FAIL 自动化 []
+events-fix 自动化 页面未变 页面未变 幂等
+goto verify FAIL 进行中 []
+events-fix 进行中 页面未变 页面未变 幂等
+goto verify FAIL 工作区 []
+events-fix 工作区 页面未变 页面未变 幂等
+goto verify FAIL 全部任务 []
+events-fix 全部任务 页面未变 页面未变 幂等
+exit 0

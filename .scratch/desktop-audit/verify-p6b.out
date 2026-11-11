@@ -1,0 +1,6 @@
+surface popover items: []
+surface window items: [('statictext', '新任务'), ('statictext', '⌘N'), ('statictext', '搜索'), ('statictext', '⌘K'), ('statictext', '进行中'), ('statictext', '2'), ('statictext', '账号与设置'), ('statictext', '已登录'), ('statictext', '运行时状态：'), ('statictext', '已连接'), ('statictext', '运行时已连接；不代表任务执行已获授权。'), ('statictext', '工作区')]
+surface menu items: [('menuitem', '选择事项'), ('menuitem', '请用三句话归纳一家跨境电商过去三个月差评的常见原因，并给出一条改进建议。'), ('menuitem', '审计用任务：归纳竞品近 3 个月的差评并给出 3 条改进建议')]
+search {'window': 1, 'group': 31, 'webarea': 1, 'complementary': 1, 'button': 19, 'navigation': 1, 'statictext': 22, 'combobox': 2, 'main': 1, 'heading': 3, 'textfield': 1, 'tablist': 1, 'radiobutton': 4, 'list': 1, 'menuitem': 2, 'status': 1} []
+verify-p6b done
+exit 0

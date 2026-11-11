@@ -1,0 +1,4 @@
+hit found True ['审计用任务：归纳竞品近 3 个月的差评并给出 3 条改进建议 命中字段：目标 matter:ea902a60-c0c5-4f31-998b-b4e8276c34bf', '请用三句话归纳一家跨境电商过去三个月差评的常见原因，并给出一条改进建议。 命中字段：目标 matter:4844b699-c25f-43c9-8bba-314f2465ac93']
+landing {'snapshot': 's1ea7zruiwixrl', 'screenshot': 'shots/p6c-search-landing.png', 'landed_session': False, 'has_notice': False, 'landmark': ['新任务']}
+verify-p6c done
+exit 0

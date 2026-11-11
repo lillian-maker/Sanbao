@@ -1,0 +1,10 @@
+stateDiagram-v2
+  %% session-artifact-rail::TurnProcessFooter — 变量: open
+  %% 节点=代码判定「存在」的标准状态；边=标准模板按存在节点裁剪；缺失状态见 machines.csv
+  [*] --> 初始
+  成功 --> 初始
+  初始 --> 成功
+  初始 --> 错误
+  初始 --> 空
+  %% 缺失: 部分数据
+  %% 缺失: 禁用

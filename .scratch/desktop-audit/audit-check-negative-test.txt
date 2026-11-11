@@ -1,0 +1,6 @@
+# audit-check 缺行负测试 2026-11-10 01:03:53
+操作：复制台账到 /private/tmp/audit-neg，删 state-vars.csv 末行、matrix.csv 第 2 行
+exit=1
+FAIL [state-vars.csv] 行数 317 ≠ 代码枚举 318
+FAIL [machines.csv] 行数 60 ≠ 变量归属的状态机数 59
+FAIL [matrix.csv] 行数 1319 ≠ 状态机 60 × 事件 22

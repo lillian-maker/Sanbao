@@ -1,0 +1,8 @@
+launching app
+F-009 True 1 -> 1
+cards 工作区 F-009-确认条 浅色 常用 crops 3 snapshot s300hnb5j0j9wy
+F-007 ['批量归档所选事项', '批量恢复所选事项'] True False
+cards 工作区 F-007-事项管理 浅色 常用 crops 2 snapshot s2564g1u006a8v
+F-005 ['撤销', '重做', None, '剪切', '拷贝', '粘贴', None, '全选'] blank menu: False ELEMENT_NOT_FOUND
+verify-p4 done
+exit 0

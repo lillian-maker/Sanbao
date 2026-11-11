@@ -1,0 +1,24 @@
+{
+"F-019": {
+"snapshot": "s3izdw1ivmsi7t",
+"screenshot": "shots/p6-F019-session.png",
+"has_raw_disclosure": true,
+"has_ls_dump_inline": false,
+"tool_section": true
+},
+"F-004-select": {
+"snapshot": "sxhjbl3hy9ac",
+"snapshot_popup": null,
+"items": [],
+"screenshot": "shots/p6-F004-popup.png"
+},
+"search-landing": {
+"snapshot": "s1ea7zruiwixrl",
+"screenshot": "shots/p6c-search-landing.png",
+"landed_session": false,
+"has_notice": false,
+"landmark": [
+"新任务"
+]
+}
+}

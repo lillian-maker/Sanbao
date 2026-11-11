@@ -1,0 +1,6 @@
+launching app
+F-018 True True ['任务脉络']
+F-008 [] []
+F-004 ['退出登录', '外观', '明暗模式', None, '语言', None, '字体风格', None, '内容宽度', None, '关于 Sage', '账号与设置页']
+verify-p3 done
+exit 0

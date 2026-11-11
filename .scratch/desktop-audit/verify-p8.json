@@ -1,0 +1,46 @@
+{
+"selection_copy": {
+"find_matches": 1,
+"bounds": {
+"height": 40.0,
+"width": 266.0,
+"x": 481.0,
+"y": 681.0
+},
+"drag_ok": true,
+"drag_err": null,
+"rightclick_ok": true,
+"rightclick_err": null,
+"menu_nodes": [
+[
+"menu",
+"Sage",
+null
+],
+[
+"menuitem",
+"拷贝",
+"@s1mz1lbdk2r8ow:e28"
+]
+],
+"has_copy_menu": false,
+"copy_ref": null
+},
+"paste_verify": {},
+"editable_rightclick": {
+"native_menu_ok": true,
+"native_items": [
+"撤销",
+"重做",
+"剪切",
+"拷贝",
+"粘贴",
+"全选"
+],
+"dom_menu_present": false
+},
+"blank_rightclick": {
+"dom_menu_present": false,
+"native_menu_present": false
+}
+}

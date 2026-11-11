@@ -1,0 +1,112 @@
+menubar items 156
+event 新任务 Esc 页面未变 
+event 新任务 ⌘Z 页面未变 
+event 新任务 重复触发 幂等 
+event 新任务 纯键盘操作 有可见焦点 button:专家
+event 新任务 右键菜单 无菜单 ACTION_FAILED
+event 新任务 缩放到最小尺寸 窗口 880x600 resize ok=False refs=28 unnamed=0
+event 新任务 最小化后恢复 恢复后可读 最小化时 visible=False
+event 新任务 全屏 全屏 1280x840 refs=28
+event 新任务 切换窗口 回到前台可读 refs=28
+event 搜索 Esc 页面未变 
+event 搜索 ⌘Z 页面未变 
+event 搜索 重复触发 refs 变化 28→26 
+event 搜索 纯键盘操作 有可见焦点 button:搜索
+event 搜索 右键菜单 无菜单 ACTION_FAILED
+event 搜索 缩放到最小尺寸 窗口 880x600 resize ok=False refs=26 unnamed=0
+event 搜索 最小化后恢复 恢复后可读 最小化时 visible=False
+event 搜索 全屏 全屏 1280x840 refs=26
+event 搜索 切换窗口 回到前台可读 refs=26
+event 专家 Esc 页面未变 
+event 专家 ⌘Z 页面未变 
+event 专家 重复触发 refs 变化 26→133 
+event 专家 纯键盘操作 有可见焦点 button:专家
+event 专家 右键菜单 无菜单 ACTION_FAILED
+event 专家 缩放到最小尺寸 窗口 880x600 resize ok=False refs=133 unnamed=0
+event 专家 最小化后恢复 恢复后可读 最小化时 visible=False
+event 专家 全屏 全屏 1280x840 refs=133
+event 专家 切换窗口 回到前台可读 refs=133
+event 知识中心 Esc 页面未变 
+event 知识中心 ⌘Z 页面未变 
+event 知识中心 重复触发 refs 变化 133→27 
+event 知识中心 纯键盘操作 有可见焦点 button:知识中心
+event 知识中心 右键菜单 无菜单 ACTION_FAILED
+event 知识中心 缩放到最小尺寸 窗口 880x600 resize ok=False refs=27 unnamed=0
+event 知识中心 最小化后恢复 恢复后可读 最小化时 visible=False
+event 知识中心 全屏 全屏 1280x840 refs=27
+event 知识中心 切换窗口 回到前台可读 refs=27
+event 扩展 Esc 页面未变 
+event 扩展 ⌘Z 页面未变 
+event 扩展 重复触发 幂等 
+event 扩展 纯键盘操作 有可见焦点 button:扩展
+event 扩展 右键菜单 无菜单 ACTION_FAILED
+event 扩展 缩放到最小尺寸 窗口 880x600 resize ok=False refs=27 unnamed=0
+event 扩展 最小化后恢复 恢复后可读 最小化时 visible=False
+event 扩展 全屏 全屏 1280x840 refs=27
+event 扩展 切换窗口 回到前台可读 refs=27
+event 收件 Esc 页面未变 
+event 收件 ⌘Z 页面未变 
+event 收件 重复触发 refs 变化 27→25 
+event 收件 纯键盘操作 有可见焦点 button:收件
+event 收件 右键菜单 无菜单 ACTION_FAILED
+event 收件 缩放到最小尺寸 窗口 880x600 resize ok=False refs=25 unnamed=0
+event 收件 最小化后恢复 恢复后可读 最小化时 visible=False
+event 收件 全屏 全屏 1280x840 refs=25
+event 收件 切换窗口 回到前台可读 refs=25
+event 成果 Esc 页面未变 
+event 成果 ⌘Z 页面未变 
+event 成果 重复触发 refs 变化 25→23 
+event 成果 纯键盘操作 有可见焦点 button:成果
+event 成果 右键菜单 无菜单 ACTION_FAILED
+event 成果 缩放到最小尺寸 窗口 880x600 resize ok=False refs=23 unnamed=0
+event 成果 最小化后恢复 恢复后可读 最小化时 visible=False
+event 成果 全屏 全屏 1280x840 refs=23
+event 成果 切换窗口 回到前台可读 refs=23
+event 自动化 Esc 页面未变 
+event 自动化 ⌘Z 页面未变 
+event 自动化 重复触发 refs 变化 23→27 
+event 自动化 纯键盘操作 有可见焦点 button:自动化
+event 自动化 右键菜单 无菜单 ACTION_FAILED
+event 自动化 缩放到最小尺寸 窗口 880x600 resize ok=False refs=27 unnamed=0
+event 自动化 最小化后恢复 恢复后可读 最小化时 visible=False
+event 自动化 全屏 全屏 1280x840 refs=27
+event 自动化 切换窗口 回到前台可读 refs=27
+event 进行中 Esc 页面未变 
+event 进行中 ⌘Z 页面未变 
+event 进行中 重复触发 refs 变化 27→23 
+event 进行中 纯键盘操作 有可见焦点 button:进行中
+event 进行中 右键菜单 无菜单 ACTION_FAILED
+event 进行中 缩放到最小尺寸 窗口 880x600 resize ok=False refs=23 unnamed=0
+event 进行中 最小化后恢复 恢复后可读 最小化时 visible=False
+event 进行中 全屏 全屏 1280x840 refs=23
+event 进行中 切换窗口 回到前台可读 refs=23
+event 工作区 Esc 页面未变 
+event 工作区 ⌘Z 页面未变 
+event 工作区 重复触发 refs 变化 23→49 
+event 工作区 纯键盘操作 有可见焦点 button:工作区
+event 工作区 右键菜单 无菜单 ACTION_FAILED
+event 工作区 缩放到最小尺寸 窗口 880x600 resize ok=False refs=49 unnamed=2
+event 工作区 最小化后恢复 恢复后可读 最小化时 visible=False
+event 工作区 全屏 全屏 1280x840 refs=49
+event 工作区 切换窗口 回到前台可读 refs=49
+event 全部任务 Esc 页面未变 
+event 全部任务 ⌘Z 页面未变 
+event 全部任务 重复触发 refs 变化 49→25 
+event 全部任务 纯键盘操作 有可见焦点 button:全部任务
+event 全部任务 右键菜单 无菜单 ACTION_FAILED
+event 全部任务 缩放到最小尺寸 窗口 880x600 resize ok=False refs=25 unnamed=0
+event 全部任务 最小化后恢复 恢复后可读 最小化时 visible=False
+event 全部任务 全屏 全屏 1280x840 refs=25
+event 全部任务 切换窗口 回到前台可读 refs=25
+event _global ⌘, 有变化 
+event _global 菜单栏菜单项 菜单 156 项 见 _menubar
+snapshot FAIL after-close-reopen ACTION_NOT_SUPPORTED Window 'w-27957' exists but is not exposed through accessibility
+event _global 红绿灯按钮 关闭后进程存活，重开有窗口 新窗口 w-27957
+event _global ⌘W 同红绿灯 Close（Electron 单窗口） 
+event _global 关闭后重开 有窗口 refs=None 
+snapshot FAIL before-cmdq ACTION_NOT_SUPPORTED Window 'w-27957' exists but is not exposed through accessibility
+launching app
+event _global ⌘Q ⌘Q 后进程已退出 
+event _global ⌘Q后重开 重开成功 refs=28 
+events done
+exit 0

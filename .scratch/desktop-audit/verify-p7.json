@@ -1,0 +1,378 @@
+{
+ "expert_card_click": {
+  "method": "headed mouse-click --xy 500,700 on CEO card mission text (card body, not button)",
+  "before_headings": [
+   "专家",
+   "Sage 助手 · 默认主责兜底",
+   "首席执行官 CEO",
+   "首席增长官 CGO"
+  ],
+  "after_headings": [
+   "首席执行官 CEO",
+   "负责事项",
+   "岗位 Preset 与专属垂类技能包（mgt-001）",
+   "工作方式",
+   "从一个具体目标开始",
+   "「天時 · 首席执行官 CEO」三步标准交付方案"
+  ],
+  "breadcrumb": "员工资料",
+  "detail_markers": [
+   "技能",
+   "资料",
+   "岗位",
+   "负责事项",
+   "工作方式"
+  ],
+  "screenshot": "shots/p7-card-click-detail.png",
+  "result": "PASS",
+  "note": "script find-text 职责 not present on cards; manual coordinate click used instead"
+ },
+ "small_controls": [
+  {
+   "page": "新任务",
+   "role": "button",
+   "name": "重新读取状态",
+   "w": 0.0,
+   "h": 1.0
+  },
+  {
+   "page": "新任务",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "新任务",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "新任务",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "专家",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "专家",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "专家",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "工作区",
+   "role": "button",
+   "name": "重新读取状态",
+   "w": 0.0,
+   "h": 18.0
+  },
+  {
+   "page": "工作区",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "工作区",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "工作区",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "搜索",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "搜索",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "搜索",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "进行中",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "进行中",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "进行中",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "全部任务",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "全部任务",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "全部任务",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  }
+ ],
+ "size_measured": {
+  "buttons": 259,
+  "nobounds": 0
+ },
+ "small_controls_extra": [
+  {
+   "page": "知识中心",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "知识中心",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "知识中心",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "扩展",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "扩展",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "扩展",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "收件",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "收件",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "收件",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "成果",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "成果",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "成果",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "自动化",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "自动化",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "自动化",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "用量与账单",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "用量与账单",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "用量与账单",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "账号与设置",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "账号与设置",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "账号与设置",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "通知中心",
+   "role": "button",
+   "name": "Close",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "通知中心",
+   "role": "button",
+   "name": "Full Screen",
+   "w": 16.0,
+   "h": 16.0
+  },
+  {
+   "page": "通知中心",
+   "role": "button",
+   "name": "Minimize",
+   "w": 16.0,
+   "h": 16.0
+  }
+ ],
+ "chat_button_not_swallowed": {
+  "method": "AX click on button 与 天時 对话 (detail page)",
+  "result": "navigated to 新任务 compose surface (headings: 试试这些)",
+  "screenshot": "shots/p7-chat-btn-result.png"
+ },
+ "f001_dialog": {
+  "surface": "alert",
+  "title": "警告",
+  "buttons": [
+   "退出",
+   "打开数据目录"
+  ],
+  "action": "打开数据目录 → Finder 前置窗口 tmp（数据根父目录）；对话框关闭；进程退出",
+  "screenshot": "shots/f001-dialog.png",
+  "result": "PASS"
+ },
+ "size_measurement": {
+  "buttons": 259,
+  "under_20px": 20,
+  "classified": "18 native window chrome (Close/Full Screen/Minimize 16x16) + 2 hidden 重新读取状态 (0x1, 0x18); 0 product-control violations",
+  "result": "PASS"
+ },
+ "bundle_strings": {
+  "重新接入": 1,
+  "已移除工作区": 1,
+  "会话搜索失败": 1,
+  "暂不可用": 7,
+  "cursor:pointer(expert-card)": 1,
+  "startup_dialog_strings": "lib/main/startup-failure.js + startup-data-root.js present"
+ },
+ "workspace_removal_copy": "bundle-verified; audit root has no registered workspace (未关联工作区) so success note not device-exercised; confirm-bar flow verified in prior batch (F-009)",
+ "f022_copy": "bundle-verified (会话搜索失败/暂不可用 present, data-reason kept); failure path not device-triggered; covered by unit tests"
+}

@@ -1,0 +1,56 @@
+appearance set 深色 menu items ['light', 'dark', 'system'] value= dark
+cards 新任务 默认 深色 常用 crops 4 snapshot sf5sbg6yqhjuq
+cards 新任务 set-value:审计用任务：归纳竞品近 3 个月的差评 › 发送任务 深色 常用 crops 4 snapshot s2n2kmddrlgmr5
+cards 收件 默认 深色 常用 crops 1 snapshot s3k4b5em9oill4
+cards 成果 默认 深色 常用 crops 1 snapshot s2vqvb6kg6ttc0
+cards 进行中 默认 深色 常用 crops 2 snapshot s3vevjp52dtq68
+cards 全部任务 默认 深色 常用 crops 1 snapshot s2w4tbez0i27hp
+cards 自动化 默认 深色 常用 crops 3 snapshot s207kiacdcy0j8
+cards 知识中心 默认 深色 常用 crops 1 snapshot s3tw3w7x430ox4
+cards 搜索 默认 深色 常用 crops 1 snapshot s29ceqyc2tsqbq
+cards 专家 默认 深色 常用 crops 8 snapshot s375oib5bxh5pg
+cards 专家 专家团队 深色 常用 crops 9 snapshot s3ny5qff17qlxv
+cards 专家 专家协作网络 深色 常用 crops 3 snapshot s1sqsjzj2cgdfp
+cards 专家 新建专家 深色 常用 crops 8 snapshot s3vczecerofvly
+cards 扩展 默认 深色 常用 crops 1 snapshot syjbzge8p0vqx
+cards 扩展 技能 深色 常用 crops 0 snapshot s22ce6jbc8i1ec
+cards 扩展 连接器 深色 常用 crops 1 snapshot s1zabsvh91ntbt
+cards 扩展 智能体 深色 常用 crops 1 snapshot sj4bk66zra50s
+cards 扩展 市场 深色 常用 crops 3 snapshot s118s9h5k4qe75
+cards 工作区 默认 深色 常用 crops 3 snapshot s3my86vqihmuel
+cards 工作区 事项管理 深色 常用 crops 2 snapshot sbauwkdx5wfeb
+cards 工作区 事项分组 深色 常用 crops 4 snapshot s1bjgk1pltno5
+cards 工作区 新建事项 深色 常用 crops 4 snapshot s3njde0jx7xiec
+cards 用量 默认 深色 常用 crops 4 snapshot s1r252ml0dmrtz
+cards 账号与设置 默认 深色 常用 crops 4 snapshot s3eog4iv93eghf
+cards 账号与设置 模型 深色 常用 crops 3 snapshot s1ceonzded0op6
+cards 通知中心 默认 深色 常用 crops 1 snapshot s16ehdq7lxa604
+cards 新任务 默认 深色 最小 crops 3 snapshot sqgyt8z4dzoxj
+cards 新任务 set-value:审计用任务：归纳竞品近 3 个月的差评 › 发送任务 深色 最小 crops 3 snapshot s12oj1snbuyb51
+cards 收件 默认 深色 最小 crops 1 snapshot s26ivsmcblxe48
+cards 成果 默认 深色 最小 crops 1 snapshot segoj8i006tqr
+cards 进行中 默认 深色 最小 crops 2 snapshot s1fv3wej73z10v
+cards 全部任务 默认 深色 最小 crops 1 snapshot sf9nnz0d918s1
+cards 自动化 默认 深色 最小 crops 3 snapshot s2uoennaxpxiwa
+cards 知识中心 默认 深色 最小 crops 1 snapshot s20kvlgzp2fdto
+cards 搜索 默认 深色 最小 crops 1 snapshot snmvoeokui35f
+cards 专家 默认 深色 最小 crops 4 snapshot s1tgcmkbz9br10
+cards 专家 专家团队 深色 最小 crops 6 snapshot s106rkflrv63ty
+cards 专家 专家协作网络 深色 最小 crops 3 snapshot s3dqor50hpcu2w
+cards 专家 新建专家 深色 最小 crops 4 snapshot s3fcqlk48p4hdu
+cards 扩展 默认 深色 最小 crops 0 snapshot s3gx9r9f9op3iq
+cards 扩展 技能 深色 最小 crops 1 snapshot s1kk9qgwznret5
+cards 扩展 连接器 深色 最小 crops 1 snapshot soi0acjzxl27y
+cards 扩展 智能体 深色 最小 crops 0 snapshot s31wldr28wa81w
+cards 扩展 市场 深色 最小 crops 3 snapshot s1122l6o6b9gls
+cards 工作区 默认 深色 最小 crops 1 snapshot srm9bcmnedfn1
+cards 工作区 事项管理 深色 最小 crops 2 snapshot s2degusg03rigx
+cards 工作区 事项分组 深色 最小 crops 2 snapshot s3okn1jza5fdly
+cards 工作区 新建事项 深色 最小 crops 3 snapshot spk1gqppnenzo
+cards 用量 默认 深色 最小 crops 3 snapshot spc7npb7z5yis
+cards 账号与设置 默认 深色 最小 crops 3 snapshot sduyfcowb5ssk
+cards 账号与设置 模型 深色 最小 crops 2 snapshot s3l42jmng3wwgb
+cards 通知中心 默认 深色 最小 crops 1 snapshot sjd8nz77ugzr5
+appearance set 系统 menu items ['light', 'dark', 'system'] value= system
+cards capture done
+exit 0

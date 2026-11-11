@@ -1,0 +1,117 @@
+{
+"help_item": {
+"menubar": "s5bvhcf8wof1k",
+"click_ok": true,
+"snapshot": "s3l7quicmsuf0h",
+"screenshot": "shots/p2b-help-pane.png",
+"diagnostics_visible": true,
+"headings": [
+"帮助与诊断",
+"诊断包"
+],
+"controls": [
+"设置项 个人资料",
+"设置项 任务监控",
+"设置项 企业额度"
+]
+},
+"F-016": {
+"before": "s2qrbyncyhlsks",
+"after": "slmg9o60nv6mj",
+"screenshot": "shots/p2b-workspace-after-send.png",
+"context_inactive_text": true,
+"drafts_before": 3,
+"drafts_after": 3,
+"new_texts": [
+"发送尚未接通：当前没有活动事项。先接入工作区并创建事项，本次未发送，草稿已保留。"
+],
+"status_line": [
+"有活动事项。先接入工作区并创建事项，本次未发送，草稿已保留。",
+"有活动事项。先接入工作区并创建事项，本次未发送，草稿已保留。"
+]
+},
+"session": {
+"snapshot": "s2wwjb8t030u7a",
+"has_timeline": false,
+"screenshot": "shots/p2b-session.png",
+"headings": [
+"进行中 1"
+]
+},
+"real_turn": {
+"kickoff": "s2rv5n7f3419an",
+"kickoff_shot": "shots/rt-01-kickoff.png",
+"started": "s174ud4xurszsn",
+"frames": [
+{
+"t": 5,
+"snapshot": "s2sfte7pdi0mjc",
+"new": [],
+"long_new_texts": [
+"total 0\\ndrwxr-xr-x@ 2 pray  staff  64 Nov  9 23:59 .\\ndrwxr-xr-x@ 3 pray  staff  96 Nov  9 23:59 ..\\n---\\n"
+],
+"screenshot": "shots/rt-turn-00.png"
+},
+{
+"t": 10,
+"snapshot": "s2p8lptyzlyqi5",
+"new": [],
+"long_new_texts": [
+"工作区里没有可用的评论数据，所以下面是基于跨境电商普遍情况的归纳，不是对你家店铺的实际统计。",
+"：尺寸偏小或偏大、材质手感与图片差距、色差、配件缺失，以及规格标注没有按目的国习惯本地化，导致买家认为“被误导”，而不仅仅是“不满意”。"
+],
+"screenshot": "shots/rt-turn-01.png"
+}
+],
+"final": "s3pewsuertau8u",
+"screenshot": "shots/rt-final.png",
+"reply_excerpt": "工作区里没有可用的评论数据，所以下面是基于跨境电商普遍情况的归纳，不是对你家店铺的实际统计。",
+"turn_end": [],
+"failure": false,
+"controls": [
+"Close",
+"Full Screen",
+"Minimize",
+"专家",
+"产出 0",
+"从回复新建侧聊",
+"任务脉络",
+"任务输入",
+"会话档案 展开",
+"侧聊（0） 展开",
+"侧面板",
+"全部任务",
+"发送任务",
+"复制回复",
+"工作区",
+"工作区 未关联工作区",
+"建议 按计划创建页面",
+"建议 查看示例产物",
+"建议 进一步明确设计",
+"成果",
+"扩展",
+"搜索",
+"收件",
+"收起侧栏",
+"新任务",
+"更多回复操作",
+"添加上下文",
+"用量",
+"知识中心",
+"编排",
+"编辑消息 req-sage.bc742660-1d8b-45c5-9215-a9aa26e34df1",
+"自动化",
+"评价回复",
+"账号与设置",
+"进行中",
+"通知中心",
+"重新读取状态",
+"附加文件",
+"集成终端（只读运行观察） 展开",
+"默认模型"
+],
+"headings": [
+"任务脉络"
+]
+}
+}
