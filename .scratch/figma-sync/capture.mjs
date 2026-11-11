@@ -126,7 +126,7 @@ for (const [name, pageKey, pane] of TARGETS) {
           for (let i = 0; i < els.length; i += step) {
             const e = els[i]; if (e.children.length > 3 && e.tagName !== 'BUTTON' && e.tagName !== 'A') continue
             const c = getComputedStyle(e)
-            const key = [c.color, c.backgroundColor, c.fontFamily.split(',')[0], c.fontSize, c.fontWeight, c.borderRadius].join('|')
+            const key = [c.color, c.backgroundColor, c.fontFamily, c.fontSize, c.fontWeight, c.borderRadius].join('|')
             if (!seen.has(key) && out.length < 500) { seen.add(key); out.push(key) }
           }
           return out

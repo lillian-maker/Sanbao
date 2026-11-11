@@ -140,8 +140,8 @@ for (const r of styles.slice(1)) {
       push(s, 'styles', `${sid}`, sig, hit ? '页面 computed colors 含此值' : '', '颜色', hit ? '一致' : '缺失', hit ? '' : '该屏 Figma 颜色未出现在渲染 computed styles')
     } else if (kind === 'font') {
       const [fam, , weight, size] = sig.split('|')
-      const famHit = [...styleFontCache.get(s)].some((f) => f.split('|')[0] === fam)
-      const sizeHit = [...styleFontCache.get(s)].some((f) => f.split('|')[1] === size && f.split('|')[2] === weight)
+      const famHit = [...styleFontCache.get(s)].some((f) => f.split('|')[0].includes(fam))
+      const sizeHit = [...styleFontCache.get(s)].some((f) => Number.parseFloat(f.split('|')[1]) === Number(size) && f.split('|')[2] === weight)
       const status = famHit ? (sizeHit ? '一致' : '有差异') : '缺失'
       push(s, 'styles', `${sid}`, sig, famHit ? (sizeHit ? '字体族/字号/字重均命中' : '字体族命中但字号或字重缺失') : '字体族未出现', '字体', status, famHit ? '' : `Figma 字体 ${fam} 未加载`)
     } else if (kind === 'radius') {
