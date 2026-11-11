@@ -17574,6 +17574,38 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0465",
+      "title": "ADR-0465 · 共享组件规格以 figma.json 全文件实测分布为准绳",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "共享组件规格以 figma.json 全文件实测分布主导值为准绳：断档领先值直接采用，少数派变体不预留兼容分支；逐屏裁决只用于结构性差异（如 composer 工具栏）。",
+          "constraints": [
+            "figma.json 为唯一规格来源",
+            "主导值阈值=断档领先（数量级差距）"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": ".send-button 只承载发送图标钮语义（36×36 r10 无 padding）；文字型主按钮统一 .primary-button（32px r6 #396397 pad14 13/500 全态）。",
+          "constraints": [
+            "类名语义与视觉规格一一对应",
+            "死 CSS 规则随改动同步删除"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "表单控件圆角统一 r6：input/select/textarea 全量规则对齐；非文本控件（.parameter-field 拖拽字段等）保持原值。",
+          "constraints": [
+            "只改文本表单控件",
+            "按钮类控件（.settings-basic-select 等 select 外观）同 r6 规格"
+          ]
+        }
+      ]
     }
   ]
 }

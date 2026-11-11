@@ -24,7 +24,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .extensions-row-origin, .sage-desktop .draft-attempt, .sage-desktop .edit-draft-state, .sage-desktop .edit-draft-writeback { margin-left: auto; padding: 2px 8px; border: 1px solid var(--sage-border); border-radius: 999px; font-size: 11px; color: var(--sage-muted); background: var(--sage-raised); }
 .sage-desktop .edit-draft-detail, .sage-desktop .edit-draft-diff, .sage-desktop .edit-draft-writeback-card { display: flex; flex-direction: column; gap: 8px; padding: 12px 14px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
 .sage-desktop .edit-draft-field { display: flex; flex-direction: column; gap: 6px; font-size: 13px; color: var(--sage-ink); }
-.sage-desktop .edit-draft-field textarea { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; resize: vertical; }
+.sage-desktop .edit-draft-field textarea { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; resize: vertical; }
 .sage-desktop .edit-draft-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 /* ADR-0437 D7: the compliance warning is inserted between the textarea and the action row while
    the user types, which pushed 保存 / Diff / 准备回写 down by its own height. The slot below the
@@ -35,12 +35,12 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .edit-draft-diff-body { margin: 0; padding: 8px 10px; border-radius: 8px; background: var(--sage-surface); border: 1px solid var(--sage-border); font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12px; white-space: pre-wrap; overflow-x: auto; max-height: 240px; }
 .sage-desktop .plan-write { display: flex; flex-direction: column; gap: 10px; padding: var(--sage-density-card-padding); border: 1px solid var(--sage-border); border-radius: var(--sage-radius); background: var(--sage-surface); box-shadow: var(--sage-shadow); }
 .sage-desktop .plan-write label { display: flex; flex-direction: column; gap: 5px; font-size: 13px; color: var(--sage-ink); }
-.sage-desktop .plan-write input, .sage-desktop .plan-write textarea { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; resize: vertical; }
+.sage-desktop .plan-write input, .sage-desktop .plan-write textarea { width: 100%; min-width: 0; padding: 8px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; resize: vertical; }
 .sage-desktop .plan-write-actions { display: flex; justify-content: flex-start; gap: 8px; }
 .sage-desktop .plan-write-actions .text-button { border: 1px solid var(--sage-border-tertiary); background: var(--sage-action); color: var(--sage-action-text); border-radius: 999px; padding: 6px 16px; }
 .sage-desktop .plan-step-card { display: flex; flex-direction: column; gap: 6px; padding: 12px 14px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-raised); }
 .sage-desktop .workspace-rename { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-top: 6px; }
-.sage-desktop .workspace-rename input { flex: 1; min-width: 140px; max-width: 240px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
+.sage-desktop .workspace-rename input { flex: 1; min-width: 140px; max-width: 240px; min-height: 36px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
 .sage-desktop .workspace-rename .text-button { border: 1px solid var(--sage-border-tertiary); }
 .sage-desktop .mcp-rows { display: flex; flex-direction: column; gap: 6px; width: 100%; }
 .sage-desktop .extension-detail-breadcrumb { display: flex; align-items: center; gap: 6px; font-size: 13px; color: var(--sage-muted); }

@@ -57,7 +57,7 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
             <p className="page-note">主责：Sage 助手（自动） · 工作区：未关联工作区</p>
             <div className="sg-kickoff-actions">
               <button type="button" className="text-button" onClick={quickStart.onCancel}>取消</button>
-              <button type="button" className="send-button" aria-label="开始执行" onClick={quickStart.onStart}>开始执行</button>
+              <button type="button" className="primary-button" aria-label="开始执行" onClick={quickStart.onStart}>开始执行</button>
             </div>
           </>
           : <p className="page-note" role="status">{quickStart.phase === 'preparing' ? '正在生成开工确认卡…' : '正在创建事项并开始会话…'}</p>}

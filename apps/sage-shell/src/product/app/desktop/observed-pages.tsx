@@ -191,7 +191,7 @@ function CreateKnowledgeDialog({ workspaces, onClose, onCreated }: {
     {createBlocked !== null ? <p className="page-note" role="note">{createBlocked}</p> : null}
     <footer className="mcp-form-footer">
       <button type="button" className="text-button" aria-label="取消" onClick={onClose}>取消</button>
-      <button type="button" className="send-button" aria-label="创建" disabled={createBlocked !== null}
+      <button type="button" className="primary-button" aria-label="创建" disabled={createBlocked !== null}
         title={createBlocked ?? undefined}
         onClick={() => {
           if (!canCreate) return

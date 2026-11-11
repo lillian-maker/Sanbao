@@ -31,7 +31,7 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .team-create-head h2 { margin: 0; }
 .sage-desktop .team-create-form { display: grid; gap: 12px; margin-top: 12px; }
 .sage-desktop .team-create-field { display: grid; gap: 6px; font-size: 13px; color: var(--sage-muted); }
-.sage-desktop .team-create-field input { min-height: 38px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
+.sage-desktop .team-create-field input { min-height: 38px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
 .sage-desktop .team-member-picker { display: grid; gap: 4px; max-height: 220px; overflow-y: auto; margin: 0; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; }
 .sage-desktop .team-member-picker legend { padding: 0 6px; font-size: 12px; color: var(--sage-faint); }
 .sage-desktop .team-member-option { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sage-ink); padding: 3px 0; }
@@ -51,7 +51,7 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .inbox-channel-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
 .sage-desktop .inbox-channel-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; padding: 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: 8px; }
 .sage-desktop .inbox-field { display: grid; gap: 4px; font-size: 12px; color: var(--sage-muted); }
-.sage-desktop .inbox-field input, .sage-desktop .inbox-field select { min-height: 34px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
+.sage-desktop .inbox-field input, .sage-desktop .inbox-field select { min-height: 34px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
 .sage-desktop .inbox-channel-form-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
 .sage-desktop .inbox-channel-form .page-note { grid-column: 1 / -1; margin: 0; }
 /* Figma S064/S066: 用量与账单 › 本地用量估算 — records table, price book, period picker. */
@@ -218,7 +218,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .delivery-card-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .sage-desktop .delivery-card-actions .text-button { min-height: 28px; padding: 3px 8px; font-size: 12px; }
 .sage-desktop .delivery-card-reason { flex-basis: 100%; display: grid; gap: 4px; margin-top: 4px; }
-.sage-desktop .delivery-card-reason textarea { width: 100%; min-height: 48px; padding: 6px 8px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font: inherit; font-size: 12px; resize: vertical; box-sizing: border-box; }
+.sage-desktop .delivery-card-reason textarea { width: 100%; min-height: 48px; padding: 6px 8px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font: inherit; font-size: 12px; resize: vertical; box-sizing: border-box; }
 .sage-desktop .delivery-card-reason .text-button { justify-self: start; min-height: 28px; padding: 3px 10px; font-size: 12px; }
 
 /* R8: the knowledge row is the open control. Its own action buttons sit outside the open button
