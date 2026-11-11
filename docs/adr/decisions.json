@@ -17270,6 +17270,43 @@
           ]
         }
       ]
+    },
+    {
+      "id": "ADR-0458",
+      "title": "ADR-0458 · 会话页三区块迁入 ArtifactRail tab；滚动跟随真实内容底",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "侧聊/集成终端/会话档案经 ArtifactRail extraTabs 进入右栏 tab；主区不再渲染；空数据槽不出 tab；档案常驻保留票 009 只读能力。",
+          "constraints": [
+            "tab 上限 6",
+            "hidden 面板不卸载保状态",
+            "不虚构空面板",
+            "三区块语义（只读/不混排/不激活）不变"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "transcriptEnd 哨兵移至 .conversation-tail 末尾作为真实内容底；ResizeObserver 同时观察 .message-scroll 与 .conversation-tail；anchored 仅由读者滚动决定。",
+          "constraints": [
+            "增长不重决跟随意图",
+            "上翻不拉回",
+            "显式发送仍贴底",
+            "单一滚动容器 .conversation 不变"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "rail 内三区块去会话列卡片 chrome；.session-drawer 死样式删除；.control-note gutter 补 .conversation-tail 路径（含 ≤700px）。",
+          "constraints": [
+            "视觉 chrome 由 rail-section 提供",
+            "移动端 gutter 不回归",
+            "死样式不留"
+          ]
+        }
+      ]
     }
   ]
 }

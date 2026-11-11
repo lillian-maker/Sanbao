@@ -496,6 +496,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 @media (max-width: 700px) {
   .sage-desktop .side-chats-section, .sage-desktop .session-archive-section,
   .sage-desktop .terminal-section, .sage-desktop .tool-results-section,
-  .sage-desktop .control-list, .sage-desktop .conversation > .control-note { margin: 0 13px 12px; }
+  .sage-desktop .control-list, .sage-desktop .conversation > .control-note,
+  .sage-desktop .conversation-tail > .control-note { margin: 0 13px 12px; }
 }
 `

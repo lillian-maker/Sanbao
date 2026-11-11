@@ -116,8 +116,9 @@ describe('desktop session reads source projections instead of prototype observat
     // On wide viewports (or jsdom without matchMedia), the two-section rail is open by default.
     const rail = node.querySelector('.artifact-rail')
     expect(rail).not.toBeNull()
-    // Q3-25: only 任务脉络 and 产出 remain; 环境信息 and 来源 were removed with their panels.
-    expect([...node.querySelectorAll('[role="tablist"][aria-label="产出物视图"] [role="tab"]')].map((tab) => tab.textContent)).toEqual(['任务脉络', '产出'])
+    // Q3-25: 任务脉络 and 产出 remain; 环境信息 and 来源 were removed with their panels.
+    // ADR-0458 adds 档案 — the session archive kept its read-only capability as a rail tab.
+    expect([...node.querySelectorAll('[role="tablist"][aria-label="产出物视图"] [role="tab"]')].map((tab) => tab.textContent)).toEqual(['任务脉络', '产出', '档案'])
     expect(node.querySelector('section[aria-label="环境信息"], section[aria-label="来源"]')).toBeNull()
     // No `artifacts` prop means the state slot was never read. The rail used to fabricate an
     // empty `read` here and say 尚无观察到产出物, which claims "there are none" from "we did not
@@ -274,6 +275,34 @@ describe('desktop session reads source projections instead of prototype observat
     const results = node.querySelector('[aria-label="工具结果"]')
     expect(results?.textContent).toContain('bash')
     expect(results?.textContent).toContain('退出码：0')
+  })
+
+  it('keeps side chats, the integrated terminal and the archive in the right rail, not the conversation column (ADR-0458 / F-024)', () => {
+    const node = renderSession({
+      execution: 'idle',
+      sideChats: { state: 'read', code: null, items: [{
+        sideChatId: 'side:1', sessionId: 'session:one', atSeq: 3, createdAt: '2026-10-11T00:00:00Z',
+        execution: 'idle', lastTurnEnd: null,
+      }] },
+      terminal: { state: 'read', reason: null, terminals: [{ terminalId: 't-1', name: null, type: 'shell', status: { kind: 'running' } }] },
+    })
+    const conversation = node.querySelector('.conversation')
+    const rail = node.querySelector('.artifact-rail')
+    expect(conversation).not.toBeNull()
+    expect(rail).not.toBeNull()
+    for (const label of ['侧聊', '集成终端', '会话档案']) {
+      expect(conversation?.querySelector(`[aria-label="${label}"]`)).toBeNull()
+      expect(rail?.querySelector(`[aria-label="${label}"]`)).not.toBeNull()
+    }
+    const tabs = [...(rail?.querySelectorAll('[role="tab"]') ?? [])].map((tab) => tab.textContent)
+    expect(tabs).toEqual(['任务脉络', '产出', '侧聊', '终端', '档案'])
+    // The follow sentinel marks the real bottom of the conversation column, after the tail.
+    const tail = conversation?.querySelector('.conversation-tail')
+    expect(tail?.lastElementChild?.hasAttribute('data-transcript-end')).toBe(true)
+    // Unread slots keep their tabs out of the strip rather than fabricating an empty panel.
+    const bare = renderSession({ execution: 'idle' })
+    const bareTabs = [...(bare.querySelectorAll('.artifact-rail [role="tab"]') ?? [])].map((tab) => tab.textContent)
+    expect(bareTabs).toEqual(['任务脉络', '产出', '档案'])
   })
 
   it('collapses raw tool text output behind a disclosure and keeps short text inline (F-019)', () => {

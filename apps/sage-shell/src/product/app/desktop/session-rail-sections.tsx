@@ -32,14 +32,11 @@ export function TerminalSection({ terminal, onRead }: {
   const requestSeq = useRef(0)
   if (terminal.state !== 'read') {
     return <section className="terminal-section" aria-label="集成终端">
-      <details className="session-drawer">
-        <summary><strong>集成终端（只读运行观察）</strong></summary>
-        <div className="session-drawer-body">
-          <p className="control-note" role="status">{terminal.state === 'no-session'
-            ? '还没有会话：没有终端可读。'
-            : `终端不可用（${terminal.reason ?? 'terminal-unavailable'}）。`}</p>
-        </div>
-      </details>
+      <div className="session-drawer-body">
+        <p className="control-note" role="status">{terminal.state === 'no-session'
+          ? '还没有会话：没有终端可读。'
+          : `终端不可用（${terminal.reason ?? 'terminal-unavailable'}）。`}</p>
+      </div>
     </section>
   }
   const toggle = (terminalId: string) => {
@@ -52,42 +49,40 @@ export function TerminalSection({ terminal, onRead }: {
   }
   const showPage = page !== null && openedId !== null && page.terminalId === openedId
   return <section className="terminal-section" aria-label="集成终端">
-    <details className="session-drawer" open={terminal.terminals.length > 0}>
-      <summary><strong>集成终端（只读运行观察：打开/关闭不影响执行；输出不进对话历史、不作产物）</strong></summary>
-      <div className="session-drawer-body">
-        {terminal.terminals.length === 0
-          ? <p className="control-note" role="status">当前没有被观察到的终端。</p>
-          : <ul>{terminal.terminals.map((session) => <li key={session.terminalId}>
-            <span className="control-item-text">{session.name ?? session.terminalId} · {session.type}</span>
-            <span className="control-item-badge">{session.status.kind === 'exited'
-              ? `已退出${session.status.exitCode === null ? '' : `（exitCode ${session.status.exitCode}）`}${session.status.signal === null ? '' : `（${session.status.signal}）`}`
-              : '运行中'}</span>
-            {onRead !== undefined
-              ? <button type="button" className="text-button" aria-label={`${openedId === session.terminalId ? '关闭输出' : '打开输出'} ${session.name ?? session.terminalId}`}
-                onClick={() => toggle(session.terminalId)}>{openedId === session.terminalId ? '关闭输出' : '打开输出（只读）'}</button>
+    <div className="session-drawer-body">
+      <p className="control-note">只读运行观察：打开/关闭不影响执行；输出不进对话历史、不作产物。</p>
+      {terminal.terminals.length === 0
+        ? <p className="control-note" role="status">当前没有被观察到的终端。</p>
+        : <ul>{terminal.terminals.map((session) => <li key={session.terminalId}>
+          <span className="control-item-text">{session.name ?? session.terminalId} · {session.type}</span>
+          <span className="control-item-badge">{session.status.kind === 'exited'
+            ? `已退出${session.status.exitCode === null ? '' : `（exitCode ${session.status.exitCode}）`}${session.status.signal === null ? '' : `（${session.status.signal}）`}`
+            : '运行中'}</span>
+          {onRead !== undefined
+            ? <button type="button" className="text-button" aria-label={`${openedId === session.terminalId ? '关闭输出' : '打开输出'} ${session.name ?? session.terminalId}`}
+              onClick={() => toggle(session.terminalId)}>{openedId === session.terminalId ? '关闭输出' : '打开输出（只读）'}</button>
+            : null}
+        </li>)}</ul>}
+      {showPage && page !== null
+        ? page.read.state === 'read'
+          ? <>
+            <pre className="terminal-output">{page.read.text}</pre>
+            <p className="control-note" role="status">只读运行观察（第 {page.read.lineBegin}–{page.read.lineEnd} 行 / 共 {page.read.totalLines} 行）{page.read.truncated ? '——本页有截断标注' : ''}</p>
+            {page.read.truncated && onRead !== undefined
+              ? <button type="button" className="text-button" aria-label="读取下一段终端输出"
+                onClick={() => {
+                  const seq = ++requestSeq.current
+                  const tid = page.terminalId
+                  const nextOffset = page.read.state === 'read' ? page.read.lineEnd : 0
+                  void onRead(tid, { offset: nextOffset, lines: 200 }).then((result) => {
+                    if (requestSeq.current === seq) setPage({ terminalId: tid, read: result })
+                  })
+                }}>读取下一段输出</button>
               : null}
-          </li>)}</ul>}
-        {showPage && page !== null
-          ? page.read.state === 'read'
-            ? <>
-              <pre className="terminal-output">{page.read.text}</pre>
-              <p className="control-note" role="status">只读运行观察（第 {page.read.lineBegin}–{page.read.lineEnd} 行 / 共 {page.read.totalLines} 行）{page.read.truncated ? '——本页有截断标注' : ''}</p>
-              {page.read.truncated && onRead !== undefined
-                ? <button type="button" className="text-button" aria-label="读取下一段终端输出"
-                  onClick={() => {
-                    const seq = ++requestSeq.current
-                    const tid = page.terminalId
-                    const nextOffset = page.read.state === 'read' ? page.read.lineEnd : 0
-                    void onRead(tid, { offset: nextOffset, lines: 200 }).then((result) => {
-                      if (requestSeq.current === seq) setPage({ terminalId: tid, read: result })
-                    })
-                  }}>读取下一段输出</button>
-                : null}
-            </>
-            : <p className="control-note" role="status">输出未受理（{page.read.code}）。</p>
-          : null}
-      </div>
-    </details>
+          </>
+          : <p className="control-note" role="status">输出未受理（{page.read.code}）。</p>
+        : null}
+    </div>
   </section>
 }
 
@@ -114,12 +109,9 @@ export function SideChatsSection({
 
   if (sideChats.state !== 'read') {
     return <section className="side-chats-section" aria-label="侧聊">
-      <details className="session-drawer">
-        <summary><strong>侧聊</strong></summary>
-        <div className="session-drawer-body">
-          <p className="control-note" role="status">侧聊读取不可用（{sideChats.code ?? 'side-chats-unavailable'}）——不据此断言无侧聊。</p>
-        </div>
-      </details>
+      <div className="session-drawer-body">
+        <p className="control-note" role="status">侧聊读取不可用（{sideChats.code ?? 'side-chats-unavailable'}）——不据此断言无侧聊。</p>
+      </div>
     </section>
   }
 
@@ -220,41 +212,39 @@ export function SideChatsSection({
   }
 
   return <section className="side-chats-section" aria-label="侧聊">
-    <details className="session-drawer" open={sideChats.items.length > 0}>
-      <summary><strong>侧聊（{sideChats.items.length}）</strong></summary>
-      <div className="session-drawer-body">
-        {sideChats.items.length === 0
-          ? <p className="control-note" role="status">当前没有侧聊。</p>
-          : <ul>{sideChats.items.map((chat) => <li key={chat.sideChatId}>
-            <span className="control-item-text">{chat.sideChatId}</span>
-            <span className="control-item-badge">{chat.execution === 'executing' ? '执行中' : chat.execution === 'idle' ? '空闲' : '状态未读'}</span>
-            <span className="tool-result-note">{chat.atSeq === null ? '派生自整段对话' : `派生自第 ${String(chat.atSeq)} 轮消息`}</span>
-            <input
-              type="text"
-              aria-label={`侧聊输入 ${chat.sideChatId}`}
-              placeholder="输入发送到侧聊或带回主对话的内容…"
-              value={drafts[chat.sideChatId] ?? ''}
-              onChange={(event) => {
-                const value = event.target.value
-                setDrafts((prev) => ({ ...prev, [chat.sideChatId]: value }))
-              }}
-            />
-            <button type="button" className="text-button" aria-label={`发送到侧聊 ${chat.sideChatId}`} disabled={busyKey !== null} onClick={() => { void runSend(chat.sideChatId) }}>发送到侧聊</button>
-            <button type="button" className="text-button" aria-label={`带回主对话 ${chat.sideChatId}`} disabled={busyKey !== null} onClick={() => { void runReturn(chat.sideChatId) }}>带回主对话</button>
-            <button type="button" className="text-button" aria-label={`单独回看 ${chat.sideChatId}`} disabled={busyKey !== null} onClick={() => { void runRead(chat.sideChatId) }}>单独回看</button>
-          </li>)}</ul>}
-        {viewed !== null
-          ? <div className="side-chat-transcript" aria-label={`侧聊回看 ${viewed.sideChatId}`}>
-            <strong>侧聊 {viewed.sideChatId} 消息记录（{viewed.messages.length}）</strong>
-            {viewed.messages.length === 0
-              ? <p className="control-note">该侧聊尚无消息。</p>
-              : <ul>{viewed.messages.map((msg, idx) => <li key={idx}><strong>{msg.role === 'user' ? '你' : 'Sage'}：</strong>{msg.text}</li>)}</ul>}
-          </div>
-          : null}
-        <button type="button" className="text-button" aria-label="新建侧聊" disabled={busyKey !== null} onClick={() => { void runCreate() }}>新建侧聊（派生主对话）</button>
-        {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
-      </div>
-    </details>
+    <div className="session-drawer-body">
+      <strong>侧聊（{sideChats.items.length}）</strong>
+      {sideChats.items.length === 0
+        ? <p className="control-note" role="status">当前没有侧聊。</p>
+        : <ul>{sideChats.items.map((chat) => <li key={chat.sideChatId}>
+          <span className="control-item-text">{chat.sideChatId}</span>
+          <span className="control-item-badge">{chat.execution === 'executing' ? '执行中' : chat.execution === 'idle' ? '空闲' : '状态未读'}</span>
+          <span className="tool-result-note">{chat.atSeq === null ? '派生自整段对话' : `派生自第 ${String(chat.atSeq)} 轮消息`}</span>
+          <input
+            type="text"
+            aria-label={`侧聊输入 ${chat.sideChatId}`}
+            placeholder="输入发送到侧聊或带回主对话的内容…"
+            value={drafts[chat.sideChatId] ?? ''}
+            onChange={(event) => {
+              const value = event.target.value
+              setDrafts((prev) => ({ ...prev, [chat.sideChatId]: value }))
+            }}
+          />
+          <button type="button" className="text-button" aria-label={`发送到侧聊 ${chat.sideChatId}`} disabled={busyKey !== null} onClick={() => { void runSend(chat.sideChatId) }}>发送到侧聊</button>
+          <button type="button" className="text-button" aria-label={`带回主对话 ${chat.sideChatId}`} disabled={busyKey !== null} onClick={() => { void runReturn(chat.sideChatId) }}>带回主对话</button>
+          <button type="button" className="text-button" aria-label={`单独回看 ${chat.sideChatId}`} disabled={busyKey !== null} onClick={() => { void runRead(chat.sideChatId) }}>单独回看</button>
+        </li>)}</ul>}
+      {viewed !== null
+        ? <div className="side-chat-transcript" aria-label={`侧聊回看 ${viewed.sideChatId}`}>
+          <strong>侧聊 {viewed.sideChatId} 消息记录（{viewed.messages.length}）</strong>
+          {viewed.messages.length === 0
+            ? <p className="control-note">该侧聊尚无消息。</p>
+            : <ul>{viewed.messages.map((msg, idx) => <li key={idx}><strong>{msg.role === 'user' ? '你' : 'Sage'}：</strong>{msg.text}</li>)}</ul>}
+        </div>
+        : null}
+      <button type="button" className="text-button" aria-label="新建侧聊" disabled={busyKey !== null} onClick={() => { void runCreate() }}>新建侧聊（派生主对话）</button>
+      {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
+    </div>
   </section>
 }
 
@@ -336,69 +326,65 @@ export function SessionArchiveSection({
     else if (outcome.kind === 'refused') setNote(`选择被拒绝（${outcome.code}）。`)
   })
 
-  const archiveOpen = runState !== null || selected.length > 0 || detail !== null
   return <section className="session-archive-section" aria-label="会话档案">
-    <details className="session-drawer" open={archiveOpen}>
-      <summary><strong>会话档案</strong></summary>
-      <div className="session-drawer-body">
-        <div className="archive-group">
-          <div className="archive-head">
-            <span>历史运行</span>
-            <button type="button" className="text-button" aria-label="读取历史运行"
-              disabled={busy !== null || onReadRuns === undefined} onClick={() => { void readRuns() }}>
-              {busy === 'runs' ? '读取中…' : '读取历史运行'}
-            </button>
-          </div>
-          {runs === null
-            ? <p className="control-note">尚未读取——历史需要显式读取，不在此处断言有没有。</p>
-            : runs.kind === 'read'
-              ? (runs.runs.length === 0
-                ? <p className="control-note" role="status">没有历史运行。</p>
-                : <>
-                  <ul className="archive-runs">{runs.runs.map((run) => <li key={run.runSeq}>
-                    <span className="control-item-text">运行 @{String(run.runSeq)}</span>
-                    <span className="control-item-badge">{run.provider !== null && run.model !== null ? `${run.provider}/${run.model}` : '未记录请求头模型'}</span>
-                    <span className="tool-result-note">{run.endReason ?? (run.endSeq === null ? '进行中' : '已结束')} · {String(run.messages)} 条</span>
-                    <button type="button" className="text-button" aria-label={`展开详情 运行 @${String(run.runSeq)}`}
-                      disabled={busy !== null || onReadDetail === undefined}
-                      onClick={() => { void readDetail(run.runSeq) }}>展开详情</button>
-                  </li>)}</ul>
-                  {runs.hasMore
-                    ? <button type="button" className="text-button" aria-label="加载更早运行"
-                      disabled={busy !== null || runs.nextBeforeSeq === null || onMoreRuns === undefined}
-                      onClick={() => { if (runs.nextBeforeSeq !== null) void moreRuns(runs.nextBeforeSeq) }}>加载更早运行</button>
-                    : null}
-                </>)
-              : runs.kind === 'no-session'
-                ? <p className="control-note" role="status">当前事项还没有会话。</p>
-                : runs.kind === 'unknown'
-                  ? <p className="control-note" role="status">读取未完成——历史未核验。</p>
-                  : <p className="control-note" role="status">历史读取被拒绝（{runs.code}）——不据此断言没有历史。</p>}
+    <div className="session-drawer-body">
+      <div className="archive-group">
+        <div className="archive-head">
+          <span>历史运行</span>
+          <button type="button" className="text-button" aria-label="读取历史运行"
+            disabled={busy !== null || onReadRuns === undefined} onClick={() => { void readRuns() }}>
+            {busy === 'runs' ? '读取中…' : '读取历史运行'}
+          </button>
         </div>
-
-        {detail !== null
-          ? <div className="archive-group">
-            <div className="archive-head"><span>运行详情</span></div>
-            <RunDetailBody detail={detail} />
-          </div>
-          : null}
-
-        <div className="archive-group">
-          <div className="archive-head"><span>本次请求的技能与插件</span></div>
-          <p className="control-note">选择只是随下一次发送携带的引用，不是启用，也不代表能力可用。</p>
-          {selected.length === 0
-            ? <p className="control-note" role="status">当前没有已选引用。</p>
-            : <ul className="archive-selected">{selected.map((entry) => <li key={`${entry.kind}:${entry.ref}`}>
-              <span className="control-item-text">{entry.kind === 'skill' ? '技能' : '插件'} · {entry.ref}</span>
-              <button type="button" className="text-button" aria-label={`清除引用 ${entry.ref}`}
-                disabled={busy !== null || onClear === undefined}
-                onClick={() => { void toggleSelection(entry.kind, entry.ref) }}>清除</button>
-            </li>)}</ul>}
-        </div>
-
-        {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
+        {runs === null
+          ? <p className="control-note">尚未读取——历史需要显式读取，不在此处断言有没有。</p>
+          : runs.kind === 'read'
+            ? (runs.runs.length === 0
+              ? <p className="control-note" role="status">没有历史运行。</p>
+              : <>
+                <ul className="archive-runs">{runs.runs.map((run) => <li key={run.runSeq}>
+                  <span className="control-item-text">运行 @{String(run.runSeq)}</span>
+                  <span className="control-item-badge">{run.provider !== null && run.model !== null ? `${run.provider}/${run.model}` : '未记录请求头模型'}</span>
+                  <span className="tool-result-note">{run.endReason ?? (run.endSeq === null ? '进行中' : '已结束')} · {String(run.messages)} 条</span>
+                  <button type="button" className="text-button" aria-label={`展开详情 运行 @${String(run.runSeq)}`}
+                    disabled={busy !== null || onReadDetail === undefined}
+                    onClick={() => { void readDetail(run.runSeq) }}>展开详情</button>
+                </li>)}</ul>
+                {runs.hasMore
+                  ? <button type="button" className="text-button" aria-label="加载更早运行"
+                    disabled={busy !== null || runs.nextBeforeSeq === null || onMoreRuns === undefined}
+                    onClick={() => { if (runs.nextBeforeSeq !== null) void moreRuns(runs.nextBeforeSeq) }}>加载更早运行</button>
+                  : null}
+              </>)
+            : runs.kind === 'no-session'
+              ? <p className="control-note" role="status">当前事项还没有会话。</p>
+              : runs.kind === 'unknown'
+                ? <p className="control-note" role="status">读取未完成——历史未核验。</p>
+                : <p className="control-note" role="status">历史读取被拒绝（{runs.code}）——不据此断言没有历史。</p>}
       </div>
-    </details>
+
+      {detail !== null
+        ? <div className="archive-group">
+          <div className="archive-head"><span>运行详情</span></div>
+          <RunDetailBody detail={detail} />
+        </div>
+        : null}
+
+      <div className="archive-group">
+        <div className="archive-head"><span>本次请求的技能与插件</span></div>
+        <p className="control-note">选择只是随下一次发送携带的引用，不是启用，也不代表能力可用。</p>
+        {selected.length === 0
+          ? <p className="control-note" role="status">当前没有已选引用。</p>
+          : <ul className="archive-selected">{selected.map((entry) => <li key={`${entry.kind}:${entry.ref}`}>
+            <span className="control-item-text">{entry.kind === 'skill' ? '技能' : '插件'} · {entry.ref}</span>
+            <button type="button" className="text-button" aria-label={`清除引用 ${entry.ref}`}
+              disabled={busy !== null || onClear === undefined}
+              onClick={() => { void toggleSelection(entry.kind, entry.ref) }}>清除</button>
+          </li>)}</ul>}
+      </div>
+
+      {note !== '' ? <p className="control-note" role="status">{note}</p> : null}
+    </div>
   </section>
 }
 

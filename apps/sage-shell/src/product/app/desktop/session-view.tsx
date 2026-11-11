@@ -383,10 +383,11 @@ export function DesktopSessionView({
     ? turnProcess?.fileWrites.find((item) => item.state === 'running')
     : undefined
   const railVisible = !railClosed
-  // ADR-0298: the viewport follows the output while it grows, as the observed product does.
-  // The scroller is `.conversation` (the single scroll owner since Wave 141); `transcriptEnd`
-  // marks the end of the transcript so following stops at the last message rather than at the
-  // observation cards below it.
+  // ADR-0298 + ADR-0458: the viewport follows the output while it grows, as the observed
+  // product does. The scroller is `.conversation` (the single scroll owner since Wave 141);
+  // `transcriptEnd` marks the bottom of the whole conversation column — transcript, settled
+  // approvals, tool results and queue state — so following reaches the newest visible output
+  // rather than stopping at the last message.
   const scroller = useRef<HTMLDivElement | null>(null)
   const transcriptEnd = useRef<HTMLDivElement | null>(null)
   /** The reader's intent, captured from their OWN scrolling. Growth never re-decides it. */
@@ -441,6 +442,9 @@ export function DesktopSessionView({
     if (node === null || end === null || typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(() => followIfAnchored(node, end))
     observer.observe(node)
+    // Transcript growth and tail growth are separate boxes; both feed the same sentinel.
+    const transcript = node.querySelector('.message-scroll')
+    if (transcript instanceof HTMLElement) observer.observe(transcript)
     if (end.parentElement !== null) observer.observe(end.parentElement)
     return () => observer.disconnect()
   }, [])
@@ -644,15 +648,14 @@ export function DesktopSessionView({
           {turnProcess !== undefined && (lastTurnEnd !== null || (execution === 'executing' && (turnProcess.fileWrites.length > 0 || turnProcess.iterations !== null)))
             ? <TurnProcessFooter lastTurnEnd={lastTurnEnd} turnProcess={turnProcess} />
             : null}
-          <div ref={transcriptEnd} aria-hidden="true" data-transcript-end="true" />
         </div>
+        <div className="conversation-tail">
         {approvals !== null && approvals.state === 'read' && approvals.pending.length === 0 && ((approvals.lapsed?.length ?? 0) > 0 || (approvals.receipts?.length ?? 0) > 0 || (approvals.partialWarning ?? null) !== null)
           ? <ApprovalsSection approvals={approvals} />
           : null}
         {toolResults !== null
           ? <ToolResultsSection toolResults={toolResults} {...(onArtifactOpen === undefined ? {} : { onArtifactOpen })} {...(onOpenExternal === undefined ? {} : { onOpenExternal })} {...(onSuggest === undefined ? {} : { onSuggest })} />
           : null}
-        {sideChats !== null ? <SideChatsSection sideChats={sideChats} {...(matterRef === undefined ? {} : { matterRef })} {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })} /> : null}
         <ControlItemList label="待继续输入"
           items={pending.map((item) => ({
             id: item.itemId, text: item.text,
@@ -695,18 +698,8 @@ export function DesktopSessionView({
             队列快照不可用{queue.reason === null ? '' : `（${queue.reason}）`}——不据此断言没有排队项。
           </p>
           : null}
-        {terminal !== null
-          ? <TerminalSection terminal={terminal} {...(onTerminalRead === undefined ? {} : { onRead: onTerminalRead })} />
-          : null}
-        <SessionArchiveSection
-          runs={runs}
-          selected={selectedInputs}
-          {...(onReadRuns === undefined ? {} : { onReadRuns })}
-          {...(onMoreRuns === undefined ? {} : { onMoreRuns })}
-          {...(onReadRunDetail === undefined ? {} : { onReadDetail: onReadRunDetail })}
-          {...(onSelectInput === undefined ? {} : { onSelect: onSelectInput })}
-          {...(onClearInput === undefined ? {} : { onClear: onClearInput })}
-        />
+        <div ref={transcriptEnd} aria-hidden="true" data-transcript-end="true" />
+        </div>
       </div>
       </div>
       {railVisible
@@ -722,6 +715,23 @@ export function DesktopSessionView({
           {...(onObserve === undefined ? {} : { onObserve })}
           {...(observeBusy === undefined ? {} : { observeBusy })}
           {...(observeNote === undefined ? {} : { observeNote })}
+          extraTabs={[
+            ...(sideChats !== null
+              ? [{ id: 'sidechats', label: '侧聊', content: <SideChatsSection sideChats={sideChats} {...(matterRef === undefined ? {} : { matterRef })} {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })} /> }]
+              : []),
+            ...(terminal !== null
+              ? [{ id: 'terminal', label: '终端', content: <TerminalSection terminal={terminal} {...(onTerminalRead === undefined ? {} : { onRead: onTerminalRead })} /> }]
+              : []),
+            { id: 'archive', label: '档案', content: <SessionArchiveSection
+              runs={runs}
+              selected={selectedInputs}
+              {...(onReadRuns === undefined ? {} : { onReadRuns })}
+              {...(onMoreRuns === undefined ? {} : { onMoreRuns })}
+              {...(onReadRunDetail === undefined ? {} : { onReadDetail: onReadRunDetail })}
+              {...(onSelectInput === undefined ? {} : { onSelect: onSelectInput })}
+              {...(onClearInput === undefined ? {} : { onClear: onClearInput })}
+            /> },
+          ]}
         />
         : null}
     </div>

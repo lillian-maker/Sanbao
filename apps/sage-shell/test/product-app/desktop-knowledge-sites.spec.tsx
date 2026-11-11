@@ -373,7 +373,7 @@ describe('the Repo Wiki ungenerated workspace (OBS02.repo-wiki.setup / knowledge
     // QDR.P14.terminal.entry + QDR.P14.sidepanel.entry + QDR.O01.context.menu.open
     expect(container.querySelector('button[aria-label="终端"]')).toBeNull()
     const terminal = section(container, '集成终端')
-    expect(terminal.querySelector<HTMLDetailsElement>('details.session-drawer')?.open).toBe(true)
+    expect(terminal.querySelector('.session-drawer-body')).not.toBeNull()
     expect(terminal.textContent).toContain('build · shell')
     const sideBtn = control(container, '侧面板')
     expect(sideBtn.getAttribute('aria-pressed')).toBe('true')
