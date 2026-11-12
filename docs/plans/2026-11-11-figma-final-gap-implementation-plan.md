@@ -137,7 +137,9 @@ source: human+ai
 - 启动：installed-copy 以最小 env（`env -i HOME PATH SAGE_ROOT`，cwd=`Contents/MacOS`）拉起；shell env 污染会致静默退出/argv 拒绝，属启动环境约束非产品缺陷。
 - 凭据：`DEEPSEEK_API_KEY` 经 `/.sage/credentials` 写路由注入；真实 LLM 回合端到端跑通（耗时 33s，含 TRANSPORT 重试 ×2 后成功）。
 - 已核对表面：专家「我创建的 0」、自动化 规则/运行记录/模板、知识中心 知识库/知识图谱、进行中工作区分组（未关联工作区）、侧栏事项树、会话右栏 7 页签、进度页脚「已完成·耗时·步数·重试 N」、侧聊页签真实计数「侧聊 1」、模型排队重试（E16）、消息编辑（D35）、回复菜单（E17）、资料 tab 诚实空态、设置分组导航、三步 onboarding。
-- 未覆盖：资料 tab 有附件态（原生文件对话框无法被 CDP/osascript 稳定驱动；pick/upload/cancel 由 22 项单测覆盖）、F-015 受控断网（待断网窗口）、`/Applications/Sage.app` 覆盖裁决（ADR-0347 禁止项，待用户显式决定）。
+- F-015 受控断网（2026-11-12 已验）：断网/传输失败下回合呈「正在执行·N 步·重试 k」递增 → 「回合失败 · 重试 5」诚实终态，不伪造成功、不静默挂起。
+- `/Applications/Sage.app` 已授权覆盖为 0.1.1（旧版备份 `/tmp/Sage-app-backup-*.app`），新装版本启动实证（1280×840 主窗）。
+- 未覆盖：资料 tab 有附件态——原生文件对话框无法被 CDP/osascript 稳定驱动；pick/upload/cancel 由 22 项单测覆盖，如需可手动补验。
 
 ## 2. 挂起清单（维持，不动工）
 
