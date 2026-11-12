@@ -1,0 +1,14 @@
+{
+  "screen": "27 专家目录",
+  "code_entry": "apps/sage-shell/src/product/app/desktop/experts.tsx",
+  "interface": true,
+  "interface_detail": "ExpertsPage 挂载时 GET /.sage/experts（local-system read），把 USR- 自建专家映射为目录条目与 53 位内置专家合并渲染；自建条目标记「自建专家」、头像用首字兜底（不借用内置形象），筛选/搜索/资料页/对话回调全部复用同一目录集合。EXPERT_REGISTRY 不被修改。",
+  "contractTest": true,
+  "contractTest_detail": "test/product-app/desktop-experts.spec.tsx 新增用例：mock GET /.sage/experts 返回 USR-12345678，断言 54 张卡片、「内置专家 53 · 自建 1」、岗位专家 51、自建 tag、首字头像、搜索/筛选/资料页识别。既有 5 例全部保持通过（fetch 断言收窄为仅允许目录读）。",
+  "migrationUpDown": true,
+  "migrationUpDown_detail": "无 SQL 迁移。持久化生命周期 = experts/custom-experts.json 的 create（POST action=create → USR- id 原子写 0600）与 remove（被团队引用时拒绝）；本屏只读不写，up/down 由 store 层测试覆盖（test/expert-directory-store.spec.ts 8/8）。",
+  "e2e": true,
+  "e2e_detail": "shots/S027.png + S027.json：隔离 preview（.sage-preview SAGE_ROOT）经真实 POST /.sage/experts 创建 USR-F95694AA「小满 · 私域运营」后重采，页面文本含「小满」「自建」「内置专家 53 · 自建 1」。",
+  "capturedAt": "2026-11-11",
+  "bundle": "desktop-bundle.js 1518421 bytes"
+}

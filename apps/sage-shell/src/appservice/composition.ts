@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto'
 import type { SageViewState } from '../product/contracts.js'
 import type { SageMatterViewState } from '../product/view-state.js'
-import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ApprovalAnswerOutcome, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, CollaborationWriteRequest, KnowledgeBaseCreateRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
+import type { AcceptanceDecisionRequest, AcceptanceStatus, ActionConfirmationPrepareOutcome, ApprovalAnswerOutcome, ApprovalStatus, ApprovalWithdrawOutcome, ArtifactCloseOutcome, ArtifactFullscreenOutcome, ArtifactObserveOutcome, ArtifactOpenOutcome, ArtifactStatus, ArtifactWindowOutcome, AttachmentControlOutcome, AttachmentPickOutcome, AttachmentStatus, AttachmentUploadOutcome, AutomationStatus, AutomationWriteRequest, CapabilityStatus, ClarificationAnswerOutcome, ClarificationStatus, CredentialEntryView, CredentialOutcome, DraftConfirmationOutcome, DraftCallerScope, DraftConversionRequest, DraftConvertOutcome, DraftReconcileOutcome, DraftStatus, EditDraftDiffOutcome, EditDraftPrepareWritebackOutcome, EditDraftStatus, EditDraftUpdateOutcome, EditDraftWritebackOutcome, ExternalLinkOutcome, FeedbackReceiptView, FeedbackStatus, FileCandidateStatus, FileReferenceOutcome, FileReferenceRecord, FileReferenceUse, InputSelectionOutcome, InputSelectionsStatus, CollaborationWriteRequest, KnowledgeBaseCreateRequest, ExpertWriteRequest, MemoryWriteRequest, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, BillingWriteRequest, ReviewStatus, ReviewWriteRequest, TeamWriteRequest, MatterAdminOutcome, MatterAdminStatus, MatterBatchResult, MatterLinkState, MatterListState, MatterRenameResult, ModelConfigOutcome, OnboardingGateStatus, ModelConfigStatus, ModelQueueStatus, NotificationStatus, NotificationWriteRequest, PlanModeSwitchReceipt, PlanOutcome, PlanStepExecuteOutcome, PlanStepOutcome, PlansStatus, PreferencesSaveOutcome, PreferencesStatus, QueueItemOutcome, ReadoutProvider, ReadoutState, RunLogOutcome, RunMonitorView, SageServiceState, SearchOutcome, ServiceCommandOutcome, ServiceCommandStatus, ServiceProviders, SessionAnchorListOutcome, SessionAnchorLocateOutcome, SessionAnchorsStatus, SessionAttemptStatus, SessionChannelStatus, SessionControlOutcome, SessionEditResendOutcome, SessionEditSaveOutcome, SessionEditVerifyOutcome, SessionEditsStatus, SessionHistoryStatus, SessionPlanModeStatus, SessionRunDetailOutcome, SessionRunListOutcome, SessionSendOutcome, SettingsLeaf, SideChatCreateOutcome, SideChatReadOutcome, SideChatReturnOutcome, SideChatSendOutcome, SideChatsStatus, TerminalReadOutcome, TerminalStatus, ToolResultsStatus, UsageStatus, SettingsWriteRequest, UsageTokensStatus, WorkspaceAdoptOutcome, WorkspaceListStatus, WorkspaceMutationOutcome, WorkspaceMutationRequest } from './contracts.js'
 import { DEFAULT_DISPLAY_PREFERENCE_VALUES, PlaybookListStatus, PlaybookRunRecord, PlaybookOutcome} from './contracts.js'
 import type {
   EditDraftCreatePreparation,
@@ -89,6 +89,29 @@ export interface ServiceOptions {
   readonly collaborationWrite?: (request: CollaborationWriteRequest) => Promise<Response>
   /** P04: the local extensions store read; absent keeps the stable extensions-store denial. */
   readonly extensionsRead?: () => Promise<Response>
+  /** Figma expert directory; absent keeps the named store denial on all four providers. */
+  readonly expertsRead?: () => Promise<Response>
+  readonly expertsWrite?: (request: ExpertWriteRequest) => Promise<Response>
+  readonly teamsRead?: () => Promise<Response>
+  readonly teamsWrite?: (request: TeamWriteRequest) => Promise<Response>
+  /** Figma memory domain (S070); absent keeps the named store denial on both providers. */
+  readonly memoryRead?: () => Promise<Response>
+  readonly memoryWrite?: (request: MemoryWriteRequest) => Promise<Response>
+  /** Figma review domain (S023); absent keeps the named store denial on both providers. */
+  readonly reviewRead?: () => Promise<Response>
+  readonly reviewWrite?: (request: ReviewWriteRequest) => Promise<Response>
+  readonly knowledgeGraphRead?: () => Promise<Response>
+  readonly knowledgeGraphWrite?: (request: GraphWriteRequest) => Promise<Response>
+  readonly inboxChannelsRead?: () => Promise<Response>
+  readonly inboxChannelsWrite?: (request: InboxChannelWriteRequest) => Promise<Response>
+  readonly inboxMessagesRead?: () => Promise<Response>
+  readonly inboxMessagesWrite?: (request: InboxMessageWriteRequest) => Promise<Response>
+  readonly billingRead?: () => Promise<Response>
+  readonly billingWrite?: (request: BillingWriteRequest) => Promise<Response>
+  /** Figma review domain (S023): the state-poll read of reports + findings. */
+  readonly reviews?: () => ReviewStatus
+  /** S002: the first-run guide gate fact (completed flag only). */
+  readonly onboarding?: () => OnboardingGateStatus
   /** Explicit fixture-mode matter projection (WT-02D.1): injected by main only under its fixture switch; absent keeps the slot null. */
   readonly fixtureProjection?: () => SageMatterViewState
   /** WT-02D.2A: composed command ports (real step-2 over fail-closed defaults); absent keeps every port fail-closed. */
@@ -786,6 +809,102 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
       retryable: true,
       correlation: randomUUID(),
     }, 200)),
+    expertsRead: options.expertsRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'expert-directory-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    expertsWrite: options.expertsWrite ?? (async (): Promise<Response> => serviceJson({
+      code: 'expert-directory-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    teamsRead: options.teamsRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'expert-directory-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    teamsWrite: options.teamsWrite ?? (async (): Promise<Response> => serviceJson({
+      code: 'expert-directory-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    memoryRead: options.memoryRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'memory-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    memoryWrite: options.memoryWrite ?? (async (): Promise<Response> => serviceJson({
+      code: 'memory-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    reviewRead: options.reviewRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'review-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    reviewWrite: options.reviewWrite ?? (async (): Promise<Response> => serviceJson({
+      code: 'review-store-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    knowledgeGraphRead: options.knowledgeGraphRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'knowledge-graph-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    knowledgeGraphWrite: options.knowledgeGraphWrite ?? (async (): Promise<Response> => serviceJson({
+      code: 'knowledge-graph-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    inboxChannelsRead: options.inboxChannelsRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'inbox-channels-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    inboxChannelsWrite: options.inboxChannelsWrite ?? (async (): Promise<Response> => serviceJson({
+      code: 'inbox-channels-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    inboxMessagesRead: options.inboxMessagesRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'inbox-messages-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    inboxMessagesWrite: options.inboxMessagesWrite ?? (async (): Promise<Response> => serviceJson({
+      code: 'inbox-messages-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    billingRead: options.billingRead ?? (async (): Promise<Response> => serviceJson({
+      code: 'billing-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
+    billingWrite: options.billingWrite ?? (async (): Promise<Response> => serviceJson({
+      code: 'billing-unavailable',
+      stage: 'local-system',
+      retryable: true,
+      correlation: randomUUID(),
+    }, 200)),
     async readBlockedState(): Promise<Response> {
       return serviceJson({
         code: 'projection-read-unavailable',
@@ -918,6 +1037,10 @@ export function createUnavailableFirstService(runtime: SageViewState | null, opt
           }
         })(),
         sideChats: scopedOr(options.sideChats, { state: 'unavailable' as const, code: 'side-chat-unavailable', items: [] }),
+        reviews: options.reviews?.() ?? { state: 'unavailable' as const, code: 'review-store-unavailable', reports: [], findings: [] },
+        // S002: optional slot — absent means the composition has no onboarding read, and the
+        // renderer reads absence as "not confirmed", never as "incomplete".
+        ...(options.onboarding === undefined ? {} : { onboarding: options.onboarding() }),
         // Matter-scoped on the same three-way rule as the write gate (`callerScope()`):
         // no-context reads every record (fixture/test wiring), a selected matter reads only its
         // own, and a context with no matter reads nothing. The view carries `matterRef` and

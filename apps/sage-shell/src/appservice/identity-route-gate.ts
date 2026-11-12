@@ -28,6 +28,26 @@ export const IDENTITY_EXEMPT_PATHS: ReadonlySet<string> = new Set([
   // QDR.P07: a project/issue write is device-local collaboration data; same exemption class as the
   // knowledge write — no matter, session or external project system is claimed by the request.
   '/.sage/collaboration',
+  // Figma expert directory: custom experts and user teams are device-local catalogue data in the
+  // same class — no matter, session, workspace or external expert system is claimed.
+  '/.sage/experts',
+  '/.sage/teams',
+  // Figma memory domain: personal memory items are device-local personal data — no matter,
+  // session or external memory system is claimed.
+  '/.sage/memory',
+  // Figma review domain: review reports/findings are a device-local ledger keyed by matter
+  // reference — the route binds no live session, attempt or external review system.
+  '/.sage/reviews',
+  // Figma knowledge-graph domain: device-local graph data — no matter, session or external
+  // graph service is claimed by the request.
+  '/.sage/knowledge/graph',
+  // Figma inbox domain: device-local channel configuration and the inbound message
+  // ledger — no matter, session or external channel service is claimed by the request.
+  '/.sage/inbox/channels',
+  '/.sage/inbox/messages',
+  // Figma billing domain: device-local estimate records — no matter, session or
+  // payment provider is claimed by the request.
+  '/.sage/billing',
 ])
 
 export function shouldGateIdentity(pathname: string): boolean {

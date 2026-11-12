@@ -29,16 +29,26 @@ describe('identity route gate (A3)', () => {
     // T12 joined 2026-10-24: a knowledge-base create writes only inside the Sage data root.
     // QDR.P07 joined 2026-10-25: a project/issue write is device-local collaboration data and
     // claims no matter, session or external project system — same exemption class as the above.
+    // Figma inbox/billing/graph joins: device-local channel config, estimate records and graph
+    // data — none claims a matter, session or external service.
     expect([...IDENTITY_EXEMPT_PATHS].sort()).toEqual([
+      '/.sage/billing',
       '/.sage/bootstrap',
       '/.sage/collaboration',
       '/.sage/device-preferences',
+      '/.sage/experts',
       '/.sage/extensions',
+      '/.sage/inbox/channels',
+      '/.sage/inbox/messages',
       '/.sage/knowledge/bases',
+      '/.sage/knowledge/graph',
       '/.sage/login',
       '/.sage/logout',
+      '/.sage/memory',
       '/.sage/preferences',
+      '/.sage/reviews',
       '/.sage/settings',
+      '/.sage/teams',
     ])
     for (const path of IDENTITY_EXEMPT_PATHS) expect(shouldGateIdentity(path)).toBe(false)
   })

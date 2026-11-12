@@ -54,7 +54,7 @@ export const SAGE_STATIC_REFUSAL_CODES: ReadonlySet<string> = new Set([
  * fetch only. This is a defense-in-depth layer on top of the main-owned frame policy,
  * never a substitute for it.
  */
-export const SAGE_DOCUMENT_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; frame-src 'none'; child-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" as const
+export const SAGE_DOCUMENT_CSP = "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; img-src 'self'; font-src 'self'; frame-src 'none'; child-src 'none'; frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'none'" as const
 
 /**
  * Keep the custom-scheme contract exact: no alternate port, credentials, query, or fragment.

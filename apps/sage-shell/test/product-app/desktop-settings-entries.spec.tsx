@@ -77,6 +77,7 @@ const PANES: ReadonlyArray<{ label: string, heading: string, honest: string | nu
   { label: '个人资料', heading: '个人资料', honest: '不显示凭据' },
   { label: '快捷键', heading: '快捷键', honest: null },
   { label: '外观与显示', heading: '外观与显示', honest: null },
+  { label: '记忆', heading: '记忆', honest: null },
   { label: '扩展管理', heading: '扩展管理', honest: '此处只登记设置入口' },
   { label: '安全', heading: '安全', honest: null },
   { label: '帮助与诊断', heading: '帮助与诊断', honest: null },
@@ -106,20 +107,20 @@ describe('every settings entry opens its own pane (QDR.P06.settings.*.entry)', (
     })
   }
 
-  // ADR-0474 deleted the seven Figma-absent panes; 11 PANES remain and every entry now renders
-  // inside a nav-group list — the button count equals the PANES count exactly.
-  it('lists exactly the eleven entries the navigation declares', () => {
+  // ADR-0474 deleted the seven Figma-absent panes; S069/S070 added 通知/记忆 — 13 PANES remain
+  // and every entry renders inside a nav-group list, so button count equals PANES count exactly.
+  it('lists exactly the thirteen entries the navigation declares', () => {
     const container = mount()
     const nav = container.querySelector('[aria-label="设置导航"]') as HTMLElement
-    expect(nav.querySelectorAll('li button')).toHaveLength(11)
-    expect(nav.querySelectorAll('button')).toHaveLength(11)
+    expect(nav.querySelectorAll('li button')).toHaveLength(13)
+    expect(nav.querySelectorAll('button')).toHaveLength(13)
   })
 
   // The deletions are pinned by name: a pane that quietly came back would have no route behind it.
   it('no longer lists the deleted placeholder panes', () => {
     const container = mount()
     for (const label of [
-      'QQQ 游乐场', '模式配置', '通知', '桌面宠物', '记忆', '数据导入', '钩子', '电脑操控',
+      'QQQ 游乐场', '模式配置', '桌面宠物', '数据导入', '钩子', '电脑操控',
       'Git', 'Worktrees', '实验功能', '网络',
       // ADR-0474: the seven Figma-absent panes.
       '常规', '任务监控', '语音', '工作区索引', '连接', '已归档', '审计与账本',

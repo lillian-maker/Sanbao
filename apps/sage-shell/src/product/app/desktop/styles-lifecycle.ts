@@ -3,11 +3,12 @@
  *  (ADR-0429 D68/D69), the same reason `styles-overhaul.ts` exists — adding here rather than there
  *  keeps this batch's rules identifiable as one unit. */
 export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
-.sage-desktop .sidebar-badge { margin-left: auto; min-width: 20px; padding: 1px 6px; border-radius: 999px; background: var(--sage-overlay); color: var(--sage-muted); font-size: 11px; font-weight: 600; text-align: center; }
+.sage-desktop .sidebar-badge { margin-left: auto; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: var(--sage-bubble); color: var(--sage-brand); font-size: 11px; font-weight: 600; text-align: center; line-height: 18px; }
 .sage-desktop .partition-page { width: min(1360px, calc(100% - 56px)); margin: 0 auto 28px; padding: 28px 0; display: flex; flex-direction: column; gap: 16px; overflow-y: auto; }
 .sage-desktop .partition-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; padding-bottom: 12px; border-bottom: 1px solid var(--sage-divider-hairline); }
 .sage-desktop .partition-header h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; display: flex; align-items: baseline; gap: 10px; }
 .sage-desktop .partition-count { font-size: 15px; font-weight: 500; color: var(--sage-muted); }
+.sage-desktop .partition-filter-count { margin-left: 4px; font-size: 11px; color: var(--sage-faint); }
 .sage-desktop .partition-list .partition-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 14px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
 .sage-desktop .partition-row-main { display: grid; gap: 3px; min-width: 0; }
 .sage-desktop .partition-row-main strong { font-size: 14px; color: var(--sage-ink); overflow-wrap: anywhere; }
@@ -26,8 +27,52 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .team-row { flex-wrap: wrap; }
 .sage-desktop .team-members { flex-basis: 100%; margin: 6px 0 0; }
 .sage-desktop .team-members .matter-row { gap: 10px; }
+.sage-desktop .team-create-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sage-desktop .team-create-head h2 { margin: 0; }
+.sage-desktop .team-create-form { display: grid; gap: 12px; margin-top: 12px; }
+.sage-desktop .team-create-field { display: grid; gap: 6px; font-size: 13px; color: var(--sage-muted); }
+.sage-desktop .team-create-field input { min-height: 38px; padding: 8px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
+.sage-desktop .team-member-picker { display: grid; gap: 4px; max-height: 220px; overflow-y: auto; margin: 0; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; }
+.sage-desktop .team-member-picker legend { padding: 0 6px; font-size: 12px; color: var(--sage-faint); }
+.sage-desktop .team-member-option { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sage-ink); padding: 3px 0; }
+.sage-desktop .team-create-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sage-desktop .wizard-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .sage-desktop .partition-row[data-step-state="current"] { border-color: var(--sage-brand-border); }
+/* Figma S047/S051/S052: 收件 › 消息渠道 — channel cards, add form, wake-policy line. */
+.sage-desktop .inbox-channels { display: flex; flex-direction: column; gap: 10px; padding: 14px 16px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); }
+.sage-desktop .inbox-channels-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.sage-desktop .inbox-channels-header h2 { margin: 0; font-size: 15px; font-weight: 600; }
+.sage-desktop .inbox-channels-header .page-note { margin: 4px 0 0; }
+.sage-desktop .inbox-channel-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 8px; }
+.sage-desktop .inbox-channel-card { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 10px 12px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; }
+.sage-desktop .inbox-channel-main { display: grid; gap: 3px; min-width: 0; }
+.sage-desktop .inbox-channel-main strong { font-size: 14px; color: var(--sage-ink); }
+.sage-desktop .inbox-channel-main small { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .inbox-channel-actions { display: flex; align-items: center; gap: 10px; flex-shrink: 0; }
+.sage-desktop .inbox-channel-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; padding: 12px; border: 1px dashed var(--sage-border-tertiary); border-radius: 8px; }
+.sage-desktop .inbox-field { display: grid; gap: 4px; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .inbox-field input, .sage-desktop .inbox-field select { min-height: 34px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; }
+.sage-desktop .inbox-channel-form-actions { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; }
+.sage-desktop .inbox-channel-form .page-note { grid-column: 1 / -1; margin: 0; }
+/* Figma S064/S066: 用量与账单 › 本地用量估算 — records table, price book, period picker. */
+.sage-desktop .billing-estimate { gap: 12px; }
+.sage-desktop .billing-estimate-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+.sage-desktop .billing-estimate-header h2 { margin: 0; }
+.sage-desktop .billing-estimate-header .page-note { margin: 4px 0 0; }
+.sage-desktop .billing-estimate-actions { display: flex; align-items: flex-end; gap: 10px; flex-wrap: wrap; }
+.sage-desktop .billing-period-field { min-width: 140px; }
+.sage-desktop .billing-records-table { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sage-desktop .billing-records-table th { text-align: left; font-size: 12px; font-weight: 500; color: var(--sage-faint); padding: 6px 8px; border-bottom: 1px solid var(--sage-border-tertiary); }
+.sage-desktop .billing-records-table td { padding: 8px; border-bottom: 1px solid var(--sage-border-tertiary); color: var(--sage-ink); vertical-align: top; }
+.sage-desktop .billing-record-details summary { cursor: pointer; color: var(--sage-brand); font-size: 12px; }
+.sage-desktop .billing-record-details table { margin-top: 8px; width: 100%; border-collapse: collapse; font-size: 12px; }
+.sage-desktop .billing-record-details th { text-align: left; font-weight: 500; color: var(--sage-faint); padding: 4px 8px; }
+.sage-desktop .billing-record-details td { padding: 4px 8px; color: var(--sage-muted); }
+.sage-desktop .billing-price-book { display: grid; gap: 8px; padding-top: 10px; border-top: 1px solid var(--sage-border-tertiary); }
+.sage-desktop .billing-price-book h3 { margin: 0; font-size: 13px; font-weight: 600; }
+.sage-desktop .billing-price-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; }
+.sage-desktop .billing-price-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.sage-desktop .billing-price-actions .page-note { margin: 0; }
 .sage-desktop .delivery-card { display: flex; flex-direction: column; gap: 6px; }
 .sage-desktop .delivery-card h3 { margin: 0; font-size: 13px; font-weight: 600; }
 .sage-desktop .style-matrix { display: flex; flex-direction: column; gap: 6px; margin-top: 12px; }
@@ -49,12 +94,16 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
   .sage-desktop .product-sidebar .sidebar-row svg { margin: 0 auto; }
   .sage-desktop .product-sidebar .sidebar-badge { display: none; }
   .sage-desktop .product-sidebar .sg-brand-row { display: none; }
-  /* Frame 102: ⌘\ widens the icon rail back to the full 227px without leaving the page. */
-  .sage-desktop .product-sidebar.mobile-expanded { width: 227px; box-shadow: var(--sage-shadow); }
+  /* Frame 102: ⌘\ widens the icon rail back to the full 256px without leaving the page. The
+     workspace tree is bulk content — the rail keeps navigation icons only. */
+  .sage-desktop .product-sidebar .sidebar-tree-group, .sage-desktop .product-sidebar .sidebar-tree-section { display: none; }
+  .sage-desktop .product-sidebar.mobile-expanded { width: 256px; box-shadow: var(--sage-shadow); }
   .sage-desktop .product-sidebar.mobile-expanded .sidebar-row { justify-content: flex-start; font-size: 14px; gap: 12px; }
   .sage-desktop .product-sidebar.mobile-expanded .sidebar-row svg { margin: 0; }
   .sage-desktop .product-sidebar.mobile-expanded .sidebar-badge { display: inline; }
   .sage-desktop .product-sidebar.mobile-expanded .sg-brand-row { display: flex; }
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-tree-group { display: block; }
+  .sage-desktop .product-sidebar.mobile-expanded .sidebar-tree-section { display: flex; }
 }
 
 /* Frame 13: the rail tab bar selects one section; the author display rule would otherwise win
@@ -110,20 +159,20 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .suggestion-copy small { font-size: 11px; line-height: 14px; color: var(--sage-muted); }
 .sage-desktop .welcome-content.sg-home .sg-avatar--48 { width: 32px; height: 32px; }
 
-/* Sidebar: compact row height so all nav items + 工作区 fit inside the 808px window without clipping. */
-.sage-desktop .product-sidebar .sidebar-top { height: 38px; padding: 8px 14px; }
-.sage-desktop .product-sidebar .sg-brand-row { padding: 2px 10px 8px; position: sticky; top: 0; z-index: 2; background: var(--sage-sidebar); }
-.sage-desktop .product-sidebar .sidebar-row { min-height: 32px; padding: 4px 10px; font-size: 13px; margin-bottom: 1px; border-radius: 8px; }
+/* Sidebar: Figma final (S003/S027) — 256px rail, 34px nav rows r6, 36px 新任务 card r10. */
+.sage-desktop .product-sidebar .sidebar-top { height: 42px; padding: 14px 12px 0; }
+.sage-desktop .product-sidebar .sg-brand-row { padding: 18px 8px 16px; position: sticky; top: 0; z-index: 2; background: var(--sage-sidebar); }
+.sage-desktop .product-sidebar .sidebar-row { min-height: 34px; padding: 0 10px; gap: 10px; font-size: 14px; font-weight: 400; color: var(--sage-muted); margin-bottom: 2px; border-radius: 6px; }
+.sage-desktop .product-sidebar .sidebar-row.new-task { background: var(--sage-surface); border: 1px solid var(--sage-border); min-height: 36px; border-radius: 10px; font-weight: 500; color: var(--sage-ink); margin-bottom: 10px; }
+.sage-desktop .product-sidebar .workspace-row { min-height: 30px; padding: 0 10px; gap: 8px; font-size: 13px; font-weight: 500; color: var(--sage-ink); }
 .sage-desktop .product-sidebar .sidebar-divider { margin: 6px 2px; }
-.sage-desktop .product-sidebar .sidebar-label { margin: 6px 4px 2px 10px; }
-.sage-desktop .product-sidebar .sidebar-bottom { padding-top: 6px; position: sticky; bottom: 0; z-index: 2; background: var(--sage-sidebar); }
-.sage-desktop .product-sidebar .account-row { min-height: 36px; padding: 4px 8px; }
-.sage-desktop .sidebar-kbd { margin-left: auto; padding: 1px 6px; border: 1px solid var(--sage-border-tertiary); border-radius: 5px; background: var(--sage-surface); color: var(--sage-faint); font-family: inherit; font-size: 11px; line-height: 16px; }
-/* 新任务 is a primary action, not a permanently highlighted row: it takes the active surface
-   only while the page is actually 新任务. Hover stays explicit because the rule above outranks
-   the shared .sidebar-row:hover. */
-.sage-desktop .sidebar-row.new-task:not(.active) { background: transparent; font-weight: 400; }
-.sage-desktop .sidebar-row.new-task:not(.active):hover { background: var(--sage-bubble); }
+.sage-desktop .product-sidebar .sidebar-label { margin: 10px 4px 2px 12px; font-weight: 500; letter-spacing: 0.02em; color: var(--sage-muted); }
+.sage-desktop .product-sidebar .sidebar-bottom { padding-top: 10px; position: sticky; bottom: 0; z-index: 2; background: var(--sage-sidebar); }
+.sage-desktop .product-sidebar .account-row { min-height: 44px; padding: 0 8px; }
+.sage-desktop .sidebar-kbd { margin-left: auto; padding: 0; border: 0; background: none; color: var(--sage-faint); font-family: inherit; font-size: 11px; font-weight: 400; letter-spacing: 0.02em; line-height: 16px; }
+/* 新任务 is a primary action card, not a permanently highlighted row: it keeps the surface card
+   in every state. Hover stays explicit because the shared .sidebar-row:hover is lighter. */
+.sage-desktop .sidebar-row.new-task:hover { background: var(--sage-bubble); }
 
 /* Frame 13: two equal tabs. The artifacts count rides a pseudo-element so the tab's text
    stays exactly 产出 for the pinned rail contract. */
@@ -169,7 +218,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .delivery-card-actions { display: flex; align-items: center; gap: 4px; margin-left: auto; }
 .sage-desktop .delivery-card-actions .text-button { min-height: 28px; padding: 3px 8px; font-size: 12px; }
 .sage-desktop .delivery-card-reason { flex-basis: 100%; display: grid; gap: 4px; margin-top: 4px; }
-.sage-desktop .delivery-card-reason textarea { width: 100%; min-height: 48px; padding: 6px 8px; border: 1px solid var(--sage-border); border-radius: 8px; background: var(--sage-surface); color: var(--sage-ink); font: inherit; font-size: 12px; resize: vertical; box-sizing: border-box; }
+.sage-desktop .delivery-card-reason textarea { width: 100%; min-height: 48px; padding: 6px 8px; border: 1px solid var(--sage-border); border-radius: 6px; background: var(--sage-surface); color: var(--sage-ink); font: inherit; font-size: 12px; resize: vertical; box-sizing: border-box; }
 .sage-desktop .delivery-card-reason .text-button { justify-self: start; min-height: 28px; padding: 3px 10px; font-size: 12px; }
 
 /* R8: the knowledge row is the open control. Its own action buttons sit outside the open button
@@ -240,5 +289,47 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
    the reading, not as a decoration on the field, so it gets a left rule and no shadow. */
 .sage-desktop .usage-alert { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 0; padding: 6px 10px; border-left: 3px solid var(--sage-danger); border-radius: 4px; background: var(--sage-raised); }
 .sage-desktop .usage-alert-line { margin: 0; font-size: 12px; color: var(--sage-ink); }
+
+/* S001 登录 (663:2): a centered card on the canvas — no sidebar, matching the locked frame. */
+.sage-desktop.login-page, .login-page { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--sage-canvas); z-index: 40; }
+.sage-desktop .login-card, .login-card { display: flex; flex-direction: column; align-items: center; gap: 14px; width: min(420px, calc(100vw - 48px)); padding: 40px 36px; border: 1px solid var(--sage-border-tertiary); border-radius: 16px; background: var(--sage-surface); box-shadow: var(--sage-shadow); text-align: center; }
+.sage-desktop .login-mark { opacity: 0.9; }
+.sage-desktop .login-title { margin: 0; font-size: 24px; font-weight: 700; color: var(--sage-ink); }
+.sage-desktop .login-tagline { margin: 0; font-size: 14px; color: var(--sage-muted); }
+.sage-desktop .login-primary { display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 40px; border: 0; border-radius: 8px; background: var(--sage-action); color: var(--sage-action-text); font-size: 14px; font-weight: 600; cursor: pointer; }
+.sage-desktop .login-primary:hover:not(:disabled) { background: var(--sage-action-hover); }
+.sage-desktop .login-primary:disabled { background: var(--sage-disabled); color: var(--sage-disabled-text); cursor: default; }
+.sage-desktop .login-hint { margin: 0; font-size: 12px; color: var(--sage-faint); }
+.sage-desktop .login-note { margin: 0; font-size: 12px; color: var(--sage-warning); }
+.sage-desktop .login-terms { margin: 0; font-size: 12px; color: var(--sage-faint); }
+.sage-desktop .login-trial { border: 0; background: none; padding: 4px; font-size: 13px; color: var(--sage-brand); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.sage-desktop .login-trial:hover { color: var(--sage-brand-action); }
+
+/* S002 首次引导 (664:2): same centered-card shell; step 2 is the designed pick screen. */
+.onboarding-page { position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: var(--sage-canvas); z-index: 40; }
+.sage-desktop .onboarding-card, .onboarding-card { display: flex; flex-direction: column; gap: 18px; width: min(640px, calc(100vw - 48px)); max-height: calc(100vh - 48px); overflow-y: auto; padding: 36px 40px; border: 1px solid var(--sage-border-tertiary); border-radius: 16px; background: var(--sage-surface); box-shadow: var(--sage-shadow); }
+.sage-desktop .onboarding-progress { margin: 0; font-size: 12px; color: var(--sage-faint); }
+.sage-desktop .onboarding-title { margin: 0; font-size: 22px; font-weight: 700; color: var(--sage-ink); }
+.sage-desktop .onboarding-lede { margin: 0; font-size: 13px; line-height: 1.6; color: var(--sage-muted); }
+.sage-desktop .onboarding-groups { display: flex; flex-direction: column; gap: 14px; }
+.sage-desktop .onboarding-group { margin: 0; padding: 0; border: 0; display: flex; flex-direction: column; gap: 8px; }
+.sage-desktop .onboarding-group legend { padding: 0; margin-bottom: 2px; font-size: 13px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .onboarding-chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.sage-desktop .onboarding-chip { min-height: 32px; padding: 5px 14px; border: 1px solid var(--sage-border-tertiary); border-radius: 999px; background: var(--sage-surface); color: var(--sage-ink); font-size: 13px; cursor: pointer; }
+.sage-desktop .onboarding-chip:hover { border-color: var(--sage-brand-border); }
+.sage-desktop .onboarding-chip.is-selected { border-color: var(--sage-brand); background: var(--sage-bubble); color: var(--sage-brand-action); font-weight: 600; }
+.sage-desktop .onboarding-actions { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.sage-desktop .onboarding-actions-right { display: flex; align-items: center; gap: 10px; margin-left: auto; }
+.sage-desktop .onboarding-themes { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+.sage-desktop .onboarding-theme { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 14px; border: 1px solid var(--sage-border-tertiary); border-radius: 10px; background: var(--sage-surface); cursor: pointer; text-align: left; }
+.sage-desktop .onboarding-theme:hover { border-color: var(--sage-brand-border); }
+.sage-desktop .onboarding-theme.is-selected { border-color: var(--sage-brand); background: var(--sage-bubble); }
+.sage-desktop .onboarding-theme strong { font-size: 14px; color: var(--sage-ink); }
+.sage-desktop .onboarding-theme small { font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .onboarding-theme-swatch { width: 100%; height: 56px; border-radius: 6px; border: 1px solid var(--sage-border-tertiary); }
+.sage-desktop .onboarding-theme-swatch[data-theme="light"] { background: var(--sage-surface); }
+.sage-desktop .onboarding-theme-swatch[data-theme="dark"] { background: var(--sage-ink); }
+.sage-desktop .onboarding-theme-swatch[data-theme="system"] { background: linear-gradient(90deg, var(--sage-surface) 0%, var(--sage-surface) 49%, var(--sage-ink) 51%, var(--sage-ink) 100%); }
+.sage-desktop .onboarding-status { margin: 0; font-size: 12px; color: var(--sage-warning); }
 
 `

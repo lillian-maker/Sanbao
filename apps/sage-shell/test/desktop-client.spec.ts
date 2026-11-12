@@ -75,6 +75,7 @@ describe('desktop service response classification', () => {
       sessionPlanMode: { state: 'unavailable', reason: 'plan-mode-provider-unavailable', active: null, pending: false },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       readoutCollaboration: { state: 'unavailable', reason: 'collaboration-store-unavailable' },
+      reviews: { state: 'unavailable', code: 'review-store-unavailable' },
       monitor: {
         state: 'unavailable',
         steps: { state: 'unavailable', lastTurnEnd: null, observedRecords: 0, reason: 'monitor-not-read' },
@@ -300,6 +301,7 @@ describe('desktop service response classification', () => {
       sessionPlanMode: { state: 'unavailable', reason: 'plan-mode-provider-unavailable', active: null, pending: false },
       readoutKnowledge: { state: 'unavailable', reason: 'knowledge-store-unavailable' },
       readoutCollaboration: { state: 'unavailable', reason: 'collaboration-store-unavailable' },
+      reviews: { state: 'unavailable', code: 'review-store-unavailable' },
       monitor: {
         state: 'unavailable',
         steps: { state: 'unavailable', lastTurnEnd: null, observedRecords: 0, reason: 'monitor-not-read' },

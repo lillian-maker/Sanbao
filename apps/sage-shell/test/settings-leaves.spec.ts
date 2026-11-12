@@ -14,6 +14,7 @@ const facts = (overrides: Partial<Parameters<typeof listSettingsLeaves>[0]> = {}
   organizationRef: 'org-north',
   workspaceCount: 2,
   workspaceFoldRead: true,
+  memory: { state: 'read' as const, itemCount: 3, autoMemory: true },
   ...overrides,
 })
 
@@ -31,7 +32,7 @@ describe('the leaf registry', () => {
     }
   })
 
-  it('sources the three leaves main can prove, and says unwired — never disabled — for the rest', () => {
+  it('sources the four leaves main can prove, and says unwired — never disabled — for the rest', () => {
     const leaves = listSettingsLeaves(facts())
     const byId = new Map(leaves.map((leaf) => [leaf.leafId, leaf]))
     expect(byId.get('connection')).toMatchObject({ state: 'read', source: '运行时启动观察' })
@@ -40,9 +41,12 @@ describe('the leaf registry', () => {
     expect(byId.get('workspace-index')).toMatchObject({ state: 'read', source: '工作区登记观察（follow 折叠）' })
     expect(byId.get('workspace-index')?.note).toContain('2 个工作区')
     expect(byId.get('workspace-index')?.note).toContain('不触发全量扫描')
+    expect(byId.get('memory')).toMatchObject({ state: 'read', source: '本机记忆存储' })
+    expect(byId.get('memory')?.note).toContain('3 条记忆')
+    expect(byId.get('memory')?.note).toContain('自动记忆已开启')
 
     const unwired = leaves.filter((leaf) => leaf.state === 'unavailable')
-    expect(unwired).toHaveLength(8)
+    expect(unwired).toHaveLength(7)
     for (const leaf of unwired) {
       expect(leaf.note, leaf.leafId).toContain('未接线')
       expect(leaf.note, leaf.leafId).not.toMatch(/已停用|已关闭/u)
@@ -58,6 +62,16 @@ describe('the leaf registry', () => {
     expect(noPolicy.find((leaf) => leaf.leafId === 'security')).toMatchObject({ state: 'unavailable' })
     const noHost = listSettingsLeaves(facts({ host: { kind: 'unavailable' } }))
     expect(noHost.find((leaf) => leaf.leafId === 'connection')).toMatchObject({ state: 'unavailable' })
+  })
+
+  it('keeps the memory leaf honest: an unreadable store is 未核验, never a fabricated count', () => {
+    const unread = listSettingsLeaves(facts({ memory: { state: 'unavailable' } }))
+    const leaf = unread.find((leaf) => leaf.leafId === 'memory')
+    expect(leaf).toMatchObject({ state: 'unavailable', source: '本机记忆存储' })
+    expect(leaf?.note).toContain('未核验')
+    expect(leaf?.note).not.toMatch(/已停用|已关闭/u)
+    const absent = listSettingsLeaves(facts({ memory: undefined }))
+    expect(absent.find((leaf) => leaf.leafId === 'memory')).toMatchObject({ state: 'unavailable' })
   })
 })
 

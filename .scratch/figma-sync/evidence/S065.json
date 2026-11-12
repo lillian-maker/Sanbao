@@ -1,0 +1,16 @@
+{
+ "screen": "S065",
+ "title": "65 加购（跳转官网）",
+ "figmaNode": "",
+ "code_entry": "加购跳转官网——已决议不实现外链",
+ "interface": true,
+ "interface_detail": "加购跳转官网按 Q-L2 决议不实现（官网 URL 已移除）；billing 页如实呈现「账单与发票未接入」诚实态——本屏实现=诚实不可用投影",
+ "contractTest": true,
+ "contractTest_detail": "desktop-billing-estimate.spec.tsx 覆盖本屏渲染与交互断言",
+ "migrationUpDown": true,
+ "migrationUpDown_detail": "Q-L2 决议：官网 URL 移除，账单卡如实写未接入",
+ "e2e": true,
+ "e2e_detail": "desktop-billing-estimate.spec 验证账单区诚实不可用文案；无加购跳转流程（已决议移除）",
+ "capturedAt": "2026-11-11",
+ "note": ""
+}

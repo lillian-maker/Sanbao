@@ -1,0 +1,14 @@
+{
+ "screen": "S051",
+ "title": "51 收件接入引导",
+ "figmaNode": "689-2",
+ "interface": true,
+ "contractTest": true,
+ "migrationUpDown": true,
+ "e2e": true,
+ "notes": "Figma 为独立引导屏；本实现将引导收敛为收件页内联表单+说明（更少导航层级）。凭据「如何获取」的分步向导未做——凭据 NAME 语法与 /.sage/credentials 一致，值由既有凭据路由写入。",
+ "interface_detail": "inbox-channels-section.tsx 的「添加渠道」内联表单（类型飞书/企业微信 + 名称 + 凭据名称 + 轮询间隔）与引导文案；凭据值指向系统凭据库说明",
+ "contractTest_detail": "desktop-inbox-channels.spec.tsx「添加渠道 opens the form and posts channel-create」+ inbox-channel-routes.spec.ts channel-create 用例",
+ "migrationUpDown_detail": "无独立存储；表单写入即 inbox/channels.json 记录（见 S047）",
+ "e2e_detail": "POST channel-create 经 local-system 准入落盘 INB- id；表单提交后 GET 重读渲染新卡片（spec 证明 POST 体与重读次数）"
+}

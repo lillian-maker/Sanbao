@@ -14,8 +14,8 @@ import type {
   WorkspaceMeta,
   WorkspaceMutationRequest,
 } from './contracts.js'
-import { parseGeneralSettingsPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
-import type { KnowledgeBaseCreateRequest, CollaborationWriteRequest } from './contracts.js'
+import { parseGeneralSettingsPatch, parseNotificationPatch, parseOnboardingPatch, parseShortcutSettingsPatch, parseUsageThresholdPatch, parseVoiceSettingsPatch } from './contracts.js'
+import type { BillingWriteRequest, GraphEntityFactDraft, GraphWriteRequest, InboxChannelWriteRequest, InboxMessageWriteRequest, KnowledgeBaseCreateRequest, CollaborationWriteRequest, ExpertWriteRequest, MemoryWriteRequest, ReviewWriteRequest, TeamWriteRequest } from './contracts.js'
 import { parseSageActionIntentV2 } from './command-contracts.js'
 import { isDeviceDraftId } from './draft-custody-admission.js'
 import type { SageActionIntentV2, SageDispatchIntent } from './command-contracts.js'
@@ -138,11 +138,21 @@ const SAGE_EDIT_DRAFTS_PREPARE_WRITEBACK_PATH = '/.sage/edit-drafts/prepare-writ
 const SAGE_EDIT_DRAFTS_WRITEBACK_PATH = '/.sage/edit-drafts/writeback'
 /** Ticket 029: matter administration — archive / restore / batch / rename. */
 const SAGE_MATTER_ADMIN_PATH = '/.sage/matter-admin'
-/** Ticket 049: Sage-owned task groups — create / rename / remove / membership batch. */
 /** Ticket 031: one bounded read of a workspace run-log page. */
 const SAGE_RUN_LOG_PATH = '/.sage/run-log'
 /** Ticket 032: the plan deliverable + the two-stage step dispatch. */
 const SAGE_PLANS_PATH = '/.sage/plans'
+/** Figma expert directory (S027/S030/S032): user-created experts and teams, device-local. */
+const SAGE_EXPERTS_PATH = '/.sage/experts'
+const SAGE_EXPERT_TEAMS_PATH = '/.sage/teams'
+/** Figma memory domain (S070): distilled personal memory items + auto-memory settings. */
+const SAGE_MEMORY_PATH = '/.sage/memory'
+/** Figma review domain (S023): multi-expert review reports + findings. */
+const SAGE_REVIEWS_PATH = '/.sage/reviews'
+const SAGE_KNOWLEDGE_GRAPH_PATH = '/.sage/knowledge/graph'
+const SAGE_INBOX_CHANNELS_PATH = '/.sage/inbox/channels'
+const SAGE_INBOX_MESSAGES_PATH = '/.sage/inbox/messages'
+const SAGE_BILLING_PATH = '/.sage/billing'
 
 /** WT-02D.1 routing predicate: every /.sage/* pathname is terminated by the main-owned app service (single owner). */
 export function isSageServicePath(pathname: string): boolean {
@@ -340,6 +350,118 @@ export async function handleSageServiceRequest(request: Request, deps: ServiceDe
   if (url.pathname === SAGE_EXTENSIONS_PATH) {
     if (request.method !== 'GET') return transportDenial(405, { allow: 'GET' })
     return deps.providers.extensionsRead()
+  }
+
+  if (url.pathname === SAGE_EXPERTS_PATH) {
+    if (request.method === 'GET') return deps.providers.expertsRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseExpertWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-expert-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.expertsWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_EXPERT_TEAMS_PATH) {
+    if (request.method === 'GET') return deps.providers.teamsRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseTeamWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-team-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.teamsWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_MEMORY_PATH) {
+    if (request.method === 'GET') return deps.providers.memoryRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseMemoryWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-memory-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.memoryWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_REVIEWS_PATH) {
+    if (request.method === 'GET') return deps.providers.reviewRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseReviewWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-review-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.reviewWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_KNOWLEDGE_GRAPH_PATH) {
+    if (request.method === 'GET') return deps.providers.knowledgeGraphRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseGraphWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-graph-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.knowledgeGraphWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_INBOX_CHANNELS_PATH) {
+    if (request.method === 'GET') return deps.providers.inboxChannelsRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseInboxChannelWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-inbox-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.inboxChannelsWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_INBOX_MESSAGES_PATH) {
+    if (request.method === 'GET') return deps.providers.inboxMessagesRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseInboxMessageWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-inbox-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.inboxMessagesWrite(parsed)
+  }
+
+  if (url.pathname === SAGE_BILLING_PATH) {
+    if (request.method === 'GET') return deps.providers.billingRead()
+    if (request.method !== 'POST') return transportDenial(405, { allow: 'GET, POST' })
+    const contentType = request.headers.get('content-type')?.split(';', 1)[0]?.trim().toLowerCase()
+    if (contentType !== 'application/json') return transportDenial(415)
+    const body = await readActionBodyWithinLimit(request)
+    if (body === undefined) return transportDenial(413)
+    const parsed = parseBillingWriteRequest(body)
+    if (parsed === undefined) {
+      return serviceJson({ code: 'invalid-billing-request', stage: 'intent', retryable: false, correlation: deps.callerBinding.correlation }, 400)
+    }
+    return deps.providers.billingWrite(parsed)
   }
 
   if (url.pathname === SAGE_CONTEXT_SELECT_PATH) {
@@ -1137,6 +1259,14 @@ function parseSettingsWrite(body: string): SettingsWriteRequest | undefined {
   if (record.family === 'usage') {
     const patch = parseUsageThresholdPatch(record.patch)
     return patch === undefined ? undefined : { family: 'usage', patch }
+  }
+  if (record.family === 'onboarding') {
+    const patch = parseOnboardingPatch(record.patch)
+    return patch === undefined ? undefined : { family: 'onboarding', patch }
+  }
+  if (record.family === 'notifications') {
+    const patch = parseNotificationPatch(record.patch)
+    return patch === undefined ? undefined : { family: 'notifications', patch }
   }
   return undefined
 }
@@ -2271,7 +2401,548 @@ function parseMatterAdminRequest(body: string):
   return undefined
 }
 
-/** Ticket 049: one route, four named acts — exact members per act, nothing else. */
+/** Figma expert directory: one route per object, named actions, exact members per act. */
+function parseExpertWriteRequest(body: string): ExpertWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  const boundedList = (candidate: unknown): candidate is string[] =>
+    Array.isArray(candidate) && candidate.length <= 20
+    && candidate.every((item) => typeof item === 'string' && item.trim() !== '' && item.length <= 60)
+  const fieldKeys = ['action', 'expertId', 'name', 'role', 'duty', 'style', 'skills', 'tools', 'knowledge', 'group']
+  if (!keys.every((key) => fieldKeys.includes(key))) return undefined
+  const collectOptional = (): {
+    readonly style?: string
+    readonly skills?: readonly string[]
+    readonly tools?: readonly string[]
+    readonly knowledge?: string
+    readonly group?: string | null
+  } | undefined => {
+    const out: {
+      style?: string
+      skills?: readonly string[]
+      tools?: readonly string[]
+      knowledge?: string
+      group?: string | null
+    } = {}
+    if (record.style !== undefined) {
+      if (typeof record.style !== 'string' || record.style.length > 2000) return undefined
+      out.style = record.style
+    }
+    if (record.skills !== undefined) {
+      if (!boundedList(record.skills)) return undefined
+      out.skills = record.skills
+    }
+    if (record.tools !== undefined) {
+      if (!boundedList(record.tools)) return undefined
+      out.tools = record.tools
+    }
+    if (record.knowledge !== undefined) {
+      if (typeof record.knowledge !== 'string' || record.knowledge.length > 2000) return undefined
+      out.knowledge = record.knowledge
+    }
+    if (record.group !== undefined) {
+      if (!(record.group === null || (typeof record.group === 'string' && record.group.length <= 60))) return undefined
+      out.group = record.group
+    }
+    return out
+  }
+  if (record.action === 'create') {
+    if (!boundedText(record.name, 60) || !boundedText(record.role, 120) || !boundedText(record.duty, 2000)) return undefined
+    if (record.expertId !== undefined) return undefined
+    const optional = collectOptional()
+    if (optional === undefined) return undefined
+    return { kind: 'expert-create', name: record.name, role: record.role, duty: record.duty, ...optional }
+  }
+  if (record.action === 'update') {
+    if (typeof record.expertId !== 'string' || !/^USR-[A-Za-z0-9]{8}$/u.test(record.expertId)) return undefined
+    const hasField = ['name', 'role', 'duty', 'style', 'skills', 'tools', 'knowledge', 'group'].some((key) => record[key] !== undefined)
+    if (!hasField) return undefined
+    if (record.name !== undefined && !boundedText(record.name, 60)) return undefined
+    if (record.role !== undefined && !boundedText(record.role, 120)) return undefined
+    if (record.duty !== undefined && !boundedText(record.duty, 2000)) return undefined
+    const optional = collectOptional()
+    if (optional === undefined) return undefined
+    return {
+      kind: 'expert-update',
+      expertId: record.expertId,
+      ...(record.name === undefined ? {} : { name: record.name as string }),
+      ...(record.role === undefined ? {} : { role: record.role as string }),
+      ...(record.duty === undefined ? {} : { duty: record.duty as string }),
+      ...optional,
+    }
+  }
+  if (record.action === 'remove') {
+    if (keys.length !== 2 || typeof record.expertId !== 'string' || !/^USR-[A-Za-z0-9]{8}$/u.test(record.expertId)) return undefined
+    return { kind: 'expert-remove', expertId: record.expertId }
+  }
+  return undefined
+}
+
+function parseTeamWriteRequest(body: string): TeamWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedRefs = (candidate: unknown): candidate is string[] =>
+    Array.isArray(candidate) && candidate.length > 0 && candidate.length <= 64
+    && candidate.every((ref) => typeof ref === 'string' && /^[A-Za-z0-9][A-Za-z0-9._-]{0,63}$/u.test(ref))
+  if (record.action === 'create') {
+    if (keys.length !== 3 || !keys.every((key) => ['action', 'name', 'memberRefs'].includes(key))) return undefined
+    if (typeof record.name !== 'string' || record.name.trim() === '' || record.name.length > 60) return undefined
+    if (!boundedRefs(record.memberRefs)) return undefined
+    return { kind: 'team-create', name: record.name, memberRefs: record.memberRefs }
+  }
+  if (record.action === 'update') {
+    if (keys.length < 3 || keys.length > 4 || !keys.every((key) => ['action', 'teamId', 'name', 'memberRefs'].includes(key))) return undefined
+    if (typeof record.teamId !== 'string' || !/^TEAM-[A-Za-z0-9]{8}$/u.test(record.teamId)) return undefined
+    if (record.name === undefined && record.memberRefs === undefined) return undefined
+    if (record.name !== undefined && (typeof record.name !== 'string' || record.name.trim() === '' || record.name.length > 60)) return undefined
+    if (record.memberRefs !== undefined && !boundedRefs(record.memberRefs)) return undefined
+    return {
+      kind: 'team-update',
+      teamId: record.teamId,
+      ...(record.name === undefined ? {} : { name: record.name as string }),
+      ...(record.memberRefs === undefined ? {} : { memberRefs: record.memberRefs as string[] }),
+    }
+  }
+  if (record.action === 'remove') {
+    if (keys.length !== 2 || typeof record.teamId !== 'string' || !/^TEAM-[A-Za-z0-9]{8}$/u.test(record.teamId)) return undefined
+    return { kind: 'team-remove', teamId: record.teamId }
+  }
+  return undefined
+}
+
+/** Figma memory domain (S070): one route, four named acts — items and settings share the body
+ *  but each act keeps its own exact member set, nothing else. */
+function parseMemoryWriteRequest(body: string): MemoryWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  const isCategory = (candidate: unknown): candidate is 'about-me' | 'recent-projects' | 'lessons' =>
+    candidate === 'about-me' || candidate === 'recent-projects' || candidate === 'lessons'
+  const isMemoryId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^MEM-[A-Za-z0-9]{8}$/u.test(candidate)
+  const parseSource = (candidate: unknown): { kind: string; refId: string; label: string } | undefined | null => {
+    if (candidate === undefined) return undefined
+    if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) return null
+    const source = candidate as Record<string, unknown>
+    const sourceKeys = Object.keys(source)
+    if (!sourceKeys.every((key) => ['kind', 'refId', 'label'].includes(key))) return null
+    if (typeof source.kind !== 'string' || source.kind.length > 40) return null
+    if (typeof source.refId !== 'string' || source.refId.length > 120) return null
+    if (typeof source.label !== 'string' || source.label.length > 120) return null
+    return { kind: source.kind, refId: source.refId, label: source.label }
+  }
+  if (record.action === 'item-create') {
+    if (!keys.every((key) => ['action', 'category', 'content', 'source'].includes(key))) return undefined
+    if (!isCategory(record.category) || !boundedText(record.content, 500)) return undefined
+    const source = parseSource(record.source)
+    if (source === null) return undefined
+    return { kind: 'item-create', category: record.category, content: record.content, ...(source === undefined ? {} : { source }) }
+  }
+  if (record.action === 'item-update') {
+    if (!keys.every((key) => ['action', 'memoryId', 'category', 'content', 'source'].includes(key))) return undefined
+    if (!isMemoryId(record.memoryId)) return undefined
+    if (record.category === undefined && record.content === undefined && record.source === undefined) return undefined
+    if (record.category !== undefined && !isCategory(record.category)) return undefined
+    if (record.content !== undefined && !boundedText(record.content, 500)) return undefined
+    const source = parseSource(record.source)
+    if (source === null) return undefined
+    return {
+      kind: 'item-update',
+      memoryId: record.memoryId,
+      ...(record.category === undefined ? {} : { category: record.category }),
+      ...(record.content === undefined ? {} : { content: record.content as string }),
+      ...(source === undefined ? {} : { source }),
+    }
+  }
+  if (record.action === 'item-remove') {
+    if (keys.length !== 2 || !isMemoryId(record.memoryId)) return undefined
+    return { kind: 'item-remove', memoryId: record.memoryId }
+  }
+  if (record.action === 'settings-update') {
+    if (!keys.every((key) => ['action', 'autoMemory', 'distillModel'].includes(key))) return undefined
+    if (keys.length < 2) return undefined
+    if (record.autoMemory !== undefined && typeof record.autoMemory !== 'boolean') return undefined
+    if (record.distillModel !== undefined && !boundedText(record.distillModel, 60)) return undefined
+    return {
+      kind: 'settings-update',
+      ...(record.autoMemory === undefined ? {} : { autoMemory: record.autoMemory as boolean }),
+      ...(record.distillModel === undefined ? {} : { distillModel: record.distillModel as string }),
+    }
+  }
+  return undefined
+}
+
+/** Figma review domain (S023): one route, five named acts — reports and findings share the
+ *  body but each act keeps its own exact member set, nothing else. */
+function parseReviewWriteRequest(body: string): ReviewWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  const isRef = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^[A-Za-z0-9][A-Za-z0-9._:-]{0,119}$/u.test(candidate)
+  const isReportId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^RPT-[A-Za-z0-9]{8}$/u.test(candidate)
+  const isFindingId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^FND-[A-Za-z0-9]{8}$/u.test(candidate)
+  const isSeverity = (candidate: unknown): candidate is 'high' | 'medium' | 'low' =>
+    candidate === 'high' || candidate === 'medium' || candidate === 'low'
+  const parseFindingFields = (source: Record<string, unknown>, allowed: readonly string[]):
+    | { readonly category: string, readonly severity: 'high' | 'medium' | 'low', readonly quote: string, readonly suggestion: string, readonly basis?: string | null }
+    | undefined => {
+    if (!Object.keys(source).every((key) => allowed.includes(key))) return undefined
+    if (!boundedText(source.category, 40) || !isSeverity(source.severity)
+      || !boundedText(source.quote, 2000) || !boundedText(source.suggestion, 2000)) return undefined
+    if (source.basis !== undefined && source.basis !== null
+      && (typeof source.basis !== 'string' || source.basis.length > 500)) return undefined
+    return {
+      category: source.category,
+      severity: source.severity,
+      quote: source.quote,
+      suggestion: source.suggestion,
+      ...(source.basis === undefined ? {} : { basis: source.basis as string | null }),
+    }
+  }
+  if (record.action === 'report-create') {
+    if (!keys.every((key) => ['action', 'matterId', 'artifactId', 'verdict', 'expertIds', 'findings'].includes(key))) return undefined
+    if (!isRef(record.matterId) || !boundedText(record.verdict, 120)) return undefined
+    if (record.artifactId !== undefined && record.artifactId !== null && !isRef(record.artifactId)) return undefined
+    if (!Array.isArray(record.expertIds) || record.expertIds.length === 0 || record.expertIds.length > 32
+      || !record.expertIds.every((id) => isRef(id))) return undefined
+    let findings: { category: string, severity: 'high' | 'medium' | 'low', quote: string, suggestion: string, basis?: string | null }[] | undefined
+    if (record.findings !== undefined) {
+      if (!Array.isArray(record.findings) || record.findings.length > 200) return undefined
+      findings = []
+      for (const item of record.findings) {
+        if (item === null || typeof item !== 'object' || Array.isArray(item)) return undefined
+        const draft = parseFindingFields(item as Record<string, unknown>, ['category', 'severity', 'quote', 'suggestion', 'basis'])
+        if (draft === undefined) return undefined
+        findings.push(draft)
+      }
+    }
+    return {
+      kind: 'report-create',
+      matterId: record.matterId,
+      ...(record.artifactId === undefined ? {} : { artifactId: record.artifactId as string | null }),
+      verdict: record.verdict,
+      expertIds: record.expertIds as string[],
+      ...(findings === undefined ? {} : { findings }),
+    }
+  }
+  if (record.action === 'finding-create') {
+    if (!isReportId(record.reportId)) return undefined
+    const draft = parseFindingFields(record, ['action', 'reportId', 'category', 'severity', 'quote', 'suggestion', 'basis'])
+    if (draft === undefined) return undefined
+    return { kind: 'finding-create', reportId: record.reportId, ...draft }
+  }
+  if (record.action === 'finding-update') {
+    if (!keys.every((key) => ['action', 'findingId', 'category', 'severity', 'quote', 'suggestion', 'basis'].includes(key))) return undefined
+    if (!isFindingId(record.findingId)) return undefined
+    if (record.category !== undefined && !boundedText(record.category, 40)) return undefined
+    if (record.severity !== undefined && !isSeverity(record.severity)) return undefined
+    if (record.quote !== undefined && !boundedText(record.quote, 2000)) return undefined
+    if (record.suggestion !== undefined && !boundedText(record.suggestion, 2000)) return undefined
+    if (record.basis !== undefined && record.basis !== null
+      && (typeof record.basis !== 'string' || record.basis.length > 500)) return undefined
+    if (keys.length < 3) return undefined
+    return {
+      kind: 'finding-update',
+      findingId: record.findingId,
+      ...(record.category === undefined ? {} : { category: record.category as string }),
+      ...(record.severity === undefined ? {} : { severity: record.severity as 'high' | 'medium' | 'low' }),
+      ...(record.quote === undefined ? {} : { quote: record.quote as string }),
+      ...(record.suggestion === undefined ? {} : { suggestion: record.suggestion as string }),
+      ...(record.basis === undefined ? {} : { basis: record.basis as string | null }),
+    }
+  }
+  if (record.action === 'finding-apply' || record.action === 'finding-dismiss') {
+    if (keys.length !== 2 || !isFindingId(record.findingId)) return undefined
+    return { kind: record.action === 'finding-apply' ? 'finding-apply' : 'finding-dismiss', findingId: record.findingId }
+  }
+  return undefined
+}
+
+/** Figma knowledge-graph domain (S042): one route, five named acts over the business
+ *  entity family. Exact members per act, nothing else. */
+function parseGraphWriteRequest(body: string): GraphWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  const isEntityId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^GENT-[A-Za-z0-9]{8}$/u.test(candidate)
+  const isEdgeId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^GEDG-[A-Za-z0-9]{8}$/u.test(candidate)
+  const ENTITY_TYPES = ['market', 'competitor', 'regulation', 'product', 'channel', 'matter'] as const
+  const EDGE_KINDS = ['belongs-to', 'requires', 'plans-enter', 'channel', 'references'] as const
+  const isType = (candidate: unknown): candidate is (typeof ENTITY_TYPES)[number] =>
+    typeof candidate === 'string' && (ENTITY_TYPES as readonly string[]).includes(candidate)
+  const isKind = (candidate: unknown): candidate is (typeof EDGE_KINDS)[number] =>
+    typeof candidate === 'string' && (EDGE_KINDS as readonly string[]).includes(candidate)
+  const isStatus = (candidate: unknown): candidate is 'current' | 'superseded' =>
+    candidate === 'current' || candidate === 'superseded'
+  const parseFacts = (candidate: unknown): GraphEntityFactDraft[] | undefined => {
+    if (!Array.isArray(candidate) || candidate.length > 50) return undefined
+    const facts: GraphEntityFactDraft[] = []
+    for (const item of candidate) {
+      if (item === null || typeof item !== 'object' || Array.isArray(item)) return undefined
+      const fact = item as Record<string, unknown>
+      if (!Object.keys(fact).every((key) => ['text', 'source', 'at', 'status'].includes(key))) return undefined
+      if (!boundedText(fact.text, 500)) return undefined
+      if (fact.source !== undefined && fact.source !== null
+        && (typeof fact.source !== 'string' || fact.source.length > 200)) return undefined
+      if (fact.at !== undefined && fact.at !== null
+        && (typeof fact.at !== 'string' || Number.isNaN(Date.parse(fact.at)))) return undefined
+      if (fact.status !== undefined && !isStatus(fact.status)) return undefined
+      facts.push({
+        text: fact.text,
+        ...(fact.source === undefined ? {} : { source: fact.source as string | null }),
+        ...(fact.at === undefined ? {} : { at: fact.at as string | null }),
+        ...(fact.status === undefined ? {} : { status: fact.status as 'current' | 'superseded' }),
+      })
+    }
+    return facts
+  }
+  if (record.action === 'entity-create') {
+    if (!keys.every((key) => ['action', 'type', 'title', 'summary', 'status', 'facts'].includes(key))) return undefined
+    if (!isType(record.type) || !boundedText(record.title, 120)) return undefined
+    if (record.summary !== undefined && record.summary !== null
+      && (typeof record.summary !== 'string' || record.summary.length > 500)) return undefined
+    if (record.status !== undefined && !isStatus(record.status)) return undefined
+    const facts = record.facts === undefined ? undefined : parseFacts(record.facts)
+    if (record.facts !== undefined && facts === undefined) return undefined
+    return {
+      kind: 'entity-create', type: record.type, title: record.title,
+      ...(record.summary === undefined ? {} : { summary: record.summary as string | null }),
+      ...(record.status === undefined ? {} : { status: record.status as 'current' | 'superseded' }),
+      ...(facts === undefined ? {} : { facts }),
+    }
+  }
+  if (record.action === 'entity-update') {
+    if (!isEntityId(record.entityId)) return undefined
+    if (record.title !== undefined && !boundedText(record.title, 120)) return undefined
+    if (record.summary !== undefined && record.summary !== null
+      && (typeof record.summary !== 'string' || record.summary.length > 500)) return undefined
+    if (record.status !== undefined && !isStatus(record.status)) return undefined
+    const facts = record.facts === undefined ? undefined : parseFacts(record.facts)
+    if (record.facts !== undefined && facts === undefined) return undefined
+    if (keys.length < 3) return undefined
+    return {
+      kind: 'entity-update', entityId: record.entityId,
+      ...(record.title === undefined ? {} : { title: record.title as string }),
+      ...(record.summary === undefined ? {} : { summary: record.summary as string | null }),
+      ...(record.status === undefined ? {} : { status: record.status as 'current' | 'superseded' }),
+      ...(facts === undefined ? {} : { facts }),
+    }
+  }
+  if (record.action === 'entity-remove') {
+    if (keys.length !== 2 || !isEntityId(record.entityId)) return undefined
+    return { kind: 'entity-remove', entityId: record.entityId }
+  }
+  if (record.action === 'edge-create') {
+    if (!keys.every((key) => ['action', 'fromId', 'toId', 'edgeKind'].includes(key))) return undefined
+    if (!isEntityId(record.fromId) || !isEntityId(record.toId) || !isKind(record.edgeKind)) return undefined
+    return { kind: 'edge-create', fromId: record.fromId, toId: record.toId, edgeKind: record.edgeKind }
+  }
+  if (record.action === 'edge-remove') {
+    if (keys.length !== 2 || !isEdgeId(record.edgeId)) return undefined
+    return { kind: 'edge-remove', edgeId: record.edgeId }
+  }
+  return undefined
+}
+
+/** Figma inbox-channel domain (S051/S052): one route, four named acts. Exact members
+ *  per act; wake mode is pinned to `poll` — `webhook` is reserved, never persisted. */
+function parseInboxChannelWriteRequest(body: string): InboxChannelWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  const isChannelId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^INB-[A-Za-z0-9]{8}$/u.test(candidate)
+  // Same name grammar the /.sage/credentials route enforces — the ref names one
+  // write-only credential; composite channel secrets live inside that value.
+  const isCredRef = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^[A-Z][A-Z0-9_]{0,127}$/u.test(candidate)
+  const isInterval = (candidate: unknown): candidate is number =>
+    Number.isSafeInteger(candidate) && (candidate as number) >= 30 && (candidate as number) <= 3600
+  const parseWake = (candidate: unknown):
+    | { readonly ok: true, readonly value?: { readonly mode: 'poll', readonly intervalSec: number } }
+    | { readonly ok: false } => {
+    if (candidate === undefined) return { ok: true }
+    if (candidate === null || typeof candidate !== 'object' || Array.isArray(candidate)) return { ok: false }
+    const wake = candidate as Record<string, unknown>
+    if (!Object.keys(wake).every((key) => ['mode', 'intervalSec'].includes(key))) return { ok: false }
+    if (wake.mode !== 'poll' || !isInterval(wake.intervalSec)) return { ok: false }
+    return { ok: true, value: { mode: 'poll', intervalSec: wake.intervalSec } }
+  }
+  if (record.action === 'channel-create') {
+    if (!keys.every((key) => ['action', 'type', 'name', 'credentialsRef', 'wakePolicy'].includes(key))) return undefined
+    if (record.type !== 'feishu' && record.type !== 'wecom') return undefined
+    if (!boundedText(record.name, 80)) return undefined
+    if (record.credentialsRef !== undefined && record.credentialsRef !== null && !isCredRef(record.credentialsRef)) return undefined
+    const wake = parseWake(record.wakePolicy)
+    if (!wake.ok) return undefined
+    return {
+      kind: 'channel-create', type: record.type, name: record.name,
+      ...(record.credentialsRef === undefined ? {} : { credentialsRef: record.credentialsRef as string | null }),
+      ...(wake.value === undefined ? {} : { wakePolicy: wake.value }),
+    }
+  }
+  if (record.action === 'channel-update') {
+    if (!isChannelId(record.channelId)) return undefined
+    if (record.name !== undefined && !boundedText(record.name, 80)) return undefined
+    if (record.credentialsRef !== undefined && record.credentialsRef !== null && !isCredRef(record.credentialsRef)) return undefined
+    if (record.status !== undefined && !['active', 'paused', 'error'].includes(record.status as string)) return undefined
+    const wake = parseWake(record.wakePolicy)
+    if (!wake.ok) return undefined
+    if (keys.length < 3) return undefined
+    return {
+      kind: 'channel-update', channelId: record.channelId,
+      ...(record.name === undefined ? {} : { name: record.name as string }),
+      ...(record.credentialsRef === undefined ? {} : { credentialsRef: record.credentialsRef as string | null }),
+      ...(record.status === undefined ? {} : { status: record.status as 'active' | 'paused' | 'error' }),
+      ...(wake.value === undefined ? {} : { wakePolicy: wake.value }),
+    }
+  }
+  if (record.action === 'channel-remove') {
+    if (keys.length !== 2 || !isChannelId(record.channelId)) return undefined
+    return { kind: 'channel-remove', channelId: record.channelId }
+  }
+  if (record.action === 'channel-poll-record') {
+    if (!keys.every((key) => ['action', 'channelId', 'ok', 'error'].includes(key))) return undefined
+    if (!isChannelId(record.channelId) || typeof record.ok !== 'boolean') return undefined
+    if (record.error !== undefined && (typeof record.error !== 'string' || record.error.length > 300)) return undefined
+    return {
+      kind: 'channel-poll-record', channelId: record.channelId, ok: record.ok,
+      ...(record.error === undefined ? {} : { error: record.error as string }),
+    }
+  }
+  return undefined
+}
+
+/** Figma inbox-message domain (S047–S053): one route, four named acts. Exact members
+ *  per act; `message-update` fields use explicit-null-clears patch semantics — an
+ *  absent key keeps the stored value, null clears it, a string sets it. */
+function parseInboxMessageWriteRequest(body: string): InboxMessageWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const boundedText = (candidate: unknown, max: number): candidate is string =>
+    typeof candidate === 'string' && candidate.trim() !== '' && candidate.length <= max
+  const nullableText = (candidate: unknown, max: number): candidate is string | null =>
+    candidate === null || (typeof candidate === 'string' && candidate.length <= max)
+  const isMessageId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^MSG-[A-Za-z0-9]{8}$/u.test(candidate)
+  const isChannelId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^INB-[A-Za-z0-9]{8}$/u.test(candidate)
+  const isExternalId = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && /^[A-Za-z0-9][A-Za-z0-9:._/-]{0,255}$/u.test(candidate)
+  const isIso = (candidate: unknown): candidate is string =>
+    typeof candidate === 'string' && !Number.isNaN(Date.parse(candidate))
+  if (record.action === 'message-record') {
+    if (!keys.every((key) => ['action', 'channelId', 'channelType', 'externalId', 'senderName', 'text', 'receivedAt'].includes(key))) return undefined
+    if (!isChannelId(record.channelId)) return undefined
+    if (record.channelType !== 'feishu' && record.channelType !== 'wecom') return undefined
+    if (!isExternalId(record.externalId)) return undefined
+    if (!boundedText(record.senderName, 120)) return undefined
+    if (typeof record.text !== 'string' || record.text.length > 2000) return undefined
+    if (record.receivedAt !== undefined && !isIso(record.receivedAt)) return undefined
+    return {
+      kind: 'message-record', channelId: record.channelId, channelType: record.channelType,
+      externalId: record.externalId, senderName: record.senderName, text: record.text,
+      ...(record.receivedAt === undefined ? {} : { receivedAt: record.receivedAt as string }),
+    }
+  }
+  if (record.action === 'message-read') {
+    if (keys.length !== 2 || !isMessageId(record.messageId)) return undefined
+    return { kind: 'message-read', messageId: record.messageId }
+  }
+  if (record.action === 'message-update') {
+    if (!isMessageId(record.messageId)) return undefined
+    if (record.matterRef !== undefined && record.matterRef !== null && !boundedText(record.matterRef, 200)) return undefined
+    if (record.assignee !== undefined && !nullableText(record.assignee, 120)) return undefined
+    if (record.delegatedFrom !== undefined && !nullableText(record.delegatedFrom, 120)) return undefined
+    if (record.handoverNote !== undefined && !nullableText(record.handoverNote, 300)) return undefined
+    const patchKeys = ['matterRef', 'assignee', 'delegatedFrom', 'handoverNote'].filter((key) => record[key] !== undefined)
+    if (patchKeys.length === 0) return undefined
+    return {
+      kind: 'message-update', messageId: record.messageId,
+      ...(record.matterRef === undefined ? {} : { matterRef: record.matterRef as string | null }),
+      ...(record.assignee === undefined ? {} : { assignee: record.assignee as string | null }),
+      ...(record.delegatedFrom === undefined ? {} : { delegatedFrom: record.delegatedFrom as string | null }),
+      ...(record.handoverNote === undefined ? {} : { handoverNote: record.handoverNote as string | null }),
+    }
+  }
+  if (record.action === 'message-remove') {
+    if (keys.length !== 2 || !isMessageId(record.messageId)) return undefined
+    return { kind: 'message-remove', messageId: record.messageId }
+  }
+  return undefined
+}
+
+/** Figma billing domain (S064/S066): one route, two named acts. `billing-generate`
+ *  takes an optional `YYYY-MM` period; `price-book-update` carries only unit-price
+ *  patches over the closed unit set. */
+function parseBillingWriteRequest(body: string): BillingWriteRequest | undefined {
+  let value: unknown
+  try { value = JSON.parse(body) } catch { return undefined }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  const UNITS = ['flow-run', 'review-report', 'outcome-evaluation', 'playbook-run'] as const
+  const isUnitPrice = (candidate: unknown): candidate is number =>
+    typeof candidate === 'number' && Number.isFinite(candidate) && candidate >= 0 && candidate <= 1_000_000
+  if (record.action === 'billing-generate') {
+    if (!keys.every((key) => ['action', 'period'].includes(key))) return undefined
+    if (record.period !== undefined
+      && (typeof record.period !== 'string' || !/^\d{4}-(0[1-9]|1[0-2])$/u.test(record.period))) return undefined
+    return { kind: 'billing-generate', ...(record.period === undefined ? {} : { period: record.period as string }) }
+  }
+  if (record.action === 'price-book-update') {
+    if (!keys.every((key) => ['action', 'units'].includes(key))) return undefined
+    if (!Array.isArray(record.units) || record.units.length === 0 || record.units.length > UNITS.length) return undefined
+    const seen = new Set<string>()
+    const units: { unit: (typeof UNITS)[number], unitPrice: number }[] = []
+    for (const item of record.units) {
+      if (item === null || typeof item !== 'object' || Array.isArray(item)) return undefined
+      const entry = item as Record<string, unknown>
+      if (!Object.keys(entry).every((key) => ['unit', 'unitPrice'].includes(key))) return undefined
+      if (typeof entry.unit !== 'string' || !UNITS.includes(entry.unit as (typeof UNITS)[number])) return undefined
+      if (seen.has(entry.unit)) return undefined
+      seen.add(entry.unit)
+      if (!isUnitPrice(entry.unitPrice)) return undefined
+      units.push({ unit: entry.unit as (typeof UNITS)[number], unitPrice: entry.unitPrice })
+    }
+    return { kind: 'price-book-update', units }
+  }
+  return undefined
+}
+
+/** Ticket 032: one route, four named acts — exact members per act, nothing else. */
 function parsePlanRequest(body: string):
   | { readonly action: 'create', readonly matterRef: string, readonly title: string, readonly steps: readonly string[] }
   | { readonly action: 'accept', readonly planId: string }

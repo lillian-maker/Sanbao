@@ -1,0 +1,105 @@
+screen_id,seq,section,node_id,name,width,height,frame_kind,variant_of,ref_image,page_key,code_entry,category,mapping_status
+S001,1,01 登录与首次引导,663-2,01 登录,1440,900,base,,001-01_登录.png,auth,main/oidc + 账号菜单登录,部分,已映射
+S002,2,01 登录与首次引导,664-2,02 首次引导,1440,900,base,,002-02_首次引导.png,onboarding,无对应页面,新增,已映射
+S003,3,02 新建任务与任务详情,630-2,03 新建任务,1440,900,base,,003-03_新建任务.png,新任务,product/app/desktop/desktop-home-content.tsx + desktop-composer.tsx,已有,已映射
+S004,4,02 新建任务与任务详情,713-2,04 开工确认卡,1440,900,base,,004-04_开工确认卡.png,新任务,product/app/desktop/desktop-home-content.tsx#QuickStartView,已有,已映射
+S005,5,02 新建任务与任务详情,633-2,05 任务详情,1440,900,base,,005-05_任务详情.png,新任务,product/app/desktop/session-view.tsx,已有,已映射
+S006,6,02 新建任务与任务详情,680-2,06 并行工作卡,1440,900,base,,006-06_并行工作卡.png,新任务,product/app/desktop/session-view.tsx#并行工作卡(待核),部分,已映射
+S007,7,02 新建任务与任务详情,681-2,07 后续建议与过程摘要,1440,900,base,,007-07_后续建议与过程摘要.png,新任务,product/app/desktop/session-view.tsx#过程摘要(待核),部分,已映射
+S008,8,02 新建任务与任务详情,714-2,08 交付验收,1440,900,base,,008-08_交付验收.png,新任务,product/app/desktop/delivery-acceptance-card.tsx,部分,已映射
+S009,9,02 新建任务与任务详情,653-2,09 任务详情 · 侧聊,1440,900,base,,009-09_任务详情_·_侧聊.png,新任务,product/app/desktop/side-chats.ts + session-view,部分,已映射
+S010,10,02 新建任务与任务详情,671-2,10 从消息分叉新任务,1440,900,base,,010-10_从消息分叉新任务.png,新任务,product/app/desktop/session-fork-menu-item.tsx,部分,已映射
+S011,11,02 新建任务与任务详情,684-2,11 编辑消息与运行中状态,1440,900,base,,011-11_编辑消息与运行中状态.png,新任务,product/app/desktop/session-edits.ts + session-view,已有,已映射
+S012,12,02 新建任务与任务详情,672-2,12 授权作用域,1440,900,base,,012-12_授权作用域.png,新任务,product/app/desktop/approvals + session-view 授权卡,部分,已映射
+S013,13,02 新建任务与任务详情,683-2,13 右栏多标签,1440,900,base,,013-13_右栏多标签.png,新任务,product/app/desktop/session-artifact-rail.tsx,部分,已映射
+S014,14,02 新建任务与任务详情,761-2,14 任务 · 本月额度已用完,1440,900,base,,014-14_任务_·_本月额度已用完.png,新任务,product/app/desktop/usage-billing + session 额度提示,部分,已映射
+S015,15,03 进行中,715-2,15 进行中总览,1440,900,base,,015-15_进行中总览.png,进行中,product/app/desktop/matter-partition-page.tsx,部分,已映射
+S016,16,04 工作区,631-2,16 工作区,1440,900,base,,016-16_工作区.png,工作区,product/app/desktop/workspace-and-matter-pages.tsx#WorkspacePage,已有,已映射
+S017,17,04 工作区,669-2,17 工作区规则,1440,900,base,,017-17_工作区规则.png,工作区,product/app/desktop/workspace-and-matter-pages.tsx#规则(待核),部分,已映射
+S018,18,04 工作区,722-2,18 工作区成员与权限,1440,900,base,,018-18_工作区成员与权限.png,工作区,product/app/desktop/workspace-and-matter-pages.tsx#成员权限(待核),部分,已映射
+S019,19,04 工作区,723-2,19 新建工作区,1440,900,base,,019-19_新建工作区.png,工作区,product/app/desktop/main/workspace adopt 流程,部分,已映射
+S020,20,04 工作区,726-2,20 全部任务,1440,900,base,,020-20_全部任务.png,全部任务,product/app/desktop/all-tasks-page.tsx,已有,已映射
+S021,21,05 多专家编排,658-2,21 编排视图,1440,900,base,,021-21_编排视图.png,编排视图,product/app/desktop/orchestration-page.tsx,部分,已映射
+S022,22,05 多专家编排,687-2,22 存为 Playbook,1440,900,base,,022-22_存为_Playbook.png,编排视图,/.sage/playbook save + orchestration-page,部分,已映射
+S023,23,06 内容审核,679-2,23 内容审核结果卡,1440,900,base,,023-23_内容审核结果卡.png,新任务,内容审核结果卡(待核 session-view),部分,已映射
+S024,24,07 侧栏,727-2,24 侧栏工作区交互,1440,1180,base,,024-24_侧栏工作区交互.png,shell,product/app/desktop/desktop-sidebar-shell.tsx,已有,已映射
+S025,25,07 侧栏,740-2,25 侧栏细节：更新、手机 App、账号菜单,1440,660,base,,025-25_侧栏细节：更新、手机_App、账号菜单.png,shell,product/app/desktop/desktop-sidebar-shell.tsx,已有,已映射
+S026,26,08 搜索,763-2,26 全局搜索,1440,900,base,,026-26_全局搜索.png,搜索,product/app/desktop/monitor-and-search-pages.tsx#SearchPage,已有,已映射
+S027,27,09 专家,635-2,27 专家目录,1440,900,base,,027-27_专家目录.png,专家,product/app/desktop/experts.tsx,已有,已映射
+S028,28,09 专家,644-2,28 专家资料,1440,900,base,,028-28_专家资料.png,专家,product/app/desktop/experts.tsx#资料(待核),部分,已映射
+S029,29,09 专家,685-2,29 专家协作网络,1440,900,base,,029-29_专家协作网络.png,专家协作网络,product/app/desktop/expert-teams-page.tsx#ExpertNetworkPage,部分,已映射
+S030,30,09 专家,717-2,30 专家团队,1440,900,base,,030-30_专家团队.png,专家团队,product/app/desktop/expert-teams-page.tsx#ExpertTeamsPage,部分,已映射
+S031,31,09 专家,718-2,31 新建团队,1440,900,base,,031-31_新建团队.png,专家团队,product/app/desktop/expert-teams-page.tsx#新建团队(待核),部分,已映射
+S032,32,09 专家,645-2,32 新建专家 · 起点,1440,900,base,,032-32_新建专家_·_起点.png,新建专家,product/app/desktop/new-expert-wizard-page.tsx,部分,已映射
+S033,33,09 专家,643-2,33 新建专家 · 身份与职责,1440,900,base,,033-33_新建专家_·_身份与职责.png,新建专家,product/app/desktop/new-expert-wizard-page.tsx,部分,已映射
+S034,34,09 专家,646-2,34 新建专家 · 灵魂,1440,900,base,,034-34_新建专家_·_灵魂.png,新建专家,product/app/desktop/new-expert-wizard-page.tsx,部分,已映射
+S035,35,09 专家,647-2,35 新建专家 · 专业技能,1440,900,base,,035-35_新建专家_·_专业技能.png,新建专家,product/app/desktop/new-expert-wizard-page.tsx,部分,已映射
+S036,36,09 专家,650-2,36 新建专家 · 工具与连接,1440,900,base,,036-36_新建专家_·_工具与连接.png,新建专家,product/app/desktop/new-expert-wizard-page.tsx,部分,已映射
+S037,37,09 专家,651-2,37 新建专家 · 知识,1440,900,base,,037-37_新建专家_·_知识.png,新建专家,product/app/desktop/new-expert-wizard-page.tsx,部分,已映射
+S038,38,09 专家,652-2,38 新建专家 · 确认创建,1440,900,base,,038-38_新建专家_·_确认创建.png,新建专家,product/app/desktop/new-expert-wizard-page.tsx,部分,已映射
+S039,39,10 知识中心,636-2,39 知识中心,1440,900,base,,039-39_知识中心.png,知识中心,product/app/desktop/observed-pages.tsx#KnowledgePage,已有,已映射
+S040,40,10 知识中心,719-2,40 知识库详情,1440,900,base,,040-40_知识库详情.png,知识中心,readoutKnowledge 详情(待核),部分,已映射
+S041,41,10 知识中心,720-2,41 资料详情,1440,900,base,,041-41_资料详情.png,知识中心,资料详情(待核),部分,已映射
+S042,42,10 知识中心,659-2,42 知识图谱,1440,900,base,,042-42_知识图谱.png,知识中心,无对应页面（R9：按屏幕实现）,新增,已映射
+S043,43,11 扩展,637-2,43 扩展,1440,900,base,,043-43_扩展.png,扩展,product/app/desktop/monitor-and-search-pages.tsx#ExtensionsPage,已有,已映射
+S044,44,11 扩展,673-2,44 扩展 · 市场,1440,900,base,,044-44_扩展_·_市场.png,扩展,product/app/desktop/extensions-market.tsx,部分,已映射
+S045,45,11 扩展,686-2,45 技能详情,1440,900,base,,045-45_技能详情.png,扩展,product/app/desktop/preset-skills-view.tsx,部分,已映射
+S046,46,11 扩展,655-2,46 扩展详情与连接,1440,900,base,,046-46_扩展详情与连接.png,扩展,product/app/desktop/mcp-form.tsx + extensions,部分,已映射
+S047,47,12 收件,668-2,47 收件,1440,900,base,,047-47_收件.png,收件,product/app/desktop/matter-partition-page.tsx,部分,已映射
+S048,48,12 收件,638-2,48 收件 · 需要我决定,1440,900,base,,048-48_收件_·_需要我决定.png,收件,product/app/desktop/matter-partition-page.tsx,部分,已映射
+S049,49,12 收件,690-2,49 收件列表视图,1440,900,base,,049-49_收件列表视图.png,收件,product/app/desktop/matter-partition-page.tsx,部分,已映射
+S050,50,12 收件,691-2,50 交办后的任务,1440,900,base,,050-50_交办后的任务.png,收件,product/app/desktop/matter-partition-page.tsx,部分,已映射
+S051,51,12 收件,689-2,51 收件接入引导,1440,900,base,,051-51_收件接入引导.png,收件,收件接入引导(待核),部分,已映射
+S052,52,12 收件,716-2,52 收件来源与唤醒策略,1440,900,base,,052-52_收件来源与唤醒策略.png,收件,收件来源与唤醒策略(待核),部分,已映射
+S053,53,12 收件,762-2,53 收件 · 交接给你的事项,1440,900,base,,053-53_收件_·_交接给你的事项.png,收件,product/app/desktop/matter-partition-page.tsx,部分,已映射
+S054,54,13 成果,639-2,54 成果,1440,900,base,,054-54_成果.png,成果,product/app/desktop/matter-partition-page.tsx,部分,已映射
+S055,55,13 成果,654-2,55 成果预览,1440,900,base,,055-55_成果预览.png,成果,成果预览(待核 artifacts),部分,已映射
+S056,56,13 成果,682-2,56 成果变更与版本差异,1440,900,base,,056-56_成果变更与版本差异.png,成果,成果变更与版本差异(待核 artifact-versions),部分,已映射
+S057,57,14 自动化,640-2,57 自动化,1440,900,base,,057-57_自动化.png,自动化,product/app/desktop/observed-pages.tsx#AutomationPage,已有,已映射
+S058,58,14 自动化,656-2,58 自动化编辑 · 运行一段指令,1440,900,base,,058-58_自动化编辑_·_运行一段指令.png,自动化,product/app/desktop/automation-form.tsx,部分,已映射
+S059,59,14 自动化,688-2,59 自动化编辑 · 运行 Playbook,1440,900,base,,059-59_自动化编辑_·_运行_Playbook.png,自动化,/.sage/playbook run + automation,部分,已映射
+S060,60,14 自动化,721-2,60 自动化运行记录,1440,900,base,,060-60_自动化运行记录.png,自动化,product/app/desktop/automation-runs-panel.tsx,部分,已映射
+S061,61,15 通知中心,642-2,61 通知中心,1440,900,base,,061-61_通知中心.png,通知中心,product/app/desktop/notification-center-page.tsx,已有,已映射
+S062,62,16 用量与账单,632-2,62 额度用量,1440,900,base,,062-62_额度用量.png,用量与账单,product/app/desktop/usage-billing-page.tsx,部分,已映射
+S063,63,16 用量与账单,641-2,63 用量与账单,1440,900,base,,063-63_用量与账单.png,用量与账单,product/app/desktop/usage-billing-page.tsx,部分,已映射
+S064,64,16 用量与账单,764-2,64 账单列表,1440,900,base,,064-64_账单列表.png,用量与账单,账单列表(待核),部分,已映射
+S065,65,16 用量与账单,741-2,65 加购（跳转官网）,1440,900,base,,065-65_加购（跳转官网）.png,用量与账单,加购跳转官网(待核),部分,已映射
+S066,66,16 用量与账单,757-2,66 账单详情,1440,900,base,,066-66_账单详情.png,用量与账单,账单详情(待核),部分,已映射
+S067,67,17 设置与外观,765-2,67 设置 · 个人资料,1440,900,base,,067-67_设置_·_个人资料.png,账号与设置,product/app/desktop/settings-view.tsx#profile,部分,已映射
+S068,68,17 设置与外观,730-2,68 设置 · 外观,1440,900,base,,068-68_设置_·_外观.png,账号与设置,product/app/desktop/settings-view.tsx#appearance,已有,已映射
+S069,69,17 设置与外观,660-2,69 设置 · 通知,1440,900,base,,069-69_设置_·_通知.png,账号与设置,通知设置(待核 device-preferences),部分,已映射
+S070,70,17 设置与外观,670-2,70 设置 · 记忆,1440,900,base,,070-70_设置_·_记忆.png,账号与设置,记忆设置(待核),部分,已映射
+S071,71,17 设置与外观,675-2,71 设置 · 快捷键,1440,900,base,,071-71_设置_·_快捷键.png,账号与设置,product/app/desktop/settings-voice-and-shortcuts.tsx#shortcuts,已有,已映射
+S072,72,17 设置与外观,661-2,72 设置 · 模型,1440,900,base,,072-72_设置_·_模型.png,账号与设置,product/app/desktop/settings-models-pane.tsx,已有,已映射
+S073,73,17 设置与外观,676-2,73 设置 · 扩展,1440,900,base,,073-73_设置_·_扩展.png,账号与设置,product/app/desktop/settings-view.tsx#extensions,部分,已映射
+S074,74,17 设置与外观,677-2,74 设置 · 安全,1440,900,base,,074-74_设置_·_安全.png,账号与设置,product/app/desktop/settings-view.tsx#security,部分,已映射
+S075,75,17 设置与外观,758-2,75 设置 · 企业管理 · 成员与部门,1440,900,base,,075-75_设置_·_企业管理_·_成员与部门.png,账号与设置,product/app/desktop/settings-view.tsx#enterprise-members,部分,已映射
+S076,76,17 设置与外观,745-2,76 设置 · 企业管理 · 额度,1440,900,base,,076-76_设置_·_企业管理_·_额度.png,账号与设置,product/app/desktop/settings-view.tsx#enterprise-quota,部分,已映射
+S077,77,17 设置与外观,759-2,77 设置 · 企业管理 · 策略与审计,1440,900,base,,077-77_设置_·_企业管理_·_策略与审计.png,账号与设置,product/app/desktop/settings-view.tsx#enterprise-policy,部分,已映射
+S078,78,17 设置与外观,760-2,78 办理离职,1440,900,base,,078-78_办理离职.png,账号与设置,product/app/desktop/settings-view.tsx#enterprise-offboarding,部分,已映射
+S079,79,17 设置与外观,662-2,79 设置 · 帮助与诊断,1440,900,base,,079-79_设置_·_帮助与诊断.png,账号与设置,product/app/desktop/settings-view.tsx#diagnostics,已有,已映射
+S080,80,17 设置与外观,731-2,80 主题风格矩阵,1440,900,base,,080-80_主题风格矩阵.png,账号与设置,风格选择(data-sage-style),已有,已映射
+S081,81,17 设置与外观,732-2,81 产品图标 × 主题风格,1440,760,base,,081-81_产品图标_×_主题风格.png,账号与设置,icon-appearance/file-icons 偏好,部分,已映射
+S082,82,18 通用组件与状态稿,665-2,82 确认弹窗与撤销提示条,1440,900,base,,082-82_确认弹窗与撤销提示条.png,shared,确认弹窗/撤销条(散见各页),部分,已映射
+S083,83,18 通用组件与状态稿,667-2,83 四类异常态,1440,900,base,,083-83_四类异常态.png,shared,空/加载/错误/无权限 态(散见各页),部分,已映射
+S084,84,19 风格与深色整页,692-2,84 新锐 · 电光 · 新建任务,1440,900,theme-variant,S003,084-84_新锐_·_电光_·_新建任务.png,新任务,product/app/desktop/desktop-home-content.tsx + desktop-composer.tsx,已有,已映射
+S085,85,19 风格与深色整页,693-2,85 新锐 · 电光 · 工作区,1440,900,theme-variant,S016,085-85_新锐_·_电光_·_工作区.png,工作区,product/app/desktop/workspace-and-matter-pages.tsx#WorkspacePage,已有,已映射
+S086,86,19 风格与深色整页,694-2,86 新锐 · 电光 · 任务详情,1440,900,theme-variant,S005,086-86_新锐_·_电光_·_任务详情.png,新任务,product/app/desktop/session-view.tsx,已有,已映射
+S087,87,19 风格与深色整页,695-2,87 时尚 · 编辑 · 新建任务,1440,900,theme-variant,S003,087-87_时尚_·_编辑_·_新建任务.png,新任务,product/app/desktop/desktop-home-content.tsx + desktop-composer.tsx,已有,已映射
+S088,88,19 风格与深色整页,696-2,88 时尚 · 编辑 · 工作区,1440,900,theme-variant,S016,088-88_时尚_·_编辑_·_工作区.png,工作区,product/app/desktop/workspace-and-matter-pages.tsx#WorkspacePage,已有,已映射
+S089,89,19 风格与深色整页,697-2,89 时尚 · 编辑 · 任务详情,1440,900,theme-variant,S005,089-89_时尚_·_编辑_·_任务详情.png,新任务,product/app/desktop/session-view.tsx,已有,已映射
+S090,90,19 风格与深色整页,698-2,90 舒适 · 易读 · 新建任务,1440,900,theme-variant,S003,090-90_舒适_·_易读_·_新建任务.png,新任务,product/app/desktop/desktop-home-content.tsx + desktop-composer.tsx,已有,已映射
+S091,91,19 风格与深色整页,699-2,91 舒适 · 易读 · 工作区,1440,900,theme-variant,S016,091-91_舒适_·_易读_·_工作区.png,工作区,product/app/desktop/workspace-and-matter-pages.tsx#WorkspacePage,已有,已映射
+S092,92,19 风格与深色整页,700-2,92 舒适 · 易读 · 任务详情,1440,900,theme-variant,S005,092-92_舒适_·_易读_·_任务详情.png,新任务,product/app/desktop/session-view.tsx,已有,已映射
+S093,93,19 风格与深色整页,701-2,93 极简 · 专注 · 新建任务,1440,900,theme-variant,S003,093-93_极简_·_专注_·_新建任务.png,新任务,product/app/desktop/desktop-home-content.tsx + desktop-composer.tsx,已有,已映射
+S094,94,19 风格与深色整页,702-2,94 极简 · 专注 · 工作区,1440,900,theme-variant,S016,094-94_极简_·_专注_·_工作区.png,工作区,product/app/desktop/workspace-and-matter-pages.tsx#WorkspacePage,已有,已映射
+S095,95,19 风格与深色整页,703-2,95 极简 · 专注 · 任务详情,1440,900,theme-variant,S005,095-95_极简_·_专注_·_任务详情.png,新任务,product/app/desktop/session-view.tsx,已有,已映射
+S096,96,19 风格与深色整页,704-2,96 深色模式 · 新建任务,1440,900,theme-variant,S003,096-96_深色模式_·_新建任务.png,新任务,product/app/desktop/desktop-home-content.tsx + desktop-composer.tsx,已有,已映射
+S097,97,19 风格与深色整页,705-2,97 深色模式 · 工作区,1440,900,theme-variant,S016,097-97_深色模式_·_工作区.png,工作区,product/app/desktop/workspace-and-matter-pages.tsx#WorkspacePage,已有,已映射
+S098,98,19 风格与深色整页,706-2,98 深色模式 · 任务详情,1440,900,theme-variant,S005,098-98_深色模式_·_任务详情.png,新任务,product/app/desktop/session-view.tsx,已有,已映射
+S099,99,20 窄窗口整页,707-2,99 窄窗口 1024 · 新建任务,1024,900,viewport-variant,S003,099-99_窄窗口_1024_·_新建任务.png,新任务,product/app/desktop/desktop-home-content.tsx + desktop-composer.tsx,已有,已映射
+S100,100,20 窄窗口整页,708-2,100 窄窗口 1024 · 工作区,1024,900,viewport-variant,S016,100-100_窄窗口_1024_·_工作区.png,工作区,product/app/desktop/workspace-and-matter-pages.tsx#WorkspacePage,已有,已映射
+S101,101,20 窄窗口整页,709-2,101 窄窗口 1024 · 任务详情,1024,900,viewport-variant,S005,101-101_窄窗口_1024_·_任务详情.png,新任务,product/app/desktop/session-view.tsx,已有,已映射
+S102,102,20 窄窗口整页,710-2,102 窄窗口 800 · 新建任务,800,900,viewport-variant,S003,102-102_窄窗口_800_·_新建任务.png,新任务,product/app/desktop/desktop-home-content.tsx + desktop-composer.tsx,已有,已映射
+S103,103,20 窄窗口整页,711-2,103 窄窗口 800 · 工作区,800,900,viewport-variant,S016,103-103_窄窗口_800_·_工作区.png,工作区,product/app/desktop/workspace-and-matter-pages.tsx#WorkspacePage,已有,已映射
+S104,104,20 窄窗口整页,712-2,104 窄窗口 800 · 任务详情,800,900,viewport-variant,S005,104-104_窄窗口_800_·_任务详情.png,新任务,product/app/desktop/session-view.tsx,已有,已映射

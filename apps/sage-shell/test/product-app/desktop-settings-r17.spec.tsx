@@ -134,13 +134,13 @@ describe('R17-A: the settings shell (QDR.P06)', () => {
     expect(onBack).toHaveBeenCalledTimes(1)
   })
 
-  // ADR-0474: PANES 18 -> 11. The seven Figma-absent panes were deleted; every remaining entry
+  // ADR-0474: PANES 18 -> 13. The seven Figma-absent panes were deleted; every remaining entry
   // renders a real pane and every entry now sits inside a nav group, so `li button` equals the
   // PANES count exactly.
-  it('renders the 11-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
+  it('renders the 13-entry grouped settings navigation and opens the supplemental panes (MECE P4)', () => {
     const { container } = mount(createElement(DesktopSettingsView, { controller: inertController }))
     const nav = container.querySelector('[aria-label="设置导航"]')!
-    expect(nav.querySelectorAll('li button')).toHaveLength(11)
+    expect(nav.querySelectorAll('li button')).toHaveLength(13)
     for (const group of ['个人', '集成', '编码', '企业管理', '其他']) {
       expect(nav.textContent).toContain(group)
     }

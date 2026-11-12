@@ -8,6 +8,7 @@ import { randomUUID } from 'node:crypto'
 
 import { serviceJson } from '../appservice/errors.js'
 import { admitLocalSystemRead, admitLocalSystemWrite } from '../appservice/local-system-admission.js'
+import { NOTIFICATION_CATEGORIES } from '../appservice/contracts.js'
 import type {
   AcceptanceDecideOutcome,
   AcceptanceDecisionRequest,
@@ -264,10 +265,14 @@ export function createAutomationWriteRunner(options: LocalSystemRunnerOptions): 
   }
 }
 
-function isNotificationRecord(value: unknown): value is { readonly notificationId: string, readonly kind: 'task' | 'service' | 'system', readonly title: string, readonly body: string, readonly readAt: string | null, readonly createdAt: string } {
+function isNotificationRecord(value: unknown): value is { readonly notificationId: string, readonly kind: 'task' | 'service' | 'system', readonly title: string, readonly body: string, readonly readAt: string | null, readonly createdAt: string, readonly category?: string } {
   if (value === null || typeof value !== 'object' || Array.isArray(value)) return false
   const record = value as Record<string, unknown>
-  return hasExactKeys(record, ['body', 'createdAt', 'kind', 'notificationId', 'readAt', 'title'])
+  // `category` is the delivery path's optional matrix tag — strip it before the exact-keys
+  // check, then validate it against the closed enum when present.
+  const { category, ...rest } = record
+  return hasExactKeys(rest, ['body', 'createdAt', 'kind', 'notificationId', 'readAt', 'title'])
+    && (category === undefined || (typeof category === 'string' && (NOTIFICATION_CATEGORIES as readonly string[]).includes(category)))
     && typeof record.notificationId === 'string' && record.notificationId !== ''
     && (record.kind === 'task' || record.kind === 'service' || record.kind === 'system')
     && typeof record.title === 'string'

@@ -129,12 +129,51 @@ function StepFields({ step, draft, patch }: {
   }
 }
 
-export function NewExpertWizardPage({ onBack }: { readonly onBack?: () => void }): ReactNode {
+export function NewExpertWizardPage({ onBack, onCreated }: {
+  readonly onBack?: () => void
+  readonly onCreated?: (expertId: string) => void
+}): ReactNode {
   const [index, setIndex] = useState(0)
   const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT)
+  const [submitting, setSubmitting] = useState(false)
+  const [createdId, setCreatedId] = useState<string | null>(null)
+  const [submitError, setSubmitError] = useState<string | null>(null)
   const step = STEPS[index] ?? STEPS[0]!
   const last = index === STEPS.length - 1
   const patch = (next: Partial<Draft>) => setDraft(current => ({ ...current, ...next }))
+
+  const submit = async () => {
+    if (submitting || createdId !== null) return
+    setSubmitting(true)
+    setSubmitError(null)
+    try {
+      const response = await fetch('/.sage/experts', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          action: 'create',
+          name: draft.name.trim(),
+          role: draft.role.trim(),
+          duty: draft.duty.trim(),
+          style: draft.style,
+          skills: draft.skills,
+          tools: draft.tools,
+          knowledge: draft.knowledge,
+        }),
+      })
+      const body = await response.json() as { state?: string, id?: string, code?: string, message?: string }
+      if (body.state === 'saved' && typeof body.id === 'string') {
+        setCreatedId(body.id)
+        onCreated?.(body.id)
+      } else {
+        setSubmitError(body.message ?? body.code ?? 'expert-directory-store-unavailable')
+      }
+    } catch {
+      setSubmitError('expert-directory-store-unavailable')
+    } finally {
+      setSubmitting(false)
+    }
+  }
   return <section className="welcome-content partition-page" aria-label="新建专家">
     <header className="partition-header">
       <div>
@@ -146,7 +185,9 @@ export function NewExpertWizardPage({ onBack }: { readonly onBack?: () => void }
         : <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>}
     </header>
     <p className="workspace-note" role="status">
-      可在这里走完七步并预览专家草稿；保存能力尚未开放，因此最后一步的提交按钮保持禁用。内置目录由构建脚本固定为设计目录（design_only，未授权生产使用）。
+      {createdId !== null
+        ? `专家已保存到本地目录：${createdId}。自建专家是目录条目，不授予运行时权限；内置目录仍由构建脚本固定为设计目录（design_only，未授权生产使用）。`
+        : '可在这里走完七步并预览专家草稿；提交会把自建专家写入本地专家目录（/.sage/experts）。内置目录由构建脚本固定为设计目录（design_only，未授权生产使用）。'}
     </p>
     <div className="sg-profile-layout">
       <div className="sg-card">
@@ -184,16 +225,23 @@ export function NewExpertWizardPage({ onBack }: { readonly onBack?: () => void }
         </div>
         <h2>知识范围</h2>
         <p>{draft.knowledge.trim() === '' ? '未填写' : draft.knowledge}</p>
-        <p className="sg-help">以上内容只保存在本页内存中；离开页面即丢弃。</p>
+        <p className="sg-help">提交前草稿只保存在本页内存中；提交后写入本机专家目录（USR- 条目，不授予运行时权限）。</p>
       </aside>
     </div>
     <div className="wizard-actions">
       <button type="button" className="text-button" aria-label="上一步" disabled={index === 0}
         onClick={() => setIndex(value => Math.max(0, value - 1))}>上一步</button>
       {last
-        ? <button type="button" className="text-button" aria-label="创建专家" disabled>创建专家（尚未开放）</button>
+        ? createdId !== null
+          ? <button type="button" className="text-button" aria-label="返回专家目录" onClick={onBack}>返回专家目录</button>
+          : <button type="button" className="text-button" aria-label="创建专家"
+            disabled={submitting || draft.name.trim() === '' || draft.role.trim() === '' || draft.duty.trim() === ''}
+            onClick={() => { void submit() }}>
+            {submitting ? '创建中…' : '创建专家'}
+          </button>
         : <button type="button" className="text-button" aria-label="下一步"
           onClick={() => setIndex(value => Math.min(STEPS.length - 1, value + 1))}>下一步</button>}
     </div>
+    {submitError === null ? null : <p className="workspace-note" role="alert">创建失败：{submitError}</p>}
   </section>
 }

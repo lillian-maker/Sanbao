@@ -1,20 +1,22 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { BillingEstimateSection } from './billing-estimate-section.js'
 import type { DesktopUsage, DesktopUsageTokens } from './client.js'
 import type { Page } from './desktop-home-content.js'
 import { ParameterField } from './parameter-field.js'
 import type { SettingsController, SettingsControllerSnapshot } from './settings-controller.js'
 import { decideUsageAlert, usageAlertSentence } from './usage-alert.js'
 
-/** 用量与账单（帧 63）。
+/** 用量与账单（帧 62/63）。
  *
  *  数据只有一处来源：main 投影的 `usage`（`UsageStatus`）。它有三个诚实答案，本页照实显示：
  *  `read` 给真实数字，`unavailable` 给原因码，`undefined`（尚未读到）给「尚未读取」。
  *  **没有第四个答案「当作 0」**：把缺读数画成 0% 会让人误以为额度充足。
  *
  *  帧 63 的三张汇总卡（本期额度 / 本回合 Token 消耗 / 账单与发票）共用这一条读数。
- *  账单列表、账单详情、加购与发票都没有 provider（`/.sage/*` 里没有对应路由，Host 也没有
- *  账单端点），因此「本期消耗明细」只画表头骨架并写明缺什么、缺在哪一层，不填任何金额行。
- *  帧 65 的「跳转官网加购」是外部链接动作，不依赖读数，标为未接通而不是假造一个额度包。 */
+ *  本地估算记录走 `/.sage/billing`（Q-L1 本地推算），由 BillingEstimateSection 自取数：
+ *  只显示真实生成的 BILL- 估算快照与价目表，不填任何厂商账单金额。
+ *  第三方账单、发票与官网加购没有 provider 且按 Q-L2 决策不接入外部支付页——
+ *  「账单与发票」卡与「本期消耗明细」只写明缺什么，不显示占位金额或外链。 */
 
 /**
  * ADR-0446: the alert thresholds, edited with the Blender-style field (ADR-0444).
@@ -177,10 +179,11 @@ export function UsageBillingPage({ usage, tokens, navigate, settings }: { readon
       <section className="usage-card" aria-label="账单与发票">
         <h2>账单与发票</h2>
         <p className="workspace-note" role="status">
-          账单列表、账单详情与发票申请尚未接通：本机没有账单服务端点，不显示任何占位金额。
+          第三方账单、发票申请与官网加购未接入：本版本不跳转外部支付页，也不显示任何占位金额；本机估算记录见下方「本地用量估算」。
         </p>
       </section>
     </div>
+    <BillingEstimateSection />
     <section className="usage-card" aria-label="本期消耗明细">
       <h2>本期消耗明细</h2>
       <table>
@@ -194,7 +197,7 @@ export function UsageBillingPage({ usage, tokens, navigate, settings }: { readon
         </thead>
         <tbody>
           <tr>
-            <td colSpan={4}>消耗明细尚未接通：本机没有账单服务端点，不显示任何金额。</td>
+            <td colSpan={4}>按任务的消耗明细暂无数据源：本机台账只按事件类型汇总（见上方「本地用量估算」的账期明细），不按任务拆分，不显示任何金额。</td>
           </tr>
         </tbody>
       </table>

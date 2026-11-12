@@ -1,8 +1,15 @@
-import type { CollaborationWriteRequest, KnowledgeBaseCreateRequest } from '../appservice/contracts.js'
+import type { CollaborationWriteRequest, ExpertDirectoryWriteRequest, GraphWriteRequest, BillingWriteRequest, InboxChannelWriteRequest, KnowledgeBaseCreateRequest, MemoryWriteRequest, ReviewWriteRequest } from '../appservice/contracts.js'
+import { EXPERT_REGISTRY } from '../product/expert-registry.generated.js'
 import { addDiscussion, addIssue, addProject, addWorkItem, moveDiscussion, moveIssue, moveProject } from '../persistence/collaboration-store.js'
 import type { SagePaths } from '../profile/paths.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../product/app/commerce-runtime-contracts.js'
 import { readExtensionsUserLayer, writeExtensionsCategoryLayer } from './extensions.js'
+import { readExpertDirectory, mutateExpertDirectory } from './expert-directory-store.js'
+import { mutateMemoryStore, readMemoryStore } from './memory-store.js'
+import { mutateReviewStore, readReviewStore } from './review-store.js'
+import { mutateGraphStore, readKnowledgeGraphProjection } from './graph-store.js'
+import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
+import { mutateBillingStore, readBillingStore } from './billing-store.js'
 import { appendKnowledgeEntry, createKnowledgeBase } from './knowledge-store.js'
 
 export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
@@ -111,7 +118,107 @@ export function createKnowledgeAndCollaborationWiring(paths: SagePaths) {
     },
   }
 
-  return { knowledgeWiring, collaborationWiring }
+  /** Figma expert directory (S027/S030/S032): custom experts + user teams. Same device-local
+   *  family as the collaboration write — the store needs the data root, which only main holds.
+   *  Built-in membership is checked against the generated registry (the only built-in source);
+   *  a store `unavailable` collapses to the port's own absent-verdict so the kernel answers its
+   *  named denial instead of a fabricated body. */
+  const expertDirectoryWiring = {
+    expertDirectoryRead: () => {
+      const directory = readExpertDirectory(paths.root)
+      if (directory.state !== 'read') return undefined
+      return { experts: directory.experts, teams: directory.teams, capturedAt: new Date().toISOString() }
+    },
+    expertDirectoryWrite: (request: ExpertDirectoryWriteRequest) => {
+      const outcome = mutateExpertDirectory(
+        paths.root,
+        request,
+        (ref) => EXPERT_REGISTRY.experts.some((expert) => expert.id === ref),
+      )
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
+  }
+
+  /** Figma memory domain (S070): personal memory items + auto-memory settings. Same
+   *  device-local family as the expert directory — the store needs the data root, which
+   *  only main holds. A store `unavailable` collapses to the port's own absent-verdict so
+   *  the kernel answers its named denial instead of a fabricated body. */
+  const memoryWiring = {
+    memoryStoreRead: () => {
+      const store = readMemoryStore(paths.root)
+      if (store.state !== 'read') return undefined
+      return { items: store.items, settings: store.settings, capturedAt: new Date().toISOString() }
+    },
+    memoryStoreWrite: (request: MemoryWriteRequest) => {
+      const outcome = mutateMemoryStore(paths.root, request)
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
+  }
+
+  /** Figma review domain (S023): review reports + findings. Same device-local family —
+   *  the store needs the data root, which only main holds. A store `unavailable`
+   *  collapses to the port's own absent-verdict so the kernel answers its named denial
+   *  instead of a fabricated body. */
+  const reviewWiring = {
+    reviewStoreRead: () => {
+      const store = readReviewStore(paths.root)
+      if (store.state !== 'read') return undefined
+      return { reports: store.reports, findings: store.findings, capturedAt: store.capturedAt }
+    },
+    reviewStoreWrite: (request: ReviewWriteRequest) => {
+      const outcome = mutateReviewStore(paths.root, request)
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
+    reviews: () => {
+      const store = readReviewStore(paths.root)
+      return store.state === 'read'
+        ? { state: 'read' as const, capturedAt: store.capturedAt, reports: store.reports, findings: store.findings }
+        : { state: 'unavailable' as const, code: 'review-store-unavailable', reports: [], findings: [] }
+    },
+  }
+
+  /** Figma knowledge-graph domain (S042, DB-9): the merged projection reads business
+   *  stores plus expert nodes and computed collaboration edges; writes go to the
+   *  business stores only. Same device-local family — a corrupt store answers
+   *  `unavailable` rather than a half-populated graph. */
+  const graphWiring = {
+    knowledgeGraphRead: () => readKnowledgeGraphProjection(paths.root),
+    knowledgeGraphWrite: (request: GraphWriteRequest) => {
+      const outcome = mutateGraphStore(paths.root, request)
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
+  }
+
+  /** Figma inbox-channel domain (S051/S052): channel configuration and wake policy.
+   *  Same device-local family — credential VALUES stay in the instance-credential
+   *  store; this file carries only the credentialsRef name. */
+  const inboxWiring = {
+    inboxChannelsStoreRead: () => {
+      const store = readInboxChannels(paths.root)
+      if (store.state !== 'read') return undefined
+      return { channels: store.channels, capturedAt: store.capturedAt }
+    },
+    inboxChannelsStoreWrite: (request: InboxChannelWriteRequest) => {
+      const outcome = mutateInboxChannels(paths.root, request)
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
+  }
+
+  /** Figma billing domain (S064/S066): local-estimate records + editable price book.
+   *  Aggregation reads the device-local usage ledgers (flow runs, review reports,
+   *  outcome evaluations, playbook runs) — an estimate, never vendor billing. */
+  const billingWiring = {
+    billingStoreRead: () => {
+      const store = readBillingStore(paths.root)
+      return store.state === 'read' ? store : undefined
+    },
+    billingStoreWrite: (request: BillingWriteRequest) => {
+      const outcome = mutateBillingStore(paths.root, request)
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
+  }
+
+  return { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring }
 }
 
 export function buildLocalSkillsRoster(paths: SagePaths) {

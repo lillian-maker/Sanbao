@@ -92,6 +92,6 @@ describe('the Sage style matrix', () => {
     expect(SAGE_STYLE_OVERLAYS['fashion-editorial']).toMatchObject({ canvas: '#fcfbf9', sidebar: '#f6f3ee', brand: '#d5273c' })
     expect(SAGE_STYLE_OVERLAYS['comfortable-legible']).toMatchObject({ canvas: '#ffffff', sidebar: '#f9f8f5', brand: '#07717e' })
     expect(SAGE_STYLE_OVERLAYS['minimal-focus']).toMatchObject({ canvas: '#ffffff', sidebar: '#fbfbfb', accent: '#ff7227' })
-    expect(SAGE_STYLE_OVERLAYS.dark).toMatchObject({ canvas: '#121c25', sidebar: '#1a2430', brand: '#4878a8' })
+    expect(SAGE_STYLE_OVERLAYS.dark).toMatchObject({ canvas: '#0f151c', sidebar: '#141b24', brand: '#4a76ad' })
   })
 })

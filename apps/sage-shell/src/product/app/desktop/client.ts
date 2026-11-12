@@ -1,8 +1,10 @@
 export * from './client-readout-parsers.js'
 export * from './lifecycle-actions.js'
+export * from './client-bootstrap.js'
+export * from './client-drafts-parser.js'
 import { parseAcceptance, parseAutomation, parseNotifications, type DesktopAcceptance, type DesktopAutomation, type DesktopNotifications } from './lifecycle-actions.js'
-import { parseArtifacts, parseMatterAdmin, parseMatterList, parseMonitor, parsePlaybooks, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
-import { SAGE_BOOTSTRAP_PATH, SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../contracts.js'
+import { parseArtifacts, parseMatterAdmin, parseMatterList, parseMonitor, parseOnboarding, parsePlaybooks, parseReviews, parseUsage, parseUsageTokens, parseReadoutCollaboration, parseReadoutDiagnostics, parseReadoutKnowledge, parseSettingsLeaves, type DesktopReadoutCollaboration, type DesktopReadoutDiagnostics, type DesktopReadoutKnowledge } from './client-readout-parsers.js'
+import { SAGE_REQUEST_TIMEOUT_MS, SAGE_STATE_PATH, type SageViewState } from '../../contracts.js'
 import { parseDesktopSession, type DesktopSession } from './session.js'
 import { parseEditDraftSlot, type DesktopEditDraftSlot } from './edit-drafts.js'
 import { parseDesktopAttachmentStatus, type DesktopAttachmentStatus } from './attachments.js'
@@ -33,6 +35,10 @@ export type DesktopRead =
       readonly settingsLeaves?: readonly DesktopSettingsLeaf[]
       /** ADR-0316 (R16 shell batch): the matter roster and the O04 administration reads. */
       readonly matterList?: DesktopMatterList
+      /** Figma review domain (S023): the active matter's review reports + findings. */
+      readonly reviews?: DesktopReviews
+      /** S002: the first-run guide gate fact; absent means the composition did not provide it. */
+      readonly onboarding?: DesktopOnboarding
       /** ADR-0438 / B2: the plan quota read; main answers `unavailable` with a reason when unwired. */
       readonly usage?: DesktopUsage
       /** ADR-0439: tokens this device's turns consumed, from `contextPressure`. */
@@ -219,6 +225,14 @@ export interface DesktopMatterListItem {
   readonly acceptanceCandidateCount: number
   readonly lifecycle: 'active' | 'archived'
   readonly updatedAt: string
+  /** S047–S053 (DB-7): channel-origin facts for the 收件 filters; absent on payloads
+   *  written before the field existed and on matters that never came through a channel. */
+  readonly inbox?: {
+    readonly source: { readonly channelType: 'feishu' | 'wecom', readonly channelId: string, readonly senderName: string }
+    readonly assignee: string | null
+    readonly delegate: string | null
+    readonly handoverNote: string | null
+  }
 }
 /** ADR-0438 / B2: mirror of `UsageStatus`. `unavailable` carries why; there is no zero default. */
 export type DesktopPlaybooks =
@@ -255,6 +269,37 @@ export interface DesktopMatterList {
   readonly items: readonly DesktopMatterListItem[]
   readonly counts: { readonly action: number, readonly inProgress: number, readonly acceptance: number }
 }
+/** Figma review domain (S023): reports + findings riding the state poll. */
+export interface DesktopReviewReport {
+  readonly reportId: string
+  readonly matterId: string
+  readonly artifactId: string | null
+  readonly verdict: string
+  readonly expertIds: readonly string[]
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+export interface DesktopReviewFinding {
+  readonly findingId: string
+  readonly reportId: string
+  readonly category: string
+  readonly severity: 'high' | 'medium' | 'low'
+  readonly quote: string
+  readonly suggestion: string
+  readonly basis: string | null
+  readonly status: 'pending' | 'applied' | 'dismissed'
+  readonly appliedAt: string | null
+  readonly dismissedAt: string | null
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+export type DesktopReviews =
+  | { readonly state: 'read'; readonly capturedAt: string; readonly reports: readonly DesktopReviewReport[]; readonly findings: readonly DesktopReviewFinding[] }
+  | { readonly state: 'unavailable'; readonly code: string | null }
+/** S002: the gate fact only — completed flag or named unavailable. */
+export type DesktopOnboarding =
+  | { readonly state: 'read'; readonly completed: boolean }
+  | { readonly state: 'unavailable'; readonly code: string | null }
 /** ADR-0316 (R16): the O04 administration reads (archive entries, trail, rename/batch read-backs). */
 export interface DesktopMatterAdmin {
   readonly state: 'read' | 'unavailable'
@@ -534,6 +579,8 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     return { kind: 'unavailable' }
   }
   const matterList = parseMatterList(input.matterList)
+  const reviews = parseReviews(input.reviews)
+  const onboarding = parseOnboarding(input.onboarding)
   const usage = parseUsage(input.usage)
   const usageTokens = parseUsageTokens(input.usageTokens)
   const acceptance = parseAcceptance(input.acceptance)
@@ -570,6 +617,8 @@ export function classifyDesktopState(input: unknown): DesktopRead {
     ...(readoutDiagnostics === null ? {} : { readoutDiagnostics }),
     ...(settingsLeaves === null ? {} : { settingsLeaves }),
     ...(matterList === null ? {} : { matterList }),
+    ...(reviews === null ? {} : { reviews }),
+    ...(onboarding === null ? {} : { onboarding }),
     ...(usage === null ? {} : { usage }),
     ...(usageTokens === null ? {} : { usageTokens }),
     ...(acceptance === null ? {} : { acceptance }),
@@ -595,65 +644,5 @@ export async function readDesktopState(): Promise<DesktopRead> {
     return classifyDesktopState(await response.json())
   } catch {
     return { kind: 'unavailable' }
-  }
-}
-
-/** T02 local-system bootstrap: the device facts the account entry may show. The parser is
- *  closed at every level — an unrecognized key or value fails to unavailable instead of being
- *  displayed unclassified. */
-export type DesktopBootstrapRead =
-  | {
-      readonly kind: 'read'
-      readonly state: {
-        readonly runtime: 'ready' | 'unavailable' | 'recovering'
-        readonly auth: 'signed-in' | 'signed-out' | 'pending'
-        readonly theme: 'light' | 'dark' | 'system'
-        readonly density: 'comfortable' | 'compact'
-        /** A3: a failed auto-refresh the account surface must explain before re-login. */
-        readonly identityFailure: 'identity-refresh-unavailable' | 'identity-refresh-rejected' | null
-      }
-    }
-  | { readonly kind: 'unavailable'; readonly code: string | null }
-
-function exactKeys(value: Record<string, unknown>, expected: readonly string[]): boolean {
-  const keys = Object.keys(value).sort()
-  return keys.length === expected.length && keys.every((key, index) => key === expected[index])
-}
-
-export function classifyBootstrapState(input: unknown): DesktopBootstrapRead {
-  if (!isRecord(input)) return { kind: 'unavailable', code: null }
-  if (typeof input.code === 'string') return { kind: 'unavailable', code: input.code }
-  if (!exactKeys(input, ['auth', 'display', 'identityFailure', 'runtime'])) return { kind: 'unavailable', code: null }
-  const { runtime, auth, display } = input
-  if (!isRecord(runtime) || !exactKeys(runtime, ['status'])) return { kind: 'unavailable', code: null }
-  if (!isRecord(auth) || !exactKeys(auth, ['status'])) return { kind: 'unavailable', code: null }
-  if (!isRecord(display) || !exactKeys(display, ['density', 'theme'])) return { kind: 'unavailable', code: null }
-  if (runtime.status !== 'ready' && runtime.status !== 'unavailable' && runtime.status !== 'recovering') return { kind: 'unavailable', code: null }
-  if (auth.status !== 'signed-in' && auth.status !== 'signed-out' && auth.status !== 'pending') return { kind: 'unavailable', code: null }
-  if (display.theme !== 'light' && display.theme !== 'dark' && display.theme !== 'system') return { kind: 'unavailable', code: null }
-  if (display.density !== 'comfortable' && display.density !== 'compact') return { kind: 'unavailable', code: null }
-  if (input.identityFailure !== null
-    && input.identityFailure !== 'identity-refresh-unavailable'
-    && input.identityFailure !== 'identity-refresh-rejected') return { kind: 'unavailable', code: null }
-  return {
-    kind: 'read',
-    state: {
-      runtime: runtime.status, auth: auth.status, theme: display.theme, density: display.density,
-      identityFailure: input.identityFailure,
-    },
-  }
-}
-
-export async function readDesktopBootstrapState(): Promise<DesktopBootstrapRead> {
-  try {
-    const response = await fetch(SAGE_BOOTSTRAP_PATH, {
-      method: 'GET',
-      cache: 'no-store',
-      signal: AbortSignal.timeout(SAGE_REQUEST_TIMEOUT_MS),
-    })
-    if (!response.ok) return { kind: 'unavailable', code: null }
-    return classifyBootstrapState(await response.json())
-  } catch {
-    return { kind: 'unavailable', code: null }
   }
 }

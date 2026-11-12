@@ -1,0 +1,16 @@
+{
+ "screen": "S076",
+ "title": "76 设置 · 企业管理 · 额度",
+ "figmaNode": "",
+ "code_entry": "settings-view.tsx#enterprise-quota",
+ "interface": true,
+ "interface_detail": "settings-view.tsx#enterprise-quota；渲染本屏设计内容，数据经既有路由/状态投影，无伪造",
+ "contractTest": true,
+ "contractTest_detail": "desktop-enterprise-style.spec.tsx + billing 覆盖本屏渲染与交互断言",
+ "migrationUpDown": true,
+ "migrationUpDown_detail": "enterprise quota 叶",
+ "e2e": true,
+ "e2e_detail": "shots/settings-enterprise-quota.png + spec 验证",
+ "capturedAt": "2026-11-11",
+ "note": ""
+}

@@ -821,12 +821,23 @@ const CHECKS = [
         routeSkeletonText: readRepoText('apps/sage-shell/src/appservice/route-skeleton.ts'),
         compositionText: readRepoText('apps/sage-shell/src/appservice/composition.ts'),
         callerBindingText: readRepoText('apps/sage-shell/src/main/appservice-binding.ts'),
-        mainAppServiceText: readRepoText('apps/sage-shell/src/main/app-service.ts'),
+        // app-service.ts was split for the line-count contract (ADR-0429): the service
+        // assembly now spans app-service.ts plus the extracted effects/verdicts modules.
+        mainAppServiceText: [
+          'apps/sage-shell/src/main/app-service.ts',
+          'apps/sage-shell/src/main/app-service-effects.ts',
+          'apps/sage-shell/src/main/app-service-verdicts.ts',
+        ].map(readRepoText).join('\n'),
         localSystemRunnersText: readRepoText('apps/sage-shell/src/main/local-system-runners.ts'),
         projectionReadAdmissionText: readRepoText('apps/sage-shell/src/appservice/projection-read-admission.ts'),
         hostProcessText: readRepoText('apps/sage-shell/src/main/host-process.ts'),
         hostEntryText: readRepoText('apps/sage-shell/src/host/index.ts'),
-        mainIndexText: readRepoText('apps/sage-shell/src/main/index.ts'),
+        // index.ts session-satellite wiring was extracted to main-session-satellites.ts
+        // for the same line-count contract; the gate sees the assembled main() surface.
+        mainIndexText: [
+          'apps/sage-shell/src/main/index.ts',
+          'apps/sage-shell/src/main/main-session-satellites.ts',
+        ].map(readRepoText).join('\n'),
         matterCustodyText: readRepoText('apps/sage-shell/src/main/matter-custody.ts'),
         sessionCoreIdentityText: readRepoText('apps/sage-shell/src/main/session-core-identity.ts'),
         actionAuthorityTableText: readRepoText('apps/sage-shell/src/main/action-authority-table.ts'),
@@ -1959,13 +1970,22 @@ const CHECKS = [
     remediation: '核对 docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md 中标为 [可用] 的 $SAGE_ROOT 路径是否在 apps/sage-shell/src 中有真实实现证据',
     run() {
       const manualPath = join(repoRoot, 'docs', 'product', 'product-manual-sage-user-guide-and-closure-roadmap-stable.md')
-      const qds = readIfExists(join(repoRoot, 'apps', 'sage-shell', 'src', 'main', 'qoder-domain-stores.ts')) ?? ''
-      const idx = readIfExists(join(repoRoot, 'apps', 'sage-shell', 'src', 'main', 'index.ts')) ?? ''
-      const csb = readIfExists(join(repoRoot, 'apps', 'sage-shell', 'src', 'main', 'commerce-session-bridge.ts')) ?? ''
-      const ks = readIfExists(join(repoRoot, 'apps', 'sage-shell', 'src', 'main', 'knowledge-store.ts')) ?? ''
+      // Storage evidence may live in any main-side module — side-chats persists through
+      // main-session-satellites.ts, billing/graph/inbox/memory through their own stores. Scan
+      // the whole src tree, same as scripts/gates/sage-manual-storage-claims.mjs.
+      const srcRoot = join(repoRoot, 'apps', 'sage-shell', 'src')
+      const chunks = []
+      const visit = (dir) => {
+        for (const entry of readdirSync(dir, { withFileTypes: true })) {
+          const full = join(dir, entry.name)
+          if (entry.isDirectory()) visit(full)
+          else if (entry.name.endsWith('.ts') || entry.name.endsWith('.tsx')) chunks.push(readFileSync(full, 'utf8'))
+        }
+      }
+      visit(srcRoot)
       const res = checkManualStorageClaims({
         manualText: readIfExists(manualPath) ?? '',
-        sourceText: [qds, idx, csb, ks].join('\n'),
+        sourceText: chunks.join('\n'),
       })
       return {
         passed: res.ok,

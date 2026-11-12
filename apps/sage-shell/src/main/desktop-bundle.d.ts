@@ -6,3 +6,4 @@
  */
 export declare const SAGE_DESKTOP_BUNDLE: string
 export declare const SAGE_EXPERT_AVATARS: Readonly<Record<string, string>>
+export declare const SAGE_FONT_FILES: Readonly<Record<string, string>>

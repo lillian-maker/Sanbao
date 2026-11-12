@@ -68,14 +68,17 @@ describe('enterprise panes (frames 75-78)', () => {
 })
 
 describe('style matrix note (frames 80-81)', () => {
-  it('explains the parameter model instead of offering four unrenderable presets', async () => {
+  it('maps the Figma matrix onto the shipped style preference instead of claiming it is absent', async () => {
     const container = mount()
     await click(button(container, '设置项 外观与显示'))
     const note = container.querySelector('[aria-label="风格矩阵说明"]')
     expect(note).not.toBeNull()
-    expect(note?.textContent).toContain('设计参考，尚未接入')
-    expect(note?.textContent).toContain('参数组合表达外观')
-    // No preset selector was added: the parameter selects stay the only controls.
+    // ADR-0440 landed the named styles; the note must not contradict the live style select.
+    expect(note?.textContent).toContain('已通过「风格」偏好落地')
+    expect(note?.textContent).toContain('参数组合继续独立可调')
+    expect(note?.textContent).not.toContain('尚未接入')
+    expect(note?.textContent).not.toContain('本轮不实现')
+    // No preset selector was added inside the note: it stays a read-only explanation.
     expect(note?.querySelectorAll('select, button')).toHaveLength(0)
   })
 })

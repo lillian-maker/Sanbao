@@ -16,7 +16,7 @@
  * the stores, so a fact change moves the item — no UI cache pins it (US-093). With the local record
  * gate unreadable the whole list is `unavailable` (US-096), never a fixture stand-in.
  */
-import type { MatterListItem, MatterListState, MatterListTrigger, MatterListPartition, WorkspaceListStatus } from '../appservice/contracts.js'
+import type { MatterInboxLink, MatterListItem, MatterListState, MatterListTrigger, MatterListPartition, WorkspaceListStatus } from '../appservice/contracts.js'
 
 /** One converted draft's facts (or a draft still forming its matter). */
 export interface MatterListDraftFact {
@@ -44,6 +44,10 @@ export interface MatterListDeps {
    *  still lists; it just carries no workspace. This is a read of two real projections, never a
    *  path-derived guess. */
   readonly workspaceOf?: (matterRef: string) => { readonly workspaceRef: string, readonly title: string | null } | null
+  /** S047–S053 (DB-7): the inbox link for this matter — the newest channel message bound to
+   *  it, projected as source/assignee/delegate facts. Absent or null keeps `inbox` off the
+   *  item: a matter that never came through a channel honestly has no channel origin. */
+  readonly inboxOf?: (matterRef: string) => MatterInboxLink | null
 }
 
 export interface MatterList {
@@ -109,6 +113,7 @@ export function createMatterList(deps: MatterListDeps): MatterList {
         const candidates = fact.matterRef === null ? 0 : deps.acceptanceCandidateCount(fact.matterRef)
         const triggers = triggersOf(merged, pending)
         const workspace = fact.matterRef === null ? null : deps.workspaceOf?.(fact.matterRef) ?? null
+        const inbox = fact.matterRef === null ? null : deps.inboxOf?.(fact.matterRef) ?? null
         items.push({
           itemId: fact.matterRef ?? `draft:${fact.draftId}`,
           matterRef: fact.matterRef,
@@ -120,6 +125,7 @@ export function createMatterList(deps: MatterListDeps): MatterList {
           acceptanceCandidateCount: candidates,
           lifecycle: deps.archivedOf !== undefined && fact.matterRef !== null && deps.archivedOf(fact.matterRef) ? 'archived' : 'active',
           updatedAt: fact.updatedAt,
+          ...(inbox === null ? {} : { inbox }),
         })
       }
       // Recent first inside every partition; the partitions themselves are counted, not merged.

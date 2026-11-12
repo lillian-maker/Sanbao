@@ -1,5 +1,5 @@
 import { SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
-import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopRunMonitor, DesktopPlaybooks, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
+import type { DesktopArtifactCard, DesktopArtifactPreview, DesktopArtifacts, DesktopMatterAdmin, DesktopMatterList, DesktopMatterListItem, DesktopMatterTrigger, DesktopOnboarding, DesktopReviewFinding, DesktopReviewReport, DesktopReviews, DesktopRunMonitor, DesktopPlaybooks, DesktopSettingsLeaf, DesktopUsage, DesktopUsageTokens } from './client.js'
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -405,6 +405,7 @@ export function parseArtifacts(input: unknown): DesktopArtifacts | null {
 
 /** ADR-0316 (R16): closed-world parsers — each validates the contract shape field by field and
  *  a malformed slot is omitted, never displayed half-read (the parseSettingsLeaves discipline). */
+
 function quotaOf(input: unknown): { readonly remaining: number, readonly total: number } | null {
   if (!isRecord(input)) return null
   const { remaining, total } = input
@@ -513,11 +514,29 @@ export function parseMatterList(input: unknown): DesktopMatterList | null {
     const workspaceTitle = item.workspaceTitle === undefined ? null : item.workspaceTitle
     if (workspaceRef !== null && (typeof workspaceRef !== 'string' || workspaceRef === '')) return null
     if (workspaceTitle !== null && typeof workspaceTitle !== 'string') return null
+    // S047–S053 (DB-7): absent on older payloads; a present inbox link must parse whole —
+    // a half-read link would let the filters claim a channel origin that was never verified.
+    let inbox: DesktopMatterListItem['inbox']
+    if (item.inbox !== undefined) {
+      if (!isRecord(item.inbox)) return null
+      const source = item.inbox.source
+      if (!isRecord(source)
+        || (source.channelType !== 'feishu' && source.channelType !== 'wecom')
+        || typeof source.channelId !== 'string' || source.channelId === ''
+        || typeof source.senderName !== 'string' || source.senderName === '') return null
+      const nullable = (value: unknown): value is string | null => value === null || typeof value === 'string'
+      if (!nullable(item.inbox.assignee) || !nullable(item.inbox.delegate) || !nullable(item.inbox.handoverNote)) return null
+      inbox = {
+        source: { channelType: source.channelType, channelId: source.channelId, senderName: source.senderName },
+        assignee: item.inbox.assignee, delegate: item.inbox.delegate, handoverNote: item.inbox.handoverNote,
+      }
+    }
     items.push({
       itemId: item.itemId, matterRef: item.matterRef, title: item.title,
       workspaceRef, workspaceTitle,
       partition: item.partition,
       triggers, acceptanceCandidateCount: item.acceptanceCandidateCount, lifecycle: item.lifecycle, updatedAt: item.updatedAt,
+      ...(inbox === undefined ? {} : { inbox }),
     })
   }
   return {
@@ -568,3 +587,73 @@ export function parseMatterAdmin(input: unknown): DesktopMatterAdmin | null {
   return { state: input.state, entries, trail, rename, batch }
 }
 
+const REVIEW_SEVERITIES = new Set(['high', 'medium', 'low'])
+const REVIEW_STATUSES = new Set(['pending', 'applied', 'dismissed'])
+
+function parseReviewReport(input: unknown): DesktopReviewReport | null {
+  if (!isRecord(input) || typeof input.reportId !== 'string' || input.reportId === ''
+    || typeof input.matterId !== 'string' || input.matterId === ''
+    || (input.artifactId !== null && typeof input.artifactId !== 'string')
+    || typeof input.verdict !== 'string'
+    || !Array.isArray(input.expertIds) || !input.expertIds.every((id) => typeof id === 'string')
+    || typeof input.createdAt !== 'string' || typeof input.updatedAt !== 'string') return null
+  return {
+    reportId: input.reportId, matterId: input.matterId,
+    artifactId: input.artifactId as string | null, verdict: input.verdict,
+    expertIds: input.expertIds as readonly string[],
+    createdAt: input.createdAt, updatedAt: input.updatedAt,
+  }
+}
+
+function parseReviewFinding(input: unknown): DesktopReviewFinding | null {
+  if (!isRecord(input) || typeof input.findingId !== 'string' || input.findingId === ''
+    || typeof input.reportId !== 'string' || input.reportId === ''
+    || typeof input.category !== 'string' || typeof input.quote !== 'string'
+    || typeof input.suggestion !== 'string'
+    || (input.basis !== null && typeof input.basis !== 'string')
+    || typeof input.severity !== 'string' || !REVIEW_SEVERITIES.has(input.severity)
+    || typeof input.status !== 'string' || !REVIEW_STATUSES.has(input.status)
+    || (input.appliedAt !== null && typeof input.appliedAt !== 'string')
+    || (input.dismissedAt !== null && typeof input.dismissedAt !== 'string')
+    || typeof input.createdAt !== 'string' || typeof input.updatedAt !== 'string') return null
+  return {
+    findingId: input.findingId, reportId: input.reportId, category: input.category,
+    severity: input.severity as DesktopReviewFinding['severity'],
+    quote: input.quote, suggestion: input.suggestion,
+    basis: input.basis as string | null,
+    status: input.status as DesktopReviewFinding['status'],
+    appliedAt: input.appliedAt as string | null, dismissedAt: input.dismissedAt as string | null,
+    createdAt: input.createdAt, updatedAt: input.updatedAt,
+  }
+}
+
+export function parseOnboarding(input: unknown): DesktopOnboarding | null {
+  if (!isRecord(input)) return null
+  if (input.state === 'unavailable') {
+    return { state: 'unavailable', code: typeof input.code === 'string' ? input.code : null }
+  }
+  if (input.state !== 'read' || typeof input.completed !== 'boolean') return null
+  return { state: 'read', completed: input.completed }
+}
+
+export function parseReviews(input: unknown): DesktopReviews | null {
+  if (!isRecord(input)) return null
+  if (input.state === 'unavailable') {
+    return { state: 'unavailable', code: typeof input.code === 'string' ? input.code : null }
+  }
+  if (input.state !== 'read' || typeof input.capturedAt !== 'string'
+    || !Array.isArray(input.reports) || !Array.isArray(input.findings)) return null
+  const reports: DesktopReviewReport[] = []
+  for (const report of input.reports) {
+    const parsed = parseReviewReport(report)
+    if (parsed === null) return null
+    reports.push(parsed)
+  }
+  const findings: DesktopReviewFinding[] = []
+  for (const finding of input.findings) {
+    const parsed = parseReviewFinding(finding)
+    if (parsed === null) return null
+    findings.push(parsed)
+  }
+  return { state: 'read', capturedAt: input.capturedAt, reports, findings }
+}

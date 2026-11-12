@@ -22,7 +22,7 @@ import { createSessionEdits } from '../src/main/session-edits.js'
 import { createWorkspaceMutations } from '../src/main/workspace-mutations.js'
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger, readQoderDomainStoreCounts, readZeroContentAuditLog, resolveEffectiveContext } from '../src/main/commerce-session-bridge.js'
 import { createToolResults } from '../src/main/tool-results.js'
-import { EXPERT_REGISTRY } from '../src/product/app/desktop/expert-registry.generated.js'
+import { EXPERT_REGISTRY } from '../src/product/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from '../src/product/app/desktop/expert-skill-bundles.js'
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../src/product/app/desktop/overseas-commerce-engine.js'
@@ -93,7 +93,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     expect(auditRows[0]?.matterRef).toBe('matter-wave114')
 
     const repoRoot = join(desktopDir, '../../../../../..')
-    const mainIdxSrc = (readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts'), 'utf8'))
+    const mainIdxSrc = (readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-session-satellites.ts'), 'utf8'))
     const deferMatches = mainIdxSrc.match(/deferPersist:\s*true/gu) ?? []
     expect(deferMatches.length).toBe(4)
   })
@@ -115,7 +115,7 @@ describe('AST paper-tiger census and four-stage closure guard (ADR-0429 D21)', (
     const { checkManualStorageClaims } = await import('../../../scripts/gates/sage-manual-storage-claims.mjs')
     const manualText = readFileSync(join(repoRoot, 'docs/product/product-manual-sage-user-guide-and-closure-roadmap-stable.md'), 'utf8')
     const qdsSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/qoder-domain-stores.ts'), 'utf8')
-    const mainIdxSrc = (readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts'), 'utf8'))
+    const mainIdxSrc = (readFileSync(join(repoRoot, 'apps/sage-shell/src/main/index.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-collaboration-knowledge-wiring.ts'), 'utf8') + '\n' + readFileSync(join(repoRoot, 'apps/sage-shell/src/main/main-session-satellites.ts'), 'utf8'))
     const csbSrc = readFileSync(join(repoRoot, 'apps/sage-shell/src/main/commerce-session-bridge.ts'), 'utf8')
     const verdict = checkManualStorageClaims({ manualText, sourceText: [qdsSrc, mainIdxSrc, csbSrc].join('\n') })
     expect(verdict.ok, verdict.violations.join('; ')).toBe(true)

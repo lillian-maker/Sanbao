@@ -344,7 +344,7 @@ export function validateExpertRegistry(registry, options = {}) {
   }
 
   // 5. Verify display_* never leaks into persona or generated renderer record
-  const generatedPath = options.projectionPath ?? join(repoRoot, 'apps/sage-shell/src/product/app/desktop/expert-registry.generated.ts')
+  const generatedPath = options.projectionPath ?? join(repoRoot, 'apps/sage-shell/src/product/expert-registry.generated.ts')
   if (existsSync(generatedPath)) {
     const genText = readFileSync(generatedPath, 'utf8')
     if (/display_(mission|personality|alias|title)/.test(genText)) {

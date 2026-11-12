@@ -256,7 +256,7 @@ describe('desktop session reads source projections instead of prototype observat
       const expectedColor = getComputedStyle(probe).borderLeftColor
       probe.remove()
       expect(cs.borderLeftColor).toBe(expectedColor)
-      expect(getComputedStyle(document.documentElement).getPropertyValue('--sage-warning').trim()).toBe(theme === 'dark' ? '#dfc28c' : '#935011')
+      expect(getComputedStyle(document.documentElement).getPropertyValue('--sage-warning').trim()).toBe('#9a5b13')
     }
   })
 

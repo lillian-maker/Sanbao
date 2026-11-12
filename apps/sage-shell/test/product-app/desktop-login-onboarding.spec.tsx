@@ -1,0 +1,332 @@
+/** @vitest-environment jsdom */
+import { act, createElement } from 'react'
+import { createRoot } from 'react-dom/client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { LoginPage } from '../../src/product/app/desktop/login-page.js'
+import { OnboardingPage } from '../../src/product/app/desktop/onboarding-page.js'
+import { DesktopPage } from '../../src/product/app/desktop/page.js'
+import {
+  GENERAL_SETTINGS_DEFAULTS,
+  ONBOARDING_DEFAULTS,
+  SHORTCUT_SETTINGS_DEFAULTS,
+  USAGE_THRESHOLD_DEFAULTS,
+  type OnboardingSettingsValues,
+} from '../../src/appservice/contracts.js'
+import {
+  classifyDesktopState,
+  type DesktopBootstrapRead,
+  type DesktopOnboarding,
+  type DesktopRead,
+} from '../../src/product/app/desktop/client.js'
+import type { DevicePreferencesController } from '../../src/product/app/desktop/device-preferences.js'
+import type {
+  SettingsController,
+  SettingsRead,
+  SettingsVoiceState,
+} from '../../src/product/app/desktop/settings-controller.js'
+import { desktopSessionPayload } from '../support/desktop-session-fixture.js'
+
+/** S001 登录 + S002 首次引导 + 侧栏「检查更新」。These specs pin the lifecycle surfaces the
+ *  locked Figma frames added: the signed-out front door, the three-step first-run guide riding
+ *  the settings family, and the honest update affordance — none of which may fabricate state. */
+
+const cleanups: Array<() => void> = []
+
+const unavailableBootstrap = async (): Promise<DesktopBootstrapRead> => ({ kind: 'unavailable', code: null })
+const signedOutBootstrap = async (): Promise<DesktopBootstrapRead> => ({
+  kind: 'read',
+  state: { runtime: 'ready', auth: 'signed-out', theme: 'system', density: 'comfortable' },
+})
+const unavailablePreferences = { kind: 'unavailable' as const, code: null }
+const inertPreferencesController: DevicePreferencesController = {
+  snapshot: () => ({ read: unavailablePreferences, saving: false, lastSave: 'idle' }),
+  subscribe: () => () => undefined,
+  refresh: async () => unavailablePreferences,
+  save: async () => ({ outcome: 'refused', read: unavailablePreferences }),
+}
+
+function mountElement(element: ReturnType<typeof createElement>): HTMLElement {
+  const container = document.createElement('div')
+  document.body.append(container)
+  const root = createRoot(container)
+  act(() => { root.render(element) })
+  cleanups.push(() => { act(() => root.unmount()); container.remove() })
+  return container
+}
+
+const click = async (node: Element | HTMLElement): Promise<void> => {
+  await act(async () => { (node as HTMLElement).click() })
+}
+const button = (scope: ParentNode, label: string): HTMLButtonElement => {
+  const found = [...scope.querySelectorAll('button')].find((item) => item.getAttribute('aria-label') === label || item.textContent?.includes(label))
+  expect(found, `button: ${label}`).toBeDefined()
+  return found as HTMLButtonElement
+}
+const settle = async (): Promise<void> => { await act(async () => { await Promise.resolve() }) }
+
+function settingsValue(onboarding: OnboardingSettingsValues): SettingsVoiceState {
+  return {
+    correctionWords: [],
+    general: GENERAL_SETTINGS_DEFAULTS,
+    shortcuts: SHORTCUT_SETTINGS_DEFAULTS,
+    usage: USAGE_THRESHOLD_DEFAULTS,
+    onboarding,
+  }
+}
+
+/** A controller fake that keeps one onboarding record: refresh reads it, saveOnboarding merges
+ *  the patch and reports the authoritative re-read — the same contract the real controller keeps. */
+function fakeSettingsController(
+  initial: OnboardingSettingsValues | 'unavailable',
+  saves: Array<Record<string, unknown>>,
+  outcome: 'saved' | 'refused' = 'saved',
+): SettingsController {
+  let record: OnboardingSettingsValues = initial === 'unavailable' ? ONBOARDING_DEFAULTS : initial
+  // 'unavailable' must stay unavailable on refresh; saves still record what was attempted.
+  const unavailable = initial === 'unavailable'
+  let current: SettingsRead = unavailable
+    ? { kind: 'unavailable', code: 'settings-unavailable' }
+    : { kind: 'read', value: settingsValue(record), savedAt: null }
+  return {
+    snapshot: () => ({ read: current, saving: false, lastSave: 'idle' }),
+    subscribe: () => () => undefined,
+    refresh: async () => {
+      current = unavailable
+        ? { kind: 'unavailable', code: 'settings-unavailable' }
+        : { kind: 'read', value: settingsValue(record), savedAt: '2026-11-11T00:00:00.000Z' }
+      return current
+    },
+    save: async () => ({ outcome: 'refused', read: current }),
+    saveOnboarding: async (patch) => {
+      saves.push({ ...patch })
+      if (outcome === 'saved' && !unavailable) record = { ...record, ...patch }
+      current = unavailable
+        ? { kind: 'unavailable', code: 'settings-unavailable' }
+        : { kind: 'read', value: settingsValue(record), savedAt: '2026-11-11T00:00:00.000Z' }
+      return { outcome: outcome === 'saved' && !unavailable ? 'saved' : 'refused', read: current }
+    },
+  }
+}
+
+beforeEach(() => {
+  ;(globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true
+  vi.stubGlobal('fetch', vi.fn(async () => Response.json({ state: 'unavailable', code: 'unavailable' })))
+})
+afterEach(() => {
+  cleanups.splice(0).reverse().forEach((dispose) => dispose())
+  vi.unstubAllGlobals()
+})
+
+describe('S001 登录页', () => {
+  it('renders the locked copy and fires login/trial through explicit clicks only', async () => {
+    const onLogin = vi.fn()
+    const onTrial = vi.fn()
+    const container = mountElement(createElement(LoginPage, { busy: false, notice: null, onLogin, onTrial }))
+    expect(container.querySelector('[data-sage-screen="S001"]')).not.toBeNull()
+    expect(container.textContent).toContain('登录 Sage')
+    expect(container.textContent).toContain('出海品牌的 AI 数字同事与多专家协作工作台')
+    expect(container.textContent).toContain('继续即表示同意《服务条款》与《隐私政策》。')
+    expect(container.textContent).toContain('想先体验？以本机试用身份进入（数据只保存在本机）')
+    // No request fires on mount — the OIDC act waits for the explicit CTA.
+    expect(fetch).not.toHaveBeenCalled()
+    await click(button(container, '使用账号登录'))
+    expect(onLogin).toHaveBeenCalledTimes(1)
+    await click(button(container, '以本机试用身份进入'))
+    expect(onTrial).toHaveBeenCalledTimes(1)
+  })
+
+  it('disables the login CTA while the OIDC act is in flight and surfaces the notice', async () => {
+    const container = mountElement(createElement(LoginPage, {
+      busy: true, notice: '登录未受理（idp-unreachable）；本地状态未改变。', onLogin: vi.fn(), onTrial: vi.fn(),
+    }))
+    const cta = button(container, '等待授权…')
+    expect(cta.disabled).toBe(true)
+    expect(container.querySelector('[role="status"]')?.textContent).toContain('idp-unreachable')
+  })
+})
+
+describe('S002 首次引导', () => {
+  it('hydrates the saved step and picks, then walks 开始 → picks → 主题 → 完成 with persisted transitions', async () => {
+    const saves: Array<Record<string, unknown>> = []
+    const controller = fakeSettingsController({ ...ONBOARDING_DEFAULTS, step: 2, markets: ['美国'], channels: ['Amazon'] }, saves)
+    const onFinished = vi.fn()
+    const themeSaves: unknown[] = []
+    const preferences: DevicePreferencesController = {
+      ...inertPreferencesController,
+      save: async (patch) => { themeSaves.push(patch); return { outcome: 'refused', read: unavailablePreferences } },
+    }
+    const container = mountElement(createElement(OnboardingPage, { controller, preferences, onFinished }))
+    await settle()
+
+    // Hydrated at step 2 with the saved picks already pressed.
+    expect(container.textContent).toContain('第 2 步，共 3 步')
+    expect(container.textContent).toContain('你的业务主要在哪里？')
+    const us = button(container, '美国')
+    expect(us.getAttribute('aria-pressed')).toBe('true')
+    expect(button(container, '德国').getAttribute('aria-pressed')).toBe('false')
+
+    // Toggle a channel off and a category on; 下一步 persists step 3 plus the live selections.
+    await click(button(container, 'Amazon'))
+    await click(button(container, '母婴'))
+    await click(button(container, '下一步：选择主题风格'))
+    await settle()
+    expect(saves.at(-1)).toEqual({ step: 3, markets: ['美国'], channels: [], categories: ['母婴'] })
+    expect(container.textContent).toContain('第 3 步，共 3 步')
+    expect(container.textContent).toContain('选择主题风格')
+
+    // Theme pick goes to the device-preferences seam, not the settings family.
+    await click(button(container, '深色'))
+    expect(themeSaves).toEqual([{ theme: 'dark' }])
+
+    await click(button(container, '完成'))
+    await settle()
+    expect(saves.at(-1)).toEqual({ completed: true, step: 3, markets: ['美国'], channels: [], categories: ['母婴'] })
+    expect(onFinished).toHaveBeenCalledTimes(1)
+  })
+
+  it('跳过 on step 2 completes the guide and reports the selections made so far', async () => {
+    const saves: Array<Record<string, unknown>> = []
+    const controller = fakeSettingsController(ONBOARDING_DEFAULTS, saves)
+    const onFinished = vi.fn()
+    const container = mountElement(createElement(OnboardingPage, { controller, preferences: inertPreferencesController, onFinished }))
+    await settle()
+    await click(button(container, '开始'))
+    await settle()
+    await click(button(container, '日本'))
+    await click(button(container, '跳过'))
+    await settle()
+    expect(saves.at(-1)).toEqual({ completed: true, step: 3, markets: ['日本'], channels: [], categories: [] })
+    expect(onFinished).toHaveBeenCalledTimes(1)
+  })
+
+  it('上一步 steps back and persists the lower step number', async () => {
+    const saves: Array<Record<string, unknown>> = []
+    const controller = fakeSettingsController({ ...ONBOARDING_DEFAULTS, step: 2 }, saves)
+    const container = mountElement(createElement(OnboardingPage, { controller, preferences: inertPreferencesController, onFinished: vi.fn() }))
+    await settle()
+    await click(button(container, '上一步'))
+    await settle()
+    expect(container.textContent).toContain('第 1 步，共 3 步')
+    expect(saves.at(-1)).toMatchObject({ step: 1 })
+  })
+
+  it('keeps walking when a transition save is refused, and says so', async () => {
+    const saves: Array<Record<string, unknown>> = []
+    const controller = fakeSettingsController(ONBOARDING_DEFAULTS, saves, 'refused')
+    const container = mountElement(createElement(OnboardingPage, { controller, preferences: inertPreferencesController, onFinished: vi.fn() }))
+    await settle()
+    await click(button(container, '开始'))
+    await settle()
+    expect(container.textContent).toContain('第 2 步，共 3 步')
+    expect(container.querySelector('.onboarding-status')?.textContent).toContain('引导进度未能保存')
+  })
+
+  it('names an unreadable guide state and still lets the user walk it once', async () => {
+    const saves: Array<Record<string, unknown>> = []
+    const controller = fakeSettingsController('unavailable', saves)
+    const container = mountElement(createElement(OnboardingPage, { controller, preferences: inertPreferencesController, onFinished: vi.fn() }))
+    await settle()
+    expect(container.querySelector('.onboarding-status')?.textContent).toContain('引导状态不可读')
+    await click(button(container, '开始'))
+    await settle()
+    expect(container.textContent).toContain('第 2 步，共 3 步')
+  })
+})
+
+describe('S002 引导门禁（页面级）', () => {
+  function mountDesktop(onboarding: DesktopOnboarding | undefined): { container: HTMLElement, stored: OnboardingSettingsValues, posts: Array<{ family?: string, patch?: Record<string, unknown> }> } {
+    const stored: OnboardingSettingsValues = { ...ONBOARDING_DEFAULTS }
+    const posts: Array<{ family?: string, patch?: Record<string, unknown> }> = []
+    const fetcher = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input)
+      const method = init?.method ?? 'GET'
+      if (url !== '/.sage/settings') return Response.json({ state: 'unavailable', code: 'unavailable' })
+      if (method === 'POST') {
+        const body = JSON.parse(String(init?.body)) as { family?: string, patch?: Record<string, unknown> }
+        posts.push(body)
+        if (body.family === 'onboarding' && body.patch) Object.assign(stored, body.patch)
+        return Response.json({ state: 'saved', family: body.family ?? 'onboarding', savedAt: '2026-11-11T00:00:00.000Z' })
+      }
+      return Response.json({
+        state: 'read',
+        savedAt: '2026-11-11T00:00:00.000Z',
+        families: {
+          voice: { correctionWords: [] },
+          general: {},
+          shortcuts: { bindings: [] },
+          usage: {},
+          onboarding: stored,
+        },
+      })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const readState = async (): Promise<DesktopRead> => classifyDesktopState({
+      ...desktopSessionPayload(),
+      matter: null,
+      ...(onboarding === undefined ? {} : { onboarding }),
+    })
+    const container = mountElement(createElement(DesktopPage, {
+      readState,
+      readBootstrap: unavailableBootstrap,
+      preferencesController: inertPreferencesController,
+    }))
+    return { container, stored, posts }
+  }
+
+  it('shows the wizard only on a confirmed incomplete read, and returns to the shell after 完成', async () => {
+    const { container, stored, posts } = mountDesktop({ state: 'read', completed: false })
+    await settle()
+    await settle()
+    expect(container.querySelector('.onboarding-page')).not.toBeNull()
+    expect(container.querySelector('.sage-desktop.product-window')).toBeNull()
+
+    await click(button(container, '开始'))
+    await settle()
+    await click(button(container, '美国'))
+    await click(button(container, '下一步：选择主题风格'))
+    await settle()
+    await click(button(container, '完成'))
+    await settle()
+    await settle()
+
+    expect(stored.completed).toBe(true)
+    expect(stored.markets).toEqual(['美国'])
+    expect(posts.some((post) => post.family === 'onboarding')).toBe(true)
+    expect(container.querySelector('.onboarding-page')).toBeNull()
+    expect(container.querySelector('.sage-desktop.product-window')).not.toBeNull()
+  })
+
+  it.each<[string, DesktopOnboarding | undefined]>([
+    ['completed', { state: 'read', completed: true }],
+    ['unavailable', { state: 'unavailable', code: 'settings-unavailable' }],
+    ['absent', undefined],
+  ])('keeps the shell when the gate slot is %s', async (_label, onboarding) => {
+    const { container } = mountDesktop(onboarding)
+    await settle()
+    await settle()
+    expect(container.querySelector('.onboarding-page')).toBeNull()
+    expect(container.querySelector('.sage-desktop.product-window')).not.toBeNull()
+  })
+})
+
+describe('侧栏「检查更新」', () => {
+  it('answers with the honest no-update-channel note and issues no update request', async () => {
+    const fetcher = vi.fn(async () => Response.json({ state: 'unavailable', code: 'unavailable' }))
+    vi.stubGlobal('fetch', fetcher)
+    const readState = async (): Promise<DesktopRead> => classifyDesktopState({ ...desktopSessionPayload(), matter: null })
+    const container = mountElement(createElement(DesktopPage, {
+      readState,
+      readBootstrap: signedOutBootstrap,
+      preferencesController: inertPreferencesController,
+    }))
+    await settle()
+    // Signed-out opens S001; trial entry reaches the shell where the account menu lives.
+    await click(button(container, '以本机试用身份进入'))
+    await settle()
+    await click(button(container, '账号与设置'))
+    await click(button(container, '检查更新'))
+    const note = container.querySelector('p.account-menu-status')
+    expect(note?.textContent).toContain('当前版本不包含应用内更新')
+    expect(fetcher.mock.calls.some(([url]) => String(url).includes('update'))).toBe(false)
+  })
+})

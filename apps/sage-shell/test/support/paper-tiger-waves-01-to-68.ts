@@ -20,7 +20,7 @@ import { createSessionEdits } from '../../src/main/session-edits.js'
 import { createWorkspaceMutations } from '../../src/main/workspace-mutations.js'
 import { buildCommercePromptEnrichment, createCommerceToolResultsStore, executeGovernedEditDraftWriteback, readListingReworkLedger, readQoderDomainStoreCounts, readZeroContentAuditLog, resolveEffectiveContext } from '../../src/main/commerce-session-bridge.js'
 import { createToolResults } from '../../src/main/tool-results.js'
-import { EXPERT_REGISTRY } from '../../src/product/app/desktop/expert-registry.generated.js'
+import { EXPERT_REGISTRY } from '../../src/product/expert-registry.generated.js'
 import { buildExpertAssignmentPrompt } from '../../src/product/app/desktop/experts.js'
 import { EXPERT_PRESET_BUNDLES } from '../../src/product/app/desktop/expert-skill-bundles.js'
 import { ALL_CROSS_BORDER_RELAY_STORIES, buildCrossBorderGoalConvergence, buildCrossBorderLoopSchedule, buildCrossBorderSpecContract, buildCrossBorderWakerFlow, buildWorkspaceRulesGuardrailBlock, BUILTIN_MCP_TOOL_SCHEMAS, CROSS_BORDER_RELAY_STORIES, computeCrossBorderMargin, computeVolumetricShipping, deriveExpertDeliverableWorkflow, distillCrossBorderMemoryDream, evaluateBetterHarnessAudit, evaluateCommercePromptTools, evaluateCrossBorderTeamInsights, evaluateListingWritebackGuard, evaluateMatterOutcomeRubric, evaluateUltraReviewTriad, filterWorkspaceRuleCandidates, formatSlashCommandHelpMarkdown, generateTieredQuotationCsv, optimizeCrossBorderPrompt, sanitizeListingCompliance, scanListingCompliance, SLASH_COMMAND_REGISTRY, summarizeListingRework } from '../../src/product/app/desktop/overseas-commerce-engine.js'
@@ -680,9 +680,12 @@ export function registerPaperTigerWaves01To68(desktopDir: string, cleanups: Arra
     //    ~118 KB source) that esbuild previously tree-shook as dead; measured 2,305,924 B. Budget moves
     //    to 2.4 MB for that one live constant — not for headroom. Follow-up: ship titles + summaries
     //    only and keep SOP bodies out of the renderer bundle.
+    //    Figma final alignment (2026-11-10): Manrope + Noto Sans SC variable fonts are sealed into the
+    //    bundle as base64 (~2.8 MB) so packaged apps serve font bytes without filesystem paths, the
+    //    same integrity contract as expert avatars. Budget moves to 5.4 MB for those two font files.
     const bundlePath = fileURLToPath(new URL('../../lib/main/desktop-bundle.js', import.meta.url))
     const bundleBytes = readFileSync(bundlePath).byteLength
-    expect(bundleBytes).toBeLessThan(2_400_000)
+    expect(bundleBytes).toBeLessThan(5_400_000)
   })
 
   it('Wave 55-58 (Countdown Pre-Launch Closure: 4-Scope Working Revision for Approvals/Queue, Golden-Path Dual Tables, Sample-Value Honesty, 53/53 Expert Bundles & 0700 Root Auto-Heal): verifies end-to-end production invariants', async () => {

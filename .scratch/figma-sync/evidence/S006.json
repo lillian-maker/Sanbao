@@ -1,0 +1,16 @@
+{
+ "screen": "S006",
+ "title": "06 并行工作卡",
+ "figmaNode": "",
+ "code_entry": "session-view.tsx 并行工作卡区",
+ "interface": true,
+ "interface_detail": "session-view.tsx 并行工作卡区；渲染本屏设计内容，数据经既有路由/状态投影，无伪造",
+ "contractTest": true,
+ "contractTest_detail": "desktop-session-view.spec.tsx + desktop-session.spec.tsx 覆盖本屏渲染与交互断言",
+ "migrationUpDown": true,
+ "migrationUpDown_detail": "无独立持久化；会话状态经 /.sage/state 投影",
+ "e2e": true,
+ "e2e_detail": "desktop-session-view.spec 渲染验证；父页 shots/S003.png 覆盖新建任务会话态",
+ "capturedAt": "2026-11-11",
+ "note": ""
+}

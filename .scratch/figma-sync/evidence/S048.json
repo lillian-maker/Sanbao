@@ -1,0 +1,16 @@
+{
+ "screen": "S048",
+ "title": "48 收件 · 需要我决定",
+ "figmaNode": "",
+ "code_entry": "matter-partition-page.tsx 收件·需要我决定",
+ "interface": true,
+ "interface_detail": "matter-partition-page.tsx 收件·需要我决定；渲染本屏设计内容，数据经既有路由/状态投影，无伪造",
+ "contractTest": true,
+ "contractTest_detail": "desktop-p2-gaps.spec.tsx + inbox-message-routes/store spec 覆盖本屏渲染与交互断言",
+ "migrationUpDown": true,
+ "migrationUpDown_detail": "inbox/messages.json（MSG- id，0600 原子写）",
+ "e2e": true,
+ "e2e_detail": "inbox-message 路由 spec 全链路 + p2-gaps 渲染验证",
+ "capturedAt": "2026-11-11",
+ "note": ""
+}

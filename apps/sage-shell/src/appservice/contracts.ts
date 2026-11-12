@@ -637,6 +637,232 @@ export type CollaborationWriteRequest =
     readonly meta?: string
   }
 
+/** Figma expert directory domain (S027/S030/S032): user-created experts (`USR-` ids) and
+ *  user-created teams that may mix built-in registry ids and `USR-` ids. Device-local
+ *  catalogue data — a custom expert is a directory entry and never a runtime grant, and the
+ *  generated registry stays the only source of built-in experts. The caller never supplies
+ *  timestamps; the store stamps them. */
+export type ExpertWriteRequest =
+  | {
+    readonly kind: 'expert-create'
+    readonly name: string
+    readonly role: string
+    readonly duty: string
+    readonly style?: string
+    readonly skills?: readonly string[]
+    readonly tools?: readonly string[]
+    readonly knowledge?: string
+    readonly group?: string | null
+  }
+  | {
+    readonly kind: 'expert-update'
+    readonly expertId: string
+    readonly name?: string
+    readonly role?: string
+    readonly duty?: string
+    readonly style?: string
+    readonly skills?: readonly string[]
+    readonly tools?: readonly string[]
+    readonly knowledge?: string
+    readonly group?: string | null
+  }
+  | { readonly kind: 'expert-remove'; readonly expertId: string }
+
+export type TeamWriteRequest =
+  | { readonly kind: 'team-create'; readonly name: string; readonly memberRefs: readonly string[] }
+  | { readonly kind: 'team-update'; readonly teamId: string; readonly name?: string; readonly memberRefs?: readonly string[] }
+  | { readonly kind: 'team-remove'; readonly teamId: string }
+
+export type ExpertDirectoryWriteRequest = ExpertWriteRequest | TeamWriteRequest
+
+/** Figma memory domain (S070 — 设置 › 记忆): distilled personal memory items plus the two
+ *  settings knobs (自动记忆 / 记忆提炼模型). Device-local data behind local-system admission.
+ *  The caller never supplies timestamps or ids; the store stamps and mints `MEM-` ids. */
+export type MemoryWriteRequest =
+  | {
+    readonly kind: 'item-create'
+    readonly category: 'about-me' | 'recent-projects' | 'lessons'
+    readonly content: string
+    readonly source?: { readonly kind: string; readonly refId: string; readonly label: string }
+  }
+  | {
+    readonly kind: 'item-update'
+    readonly memoryId: string
+    readonly category?: 'about-me' | 'recent-projects' | 'lessons'
+    readonly content?: string
+    readonly source?: { readonly kind: string; readonly refId: string; readonly label: string }
+  }
+  | { readonly kind: 'item-remove'; readonly memoryId: string }
+  | { readonly kind: 'settings-update'; readonly autoMemory?: boolean; readonly distillModel?: string }
+
+/** Figma review domain (S023 — 任务内多专家并行审核结果卡): structured review reports plus
+ *  their findings. Device-local data behind local-system admission. The caller never
+ *  supplies timestamps or ids; the store stamps and mints `RPT-`/`FND-` ids. Finding
+ *  status machine: pending → applied | dismissed (terminal). `finding-apply` records the
+ *  user's apply decision only — the rewritten artifact revision belongs to the
+ *  orchestration layer's artifact-recorded flow, which a device-local route cannot mint. */
+export interface ReviewFindingDraft {
+  readonly category: string
+  readonly severity: 'high' | 'medium' | 'low'
+  readonly quote: string
+  readonly suggestion: string
+  readonly basis?: string | null
+}
+
+export type ReviewWriteRequest =
+  | {
+    readonly kind: 'report-create'
+    readonly matterId: string
+    readonly artifactId?: string | null
+    readonly verdict: string
+    readonly expertIds: readonly string[]
+    readonly findings?: readonly ReviewFindingDraft[]
+  }
+  | { readonly kind: 'finding-create'; readonly reportId: string } & ReviewFindingDraft
+  | {
+    readonly kind: 'finding-update'
+    readonly findingId: string
+    readonly category?: string
+    readonly severity?: 'high' | 'medium' | 'low'
+    readonly quote?: string
+    readonly suggestion?: string
+    readonly basis?: string | null
+  }
+  | { readonly kind: 'finding-apply'; readonly findingId: string }
+  | { readonly kind: 'finding-dismiss'; readonly findingId: string }
+
+/** Figma knowledge-graph domain (S042/S029, DB-9): writes for the business entity family.
+ *  Expert nodes and collaboration edges are computed at read time and have no write act. */
+export type GraphEntityFactDraft = {
+  readonly text: string
+  readonly source?: string | null
+  readonly at?: string | null
+  readonly status?: 'current' | 'superseded'
+}
+
+export type GraphWriteRequest =
+  | {
+    readonly kind: 'entity-create'
+    readonly type: 'market' | 'competitor' | 'regulation' | 'product' | 'channel' | 'matter'
+    readonly title: string
+    readonly summary?: string | null
+    readonly status?: 'current' | 'superseded'
+    readonly facts?: readonly GraphEntityFactDraft[]
+  }
+  | {
+    readonly kind: 'entity-update'
+    readonly entityId: string
+    readonly title?: string
+    readonly summary?: string | null
+    readonly status?: 'current' | 'superseded'
+    readonly facts?: readonly GraphEntityFactDraft[]
+  }
+  | { readonly kind: 'entity-remove'; readonly entityId: string }
+  | {
+    readonly kind: 'edge-create'
+    readonly fromId: string
+    readonly toId: string
+    readonly edgeKind: 'belongs-to' | 'requires' | 'plans-enter' | 'channel' | 'references'
+  }
+  | { readonly kind: 'edge-remove'; readonly edgeId: string }
+
+/** Figma inbox-channel domain (S051/S052, DB-5): channel config + wake policy.
+ *  credentialsRef is a NAME into the instance-credential store — values never cross
+ *  this wire. `webhook` is a reserved wake mode the local build refuses to persist. */
+export type InboxChannelWriteRequest =
+  | {
+    readonly kind: 'channel-create'
+    readonly type: 'feishu' | 'wecom'
+    readonly name: string
+    readonly credentialsRef?: string | null
+    readonly wakePolicy?: { readonly mode: 'poll'; readonly intervalSec: number }
+  }
+  | {
+    readonly kind: 'channel-update'
+    readonly channelId: string
+    readonly name?: string
+    readonly credentialsRef?: string | null
+    readonly status?: 'active' | 'paused' | 'error'
+    readonly wakePolicy?: { readonly mode: 'poll'; readonly intervalSec: number }
+  }
+  | { readonly kind: 'channel-remove'; readonly channelId: string }
+  | { readonly kind: 'channel-poll-record'; readonly channelId: string; readonly ok: boolean; readonly error?: string }
+
+/** Figma inbox-message domain (S047–S053, DB-7): the inbound ledger the poll runner
+ *  appends to. `message-record` dedupes on (channelId, externalId); `message-update`
+ *  uses explicit-null-clears patch semantics for the matter link and the inbox
+ *  annotation fields (@ 与指派 assignee, 交接 delegatedFrom/handoverNote). */
+export type InboxMessageWriteRequest =
+  | {
+    readonly kind: 'message-record'
+    readonly channelId: string
+    readonly channelType: 'feishu' | 'wecom'
+    readonly externalId: string
+    readonly senderName: string
+    readonly text: string
+    readonly receivedAt?: string
+  }
+  | { readonly kind: 'message-read'; readonly messageId: string }
+  | {
+    readonly kind: 'message-update'
+    readonly messageId: string
+    readonly matterRef?: string | null
+    readonly assignee?: string | null
+    readonly delegatedFrom?: string | null
+    readonly handoverNote?: string | null
+  }
+  | { readonly kind: 'message-remove'; readonly messageId: string }
+
+/** Figma billing domain (S064/S066, DB-3, Q-L1): local-estimate records. `billing-generate`
+ *  recomputes a YYYY-MM period from the device-local usage ledgers; `price-book-update`
+ *  edits unit prices only — the unit set is closed (each unit names one real ledger). */
+export type BillingWriteRequest =
+  | { readonly kind: 'billing-generate'; readonly period?: string }
+  | {
+    readonly kind: 'price-book-update'
+    readonly units: readonly { readonly unit: 'flow-run' | 'review-report' | 'outcome-evaluation' | 'playbook-run', readonly unitPrice: number }[]
+  }
+/** Figma review domain (S023): the wire record shapes the state slot carries. They mirror
+ *  `main/review-store.ts` records; main owns persistence, the view only reads them. */
+export interface ReviewReportView {
+  readonly reportId: string
+  readonly matterId: string
+  readonly artifactId: string | null
+  readonly verdict: string
+  readonly expertIds: readonly string[]
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
+export interface ReviewFindingView {
+  readonly findingId: string
+  readonly reportId: string
+  readonly category: string
+  readonly severity: 'high' | 'medium' | 'low'
+  readonly quote: string
+  readonly suggestion: string
+  readonly basis: string | null
+  readonly status: 'pending' | 'applied' | 'dismissed'
+  readonly appliedAt: string | null
+  readonly dismissedAt: string | null
+  readonly createdAt: string
+  readonly updatedAt: string
+}
+
+/** The review projection riding `/.sage/state`: reports + findings in one snapshot, or the
+ *  named store unavailable. Writes stay on `POST /.sage/reviews`. */
+export type ReviewStatus =
+  | { readonly state: 'read'; readonly capturedAt: string; readonly reports: readonly ReviewReportView[]; readonly findings: readonly ReviewFindingView[] }
+  | { readonly state: 'unavailable'; readonly code: string; readonly reports: readonly ReviewReportView[]; readonly findings: readonly ReviewFindingView[] }
+
+/** S002 first-run gate fact riding `/.sage/state`: only the completed flag crosses the wire —
+ *  the wizard re-reads the full onboarding family through `/.sage/settings` once it shows.
+ *  Optional on the state: a composition without the port emits no slot, and the renderer reads
+ *  absence as "not confirmed", never as "incomplete". */
+export type OnboardingGateStatus =
+  | { readonly state: 'read'; readonly completed: boolean }
+  | { readonly state: 'unavailable'; readonly code: string | null }
+
 /** The receipt a committed collaboration write returns. It is a receipt, not a projection: the
  *  renderer must re-read `/.sage/state` for the new list rather than paint this as the list. */
 /** The receipt reports exactly what the store committed — it never translates vocabularies.
@@ -762,6 +988,12 @@ export type AcceptanceDecideOutcome =
   | { readonly state: 'refused'; readonly code: 'acceptance-locked' | 'acceptance-reason-required' | 'acceptance-invalid' }
   | { readonly state: 'unavailable'; readonly reason: 'acceptance-store-unavailable' }
 
+/** S069/ADR-0466: the four notification-matrix event types. A record's `category` is set only
+ *  by the main-process delivery path — route-written records carry none, so the renderer can
+ *  never mint a typed notification the badge or DND rules would treat as real. */
+export const NOTIFICATION_CATEGORIES = ['needsAction', 'taskDone', 'mention', 'billing'] as const
+export type NotificationCategory = (typeof NOTIFICATION_CATEGORIES)[number]
+
 /** R10: one device-local notification. `readAt` is the user's own act; nothing derives it from a
  *  turn ending, and `createdAt` is minted by the store, never accepted from the caller. */
 export interface NotificationRecord {
@@ -771,14 +1003,16 @@ export interface NotificationRecord {
   readonly body: string
   readonly readAt: string | null
   readonly createdAt: string
+  readonly category?: NotificationCategory
 }
 
 /** R10: the three named writes share one route. `record` mints a new notification; the two read
- *  operations only move `readAt`. */
+ *  operations only move `readAt`. `category` is the delivery path's matrix type — the route
+ *  parser never forwards it, so only main-side producers can tag a record. */
 export type NotificationWriteRequest =
   | { readonly operation: 'mark-read'; readonly notificationId: string }
   | { readonly operation: 'mark-all-read' }
-  | { readonly operation: 'record'; readonly kind: 'task' | 'service' | 'system'; readonly title: string; readonly body: string }
+  | { readonly operation: 'record'; readonly kind: 'task' | 'service' | 'system'; readonly title: string; readonly body: string; readonly category?: NotificationCategory }
 
 /** R10: the read half rides `/.sage/state`'s `notifications` slot. `unread` is computed from
  *  `items` at read time — it is never stored as a second counter that could drift. */
@@ -1339,6 +1573,158 @@ export function parseUsageThresholdPatch(value: unknown): Partial<UsageThreshold
   return record as Partial<UsageThresholdValues>
 }
 
+/** First-run guide state (locked Figma S002): which step the wizard is on, whether it finished,
+ *  and the user's market/channel/category picks. It lives in the settings document, not the
+ *  display preferences, because the picks are profile data — they decide which experts and
+ *  assignment examples the product recommends, not how a fact is drawn. */
+export interface OnboardingSettingsValues {
+  readonly completed: boolean
+  readonly step: number
+  readonly markets: readonly string[]
+  readonly channels: readonly string[]
+  readonly categories: readonly string[]
+}
+
+/** The S002 option lists are closed sets: the wizard offers exactly these chips, so the wire
+ *  grammar refuses anything else instead of storing free text nobody can render. */
+export const ONBOARDING_MARKETS = ['美国', '德国', '英国', '法国', '日本', '东南亚', '中东', '其他'] as const
+export const ONBOARDING_CHANNELS = ['Amazon', '独立站', 'TikTok Shop', 'Temu', '线下零售', 'B2B 批发'] as const
+export const ONBOARDING_CATEGORIES = ['家用小家电', '个护美妆', '母婴', '户外运动', '家居', '3C 配件'] as const
+
+export const ONBOARDING_KEYS = ['completed', 'step', 'markets', 'channels', 'categories'] as const
+
+export const ONBOARDING_DEFAULTS: OnboardingSettingsValues = {
+  completed: false,
+  step: 1,
+  markets: [],
+  channels: [],
+  categories: [],
+}
+
+function isClosedPickList(value: unknown, allowed: readonly string[]): value is readonly string[] {
+  return Array.isArray(value) && value.length <= allowed.length
+    && value.every((item) => typeof item === 'string' && (allowed as readonly string[]).includes(item))
+}
+
+function pickClosedList(value: unknown, allowed: readonly string[]): readonly string[] {
+  if (!isClosedPickList(value, allowed)) return []
+  return [...new Set(value)]
+}
+
+/** Read side: per-field fallback, so a hand-edited step or a stale option drops only itself. */
+export function readOnboardingSettingsValues(value: unknown): OnboardingSettingsValues {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return ONBOARDING_DEFAULTS
+  const record = value as Record<string, unknown>
+  const step = record.step
+  return {
+    completed: record.completed === true,
+    step: typeof step === 'number' && Number.isInteger(step) && step >= 1 && step <= 3 ? step : 1,
+    markets: pickClosedList(record.markets, ONBOARDING_MARKETS),
+    channels: pickClosedList(record.channels, ONBOARDING_CHANNELS),
+    categories: pickClosedList(record.categories, ONBOARDING_CATEGORIES),
+  }
+}
+
+/** The closed write grammar: the five onboarding keys, at least one. Lists must already be
+ *  members of the S002 option sets — the wizard sends complete selections, so a patch replaces
+ *  the list wholesale rather than merging. */
+export function parseOnboardingPatch(value: unknown): Partial<OnboardingSettingsValues> | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length === 0 || keys.length > ONBOARDING_KEYS.length) return undefined
+  if (!keys.every((key) => (ONBOARDING_KEYS as readonly string[]).includes(key))) return undefined
+  if ('completed' in record && typeof record.completed !== 'boolean') return undefined
+  if ('step' in record && !(typeof record.step === 'number' && Number.isInteger(record.step) && record.step >= 1 && record.step <= 3)) return undefined
+  if ('markets' in record && !isClosedPickList(record.markets, ONBOARDING_MARKETS)) return undefined
+  if ('channels' in record && !isClosedPickList(record.channels, ONBOARDING_CHANNELS)) return undefined
+  if ('categories' in record && !isClosedPickList(record.categories, ONBOARDING_CATEGORIES)) return undefined
+  return record as Partial<OnboardingSettingsValues>
+}
+
+/** S069 notification preferences. The notification center keeps every message; these keys only
+ *  control the extra reminders Figma lays out — a 4×3 type×channel matrix, the do-not-disturb
+ *  window and the needs-action dock badge. `email`/`push` columns persist as preferences even
+ *  though no delivery adapter is wired yet; the pane says so instead of implying delivery. */
+export interface NotificationSettingsValues {
+  readonly needsActionInApp: boolean
+  readonly needsActionPush: boolean
+  readonly needsActionEmail: boolean
+  readonly taskDoneInApp: boolean
+  readonly taskDonePush: boolean
+  readonly taskDoneEmail: boolean
+  readonly mentionInApp: boolean
+  readonly mentionPush: boolean
+  readonly mentionEmail: boolean
+  readonly billingInApp: boolean
+  readonly billingPush: boolean
+  readonly billingEmail: boolean
+  readonly dndEnabled: boolean
+  readonly dndStart: string
+  readonly dndEnd: string
+  readonly badgeNeedsAction: boolean
+}
+
+export const NOTIFICATION_MATRIX_TYPES = ['needsAction', 'taskDone', 'mention', 'billing'] as const
+export const NOTIFICATION_MATRIX_CHANNELS = ['inApp', 'push', 'email'] as const
+export const NOTIFICATION_KEYS = [
+  'needsActionInApp', 'needsActionPush', 'needsActionEmail',
+  'taskDoneInApp', 'taskDonePush', 'taskDoneEmail',
+  'mentionInApp', 'mentionPush', 'mentionEmail',
+  'billingInApp', 'billingPush', 'billingEmail',
+  'dndEnabled', 'dndStart', 'dndEnd', 'badgeNeedsAction',
+] as const
+
+/** Defaults: in-app reminders on (the notification center exists), push/email off (no delivery
+ *  adapter is wired, so "on" would be a false promise), DND off with the Figma window, badge on. */
+export const NOTIFICATION_DEFAULTS: NotificationSettingsValues = {
+  needsActionInApp: true, needsActionPush: false, needsActionEmail: false,
+  taskDoneInApp: true, taskDonePush: false, taskDoneEmail: false,
+  mentionInApp: true, mentionPush: false, mentionEmail: false,
+  billingInApp: true, billingPush: false, billingEmail: false,
+  dndEnabled: false, dndStart: '22:00', dndEnd: '08:00',
+  badgeNeedsAction: true,
+}
+
+function isClockTime(value: unknown): value is string {
+  return typeof value === 'string' && /^([01]\d|2[0-3]):[0-5]\d$/.test(value)
+}
+
+/** Read side: per-key fallback, so a stale or hand-edited boolean or clock string drops only
+ *  itself; a malformed time falls back to the Figma window rather than half-adopting. */
+export function readNotificationSettingsValues(value: unknown): NotificationSettingsValues {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return NOTIFICATION_DEFAULTS
+  const record = value as Record<string, unknown>
+  const pick = (key: Exclude<keyof NotificationSettingsValues, 'dndStart' | 'dndEnd'>): boolean =>
+    typeof record[key] === 'boolean' ? record[key] as boolean : NOTIFICATION_DEFAULTS[key]
+  return {
+    needsActionInApp: pick('needsActionInApp'), needsActionPush: pick('needsActionPush'), needsActionEmail: pick('needsActionEmail'),
+    taskDoneInApp: pick('taskDoneInApp'), taskDonePush: pick('taskDonePush'), taskDoneEmail: pick('taskDoneEmail'),
+    mentionInApp: pick('mentionInApp'), mentionPush: pick('mentionPush'), mentionEmail: pick('mentionEmail'),
+    billingInApp: pick('billingInApp'), billingPush: pick('billingPush'), billingEmail: pick('billingEmail'),
+    dndEnabled: pick('dndEnabled'),
+    dndStart: isClockTime(record.dndStart) ? record.dndStart : NOTIFICATION_DEFAULTS.dndStart,
+    dndEnd: isClockTime(record.dndEnd) ? record.dndEnd : NOTIFICATION_DEFAULTS.dndEnd,
+    badgeNeedsAction: pick('badgeNeedsAction'),
+  }
+}
+
+/** The closed write grammar: the sixteen notification keys, at least one. Clock strings must be
+ *  HH:MM in 00:00–23:59; every other key is a boolean. */
+export function parseNotificationPatch(value: unknown): Partial<NotificationSettingsValues> | undefined {
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) return undefined
+  const record = value as Record<string, unknown>
+  const keys = Object.keys(record)
+  if (keys.length === 0 || keys.length > NOTIFICATION_KEYS.length) return undefined
+  if (!keys.every((key) => (NOTIFICATION_KEYS as readonly string[]).includes(key))) return undefined
+  for (const key of keys) {
+    if (key === 'dndStart' || key === 'dndEnd') {
+      if (!isClockTime(record[key])) return undefined
+    } else if (typeof record[key] !== 'boolean') return undefined
+  }
+  return record as Partial<NotificationSettingsValues>
+}
+
 /** The one closed write request behind `POST /.sage/settings`: a family name plus that family's
  *  own closed patch. The route boundary and the main-owned store share this type, so the wire
  *  and the file cannot drift apart. */
@@ -1347,6 +1733,8 @@ export type SettingsWriteRequest =
   | { readonly family: 'general', readonly patch: Partial<GeneralSettingsValues> }
   | { readonly family: 'shortcuts', readonly patch: Partial<ShortcutSettingsValues> }
   | { readonly family: 'usage', readonly patch: Partial<UsageThresholdValues> }
+  | { readonly family: 'onboarding', readonly patch: Partial<OnboardingSettingsValues> }
+  | { readonly family: 'notifications', readonly patch: Partial<NotificationSettingsValues> }
 
 /** Read side: per-key fallback to `null`, so a stale or hand-edited record never half-adopts. */
 export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues {
@@ -1369,7 +1757,7 @@ export function readGeneralSettingsValues(value: unknown): GeneralSettingsValues
 
 /** The read families of the settings document. Writes are per-family: each family that has a
  *  closed patch parser may be saved; a POST for any other family stays a 400 at the route. */
-export const SETTINGS_FAMILIES = ['voice', 'general', 'shortcuts', 'usage'] as const
+export const SETTINGS_FAMILIES = ['voice', 'general', 'shortcuts', 'usage', 'onboarding', 'notifications'] as const
 export type SettingsFamily = (typeof SETTINGS_FAMILIES)[number]
 
 export interface SettingsFamilies {
@@ -1379,6 +1767,10 @@ export interface SettingsFamilies {
   readonly shortcuts: ShortcutSettingsValues
   /** ADR-0446: the usage alert thresholds. `null` per key means "no alert set". */
   readonly usage: UsageThresholdValues
+  /** S002 first-run guide: completed flag plus step and profile picks. */
+  readonly onboarding: OnboardingSettingsValues
+  /** S069: the notification matrix, DND window and dock badge preferences. */
+  readonly notifications: NotificationSettingsValues
 }
 
 /** The store's snapshot and the GET DTO's values half. savedAt is null until the first save. */
@@ -2282,6 +2674,24 @@ export interface MatterListItem {
    *  pause fact and not any hide preference (US-154). */
   readonly lifecycle: 'active' | 'archived'
   readonly updatedAt: string
+  /** S047–S053 (DB-7): the inbox link projected from the newest channel message bound to
+   *  this matter. Absent means the matter did not arrive through a channel — the @ 与指派
+   *  and 外部消息 filters then honestly exclude it. */
+  readonly inbox?: MatterInboxLink
+}
+
+/** The channel-origin facts one matter carries into the 收件 filters. `source` names the
+ *  channel and sender; `assignee`/`delegate`/`handoverNote` are the S048/S053 fields —
+ *  all null until a real message or annotation sets them. */
+export interface MatterInboxLink {
+  readonly source: {
+    readonly channelType: 'feishu' | 'wecom'
+    readonly channelId: string
+    readonly senderName: string
+  }
+  readonly assignee: string | null
+  readonly delegate: string | null
+  readonly handoverNote: string | null
 }
 
 /**
@@ -2549,6 +2959,12 @@ export interface SageServiceState {
   readonly matterList: MatterListState
   /** Ticket 024: the current matter's side chats, as derived records (US-103). */
   readonly sideChats: SideChatsStatus
+  /** Figma review domain (S023): the active matter's review reports + findings, or the named
+   *  store unavailable. The read rides the state poll; writes are `POST /.sage/reviews`. */
+  readonly reviews: ReviewStatus
+  /** S002: the first-run guide gate fact. Optional — absent means the composition did not
+   *  provide it; the renderer must not read absence as "incomplete". */
+  readonly onboarding?: OnboardingGateStatus
   /** Ticket 027: the matter edit drafts (controlled info only; the bytes stay in main). */
   readonly editDrafts: EditDraftStatus
   /** Ticket 029: the matter administration facts (archive entries, trail, last rename/batch). */
@@ -2641,6 +3057,42 @@ export interface ServiceProviders {
   /** P04: the local extensions store read — the user-layer plugin declarations as a closed
    *  per-category state; categories without a home answer their own named unavailable. */
   readonly extensionsRead: () => Promise<Response>
+  /** Figma expert directory: custom experts (`USR-`) and user teams, device-local catalogue
+   *  data behind local-system admission. Reads answer the store's own rows; writes are the
+   *  six named acts above. */
+  readonly expertsRead: () => Promise<Response>
+  readonly expertsWrite: (request: ExpertWriteRequest) => Promise<Response>
+  readonly teamsRead: () => Promise<Response>
+  readonly teamsWrite: (request: TeamWriteRequest) => Promise<Response>
+  /** Figma memory domain (S070): personal memory items + auto-memory/distill-model settings,
+   *  device-local behind local-system admission. Reads answer the store's own rows plus the
+   *  effective settings; writes are the four named acts above. */
+  readonly memoryRead: () => Promise<Response>
+  readonly memoryWrite: (request: MemoryWriteRequest) => Promise<Response>
+  /** Figma review domain (S023): review reports + findings under matters/. Same
+   *  device-local admission family; absent provider answers the named store denial. */
+  readonly reviewRead: () => Promise<Response>
+  readonly reviewWrite: (request: ReviewWriteRequest) => Promise<Response>
+  /** Figma knowledge-graph domain (S042): the merged graph read (business stores +
+   *  materialized expert nodes + computed collaboration edges) and the business-family
+   *  writes. Same device-local admission family; absent provider answers the named denial. */
+  readonly knowledgeGraphRead: () => Promise<Response>
+  readonly knowledgeGraphWrite: (request: GraphWriteRequest) => Promise<Response>
+  /** Figma inbox-channel domain (S051/S052): device-local channel configuration and
+   *  wake policy. Same local-system family; the poll runner reports attempts through
+   *  channel-poll-record — message ingestion is a separate later slice. */
+  readonly inboxChannelsRead: () => Promise<Response>
+  readonly inboxChannelsWrite: (request: InboxChannelWriteRequest) => Promise<Response>
+  /** Figma inbox-message domain (S047–S053): the inbound message ledger — poll-runner
+   *  appends, the 收件 page reads. Same local-system family; reads answer the whole
+   *  ledger, writes are the four named acts above. */
+  readonly inboxMessagesRead: () => Promise<Response>
+  readonly inboxMessagesWrite: (request: InboxMessageWriteRequest) => Promise<Response>
+  /** Figma billing domain (S064/S066): local-estimate records and the editable price
+   *  book, device-local behind local-system admission. Reads answer records plus the
+   *  effective price book; writes are the two named acts above. */
+  readonly billingRead: () => Promise<Response>
+  readonly billingWrite: (request: BillingWriteRequest) => Promise<Response>
   /** CTX-01B: explicit user selection; no GET, send or link route may call this implicitly. */
   readonly selectActiveMatter: (request: ActiveMatterSelectionRequest) => Promise<Response>
   /** Ticket 010: pick an existing directory and adopt it; never creates a directory.
@@ -2784,4 +3236,49 @@ export interface ServiceProviders {
 export interface ServiceDeps {
   readonly callerBinding: CallerBinding | null
   readonly providers: ServiceProviders
+}
+
+/** Domain wire types shared by main stores and renderer directories — single home
+ *  (sage-product-boundary forbids the same exported type name in two files). */
+export type BillingUnit = 'flow-run' | 'review-report' | 'outcome-evaluation' | 'playbook-run'
+
+export const BILLING_UNIT_LABELS: Readonly<Record<BillingUnit, string>> = {
+  'flow-run': '专家流程运行',
+  'review-report': '审核报告',
+  'outcome-evaluation': '成果评估',
+  'playbook-run': '自动化剧本运行',
+}
+
+export interface BillingPriceBookUnit {
+  readonly unit: BillingUnit
+  readonly unitPrice: number
+}
+
+export interface BillingPriceBook {
+  readonly currency: string
+  readonly units: readonly BillingPriceBookUnit[]
+}
+
+export interface BillingBreakdownLine {
+  readonly unit: BillingUnit
+  readonly label: string
+  readonly count: number
+  readonly unitPrice: number
+  readonly amount: number
+}
+
+export type GraphEntityType = 'market' | 'competitor' | 'regulation' | 'product' | 'channel' | 'matter'
+export type GraphEntityStatus = 'current' | 'superseded'
+export type GraphEdgeKind = 'belongs-to' | 'requires' | 'plans-enter' | 'channel' | 'references'
+export type GraphComputedEdgeKind = 'collaborates' | 'handoff'
+
+export type InboxChannelType = 'feishu' | 'wecom'
+export type InboxChannelStatus = 'active' | 'paused' | 'error'
+
+export type MemoryCategory = 'about-me' | 'recent-projects' | 'lessons'
+
+export interface MemorySource {
+  readonly kind: string
+  readonly refId: string
+  readonly label: string
 }

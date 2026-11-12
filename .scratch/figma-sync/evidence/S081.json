@@ -1,0 +1,16 @@
+{
+ "screen": "S081",
+ "title": "81 产品图标 × 主题风格",
+ "figmaNode": "",
+ "code_entry": "icon-appearance/file-icons 偏好（settings appearance）",
+ "interface": true,
+ "interface_detail": "icon-appearance/file-icons 偏好（settings appearance）；渲染本屏设计内容，数据经既有路由/状态投影，无伪造",
+ "contractTest": true,
+ "contractTest_detail": "desktop-settings-view.spec.tsx 覆盖本屏渲染与交互断言",
+ "migrationUpDown": true,
+ "migrationUpDown_detail": "display 偏好九键（ADR-0440）",
+ "e2e": true,
+ "e2e_detail": "shots/settings-appearance.png + spec 验证；主题风格联动部分按 ADR-0438 D5 不实现",
+ "capturedAt": "2026-11-11",
+ "note": ""
+}

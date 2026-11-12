@@ -48,7 +48,7 @@ export function OrchestrationPage({ navigate, playbooks, onSaved }: {
         <textarea aria-label="Playbook 步骤" rows={4} value={steps} disabled={onSaved === undefined || busy}
           placeholder={'核对库存与价格\n生成上架文案\n交付前复核资质'} onChange={event => setSteps(event.currentTarget.value)} />
       </label>
-      <button type="button" className="send-button" aria-label="存为 Playbook"
+      <button type="button" className="primary-button" aria-label="存为 Playbook"
         disabled={!canSave}
         onClick={() => {
           if (onSaved === undefined) return

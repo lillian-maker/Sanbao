@@ -17352,6 +17352,575 @@
       ]
     },
     {
+      "id": "ADR-0460",
+      "title": "ADR-0460 · 知识图谱域——knowledge 双 store、/.sage/knowledge/graph 单路由、S042 图谱 tab",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "业务图谱实体与边持久化在 device-local 双文件 knowledge/graph-entities.json 与 knowledge/graph-edges.json：实体带 GENT- id 与 type/title/summary/status/facts，边带 GEDG- id 与 fromId/toId/kind，0600 原子写、schemaVersion 钉版、损坏答 unavailable。",
+          "constraints": [
+            "专家身份不复制进图谱 store",
+            "事实损坏不落空读"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "专家节点读时物化自 EXPERT_REGISTRY（53 内置）与 experts/custom-experts.json（USR- 自建），nodeId 为 expert:<id>；协作边与交接边读时计算自 matters/flow-runs.json 与 matters/review-reports.json，窗口 90 天。",
+          "constraints": [
+            "不为图谱建第二份专家名册",
+            "计算边不落盘、可重放"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "单路由 GET/POST /.sage/knowledge/graph 经 local-system 准入内核；GET 答合并投影，POST 分派五种业务族写动作；identity-route-gate 豁免；无 provider 回落 knowledge-graph-unavailable。",
+          "constraints": [
+            "不绕过 caller/frame/新鲜度校验",
+            "专家节点与协作边无写动作"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "S042 知识图谱 tab 渲染确定性 SVG 画布（业务实体按类型环形聚类 + 专家右环）与实体详情面板；搜索、类型计数、有效性开关、「只读 · 首期」全部消费路由投影；wire 解析唯一家 graph-directory.ts。",
+          "constraints": [
+            "不在视图层造数",
+            "畸形投影答 named unavailable 不绘制半图"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0461",
+      "title": "ADR-0461 · 收件渠道域——inbox/channels.json、/.sage/inbox/channels 单路由、S047 渠道区",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "收件渠道配置持久化在 device-local 单文件 inbox/channels.json：INB- id、feishu|wecom 类型、credentialsRef 名称、wakePolicy、status、lastPollAt/lastError 簿记，0600 原子写、schemaVersion 钉版、损坏答 unavailable，容量上限 16。",
+          "constraints": [
+            "凭据值永不落领域文件",
+            "损坏不空读"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "credentialsRef 是 instance-credential store 的名称，语法与 /.sage/credentials 路由一致（/^[A-Z][A-Z0-9_]*$/）；复合密钥材料序列化进该 write-only 值。",
+          "constraints": [
+            "一条事实一个语法家",
+            "路由与 store 读共用同一 grammar"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "wakePolicy 只持久化 {mode:'poll', intervalSec 30–3600}；webhook 保留为枚举但路由 parser 与 store 读双重拒绝落盘——本地不启用公网回调。",
+          "constraints": [
+            "Q-H3 本地优先轮询",
+            "webhook 启用是后续显式决策"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "单路由 GET/POST /.sage/inbox/channels 经 local-system 准入内核；GET 答渠道列表，POST 分派 channel-create/channel-update/channel-remove/channel-poll-record 四动作；identity-route-gate 豁免；无 provider 回落 inbox-channels-unavailable；畸形请求 400 invalid-inbox-request。",
+          "constraints": [
+            "不绕过 caller/frame/新鲜度校验",
+            "poll-record 只记簿记、不触外部 API"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "S047 收件页经 InboxChannelsSection 自取数渲染渠道卡片与添加表单；inbox-directory.ts 为 wire 唯一解析家；写后重读路由投影；消息列表与连接测试属轮询运行器切片，本批不伪造。",
+          "constraints": [
+            "不在视图层造数",
+            "named unavailable 优先于空态"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0462",
+      "title": "ADR-0462 · 本地账单估算域——billing 双文件、/.sage/billing 单路由、S064/S066 估算面板",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "账单估算持久化在 device-local 双文件 billing/records.json 与 billing/price-book.json：BILL- id、YYYY-MM 账期、estimated:true、币种、金额、sourceBreakdown 明细、时间戳，0600 原子写、schemaVersion 钉版、损坏答 unavailable，容量 120 条。",
+          "constraints": [
+            "估算不是发票",
+            "损坏不空读"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "估算口径写死在 store：flow-run/review-report/outcome-evaluation/playbook-run 四单位各对应一条真实台账与时间字段；billing-generate 按 UTC 月界重算并替换同账期唯一记录（保留 recordId/createdAt）；price-book-update 只改单价、单位集合封闭、已生成记录保留单价快照。",
+          "constraints": [
+            "不发明台账外的数据",
+            "重算幂等"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "单路由 GET/POST /.sage/billing 经 local-system 准入内核；GET 答 {records, priceBook, capturedAt}，POST 分派 billing-generate/price-book-update；identity-route-gate 豁免；无 provider 回落 billing-unavailable；畸形请求 400 invalid-billing-request。",
+          "constraints": [
+            "不绕过 caller/frame/新鲜度校验",
+            "store 级拒绝以 state:rejected + 具名 code 回线"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "用量与账单页挂载 BillingEstimateSection 自取数：记录表（账期/金额/估算标/生成时间）+ details 明细 + 账期生成 + 四单位单价编辑；billing-directory.ts 为 wire 唯一解析家；写后重读，不把回执当列表。",
+          "constraints": [
+            "不在视图层造数",
+            "named unavailable 优先于空态"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "第三方账单、发票申请与官网加购不实现：Q-L2 去除架构官网后无外部支付入口；用量页如实标注未接入，不渲染外链与占位金额；按任务消耗明细无数据源，由账期明细承载。",
+          "constraints": [
+            "不伪造支付数据",
+            "额度/Token/账单三语义分离"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0463",
+      "title": "ADR-0463 · 登录门面 + 首次引导门禁 + 侧栏检查更新——S001 整页登录、S002 settings 第五族、诚实更新项",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "signed-out 的 bootstrap 读触发整页 LoginPage（无侧栏，对齐锁定帧 663:2）；loading/unavailable 保持壳层；「以本机试用身份进入」仅本会话解除门面；登录 CTA 复用 actOnAccount('login') 与既有 OIDC 收敛语义，渲染端不加超时。",
+          "constraints": [
+            "账号读失败不得伪装成未登录",
+            "不伪造 signed-in 状态",
+            "具名拒绝码必须可见"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Figma 三登录方式（Google/企业 SSO/邮箱验证码）收敛为单 CTA「使用账号登录」：应用只有一个 auth act，provider 选择在 OIDC 打开的登录页完成；不渲染三个发同一请求的假按钮，偏差记入 S001 evidence。",
+          "constraints": [
+            "一个 auth act 一个入口",
+            "偏差必须留证"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "onboarding 成为 settings 文档第五族：{completed, step∈[1,3], markets, channels, categories}，三个选项集封闭于 S002 帧；OnboardingGateStatus{state,completed} 作为可选槽骑 /.sage/state；仅确认 completed:false 显示向导，缺席/unavailable 保持壳层。",
+          "constraints": [
+            "旧文档缺族读为未完成，不判 unreadable",
+            "槽缺席永不等于未完成",
+            "无法持久化的引导不得阻塞产品"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "向导三步：第 2 步为锁定帧（文案逐字 + 封闭 chips 多选 + 跳过/上一步/下一步）；第 1/3 步无锁定帧，用欢迎语 + 真实主题偏好写 /.sage/preferences；每次跳转走 saveOnboarding 保存-重读纪律，拒存具名说明但流程继续，completed:true 只在 store 确认后声称。",
+          "constraints": [
+            "锁定帧文案逐字",
+            "写后重读，回执不当状态",
+            "主题属 device-preferences 不属 settings 族"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "侧栏账号菜单「检查更新」只回答诚实现状：当前版本不包含应用内更新，新版本经分发渠道获取；不发请求、不显示检查中/有新版本/已最新等伪状态。",
+          "constraints": [
+            "无更新源不得伪造连通性",
+            "批准更新源前保持诚实文案"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0464",
+      "title": "ADR-0464 · 收件消息账本 + 本地轮询运行器——messages.json、matterList.inbox 投影、凭据只读探测",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "inbox/messages.json 是收件消息唯一账本：MSG- id、(channelId,externalId) 去重、readAt/matterRef/assignee/delegatedFrom/handoverNote 全字段、0600 原子写、容量 500；channelType 必须与 channels.json 一致，matterRef 必须命中 matterList 投影，空补丁拒绝。",
+          "constraints": [
+            "凭据值永不进入领域文件",
+            "畸形文件答 unavailable 不答空表",
+            "关联必须指向真实存在的渠道与事项"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "/.sage/inbox/messages 走 local-system 准入内核：GET 读 + POST message-record/message-read/message-update/message-remove；unavailable-first 回落码 inbox-messages-unavailable；identity 豁免与权威矩阵（84 路径/30 local-system）同步登记。",
+          "constraints": [
+            "caller/frame/freshness 复查不可绕过",
+            "写动作必须具名、可审计"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "matterList.inbox 是收件筛选的唯一投影家：inboxOf 读时取最新绑定消息，投影 source/assignee/delegate/handoverNote；无关联消息不带字段；渲染端 parser 对存在的 inbox 必须整体可解析否则拒绝整条投影。",
+          "constraints": [
+            "筛选与徽标只用真实字段",
+            "不为同一事实开第二个投影家"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "inbox-poller 在 main 单一监管 interval 驱动：每渠道 wakePolicy.intervalSec 到期拉取，失败 intervalSec×2^failures 指数退避封顶 3600s，成功清零，退避状态仅内存；首次见渠道只布防；paused 跳过、error 自愈式续轮；每次尝试经 channel-poll-record 落账。",
+          "constraints": [
+            "webhook 保留枚举本地不启用",
+            "重启按配置间隔重算不伪造历史",
+            "零新消息成功轮询保持静默"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "凭据边界：轮询器只对 credentialsRef 名称做 describe 存在性探测，与 /.sage/credentials 路由共享唯一 createCredentials 实例；provider 端口只收渠道与凭据名称，secret 值结构上不可达；缺席 provider 具名 inbox-provider-not-wired。",
+          "constraints": [
+            "write-only 凭据不变量不破",
+            "缺席能力必须具名不可用，不得伪造连通"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0465",
+      "title": "ADR-0465 · 共享组件规格以 figma.json 全文件实测分布为准绳",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "共享组件规格以 figma.json 全文件实测分布主导值为准绳：断档领先值直接采用，少数派变体不预留兼容分支；逐屏裁决只用于结构性差异（如 composer 工具栏）。",
+          "constraints": [
+            "figma.json 为唯一规格来源",
+            "主导值阈值=断档领先（数量级差距）"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": ".send-button 只承载发送图标钮语义（36×36 r10 无 padding）；文字型主按钮统一 .primary-button（32px r6 #396397 pad14 13/500 全态）。",
+          "constraints": [
+            "类名语义与视觉规格一一对应",
+            "死 CSS 规则随改动同步删除"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "表单控件圆角统一 r6：input/select/textarea 全量规则对齐；非文本控件（.parameter-field 拖拽字段等）保持原值。",
+          "constraints": [
+            "只改文本表单控件",
+            "按钮类控件（.settings-basic-select 等 select 外观）同 r6 规格"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0466",
+      "title": "ADR-0466 · S069 设置·通知——复用 /.sage/settings 族分派落地 notifications 偏好族与矩阵 pane",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "通知偏好复用 /.sage/settings 族分派：不新开路由、不新建存储，notifications 为第六 settings 族，wire/store/read/write 全链路共用 contracts.ts 唯一事实家。",
+          "constraints": [
+            "POST 体仍是 {family, patch} 封闭结构",
+            "isSettingsSavedReceipt 族白名单必须与 SettingsWriteRequest 同步"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "16 键封闭语法：12 矩阵布尔 + dndEnabled + dndStart/dndEnd(HH:MM) + badgeNeedsAction；非法时钟、非布尔、未知键、空 patch 均 400。",
+          "constraints": [
+            "时钟格式 ^([01]\\d|2[0-3]):[0-5]\\d$",
+            "patch 至少一键且不超 16 键"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "默认值遵循 Figma 语义与诚实约束：in-app 开（通知中心真实存在）、push/email 关（投递适配器未接线）、DND 关 22:00–08:00、角标开；旧文档无族键按默认值读取不判 unreadable。",
+          "constraints": [
+            "未接线能力不得以默认开启冒充已生效",
+            "旧 settings.v1 文档必须可读"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "消费侧留白如实呈现：pane 注明 push/email 投递未接入；DND 抑制、角标计数联动属后续域，本批只交付偏好持久化与管理面。",
+          "constraints": [
+            "UI 不得暗示未接线行为已生效",
+            "偏好写回必须经 POST→GET 重读确认"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0467",
+      "title": "ADR-0467 · 通知投递路径——矩阵偏好驱动 in-app/push/DND/角标",
+      "status": "accepted（2026-11-12）",
+      "date": "2026-11-12",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "通知投递由 notification-delivery.ts 单点派发：每次事件现读 notifications 偏好族，in-app 写账本、push 走 Electron Notification、email 无适配器不投递。",
+          "constraints": [
+            "偏好不得缓存跨事件复用",
+            "email 开关只持久化偏好，不得声称已投递"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "NotificationRecord.category 为可选枚举（needsAction/taskDone/mention/billing），仅主进程投递路径写入；路由 parser 不转发该字段。",
+          "constraints": [
+            "渲染端不得能伪造类型化通知",
+            "无 category 的存量记录不参与角标计数"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "DND 窗口抑制 taskDone/mention/billing 的 push，needsAction 的 push 豁免；in-app 账本记录不受 DND 影响；窗口为本地挂钟可跨零点。",
+          "constraints": [
+            "Figma 帧文案「只保留需要我处理的系统推送」为语义基准",
+            "通知中心是用户日志，不得被 DND 静默"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "角标计数 = matterList action 分区（待我处理）计数；badgeNeedsAction 关闭时清零；matterList unavailable 时不更新角标；matterListWiring 投影读是唯一喂数路径。",
+          "constraints": [
+            "不得存在第二条角标计数路径",
+            "unavailable 状态不得冒充计数"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "push 载体为 Electron Notification（isSupported 门控）；本批唯一真实生产者为 billing-generate 成功事件，其余类别待真实推送事件源。",
+          "constraints": [
+            "无平台能力时具名缺口，不静默伪造投递",
+            "不得为读路径伪造推送事件"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0468",
+      "title": "ADR-0468 · inbox provider 适配器切片",
+      "status": "accepted（2026-11-12）",
+      "date": "2026-11-12",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "inbox-provider-file.ts 实现文件投递 provider：$SAGE_ROOT/inbox/drop/<channelId>/*.json 按 message-record 同套边界校验，目录缺席答空收件箱，畸形文件答 inbox-drop-file-invalid。",
+          "constraints": [
+            "字段边界必须与 message-record 一致",
+            "不得静默跳过畸形文件"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "文件 provider 不接默认轮询；渠道 source 契约（platform/file）决策前，inbox-provider-not-wired 与 credentials-missing 继续为诚实终态。",
+          "constraints": [
+            "不得改变现有渠道 lastError 语义",
+            "接线需渠道记录新增字段，属契约变更"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "飞书/企微 HTTP 适配器被 write-only 凭据桥结构性阻断；解锁需 main-only secret 解析缝（host 侧新 action）或等效决策，env 直读否决。",
+          "constraints": [
+            "secret 不得回渲染端",
+            "不得绕过 /.sage/credentials 治理面"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0469",
+      "title": "ADR-0469 · Figma 锁定版基座对齐：调色板按锁定版本重建、Manrope+Noto Sans SC 打包、按钮回到 32px/6px/13px 组件规格",
+      "status": "accepted（2026-11-10）",
+      "date": "2026-11-10",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "调色板字面量按锁定 Figma 版本 2418744910092471861 重建，theme-tokens.ts 保持唯一语义 token 所有者，light/dark 双套值由 theme-tokens.spec.ts 钉住。",
+          "constraints": [
+            "不改 SAGE_THEME_TOKEN_NAMES 结构；density 与 theme 通道独立"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "Manrope 与 Noto Sans SC 以 sealed woff2 资产打包，font-assets.mjs 契约校验，desktop-document.ts 注入 @font-face，body 字体栈以 Manrope 起首。",
+          "constraints": [
+            "字体资产只经契约管线进入，不在页面级引用本地路径"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "按钮基座采用 Figma 组件规格 32px/6px/13px-500，覆盖 primary/sg/secondary/danger/text-button；control-min-height token 保留给非按钮控件，density 机制不变。",
+          "constraints": [
+            "样式差异改 token/组件本身，不在单页加覆盖"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "Figma 全量复刻以 .scratch/figma-sync 台账与 sync-check.mjs 为完成判据；台账行不删，未决行标 排除/问我 并写理由，部分/新增屏须有 evidence/Sxxx.json 四项证据。",
+          "constraints": [
+            "完成与否只引用 sync-check 输出数字"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0470",
+      "title": "ADR-0470 · Figma 侧栏工作区任务树消费 matterList 投影；置顶/更新 pill 登记待决",
+      "status": "accepted（2026-11-10）",
+      "date": "2026-11-10",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "侧栏工作区任务树唯一数据源为 state.matterList.items，经 sidebarMatterGroups() 按 workspaceRef 分组，null workspaceRef 入未关联工作区桶，非 active 条目不渲染。",
+          "constraints": [
+            "不为侧栏新增第二投影接口；与全部任务/进行中页同一事实源"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "任务树每组默认渲染 3 条事项行，超出由展开显示 · 另 N 个/收起 切换，状态仅存组件内存；全部 分区标签先行，置顶 分区待 pinned 字段（Q-B5）落地后启用。",
+          "constraints": [
+            "不伪造 pinned 数据；localStorage 方案被否决"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "侧栏事项行经既有 openMatterFromRoster → /.sage/context/select 打开；activeContext.contextGeneration 缺失时行禁用，不复制选择逻辑。",
+          "constraints": [
+            "事项选择 CAS 语义只有一份实现"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "更新 pill 与账号菜单手机 App 因无更新后端/配对后端不渲染假控件，登记 questions.md Q-B6/Q-B7；matterList 未读保留原单行工作区回退。",
+          "constraints": [
+            "未决项写明理由，不静默缺失"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0471",
+      "title": "ADR-0471 · 专家目录域——自建专家/团队 device-local JSON store + /.sage 路由 + 目录页合并渲染",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "自建专家与自建团队持久化在 device-local JSON store（experts/custom-experts.json、experts/teams.json），与构建产物 expert-registry.generated.ts 严格分离；id 用 USR-/TEAM- 前缀避让注册表命名空间。",
+          "constraints": [
+            "注册表文件保持 design_only/productionAuthorized:false 不可变；store 文件 0600 原子写、损坏改名隔离"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增 GET/POST /.sage/experts 与 /.sage/teams 两条路由族，写动作 create/update/remove，全部经 admitLocalSystemRead/Write 内核与 route-authority 注册；identity-route-gate 豁免（device-local）。",
+          "constraints": [
+            "不绕过 caller/frame/新鲜度校验；成员引用必须命中内置注册表或 USR- 专家，被团队引用的专家拒绝删除"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "自建专家是目录条目而非运行时授权：不进注册表、不产生 Preset bundle；目录页合并渲染并以「自建专家」标记与首字头像呈现，头像不借用内置形象。",
+          "constraints": [
+            "不虚构协作关系；S029 协作网络不纳入自建专家，协作边属知识图谱域"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "专家团队页新增「自建团队」区：GET /.sage/teams 渲染持久化团队，POST action=create/remove 支持创建（名称+混合成员多选）与删除；页面文案明示目录团队不代表运行时协作或已交办任务。",
+          "constraints": [
+            "成员上限 64、名称 60 字符等边界与 store 校验一致；删除走既有路由不加二次确认层"
+          ]
+        },
+        {
+          "id": "D5",
+          "text": "新建专家向导末步在必填项齐备时启用提交，POST /.sage/experts action=create；成功显示持久化 USR- id 并声明不授予运行时权限；渲染端契约集中在 expert-directory.ts。",
+          "constraints": [
+            "提交前草稿只存内存；wire 字段与 parseExpertWriteRequest/parseTeamWriteRequest 一一对应"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0472",
+      "title": "ADR-0472 · 记忆域——memory/items+settings device-local 双 store + /.sage/memory 单路由 + 设置记忆 pane",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "个人记忆持久化在 device-local 双文件 memory/items.json 与 memory/settings.json：条目带 MEM- id、三分组 category、source 溯源，0600 原子写、损坏隔离；settings 默认 autoMemory=true、distillModel=sage-standard。",
+          "constraints": [
+            "不进入注册表/知识库/工作区等共享 store；忘掉=物理删除条目"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "新增单路由 GET/POST /.sage/memory，POST 按 action 分派 item-create/item-update/item-remove/settings-update，全部经 admitLocalSystemRead/Write 内核与 route-authority 注册；identity-route-gate 豁免（device-local）；无 provider 回落 memory-store-unavailable。",
+          "constraints": [
+            "不绕过 caller/frame/新鲜度校验；写后必须重读路由再渲染"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "settings-leaves.ts 的 memory 叶接 readMemoryStore 真实 facts，替换 provider-not-wired 占位；S070 pane 按三分组渲染真实条目，修改/忘掉/开关/模型字段全部走同一路由。",
+          "constraints": [
+            "unavailable 态显示路由 code，不估算不造数；wire 契约集中在 memory-directory.ts 判别联合"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "ADR-0473",
+      "title": "ADR-0473 · 审核域——matters/review-reports+findings 双 store、/.sage/reviews 单路由、S023 会话审核结果卡",
+      "status": "accepted（2026-11-11）",
+      "date": "2026-11-11",
+      "decisions": [
+        {
+          "id": "D1",
+          "text": "审核结果持久化在 device-local 双文件 matters/review-reports.json 与 matters/review-findings.json：报告带 RPT- id 与 matterId/artifactId/verdict/expertIds，发现带 FND- id 与 reportId/category/severity/quote/suggestion/basis，0600 原子写、损坏隔离。",
+          "constraints": [
+            "报告与发现生命周期分离；finding 必须引用存在的 reportId"
+          ]
+        },
+        {
+          "id": "D2",
+          "text": "finding 状态机 pending→applied|dismissed 单向流转，终态拒绝重复流转与字段修改；finding-apply/finding-dismiss 只记录决定与时间戳，不产生 artifact 版本。",
+          "constraints": [
+            "不在设备路由伪造改写产物；真实改写归编排层 recordArtifact/artifact-recorded 流"
+          ]
+        },
+        {
+          "id": "D3",
+          "text": "新增单路由 GET/POST /.sage/reviews，POST 按 action 分派 report-create/finding-create/finding-update/finding-apply/finding-dismiss，全部经 admitLocalSystemRead/Write 内核与 route-authority 注册；identity-route-gate 豁免；无 provider 回落 review-store-unavailable。",
+          "constraints": [
+            "不绕过 caller/frame/新鲜度校验；写后必须重读路由再渲染"
+          ]
+        },
+        {
+          "id": "D4",
+          "text": "S023 审核结果卡挂载于 session-view 消息流（review-reports-section.tsx），仅当 session.context.matterRef 存在时渲染并按 report.matterId 过滤；专家 id 经 EXPERT_REGISTRY 解析显示名；读走 /.sage/state 的 reviews 槽位（ReviewStatus→DesktopReviews→props），写 POST /.sage/reviews 后经 onChanged/refreshNow 重取投影。",
+          "constraints": [
+            "未绑定会话不渲染；不设独立 GET 读路径；unavailable 态显示路由 code，不估算不造数"
+          ]
+        }
+      ]
+    },
+    {
       "id": "ADR-0474",
       "title": "ADR-0474 · WP22 删除批：Figma 无面的能力面整批下线（含后端接线）",
       "status": "accepted（2026-11-11）",

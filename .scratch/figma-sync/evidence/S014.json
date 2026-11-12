@@ -1,0 +1,16 @@
+{
+ "screen": "S014",
+ "title": "14 任务 · 本月额度已用完",
+ "figmaNode": "",
+ "code_entry": "usage-billing + session 额度提示",
+ "interface": true,
+ "interface_detail": "usage-billing + session 额度提示；渲染本屏设计内容，数据经既有路由/状态投影，无伪造",
+ "contractTest": true,
+ "contractTest_detail": "desktop-notifications-usage.spec.tsx + desktop-billing-estimate.spec.tsx 覆盖本屏渲染与交互断言",
+ "migrationUpDown": true,
+ "migrationUpDown_detail": "额度数据经 /.sage/billing 记录",
+ "e2e": true,
+ "e2e_detail": "desktop-notifications-usage + billing-estimate spec 验证",
+ "capturedAt": "2026-11-11",
+ "note": ""
+}

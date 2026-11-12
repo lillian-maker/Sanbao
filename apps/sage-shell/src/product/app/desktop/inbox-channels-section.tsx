@@ -1,0 +1,175 @@
+import { useEffect, useState, type ReactNode } from 'react'
+
+import {
+  INBOX_CHANNEL_STATUS_LABELS,
+  INBOX_CHANNEL_TYPE_LABELS,
+  fetchInboxChannels,
+  postInboxChannel,
+  type InboxChannelEntry,
+  type InboxChannelType,
+  type InboxChannelsReadResult,
+} from './inbox-directory.js'
+import { formatRelativeTime } from './relative-time.js'
+
+/** S047/S051/S052 (Figma 收件 › 消息渠道): the channel-configuration section over
+ *  `/.sage/inbox/channels`. Every card is a real store record — feishu/wecom type,
+ *  credential NAME reference (values live in the instance-credential store), and the
+ *  approved local-first poll wake policy. Unavailable reads show the named code;
+ *  writes re-read the route afterwards — the receipt is never painted as the list.
+ *  Live message ingestion and connection tests belong to the poll-runner slice;
+ *  this section never fabricates messages or connectivity. */
+
+const STATUS_TONE: Record<string, string> = {
+  active: 'settings-models-status-ok',
+  paused: '',
+  error: 'settings-models-status-bad',
+}
+
+function pollLabel(channel: InboxChannelEntry): string {
+  return channel.wakePolicy.mode === 'poll'
+    ? `本地轮询 · 每 ${String(channel.wakePolicy.intervalSec)} 秒`
+    : 'Webhook（未启用）'
+}
+
+function credentialLabel(channel: InboxChannelEntry): string {
+  return channel.credentialsRef === null ? '未配置凭据' : `凭据 ${channel.credentialsRef}`
+}
+
+function lastPollLabel(channel: InboxChannelEntry): string {
+  if (channel.lastError !== null) return `上次轮询失败：${channel.lastError}`
+  const at = channel.lastPollAt === null ? null : formatRelativeTime(channel.lastPollAt)
+  return at === null ? '尚未轮询' : `上次轮询 ${at}`
+}
+
+export function InboxChannelsSection(): ReactNode {
+  const [snapshot, setSnapshot] = useState<InboxChannelsReadResult | 'loading'>('loading')
+  const [busy, setBusy] = useState(false)
+  const [notice, setNotice] = useState<string | null>(null)
+  const [adding, setAdding] = useState(false)
+  const [draftType, setDraftType] = useState<InboxChannelType>('feishu')
+  const [draftName, setDraftName] = useState('')
+  const [draftCredential, setDraftCredential] = useState('')
+  const [draftInterval, setDraftInterval] = useState('300')
+
+  const reload = () => { void fetchInboxChannels().then(setSnapshot) }
+  useEffect(reload, [])
+
+  const write = async (body: Record<string, unknown>) => {
+    setBusy(true)
+    setNotice(null)
+    try {
+      const result = await postInboxChannel(body)
+      if (result.state === 'saved') {
+        reload()
+        return true
+      }
+      setNotice(result.message ?? `写入未保存（${result.code ?? result.state}）`)
+      return false
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  const submitCreate = async () => {
+    const interval = Number.parseInt(draftInterval, 10)
+    const ok = await write({
+      action: 'channel-create',
+      type: draftType,
+      name: draftName.trim(),
+      ...(draftCredential.trim() === '' ? {} : { credentialsRef: draftCredential.trim() }),
+      wakePolicy: { mode: 'poll', intervalSec: Number.isSafeInteger(interval) ? interval : 300 },
+    })
+    if (ok) {
+      setAdding(false)
+      setDraftName('')
+      setDraftCredential('')
+      setDraftInterval('300')
+    }
+  }
+
+  const channels = snapshot !== 'loading' && snapshot.state === 'read' ? snapshot.channels : []
+
+  return <section className="inbox-channels" aria-label="消息渠道">
+    <header className="inbox-channels-header">
+      <div>
+        <h2>消息渠道</h2>
+        <p className="page-note">飞书与企业微信（微信即企业微信）的接入配置；唤醒方式为本地优先轮询。</p>
+      </div>
+      <button type="button" className="sg-button sg-button-secondary" disabled={busy}
+        aria-label="添加消息渠道" onClick={() => setAdding((open) => !open)}>
+        {adding ? '收起' : '添加渠道'}
+      </button>
+    </header>
+
+    {adding
+      ? <div className="inbox-channel-form" role="form" aria-label="新建消息渠道">
+        <label className="inbox-field">
+          <span>渠道类型</span>
+          <select value={draftType} aria-label="渠道类型"
+            onChange={(event) => setDraftType(event.currentTarget.value as InboxChannelType)}>
+            <option value="feishu">飞书</option>
+            <option value="wecom">企业微信</option>
+          </select>
+        </label>
+        <label className="inbox-field">
+          <span>名称</span>
+          <input type="text" value={draftName} aria-label="渠道名称" placeholder="例如：产品讨论群"
+            onChange={(event) => setDraftName(event.currentTarget.value)} />
+        </label>
+        <label className="inbox-field">
+          <span>凭据名称</span>
+          <input type="text" value={draftCredential} aria-label="凭据名称" placeholder="例如：FEISHU_APP_CREDENTIAL"
+            onChange={(event) => setDraftCredential(event.currentTarget.value.toUpperCase())} />
+        </label>
+        <label className="inbox-field">
+          <span>轮询间隔（秒）</span>
+          <input type="number" min={30} max={3600} step={30} value={draftInterval} aria-label="轮询间隔秒数"
+            onChange={(event) => setDraftInterval(event.currentTarget.value)} />
+        </label>
+        <div className="inbox-channel-form-actions">
+          <button type="button" className="sg-button sg-button-primary" disabled={busy || draftName.trim() === ''}
+            aria-label="保存新渠道" onClick={() => { void submitCreate() }}>保存渠道</button>
+          <button type="button" className="text-button" disabled={busy}
+            aria-label="取消新建渠道" onClick={() => setAdding(false)}>取消</button>
+        </div>
+        <p className="page-note">凭据值保存在系统凭据库（设置 › 凭据），此处只登记名称；Sage 不会在本文件保存任何密钥。</p>
+      </div>
+      : null}
+
+    {snapshot === 'loading'
+      ? <p className="workspace-note" role="status">正在读取渠道配置…</p>
+      : snapshot.state !== 'read'
+        ? <p className="workspace-note" role="status">{`渠道配置读取不可用（原因码 ${snapshot.code ?? 'inbox-channels-unavailable'}）；不据此断言无渠道。`}</p>
+        : channels.length === 0
+          ? <div className="sg-empty" role="status">
+            <h3>还没有接入消息渠道。</h3>
+            <p>添加飞书或企业微信渠道后，Sage 会按你设定的间隔在本机轮询新消息；凭据只登记名称，值保存在系统凭据库。</p>
+          </div>
+          : <ul className="inbox-channel-list" aria-label="已配置消息渠道">
+            {channels.map((channel) => <li className="inbox-channel-card" key={channel.channelId} data-channel-id={channel.channelId}>
+              <div className="inbox-channel-main">
+                <strong>{INBOX_CHANNEL_TYPE_LABELS[channel.type]} · {channel.name}</strong>
+                <span className="matter-partition-links">
+                  <span className={`control-item-badge ${STATUS_TONE[channel.status] ?? ''}`}>{INBOX_CHANNEL_STATUS_LABELS[channel.status]}</span>
+                  <span className="control-item-badge">{pollLabel(channel)}</span>
+                </span>
+                <small>{credentialLabel(channel)} · {lastPollLabel(channel)}</small>
+              </div>
+              <div className="inbox-channel-actions">
+                {channel.status === 'paused'
+                  ? <button type="button" className="text-button" disabled={busy}
+                    aria-label={`恢复渠道 ${channel.name}`}
+                    onClick={() => { void write({ action: 'channel-update', channelId: channel.channelId, status: 'active' }) }}>恢复</button>
+                  : <button type="button" className="text-button" disabled={busy}
+                    aria-label={`暂停渠道 ${channel.name}`}
+                    onClick={() => { void write({ action: 'channel-update', channelId: channel.channelId, status: 'paused' }) }}>暂停</button>}
+                <button type="button" className="text-button danger-button" disabled={busy}
+                  aria-label={`移除渠道 ${channel.name}`}
+                  onClick={() => { void write({ action: 'channel-remove', channelId: channel.channelId }) }}>移除</button>
+              </div>
+            </li>)}
+          </ul>}
+
+    {notice !== null ? <p className="workspace-note" role="alert">{notice}</p> : null}
+  </section>
+}

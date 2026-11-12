@@ -1,4 +1,5 @@
-import { buildLocalSkillsRoster, createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'
+import { createKnowledgeAndCollaborationWiring } from './main-collaboration-knowledge-wiring.js'
+import { createSessionSatellitesWiring } from './main-session-satellites.js'
 /** Sage Electron shell: custom protocol, one window, host child lifecycle. */
 
 import { existsSync, readFileSync } from 'node:fs'
@@ -48,12 +49,13 @@ import { ACTION_AUTHORITY_TABLE } from './action-authority-table.js'
 import { createWorkspaceMetaWiring, createWorkspaceMutations } from './workspace-mutations.js'
 import { createFileCandidates, createFileReferences } from './workspace-files.js'
 import { createDraftStore } from './draft-store.js'
-import { createSessionChannel, type SessionAttachmentInput } from './session-channel.js'
+import { createSessionChannel } from './session-channel.js'
 import { createAttachments } from './attachments.js'
 import { createArtifacts } from './artifacts.js'
-import { createSearch } from './search.js'
 import { createMatterList, matterWorkspaceOf } from './matter-list.js'
-import { createSideChats } from './side-chats.js'
+import { mutateInboxChannels, readInboxChannels } from './inbox-channel-store.js'
+import { mutateInboxMessages, readInboxMessages } from './inbox-message-store.js'
+import { createInboxPoller, unavailableInboxPollProvider, type InboxCredentialPresence } from './inbox-poller.js'
 import { createActionConfirmationStore } from '../appservice/action-confirmations.js'
 import { createEditDrafts } from './edit-drafts.js'
 import { createMatterAdmin } from './matter-admin.js'
@@ -67,13 +69,7 @@ import { createSessionHistory } from './session-history.js'
 import { createClarifications } from './clarifications.js'
 import { createSessionAnchors } from './session-anchors.js'
 import { createSessionEdits } from './session-edits.js'
-import { createInputSelections } from './input-selections.js'
-import { createPlanMode } from './plan-mode.js'
-import { createApprovals } from './approvals.js'
-import { createModelQueue } from './model-queue.js'
-import { createTerminal } from './terminal.js'
 import { createToolResults } from './tool-results.js'
-import { createFeedback } from './feedback.js'
 import { createPendingInputs } from './pending-inputs.js'
 import { createPreferences } from './preferences.js'
 import { createPlaybookWiring } from './main-playbook-wiring.js'
@@ -81,6 +77,7 @@ import { createSettings } from './settings.js'
 import { readExtensionsUserLayer } from './extensions.js'
 import type { PreferenceValues } from './preferences.js'
 import { createDisplayThemeAdapter } from './display-theme.js'
+import { readMemoryStore } from './memory-store.js'
 import { listSettingsLeaves } from './settings-leaves.js'
 import { createMatterLinkStore } from './matter-workspace-links.js'
 import type { MatterLinkAdmissionPorts } from './matter-link-admission.js'
@@ -115,7 +112,7 @@ import { createAcceptanceWiring, createKnowledgeReadWiring } from './acceptance-
 import { createArtifactVersions } from './artifact-versions.js'
 import { createDiagnosticBundle } from './diagnostics-bundle.js'
 import { createAutomationWiring } from './automation-scheduler.js'
-import { createNotificationWiring } from './notification-wiring.js'
+import { createNotificationRuntime } from './notification-runtime.js'
 import { readCollaboration } from '../persistence/collaboration-store.js'
 
 const SCHEME = 'dsh-app'
@@ -446,11 +443,23 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
   const settingsWiring = {
     settings: () => settings.snapshot(),
     settingsSave: (request: SettingsWriteRequest) => settings.save(request),
+    // S002: the state-poll gate fact. `absent` is a fresh install — defaults say not completed,
+    // which is the truth; only `unreadable` may answer unavailable (never a half-read family).
+    onboarding: () => {
+      const snapshot = settings.snapshot()
+      return snapshot.readState === 'unreadable'
+        ? { state: 'unavailable' as const, code: snapshot.code ?? 'settings-unavailable' }
+        : { state: 'read' as const, completed: snapshot.families.onboarding.completed }
+    },
   }
-  const { knowledgeWiring, collaborationWiring } = createKnowledgeAndCollaborationWiring(paths)
+  const { knowledgeWiring, collaborationWiring, expertDirectoryWiring, memoryWiring, reviewWiring, graphWiring, inboxWiring, billingWiring } = createKnowledgeAndCollaborationWiring(paths)
   const knowledgeReadWiring = createKnowledgeReadWiring(paths)
   const acceptanceWiring = createAcceptanceWiring(paths)
-  const notificationWiring = createNotificationWiring(paths)
+  const { wiring: notificationWiring, delivery: notificationDelivery } = createNotificationRuntime({
+    paths,
+    settings: () => settings.snapshot(),
+    billingWiring,
+  })
   // R11: the timer runs here, in main. `stop` clears it on app exit; the persisted nextRunAt
   // stays untouched so the next boot resumes from it.
   const automationWiring = createAutomationWiring(paths)
@@ -523,116 +532,19 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
     bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
   })
-  const inputSelections = createInputSelections({
-    filePath: join(paths.root, 'sessions', 'input-selections.json'),
-    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    now: () => new Date().toISOString(),
-    plugins: () => {
-      const snapshot = host.readSnapshot()
-      const readiness = runtimeInventoryReadiness.snapshot()
-      const classified = classifyPlugins(readiness.state === 'settled' ? readiness.result : undefined, snapshot.kind === 'active'
-        ? { kind: 'active', bootId: snapshot.bootId, runtimeGeneration: snapshot.runtimeGeneration, loaderPhase: snapshot.loaderPhase }
-        : { kind: 'unavailable' })
-      if (classified.state !== 'read') return { state: 'unavailable', code: classified.code ?? 'inventory-not-read' }
-      const extPlugins = readExtensionsUserLayer(paths).entries.plugins
-      const userPluginRows = extPlugins.state === 'read' ? extPlugins.items.map((p) => ({ identity: p.id, version: p.version || null, digestShort: null })) : []
-      const baseRows = classified.components.map((component) => ({ identity: component.identity, version: component.version, digestShort: component.artifactDigestShort }))
-      const seen = new Set(baseRows.map((r) => r.identity))
-      return { state: 'read', rows: [...baseRows, ...userPluginRows.filter((u) => !seen.has(u.identity))] }
-    },
-    localSkills: () => buildLocalSkillsRoster(paths),
-  })
   const commerceToolResultsByMatter = createCommerceToolResultsStore(join(paths.root, 'matters', 'commerce-tool-results.json'))
-  const sendWithSelections = async (request: { readonly matterRef: string, readonly workspaceRoot: string, readonly text: string, readonly mode?: 'queue' | 'steer', readonly attachments?: readonly SessionAttachmentInput[], readonly requestId?: string }) => {
-    const prefix = inputSelections.carryPrefix(request.matterRef)
-    const enriched = buildCommercePromptEnrichment(paths, prefix + request.text, { deferPersist: true, matterRef: request.matterRef })
-    const outcome = await sessionChannel.send({ ...request, text: enriched.enrichedText })
-    if (outcome.state === 'accepted' || outcome.state === 'deferred') {
-      enriched.commit(request.matterRef)
-      inputSelections.consume(request.matterRef)
-      commerceToolResultsByMatter.set(request.matterRef, enriched.declarations)
-    }
-    return outcome
-  }
-  const planMode = createPlanMode({
-    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
-    now: () => new Date().toISOString(),
+  const { inputSelections, sendWithSelections, planMode, approvals, modelQueue, terminal, feedback, searchWiring, sideChatWiring } = createSessionSatellitesWiring({
+    paths,
+    host,
+    runtimeInventoryReadiness,
+    pendingInputs,
+    sessionChannel,
+    trustedDefaultWorkspaceRoot,
+    drafts,
+    signedIn,
+    scopedMatterRef,
+    commerceToolResultsByMatter,
   })
-  const approvals = createApprovals({
-    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
-    now: () => new Date().toISOString(),
-    pending: pendingInputs,
-  })
-  const modelQueue = createModelQueue({
-    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
-    now: () => new Date().toISOString(),
-  })
-  const terminal = createTerminal({
-    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    bindingsFile: join(paths.root, 'sessions', 'bindings.json'),
-    now: () => new Date().toISOString(),
-  })
-  const feedback = createFeedback({
-    filePath: join(paths.root, 'feedback', 'feedback.json'),
-    now: () => new Date().toISOString(),
-    nextId: () => randomUUID(),
-  })
-  const search = createSearch({
-    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    listMatterFacts: () => {
-      const gate = drafts.list(signedIn())
-      if (gate.state !== 'ready') return []
-      const facts = []
-      for (const draft of gate.drafts) {
-        if (draft.status !== 'converted' || draft.matterRef === null || draft.matterRef === '') continue
-        facts.push({
-          matterRef: draft.matterRef,
-          goal: draft.fields.goal,
-          deliverable: draft.fields.deliverable,
-          responsibility: draft.fields.responsibility,
-        })
-      }
-      return facts
-    },
-  })
-  const searchWiring = {
-    search: (request: { readonly query: string }) => search.search(request.query),
-  }
-  const sideChats = createSideChats({
-    callBridge: (endpoint, payload) => host.bridgeCall(endpoint, payload),
-    streamCall: (endpoint, payload, onFrame) => host.bridgeStream(endpoint, payload, onFrame),
-    ensureMainSession: async (matterRef) => {
-      const workspaceRoot = trustedDefaultWorkspaceRoot(matterRef)
-      if (workspaceRoot === undefined) return { ok: false as const, code: 'session-workspace-unavailable' }
-      return sessionChannel.ensureSession(matterRef, workspaceRoot)
-    },
-    sendToMain: async (matterRef, text) => {
-      const workspaceRoot = trustedDefaultWorkspaceRoot(matterRef)
-      if (workspaceRoot === undefined) return { state: 'refused' as const, code: 'session-workspace-unavailable' }
-      const enriched = buildCommercePromptEnrichment(paths, text, { deferPersist: true, matterRef })
-      const outcome = await sessionChannel.send({ matterRef, workspaceRoot, text: enriched.enrichedText })
-      if (outcome.state === 'accepted' || outcome.state === 'deferred') { enriched.commit(matterRef); commerceToolResultsByMatter.set(matterRef, enriched.declarations) }
-      if (outcome.state === 'accepted') return { state: 'accepted' as const, requestId: outcome.requestId }
-      if (outcome.state === 'deferred') return { state: 'deferred' as const, requestId: outcome.itemId }
-      if (outcome.state === 'unknown') return { state: 'unknown' as const, code: outcome.code }
-      return { state: 'refused' as const, code: outcome.code }
-    },
-    isPaused: (matterRef) => pendingInputs.isPaused(matterRef),
-    now: () => new Date().toISOString(),
-    nextId: () => randomUUID(),
-    file: join(paths.root, 'sessions', 'side-chats.json'),
-  })
-  const sideChatWiring = {
-    sideChats: () => sideChats.list(scopedMatterRef()),
-    sideChatCreate: (request: { readonly matterRef: string }) => sideChats.create(request.matterRef),
-    sideChatSend: (request: { readonly sideChatId: string, readonly text: string }) => sideChats.send(request),
-    sideChatRead: (request: { readonly sideChatId: string }) => sideChats.read(request),
-    sideChatReturn: (request: { readonly sideChatId: string, readonly text: string }) => sideChats.returnToMain(request),
-    sideChatScope: sideChats.scopeOf,
-  }
   const matterAdmin = createMatterAdmin({
     filePath: join(paths.root, 'matters', 'admin.json'),
     now: () => new Date().toISOString(),
@@ -662,9 +574,54 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     pendingCount: (matterRef) => pendingInputs.snapshot(matterRef).items.filter((item) => item.state === 'pending').length,
     acceptanceCandidateCount: (matterRef) => artifacts.cardsFor(matterRef).length,
     archivedOf: (matterRef) => matterAdmin.isArchived(matterRef),
+    // S047–S053 (DB-7): the newest channel message bound to this matter projects the
+    // inbox link (source/assignee/delegate). Read lazily per derive — a message write
+    // moves the row on the next state poll, no cache pins it.
+    inboxOf: (matterRef) => {
+      const read = readInboxMessages(paths.root)
+      if (read.state !== 'read') return null
+      const linked = read.messages
+        .filter((message) => message.matterRef === matterRef)
+        .sort((left, right) => (left.receivedAt < right.receivedAt ? 1 : left.receivedAt > right.receivedAt ? -1 : 0))[0]
+      if (linked === undefined) return null
+      return {
+        source: { channelType: linked.channelType, channelId: linked.channelId, senderName: linked.senderName },
+        assignee: linked.assignee,
+        delegate: linked.delegatedFrom,
+        handoverNote: linked.handoverNote,
+      }
+    },
   })
   const matterListWiring = {
-    matterList: () => matterList.derive(),
+    // S069/ADR-0467: every state projection re-derives the matter list — the same read
+    // refreshes the dock badge, so badgeNeedsAction × counts.action has exactly one path.
+    matterList: () => {
+      const state = matterList.derive()
+      notificationDelivery.refreshBadge(state.state === 'read' ? state.counts.action : null)
+      return state
+    },
+  }
+  // S047–S053: the inbound message ledger. Deps close over the sibling stores — the
+  // channel type comes from channels.json (the record's own claim is checked against
+  // it), and a linked matterRef must name a real matter in this same projection. The
+  // poll runner's recordMessage rides the same deps — one fact, one home.
+  const inboxMessageDeps = {
+    knownChannel: (channelId: string) => {
+      const channels = readInboxChannels(paths.root)
+      if (channels.state !== 'read') return null
+      return channels.channels.find((channel) => channel.channelId === channelId)?.type ?? null
+    },
+    knownMatter: (matterRef: string) => matterList.derive().items.some((item) => item.matterRef === matterRef),
+  }
+  const inboxMessagesWiring = {
+    inboxMessagesStoreRead: () => {
+      const store = readInboxMessages(paths.root)
+      return store.state === 'read' ? store : undefined
+    },
+    inboxMessagesStoreWrite: (request: Parameters<typeof mutateInboxMessages>[1]) => {
+      const outcome = mutateInboxMessages(paths.root, request, inboxMessageDeps)
+      return outcome.state === 'unavailable' ? undefined : outcome
+    },
   }
   const attachmentWiring = {
     attachments: () => attachments.snapshot(scopedMatterRef()),
@@ -1084,6 +1041,41 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
     }
     process.stdout.write(`sage shell: trial mode active (${trialScope.reason})\n`)
   }
+  // One credentials port serves both the `/.sage/credentials` route and the inbox poller's
+  // presence probe — same write-only bridge, same identity-session admission.
+  const credentialsPort = createCredentials(
+    (endpoint, payload) => host.bridgeCall(endpoint, payload),
+    () => vault.identitySession(),
+  )
+  // S047–S053 (Q-H3): the local-first wake runner. It polls each channel at its own
+  // wakePolicy.intervalSec with exponential backoff; the provider boundary is the named
+  // `inbox-provider-not-wired` unavailable until a Feishu/WeCom adapter is approved —
+  // scheduling, credential presence, backoff and persistence are all real today.
+  const inboxPoller = createInboxPoller({
+    channels: () => readInboxChannels(paths.root),
+    credentialPresence: async (name): Promise<InboxCredentialPresence> => {
+      const outcome = await credentialsPort({ action: 'describe', name })
+      if (outcome.state !== 'read') return 'unavailable'
+      return outcome.entries[0]?.configured === true ? 'configured' : 'missing'
+    },
+    provider: unavailableInboxPollProvider,
+    recordPoll: (channelId, ok, error) => {
+      mutateInboxChannels(paths.root, { kind: 'channel-poll-record', channelId, ok, ...(error === undefined ? {} : { error }) })
+    },
+    recordMessage: (channel, message) => {
+      mutateInboxMessages(paths.root, {
+        kind: 'message-record',
+        channelId: channel.channelId,
+        channelType: channel.type,
+        externalId: message.externalId,
+        senderName: message.senderName,
+        text: message.text,
+        ...(message.receivedAt === undefined ? {} : { receivedAt: message.receivedAt }),
+      }, inboxMessageDeps)
+    },
+  })
+  inboxPoller.start()
+  app.on('will-quit', () => inboxPoller.stop())
   const prepareEnsure = createSessionPromptPrepareEnsure({
     identityPolicy: createSessionCoreIdentityPort({
       vault,
@@ -1315,11 +1307,15 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
           const snapshot = host.readSnapshot()
           const policy = loadOrganizationPolicy({ policyPath: activePolicyPath, readFileBytes: (path) => readFileSync(path) })
           const folded = lastWorkspaceFold
+          const memory = readMemoryStore(paths.root)
           return listSettingsLeaves({
             host: { kind: snapshot.kind === 'active' ? 'active' : 'unavailable' },
             organizationRef: policy.kind === 'loaded' ? policy.policy.organizationId : null,
             workspaceCount: folded?.state === 'read' ? folded.entries.length : 0,
             workspaceFoldRead: folded?.state === 'read',
+            memory: memory.state === 'read'
+              ? { state: 'read', itemCount: memory.items.length, autoMemory: memory.settings.autoMemory }
+              : { state: 'unavailable' },
           })
         },
         ...preferenceWiring,
@@ -1333,11 +1329,14 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...artifactVersionPorts,
         diagnosticsExport,
         ...collaborationWiring,
+        ...expertDirectoryWiring,
+        ...memoryWiring,
+        ...reviewWiring,
+        ...graphWiring,
+        ...inboxWiring,
+        ...billingWiring,
         extensions: () => readExtensionsUserLayer(paths),
-        credentials: createCredentials(
-          (endpoint, payload) => host.bridgeCall(endpoint, payload),
-          () => vault.identitySession(),
-        ),
+        credentials: credentialsPort,
         modelRoutes: modelRoutesPort,
         ...sessionWiring,
         ...attachmentWiring,
@@ -1345,6 +1344,7 @@ async function main(paths: SagePaths, trialScope: TrialScope): Promise<void> {
         ...externalLinkWiring,
         ...searchWiring,
         ...matterListWiring,
+        ...inboxMessagesWiring,
         ...sideChatWiring,
         ...matterLinkWiring,
         ...editDraftWiring,

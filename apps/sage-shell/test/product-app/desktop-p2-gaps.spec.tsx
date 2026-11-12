@@ -119,11 +119,11 @@ describe('gap 2 (frame 13): right-rail tabs', () => {
 })
 
 describe('gap 3 (frames 99-104): 1100 / 860 breakpoints', () => {
-  it('pins the rail drawer at 1100 and the 227px sidebar expansion at 860', () => {
+  it('pins the rail drawer at 1100 and the 256px sidebar expansion at 860', () => {
     expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('@media (max-width: 1100px)')
     expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('.sage-desktop .artifact-rail { position: fixed;')
     expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('@media (max-width: 860px)')
-    expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('.sage-desktop .product-sidebar.mobile-expanded { width: 227px;')
+    expect(SAGE_DESKTOP_LIFECYCLE_CSS).toContain('.sage-desktop .product-sidebar.mobile-expanded { width: 256px;')
   })
 
   it('toggles .mobile-expanded with ⌘\\ below 860px', async () => {
@@ -150,17 +150,37 @@ describe('gap 4 (frames 47-49): Inbox board/list and sub-filters', () => {
     items: [
       { itemId: 'a1', matterRef: 'matter:a1', title: '待决定事项', partition: 'action', triggers: [{ kind: 'pending-inputs', ref: 'matter:a1', count: 1 }], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: '2026-11-06T00:00:00Z' },
       { itemId: 'a2', matterRef: 'matter:a2', title: '普通事项', partition: 'action', triggers: [], acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: '2026-11-06T00:00:00Z' },
+      {
+        itemId: 'a3', matterRef: 'matter:a3', title: '渠道交接事项', partition: 'action', triggers: [],
+        acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: '2026-11-06T00:00:00Z',
+        inbox: {
+          source: { channelType: 'wecom', channelId: 'INB-BBBBBBBB', senderName: 'Wang Min' },
+          assignee: 'Lillian Li', delegate: 'Wang Min', handoverNote: '已离职交接',
+        },
+      },
+      {
+        itemId: 'a4', matterRef: 'matter:a4', title: '渠道未指派事项', partition: 'action', triggers: [],
+        acceptanceCandidateCount: 0, lifecycle: 'active', updatedAt: '2026-11-06T00:00:00Z',
+        inbox: {
+          source: { channelType: 'feishu', channelId: 'INB-AAAAAAAA', senderName: 'Lillian Li' },
+          assignee: null, delegate: null, handoverNote: null,
+        },
+      },
     ],
-    counts: { action: 2, inProgress: 0, acceptance: 0 },
+    counts: { action: 4, inProgress: 0, acceptance: 0 },
   }
   const mountInbox = () => mountNode(createElement(MatterPartitionPage, {
     page: 'action', title: '收件', note: '收件说明', list, navigate: () => undefined,
   }))
 
-  it('renders the 列表 / 看板 switch and the two Inbox filters', async () => {
+  it('renders the 列表 / 看板 switch and the four Inbox filters with real counts', async () => {
     const container = await mountInbox()
     expect(tabLabels(container, '视图')).toEqual(['列表', '看板'])
-    expect(tabLabels(container, '收件筛选')).toEqual(['全部', '需要我决定'])
+    // tab textContent carries the live count badge — 全部4 / 需要我决定1 / @ 与指派1 / 外部消息2.
+    expect(tabLabels(container, '收件筛选')).toEqual(['全部4', '需要我决定1', '@ 与指派1', '外部消息2'])
+    const counts = [...container.querySelectorAll<HTMLElement>('[aria-label="收件筛选"] .partition-filter-count')]
+      .map(node => node.textContent)
+    expect(counts).toEqual(['4', '1', '1', '2'])
   })
 
   it('filters 需要我决定 by the pending-input trigger', async () => {
@@ -170,12 +190,31 @@ describe('gap 4 (frames 47-49): Inbox board/list and sub-filters', () => {
     expect(container.textContent).not.toContain('普通事项')
   })
 
+  it('filters @ 与指派 and 外部消息 on the real inbox link — never on fabricated fields', async () => {
+    const container = await mountInbox()
+    const tabs = () => [...container.querySelectorAll<HTMLButtonElement>('[aria-label="收件筛选"] [role="tab"]')]
+    // @ 与指派: only the matter whose inbox link names an assignee or a delegate.
+    await act(async () => { tabs()[2]?.click() })
+    expect(container.textContent).toContain('渠道交接事项')
+    expect(container.textContent).not.toContain('渠道未指派事项')
+    expect(container.textContent).not.toContain('普通事项')
+    // 外部消息: every matter carrying a channel origin, assigned or not.
+    await act(async () => { tabs()[3]?.click() })
+    expect(container.textContent).toContain('渠道交接事项')
+    expect(container.textContent).toContain('渠道未指派事项')
+    expect(container.textContent).not.toContain('普通事项')
+    // The badges name the real channel and people facts.
+    expect(container.textContent).toContain('企业微信 · Wang Min')
+    expect(container.textContent).toContain('指派给 Lillian Li')
+    expect(container.textContent).toContain('交接自 Wang Min')
+  })
+
   it('switches the same rows to a board grid and keeps the filter off non-Inbox pages', async () => {
     const container = await mountInbox()
     await act(async () => { container.querySelector<HTMLButtonElement>('[aria-label="视图"] [role="tab"]:nth-of-type(2)')?.click() })
     const board = container.querySelector<HTMLElement>('ul[data-view="看板"]')
     expect(board?.classList.contains('partition-board')).toBe(true)
-    expect(board?.querySelectorAll('li.partition-row').length).toBe(2)
+    expect(board?.querySelectorAll('li.partition-row').length).toBe(4)
 
     const inProgress = await mountNode(createElement(MatterPartitionPage, {
       page: 'in-progress', title: '进行中', note: '进行中说明', list, navigate: () => undefined,
