@@ -873,9 +873,11 @@ async function accept(options, result) {
   if (interruptedSignal !== undefined) throw new Error(`acceptance interrupted by ${interruptedSignal}`)
 
   result.cleanup = {
-    firstProcessGroupEmpty: firstCleanup.after.length === 0,
-    restartProcessGroupEmpty: restartCleanup.after.length === 0,
-    knowledgeProcessGroupEmpty: knowledgeCleanup.after.length === 0,
+    // Same live-row semantics as cleanupLaunch's assert: a `<defunct>` row is an unreaped zombie,
+    // not an orphan, and must not fail the flag (measured 2026-11-12: knowledge phase left one).
+    firstProcessGroupEmpty: liveProcessRows(firstCleanup.after).length === 0,
+    restartProcessGroupEmpty: liveProcessRows(restartCleanup.after).length === 0,
+    knowledgeProcessGroupEmpty: liveProcessRows(knowledgeCleanup.after).length === 0,
     firstCdpPortClosed: firstCleanup.cdpPortClosed,
     restartCdpPortClosed: restartCleanup.cdpPortClosed,
     knowledgeCdpPortClosed: knowledgeCleanup.cdpPortClosed,
