@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import { Icon } from './icons.js'
+import { formatRelativeTime } from './relative-time.js'
 
 /** ADR-0438 D7: the single home of the product page union. It used to be written here *and* in
  *  `page.tsx`; the copies stayed equal only by luck. Chosen here rather than `page.tsx` because
@@ -34,9 +35,18 @@ export type QuickStartView =
   | { readonly phase: 'preparing' | 'starting' }
   | { readonly phase: 'confirm', readonly goal: string, readonly onStart: () => void, readonly onCancel: () => void }
 
-export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date(), quickStart }: {
+export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, now = new Date(), quickStart, inProgress }: {
   readonly suggest: (text: string) => void
   readonly quickStart?: QuickStartView
+  /** Frame 03 「进行中 · N」: real matter-list rows only — title, linked workspace and the
+   *  last-update stamp. Figma's expert-action/progress/duration fields have no projection yet
+   *  and are not fabricated here. */
+  readonly inProgress?: {
+    readonly count: number
+    readonly items: readonly { readonly matterRef: string; readonly title: string; readonly workspaceTitle: string | null; readonly updatedAt: string }[]
+    readonly onViewAll: () => void
+    readonly onOpen: (matterRef: string) => void
+  }
   readonly resumableMatters?: readonly { readonly matterRef: string; readonly title: string }[]
   readonly onResumeMatter?: (matterRef: string) => void
   readonly now?: Date
@@ -79,5 +89,22 @@ export function HomeContent({ suggest, resumableMatters = [], onResumeMatter, no
         </button>)}
       </div>
     </section>
+    {inProgress === undefined || inProgress.count === 0 ? null
+      : <section className="home-in-progress" aria-label="进行中">
+        <header className="home-in-progress-head">
+          <h2>进行中 · {inProgress.count}</h2>
+          <button type="button" className="text-button" onClick={inProgress.onViewAll}>查看全部</button>
+        </header>
+        <ul className="home-in-progress-list">
+          {inProgress.items.map((item) => <li key={item.matterRef}>
+            <button type="button" className="home-in-progress-row" onClick={() => inProgress.onOpen(item.matterRef)}>
+              <strong>{item.title}</strong>
+              <span className="page-note">
+                {[item.workspaceTitle, formatRelativeTime(item.updatedAt)].filter((part) => part !== null && part !== '').join(' · ')}
+              </span>
+            </button>
+          </li>)}
+        </ul>
+      </section>}
   </div>
 }

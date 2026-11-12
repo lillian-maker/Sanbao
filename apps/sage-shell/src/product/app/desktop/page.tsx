@@ -511,7 +511,30 @@ export function DesktopPage({
         </div>
         {composerSurface ? <ReadStatus state={state} retry={retry} busy={busy} /> : null}
         {taskSurface
-          ? (session === undefined || composing ? <HomeContent suggest={suggest} {...(quickStartView === undefined ? {} : { quickStart: quickStartView })}
+          ? (session === undefined || composing ? <HomeContent suggest={suggest}
+              {...(quickStartView === undefined ? {} : { quickStart: quickStartView })}
+              {...(state.kind === 'read' && state.matterList?.state === 'read' && state.matterList.counts.inProgress > 0
+                ? {
+                    inProgress: {
+                      count: state.matterList.counts.inProgress,
+                      items: state.matterList.items
+                        .filter((item) => item.partition === 'in-progress' && item.lifecycle === 'active' && item.matterRef !== null)
+                        .slice(0, 3)
+                        .map((item) => ({ matterRef: item.matterRef!, title: item.title, workspaceTitle: item.workspaceTitle, updatedAt: item.updatedAt })),
+                      onViewAll: () => setPage('进行中'),
+                      onOpen: (matterRef: string) => {
+                        const active = state.activeContext
+                        if (active?.state !== 'inactive') return
+                        const gen = active.contextGeneration
+                        if (gen === null) return
+                        void selectDesktopMatter(matterRef, gen).then((outcome) => {
+                          if (outcome.state === 'selected') { setNotice(`已恢复事项「${matterRef}」会话上下文。`); refreshNow() }
+                          else if (outcome.state === 'refused') setNotice(`恢复事项未受理（${outcome.code}）。`)
+                        })
+                      },
+                    },
+                  }
+                : {})}
               resumableMatters={state.kind === 'read' && state.activeContext?.state === 'inactive' && state.matterList?.state === 'read' && state.matterLinks?.state === 'read'
                 ? state.matterList.items
                     .filter((item) => item.lifecycle === 'active' && item.matterRef !== null && item.matterRef !== '' && state.matterLinks!.links.some((l) => l.matterRef === item.matterRef && l.isDefault))

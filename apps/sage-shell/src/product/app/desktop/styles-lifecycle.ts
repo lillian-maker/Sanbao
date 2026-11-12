@@ -158,6 +158,15 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 0; }
 .sage-desktop .suggestion-copy strong { font-size: 12px; font-weight: 600; }
 .sage-desktop .suggestion-copy small { font-size: 11px; line-height: 14px; color: var(--sage-muted); }
 .sage-desktop .welcome-content.sg-home .sg-avatar--48 { width: 32px; height: 32px; }
+.sage-desktop .home-in-progress { margin-top: 14px; }
+.sage-desktop .home-in-progress-head { display: flex; align-items: baseline; justify-content: space-between; margin-bottom: 6px; }
+.sage-desktop .home-in-progress-head h2 { margin: 0; font-size: 12px; font-weight: 600; color: var(--sage-muted); }
+.sage-desktop .home-in-progress-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 4px; }
+.sage-desktop .home-in-progress-row { display: grid; gap: 2px; width: 100%; padding: 8px 12px; border: 1px solid var(--sage-border); border-radius: 10px; background: var(--sage-surface); color: var(--sage-ink); text-align: left; }
+.sage-desktop .home-in-progress-row:hover:not(:disabled) { border-color: var(--sage-border-tertiary); background: var(--sage-bubble); }
+.sage-desktop .home-in-progress-row:focus-visible { outline: 2px solid var(--sage-focus); outline-offset: 2px; }
+.sage-desktop .home-in-progress-row strong { font-size: 12px; font-weight: 600; }
+.sage-desktop .home-in-progress-row .page-note { font-size: 11px; }
 
 /* Sidebar: Figma final (S003/S027) — 256px rail, 34px nav rows r6, 36px 新任务 card r10. */
 .sage-desktop .product-sidebar .sidebar-top { height: 42px; padding: 14px 12px 0; }
