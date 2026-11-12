@@ -119,7 +119,7 @@ source: human+ai
 
 - C03 导航分组：保留分组结构，记 Figma 扁平导航偏离（裁决已定）。
 - C04 个人资料：称呼我/助手名/业务信息无对应写模型，记偏离；邮箱/切换账号/退出登录由 amber 登录面承载。
-- C07/C27 快捷键：查看+搜索已在；录制改绑需 settings 写路径逐命令核对，记待办（非阻塞）。
+- C07/C27 快捷键：**已实现**——ShortcutEditModal 录制/保存/冲突拒绝/自定义计数全链路（settings-shortcuts.tsx + saveShortcuts→postSettingsPatch('shortcuts')），22/22 测试绿；W5 矩阵判定为旧快照。
 - C08 外观：参数组合+风格矩阵说明为诚实降级；5 预置主题风格卡需主题包机制，挂起。
 - C10 模型：快速/均衡/深度档路由已存在（model-selector pickSmartTierSelection）；Figma「自动/标准/深度」命名与语义不同（无自动档），记偏离。
 - C14 安全两步验证/设备列表/授权、C18-C21 企业管理四 pane：无后端，保持诚实未接通态（已是）。
