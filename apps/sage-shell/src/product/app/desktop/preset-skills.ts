@@ -3,11 +3,12 @@
  *  Grouping key is the expert's business group (8 groups, 100% coverage); 「用于 N 位专家」 is counted
  *  here, not stored. MGT seats carry no runtime skills (Q7-A) and are excluded by construction. */
 import { EXPERT_REGISTRY } from '../../expert-registry.generated.js'
-import { EXPERT_PRESET_BUNDLES, SKILL_SOP_BRIEFS } from './expert-skill-bundles.js'
+import { EXPERT_PRESET_BUNDLES, SKILL_DISPLAY_TITLES, SKILL_SOP_BRIEFS } from './expert-skill-bundles.js'
 
 export interface PresetSkill {
   readonly id: string
-  /** Chinese title from the SOP brief when one exists; otherwise the id itself (never invented). */
+  /** Chinese title: SOP brief first (curated copy), then the authored display title,
+   *  otherwise the id itself (never invented). */
   readonly title: string
   readonly summary: string | null
   readonly hasSop: boolean
@@ -48,7 +49,7 @@ export function presetSkillCatalog(): PresetSkillCatalog {
     const brief = SKILL_SOP_BRIEFS[entry.id]
     byId.set(entry.id, {
       id: entry.id,
-      title: brief?.title ?? entry.id,
+      title: brief?.title ?? SKILL_DISPLAY_TITLES[entry.id] ?? entry.id,
       summary: brief?.summary ?? null,
       hasSop: brief !== undefined,
       experts: entry.experts,

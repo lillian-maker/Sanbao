@@ -438,6 +438,9 @@ describe('the extensions store wiring (P04 wave: installed.plugins.empty)', () =
     expect(preset.querySelectorAll('.preset-skills-group')).toHaveLength(8)
     expect(preset.textContent).toContain('用于 ')
     expect(preset.textContent).toContain('位专家')
+    // GAP-01: authored CJK display titles replace raw skill ids on preset cards.
+    expect(preset.textContent).toContain('双向错误预算')
+    expect(preset.textContent).not.toContain('p2s-agent-error-budget')
     expect(statusNote(container).textContent).toBe('这一类扩展还没有本地存储（extensions-home-absent）——本版本未接通，不是读取失败')
     await click(control(container, '添加技能'))
     const skillMenu = container.querySelector('[role="menu"][aria-label="技能添加菜单"]')
