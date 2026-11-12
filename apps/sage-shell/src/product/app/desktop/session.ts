@@ -94,6 +94,8 @@ export interface DesktopTurnProcess {
   readonly durationMs: number | null
   readonly endedAt: number | null
   readonly iterations: number | null
+  /** ADR-0378: per-turn `llm/retry` count; absent on older producers reads as null, never 0. */
+  readonly retries: number | null
   readonly fileWrites: readonly {
     readonly name: string
     readonly file: string | null
@@ -344,10 +346,12 @@ function parseTurnProcess(input: unknown): DesktopTurnProcess {
     })
     : []
   const endedAt = record.endedAt
+  const retries = record.retries
   return {
     durationMs: typeof duration === 'number' && Number.isSafeInteger(duration) && duration >= 0 ? duration : null,
     endedAt: typeof endedAt === 'number' && Number.isSafeInteger(endedAt) && endedAt >= 0 ? endedAt : null,
     iterations: typeof iterations === 'number' && Number.isSafeInteger(iterations) && iterations >= 0 ? iterations : null,
+    retries: typeof retries === 'number' && Number.isSafeInteger(retries) && retries >= 0 ? retries : null,
     fileWrites,
   }
 }

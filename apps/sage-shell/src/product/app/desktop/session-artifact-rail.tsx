@@ -66,6 +66,7 @@ export function TurnProcessFooter({ lastTurnEnd, turnProcess }: {
     meta.push(`耗时 ${formatDuration(turnProcess.durationMs)}`)
   }
   if (turnProcess.iterations !== null) meta.push(`${turnProcess.iterations} 步`)
+  if (turnProcess.retries !== null && turnProcess.retries > 0) meta.push(`重试 ${String(turnProcess.retries)}`)
   if (readGeneralToggle('显示工具调用次数', false)) meta.push(`工具调用 ${String(turnProcess.fileWrites.length)} 次`)
   const changed = turnProcess.fileWrites.filter((item) => item.added !== null || item.removed !== null)
   const fileCount = new Set(turnProcess.fileWrites.map((item) => item.file).filter((file): file is string => file !== null)).size
