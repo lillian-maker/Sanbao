@@ -57,6 +57,13 @@ source: human+ai
 - E20 会话档案已保留并迁移，不在删除范围。
 - 删除前逐项 grep 引用与测试断言；siteTemplates/automation/knowledge 投影消费方同步清理。
 
+> **amber-lever 合并覆盖（2026-11-12，ADR-0460~0473，merge `2925c498`）**：以下项结构已由 amber 批交付，后续批次复核时跳过重复实施——
+> - G8-A06 知识图谱页：`knowledge-graph-view.tsx` + `/.sage/knowledge/graph` 已在位；
+> - 挂起-A13 收件外部摄取：`inbox-channels-section.tsx` + `/.sage/inbox/channels`、`/.sage/inbox/messages` + 凭据名引用已在位（真实渠道记录 + 诚实不可用态）；
+> - G0-3 通知/记忆设置 pane：PANES `notifications`/`memory` 已在位；
+> - 用量与账单：`billing-estimate-section.tsx` + `/.sage/billing` 已在位；
+> - 登录/onboarding/审核/投递/provider 等新面属 amber 域批，WP 矩阵需后续波次补录。
+
 ### 批 G2：文案批（27 项，低风险）
 
 纯文字 token 对齐，不改结构。按文件分组：
@@ -108,7 +115,7 @@ source: human+ai
 
 ### 批 G10：设置域（WP18，13 面改结构）
 
-- 导航：Figma 扁平 vs app 分组——若 G1 删掉 7 pane 后剩 11 pane，分组是否保留需裁决（建议保留分组，记录偏离）。
+- 导航：Figma 扁平 vs app 分组——G1 删 7 pane 后余 13 pane（11+amber 新增通知/记忆），分组是否保留需裁决（建议保留分组，记录偏离）。
 - C04 个人资料字段补齐（称呼我/助手名/业务信息）。
 - C07/C27 快捷键录制接线（本机 settings 写入已存在，录制 UI 可接）。
 - C08 外观：5 预置主题风格卡需主题包机制——当前「参数组合+风格矩阵说明」是诚实降级，风格包属挂起。
@@ -128,7 +135,7 @@ source: human+ai
 | 项 | 原因 |
 | --- | --- |
 | E14 授权三档（允许一次/拒绝/撤回/失效/Credits） | 后端仅 allowed-once/rejected |
-| A13 收件外部消息摄取 | 无外部管道后端 |
+| A13 收件外部消息摄取 | ~~无外部管道后端~~ amber 已交付渠道/消息本地层（ADR-0460~0473），待复核后移出 |
 | A22 编排泳道画布 + 多专家运行时 | 无运行时记录 |
 | A19 专家团队（若 G0-2=B） | 团队存储+@编排无后端 |
 | A20 协作网络图谱态 | 无运行时协作数据 |
