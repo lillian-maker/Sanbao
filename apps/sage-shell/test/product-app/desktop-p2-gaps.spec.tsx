@@ -93,13 +93,13 @@ describe('gap 1 (D10): global shortcuts', () => {
 describe('gap 2 (frame 13): right-rail tabs', () => {
   it('renders the fixed category tabs and keeps every section mounted', async () => {
     const container = await mountNode(createElement(ArtifactRail, { title: '事项一' }))
-    // ADR-0459: the cap is the fixed category set's own size; Figma's six-tab limit
-    // constrains its opened-panel strip, a model Sage does not have.
-    expect(ARTIFACT_RAIL_TAB_LIMIT).toBe(7)
-    expect(tabLabels(container, '会话侧栏视图')).toEqual(['进度', '成果'])
-    expect(container.querySelectorAll('section[role="region"]').length).toBe(2)
+    // Figma frame 13: the strip is the fixed context tabs plus opened previews, capped at six.
+    expect(ARTIFACT_RAIL_TAB_LIMIT).toBe(6)
+    expect(tabLabels(container, '会话侧栏视图')).toEqual(['进度', '成果', '资料'])
+    expect(container.querySelectorAll('section[role="region"]').length).toBe(3)
     expect(container.querySelector<HTMLElement>('section[aria-label="进度"]')?.hidden).toBe(false)
     expect(container.querySelector<HTMLElement>('section[aria-label="成果"]')?.hidden).toBe(true)
+    expect(container.querySelector<HTMLElement>('#artifact-rail-panel-materials')?.hidden).toBe(true)
   })
 
   it('switches the visible section on click and on arrow keys', async () => {
@@ -111,10 +111,55 @@ describe('gap 2 (frame 13): right-rail tabs', () => {
 
     await act(async () => { tabs[1]?.click() })
     await key(tabs[1] as HTMLElement, 'ArrowRight')
+    expect(tabs[2]?.getAttribute('aria-selected')).toBe('true')
+    expect(document.activeElement).toBe(tabs[2])
+    await key(tabs[2] as HTMLElement, 'ArrowRight')
     expect(tabs[0]?.getAttribute('aria-selected')).toBe('true')
     expect(document.activeElement).toBe(tabs[0])
     await key(tabs[0] as HTMLElement, 'ArrowLeft')
-    expect(tabs[1]?.getAttribute('aria-selected')).toBe('true')
+    expect(tabs[2]?.getAttribute('aria-selected')).toBe('true')
+  })
+
+  it('joins an opened preview and real participants as tabs inside the six-tab cap (Figma 05/13)', async () => {
+    const container = await mountNode(createElement(ArtifactRail, {
+      title: '事项一',
+      artifacts: {
+        state: 'read',
+        cards: [{ artifactId: 'a-1', name: '报告.md', kind: 'text', bytes: 100, state: 'ready' }],
+        preview: { state: 'ready', artifactId: 'a-1', name: '报告.md', expanded: false, window: false },
+      },
+      materialsCount: 3,
+      participants: [
+        { id: 'p-1', name: '望野', role: '主责专家' },
+        { id: 'p-2', name: 'Lillian Li', role: '负责人' },
+      ],
+    }))
+    // 成果/资料 carry their real counts; 参与者 counts real rows; the preview joins last.
+    expect(tabLabels(container, '会话侧栏视图')).toEqual(['进度', '成果 1', '资料 3', '参与者 2', '报告.md'])
+    expect(container.querySelectorAll('[role="tab"]')).toHaveLength(5)
+    // The preview tab's panel holds the opened state and its real controls.
+    const previewPanel = container.querySelector<HTMLElement>('#artifact-rail-panel-preview-a-1')
+    expect(previewPanel?.hidden).toBe(true)
+    await act(async () => { [...container.querySelectorAll<HTMLElement>('[role="tab"]')].at(-1)?.click() })
+    expect(previewPanel?.hidden).toBe(false)
+    expect(previewPanel?.textContent).toContain('已在右侧打开：报告.md')
+    expect(previewPanel?.querySelector('[aria-label="关闭预览"]')).not.toBeNull()
+    // The participants panel lists only the supplied rows — no fabricated entries.
+    const participantsPanel = container.querySelector<HTMLElement>('#artifact-rail-panel-participants')
+    expect(participantsPanel?.textContent).toContain('望野')
+    expect(participantsPanel?.textContent).toContain('主责专家')
+    expect(participantsPanel?.textContent).toContain('Lillian Li')
+  })
+
+  it('keeps 参与者 and the preview tab absent without real data (无源不渲染)', async () => {
+    const container = await mountNode(createElement(ArtifactRail, {
+      title: '事项一',
+      artifacts: { state: 'read', cards: [], preview: { state: 'closed' } },
+      participants: [],
+    }))
+    expect(tabLabels(container, '会话侧栏视图')).toEqual(['进度', '成果 0', '资料'])
+    expect(container.querySelector('#artifact-rail-panel-participants')).toBeNull()
+    expect(container.querySelector('[id^="artifact-rail-panel-preview-"]')).toBeNull()
   })
 })
 

@@ -116,10 +116,12 @@ describe('desktop session reads source projections instead of prototype observat
     // On wide viewports (or jsdom without matchMedia), the two-section rail is open by default.
     const rail = node.querySelector('.artifact-rail')
     expect(rail).not.toBeNull()
-    // Q3-25 + ADR-0459: Figma frames 05/13 name the fixed categories 进度/成果/资料/编排;
-    // 环境信息 and 来源 were removed with their panels. ADR-0458 adds 档案 — the session
-    // archive kept its read-only capability as a rail tab.
-    expect([...node.querySelectorAll('[role="tablist"][aria-label="会话侧栏视图"] [role="tab"]')].map((tab) => tab.textContent)).toEqual(['进度', '成果', '资料', '编排', '档案'])
+    // Figma frames 05/13 name the fixed context tabs 进度/成果/资料; 参与者 joins only with a
+    // real participant projection and an opened preview joins as its own tab (cap 6). The
+    // Sage-owned panels (编排/档案/侧聊/终端) are session tools, not context tabs — they render
+    // as collapsible sections inside 进度.
+    expect([...node.querySelectorAll('[role="tablist"][aria-label="会话侧栏视图"] [role="tab"]')].map((tab) => tab.textContent)).toEqual(['进度', '成果', '资料'])
+    expect([...node.querySelectorAll('.rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['档案', '编排'])
     expect(node.querySelector('section[aria-label="环境信息"], section[aria-label="来源"]')).toBeNull()
     // No `artifacts` prop means the state slot was never read. The rail used to fabricate an
     // empty `read` here and say 尚无观察到产出物, which claims "there are none" from "we did not
@@ -296,15 +298,18 @@ describe('desktop session reads source projections instead of prototype observat
       expect(rail?.querySelector(`[aria-label="${label}"]`)).not.toBeNull()
     }
     const tabs = [...(rail?.querySelectorAll('[role="tab"]') ?? [])].map((tab) => tab.textContent)
-    // G11/E18: the 侧聊 tab carries the real item count when the read is available.
-    expect(tabs).toEqual(['进度', '成果', '资料', '编排', '侧聊 1', '终端', '档案'])
+    // Figma 05/13: the strip holds only the context tabs; the 侧聊 count moved into its
+    // collapsible section label inside 进度.
+    expect(tabs).toEqual(['进度', '成果', '资料'])
+    expect([...rail!.querySelectorAll('.rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['侧聊 1', '终端', '档案', '编排'])
     // The follow sentinel marks the real bottom of the conversation column, after the tail.
     const tail = conversation?.querySelector('.conversation-tail')
     expect(tail?.lastElementChild?.hasAttribute('data-transcript-end')).toBe(true)
-    // Unread slots keep their tabs out of the strip rather than fabricating an empty panel.
+    // Unread slots keep their sections out of 进度 rather than fabricating an empty panel.
     const bare = renderSession({ execution: 'idle' })
     const bareTabs = [...(bare.querySelectorAll('.artifact-rail [role="tab"]') ?? [])].map((tab) => tab.textContent)
-    expect(bareTabs).toEqual(['进度', '成果', '资料', '编排', '档案'])
+    expect(bareTabs).toEqual(['进度', '成果', '资料'])
+    expect([...bare.querySelectorAll('.rail-thread-tool > summary')].map((el) => el.textContent)).toEqual(['档案', '编排'])
   })
 
   it('renders the 资料 tab with honest attachment states and the 编排 entry (ADR-0459)', async () => {
@@ -318,7 +323,9 @@ describe('desktop session reads source projections instead of prototype observat
       onOpenOrchestration: () => { opened.push('orchestration') },
     })
     const rail = node.querySelector('.artifact-rail')!
-    const tab = (label: string) => [...rail.querySelectorAll<HTMLElement>('[role="tab"]')].find((t) => t.textContent === label)!
+    // Figma 05/13: counted tabs read 「资料 2」— match the label prefix, not the bare name.
+    const tab = (label: string) => [...rail.querySelectorAll<HTMLElement>('[role="tab"]')]
+      .find((t) => t.textContent === label || (t.textContent ?? '').startsWith(`${label} `))!
     await act(async () => { tab('资料').click() })
     const materials = rail.querySelector('section[aria-label="资料"]')
     expect(materials?.textContent).toContain('规格书.pdf')
@@ -326,31 +333,41 @@ describe('desktop session reads source projections instead of prototype observat
     expect(materials?.textContent).toContain('已发送')
     expect(materials?.textContent).toContain('截图.png')
     expect(materials?.textContent).toContain('失败（too-large）')
-    // Unread / unavailable / confirmed-empty stay three different facts.
+    // Unread / unavailable / confirmed-empty stay three different facts — and the count
+    // appears only for a real read (「资料 0」 is a fact; bare 「资料」 means never read).
+    const findTab = (root: ParentNode, label: string) => [...root.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]')]
+      .find((t) => t.textContent === label || (t.textContent ?? '').startsWith(`${label} `))!
     const unread = renderSession({ execution: 'idle' })
-    const unreadTab = [...unread.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]')].find((t) => t.textContent === '资料')!
+    const unreadTab = findTab(unread, '资料')
     await act(async () => { unreadTab.click() })
     expect(unread.querySelector('section[aria-label="资料"]')?.textContent).toContain('附件列表尚未读取')
     const refused = renderSession({ execution: 'idle', attachments: { state: 'unavailable', items: [] } })
-    const refusedTab = [...refused.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]')].find((t) => t.textContent === '资料')!
+    const refusedTab = findTab(refused, '资料')
     await act(async () => { refusedTab.click() })
     expect(refused.querySelector('section[aria-label="资料"]')?.textContent).toContain('附件列表不可用')
     const empty = renderSession({ execution: 'idle', attachments: { state: 'read', items: [] } })
-    const emptyTab = [...empty.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]')].find((t) => t.textContent === '资料')!
+    const emptyTab = findTab(empty, '资料')
+    expect(emptyTab.textContent).toBe('资料 0')
     await act(async () => { emptyTab.click() })
     expect(empty.querySelector('section[aria-label="资料"]')?.textContent).toContain('本会话暂无附件')
-    // The 编排 tab is an entry card to the full-page view — it never claims in-rail orchestration.
-    await act(async () => { tab('编排').click() })
-    const orchestration = rail.querySelector('section[aria-label="编排"]')
+    // 编排 is a collapsible section inside 进度 — an entry card to the full-page view, never
+    // an in-rail orchestration claim.
+    await act(async () => { tab('进度').click() })
+    const openTool = async (root: ParentNode, label: string) => {
+      const summary = [...root.querySelectorAll<HTMLElement>('.rail-thread-tool > summary')].find((el) => el.textContent === label)!
+      await act(async () => { summary.click() })
+      return root.querySelector('section[aria-label="编排"]')
+    }
+    const orchestration = await openTool(rail, '编排')
     expect(orchestration?.textContent).toContain('编排视图是独立页面')
     const open = [...(orchestration?.querySelectorAll('button') ?? [])].find((b) => b.textContent === '打开编排视图')!
     await act(async () => { open.click() })
     expect(opened).toEqual(['orchestration'])
     // Without the callback the card still names the destination but offers no dead control.
     const headless = renderSession({ execution: 'idle' })
-    const headlessTab = [...headless.querySelectorAll<HTMLElement>('.artifact-rail [role="tab"]')].find((t) => t.textContent === '编排')!
-    await act(async () => { headlessTab.click() })
-    expect(headless.querySelector('section[aria-label="编排"] button')).toBeNull()
+    await act(async () => { findTab(headless, '进度').click() })
+    const headlessSection = await openTool(headless, '编排')
+    expect(headlessSection?.querySelector('button')).toBeNull()
   })
 
   it('collapses raw tool text output behind a disclosure and keeps short text inline (F-019)', () => {

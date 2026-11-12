@@ -79,6 +79,9 @@ export interface DesktopSessionViewProps {
   readonly artifacts?: DesktopArtifacts
   /** ADR-0459 (frame 05/13 资料 tab): the session attachment roster; absent = slot never read. */
   readonly attachments?: DesktopAttachmentStatus
+  /** Figma 05/13 参与者 tab: real session participants from an authoritative projection —
+   *  absent or empty means the tab does not render (never a fabricated roster). */
+  readonly participants?: readonly { readonly id: string, readonly name: string, readonly role: string }[]
   readonly workspace?: { readonly title: string; readonly path: string }
   readonly onArtifactOpen?: (artifactId: string) => void | Promise<unknown>
   readonly onArtifactRetry?: () => void
@@ -327,7 +330,7 @@ function UserMessageItem({
 
 export function DesktopSessionView({
   title, execution, lastTurnEnd, paused, streamBroken, messages, messageEditableRefs, sessionEdits, replyError, streaming = null,
-  turnProcess, artifacts, attachments, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
+  turnProcess, artifacts, attachments, participants, workspace, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow,
   approvals = null, clarifications = null, modelQueue = null, pending = [], queue = { state: 'read', occurrences: [], reason: null },
   terminal = null, toolResults = null, sideChats = null, matterRef, sessionId = null, onSideChatChanged, reviews, onReviewsChanged,
   onApprovalAnswer, onApprovalWithdraw, onClarificationAnswer, onPendingChange, onQueueChange, onVerifyQueue, onTerminalRead,
@@ -711,9 +714,10 @@ export function DesktopSessionView({
           {...(onObserve === undefined ? {} : { onObserve })}
           {...(observeBusy === undefined ? {} : { observeBusy })}
           {...(observeNote === undefined ? {} : { observeNote })}
-          extraTabs={[
-            { id: 'materials', label: '资料', content: <MaterialsSection {...(attachments === undefined ? {} : { attachments })} /> },
-            { id: 'orchestration', label: '编排', content: <OrchestrationSection {...(onOpenOrchestration === undefined ? {} : { onOpen: onOpenOrchestration })} /> },
+          materialsContent={<MaterialsSection {...(attachments === undefined ? {} : { attachments })} />}
+          {...(attachments !== undefined && attachments.state === 'read' ? { materialsCount: attachments.items.length } : {})}
+          {...(participants === undefined ? {} : { participants })}
+          threadSections={[
             ...(sideChats !== null
               ? [{ id: 'sidechats', label: `侧聊${sideChats.state === 'read' && sideChats.items.length > 0 ? ` ${String(sideChats.items.length)}` : ''}`, content: <SideChatsSection sideChats={sideChats} {...(matterRef === undefined ? {} : { matterRef })} {...(onSideChatChanged === undefined ? {} : { onChanged: onSideChatChanged })} /> }]
               : []),
@@ -729,6 +733,7 @@ export function DesktopSessionView({
               {...(onSelectInput === undefined ? {} : { onSelect: onSelectInput })}
               {...(onClearInput === undefined ? {} : { onClear: onClearInput })}
             /> },
+            { id: 'orchestration', label: '编排', content: <OrchestrationSection {...(onOpenOrchestration === undefined ? {} : { onOpen: onOpenOrchestration })} /> },
           ]}
         />
         : null}

@@ -602,6 +602,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .page-tabs { display: flex; gap: 16px; }
 .sage-desktop .page-tabs [role="tab"] { padding: 6px 12px; border: 0; border-radius: 8px; background: none; color: var(--sage-muted); font-size: 13px; }
 .sage-desktop .page-tabs [role="tab"].active { color: var(--sage-ink); background: var(--sage-overlay); font-weight: 600; }
+.sage-desktop .artifact-rail-tabs [role="tab"] { max-width: 160px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .sage-desktop .page-tools { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; border: 0; margin: 0; padding: 0; min-width: 0; }
 .sage-desktop .page-tools [aria-pressed] { padding: 6px 12px; border: 0; border-radius: 8px; color: var(--sage-muted); font-size: 13px; }
 .sage-desktop .page-tools [aria-pressed].active { background: var(--sage-overlay); color: var(--sage-ink); font-weight: 600; }
@@ -737,6 +738,12 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .rail-env-row { border: 0; padding: 2px 0; background: none; word-break: break-all; }
 .sage-desktop .rail-environment .rail-env-row + .rail-env-row { border-top: 1px solid var(--sage-divider-hairline); padding-top: 5px; margin-top: 3px; }
 .sage-desktop .rail-env-unwired { color: var(--sage-faint); }
+.sage-desktop .rail-thread-tool { border-top: 1px solid var(--sage-divider-hairline); padding-top: 8px; margin-top: 8px; }
+.sage-desktop .rail-thread-tool > summary { cursor: pointer; font-size: 12px; font-weight: 600; color: var(--sage-faint); list-style-position: inside; }
+.sage-desktop .rail-thread-tool[open] > summary { margin-bottom: 6px; }
+.sage-desktop .rail-participant-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.sage-desktop .rail-participant-list li { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; font-size: 13px; }
+.sage-desktop .rail-participant-role { font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .artifact-rail-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .artifact-empty { margin: 0; font-size: 12px; color: var(--sage-faint); }
 .sage-desktop .artifact-card { display: flex; flex-direction: column; gap: 6px; padding: 8px 0; background: none; border: 0; box-shadow: none; }

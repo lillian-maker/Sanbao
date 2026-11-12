@@ -130,33 +130,53 @@ function bytesLabel(bytes: number | null): string {
   return `${(bytes / (1024 * 1024)).toFixed(1)} MB`
 }
 
-/** Q3-25 + ADR-0459: the rail's fixed categories — Figma frames 05/13 name them 进度/成果. */
+/** Figma frames 05/13: the rail's fixed context tabs are 进度/成果/资料; 参与者 joins only when
+ *  a real session-level participant projection supplies rows (no source → no tab, never a
+ *  fabricated count). An opened artifact preview joins as its own tab, and the whole strip
+ *  stays within Figma's six-tab ceiling. */
 const RAIL_TABS = [
   { id: 'thread', label: '进度' },
   { id: 'artifacts', label: '成果' },
+  { id: 'materials', label: '资料' },
 ] as const
 
-/** ADR-0459: Figma frame 13's "最多同时打开 6 个标签" constrains its opened-panel strip — a
- *  multi-panel model Sage does not have. Our strip is a fixed category set (进度/成果/资料/编排/
- *  侧聊/终端/档案), so the cap is the fixed set's own size, not Figma's six. */
-export const ARTIFACT_RAIL_TAB_LIMIT = 7
+/** ADR-0459 (frame 13): Figma caps the rail strip at six tabs — four fixed context tabs plus
+ *  opened artifact previews. Sage previews one artifact at a time, so the strip tops out at
+ *  five; the constant keeps the contract visible for the day multi-preview lands. */
+export const ARTIFACT_RAIL_TAB_LIMIT = 6
 
-/** ADR-0458: session-owned panels (side chats, integrated terminal, archive) join the same
- *  tab strip as caller-supplied content; the rail stays the single right-side owner. */
-export interface ArtifactRailExtraTab {
+/** One real session participant row — supplied only from an authoritative projection. */
+export interface ArtifactRailParticipant {
+  readonly id: string
+  readonly name: string
+  readonly role: string
+}
+
+/** A session-owned panel that has no Figma context tab of its own (side chats, terminal,
+ *  archive, orchestration entry). It renders as a collapsible section inside 进度 instead of
+ *  occupying a tab, so the strip stays inside Figma's six-tab contract. */
+export interface ArtifactRailThreadSection {
   readonly id: string
   readonly label: string
   readonly content: ReactNode
 }
 
-/** ADR-0300 + WP-3e: the right rail — task thread, artifacts, and caller-supplied panels. */
-export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote, extraTabs }: {
+/** ADR-0300 + WP-3e: the right rail — task thread, artifacts, materials, and caller-supplied panels. */
+export function ArtifactRail({ title, turnProcess, artifacts, materialsContent, materialsCount, participants, threadSections, onArtifactOpen, onArtifactRetry, onArtifactClose, onArtifactFullscreen, onArtifactWindow, onObserve, observeBusy, observeNote }: {
   readonly title: string
   readonly turnProcess?: DesktopTurnProcess
   /** Absent means the state slot was never read — NOT that there are no artifacts. The two
    *  must never be drawn the same way: an empty list under `read` is a fact, an absent slot
    *  is an open question. */
   readonly artifacts?: DesktopArtifacts
+  /** The 资料 panel body (the caller owns the attachments projection); the tab itself is fixed. */
+  readonly materialsContent?: ReactNode
+  /** Real attachment count — shown on the 资料 tab only when the projection was read. */
+  readonly materialsCount?: number
+  /** Real session participants — the 参与者 tab exists only when this list is non-empty. */
+  readonly participants?: readonly ArtifactRailParticipant[]
+  /** Session-owned panels rendered as collapsible sections inside 进度 (see the type's doc). */
+  readonly threadSections?: readonly ArtifactRailThreadSection[]
   readonly onArtifactOpen?: (artifactId: string) => void | Promise<unknown>
   readonly onArtifactRetry?: () => void
   readonly onArtifactClose?: () => void
@@ -166,14 +186,24 @@ export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, on
   readonly onObserve?: () => Promise<DesktopObserveOutcome>
   readonly observeBusy?: boolean
   readonly observeNote?: string | null
-  readonly extraTabs?: readonly ArtifactRailExtraTab[]
 }): ReactNode {
   const preview = artifacts?.preview ?? { state: 'closed' as const }
-  const extra = (extraTabs ?? []).slice(0, Math.max(0, ARTIFACT_RAIL_TAB_LIMIT - RAIL_TABS.length))
-  const tabs: ReadonlyArray<{ id: string, label: string }> = [...RAIL_TABS, ...extra]
-  // Frame 13: a tab count is a fact only when the artifact slot was actually read; an unread
-  // slot shows no badge rather than a fabricated 0.
+  // Frame 13: a tab count is a fact only when its projection was actually read; an unread
+  // slot shows no count rather than a fabricated 0.
   const artifactCount = artifacts?.state === 'read' ? artifacts.cards.length : undefined
+  const participantRows = participants ?? []
+  const previewTab = preview.state === 'opening' || preview.state === 'ready'
+    ? { id: `preview-${preview.artifactId}`, label: preview.name }
+    : null
+  const tabs: ReadonlyArray<{ id: string, label: string, count?: number }> = [
+    ...RAIL_TABS.map((tab) => ({
+      ...tab,
+      ...(tab.id === 'artifacts' && artifactCount !== undefined ? { count: artifactCount } : {}),
+      ...(tab.id === 'materials' && materialsCount !== undefined ? { count: materialsCount } : {}),
+    })),
+    ...(participantRows.length > 0 ? [{ id: 'participants', label: '参与者', count: participantRows.length }] : []),
+    ...(previewTab === null ? [] : [previewTab]),
+  ]
   const [activeTab, setActiveTab] = useState<string>('thread')
   // A panel can disappear when its backing slot goes unread; never leave the strip pointing
   // at a tab that no longer exists.
@@ -196,14 +226,13 @@ export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, on
         id={`artifact-rail-tab-${tab.id}`} aria-selected={shownTab === tab.id}
         aria-controls={`artifact-rail-panel-${tab.id}`} tabIndex={shownTab === tab.id ? 0 : -1}
         className={shownTab === tab.id ? 'active' : ''}
-        {...(tab.id === 'artifacts' && artifactCount !== undefined ? { 'data-count': String(artifactCount) } : {})}
         ref={(node) => { tabRefs.current[index] = node }}
         onClick={() => setActiveTab(tab.id)}
         onKeyDown={(event) => {
           if (event.key !== 'Enter' && event.key !== ' ') return
           event.preventDefault()
           setActiveTab(tab.id)
-        }}>{tab.label}</div>)}
+        }}>{tab.count === undefined ? tab.label : `${tab.label} ${String(tab.count)}`}</div>)}
     </div>
     <section className="rail-section rail-thread" aria-label="进度" role="region"
       id="artifact-rail-panel-thread" aria-labelledby="artifact-rail-tab-thread" hidden={shownTab !== 'thread'}>
@@ -212,6 +241,10 @@ export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, on
       <p className="rail-thread-updated">{turnProcess?.endedAt !== null && turnProcess?.endedAt !== undefined
         ? `更新于 ${new Date(turnProcess.endedAt).toLocaleString('zh-CN', { hour12: false })}`
         : '尚无已结束回合'}</p>
+      {(threadSections ?? []).map((section) => <details key={section.id} className="rail-thread-tool">
+        <summary>{section.label}</summary>
+        {section.content}
+      </details>)}
     </section>
     <section className="rail-section rail-artifacts" aria-label="成果" role="region"
       id="artifact-rail-panel-artifacts" aria-labelledby="artifact-rail-tab-artifacts" hidden={shownTab !== 'artifacts'}>
@@ -259,21 +292,6 @@ export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, on
             </div>
           </details>
         </div>)}
-      {preview.state === 'opening'
-        ? <div className="artifact-preview-status" data-artifact-preview="opening" role="status">正在打开：{preview.name}</div>
-        : null}
-      {preview.state === 'ready'
-        ? <div className="artifact-preview-status" data-artifact-preview="ready" role="status">
-          <p>已在右侧打开：{preview.name}</p>
-          <div className="artifact-card-actions">
-            <button className="text-button" aria-label="关闭预览" onClick={() => onArtifactClose?.()}>关闭预览</button>
-            <button className="text-button" aria-label={preview.expanded ? '退出全屏' : '全屏查看'} onClick={() => onArtifactFullscreen?.(!preview.expanded)}>{preview.expanded ? '退出全屏' : '全屏查看'}</button>
-            {preview.window
-              ? <button className="text-button" aria-label="关闭独立窗口" onClick={() => onArtifactWindow?.('close')}>关闭独立窗口</button>
-              : <button className="text-button" aria-label="打开独立窗口" onClick={() => onArtifactWindow?.('open')}>独立窗口</button>}
-          </div>
-        </div>
-        : null}
       {preview.state === 'failed'
         ? <div className="artifact-preview-status" data-artifact-preview="failed" role="status">
           <p>打开失败：{ARTIFACT_FAILURE_SENTENCE[preview.code] ?? preview.code}</p>
@@ -281,9 +299,42 @@ export function ArtifactRail({ title, turnProcess, artifacts, onArtifactOpen, on
         </div>
         : null}
     </section>
-    {extra.map((tab) => <section key={tab.id} className="rail-section" role="region"
-      id={`artifact-rail-panel-${tab.id}`} aria-labelledby={`artifact-rail-tab-${tab.id}`}
-      hidden={shownTab !== tab.id}>{tab.content}</section>)}
+    <section className="rail-section rail-materials" role="region"
+      id="artifact-rail-panel-materials" aria-labelledby="artifact-rail-tab-materials" hidden={shownTab !== 'materials'}>
+      {materialsContent}
+    </section>
+    {participantRows.length > 0
+      ? <section className="rail-section rail-participants" aria-label="参与者" role="region"
+        id="artifact-rail-panel-participants" aria-labelledby="artifact-rail-tab-participants" hidden={shownTab !== 'participants'}>
+        <header className="artifact-rail-header"><strong>参与者</strong></header>
+        <ul className="rail-participant-list">
+          {participantRows.map((participant) => <li key={participant.id}>
+            <span className="rail-participant-name">{participant.name}</span>
+            <span className="rail-participant-role">{participant.role}</span>
+          </li>)}
+        </ul>
+      </section>
+      : null}
+    {previewTab !== null
+      ? <section className="rail-section rail-preview" role="region"
+        id={`artifact-rail-panel-${previewTab.id}`} aria-labelledby={`artifact-rail-tab-${previewTab.id}`}
+        hidden={shownTab !== previewTab.id}>
+        {preview.state === 'opening'
+          ? <div className="artifact-preview-status" data-artifact-preview="opening" role="status">正在打开：{preview.name}</div>
+          : preview.state === 'ready'
+            ? <div className="artifact-preview-status" data-artifact-preview="ready" role="status">
+              <p>已在右侧打开：{preview.name}</p>
+              <div className="artifact-card-actions">
+                <button className="text-button" aria-label="关闭预览" onClick={() => onArtifactClose?.()}>关闭预览</button>
+                <button className="text-button" aria-label={preview.expanded ? '退出全屏' : '全屏查看'} onClick={() => onArtifactFullscreen?.(!preview.expanded)}>{preview.expanded ? '退出全屏' : '全屏查看'}</button>
+                {preview.window
+                  ? <button className="text-button" aria-label="关闭独立窗口" onClick={() => onArtifactWindow?.('close')}>关闭独立窗口</button>
+                  : <button className="text-button" aria-label="打开独立窗口" onClick={() => onArtifactWindow?.('open')}>独立窗口</button>}
+              </div>
+            </div>
+            : null}
+      </section>
+      : null}
   </aside>
 }
 
