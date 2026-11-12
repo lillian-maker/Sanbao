@@ -17,7 +17,7 @@ type FilesMenuState =
  * distinct inside the menu because their honesty contracts differ: an upload
  * candidate is not yet stored; a reference is run-local and reports 已引用.
  */
-export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRoot, matterRef, onPickAttachments, attachmentsBusy, onInsertFileText, onRefreshState, badgeCount }: {
+export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRoot, matterRef, onPickAttachments, attachmentsBusy, onInsertFileText, onRefreshState, badgeCount, onAddWorkspace, addWorkspaceDisabledReason }: {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly notice: (message: string) => void
@@ -30,6 +30,10 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
   readonly attachmentsBusy?: boolean
   readonly onInsertFileText?: (name: string, text: string) => void
   readonly onRefreshState?: () => void
+  /** C1: adopt any local directory as the next task's workspace. Absent = the flow is not
+   *  wired here; `addWorkspaceDisabledReason` names why the entry is inert. */
+  readonly onAddWorkspace?: () => void
+  readonly addWorkspaceDisabledReason?: string
 }): ReactNode {
   const [filesOpen, setFilesOpen] = useState(false)
   const [filesQuery, setFilesQuery] = useState('')
@@ -158,6 +162,19 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
         <span className="composer-context-item"><Icon name="attachment" size={14} />上传附件</span>
         {attachmentsBusy === true ? <small>选择中…</small> : null}
       </button>
+      <button type="button" role="menuitem" aria-label="添加文件夹"
+        disabled={onAddWorkspace === undefined || addWorkspaceDisabledReason !== undefined}
+        title={addWorkspaceDisabledReason}
+        onClick={() => {
+          if (onAddWorkspace === undefined || addWorkspaceDisabledReason !== undefined) return
+          close()
+          onAddWorkspace()
+        }}>
+        <span className="composer-context-item"><Icon name="folder" size={14} />添加文件夹…</span>
+      </button>
+      {addWorkspaceDisabledReason !== undefined
+        ? <p className="composer-menu-note" role="status">{addWorkspaceDisabledReason}</p>
+        : null}
       {workspaceRoot !== undefined
         ? <div className="context-files">
           <button type="button" role="menuitem" ref={filesItem} aria-label="工作区文件" aria-haspopup="menu"

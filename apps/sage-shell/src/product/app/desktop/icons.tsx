@@ -47,6 +47,7 @@ const paths = {
   activity: <path d="M22 12h-4l-3 9L9 3l-3 9H2" />,
   chart: <path d="M3 21h18M7 21V10M12 21V4M17 21v-7" />,
   progress: <><circle cx="12" cy="12" r="9" /><path d="m10 8 6 4-6 4V8Z" /></>,
+  stop: <rect x="7" y="7" width="10" height="10" rx="1.5" />,
 } satisfies Record<string, ReactNode>
 
 export type DesktopIconName = keyof typeof paths

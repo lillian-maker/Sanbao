@@ -54,17 +54,24 @@ export async function prepareQuickStart(text: string): Promise<QuickStartOutcome
   return { state: 'ok', value: { draftId, goal, card: prepared.card as unknown as ActionConfirmationCard } }
 }
 
-export async function startQuickMatter(prepared: QuickStartPrepared, expectedContextGeneration: number): Promise<QuickStartOutcome<{ readonly matterRef: string }>> {
+export async function startQuickMatter(prepared: QuickStartPrepared, expectedContextGeneration: number, preferredWorkspaceRef?: string): Promise<QuickStartOutcome<{ readonly matterRef: string }>> {
   const converted = await post('/.sage/draft/convert', { draftId: prepared.draftId, confirmationId: prepared.card.confirmationId })
   if (!isRecord(converted) || converted.state !== 'converted' || typeof converted.matterRef !== 'string' || converted.matterRef === '') {
     return { state: 'refused', step: 'draft/convert', code: codeOf(converted, 'draft-unavailable') }
   }
   const matterRef = converted.matterRef
-  const adopted = await post('/.sage/workspace/adopt', { mode: 'unassigned' })
-  if (!isRecord(adopted) || adopted.state !== 'adopted' || typeof adopted.workspaceId !== 'string') {
-    return { state: 'refused', step: 'workspace/adopt', code: codeOf(adopted, 'workspace-adoption-unavailable') }
+  // C1: a directory the user picked in the composer replaces the implicit 「未关联工作区」 —
+  // the session's cwd is fixed at creation, so the choice must land before the first send.
+  let workspaceRef: string
+  if (preferredWorkspaceRef !== undefined && preferredWorkspaceRef !== '') {
+    workspaceRef = preferredWorkspaceRef
+  } else {
+    const adopted = await post('/.sage/workspace/adopt', { mode: 'unassigned' })
+    if (!isRecord(adopted) || adopted.state !== 'adopted' || typeof adopted.workspaceId !== 'string') {
+      return { state: 'refused', step: 'workspace/adopt', code: codeOf(adopted, 'workspace-adoption-unavailable') }
+    }
+    workspaceRef = adopted.workspaceId
   }
-  const workspaceRef = adopted.workspaceId
   for (const action of ['link', 'set-default'] as const) {
     const linked = await post('/.sage/matter/link', { action, matterRef, workspaceRef })
     if (!isRecord(linked) || linked.state !== 'read') return { state: 'refused', step: `matter/link:${action}`, code: codeOf(linked, 'matter-link-unavailable') }

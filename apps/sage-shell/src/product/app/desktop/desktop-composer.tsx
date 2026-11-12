@@ -27,7 +27,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue, onAddWorkspace, pendingWorkspace = null, onClearWorkspacePick }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -63,6 +63,12 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   /** The live queue snapshot (session.queue): the badge renders only a real `read` count —
    *  `no-session`/`unavailable` never display as zero. */
   readonly queue?: DesktopQueue
+  /** C1: adopt any local directory as the NEXT task's workspace (pre-session only — a bound
+   *  session's cwd is fixed at creation). Page owns the adopt→pending→kickoff chain. */
+  readonly onAddWorkspace?: () => void
+  /** The directory the user picked for the next task; rendered as a removable chip. */
+  readonly pendingWorkspace?: { readonly workspaceId: string, readonly title: string, readonly path: string } | null
+  readonly onClearWorkspacePick?: () => void
 }): ReactNode {
   const composing = useRef(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -550,7 +556,16 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           </button>
         })}
       </div>}
-      {(mode !== null || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0) && <div className="composer-chips">
+      {(mode !== null || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0 || pendingWorkspace !== null) && <div className="composer-chips">
+        {pendingWorkspace !== null
+          ? <span className="composer-mode-chip" aria-label={`工作区 ${pendingWorkspace.title}`} title={pendingWorkspace.path}>
+            <Icon name="folder" size={12} />{pendingWorkspace.title}
+            <small className="composer-site-tag">新任务工作区</small>
+            {onClearWorkspacePick !== undefined
+              ? <button type="button" aria-label={`移除工作区 ${pendingWorkspace.title}`} onClick={onClearWorkspacePick}>×</button>
+              : null}
+          </span>
+          : null}
         {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(activeExpert.roleKind !== 'AGT' || EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} onRemove={() => { onClearExpert?.(); focusInput() }} onCreatePlan={() => {
           const wf = deriveExpertDeliverableWorkflow(activeExpert)
           const tplBlock = `【${wf.planTitle} · 交付物模板 ${wf.deliverableName}】\n${wf.deliverableTemplate}`
@@ -654,7 +669,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
             const block = `【引用工作区文件 ${fileName}】\n${snippet}`
             changeDraft(draft.trim() === '' ? block : `${draft}\n\n${block}`)
           }}
-          {...(onRefreshState === undefined ? {} : { onRefreshState })} />
+          {...(onRefreshState === undefined ? {} : { onRefreshState })}
+          {...(onAddWorkspace === undefined ? {} : { onAddWorkspace })}
+          {...(hasSession ? { addWorkspaceDisabledReason: '会话的工作目录在创建时确定；如需使用其他目录，请新建任务。' } : {})} />
         {onPickExpert === undefined ? null : <ComposerExpertEntry current={activeExpert} onPick={onPickExpert}
           open={openEntry === 'expert'} onOpenChange={(next) => setOpenEntry(next ? 'expert' : null)} />}
         <ComposerInputsEntry open={openEntry === 'inputs'} onOpenChange={(next) => setOpenEntry(next ? 'inputs' : null)}
@@ -665,20 +682,43 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         {queue?.state === 'read' && queue.occurrences.length > 0
           ? <span className="composer-queue-badge" title="排队中的消息">队列 {queue.occurrences.length}</span>
           : null}
-        {executing && draft.trim() !== '' && <button type="button" className="text-button" aria-label="追加到队列" disabled={busy || uncertain} onClick={() => { void onAction('send') }}>追加到队列</button>}
-        {executing && <button className="text-button composer-stop-button" aria-label="停止生成" disabled={busy || uncertain} onClick={() => { void onAction('stop') }}>停止生成</button>}
-        {paused && <button className="text-button" aria-label="继续会话" disabled={busy || uncertain} onClick={() => { void onAction('resume') }}>继续会话</button>}
-        {/* P7-O2: show named readiness on the send button's data attribute so tests and tools can see the reason without changing the accessible label. `disabled` consumes the same conditions `submit` refuses on, plus the session's submit gate (`canSubmit === false`) — previously it omitted `executing`, so a running turn left the button enabled and the click round-tripped to a backend `session-send-not-idle` refusal. */}
-        <button className="send-button" aria-label="发送任务" title={sendBlocked ?? '发送任务'} data-send-readiness={sendBlocked !== null ? sendBlocked : undefined} disabled={!draft.trim() || busy || uncertain || executing || (hasSession && canSubmit === false)} onClick={submit}><Icon name="arrow" size={18} /></button>
+        {/* C1: one morphing primary control — send / queue / stop / resume share a single slot,
+            same position, mutually exclusive states (Devin composer pattern). */}
+        {(() => {
+          const kind = paused ? 'resume' : executing ? (draft.trim() === '' ? 'stop' : 'queue') : 'send'
+          if (kind === 'resume') {
+            return <button type="button" className="send-button" data-composer-action="resume"
+              aria-label="继续会话" title="继续会话" disabled={busy || uncertain}
+              onClick={() => { void onAction('resume') }}><Icon name="progress" size={18} /></button>
+          }
+          if (kind === 'queue') {
+            return <button type="button" className="send-button" data-composer-action="queue"
+              aria-label="追加到队列" title="执行中 · 追加到队列" disabled={busy || uncertain}
+              onClick={() => { void onAction('send') }}><Icon name="arrow" size={18} /></button>
+          }
+          if (kind === 'stop') {
+            return <button type="button" className="send-button" data-composer-action="stop"
+              aria-label="停止生成" title="停止生成" disabled={busy || uncertain}
+              onClick={() => { void onAction('stop') }}><Icon name="stop" size={18} /></button>
+          }
+          // P7-O2: show named readiness on the send button's data attribute so tests and tools can see the reason without changing the accessible label. `disabled` consumes the same conditions `submit` refuses on, plus the session's submit gate (`canSubmit === false`) — previously it omitted `executing`, so a running turn left the button enabled and the click round-tripped to a backend `session-send-not-idle` refusal.
+          return <button type="button" className="send-button" data-composer-action="send"
+            aria-label="发送任务" title={sendBlocked ?? '发送任务'}
+            data-send-readiness={sendBlocked !== null ? sendBlocked : undefined}
+            disabled={!draft.trim() || busy || uncertain || executing || (hasSession && canSubmit === false)}
+            onClick={submit}><Icon name="arrow" size={18} /></button>
+        })()}
       </div>
       {pickNote !== '' && pickNote !== 'picking' && !notice && <p className="composer-local-note" role="status">{pickNote}</p>}
       {notice && <p className="composer-local-note" role="status">{notice}</p>}
+      {/* C1: the binding row is the card's bottom row — 主责/模型/上下文环 stay persistent
+          inside the card; transient notes sit above them, never displacing them. */}
+      <ComposerBindingsRow activeExpert={activeExpert}
+        {...(onPickExpert === undefined ? {} : { onPickExpert })}
+        contextUsage={contextUsage} modelRoutesController={modelRoutesController}
+        {...(catalogDefault !== undefined ? { catalogDefault } : {})}
+        {...(onConfigureModels === undefined ? {} : { onConfigureModels })} />
     </div>
-    <ComposerBindingsRow activeExpert={activeExpert}
-      {...(onPickExpert === undefined ? {} : { onPickExpert })}
-      contextUsage={contextUsage} modelRoutesController={modelRoutesController}
-      {...(catalogDefault !== undefined ? { catalogDefault } : {})}
-      {...(onConfigureModels === undefined ? {} : { onConfigureModels })} />
     {(uncertain || !hasSession) && <p role="status" className="composer-status-line">
       {uncertain ? '结果未知 · 重新读取不代表允许重发' : '发送后会先生成开工确认卡；确认后创建事项并开始会话。'}
     </p>}

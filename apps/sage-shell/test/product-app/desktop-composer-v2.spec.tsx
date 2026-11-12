@@ -75,6 +75,10 @@ describe('composer v2 bindings row', () => {
     expect(bindings!.textContent).toContain('模型：')
     // The binding is a real control: it reopens the same expert roster.
     expect(control(container, '主责：Sage 助手（自动）').getAttribute('aria-haspopup')).toBe('menu')
+    // C1: the binding row is the card's bottom row — inside .composer, last element.
+    const card = container.querySelector('.home-composer .composer')
+    expect(card?.querySelector('.composer-bindings')).not.toBeNull()
+    expect(card?.lastElementChild?.className).toContain('composer-bindings')
     // No contextUsage projection → no ring; absence never reads as 0%.
     expect(container.querySelector('.context-ring')).toBeNull()
   })
@@ -141,31 +145,48 @@ describe('composer v2 expert entry and picker', () => {
   })
 })
 
-describe('composer v2 executing and paused controls', () => {
-  it('shows 追加到队列 + 停止生成 while executing with a draft; send stays disabled', async () => {
+describe('composer v2 morphing primary control (C1)', () => {
+  it('idle + draft → one 发送任务 button; no queue/stop/resume siblings', async () => {
+    const container = await mountOverFetch(desktopSessionPayload())
+    await typeDraft(container, '继续推进Listing优化')
+    const send = control(container, '发送任务')
+    expect(send.getAttribute('data-composer-action')).toBe('send')
+    expect(send.disabled).toBe(false)
+    expect(container.querySelector('button[aria-label="追加到队列"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="停止生成"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="继续会话"]')).toBeNull()
+  })
+
+  it('executing + draft → the same slot morphs to 追加到队列 and stays enabled', async () => {
     const container = await mountOverFetch(payloadWith({ execution: 'executing', lastTurnEnd: null }))
     await typeDraft(container, '继续推进Listing优化')
-    expect(control(container, '追加到队列')).not.toBeNull()
-    expect(control(container, '停止生成')).not.toBeNull()
-    const send = control(container, '发送任务')
-    expect(send.disabled).toBe(true)
-    expect(send.getAttribute('data-send-readiness')).toBe('执行中')
+    const queue = control(container, '追加到队列')
+    expect(queue.getAttribute('data-composer-action')).toBe('queue')
+    expect(queue.disabled).toBe(false)
+    expect(container.querySelector('button[aria-label="发送任务"]')).toBeNull()
+    expect(container.querySelector('button[aria-label="停止生成"]')).toBeNull()
   })
 
-  it('hides 追加到队列 without a draft but keeps 停止生成 reachable', async () => {
+  it('executing + empty draft → the same slot morphs to 停止生成', async () => {
     const container = await mountOverFetch(payloadWith({ execution: 'executing', lastTurnEnd: null }))
+    const stop = control(container, '停止生成')
+    expect(stop.getAttribute('data-composer-action')).toBe('stop')
+    expect(stop.disabled).toBe(false)
     expect(container.querySelector('button[aria-label="追加到队列"]')).toBeNull()
-    expect(control(container, '停止生成')).not.toBeNull()
+    expect(container.querySelector('button[aria-label="发送任务"]')).toBeNull()
   })
 
-  it('shows 继续会话 only while paused', async () => {
+  it('paused → the same slot morphs to 继续会话', async () => {
     const container = await mountOverFetch(payloadWith({ paused: true }))
-    expect(control(container, '继续会话')).not.toBeNull()
+    const resume = control(container, '继续会话')
+    expect(resume.getAttribute('data-composer-action')).toBe('resume')
+    expect(container.querySelector('button[aria-label="发送任务"]')).toBeNull()
   })
 
-  it('does not show 继续会话 on a normal idle session', async () => {
+  it('renders no 继续会话 on a normal idle session', async () => {
     const container = await mountOverFetch(desktopSessionPayload())
     expect(container.querySelector('button[aria-label="继续会话"]')).toBeNull()
+    expect(control(container, '发送任务').getAttribute('data-composer-action')).toBe('send')
   })
 })
 
@@ -246,5 +267,63 @@ describe('composer v2 P2 affordances', () => {
     const idle = await mountOverFetch(desktopSessionPayload())
     expect(idle.querySelector('.composer-queue-badge')).toBeNull()
     act(() => { idle.remove() })
+  })
+})
+
+describe('composer v2 workspace folder entry (C1)', () => {
+  const noSessionPayload = () => {
+    const base = desktopSessionPayload()
+    return {
+      ...base, matter: null,
+      activeContext: { state: 'inactive', contextGeneration: 4 },
+      sessionChannel: { ...base.sessionChannel, state: 'no-session', sessionId: null, transcript: [], lastTurnEnd: null },
+    }
+  }
+  const openMaterials = async (container: HTMLElement) => {
+    await click(composerControl(container, '资料'))
+    return container.querySelector<HTMLElement>('[role="menu"][aria-label="资料"]')!
+  }
+
+  it('pre-session: 添加文件夹 adopts a directory and shows it as a removable chip', async () => {
+    const base = noSessionPayload()
+    const fetcher = vi.fn(async (url: string) => {
+      if (url === '/.sage/state') return new Response(JSON.stringify(base), { status: 200 })
+      if (url === '/.sage/workspace/adopt') {
+        return Response.json({ state: 'adopted', workspaceId: 'workspace:picked', path: '/picked/project', title: 'project' })
+      }
+      return Response.json({ state: 'accepted', sessionId: 'session:one', requestId: 'request:one', mode: 'queue' })
+    })
+    vi.stubGlobal('fetch', fetcher)
+    const container = document.createElement('div')
+    document.body.append(container)
+    const root = createRoot(container)
+    await act(async () => {
+      root.render(createElement(DesktopPage, {
+        readBootstrap: unavailableBootstrap, preferencesController: inertPreferencesController,
+      }))
+    })
+    cleanups.push(() => { act(() => { root.unmount() }); container.remove() })
+
+    const menu = await openMaterials(container)
+    const item = menu.querySelector<HTMLButtonElement>('button[aria-label="添加文件夹"]')
+    expect(item).not.toBeNull()
+    expect(item!.disabled).toBe(false)
+    await click(item!)
+    // The adopt POST carried no body; the picked directory surfaces as a chip + notice.
+    expect(fetcher.mock.calls.some(([url]) => url === '/.sage/workspace/adopt')).toBe(true)
+    const chip = container.querySelector('.composer-chips [aria-label="工作区 project"]')
+    expect(chip).not.toBeNull()
+    expect(container.textContent).toContain('已选工作区目录「project」')
+    // No kickoff ran: nothing was linked or sent.
+    expect(fetcher.mock.calls.some(([url]) => url === '/.sage/matter/link')).toBe(false)
+  })
+
+  it('in-session: 添加文件夹 is disabled with the honest cwd boundary', async () => {
+    const container = await mountOverFetch(desktopSessionPayload())
+    const menu = await openMaterials(container)
+    const item = menu.querySelector<HTMLButtonElement>('button[aria-label="添加文件夹"]')
+    expect(item).not.toBeNull()
+    expect(item!.disabled).toBe(true)
+    expect(menu.textContent).toContain('会话的工作目录在创建时确定')
   })
 })

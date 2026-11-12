@@ -637,7 +637,7 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .composer-entry-menu { min-width: 220px; }
 .sage-desktop .composer-expert-menu { min-width: 280px; max-width: min(360px, calc(100vw - 48px)); }
 .sage-desktop .composer-expert-title { margin-left: 6px; color: var(--sage-faint); font-size: 11px; }
-.sage-desktop .composer-bindings { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 0 4px; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .composer-bindings { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 8px 4px 0; border-top: 1px solid var(--sage-divider); font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .composer-binding-host { position: relative; display: inline-flex; }
 .sage-desktop .composer-binding { display: inline-flex; align-items: center; gap: 4px; padding: 3px 6px; border-radius: 6px; color: var(--sage-muted); font-size: 12px; white-space: nowrap; }
 .sage-desktop .composer-binding:hover { background: var(--sage-overlay); color: var(--sage-ink); }

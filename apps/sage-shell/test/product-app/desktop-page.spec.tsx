@@ -1054,14 +1054,21 @@ describe('P7-O2 composer send readiness', () => {
     },
   }
 
-  it('blocks the send and names the reason while a turn is executing', async () => {
+  it('morphs the primary slot while a turn is executing — no send button exists to be blocked', async () => {
     const { container } = mount(async () => executingRead)
     await settle()
+    // C1: the P7-O2 defect (an enabled send round-tripping to session-send-not-idle) is now
+    // structurally impossible — mid-turn the slot carries 追加到队列/停止生成, never 发送任务.
+    expect(container.querySelector('button[aria-label="发送任务"]')).toBeNull()
     write(container, '一段草稿')
-    const send = sendButton(container)
-    expect(send.getAttribute('data-send-readiness')).toBe('执行中')
-    // The half the old code failed: the reason was shown but the button stayed clickable.
-    expect(send.disabled).toBe(true)
+    const queue = button(container, '追加到队列')
+    expect(queue.disabled).toBe(false)
+    expect(queue.getAttribute('data-composer-action')).toBe('queue')
+    // Empty the draft: the same slot becomes 停止生成.
+    write(container, '')
+    const stop = button(container, '停止生成')
+    expect(stop.disabled).toBe(false)
+    expect(stop.getAttribute('data-composer-action')).toBe('stop')
   })
 
   it('surfaces matterLinks unavailable reason code at the matter section level (B5-B5)', async () => {
@@ -1590,8 +1597,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     const calls = fetcher.mock.calls.filter(([url]) => url === '/.sage/model-config')
     expect(calls).toHaveLength(1)
     expect(JSON.parse(String(calls[0]?.[1]?.body))).toEqual({ action: 'catalog' })
-    // The first-screen label carries the display name before the menu is ever opened.
-    expect(button(container, '默认模型').textContent).toContain('Flash')
+    // The first-screen label carries the resolved route name before the menu is ever opened.
+    // C1: the binding variant's accessible name is 模型：{route}, located via .model-binding.
+    expect(container.querySelector('.model-binding button')?.textContent).toContain('Flash')
   })
 
   it('issues no catalog request at mount while signed out', async () => {
@@ -1606,7 +1614,7 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     // on signed-in, so the model label renders without a 'Flash' pre-read.
     await enterTrialEntry(container)
     expect(fetcher).not.toHaveBeenCalled()
-    expect(button(container, '默认模型').textContent).not.toContain('Flash')
+    expect(container.querySelector('.model-binding button')?.textContent).not.toContain('Flash')
   })
 
   it('deep-links from the selector menu into Settings on the 模型 pane, and ordinary nav lands on 外观与显示', async () => {
@@ -1618,7 +1626,9 @@ describe('P7-O4 model label pre-read and P1 workspace deep links', () => {
     vi.stubGlobal('fetch', fetcher)
     const { container } = mount(async () => blocked, signedInBootstrap)
     await settle()
-    click(button(container, '默认模型'))
+    const modelTrigger = container.querySelector<HTMLButtonElement>('.model-binding button')
+    expect(modelTrigger).not.toBeNull()
+    await act(async () => { modelTrigger!.click() })
     await settle()
     click(button(container, '前往模型设置'))
     await settle()

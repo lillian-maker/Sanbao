@@ -7,6 +7,7 @@ import { ReadStatus, Sidebar, sidebarMatterGroups, workspaceSummaryOf, type Desk
 export type { DesktopAccountState }
 import { HomeContent, type QuickStartView } from './desktop-home-content.js'
 import { prepareQuickStart, startQuickMatter, type QuickStartPrepared } from './quick-start.js'
+import { useComposerWorkspacePick } from './composer-workspace-pick.js'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 
 import { SAGE_LOGIN_PATH, SAGE_LOGOUT_PATH, SAGE_REQUEST_TIMEOUT_MS } from '../../contracts.js'
@@ -113,12 +114,13 @@ export function DesktopPage({
     const gen = state.kind === 'read' ? state.activeContext?.contextGeneration ?? null : null
     if (gen === null) { setNotice('当前上下文代次未读到，暂不能开始；请稍后重试。'); return }
     setQuickStart({ phase: 'starting' })
-    const started = await startQuickMatter(quickStart.prepared, gen)
+    const started = await startQuickMatter(quickStart.prepared, gen, workspacePick.pendingWorkspace?.workspaceId)
     if (started.state === 'refused') {
       setQuickStart(null)
       setNotice(`开工未受理（${started.step}：${started.code}）；草稿已保留。`)
       return
     }
+    workspacePick.clearWorkspacePick()
     quickSendPending.current = true
     refreshNow()
   }
@@ -226,6 +228,9 @@ export function DesktopPage({
   const composing = composeNew && page === '新任务'
   const canQuickStart = state.kind === 'read' && (state.activeContext?.state === 'inactive' || composing)
     && accountRead.kind === 'read' && accountRead.state.auth === 'signed-in'
+  // C1: a directory picked via 资料→添加文件夹 becomes the next matter's default workspace
+  // at kickoff — the session's cwd is fixed at creation, so the choice only counts pre-session.
+  const workspacePick = useComposerWorkspacePick({ sessionActive: session !== undefined && !composing, setNotice })
   const sessionKey = session?.context.matterRef ?? null
   useEffect(() => { setComposeNew(false) }, [sessionKey])
   const [accountBusy, setAccountBusy] = useState(false)
@@ -771,6 +776,9 @@ export function DesktopPage({
           {...(state.kind === 'read' && state.artifacts !== undefined ? { observedArtifactCount: state.artifacts.cards.length } : {})}
           {...(session?.plans?.state === 'read' ? { acceptedPlanStepCount: session.plans.plans.filter((p) => p.state === 'accepted').reduce((acc, p) => acc + p.steps.length, 0) } : {})}
           {...(session === undefined ? {} : { matterRef: session.context.matterRef, queue: session.queue })}
+          onAddWorkspace={workspacePick.addWorkspaceFolder}
+          pendingWorkspace={workspacePick.pendingWorkspace}
+          onClearWorkspacePick={workspacePick.clearWorkspacePick}
           activeExpert={activeExpert}
           onClearExpert={() => setActiveExpert(null)}
           onPickExpert={(expert) => setActiveExpert(expert)}

@@ -522,7 +522,7 @@ body:has(#sage-trial-banner) .sage-desktop.product-window { padding-top: 34px; }
 .sage-desktop .context-files { position: relative; }
 .sage-desktop .context-files-menu, .sage-desktop .context-submenu { position: absolute; left: calc(100% + 6px); bottom: 0; top: auto; min-width: 228px; max-height: min(390px, 60dvh); overflow-y: auto; display: flex; flex-direction: column; background: var(--sage-surface); border: 1px solid var(--sage-border-tertiary); border-radius: 12px; padding: 7px; box-shadow: var(--sage-shadow); z-index: 42; }
 .sage-desktop .context-files-search { margin: 6px 8px; padding: 6px 10px; border: 1px solid var(--sage-border-tertiary); border-radius: 8px; font-size: 13px; }
-.sage-desktop .context-files-note { margin: 4px 10px; font-size: 12px; color: var(--sage-muted); }
+.sage-desktop .context-files-note, .sage-desktop .composer-menu-note { margin: 4px 10px; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .extensions-page { width: min(1360px, calc(100% - 56px)); margin: 0 auto; display: flex; flex-direction: column; gap: 16px; padding: 28px 0; overflow-y: auto; }
 .sage-desktop .extensions-page h1 { margin: 0; font-size: 28px; line-height: 36px; font-weight: 600; }
 .sage-desktop .extensions-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; flex-wrap: wrap; }

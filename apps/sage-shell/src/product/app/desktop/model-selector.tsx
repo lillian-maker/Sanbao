@@ -72,13 +72,16 @@ export function ModelSelector({ controller, initialDefault, onConfigureModels, b
     setNotice(defaultRefusalLabel(outcome.kind === 'refused' ? outcome.code : 'unreachable'))
   }
   // Figma binding-row variant: 模型：{route} — the same catalog readout, compact trigger.
+  // The label is the resolved route name: `initialDefault` carries the page's signed-in
+  // pre-read; an unread catalog is '未知', never a placeholder route name.
   const bindingLabel = read === null
-    ? (initialDefault !== undefined ? initialDefault : '自动')
+    ? (initialDefault !== undefined ? initialDefault : '未知')
     : read.kind === 'loading' ? '读取中…'
     : catalog === null ? '未知'
     : selectionLabel(catalog)
   return <span className={binding === true ? 'model-selector model-binding' : 'model-selector'} data-model-selector="composer">
-    <button type="button" className="text-button" aria-label="默认模型"
+    <button type="button" className="text-button"
+      aria-label={binding === true ? `模型：${bindingLabel}` : '默认模型'}
       aria-haspopup="menu" aria-expanded={open}
       onClick={() => { setOpen(!open); setNotice(null); if (!open) void refresh() }}>
       {binding === true
