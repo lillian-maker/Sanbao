@@ -18,7 +18,7 @@ source: human+ai
 
 ## Decision
 
-1. **`build-skill-bundles.mjs` 新增 `buildSkillDisplayTitles`**：对全部 bundle coreSkills 解析权威中文名——p2s 系读 `dsh-paper2skills/manifest/paper2skills.json` 的 `title`，其余读 `packages/capabilities/**/SKILL.md` frontmatter `title`（父目录名 = skill id，单次遍历建索引）。
+1. **`build-skill-bundles.mjs` 新增 `buildSkillDisplayTitles`**：对全部 bundle coreSkills 按序解析权威中文名——`dsh-paper2skills/manifest/paper2skills.json` 的 `title`（数组形）→ `dsh-overseas-skills/manifest/skill-evidence-corpus.json` 的 `title`（字典形）→ `packages/capabilities/**/SKILL.md` frontmatter `title`（父目录名 = skill id，单次遍历建索引，深度 12）。
 2. **`extractCjkTitle` 确定性变换**：剥 `Skill:`/`Skill Card:` 前缀 → 按 `—` 分段取首个含 CJK 段 → 剥 `：描述` 尾 → 全角括号内 CJK 优先。无 CJK 段或长度 <2 一律不写表。
 3. **生成 `SKILL_DISPLAY_TITLES`** 随 `expert-skill-bundles.ts` 输出（同一生成器、同一 gate 校验）；`preset-skills.ts` 解析序 `brief?.title ?? SKILL_DISPLAY_TITLES[id] ?? id`——SOP brief（策展文案）优先，新表只填无 brief 的空缺。
 4. **诚实兜底不变**：无权威中文名的技能（14 项：tdd/research/implement 等 harness 内技能 + 2 个纯英文 p2s title）继续显示 id，不虚构译名。
@@ -31,6 +31,6 @@ source: human+ai
 
 ## Consequences
 
-- 182 项 display titles 入库；163 张原英文卡中 149 张转中文，14 项保持 id 兜底（已列清单待权威命名源）。
+- 243 项 display titles 入库；163 张原英文卡中 155 张转中文，8 项保持 id 兜底（仓内无任何权威中文名：write-spec、shopify-store-ops、apify-mcp、build-deepseek-harness-plugin、dsh-desktop-diagnostics、dsh-dev-platform-diagnostics、p2s-ad-attribution-modeling、p2s-multi-armed-bandit）。
 - gate `expert-registry-bundles` 自动覆盖新 export 一致性；`desktop-extensions.spec.tsx` 增断言「双向错误预算在、p2s-agent-error-budget 不在」。
 - 若上游 manifest/SKILL.md title 变更，重跑 `node scripts/experts/build-skill-bundles.mjs --write` 即同步。
