@@ -44,6 +44,16 @@ function FindingRow({ finding, busy, onWrite }: {
   readonly onWrite: (body: Record<string, unknown>) => void
 }): ReactNode {
   const pending = finding.status === 'pending'
+  const [copyState, setCopyState] = useState<'idle' | 'copied' | 'failed'>('idle')
+  const copy = () => {
+    const text = `${finding.quote}\n\n改写建议：${finding.suggestion}`
+    const clipboard = navigator.clipboard
+    if (clipboard === undefined) { setCopyState('failed'); return }
+    void clipboard.writeText(text).then(
+      () => { setCopyState('copied'); setTimeout(() => setCopyState('idle'), 1500) },
+      () => setCopyState('failed'),
+    )
+  }
   return <li className={`review-finding review-finding-${finding.status}`} data-finding-id={finding.findingId}>
     <div className="review-finding-head">
       <span className={`review-badge ${SEVERITY_CLASS[finding.severity]}`}>{SEVERITY_LABELS[finding.severity]}</span>
@@ -51,23 +61,67 @@ function FindingRow({ finding, busy, onWrite }: {
       <span className="review-status">{STATUS_LABELS[finding.status]}</span>
     </div>
     <blockquote className="review-quote">{finding.quote}</blockquote>
-    <p className="review-suggestion"><strong>建议：</strong>{finding.suggestion}</p>
+    <p className="review-suggestion"><strong>改写建议：</strong>{finding.suggestion}</p>
     {finding.basis === null ? null : <p className="review-basis">依据：{finding.basis}</p>}
-    {pending
-      ? <div className="review-finding-actions">
-        <button type="button" className="text-button" disabled={busy}
+    <div className="review-finding-actions">
+      {pending
+        ? <button type="button" className="text-button" disabled={busy}
           aria-label={`应用改写 ${finding.findingId}`}
           onClick={() => onWrite({ action: 'finding-apply', findingId: finding.findingId })}>
           应用改写
         </button>
-        <button type="button" className="text-button" disabled={busy}
+        : null}
+      <button type="button" className="text-button" disabled={busy}
+        aria-label={`复制 ${finding.findingId}`}
+        onClick={copy}>
+        {copyState === 'copied' ? '已复制' : copyState === 'failed' ? '复制失败' : '复制'}
+      </button>
+      {pending
+        ? <button type="button" className="text-button" disabled={busy}
           aria-label={`忽略 ${finding.findingId}`}
           onClick={() => onWrite({ action: 'finding-dismiss', findingId: finding.findingId })}>
           忽略
         </button>
-      </div>
-      : null}
+        : null}
+    </div>
   </li>
+}
+
+function reportMarkdown(report: DesktopReviewReport, findings: readonly DesktopReviewFinding[]): string {
+  const lines = [
+    `# 内容审核报告 ${report.reportId}`,
+    '',
+    `- 判定：${report.verdict}`,
+    `- 时间：${report.createdAt}`,
+    `- 成果：${report.artifactId ?? '无'}`,
+    `- 参与专家：${report.expertIds.map(expertLabel).join('、')}`,
+    `- 发现：${findings.length} 条（待处理 ${findings.filter((finding) => finding.status === 'pending').length} 条）`,
+    '',
+    '## 发现明细',
+    '',
+  ]
+  for (const finding of findings) {
+    lines.push(
+      `### ${SEVERITY_LABELS[finding.severity]} · ${finding.category} · ${STATUS_LABELS[finding.status]}`,
+      '',
+      `> ${finding.quote}`,
+      '',
+      `改写建议：${finding.suggestion}`,
+      `依据：${finding.basis ?? '—'}`,
+      '',
+    )
+  }
+  return `${lines.join('\n')}\n`
+}
+
+function downloadReport(report: DesktopReviewReport, findings: readonly DesktopReviewFinding[]): void {
+  const blob = new Blob([reportMarkdown(report, findings)], { type: 'text/markdown;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const anchor = document.createElement('a')
+  anchor.href = url
+  anchor.download = `review-report-${report.reportId}.md`
+  anchor.click()
+  URL.revokeObjectURL(url)
 }
 
 function ReportCard({ report, findings, busy, onWrite }: {
@@ -77,6 +131,8 @@ function ReportCard({ report, findings, busy, onWrite }: {
   readonly onWrite: (body: Record<string, unknown>) => void
 }): ReactNode {
   const pendingCount = findings.filter((finding) => finding.status === 'pending').length
+  const categoryCounts = new Map<string, number>()
+  for (const finding of findings) categoryCounts.set(finding.category, (categoryCounts.get(finding.category) ?? 0) + 1)
   return <article className="review-report" data-report-id={report.reportId}>
     <header className="review-report-head">
       <div>
@@ -86,11 +142,23 @@ function ReportCard({ report, findings, busy, onWrite }: {
           {report.artifactId === null ? '' : ` · 成果 ${report.artifactId}`}
         </p>
       </div>
-      <span className="review-report-state">{pendingCount === 0 ? '全部处理' : `${pendingCount} 条待处理`}</span>
+      <div className="review-report-side">
+        <span className="review-report-state">{pendingCount === 0 ? '全部处理' : `${pendingCount} 条待处理`}</span>
+        <button type="button" className="text-button"
+          aria-label={`导出报告 ${report.reportId}`}
+          onClick={() => downloadReport(report, findings)}>
+          导出报告
+        </button>
+      </div>
     </header>
     <div className="review-experts" aria-label="参与专家">
       {report.expertIds.map((expertId) => <span className="review-expert" key={expertId}>{expertLabel(expertId)}</span>)}
     </div>
+    {findings.length === 0 ? null
+      : <div className="review-category-counts" aria-label="分类统计">
+        {[...categoryCounts.entries()].map(([category, count]) =>
+          <span key={category} className="review-category-count">{category} {count}</span>)}
+      </div>}
     {findings.length === 0
       ? <p className="review-empty">本报告暂无 finding。</p>
       : <ul className="review-findings">

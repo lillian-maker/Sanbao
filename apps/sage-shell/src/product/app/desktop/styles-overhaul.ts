@@ -550,6 +550,9 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
 .sage-desktop .review-report-head h3 { margin: 0 0 4px; font-size: 14px; font-weight: 600; color: var(--sage-ink); }
 .sage-desktop .review-report-meta { margin: 0; font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .review-report-state { flex: none; font-size: 12px; color: var(--sage-muted); border: 1px solid var(--sage-border); border-radius: 999px; padding: 2px 10px; }
+.sage-desktop .review-report-side { display: flex; align-items: center; gap: 8px; flex: none; }
+.sage-desktop .review-category-counts { display: flex; flex-wrap: wrap; gap: 6px; }
+.sage-desktop .review-category-count { font-size: 12px; color: var(--sage-muted); background: var(--sage-raised); border: 1px solid var(--sage-border); border-radius: 999px; padding: 2px 10px; }
 .sage-desktop .review-experts { display: flex; flex-wrap: wrap; gap: 6px; }
 .sage-desktop .review-expert { font-size: 12px; color: var(--sage-muted); background: var(--sage-raised); border: 1px solid var(--sage-border); border-radius: 999px; padding: 2px 10px; }
 .sage-desktop .review-empty { margin: 0; font-size: 13px; color: var(--sage-muted); }

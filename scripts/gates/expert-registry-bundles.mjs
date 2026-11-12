@@ -134,6 +134,8 @@ export function checkExpertRegistryAndBundles(options = {}) {
     join(repoRoot, 'packages/capabilities/dsh-overseas-skills/manifest/role-assignments.json')
   const bundleOutPath =
     options.bundleOutPath ?? join(repoRoot, 'apps/sage-shell/src/product/app/desktop/expert-skill-bundles.ts')
+  const titlesOutPath =
+    options.titlesOutPath ?? join(repoRoot, 'apps/sage-shell/src/product/app/desktop/skill-display-titles.ts')
   const pilotSkillsDir =
     options.pilotSkillsDir ?? join(repoRoot, 'packages/capabilities/dsh-overseas-skills/pilot-skills')
   const pilotConfigDir = options.pilotConfigDir ?? join(repoRoot, 'assets/experts/pilot')
@@ -169,6 +171,7 @@ export function checkExpertRegistryAndBundles(options = {}) {
     skillMapPath,
     roleAssignmentsPath,
     bundleOutPath,
+    titlesOutPath,
   })
   if (!bundleCheck.passed) {
     violations.push(...bundleCheck.violations)

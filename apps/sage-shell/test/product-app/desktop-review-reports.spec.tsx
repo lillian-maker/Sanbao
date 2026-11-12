@@ -156,4 +156,46 @@ describe('review reports section (S023)', () => {
     expect(container.textContent).toContain('review-store-unavailable')
     expect(container.querySelector('.review-finding')).toBeNull()
   })
+
+  it('shows category counts derived from findings and the rewrite-suggestion label', async () => {
+    const container = await mount(reviewsOf(), 'matter-001')
+    const counts = container.querySelector('.review-category-counts')
+    expect(counts).not.toBeNull()
+    expect(counts?.textContent).toContain('平台政策 1')
+    expect(counts?.textContent).toContain('事实与数据 1')
+    expect(container.textContent).toContain('改写建议：改为「限时优惠」')
+  })
+
+  it('copies the finding quote and suggestion through the clipboard', async () => {
+    const writeText = vi.fn(async () => {})
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText }, configurable: true })
+    const container = await mount(reviewsOf(), 'matter-001')
+    act(() => { button(container, '复制 FND-1111AAAA').click() })
+    await act(async () => {})
+    expect(writeText).toHaveBeenCalledWith('主图宣称「全网最低价」\n\n改写建议：改为「限时优惠」')
+    expect(button(container, '复制 FND-1111AAAA').textContent).toBe('已复制')
+  })
+
+  it('downloads the report as markdown with real finding rows', async () => {
+    const blobs: Blob[] = []
+    const createObjectURL = vi.fn((blob: Blob) => { blobs.push(blob); return 'blob:mock' })
+    const revokeObjectURL = vi.fn()
+    Object.assign(URL, { createObjectURL, revokeObjectURL })
+    const clickSpy = vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {})
+    const container = await mount(reviewsOf(), 'matter-001')
+    act(() => { button(container, '导出报告 RPT-A1B2C3D4').click() })
+    await act(async () => {})
+    expect(createObjectURL).toHaveBeenCalledTimes(1)
+    expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock')
+    expect(clickSpy).toHaveBeenCalled()
+    const markdown = await blobs[0].text()
+    expect(markdown).toContain('# 内容审核报告 RPT-A1B2C3D4')
+    expect(markdown).toContain('判定：需修改 2 处')
+    expect(markdown).toContain('平台政策')
+    expect(markdown).toContain('主图宣称「全网最低价」')
+    expect(markdown).toContain('改写建议：改为「限时优惠」')
+    expect(markdown).toContain('已忽略')
+    delete (URL as { createObjectURL?: unknown }).createObjectURL
+    delete (URL as { revokeObjectURL?: unknown }).revokeObjectURL
+  })
 })
