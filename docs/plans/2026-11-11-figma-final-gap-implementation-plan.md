@@ -5,7 +5,7 @@ module: sage-shell
 topic: figma-final-gap-implementation
 status: draft
 created: 2026-11-11
-updated: 2026-11-11
+updated: 2026-11-12
 owner: self
 source: human+ai
 ---
@@ -139,7 +139,7 @@ source: human+ai
 - 已核对表面：专家「我创建的 0」、自动化 规则/运行记录/模板、知识中心 知识库/知识图谱、进行中工作区分组（未关联工作区）、侧栏事项树、会话右栏 7 页签、进度页脚「已完成·耗时·步数·重试 N」、侧聊页签真实计数「侧聊 1」、模型排队重试（E16）、消息编辑（D35）、回复菜单（E17）、资料 tab 诚实空态、设置分组导航、三步 onboarding。
 - F-015 受控断网（2026-11-12 已验）：断网/传输失败下回合呈「正在执行·N 步·重试 k」递增 → 「回合失败 · 重试 5」诚实终态，不伪造成功、不静默挂起。
 - `/Applications/Sage.app` 已授权覆盖为 0.1.1（旧版备份 `/tmp/Sage-app-backup-*.app`），新装版本启动实证（1280×840 主窗）。
-- 未覆盖：资料 tab 有附件态——原生文件对话框无法被 CDP/osascript 稳定驱动；pick/upload/cancel 由 22 项单测覆盖，如需可手动补验。
+- 资料 tab 有附件态（2026-11-12 已验）：installed `/Applications/Sage.app` 0.1.1 + 全新数据根，原生 open panel 经 agent-desktop 无障碍驱动选中 77 B 测试文本（列表经 AX focus 后 `/` 开前往表、set-value 写路径并回读、选中项与目标名逐字相等才确认）。资料页签按 stage 渲染「候选 → 已存储 → 已发送」，每档均显示文件名与「77 B」；发送后会话记录 `user/message` 携带该附件，`attachmentId` = 源文件 sha256。回合因未配凭据以「缺少凭证」诚实失败，不影响附件渲染判定。驱动要点：panel 仅经 `--surface focused` 可读；`⌘⇧G` 被 Sage 绑到「编排」，会被主窗口吃掉。
 
 ## 2. 挂起清单（维持，不动工）
 
@@ -158,7 +158,7 @@ source: human+ai
 
 ## 3. 验证欠账（与实施批并行）
 
-- 资料 tab 有附件态真机验证（新建带附件任务）。
+- ~~资料 tab 有附件态真机验证（新建带附件任务）。~~ 2026-11-12 已验，见「安装态验证记录」。
 - F06 Figma 节点确认（并入 G3）。
 - 搜索真实查询验证（并入 G6）。
 - F-015 受控断网验证——待授权窗口。
