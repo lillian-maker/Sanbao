@@ -128,6 +128,20 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
     ? page === 'action' ? list.counts.action : page === 'in-progress' ? list.counts.inProgress : list.counts.acceptance
     : null
   const filtered = page === 'action' && filter !== '全部'
+  // 帧 15：进行中页按工作区分组；组名取自 matterList 的 workspaceTitle 投影，
+  // 未关联工作区单独成组（与侧栏「未关联工作区」同名）。看板视图保持扁平。
+  const groups = page === 'in-progress' && view === '列表' && list?.state === 'read'
+    ? (() => {
+        const map = new Map<string, DesktopMatterListItem[]>()
+        for (const item of items) {
+          const key = item.workspaceTitle === null || item.workspaceTitle === '' ? '未关联工作区' : item.workspaceTitle
+          const bucket = map.get(key)
+          if (bucket === undefined) map.set(key, [item])
+          else bucket.push(item)
+        }
+        return [...map.entries()]
+      })()
+    : null
   return <section className="welcome-content partition-page" aria-label={title} data-partition={page}>
     <header className="partition-header">
       <div>
@@ -164,10 +178,20 @@ export function MatterPartitionPage({ page, title, note, list, navigate, onOpenM
               : <button type="button" className="sg-button sg-button-secondary" aria-label="开始新任务"
                 onClick={() => navigate('新任务')}>开始新任务</button>}
           </div>
-          : <ul className={`workspace-list partition-list${view === '看板' ? ' partition-board' : ''}`}
-            aria-label={`${title}事项列表`} data-view={view}>
-            {items.map(item => <Row key={item.itemId} item={item}
-              {...(onOpenMatter === undefined || item.matterRef === null ? {} : { onOpen: () => onOpenMatter(item.matterRef as string) })} />)}
-          </ul>}
+          : groups === null
+            ? <ul className={`workspace-list partition-list${view === '看板' ? ' partition-board' : ''}`}
+              aria-label={`${title}事项列表`} data-view={view}>
+              {items.map(item => <Row key={item.itemId} item={item}
+                {...(onOpenMatter === undefined || item.matterRef === null ? {} : { onOpen: () => onOpenMatter(item.matterRef as string) })} />)}
+            </ul>
+            : <div className="partition-groups" data-view={view}>
+              {groups.map(([workspace, groupItems]) => <section key={workspace} className="partition-group" aria-label={workspace}>
+                <h2 className="partition-group-title">{workspace}<span className="partition-group-count">{String(groupItems.length)}</span></h2>
+                <ul className="workspace-list partition-list">
+                  {groupItems.map(item => <Row key={item.itemId} item={item}
+                    {...(onOpenMatter === undefined || item.matterRef === null ? {} : { onOpen: () => onOpenMatter(item.matterRef as string) })} />)}
+                </ul>
+              </section>)}
+            </div>}
   </section>
 }

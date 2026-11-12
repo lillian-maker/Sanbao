@@ -14,6 +14,9 @@ export const SAGE_DESKTOP_LIFECYCLE_CSS: string = `
 .sage-desktop .partition-row-main strong { font-size: 14px; color: var(--sage-ink); overflow-wrap: anywhere; }
 .sage-desktop .partition-row-main small { font-size: 12px; color: var(--sage-muted); }
 .sage-desktop .partition-row-note { color: var(--sage-faint); font-size: 12px; }
+.sage-desktop .partition-groups { display: grid; gap: 16px; }
+.sage-desktop .partition-group-title { display: flex; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 13px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .partition-group-count { font-size: 12px; font-weight: 500; color: var(--sage-muted); }
 .sage-desktop .matter-partition-links { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .sage-desktop .matter-row { display: flex; align-items: center; gap: 8px; }
 .sage-desktop .shell-topline { display: flex; justify-content: flex-end; padding: 10px 0 0; }
