@@ -1,0 +1,17 @@
+{
+  "_meta": {
+    "purpose": "产品批准的预置技能展示名——只收录仓内无权威中文名的技能；已有 authored title 的技能不在此表。",
+    "source": "2026-11-12 Figma 最终版对齐 GAP-01：163 张英文技能卡排查后，用户按跨境电商业务语境逐项裁决。",
+    "contract": "值为卡片最终展示名；build-skill-bundles.mjs 以最高优先级读取。新增条目必须有产品命名依据，禁止机器直译或编造。"
+  },
+  "names": {
+    "write-spec": "任务规格书写",
+    "shopify-store-ops": "独立站店铺运营",
+    "apify-mcp": "竞品与市场数据采集",
+    "build-deepseek-harness-plugin": "能力插件开发",
+    "dsh-desktop-diagnostics": "客户端运行诊断",
+    "dsh-dev-platform-diagnostics": "开发环境诊断",
+    "p2s-ad-attribution-modeling": "广告投放归因分析",
+    "p2s-multi-armed-bandit": "广告预算分配实验"
+  }
+}

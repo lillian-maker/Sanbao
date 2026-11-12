@@ -575,11 +575,13 @@ export const SKILL_DISPLAY_TITLES: Readonly<Record<string, string>> = {
   "amazon-fba-inventory-optimizer": "亚马逊FBA库存优化器",
   "amazon-listing-expert": "亚马逊Listing专家",
   "amazon-ppc-campaign-manager": "亚马逊PPC分析",
+  "apify-mcp": "竞品与市场数据采集",
   "attribution": "归因与转化分析",
   "b2b-payment-terms-optimizer": "B2B付款账期优化",
   "brand-governance-os": "品牌治理系统",
   "brand-mention-tracking": "社媒舆情追踪",
   "brand-voice-glossary": "品牌声音提取器",
+  "build-deepseek-harness-plugin": "能力插件开发",
   "channel-integration": "跨渠道整合",
   "chargeback-dispute-manager": "拒付与争议管理",
   "checkout-flow-optimizer": "结账流程优化器",
@@ -594,6 +596,8 @@ export const SKILL_DISPLAY_TITLES: Readonly<Record<string, string>> = {
   "discount-promotion-engine": "折扣促销引擎",
   "doc-coauthoring": "文档协同编辑",
   "dropshipping-supplier-integrator": "代发货供应商集成",
+  "dsh-desktop-diagnostics": "客户端运行诊断",
+  "dsh-dev-platform-diagnostics": "开发环境诊断",
   "dynamic-pricing-engine": "动态定价引擎",
   "ecommerce-analytics-controller": "电商分析主控",
   "ecommerce-budget-forecaster": "电商预算预测器",
@@ -637,6 +641,7 @@ export const SKILL_DISPLAY_TITLES: Readonly<Record<string, string>> = {
   "p2s-abandoned-cart-recovery-ml": "弃购挽回机器学习",
   "p2s-account-health-early-warning-system": "账号健康预警系统",
   "p2s-accounts-receivable-intelligence": "账期智能管理",
+  "p2s-ad-attribution-modeling": "广告投放归因分析",
   "p2s-agent-capability-evaluation": "Agent能力评估基准",
   "p2s-agent-cost-optimization-budget-control": "Agent 成本优化与预算管控",
   "p2s-agent-error-budget": "双向错误预算",
@@ -734,6 +739,7 @@ export const SKILL_DISPLAY_TITLES: Readonly<Record<string, string>> = {
   "p2s-ltv-cac-acquisition-gate": "LTV/CAC比率触发渠道获客自动暂停或扩投",
   "p2s-mas-customer-service-intelligent-escalation": "MAS客服智能升级路由",
   "p2s-mcp-a2a-protocol-stack": "MCP + A2A 双协议栈",
+  "p2s-multi-armed-bandit": "广告预算分配实验",
   "p2s-multi-currency-pnl-reconciliation": "多币种P&L对账",
   "p2s-multi-factory-capacity-allocation": "多工厂产能分配算法",
   "p2s-multi-objective-constrained-action-planning": "供应链多目标约束感知行动规划",
@@ -794,6 +800,7 @@ export const SKILL_DISPLAY_TITLES: Readonly<Record<string, string>> = {
   "sales-tax-vat-automator": "销售税与增值税自动化工具",
   "seo-keyword-research": "SEO关键词研究",
   "shipment-tracking": "物流追踪",
+  "shopify-store-ops": "独立站店铺运营",
   "skill-evaluator": "评估师",
   "skill-family-manager": "家族管理",
   "skill-vetter": "技能安全审查",
@@ -809,7 +816,8 @@ export const SKILL_DISPLAY_TITLES: Readonly<Record<string, string>> = {
   "trend-stage-timing-analyzer": "趋势时机分析器",
   "video-prompt-guide": "视频生成指南",
   "voc-sentiment-analyzer": "VOC情感分析器",
-  "warehouse-fulfillment-workflow": "仓库发货工作流"
+  "warehouse-fulfillment-workflow": "仓库发货工作流",
+  "write-spec": "任务规格书写"
 }
 
 export const SKILL_SOP_BRIEFS: Readonly<Record<string, { readonly title: string; readonly summary: string; readonly sop: string }>> = /* @__PURE__ */ Object.assign({}, SKILL_SOP_BRIEFS_PART_A, SKILL_SOP_BRIEFS_PART_B)

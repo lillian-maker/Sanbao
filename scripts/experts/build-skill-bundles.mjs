@@ -25,6 +25,10 @@ export const DEFAULT_EVIDENCE_CORPUS_PATH = join(
   repoRoot,
   'packages/capabilities/dsh-overseas-skills/manifest/skill-evidence-corpus.json',
 )
+export const DEFAULT_DISPLAY_NAMES_PATH = join(
+  repoRoot,
+  'scripts/role-presets/skill-display-names.json',
+)
 
 const AGT_IDS = Array.from({ length: 50 }, (_, i) => `AGT-${String(i + 1).padStart(3, '0')}`)
 const MGT_IDS = Array.from({ length: 3 }, (_, i) => `MGT-${String(i + 1).padStart(3, '0')}`)
@@ -188,11 +192,19 @@ function collectSkillMdIndex(capabilitiesRoot) {
 // Display titles for preset-skill cards: authored CJK names only; ids without an
 // authored title are omitted so the renderer keeps its honest id fallback.
 export function buildSkillDisplayTitles(skillIds, {
+  displayNamesPath = DEFAULT_DISPLAY_NAMES_PATH,
   paper2skillsManifestPath = DEFAULT_PAPER2SKILLS_MANIFEST_PATH,
   evidenceCorpusPath = DEFAULT_EVIDENCE_CORPUS_PATH,
   capabilitiesRoot = DEFAULT_CAPABILITIES_ROOT,
 } = {}) {
   const titles = {}
+  const productNames = (() => {
+    try {
+      return new Map(Object.entries(JSON.parse(readFileSync(displayNamesPath, 'utf8')).names ?? {}))
+    } catch {
+      return new Map()
+    }
+  })()
   const loadTitleMap = (path, pick) => {
     try {
       const doc = JSON.parse(readFileSync(path, 'utf8'))
@@ -209,9 +221,10 @@ export function buildSkillDisplayTitles(skillIds, {
   const corpusTitles = loadTitleMap(evidenceCorpusPath, (s) => s?.title)
   const mdIndex = collectSkillMdIndex(capabilitiesRoot)
   for (const id of [...skillIds].sort()) {
-    const raw = manifestTitles.get(id) ?? corpusTitles.get(id)
+    const override = productNames.get(id)
+    const raw = override ?? manifestTitles.get(id) ?? corpusTitles.get(id)
       ?? (mdIndex.has(id) ? readSkillMdTitle(mdIndex.get(id)) : undefined)
-    const title = extractCjkTitle(raw)
+    const title = override ?? extractCjkTitle(raw)
     if (title) titles[id] = title
   }
   return titles
