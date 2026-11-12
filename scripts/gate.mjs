@@ -201,9 +201,13 @@ const CHECKS = [
     remediation:
       '跑 Sage scope 与 CI workflow 自测；裸 CLI 必须默认 Sage，Sage allowlist / CI 必须显式保持 Sage，CI 不得进入 legacy package，legacy 只能显式进入。',
     run() {
+      // 见证类用例必须显式抬高预算（P-21：环境读数不得当成代码缺陷）。strict 见证用例
+      // 会把 `--mode full` 的完整 gate 作为真实子进程跑一遍，实测空闲约 197s、高载超 120s；
+      // 与 repo-attest-selftest 同一先例，取 20 分钟保证用例自己的判词先于墙钟出现。
       return runNodeTestFiles(
         ['scripts/gate-scope.test.mjs', 'scripts/gates/ci-workflow.test.mjs'],
         'Sage / legacy 门禁射程与 CI workflow 自测失败',
+        20 * 60 * 1000,
       )
     },
   },
