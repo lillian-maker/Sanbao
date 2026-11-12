@@ -17,10 +17,12 @@ type FilesMenuState =
  * distinct inside the menu because their honesty contracts differ: an upload
  * candidate is not yet stored; a reference is run-local and reports 已引用.
  */
-export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRoot, matterRef, onPickAttachments, attachmentsBusy, onInsertFileText, onRefreshState }: {
+export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRoot, matterRef, onPickAttachments, attachmentsBusy, onInsertFileText, onRefreshState, badgeCount }: {
   readonly open: boolean
   readonly onOpenChange: (open: boolean) => void
   readonly notice: (message: string) => void
+  /** In-play attachment items (candidate through stored); 0 or absent renders no badge. */
+  readonly badgeCount?: number
   readonly workspaceRoot?: string
   readonly matterRef?: string
   /** Composer-owned pick flow; absent = the upload channel is not wired here. */
@@ -141,6 +143,9 @@ export function ComposerMaterialsEntry({ open, onOpenChange, notice, workspaceRo
       aria-controls={open ? 'composer-materials-menu' : undefined} ref={opener}
       onClick={() => { if (open) close(); else { resetSubmenu(); onOpenChange(true) } }}>
       <Icon name="attachment" size={14} />资料
+      {badgeCount !== undefined && badgeCount > 0
+        ? <span className="composer-entry-badge" aria-hidden="true" title={`${String(badgeCount)} 项附件`}>{badgeCount > 99 ? '99+' : badgeCount}</span>
+        : null}
     </button>
     {open && <div className={`small-menu context-menu composer-entry-menu${filesOpen ? ' files-open' : ''}`} id="composer-materials-menu" ref={menu} role="menu" aria-label="资料">
       <button type="button" role="menuitem" aria-label="上传附件"

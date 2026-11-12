@@ -346,17 +346,79 @@ export const SAGE_DESKTOP_OVERHAUL_CSS: string = `
   max-height: min(320px, 55dvh);
   overflow-y: auto;
   z-index: 40;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
   padding: 8px 10px;
   border: 1px solid var(--sage-border-tertiary);
   border-radius: 12px;
   background: var(--sage-surface);
   box-shadow: var(--sage-shadow);
 }
-.sage-desktop .composer-chips [role="option"][aria-selected="true"] {
-  color: var(--sage-ink);
+/* P2 composer: slash options carry command + args + summary (registry summary field was
+ *  previously unrendered); category stays in /help output only. */
+.sage-desktop .composer-slash-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+  width: 100%;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+}
+.sage-desktop .composer-slash-option:hover { background: var(--sage-overlay); }
+.sage-desktop .composer-slash-option[aria-selected="true"] {
   background: var(--sage-overlay);
-  border-color: var(--sage-brand-border);
-  font-weight: 600;
+}
+.sage-desktop .composer-slash-head { display: flex; align-items: baseline; gap: 8px; min-width: 0; max-width: 100%; }
+.sage-desktop .composer-slash-head strong { flex-shrink: 0; font-size: 13px; font-weight: 600; color: var(--sage-ink); }
+.sage-desktop .composer-slash-head small {
+  font-size: 11px;
+  color: var(--sage-faint);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.sage-desktop .composer-slash-summary {
+  max-width: 100%;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--sage-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+/* P2 composer: in-play attachment count on the 资料 entry, and the live queue depth pill. */
+.sage-desktop .composer-entry { position: relative; }
+.sage-desktop .composer-entry-badge {
+  position: absolute;
+  top: -6px;
+  right: -6px;
+  min-width: 15px;
+  height: 15px;
+  padding: 0 4px;
+  border-radius: 999px;
+  background: var(--sage-action);
+  color: var(--sage-action-text);
+  font-size: 10px;
+  line-height: 15px;
+  text-align: center;
+  pointer-events: none;
+}
+.sage-desktop .composer-queue-badge {
+  display: inline-flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: var(--sage-overlay);
+  color: var(--sage-muted);
+  font-size: 11px;
+  white-space: nowrap;
 }
 .sage-desktop .tool-results-section,
 .sage-desktop .side-chats-section,

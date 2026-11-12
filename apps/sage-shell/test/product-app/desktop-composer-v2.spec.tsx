@@ -180,3 +180,71 @@ describe('composer v2 chips discipline', () => {
     expect(chips!.querySelectorAll('.composer-mode-chip, [class*="chip"]').length).toBeGreaterThan(0)
   })
 })
+
+describe('composer v2 P2 affordances', () => {
+  it('slash options carry command, args and the registry summary', async () => {
+    const container = await mountOverFetch(desktopSessionPayload())
+    await typeDraft(container, '/')
+    const menu = container.querySelector<HTMLElement>('[role="listbox"][aria-label="斜杠指令候选列表"]')
+    expect(menu).not.toBeNull()
+    const margin = menu!.querySelector<HTMLElement>('[aria-label="选用斜杠指令 /margin"]')
+    expect(margin).not.toBeNull()
+    expect(margin!.querySelector('.composer-slash-head strong')?.textContent).toBe('/margin')
+    expect(margin!.querySelector('.composer-slash-head small')?.textContent).toContain('售价USD')
+    expect(margin!.querySelector('.composer-slash-summary')?.textContent).toContain('毛利')
+    // A no-arg command renders no args segment; category stays in /help only.
+    const help = menu!.querySelector<HTMLElement>('[aria-label="选用斜杠指令 /help"]')
+    expect(help!.querySelector('.composer-slash-head small')).toBeNull()
+    expect(menu!.textContent).not.toContain('跨境确定性算子')
+  })
+
+  it('counts in-play attachments on the 资料 entry and hides the badge at zero', async () => {
+    const payload = {
+      ...desktopSessionPayload(),
+      attachments: {
+        state: 'read',
+        items: [
+          { itemId: 'att-1', name: '清单.pdf', bytes: 10, stage: 'candidate', sentBytes: null, code: null },
+          { itemId: 'att-2', name: '报价.csv', bytes: 20, stage: 'stored', sentBytes: null, code: null },
+          { itemId: 'att-3', name: '旧稿.md', bytes: 5, stage: 'sent', sentBytes: null, code: null },
+        ],
+      },
+    }
+    const container = await mountOverFetch(payload)
+    const badge = container.querySelector<HTMLElement>('.composer-entry-badge')
+    expect(badge).not.toBeNull()
+    // 'sent' is terminal and filtered out of visibleAttachments: 3 rows → badge 2.
+    expect(badge!.textContent).toBe('2')
+
+    const empty = await mountOverFetch(desktopSessionPayload())
+    expect(empty.querySelector('.composer-entry-badge')).toBeNull()
+    act(() => { empty.remove() })
+  })
+
+  it('shows the queue depth only for a real read snapshot', async () => {
+    const queued = payloadWith({
+      queue: {
+        state: 'read',
+        occurrences: [
+          { queueItemId: 'queue:one', position: 'queued', preview: '整理竞品清单', truncated: false },
+          { queueItemId: 'queue:two', position: 'steering', preview: '补充头程参数', truncated: null },
+        ],
+        reason: null,
+      },
+    })
+    const container = await mountOverFetch(queued)
+    const badge = container.querySelector<HTMLElement>('.composer-queue-badge')
+    expect(badge).not.toBeNull()
+    expect(badge!.textContent).toContain('队列 2')
+
+    // unavailable is not "empty": the badge must not render a zero.
+    const unavailable = payloadWith({ queue: { state: 'unavailable', occurrences: [], reason: 'queue-read-failed' } })
+    const degraded = await mountOverFetch(unavailable)
+    expect(degraded.querySelector('.composer-queue-badge')).toBeNull()
+    act(() => { degraded.remove() })
+
+    const idle = await mountOverFetch(desktopSessionPayload())
+    expect(idle.querySelector('.composer-queue-badge')).toBeNull()
+    act(() => { idle.remove() })
+  })
+})

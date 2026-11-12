@@ -17,7 +17,7 @@ import { switchDesktopPlanMode } from './plan-mode.js'
 import { createDesktopPlan } from './plans.js'
 import { estimateSessionUsageLedger, evaluateModelRoutingMatrix } from './relay-hub-engine.js'
 import { clearDesktopInput, selectDesktopInput } from './session-family.js'
-import { SUBMIT_GATE_LABEL, type DesktopSubmitGate } from './session.js'
+import { SUBMIT_GATE_LABEL, type DesktopQueue, type DesktopSubmitGate } from './session.js'
 import { readPreferredSendShortcut } from './settings-view.js'
 
 export function receiptCode(value: unknown): string | null {
@@ -27,7 +27,7 @@ export function receiptCode(value: unknown): string | null {
 }
 
 
-export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0 }: {
+export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy, uncertain, hasSession, executing, paused, contextUsage, workspaceRoot, onAction, modelRoutesController, catalogDefault, onConfigureModels, matterRef, canSubmit, submitBlocked, inputSelections, sessionPlanMode, attachments, activeExpert, onClearExpert, onPickExpert, onRefreshState, observedArtifactCount = 0, acceptedPlanStepCount = 0, queue }: {
   readonly draft: string; readonly changeDraft: (text: string) => void
   readonly notice: string; readonly setNotice: (text: string) => void; readonly navigate: (page: Page) => void
   readonly busy: boolean; readonly uncertain: boolean; readonly hasSession: boolean
@@ -60,6 +60,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   readonly onRefreshState?: () => void
   readonly observedArtifactCount?: number
   readonly acceptedPlanStepCount?: number
+  /** The live queue snapshot (session.queue): the badge renders only a real `read` count —
+   *  `no-session`/`unavailable` never display as zero. */
+  readonly queue?: DesktopQueue
 }): ReactNode {
   const composing = useRef(false)
   const inputRef = useRef<HTMLTextAreaElement>(null)
@@ -474,9 +477,15 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
   const activeSlash = slashSuggestions[activeSlashIndex]
   return <div className="home-composer" data-send-readiness={sendBlocked !== null ? sendBlocked : undefined}>
     <div className="composer composer-with-context">
-      {slashSuggestions.length > 0 && <div className="composer-chips composer-slash-menu" role="listbox" aria-label="斜杠指令候选列表">
-        {slashSuggestions.map((item, idx) => <button key={item.command} id={`slash-opt-${item.command.slice(1)}`} type="button" role="option" aria-selected={idx === activeSlashIndex} className="text-button" aria-label={`选用斜杠指令 ${item.command}`}
-          onClick={() => { const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput() }}>{item.command} · {item.category}</button>)}
+      {slashSuggestions.length > 0 && <div className="composer-slash-menu" role="listbox" aria-label="斜杠指令候选列表">
+        {slashSuggestions.map((item, idx) => {
+          const args = item.syntax.slice(item.command.length).trim()
+          return <button key={item.command} id={`slash-opt-${item.command.slice(1)}`} type="button" role="option" aria-selected={idx === activeSlashIndex} className="composer-slash-option" aria-label={`选用斜杠指令 ${item.command}`} title={item.summary}
+            onClick={() => { const cur = draft.trimStart(); expandSlashCommand(cur.startsWith(item.command + ' ') ? cur : item.command); focusInput() }}>
+            <span className="composer-slash-head"><strong>{item.command}</strong>{args === '' ? null : <small>{args}</small>}</span>
+            <span className="composer-slash-summary">{item.summary}</span>
+          </button>
+        })}
       </div>}
       {(mode !== null || skill !== null || plugin !== null || (activeExpert !== undefined && activeExpert !== null) || visibleAttachments.length > 0) && <div className="composer-chips">
         {activeExpert !== undefined && activeExpert !== null && <ComposerExpertChip expert={activeExpert} {...(activeExpert.roleKind !== 'AGT' || EXPERT_PRESET_BUNDLES[activeExpert.id] === undefined ? {} : { presetId: EXPERT_PRESET_BUNDLES[activeExpert.id]!.presetId })} onRemove={() => { onClearExpert?.(); focusInput() }} onCreatePlan={() => {
@@ -564,6 +573,7 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
         }} />
       <div className="composer-toolbar"><div className="composer-tools">
         <ComposerMaterialsEntry open={openEntry === 'materials'} onOpenChange={(next) => setOpenEntry(next ? 'materials' : null)}
+          badgeCount={visibleAttachments.length}
           notice={setNotice}
           {...(workspaceRoot === undefined ? {} : { workspaceRoot })}
           {...(matterRef === undefined ? {} : { matterRef })}
@@ -583,6 +593,9 @@ export function Composer({ draft, changeDraft, notice, setNotice, navigate, busy
           onPickSkill={(picked) => { setSkill(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'skill', ref: picked.name }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setSkill(null); setNotice(`技能挂载未生效（${res.code}）。`) } onRefreshState?.() }) } }}
           onPickPlugin={(picked) => { setPlugin(picked); focusInput(); if (hasSession) { void selectDesktopInput({ kind: 'plugin', ref: picked.identity }).then((res) => { if (res.kind === 'refused' && res.code === 'input-selections-limit-reached') { setPlugin(null); setNotice(`插件挂载未生效（${res.code}）。`) } onRefreshState?.() }) } }} />
       </div>
+        {queue?.state === 'read' && queue.occurrences.length > 0
+          ? <span className="composer-queue-badge" title="排队中的消息">队列 {queue.occurrences.length}</span>
+          : null}
         {executing && draft.trim() !== '' && <button type="button" className="text-button" aria-label="追加到队列" disabled={busy || uncertain} onClick={() => { void onAction('send') }}>追加到队列</button>}
         {executing && <button className="text-button composer-stop-button" aria-label="停止生成" disabled={busy || uncertain} onClick={() => { void onAction('stop') }}>停止生成</button>}
         {paused && <button className="text-button" aria-label="继续会话" disabled={busy || uncertain} onClick={() => { void onAction('resume') }}>继续会话</button>}
